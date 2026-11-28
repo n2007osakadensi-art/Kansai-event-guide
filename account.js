@@ -80,11 +80,12 @@
      主軸の成功が利用者への「同期済み」。保険側は専用行列で静かに追いつく */
   function queueKey(uid) { return 'kg_account_pending_v1_' + uid; }
   function queueRead(uid) { try { var x=JSON.parse(localStorage.getItem(queueKey(uid))||'[]'); return Array.isArray(x)?x:[]; } catch(e) { return []; } }
-  function queueWrite(uid,q) { localStorage.setItem(queueKey(uid),JSON.stringify(q)); }
+  function safeSet(k,v){ try{ localStorage.setItem(k,v); return true; }catch(e){} try{ localStorage.removeItem('kg_slim_events_v1'); }catch(e){} try{ localStorage.setItem(k,v); return true; }catch(e){} return false; }
+  function queueWrite(uid,q) { safeSet(queueKey(uid),JSON.stringify(q)); }
   function enqueue(uid, ops) { var q=queueRead(uid); queueWrite(uid,q.concat(ops)); }
   function fsQueueKey(uid) { return 'kg_account_pending_fs_v1_' + uid; }
   function fsQueueRead(uid) { try { var x=JSON.parse(localStorage.getItem(fsQueueKey(uid))||'[]'); return Array.isArray(x)?x:[]; } catch(e) { return []; } }
-  function fsQueueWrite(uid,q) { localStorage.setItem(fsQueueKey(uid),JSON.stringify(q.slice(-500))); }
+  function fsQueueWrite(uid,q) { safeSet(fsQueueKey(uid),JSON.stringify(q.slice(-500))); }
   function fsEnqueue(uid, ops) { var q=fsQueueRead(uid); fsQueueWrite(uid,q.concat(ops)); }
   function sameUser(uid,g) { return !!user && user.id===uid && generation===g; }
   function favoriteId(kind,value) {
@@ -634,7 +635,7 @@
   function codeHashOf(code){ return sha256hex('kg-code:'+normCode(code)); }
   function recoveryHashOf(q,a){ return sha256hex('kg-recovery:'+normQA(q)+':'+normQA(a)); }
   function cloudOf(d){ return {event:Array.isArray(d.events)?d.events:[], artist:Array.isArray(d.artists)?d.artists:[]}; }
-  function saveMemberSession(){ if(member) localStorage.setItem('kg_member_session_v2', JSON.stringify({acct:member.acct, code:member.code||null})); }
+  function saveMemberSession(){ if(member) safeSet('kg_member_session_v2', JSON.stringify({acct:member.acct, code:member.code||null})); }
   function renderMember(){ var has=!!member; $('kg-member-off').hidden=has; $('kg-member-on').hidden=!has; if(has) $('kg-code-display').textContent = member.code ? member.code : '（未設定）'; var rd=$('kg-role-display'); if(rd){ if(has && member.role && member.linkName){ rd.hidden=false; rd.textContent=roleLabel(member.role)+' '+member.linkName+' としてログイン中です。'; } else { rd.hidden=true; } } if(has) refreshBindBlock(); }
   function scheduleMemberPush(){ if(!member||!memberReady)return; if(syncSuspended())return; if(memberPushTimer)clearTimeout(memberPushTimer); memberPushTimer=setTimeout(function(){ if(!member||syncSuspended())return; memberPushFavorites(member.acct).then(function(){ text('同期済み（会員コード）。'); }, function(e){ text('同期できませんでした（'+((e&&e.code)||'エラー')+'）。端末内には保存済みです。'); }); },700); }
   /* ---------- その他の端末データの同期（v105で追加） ----------
@@ -744,24 +745,24 @@
   }
   function udWriteLocal(d){
     try{
-      localStorage.setItem(UD_KEYS.want, JSON.stringify(d.want||[]));
-      localStorage.setItem(UD_KEYS.interest, JSON.stringify(d.interest||[]));
-      localStorage.setItem(UD_KEYS.lists, JSON.stringify(d.lists||[]));
-      localStorage.setItem(UD_KEYS.follows, JSON.stringify(d.follows||{venues:[],organizers:[]}));
-      if(d.prefs) localStorage.setItem(UD_KEYS.prefs, JSON.stringify(d.prefs));
-      localStorage.setItem(UD_KEYS.profiles, JSON.stringify(d.profiles||[]));
-      if(d.learned) localStorage.setItem(UD_KEYS.learned, JSON.stringify(d.learned));
-      localStorage.setItem(UD_KEYS.showEnded, d.showEnded? '1':'0');
+      safeSet(UD_KEYS.want, JSON.stringify(d.want||[]));
+      safeSet(UD_KEYS.interest, JSON.stringify(d.interest||[]));
+      safeSet(UD_KEYS.lists, JSON.stringify(d.lists||[]));
+      safeSet(UD_KEYS.follows, JSON.stringify(d.follows||{venues:[],organizers:[]}));
+      if(d.prefs) safeSet(UD_KEYS.prefs, JSON.stringify(d.prefs));
+      safeSet(UD_KEYS.profiles, JSON.stringify(d.profiles||[]));
+      if(d.learned) safeSet(UD_KEYS.learned, JSON.stringify(d.learned));
+      safeSet(UD_KEYS.showEnded, d.showEnded? '1':'0');
       if(d.plans && Array.isArray(d.plans.patterns)){
-        localStorage.setItem(UD_KEYS.plans, JSON.stringify(d.plans));
+        safeSet(UD_KEYS.plans, JSON.stringify(d.plans));
         var ap=d.plans.patterns.find(function(p){ return String(p.id)===String(d.plans.active); }) || d.plans.patterns[0];
-        localStorage.setItem(UD_KEYS.plan, JSON.stringify(ap? (ap.ids||[]) : []));
+        safeSet(UD_KEYS.plan, JSON.stringify(ap? (ap.ids||[]) : []));
       }
-      if(Array.isArray(d.cals)) localStorage.setItem(UD_KEYS.cals, JSON.stringify(d.cals));
-      if(Array.isArray(d.words)) localStorage.setItem(UD_KEYS.words, JSON.stringify(d.words));
-      if(d.heat && typeof d.heat==='object') localStorage.setItem(UD_KEYS.heat, JSON.stringify(d.heat));
-      if(d.memos && typeof d.memos==='object') localStorage.setItem(UD_KEYS.memos, JSON.stringify(d.memos));
-      if(Array.isArray(d.siglog)) localStorage.setItem(UD_KEYS.siglog, JSON.stringify(d.siglog));
+      if(Array.isArray(d.cals)) safeSet(UD_KEYS.cals, JSON.stringify(d.cals));
+      if(Array.isArray(d.words)) safeSet(UD_KEYS.words, JSON.stringify(d.words));
+      if(d.heat && typeof d.heat==='object') safeSet(UD_KEYS.heat, JSON.stringify(d.heat));
+      if(d.memos && typeof d.memos==='object') safeSet(UD_KEYS.memos, JSON.stringify(d.memos));
+      if(Array.isArray(d.siglog)) safeSet(UD_KEYS.siglog, JSON.stringify(d.siglog));
     }catch(e){}
   }
   var udBusy=false, udLastSig='';

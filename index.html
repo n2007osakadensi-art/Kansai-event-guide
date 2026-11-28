@@ -1163,7 +1163,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v273';
+  window.__kgShell='v274';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -1200,8 +1200,7 @@
   window.__kgUnmark=function(){ window.__kgStack.pop(); try{ localStorage.setItem('kg_busy_v1', window.__kgStack.join('>')); }catch(e){} };
   try{
     var prevBusy=localStorage.getItem('kg_busy_v1')||'';
-    if(prevBusy) localStorage.setItem('kg_laststall_v1', prevBusy);
-    localStorage.setItem('kg_busy_v1','');
+    try{ if(prevBusy) localStorage.setItem('kg_laststall_v1', prevBusy); localStorage.setItem('kg_busy_v1',''); }catch(e){}
   }catch(e){}
   window.__kgLastStall=function(){ try{ return localStorage.getItem('kg_laststall_v1')||''; }catch(e){ return ''; } };
   setInterval(function(){ try{ localStorage.setItem('kg_hb_v1', String(Date.now())); }catch(e){} }, 1000);
@@ -1989,7 +1988,23 @@ function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){retu
 /* ---------- local state (this device only) ---------- */
 var LS_FAV="kg_trial_fav_events_v1", LS_OSHI="kg_trial_fav_performers_v1", LS_WANT="kg_trial_want_events_v1", LS_INT="kg_trial_interest_events_v1", LS_PLAN="kg_trial_plan_v1";
 function loadSet(key){ try{ var a=JSON.parse(localStorage.getItem(key)||"[]"); return new Set(Array.isArray(a)?a.map(String):[]); }catch(e){ return new Set(); } }
-function saveSet(key,set){ try{ var before=JSON.parse(localStorage.getItem(key)||"[]"); var after=Array.from(set); localStorage.setItem(key, JSON.stringify(after)); window.dispatchEvent(new CustomEvent("kg:favorites-change",{detail:{key:key,before:before,after:after}})); }catch(e){ console.warn("端末内への保存に失敗しました",e); } }
+/* 容量不足でも落とさない保存（v274）: 端末の保存領域がいっぱいでも、
+   お気に入り等の大事な小さいデータは保存できるようにする。書き込みに
+   失敗したら、作り直せる大きな控え（軽量スナップショット・動作記録）を
+   先に手放して空きを作り、もう一度だけ試す。それでも無理な場合は
+   黙って失敗せず、利用者に一度だけ知らせる */
+var kgStorageFullNoted=false;
+function kgSafeSet(key, value){
+  try{ localStorage.setItem(key, value); return true; }catch(e){}
+  try{ localStorage.removeItem("kg_slim_events_v1"); localStorage.removeItem("kg_diag_v1"); }catch(e){}
+  try{ localStorage.setItem(key, value); return true; }catch(e){}
+  if(!kgStorageFullNoted){
+    kgStorageFullNoted=true;
+    try{ setTimeout(function(){ if(typeof toast==="function") toast("端末の保存容量が不足しています。保存できないデータがあります"); }, 300); }catch(e){}
+  }
+  return false;
+}
+function saveSet(key,set){ try{ var before=JSON.parse(localStorage.getItem(key)||"[]"); var after=Array.from(set); kgSafeSet(key, JSON.stringify(after)); window.dispatchEvent(new CustomEvent("kg:favorites-change",{detail:{key:key,before:before,after:after}})); }catch(e){ console.warn("端末内への保存に失敗しました",e); } }
 var favEvents = loadSet(LS_FAV);
 var favPerfs = loadSet(LS_OSHI);
 var wantEvents = loadSet(LS_WANT);
@@ -2002,7 +2017,7 @@ var LS_HEAT="kg_trial_heat_v1";
 var HEAT_LEVELS=[null,{e:"👀",label:"気になる"},{e:"🔥",label:"行きたい"},{e:"🌱",label:"行けたら行く"},{e:"🏃",label:"行く"},{e:"💯",label:"絶対行く"}];
 var heatMap=(function(){ try{ var o=JSON.parse(localStorage.getItem(LS_HEAT)||"{}"); return (o && typeof o==="object" && !Array.isArray(o))? o : {}; }catch(e){ return {}; } })();
 function heatOf(id){ var v=heatMap[String(id)]; return (v>=1 && v<=5)? Math.floor(v) : 0; }
-function heatSave(){ try{ localStorage.setItem(LS_HEAT, JSON.stringify(heatMap)); }catch(e){} }
+function heatSave(){ kgSafeSet(LS_HEAT, JSON.stringify(heatMap)); }
 function heatDeriveOne(id){
   var lv=heatOf(id);
   if(lv>=2){ wantEvents.add(id); intEvents.delete(id); }
@@ -2030,7 +2045,7 @@ function memoOf(id){ var m=memos[String(id)]; return (m && typeof m.t==="string"
 function saveMemo(id, text){
   id=String(id); text=String(text||"").trim();
   if(text) memos[id]={t:text, at:Date.now()}; else delete memos[id];
-  try{ localStorage.setItem(LS_MEMOS, JSON.stringify(memos)); }catch(e){}
+  kgSafeSet(LS_MEMOS, JSON.stringify(memos));
   sigPush("memo", id, text? 1:0);
   try{ window.dispatchEvent(new CustomEvent("kg:favorites-change",{detail:{key:LS_MEMOS}})); }catch(e){}
 }
@@ -2092,7 +2107,7 @@ function loadPlans(){
 }
 function savePlans(){
   var ap=activePattern(); if(ap) ap.ids=Array.from(planIds);
-  try{ localStorage.setItem(LS_PLANS, JSON.stringify({patterns:planPatterns, active:planActiveId})); }catch(e){}
+  kgSafeSet(LS_PLANS, JSON.stringify({patterns:planPatterns, active:planActiveId}));
   saveSet(LS_PLAN, planIds);
 }
 loadPlans();
@@ -3850,7 +3865,7 @@ var LS_MYCALS="kg_trial_calendars_v1";
 var myCalendars=(function(){ try{ var v=JSON.parse(localStorage.getItem(LS_MYCALS)||"[]"); return Array.isArray(v)? v.filter(function(c){ return c && c.id && c.name; }) : []; }catch(e){ return []; } })();
 var calActiveId="";
 var calEditId="";
-function saveMyCalendars(){ try{ localStorage.setItem(LS_MYCALS, JSON.stringify(myCalendars)); }catch(e){} }
+function saveMyCalendars(){ kgSafeSet(LS_MYCALS, JSON.stringify(myCalendars)); }
 function activeCal(){ if(calScope!=="custom") return null; for(var i=0;i<myCalendars.length;i++){ if(myCalendars[i].id===calActiveId) return myCalendars[i]; } return null; }
 function calCustomKinds(ev, cal){
   if(!cal) return [];
@@ -6610,7 +6625,7 @@ function toggleInt(id){
    名前でフォローし、タイムライン／フィードの「フォロー中」に流す */
 var LS_FOLLOWS="kg_trial_follows_v1";
 function loadFollows(){ try{ var o=JSON.parse(localStorage.getItem(LS_FOLLOWS)||"null"); if(o && Array.isArray(o.venues) && Array.isArray(o.organizers)) return {venues:o.venues.map(String), organizers:o.organizers.map(String)}; }catch(e){} return {venues:[], organizers:[]}; }
-function saveFollows(){ try{ localStorage.setItem(LS_FOLLOWS, JSON.stringify(follows)); }catch(e){} }
+function saveFollows(){ kgSafeSet(LS_FOLLOWS, JSON.stringify(follows)); }
 var follows=loadFollows();
 function followHas(kind, name){ var arr=(kind==="venue")? follows.venues : follows.organizers; return arr.indexOf(name)>=0; }
 /* 会場フォローは表記ゆれを許容して判定する（イベント側の会場名で登録される場合があるため） */
@@ -6620,7 +6635,7 @@ function venueFollowed(v){ return follows.venues.some(function(f){ return sameVe
    反映オンのワードはフォロー中スコープとカレンダーの「フォロー中」に流れる */
 var LS_WORDS="kg_trial_saved_words_v1";
 var savedWords=(function(){ try{ var v=JSON.parse(localStorage.getItem(LS_WORDS)||"[]"); return Array.isArray(v)? v.filter(function(x){ return x && x.w; }).map(function(x){ return {w:String(x.w), on:x.on!==false}; }) : []; }catch(e){ return []; } })();
-function saveSavedWords(){ try{ localStorage.setItem(LS_WORDS, JSON.stringify(savedWords)); }catch(e){} }
+function saveSavedWords(){ kgSafeSet(LS_WORDS, JSON.stringify(savedWords)); }
 function savedWordNorm(w){ return normSearch(String(w||"").replace(/\s+/g," ")); }
 function savedWordHit(ev, w){ var n=savedWordNorm(w); if(!n) return false; return searchHay(ev).indexOf(n)>=0; }
 function savedWordOnHit(ev){ for(var i=0;i<savedWords.length;i++){ if(savedWords[i].on && savedWords[i].w && savedWordHit(ev, savedWords[i].w)) return true; } return false; }
@@ -6720,7 +6735,7 @@ function loadMyLists(){
     });
   }catch(e){ return []; }
 }
-function saveMyLists(){ try{ localStorage.setItem(LS_LISTS, JSON.stringify(myLists)); }catch(e){ console.warn("端末内への保存に失敗しました",e); } }
+function saveMyLists(){ kgSafeSet(LS_LISTS, JSON.stringify(myLists)); }
 var myLists=loadMyLists();
 var activeListId=null; /* リストビューで選択中のリストid（未選択なら先頭を使う） */
 var listsEdit=null;    /* リストバーの編集状態 {mode:"new"|"rename"|"delask"} */
@@ -7047,7 +7062,7 @@ function loadPrefs(){
   }catch(e){}
   return emptyPrefs();
 }
-function savePrefs(){ try{ localStorage.setItem(LS_PREFS, JSON.stringify(prefs)); }catch(e){} }
+function savePrefs(){ kgSafeSet(LS_PREFS, JSON.stringify(prefs)); }
 var prefs=loadPrefs();
 function loadLearn(){
   try{
@@ -7082,7 +7097,7 @@ var PENDING_TTL_MS=30*24*3600*1000;
 function loadPendings(){
   try{ var o=JSON.parse(localStorage.getItem(LS_PENDING)||"[]"); return Array.isArray(o)?o:[]; }catch(e){ return []; }
 }
-function savePendings(list){ try{ localStorage.setItem(LS_PENDING, JSON.stringify(list)); }catch(e){} }
+function savePendings(list){ kgSafeSet(LS_PENDING, JSON.stringify(list)); }
 function pendingEventObject(p){
   var f=p.ev||{};
   var ev={
@@ -8784,9 +8799,9 @@ function noticeEmbedHTML(u){
 var tagsByEvent={}, tagsStarted=false, tagFilter="";
 var LS_PEND_TAGS="kg_trial_pending_tags_v1", LS_MY_TAGS="kg_trial_my_tags_v1";
 function loadPendTags(){ try{ return JSON.parse(localStorage.getItem(LS_PEND_TAGS)||"{}"); }catch(e){ return {}; } }
-function savePendTags(o){ try{ localStorage.setItem(LS_PEND_TAGS, JSON.stringify(o)); }catch(e){} }
+function savePendTags(o){ kgSafeSet(LS_PEND_TAGS, JSON.stringify(o)); }
 function loadMyTags(){ try{ return JSON.parse(localStorage.getItem(LS_MY_TAGS)||"{}"); }catch(e){ return {}; } }
-function saveMyTags(o){ try{ localStorage.setItem(LS_MY_TAGS, JSON.stringify(o)); }catch(e){} }
+function saveMyTags(o){ kgSafeSet(LS_MY_TAGS, JSON.stringify(o)); }
 function tagsOf(ev){ return tagsByEvent[String(ev.id)]||[]; }
 var tagsRawByEvent={}, tagNgWords=[], tagNgStarted=false;
 function tagNgNorm(w){ return String(w||"").replace(/^#+/,"").replace(/[\s\u3000]+/g,"").trim().toLowerCase(); }
@@ -11625,8 +11640,8 @@ window.KGAccountBridge = {
   read: function(){ return {event:Array.from(favEvents),artist:Array.from(favPerfs)}; },
   replace: function(data){
     favEvents = new Set(data.event || []); favPerfs = new Set(data.artist || []);
-    localStorage.setItem(LS_FAV,JSON.stringify(Array.from(favEvents)));
-    localStorage.setItem(LS_OSHI,JSON.stringify(Array.from(favPerfs)));
+    kgSafeSet(LS_FAV,JSON.stringify(Array.from(favEvents)));
+    kgSafeSet(LS_OSHI,JSON.stringify(Array.from(favPerfs)));
     if(allEvents.length) render();
   }
 };
