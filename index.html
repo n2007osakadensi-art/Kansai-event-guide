@@ -1157,6 +1157,8 @@
   .tl-state h3{margin:0 0 8px;font-size:17px}
   .tl-state p{margin:0;font-size:14px;line-height:1.7;opacity:.85}
   .search-tier-divider{grid-column:1/-1;margin:12px 0 2px;padding:10px 4px 0;border-top:2px solid var(--line,#ddd);color:var(--muted,#777);font-size:13.5px;font-weight:700}
+  .url-party-bar{grid-column:1/-1;margin:2px 0 6px;padding:10px 12px;border:1.5px solid var(--line,#ddd);border-radius:10px;background:var(--card,#fff);font-size:13.5px;line-height:1.55}
+  .url-party-bar button{margin-left:8px;padding:4px 10px;border-radius:999px;border:1.5px solid var(--line,#ccc);background:transparent;color:inherit;font-weight:700;cursor:pointer;font-size:12.5px}
   .sg-banner button.tl-start{background:transparent;border:1.5px solid #f2c14e;color:#f2c14e}
 </style>
 <script>
@@ -1167,7 +1169,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v286';
+  window.__kgShell='v287';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -1774,7 +1776,7 @@
         <li>打ち間違いでも見つかることがあります。濁点の違い（「ぱ」と「ば」）や、英語のスペルのよくある間違い（重ね字の有無など）に対応しています。</li>
         <li>入れた言葉が特定の出演者・会場・主催者の名前だと分かったときは、その相手の公演を先に並べて表示し、それ以外の一致は「その他の一致」として分けて出します。</li>
         <li>「vol.14」のような開催回数の表記でも探せます。</li>
-        <li>URLでも探せます。チケット販売ページのURL（やイベントコード）はもちろん、公式サイトのページや、X・Instagramの告知投稿のURLをそのまま検索欄に貼り付けると、そのリンクが登録されたイベントを探せます。</li>
+        <li>URLでも探せます。チケット販売ページのURL（やイベントコード）はもちろん、公式サイトのページや、X・Instagramの告知投稿のURLをそのまま検索欄に貼り付けると、そのリンクが登録されたイベントを探せます。アーティストや主催者のアカウントのURLを貼ると、その相手のイベントがまとめて出ます（名前が分からないときの探し方としても使えます）。</li>
         <li>日付の記憶が少し違っているときは、近い日の同じイベントを候補に出すことがあります。</li>
         <li>「ジャンル」のボタンでカテゴリに絞れます。日付や場所（都道府県・エリア・沿線）での絞り込みもできて、検索と一緒に使えます。</li>
         <li>無料のイベントだけ、有料だけ、といった料金での絞り込みもできます。中止・変更になったイベントだけを出すこともできます。</li>
@@ -2934,6 +2936,31 @@ function eventMatchesAnyLink(ev, normalizedQuery){
       || eventMatchesTicketUrl(ev.linkWeb, normalizedQuery)
       || eventMatchesTicketUrl(ev.linkX, normalizedQuery)
       || eventMatchesTicketUrl(ev.linkInstagram, normalizedQuery);
+}
+/* v287（Kota指示 2026-11-29）: 公式サイト・SNSアカウントのURLは「主催者や
+   アーティストが分からないときの代替の探し方」と位置づける。複数件に当たった
+   ときは、一致したイベント群の中で支配的な相手（主催者・出演者・会場）を
+   特定して名前を出し、その相手のイベントとして見せる。1件だけに当たる
+   URL（告知投稿・チケットページ等）は従来どおり直接そのイベントを出す。 */
+var urlPartyInfo=null;
+function partyForUrlMatches(list){
+  if(!list || list.length<2) return null;
+  var counts={organizer:{}, artist:{}, venue:{}};
+  list.forEach(function(ev){
+    if(ev.organizerName) counts.organizer[ev.organizerName]=(counts.organizer[ev.organizerName]||0)+1;
+    (ev._perfList||[]).forEach(function(p){ counts.artist[p]=(counts.artist[p]||0)+1; });
+    if(ev.venue) counts.venue[ev.venue]=(counts.venue[ev.venue]||0)+1;
+  });
+  var best=null;
+  [["organizer","主催者"],["artist","出演者"],["venue","会場"]].forEach(function(pair){
+    var seg=pair[0], table=counts[seg];
+    Object.keys(table).forEach(function(name){
+      var c=table[name];
+      if(!best || c>best.count) best={seg:seg, label:pair[1], name:name, count:c};
+    });
+  });
+  if(best && best.count>=2 && best.count/list.length>=0.6) return best;
+  return null;
 }
 /* 現在の検索入力がチケットURL検索なら正規化済みクエリを、そうでなければ null。
    候補（サジェスト）を選んだ場合は従来どおり候補条件が優先し、URL検索にはならない。
@@ -5518,6 +5545,7 @@ var PAGE_SIZE=48, gridShown=0, currentList=[];
 function gridChunkHTML(from, to){
   var html="";
   for(var i=from;i<to;i++){
+    if(urlPartyInfo && i===0) html+='<div class="url-party-bar">このURLは「'+esc(urlPartyInfo.name)+'」（'+urlPartyInfo.label+'）のリンクです。その相手のイベントを表示しています。<button type="button" data-upkind="'+urlPartyInfo.seg+'" data-upname="'+esc(urlPartyInfo.name)+'">「'+esc(urlPartyInfo.name)+'」のページを開く</button></div>';
     if(searchTierInfo && i===searchTierInfo.split) html+='<div class="search-tier-divider">その他の一致（名前の一部などが含まれるもの）</div>';
     html+=cardHTML(currentList[i]);
   }
@@ -5644,6 +5672,8 @@ function renderInner(){
   renderHomeExtras();
   var list=filtered();
   searchTierInfo=null;
+  urlPartyInfo=null;
+  if(currentTicketUrlQuery()!=null && list.length>1) urlPartyInfo=partyForUrlMatches(list);
   if(!exactTarget && query.trim() && ["lists","fav","oshi","christmas","expo"].indexOf(view)<0){
     var qres=resolveQueryNameCached(query);
     if(qres){
@@ -5662,12 +5692,13 @@ function renderInner(){
   els.resultLine.innerHTML = "<strong>"+list.length.toLocaleString()+"件</strong> のイベント（全"+allEvents.length.toLocaleString()+"件中）"
     + (view==="fav" ? "（お気に入り）" : view==="oshi" ? (oshiFocus? "（推し："+esc(oshiFocus)+"）" : "（推しが出演）") : view==="expo" ? "（アフター万博特集）" : view==="christmas" ? "（クリスマス特集"+(xmasSub!=="all" ? "・"+esc((XMAS_SUBS.filter(function(s){ return s.k===xmasSub; })[0]||{}).label||"") : "")+"）" : "")
     + (view==="lists" ? "（"+(listPreset ? esc(presetLabel(listPreset))+"一覧" : "リスト"+(activeList()?"："+esc(activeList().name):""))+"）" : "")
-    + (exactTarget ? " ・ 候補で選択中：「"+esc(exactTarget.value)+"」"+(exactTarget.kind==="eventTitle" ? "（タイトルに含む全件）" : "のみ表示") : (query.trim() ? " ・ 検索：「"+esc(query.trim())+"」"+(currentTicketUrlQuery()!=null ? "（チケットURLで検索中）" : "") : ""))
+    + (exactTarget ? " ・ 候補で選択中：「"+esc(exactTarget.value)+"」"+(exactTarget.kind==="eventTitle" ? "（タイトルに含む全件）" : "のみ表示") : (query.trim() ? " ・ 検索：「"+esc(query.trim())+"」"+(currentTicketUrlQuery()!=null ? "（URLで検索中）" : "") : ""))
     + (activeCat!=="すべて" ? " ・ カテゴリ："+esc(activeCat) : "")
     + (activeFilterCount()>0 ? " ・ 絞り込み "+activeFilterCount()+"条件" : "")
     + (endedRescue ? " ・ 検索に当たったのが終了したイベントのみのため、終了分を表示しています" : (!showEnded && endedHidden>0 ? " ・ 終了した"+endedHidden.toLocaleString()+"件は非表示中" : ""));
   if(episodeQueryOf(query) && Object.keys(currentGuideBadges).length) els.resultLine.innerHTML += " ・ 話数・回数はガイド集計（公式番号がない公演は開催順）";
   if(searchTierInfo) els.resultLine.innerHTML += " ・ 「"+esc(searchTierInfo.name)+"」の"+searchTierInfo.field+" "+searchTierInfo.split.toLocaleString()+"件／その他の一致 "+(searchTierInfo.total-searchTierInfo.split).toLocaleString()+"件";
+  if(urlPartyInfo) els.resultLine.innerHTML += " ・ このURLは「"+esc(urlPartyInfo.name)+"」（"+urlPartyInfo.label+"）のリンクです";
   /* 検索が実行されたことが分かるよう、検索語が変わったときだけ件数と
      一覧に軽い動きを付ける（Kota指示 2026-11-23）。即時検索の速さはそのまま */
   if(query!==lastSearchFxQuery){
@@ -7958,6 +7989,8 @@ if(els.followList) els.followList.addEventListener("click", function(e){
 /* ---------- events wiring ---------- */
 els.grid.addEventListener("click", function(e){
   if(zoomFromCard(e)) return;
+  var upb=e.target.closest("[data-upname]");
+  if(upb){ e.stopPropagation(); kgSetPageHash("#/"+upb.getAttribute("data-upkind")+"/"+encodeURIComponent(upb.getAttribute("data-upname"))); return; }
   var fb=e.target.closest("[data-fav]");
   if(fb){ e.stopPropagation(); toggleFav(fb.getAttribute("data-fav")); render(); return; }
   var card=e.target.closest(".card");
