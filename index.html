@@ -1179,7 +1179,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v290';
+  window.__kgShell='v291';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -1361,7 +1361,7 @@
       </div>
       <button class="reload-btn" id="reloadBtn" type="button">再読み込み</button>
     </div>
-    <p class="search-hint" id="searchHint">検索は入力した文字列そのままで探します。期間・料金・曜日などの条件は「絞り込む」から選んでください。言葉の当て方（OR検索・読みの近さで広げる等）は「検索の設定」で変えられます。</p>
+    <p class="search-hint" id="searchHint">検索は入力した文字列そのままで探します。期間・料金・曜日などの条件は「絞り込む」から選んでください。語を「+」でつなぐと、全部を含むものだけに絞れます（例：くるみ + なんば広場）。言葉の当て方（OR検索・読みの近さで広げる等）は「検索の設定」で変えられます。</p>
     <div class="search-set-row"><button type="button" class="search-set-btn" id="searchSetBtn" aria-expanded="false">検索の設定</button></div>
     <div class="search-set-panel" id="searchSetPanel" hidden>
       <p class="ss-group">広げ方</p>
@@ -1379,6 +1379,7 @@
       <p class="ss-group">候補と履歴</p>
       <label><input type="checkbox" id="ssHist"> <span><strong>検索履歴を候補に出す</strong><span class="ss-desc">検索した言葉をこの端末に覚えて、検索欄を押したときに候補に出します（他の端末には送りません）。</span></span></label>
       <div style="padding:2px 0 6px"><button type="button" id="histClear" class="btn-ghost" style="padding:6px 12px;border-radius:8px">検索履歴を消す</button></div>
+      <div id="histList" style="margin:2px 0 6px;display:flex;gap:6px;flex-wrap:wrap"></div>
       <div style="border-top:1px dashed var(--line,#e3e3e3);padding-top:10px;margin-top:2px">
         <p style="font-size:13.5px;margin:0 0 4px"><strong>自分の読み・略称</strong> <span style="color:var(--muted);font-size:12.5px">自分だけに効きます。ログインしていると他の端末にも同期されます。共有の辞書には入りません。</span></p>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -1388,7 +1389,7 @@
         </div>
         <div id="aliasList" style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"></div>
       </div>
-      <p class="ss-always">常に有効（切れません）：表記のそろえ（ひらがな・カタカナ・濁点・長音・全角と半角の違いの吸収）と、URLでの検索（チケット・公式サイト・XやInstagramのURLの貼り付け）。</p>
+      <p class="ss-always">常に有効（切れません）：表記のそろえ（ひらがな・カタカナ・濁点・長音・全角と半角の違いの吸収）、URLでの検索（チケット・公式サイト・XやInstagramのURLの貼り付け）、そして「+検索」——語を「+」でつなぐと全部を含むものだけに絞れます（ありふれた名前の絞り込みに）。</p>
     </div>
     <div class="view-tabs" role="tablist" aria-label="表示切り替え">
       <button class="view-tab" role="tab" data-view="home" aria-selected="true" type="button">トップ</button>
@@ -1815,7 +1816,8 @@
         <li>入れた言葉が特定の出演者・会場・主催者の名前だと分かったときは、その相手の公演を先に並べて表示し、それ以外の一致は「その他の一致」として分けて出します。</li>
         <li>「vol.14」のような開催回数の表記でも探せます。</li>
         <li>URLでも探せます。チケット販売ページのURL（やイベントコード）はもちろん、公式サイトのページや、X・Instagramの告知投稿のURLをそのまま検索欄に貼り付けると、そのリンクが登録されたイベントを探せます。アーティストや主催者のアカウントのURLを貼ると、その相手のイベントがまとめて出ます（名前が分からないときの探し方としても使えます）。</li>
-        <li>検索欄のそばの「検索の設定」で、言葉の当て方を変えられます。「広げ方」（OR検索・読みの近いもの・メンバー名・辞書の読みや略称・年号や副題を外した形・住所の書き方の吸収・話数や回数・説明文を対象にする）、「出し方」（名前が1つに決まるときはその相手を先に出す・0件のときの「もしかして」）、「候補と履歴」（検索履歴を候補に出す・履歴を消す）が切り替えられます。邪魔になるものは切れば済みます。表記のそろえ（ひらがな・カタカナ・濁点など）とURLでの検索は常に有効です。</li>
+        <li>検索欄のそばの「検索の設定」で、言葉の当て方を変えられます。「広げ方」（OR検索・読みの近いもの・メンバー名・辞書の読みや略称・年号や副題を外した形・住所の書き方の吸収・話数や回数・説明文を対象にする）、「出し方」（名前が1つに決まるときはその相手を先に出す・0件のときの「もしかして」）、「候補と履歴」（検索履歴を候補に出す・よく使う検索ワード・履歴を消す）が切り替えられます。検索履歴は回数つきで残り、よく使う言葉は候補の先頭に出ます。履歴の一覧は検索の設定の中で確認・削除できます。邪魔になるものは切れば済みます。表記のそろえ（ひらがな・カタカナ・濁点など）とURLでの検索は常に有効です。</li>
+        <li>「+検索」も常に使えます。語を「+」でつなぐと、全部の語を含むイベントだけに絞れます（例：「くるみ + なんば広場」）。ありふれた名前で関係ないものが混ざるときの絞り込みに便利です。逆に、スペースで区切った語のどれかを含むものを出すのが「OR検索」（検索の設定で有効にします）。</li>
         <li>「自分の読み・略称」も検索の設定から追加できます。自分の呼び方や読み方を登録しておくと、その言葉でも探せるようになります。自分だけに効く設定で、ログインしていると他の端末にも同期されます（みんなで使う共有の辞書とは別です）。</li>
         <li>日付の記憶が少し違っているときは、近い日の同じイベントを候補に出すことがあります。</li>
         <li>「ジャンル」のボタンでカテゴリに絞れます。日付や場所（都道府県・エリア・沿線）での絞り込みもできて、検索と一緒に使えます。</li>
@@ -3248,20 +3250,28 @@ var myAliases={};
 try{ var _mav=JSON.parse(localStorage.getItem("kg_my_aliases_v1")||"{}"); if(_mav && typeof _mav==="object" && !Array.isArray(_mav)) myAliases=_mav; }catch(e){}
 function saveMyAliases(){ try{ localStorage.setItem("kg_my_aliases_v1", JSON.stringify(myAliases)); }catch(e){} dictWords.memo={}; kgHayReset(); }
 function kgHayReset(){ if(typeof allEvents!=="undefined" && allEvents) allEvents.forEach(function(ev){ ev._hay=null; }); }
-/* 検索履歴（v290）: 端末内のみ（同期しない）。候補の先頭に出す（設定で切れる・消せる） */
+/* 検索履歴と「よく使う検索ワード」（v290/v291）: 端末内のみ（同期しない）。
+   履歴は回数つきで残し、よく使う語は候補の先頭に出す（設定で切れる・消せる） */
 var searchHistory=[];
-try{ var _shv=JSON.parse(localStorage.getItem("kg_search_history_v1")||"[]"); if(Array.isArray(_shv)) searchHistory=_shv.filter(function(x){ return typeof x==="string" && x; }).slice(0,15); }catch(e){}
+try{ var _shv=JSON.parse(localStorage.getItem("kg_search_history_v1")||"[]"); if(Array.isArray(_shv)) searchHistory=_shv.map(function(x){ return (typeof x==="string")? {w:x, n:1, at:0} : ((x && typeof x.w==="string")? {w:x.w, n:Math.max(1, x.n|0), at:x.at||0} : null); }).filter(Boolean).slice(0,30); }catch(e){}
+function histSave(){ try{ localStorage.setItem("kg_search_history_v1", JSON.stringify(searchHistory)); }catch(e){} }
 function pushSearchHistory(q){
   if(!searchSettings.hist) return;
   q=String(q||"").trim();
   if(q.length<2 || q.indexOf("://")>=0) return;
-  searchHistory=searchHistory.filter(function(x){ return x!==q; });
-  searchHistory.unshift(q);
-  searchHistory=searchHistory.slice(0,15);
-  try{ localStorage.setItem("kg_search_history_v1", JSON.stringify(searchHistory)); }catch(e){}
+  var ex=null;
+  searchHistory=searchHistory.filter(function(x){ if(x.w===q){ ex=x; return false; } return true; });
+  searchHistory.unshift({w:q, n:(ex? ex.n+1 : 1), at:Date.now()});
+  searchHistory=searchHistory.slice(0,30);
+  histSave();
 }
+function frequentWords(){ return searchHistory.filter(function(x){ return x.n>=2; }).slice().sort(function(a,b){ return b.n-a.n || b.at-a.at; }).slice(0,5); }
+function recentWords(){ return searchHistory.slice(0,10); }
 function clearSearchHistory(){ searchHistory=[]; try{ localStorage.removeItem("kg_search_history_v1"); }catch(e){} }
 function orTermsOf(raw){ var t=String(raw||"").trim().split(/[\s　]+/).filter(Boolean); return t.length>=2? t : null; }
+/* +検索（AND、v291、Kota発案）: 語を + でつなぐと、全部を含むものだけに絞る。
+   ありふれた名前の干渉対策（例: くるみ + なんば広場）。記法そのものが指定なので常時有効 */
+function andTermsOf(raw){ var s=String(raw||""); if(s.indexOf("+")<0 && s.indexOf("＋")<0) return null; var t=s.split(/[+＋]/).map(function(x){ return x.trim(); }).filter(Boolean); return t.length>=2? t : null; }
 /* 類音展開: 正規化済みの読みから、混同しやすい音を1か所だけ置き換えた近い読みを作る。
    対象は ュ/ェ の混同（ちゆ↔ちえ等）と つ↔ち、を↔お に限る（広げすぎない） */
 function nearReadingVariants(q){
@@ -3342,13 +3352,20 @@ function renderAliasList(){
   }); });
   box.innerHTML=html || '<span style="color:var(--muted);font-size:12.5px">まだ登録がありません</span>';
 }
+function renderHistList(){
+  var box=document.getElementById("histList"); if(!box) return;
+  if(!searchHistory.length){ box.innerHTML='<span style="color:var(--muted);font-size:12.5px">検索履歴はまだありません</span>'; return; }
+  box.innerHTML=searchHistory.map(function(h){
+    return '<span class="oshi-tag"><span style="padding:2px 4px">'+esc(h.w)+(h.n>1? '（'+h.n+'回）' : '')+'</span><button type="button" data-hist-del="'+esc(h.w)+'" aria-label="履歴から削除">✕</button></span>';
+  }).join("");
+}
 (function(){
   var btn=document.getElementById("searchSetBtn"), panel=document.getElementById("searchSetPanel");
   if(!btn || !panel) return;
   var BOXES={ssOr:"or", ssExpand:"expand", ssDym:"dym", ssMembers:"members", ssDict:"dict", ssDesc:"desc", ssSimple:"simple", ssAddr:"addr", ssEpisode:"episode", ssTier:"tier", ssHist:"hist"};
   function syncBoxes(){ Object.keys(BOXES).forEach(function(id){ var c=document.getElementById(id); if(c) c.checked=!!searchSettings[BOXES[id]]; }); }
   syncBoxes();
-  btn.addEventListener("click", function(){ var open=panel.hidden; panel.hidden=!open; btn.setAttribute("aria-expanded", open?"true":"false"); if(open) renderAliasList(); });
+  btn.addEventListener("click", function(){ var open=panel.hidden; panel.hidden=!open; btn.setAttribute("aria-expanded", open?"true":"false"); if(open){ renderAliasList(); renderHistList(); } });
   Object.keys(BOXES).forEach(function(id){
     var c=document.getElementById(id); if(!c) return;
     c.addEventListener("change", function(){
@@ -3360,7 +3377,14 @@ function renderAliasList(){
     });
   });
   var hc=document.getElementById("histClear");
-  if(hc) hc.addEventListener("click", function(){ clearSearchHistory(); toast("検索履歴を消しました"); });
+  if(hc) hc.addEventListener("click", function(){ clearSearchHistory(); renderHistList(); toast("検索履歴を消しました"); });
+  var hbox=document.getElementById("histList");
+  if(hbox) hbox.addEventListener("click", function(e){
+    var b=e.target.closest("[data-hist-del]"); if(!b) return;
+    var w=b.getAttribute("data-hist-del");
+    searchHistory=searchHistory.filter(function(x){ return x.w!==w; });
+    histSave(); renderHistList();
+  });
   var addBtn=document.getElementById("aliasAdd");
   if(addBtn) addBtn.addEventListener("click", function(){
     var n=(document.getElementById("aliasName").value||"").trim(), w=(document.getElementById("aliasWord").value||"").trim();
@@ -3811,7 +3835,7 @@ function hayDictWords(name){ if(searchSettings.dict) return dictWords(name); var
    何も隠さない。実測の発端は "Unity" 検索（本来17件に無関係8件が混入）。
    監査: docs/loading-and-search-audit-20261128.md */
 var searchTierInfo=null;
-var expansionInfo=null, orInfo=null;
+var expansionInfo=null, orInfo=null, andInfo=null;
 var qresCache={key:"", res:null};
 function resolveQueryName(raw){
   var q=normSearch(String(raw||"").trim().replace(/\s+/g," "));
@@ -3980,6 +4004,20 @@ function contentPass(ev, opts){
     if(q0 && searchHay(ev).indexOf(q0)>=0) return true;
     /* 話数・回数検索はタイトル系列＋番号で照合する（公式番号優先、無ければガイド集計） */
     return episodeMatch(ev, epQ);
+  }
+  /* +検索（AND、v291、常時有効）: + でつないだ語の全部が照合対象に含まれれば通す。
+     ただし入力文字列そのままが当たる場合はそちらを優先する（名前に + を含む相手を壊さない） */
+  var _andt=andTermsOf(query);
+  if(_andt){
+    var _q0=normSearch(String(query||"").trim().replace(/\s+/g," "));
+    if(!(_q0 && searchHay(ev).indexOf(_q0)>=0)){
+      var _ahay=searchHay(ev);
+      for(var _ai=0;_ai<_andt.length;_ai++){
+        var _aq=normSearch(_andt[_ai]);
+        if(_aq && _ahay.indexOf(_aq)<0) return false;
+      }
+      return true;
+    }
   }
   /* OR検索（v289、検索の設定でONのときだけ）: スペース区切りの各語のどれかが
      照合対象（searchHay＝名前・読み・辞書・メンバー名等）に含まれれば通す。
@@ -5897,14 +5935,18 @@ function renderInner(){
     }
   }
   /* 検索の設定（v289）: OR内訳と類音展開。展開分は本体に混ぜず、後ろに分けて足す */
-  expansionInfo=null; orInfo=null;
+  expansionInfo=null; orInfo=null; andInfo=null;
+  if(!exactTarget && currentTicketUrlQuery()==null){
+    var andt2=andTermsOf(query);
+    if(andt2 && list.length) andInfo={terms:andt2};
+  }
   if(searchSettings.or && !exactTarget && currentTicketUrlQuery()==null){
     var ort2=orTermsOf(query);
     if(ort2 && list.length){
       orInfo={terms:ort2.map(function(t){ var nq=normSearch(t); var c=0; list.forEach(function(ev){ if(nq && searchHay(ev).indexOf(nq)>=0) c++; }); return {t:t, c:c}; })};
     }
   }
-  if(searchSettings.expand && !exactTarget && currentTicketUrlQuery()==null && !endedRescue && ["lists","fav","oshi","christmas","expo"].indexOf(view)<0 && !(searchSettings.or && orTermsOf(query))){
+  if(searchSettings.expand && !exactTarget && currentTicketUrlQuery()==null && !endedRescue && ["lists","fav","oshi","christmas","expo"].indexOf(view)<0 && !(searchSettings.or && orTermsOf(query)) && !andTermsOf(query)){
     var qn=normSearch(String(query||"").trim().replace(/\s+/g," "));
     var vars=nearReadingVariants(qn);
     if(vars.length){
@@ -5945,6 +5987,7 @@ function renderInner(){
   if(searchTierInfo) els.resultLine.innerHTML += " ・ 「"+esc(searchTierInfo.name)+"」の"+searchTierInfo.field+" "+searchTierInfo.split.toLocaleString()+"件／その他の一致 "+(searchTierInfo.total-searchTierInfo.split).toLocaleString()+"件";
   if(urlPartyInfo) els.resultLine.innerHTML += " ・ このURLは「"+esc(urlPartyInfo.name)+"」（"+urlPartyInfo.label+"）のリンクです";
   if(orInfo) els.resultLine.innerHTML += " ・ OR検索中（"+orInfo.terms.map(function(x){ return "「"+esc(x.t)+"」"+x.c.toLocaleString()+"件"; }).join("／")+"）";
+  if(andInfo) els.resultLine.innerHTML += " ・ +検索中（全部の語を含む："+andInfo.terms.map(function(t){ return "「"+esc(t)+"」"; }).join("＋")+"）";
   if(expansionInfo) els.resultLine.innerHTML += " ・ 読みの近いもの "+(expansionInfo.total-expansionInfo.split).toLocaleString()+"件";
   /* 検索が実行されたことが分かるよう、検索語が変わったときだけ件数と
      一覧に軽い動きを付ける（Kota指示 2026-11-23）。即時検索の速さはそのまま */
@@ -8431,9 +8474,13 @@ function renderSuggest(){
   var q=els.searchInput.value.trim();
   if(exactTarget){ els.suggest.classList.remove("show"); els.suggest.innerHTML=""; return; }
   if(q.length<1){
-    /* 入力が空のときは検索履歴を候補に出す（検索の設定で切れる） */
+    /* 入力が空のときは、よく使う検索ワードと検索履歴を候補に出す（検索の設定で切れる） */
     if(searchSettings.hist && searchHistory.length && document.activeElement===els.searchInput){
-      els.suggest.innerHTML='<div class="sug-saved">検索履歴（タップで再検索）</div>'+searchHistory.map(function(h){ return '<button type="button" role="option" data-suggest="'+esc(h)+'" data-suggest-kind="history"><span class="sk" style="background:#8a8f98">履歴</span><span>'+esc(h)+'</span></button>'; }).join("");
+      var hrow=function(h, lab, col){ return '<button type="button" role="option" data-suggest="'+esc(h.w)+'" data-suggest-kind="history"><span class="sk" style="background:'+col+'">'+lab+'</span><span>'+esc(h.w)+'</span>'+(h.n>1? '<span style="color:var(--muted);font-size:12.5px">'+h.n+'回</span>' : '')+'</button>'; };
+      var fq=frequentWords(), hh="";
+      if(fq.length) hh+='<div class="sug-saved">よく使う検索ワード</div>'+fq.map(function(h){ return hrow(h, "頻出", "#b07d2b"); }).join("");
+      hh+='<div class="sug-saved">検索履歴（タップで再検索）</div>'+recentWords().map(function(h){ return hrow(h, "履歴", "#8a8f98"); }).join("");
+      els.suggest.innerHTML=hh;
       els.suggest.classList.add("show");
     } else { els.suggest.classList.remove("show"); els.suggest.innerHTML=""; }
     return;
