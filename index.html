@@ -1167,7 +1167,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v285';
+  window.__kgShell='v286';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -1774,7 +1774,7 @@
         <li>打ち間違いでも見つかることがあります。濁点の違い（「ぱ」と「ば」）や、英語のスペルのよくある間違い（重ね字の有無など）に対応しています。</li>
         <li>入れた言葉が特定の出演者・会場・主催者の名前だと分かったときは、その相手の公演を先に並べて表示し、それ以外の一致は「その他の一致」として分けて出します。</li>
         <li>「vol.14」のような開催回数の表記でも探せます。</li>
-        <li>チケット販売ページのURLでも探せます。チケットサイトで見つけたイベントページのURL（やイベントコード）をそのまま検索欄に貼り付けると、そのチケットで買える公演をこのガイドで探せます。</li>
+        <li>URLでも探せます。チケット販売ページのURL（やイベントコード）はもちろん、公式サイトのページや、X・Instagramの告知投稿のURLをそのまま検索欄に貼り付けると、そのリンクが登録されたイベントを探せます。</li>
         <li>日付の記憶が少し違っているときは、近い日の同じイベントを候補に出すことがあります。</li>
         <li>「ジャンル」のボタンでカテゴリに絞れます。日付や場所（都道府県・エリア・沿線）での絞り込みもできて、検索と一緒に使えます。</li>
         <li>無料のイベントだけ、有料だけ、といった料金での絞り込みもできます。中止・変更になったイベントだけを出すこともできます。</li>
@@ -2874,10 +2874,14 @@ function periodRange(preset){
    メイン検索欄にチケットページのURL（貼り付け・スキーム無し・トラッキング
    パラメータ付き等）が入力されたら、そのURLをチケットリンク（linkTicket）に
    登録したイベントを返す。URL入力は1トークンとして扱い、分割もfuzzy照合も
-   しない。照合先は linkTicket のみで、通常のフリーテキスト検索にはURL照合を
-   混ぜない。正規化は照合内部だけの処理で、検索欄の表示・保持は入力そのまま。
-   データはシートの events タブの linkTicket 列（既存の取得に含まれる）をそのまま使う */
-var KNOWN_TICKET_DOMAINS=["livepocket.jp","tiget.net","eplus.jp","pia.jp","t.pia.jp","l-tike.com","ticketpay.jp","passmarket.yahoo.co.jp","peatix.com","teket.jp","zaiko.io","ticket.rakuten.co.jp","cnplayguide.com","kyodo-osaka.co.jp","ticketme.io"];
+   しない。通常のフリーテキスト検索にはURL照合を混ぜない。正規化は照合内部
+   だけの処理で、検索欄の表示・保持は入力そのまま。
+   v286（Kota指示 2026-11-29）: 照合先を linkTicket のみから、イベントに登録
+   された全リンク（linkTicket・linkWeb・linkX・linkInstagram）へ拡張。告知
+   投稿や公式ページのURLを貼っても、そのイベントを探せる。コード単体の
+   判定（パス部分の照合）は従来どおりチケットリンクのみ。
+   データはシートの events タブのリンク列（既存の取得に含まれる）をそのまま使う */
+var KNOWN_TICKET_DOMAINS=["livepocket.jp","tiget.net","eplus.jp","pia.jp","t.pia.jp","l-tike.com","ticketpay.jp","passmarket.yahoo.co.jp","peatix.com","teket.jp","zaiko.io","ticket.rakuten.co.jp","cnplayguide.com","kyodo-osaka.co.jp","ticketme.io","x.com","twitter.com","instagram.com"];
 function normalizeTicketUrl(raw){
   var s=String(raw||"").trim().toLowerCase();
   s=s.replace(/^[a-z][a-z0-9+.-]*:\/\//,"");
@@ -2922,6 +2926,14 @@ function ticketUrlPath(normalizedUrl){
 function eventMatchesTicketUrl(linkTicket, normalizedQuery){
   if(!linkTicket || !normalizedQuery) return false;
   return normalizeTicketUrl(linkTicket).indexOf(normalizedQuery)>=0;
+}
+/* v286: URL検索の照合先はイベントの全リンク（チケット・公式・X・Instagram） */
+function eventMatchesAnyLink(ev, normalizedQuery){
+  if(!ev || !normalizedQuery) return false;
+  return eventMatchesTicketUrl(ev.linkTicket, normalizedQuery)
+      || eventMatchesTicketUrl(ev.linkWeb, normalizedQuery)
+      || eventMatchesTicketUrl(ev.linkX, normalizedQuery)
+      || eventMatchesTicketUrl(ev.linkInstagram, normalizedQuery);
 }
 /* 現在の検索入力がチケットURL検索なら正規化済みクエリを、そうでなければ null。
    候補（サジェスト）を選んだ場合は従来どおり候補条件が優先し、URL検索にはならない。
@@ -3728,7 +3740,7 @@ function contentPass(ev, opts){
         if(ev.date>urange[1] || effectiveEnd(ev)<urange[0]) return false;
       }
     }
-    return eventMatchesTicketUrl(ev.linkTicket, urlQ);
+    return eventMatchesAnyLink(ev, urlQ);
   }
   /* 期間フィルタは候補・URL検索と同じものを上で適用済み（v103） */
   /* キーワード照合は入力文字列そのまま（1語として）部分一致のみ。
@@ -5684,9 +5696,9 @@ function renderInner(){
     else if(view==="expo"){ els.emptyTitle.textContent="アフター万博特集のイベントはまだありません"; els.emptyText.textContent="検索・絞り込みを外すか、「終了したイベントも表示」をONにしてお試しください。"; }
     else if(query && (detailsState==="pending" || detailsState==="none")){ els.emptyTitle.textContent="詳細情報を読み込み中です"; els.emptyText.textContent="出演者・主催者まで含めた結果は、詳細の取得が終わると自動で表示し直します。"; }
     else if(currentTicketUrlQuery()!=null){
-      var urlHitHidden = !showEnded && allEvents.some(function(ev){ return isEnded(ev) && eventMatchesTicketUrl(ev.linkTicket, currentTicketUrlQuery()); });
-      if(urlHitHidden){ els.emptyTitle.textContent="チケットURLに合うイベントは終了しています"; els.emptyText.textContent="「終了したイベントも表示」をONにすると、そのイベントも表示されます。"; }
-      else { els.emptyTitle.textContent="チケットURLに合うイベントがありません"; els.emptyText.textContent="入力したURL・コードと一致するチケットリンクが登録されたイベントはありません。短縮URLや別ドメインへ転送されるURLは照合できません。"; }
+      var urlHitHidden = !showEnded && allEvents.some(function(ev){ return isEnded(ev) && eventMatchesAnyLink(ev, currentTicketUrlQuery()); });
+      if(urlHitHidden){ els.emptyTitle.textContent="URLに合うイベントは終了しています"; els.emptyText.textContent="「終了したイベントも表示」をONにすると、そのイベントも表示されます。"; }
+      else { els.emptyTitle.textContent="URLに合うイベントがありません"; els.emptyText.textContent="入力したURL・コードと一致するリンク（チケット・公式サイト・X・Instagram）が登録されたイベントはありません。短縮URLや別ドメインへ転送されるURLは照合できません。"; }
     }
     else if(!showEnded && allEvents.some(function(ev){ return isEnded(ev); })){ els.emptyTitle.textContent="条件に合う開催予定のイベントがありません"; els.emptyText.textContent="「終了したイベントも表示」をONにすると、過去のイベントも含めて表示されます。"; }
     else { els.emptyTitle.textContent="条件に合うイベントがありません"; els.emptyText.textContent="検索キーワードやカテゴリを変えてお試しください。"; }
