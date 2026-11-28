@@ -645,7 +645,7 @@
      Google=主軸はシートの g:{uidハッシュ} 行、保険は users/{uid}/userdata/main。
      取り込みは原則「統合」（和集合）で、端末のデータを勝手に消さない。
      反映は localStorage へ書いて1回だけ再読込 */
-  var UD_KEYS={want:'kg_trial_want_events_v1',interest:'kg_trial_interest_events_v1',lists:'kg_trial_lists_v1',follows:'kg_trial_follows_v1',prefs:'kg_trial_prefs_v1',profiles:'kg_filter_profiles_v1',learned:'kg_trial_learn_v1',showEnded:'kg_trial_show_ended',plans:'kg_trial_plans_v1',plan:'kg_trial_plan_v1',cals:'kg_trial_calendars_v1',words:'kg_trial_saved_words_v1',heat:'kg_trial_heat_v1',memos:'kg_trial_memos_v1',siglog:'kg_trial_siglog_v1'};
+  var UD_KEYS={want:'kg_trial_want_events_v1',interest:'kg_trial_interest_events_v1',lists:'kg_trial_lists_v1',follows:'kg_trial_follows_v1',prefs:'kg_trial_prefs_v1',profiles:'kg_filter_profiles_v1',learned:'kg_trial_learn_v1',showEnded:'kg_trial_show_ended',plans:'kg_trial_plans_v1',plan:'kg_trial_plan_v1',cals:'kg_trial_calendars_v1',words:'kg_trial_saved_words_v1',heat:'kg_trial_heat_v1',memos:'kg_trial_memos_v1',siglog:'kg_trial_siglog_v1',ssettings:'kg_search_settings_v1',aliases:'kg_my_aliases_v1'};
   function udArr(v){ return Array.isArray(v)? v : []; }
   function udParse(k, fb){ try{ var v=localStorage.getItem(k); return v==null? fb : JSON.parse(v); }catch(e){ return fb; } }
   function udReadLocal(){
@@ -663,7 +663,9 @@
       words:udArr(udParse(UD_KEYS.words,[])),
       heat:udParse(UD_KEYS.heat,{}),
       memos:udParse(UD_KEYS.memos,{}),
-      siglog:udArr(udParse(UD_KEYS.siglog,[]))
+      siglog:udArr(udParse(UD_KEYS.siglog,[])),
+      ssettings:udParse(UD_KEYS.ssettings,null),
+      aliases:udParse(UD_KEYS.aliases,{})
     };
   }
   function udSig(){ try{ return JSON.stringify(udReadLocal()); }catch(e){ return ''; } }
@@ -741,6 +743,12 @@
     [local.siglog, cloud.siglog].forEach(function(arr){ (arr||[]).forEach(function(e){ if(!e || !e.k) return; var key=e.k+"|"+e.id+"|"+e.at; if(slSeen[key]) return; slSeen[key]=1; sl.push({k:e.k, id:String(e.id), v:e.v, at:e.at||0}); }); });
     sl.sort(function(a,b){ return a.at-b.at; });
     out.siglog=sl.slice(-400);
+    /* 検索の設定（v289）: 端末側を優先し、無ければクラウド側 */
+    out.ssettings=(local.ssettings && typeof local.ssettings==='object')? udClone(local.ssettings) : ((cloud.ssettings && typeof cloud.ssettings==='object')? udClone(cloud.ssettings) : null);
+    /* 自分の読み・略称（v289）: 名前ごとに和集合（消さない） */
+    var aliases={};
+    [cloud.aliases, local.aliases].forEach(function(am){ if(am && typeof am==='object'){ Object.keys(am).forEach(function(n){ (Array.isArray(am[n])? am[n]:[]).forEach(function(w){ if(typeof w!=='string' || !w) return; if(!aliases[n]) aliases[n]=[]; if(aliases[n].indexOf(w)<0) aliases[n].push(w); }); }); } });
+    out.aliases=aliases;
     return out;
   }
   function udWriteLocal(d){
@@ -763,6 +771,8 @@
       if(d.heat && typeof d.heat==='object') safeSet(UD_KEYS.heat, JSON.stringify(d.heat));
       if(d.memos && typeof d.memos==='object') safeSet(UD_KEYS.memos, JSON.stringify(d.memos));
       if(Array.isArray(d.siglog)) safeSet(UD_KEYS.siglog, JSON.stringify(d.siglog));
+      if(d.ssettings && typeof d.ssettings==='object') safeSet(UD_KEYS.ssettings, JSON.stringify(d.ssettings));
+      if(d.aliases && typeof d.aliases==='object') safeSet(UD_KEYS.aliases, JSON.stringify(d.aliases));
     }catch(e){}
   }
   var udBusy=false, udLastSig='';
