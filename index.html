@@ -1179,7 +1179,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v294';
+  window.__kgShell='v295';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -1383,6 +1383,12 @@
       <label><input type="checkbox" id="ssHist"> <span><strong>検索履歴を候補に出す</strong><span class="ss-desc">検索した言葉をこの端末に覚えて、検索欄を押したときに候補に出します（他の端末には送りません）。</span></span></label>
       <div style="padding:2px 0 6px"><button type="button" id="histClear" class="btn-ghost" style="padding:6px 12px;border-radius:8px">検索履歴を消す</button></div>
       <div id="histList" style="margin:2px 0 6px;display:flex;gap:6px;flex-wrap:wrap"></div>
+      <div style="margin:2px 0 6px;display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" id="histExport" class="btn-ghost" style="padding:6px 12px;border-radius:8px">履歴をファイルに書き出す</button>
+        <button type="button" id="histImportBtn" class="btn-ghost" style="padding:6px 12px;border-radius:8px">履歴をファイルから読み込む</button>
+        <input type="file" id="histImportFile" accept=".json,application/json" style="display:none">
+      </div>
+      <p style="color:var(--muted);font-size:12.5px;margin:0 0 6px">検索履歴は端末間では同期しませんが、ファイルに書き出しておけば、別の端末で読み込んで引き継げます。読み込みは今ある履歴に足す形です。</p>
       <div style="border-top:1px dashed var(--line,#e3e3e3);padding-top:10px;margin-top:2px">
         <p style="font-size:13.5px;margin:0 0 4px"><strong>自分の読み・略称</strong> <span style="color:var(--muted);font-size:12.5px">自分だけに効きます。ログインしていると他の端末にも同期されます。共有の辞書には入りません。</span></p>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -1391,6 +1397,12 @@
           <button type="button" id="aliasAdd" class="btn-ghost" style="padding:7px 12px;border-radius:8px">追加</button>
         </div>
         <div id="aliasList" style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"></div>
+        <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" id="aliasExport" class="btn-ghost" style="padding:6px 12px;border-radius:8px">ファイルに書き出す</button>
+          <button type="button" id="aliasImportBtn" class="btn-ghost" style="padding:6px 12px;border-radius:8px">ファイルから読み込む</button>
+          <input type="file" id="aliasImportFile" accept=".json,.txt,application/json,text/plain" style="display:none">
+        </div>
+        <p style="color:var(--muted);font-size:12.5px;margin:6px 0 0">書き出したファイルは、別の端末やブラウザでも読み込めます。読み込みは今ある分に足す形で取り込みます（消えません）。「名前=読み」の形で1行ずつ書いたテキストファイルも読み込めます。</p>
       </div>
       <p class="ss-always">常に有効（切れません）：表記のそろえ（ひらがな・カタカナ・濁点・長音・全角と半角の違いの吸収）と、URLでの検索（チケット・公式サイト・XやInstagramのURLの貼り付け）。</p>
     </div>
@@ -1840,8 +1852,8 @@
         <li>読み方や書き方が分からないとき: 「読みの近いものも出す」と「単語ごとの変換を変えても探す」をオンにしておくと、「オルチュ／オルチェ」のような読みの揺れや、「ラーメンエキスポ」「RAMEN EXPO」のような単語ごとの書き方の違いでも拾い直します。どちらも、通常の探し方で見つかったものとは分けて表示するので、混ざって見えることはありません。</li>
         <li>見つからなかったとき: 「0件のときに『もしかして』を出す」をオンにしておくと、近い名前の候補を出します。候補を押せばその名前で探し直せます。</li>
         <li>メンバー名や辞書で探したくないとき: 「メンバー名でも探す」「辞書の読み・略称でも探す」を切ると、名前そのものだけに絞って探せます。逆に、グループのメンバー名しか覚えていないときはオンにしておくと便利です。</li>
-        <li>検索履歴について: 検索した言葉は回数つきでこの端末にだけ残り、よく使う言葉は候補の先頭に出ます。他の端末には送られません。履歴の一覧は設定の中で確認でき、1件ずつ消すことも、まとめて消すこともできます。候補に出したくないときは「検索履歴を候補に出す」を切ってください。</li>
-        <li>自分の呼び方で探したいとき: 設定の下のほうの「自分の読み・略称」に、名前と自分の読み・略称の組を追加すると、その言葉でも探せるようになります。自分だけに効く設定で、共有の辞書には入りません。</li>
+        <li>検索履歴について: 検索した言葉は回数つきでこの端末にだけ残り、よく使う言葉は候補の先頭に出ます。他の端末には送られません。履歴の一覧は設定の中で確認でき、1件ずつ消すことも、まとめて消すこともできます。候補に出したくないときは「検索履歴を候補に出す」を切ってください。ファイルに書き出してバックアップすることもでき、別の端末で読み込めば引き継げます。</li>
+        <li>自分の呼び方で探したいとき: 設定の下のほうの「自分の読み・略称」に、名前と自分の読み・略称の組を追加すると、その言葉でも探せるようになります。自分だけに効く設定で、共有の辞書には入りません。ファイルへの書き出し・読み込みもできます（ログインしていない端末への持ち運びや、バックアップに）。</li>
         <li>設定はこの端末に保存され、ログインしていると他の端末にも同期されます（検索履歴だけは同期されません）。表記のそろえ（ひらがな・カタカナ・濁点・長音・全角半角の吸収）とURLでの検索は、設定に関係なく常に有効です。</li>
       </ul>
     </div>
@@ -3267,6 +3279,32 @@ function saveSearchSettings(){ try{ localStorage.setItem("kg_search_settings_v1"
 var myAliases={};
 try{ var _mav=JSON.parse(localStorage.getItem("kg_my_aliases_v1")||"{}"); if(_mav && typeof _mav==="object" && !Array.isArray(_mav)) myAliases=_mav; }catch(e){}
 function saveMyAliases(){ try{ localStorage.setItem("kg_my_aliases_v1", JSON.stringify(myAliases)); }catch(e){} dictWords.memo={}; kgHayReset(); }
+/* 自分の読み・略称のファイル読み込み（v295）: 書き出したJSON、または「名前=読み」のテキストを読む。戻り値は新しく足せた件数 */
+function importAliasText(text){
+  var pairs=[], t=String(text||"").trim();
+  if(!t) return 0;
+  if(t.charAt(0)==="{" || t.charAt(0)==="["){
+    try{
+      var j=JSON.parse(t);
+      var arr=Array.isArray(j)? j : (j && Array.isArray(j.aliases)? j.aliases : []);
+      arr.forEach(function(x){ if(x && x.name && x.word) pairs.push([String(x.name).trim(), String(x.word).trim()]); });
+    }catch(e){}
+  }
+  if(!pairs.length){
+    t.split(/\r?\n/).forEach(function(line){
+      line=line.trim(); if(!line) return;
+      var m=line.split(/[=＝,\t]/);
+      if(m.length>=2){ var n=m[0].trim(), w=m.slice(1).join("").trim(); if(n && w) pairs.push([n, w]); }
+    });
+  }
+  var added=0;
+  pairs.forEach(function(p){
+    if(!p[0] || !p[1]) return;
+    if(!myAliases[p[0]]) myAliases[p[0]]=[];
+    if(myAliases[p[0]].indexOf(p[1])<0){ myAliases[p[0]].push(p[1]); added++; }
+  });
+  return added;
+}
 function kgHayReset(){ if(typeof allEvents!=="undefined" && allEvents) allEvents.forEach(function(ev){ ev._hay=null; }); }
 /* 検索履歴と「よく使う検索ワード」（v290/v291）: 端末内のみ（同期しない）。
    履歴は回数つきで残し、よく使う語は候補の先頭に出す（設定で切れる・消せる） */
@@ -3284,6 +3322,27 @@ function pushSearchHistory(q){
   histSave();
 }
 function frequentWords(){ return searchHistory.filter(function(x){ return x.n>=2; }).slice().sort(function(a,b){ return b.n-a.n || b.at-a.at; }).slice(0,5); }
+/* 検索履歴のファイル読み込み（v295）: 書き出したJSONを読む。既存分とは語ごとに合算する。戻り値は新しく増えた語の数 */
+function importHistoryText(text){
+  var t=String(text||"").trim(); if(!t) return 0;
+  var arr=null;
+  try{ var j=JSON.parse(t); arr=Array.isArray(j)? j : (j && Array.isArray(j.history)? j.history : null); }catch(e){}
+  if(!arr) return 0;
+  var byWord={};
+  searchHistory.forEach(function(h){ byWord[h.w]=h; });
+  var added=0;
+  arr.forEach(function(x){
+    var w=(typeof x==="string")? x : (x && typeof x.w==="string"? x.w : "");
+    w=String(w||"").trim(); if(!w) return;
+    var n=(x && x.n)? Math.max(1, x.n|0) : 1;
+    var at=(x && x.at)? (+x.at||0) : 0;
+    if(byWord[w]){ byWord[w].n+=n; byWord[w].at=Math.max(byWord[w].at, at); }
+    else { byWord[w]={w:w, n:n, at:at}; added++; }
+  });
+  searchHistory=Object.keys(byWord).map(function(k){ return byWord[k]; }).sort(function(a,b){ return b.at-a.at; }).slice(0,30);
+  histSave();
+  return added;
+}
 function recentWords(){ return searchHistory.slice(0,10); }
 function clearSearchHistory(){ searchHistory=[]; try{ localStorage.removeItem("kg_search_history_v1"); }catch(e){} }
 function orTermsOf(raw){ var t=String(raw||"").trim().split(/[\s　]+/).filter(Boolean); return t.length>=2? t : null; }
@@ -3341,14 +3400,32 @@ function soundKeyOf(text){
   }
   return out;
 }
+function soundSigOf(text){
+  /* 音の署名（v295）: 子音骨格に加えて母音の並びも持つ。骨格が同じ別物（例: KOBerrieS と
+     COVERS はどちらも骨格 kbls）を、母音の並びの違いで振り分けるためのもの */
+  var s=String(text||"").toLowerCase();
+  s=s.replace(/[Ａ-Ｚａ-ｚ０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0)-0xFEE0); });
+  s=s.replace(/[ァ-ヶ]/g, function(c){ return String.fromCharCode(c.charCodeAt(0)-0x60); });
+  var runs=s.match(/[a-z]+|[ぁ-ん]+|[一-龯々]+|[0-9]+/g)||[];
+  var stream="";
+  runs.forEach(function(r){ stream+= /^[ぁ-ん]+$/.test(r)? kanaToRomaji(r) : r; });
+  var vw=stream.replace(/[^aiueo]/g,"");
+  return {sk:soundKeyOf(text), vw:vw};
+}
+function vowelSubseq(hayVw, needleVw){
+  if(!needleVw) return true;
+  var i=0;
+  for(var j=0;j<hayVw.length && i<needleVw.length;j++){ if(hayVw.charAt(j)===needleVw.charAt(i)) i++; }
+  return i>=needleVw.length;
+}
 function soundKeysOfEvent(ev){
-  /* フィールド単位（タイトル／出演者1人ごと／会場／主催者）の骨格キーの集まり。
+  /* フィールド単位（タイトル／出演者1人ごと／会場／主催者）の音の署名の集まり。
      単位をまたいだ一致は拾わない（別々の言葉の子音がたまたまつながる誤検出を防ぐ。v294） */
   var n=(ev._perfList||[]).length;
   if(ev._sks!=null && ev._skN===n) return ev._sks;
-  var ks=[soundKeyOf(ev.title||""), soundKeyOf(ev.venue||""), soundKeyOf(ev.organizerName||"")];
-  (ev._perfList||[]).forEach(function(p){ ks.push(soundKeyOf(p)); });
-  ev._sks=ks.filter(function(k){ return k.length>=3; });
+  var ks=[soundSigOf(ev.title||""), soundSigOf(ev.venue||""), soundSigOf(ev.organizerName||"")];
+  (ev._perfList||[]).forEach(function(p){ ks.push(soundSigOf(p)); });
+  ev._sks=ks.filter(function(k){ return k.sk.length>=3; });
   ev._skN=n;
   return ev._sks;
 }
@@ -3465,6 +3542,35 @@ function renderHistList(){
     searchHistory=searchHistory.filter(function(x){ return x.w!==w; });
     histSave(); renderHistList();
   });
+  var hxBtn=document.getElementById("histExport");
+  if(hxBtn) hxBtn.addEventListener("click", function(){
+    if(!searchHistory.length){ toast("書き出す検索履歴がまだありません"); return; }
+    var data={app:"kansai-event-guide", type:"search-history", version:1, exportedAt:new Date().toISOString(), history:searchHistory};
+    var blob=new Blob([JSON.stringify(data, null, 2)], {type:"application/json"});
+    var a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download="search-history-"+todayStr()+".json";
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 400);
+    toast("検索履歴をファイルに書き出しました（"+searchHistory.length+"件）");
+  });
+  var hiBtn=document.getElementById("histImportBtn"), hiFile=document.getElementById("histImportFile");
+  if(hiBtn && hiFile){
+    hiBtn.addEventListener("click", function(){ hiFile.click(); });
+    hiFile.addEventListener("change", function(){
+      var f=hiFile.files && hiFile.files[0];
+      hiFile.value="";
+      if(!f) return;
+      var rd=new FileReader();
+      rd.onload=function(){
+        var added=importHistoryText(String(rd.result||""));
+        renderHistList();
+        toast(added>0? "検索履歴を読み込みました（新しい語 "+added+"件）" : "検索履歴を読み込みました");
+      };
+      rd.onerror=function(){ toast("ファイルを読めませんでした"); };
+      rd.readAsText(f);
+    });
+  }
   var addBtn=document.getElementById("aliasAdd");
   if(addBtn) addBtn.addEventListener("click", function(){
     var n=(document.getElementById("aliasName").value||"").trim(), w=(document.getElementById("aliasWord").value||"").trim();
@@ -3483,6 +3589,37 @@ function renderHistList(){
     if(myAliases[n]){ myAliases[n]=myAliases[n].filter(function(x){ return x!==w; }); if(!myAliases[n].length) delete myAliases[n]; }
     saveMyAliases(); renderAliasList(); render();
   });
+  var exBtn=document.getElementById("aliasExport");
+  if(exBtn) exBtn.addEventListener("click", function(){
+    var pairs=[];
+    Object.keys(myAliases).forEach(function(n){ (myAliases[n]||[]).forEach(function(w){ pairs.push({name:n, word:w}); }); });
+    if(!pairs.length){ toast("書き出す読み・略称がまだありません"); return; }
+    var data={app:"kansai-event-guide", type:"my-aliases", version:1, exportedAt:new Date().toISOString(), aliases:pairs};
+    var blob=new Blob([JSON.stringify(data, null, 2)], {type:"application/json"});
+    var a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download="my-aliases-"+todayStr()+".json";
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 400);
+    toast("ファイルに書き出しました（"+pairs.length+"件）");
+  });
+  var imBtn=document.getElementById("aliasImportBtn"), imFile=document.getElementById("aliasImportFile");
+  if(imBtn && imFile){
+    imBtn.addEventListener("click", function(){ imFile.click(); });
+    imFile.addEventListener("change", function(){
+      var f=imFile.files && imFile.files[0];
+      imFile.value="";
+      if(!f) return;
+      var rd=new FileReader();
+      rd.onload=function(){
+        var added=importAliasText(String(rd.result||""));
+        if(added>0){ saveMyAliases(); renderAliasList(); render(); toast("読み込みました（"+added+"件を追加）"); }
+        else toast("読み込める読み・略称が見つかりませんでした");
+      };
+      rd.onerror=function(){ toast("ファイルを読めませんでした"); };
+      rd.readAsText(f);
+    });
+  }
 })();
 /* スペース版ガイドの検索辞書（正式名→別表記・略称・読みの集合）。
    プロフィールの別名に無い語でも、辞書にあれば照合対象に含める */
@@ -4056,10 +4193,11 @@ function contentPass(ev, opts){
     if(qo && searchHay(ev).indexOf(qo)<0) return false;
     return true;
   }
-  /* 単語ごとの変換（v293）: 音の骨格キーで照合する候補判定。期間・終了・属性の条件は通常検索と同じ */
+  /* 単語ごとの変換（v293）: 音の骨格キーで照合する候補判定。期間・終了・属性の条件は通常検索と同じ。
+     v295: 骨格だけでなく母音の並び（先頭3つ）も見る。骨格が同じ別物（COVERS等）を落とす */
   if(opts.qSound!=null){
     var sks=soundKeysOfEvent(ev);
-    for(var ski=0; ski<sks.length; ski++){ if(sks[ski].indexOf(opts.qSound)>=0) return true; }
+    for(var ski=0; ski<sks.length; ski++){ if(sks[ski].sk.indexOf(opts.qSound.sk)>=0 && vowelSubseq(sks[ski].vw, opts.qSound.vw3)) return true; }
     return false;
   }
   var urlQ=currentTicketUrlQuery();
@@ -6058,8 +6196,9 @@ function renderInner(){
   }
   /* 単語ごとの変換（v293）: 通常の照合で1件も当たらなかったときだけ、音の骨格で拾い直す */
   if(searchSettings.sound && !exactTarget && currentTicketUrlQuery()==null && !endedRescue && !list.length && ["lists","fav","oshi","christmas","expo"].indexOf(view)<0){
-    var qk3=soundKeyOf(query);
-    if(qk3.length>=3){
+    var qSig3=soundSigOf(query);
+    var qk3={sk:qSig3.sk, vw3:qSig3.vw.slice(0,3)};
+    if(qk3.sk.length>=3){
       var sndList=allEvents.filter(function(ev){ return contentPass(ev, {qSound:qk3}); });
       if(sndList.length){
         var tsS=todayStr();
