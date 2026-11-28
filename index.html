@@ -1185,7 +1185,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v298';
+  window.__kgShell='v301';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -1371,7 +1371,7 @@
     <div class="search-set-row"><button type="button" class="search-set-btn" id="searchSetBtn" aria-expanded="false">検索の設定</button></div>
     <div class="search-set-panel" id="searchSetPanel" hidden>
       <div class="ss-head"><strong>検索の設定</strong><button type="button" id="searchSetClose" class="btn-ghost" style="padding:6px 12px;border-radius:8px">閉じる ✕</button></div>
-      <p style="margin:0 0 8px;font-size:13px;color:var(--muted)">検索の「言葉の当て方」を変える場所です（条件で絞る「絞り込み」とは別です）。邪魔なものは切れば済みます。使い方はヘルプの「検索の設定の使い方」にまとめています。</p>
+      <p style="margin:0 0 8px;font-size:13px;color:var(--muted)">検索の「言葉の当て方」を変える場所です（条件で絞る「絞り込み」とは別です）。邪魔なものは切れば済みます。使い方は「使い方」ページの「検索の設定の使い方」にまとめています。</p>
       <p class="ss-group">広げ方</p>
       <label><input type="checkbox" id="ssOr"> <span><strong>OR検索</strong>（スペースで区切った語の、どれかを含むものを出す）<span class="ss-desc">切っている間は、入力した文字列そのままを1語として探します。</span></span></label>
       <label><input type="checkbox" id="ssAnd"> <span><strong>ワード組み合わせ検索（AND）</strong>（スペースや「+」で区切った語の、全部を含むものだけに絞る）<span class="ss-desc">ありふれた名前を、場所や別の語と組み合わせて探すときに。入力した言葉そのままが名前として当たる場合は、そちらを優先します。OR検索がオンの間はスペース区切りはOR検索になり、「+」だけがANDになります。邪魔なときは切ってください。</span></span></label>
@@ -3893,29 +3893,37 @@ function buildArtistResolver(){
   if(artistResolveCache && artistResolveSrc===allEvents && artistResolveProf===artistProfiles && artistResolveDictVer===dictDataVer) return artistResolveCache;
   var counts={};
   allEvents.forEach(function(ev){ (ev._perfList||[]).forEach(function(p){ counts[p]=(counts[p]||0)+1; }); });
-  var profNorm={}, aliasNorm={};
+  var profNorm={}, aliasNorm={}, aliasExact={};
   Object.keys(artistProfiles).forEach(function(k){ var nk=normSearch(k); if(nk && !profNorm[nk]) profNorm[nk]=k; });
-  Object.keys(artistProfiles).forEach(function(k){ (artistProfiles[k].al||[]).forEach(function(a){ var na=normSearch(a); if(na && !aliasNorm[na]) aliasNorm[na]=k; }); });
-  var formalNorm={}, wordNorm={};
+  Object.keys(artistProfiles).forEach(function(k){ (artistProfiles[k].al||[]).forEach(function(a){ if(a && !aliasExact[a]) aliasExact[a]=k; var na=normSearch(a); if(na && !aliasNorm[na]) aliasNorm[na]=k; }); });
+  var formalNorm={}, wordNorm={}, formalExact={}, wordExact={};
   function formalScore(f){ return (artistProfiles[f]?1000000000:0)+(counts[f]||0); }
   function addDict(formal, words){
+    if(formal && !formalExact[formal]) formalExact[formal]=formal;
     var nf=normSearch(formal); if(!nf) return;
     if(!formalNorm[nf] || formalScore(formal)>formalScore(formalNorm[nf])) formalNorm[nf]=formal;
-    (words||[]).forEach(function(w){ var nw=normSearch(w); if(!nw) return; if(!wordNorm[nw] || formalScore(formal)>formalScore(wordNorm[nw])) wordNorm[nw]=formal; });
+    (words||[]).forEach(function(w){ if(w && (!wordExact[w] || formalScore(formal)>formalScore(wordExact[w]))) wordExact[w]=formal; var nw=normSearch(w); if(!nw) return; if(!wordNorm[nw] || formalScore(formal)>formalScore(wordNorm[nw])) wordNorm[nw]=formal; });
   }
   Object.keys(dictByName).forEach(function(f){
     /* 同梱辞書は種別を持たないため、シート辞書で種別=アーティストと分かるものと、
        正式名自体がアーティストプロフィールのものだけを解決に使う */
     if(dictKindByName[f]==="アーティスト" || artistProfiles[f]) addDict(f, dictByName[f]);
   });
-  var R={profNorm:profNorm, aliasNorm:aliasNorm, formalNorm:formalNorm, wordNorm:wordNorm, memo:{}};
+  var R={profNorm:profNorm, aliasNorm:aliasNorm, formalNorm:formalNorm, wordNorm:wordNorm, aliasExact:aliasExact, formalExact:formalExact, wordExact:wordExact, memo:{}};
   artistResolveCache=R; artistResolveSrc=allEvents; artistResolveProf=artistProfiles; artistResolveDictVer=dictDataVer;
   return R;
 }
 function resolveArtistStep123(p){
   if(!p) return null;
   if(artistProfiles[p]) return p;
-  var R=buildArtistResolver(), np=normSearch(p);
+  var R=buildArtistResolver();
+  /* 完全一致を正規化一致より先に見る: 記号だけが違う別グループ（例: ミライスカート* と
+     ミライスカート⁺）は正規化すると同じキーになり、正規化だけでは分けられない。
+     辞書・別名に登録された文字列そのままでの一致を優先し、記号違いの別名義を守る */
+  if(R.aliasExact[p]) return R.aliasExact[p];
+  var fx=R.formalExact[p] || R.wordExact[p] || null;
+  if(fx) return artistProfiles[fx] ? fx : (R.profNorm[normSearch(fx)] || fx);
+  var np=normSearch(p);
   if(!np) return null;
   if(R.profNorm[np]) return R.profNorm[np];
   if(R.aliasNorm[np]) return R.aliasNorm[np];
@@ -12290,7 +12298,7 @@ function refreshTlLogin(){
     if(!q){
       /* 空欄のときは、よく使う検索ワードと検索履歴を出す（本体の検索と同機能、v296） */
       if(!searchSettings.hist){ tlHideSuggest(); return; }
-      var hist=histLoad();
+      var hist=searchHistory;
       if(!hist.length){ tlHideSuggest(); return; }
       var fq=hist.filter(function(h){ return h.n>=2; });
       var rc=hist.filter(function(h){ return h.n<2; });
