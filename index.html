@@ -40,11 +40,13 @@
   .search-hint{font-size:12.5px;color:var(--muted);margin:6px 2px 0;line-height:1.5}
   .search-set-row{text-align:right;margin:2px 2px 0}
   .search-set-btn{background:none;border:none;color:var(--muted);font-size:12.5px;cursor:pointer;padding:4px 2px;text-decoration:underline}
-  .search-set-panel{border:1.5px solid var(--line,#ddd);border-radius:10px;padding:10px 12px;margin:6px 2px 0;background:var(--card,#fff)}
-  /* 設定パネルを開いている間は、検索欄まわりの固定表示を外す（v297）。
-     パネルを狭い枠に押し込めて枠内スクロールにするのではなく、パネルを
-     本来の高さで出し、ページ全体のスクロールで最後まで届くようにする */
-  .controls.ss-open{position:static}
+  /* 設定パネルは、ページに埋め込まず画面に重なるシートとして出す（v298）。
+     v294（枠内スクロール＝見える範囲が狭い）と v297（ページに埋め込み＝
+     開いている間ずっと本文に残る）の両方の失敗を受けた形。画面いっぱいの
+     高さで中だけがスクロールし、閉じればページは元のまま */
+  .search-set-panel{position:fixed;inset:10px;z-index:140;border:1.5px solid var(--line,#ddd);border-radius:12px;padding:12px 14px;background:var(--card,#fff);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;box-shadow:0 12px 40px rgba(0,0,0,.28)}
+  .ss-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 6px}
+  .ss-head strong{font-size:15px}
   .search-set-panel label{display:flex;gap:8px;align-items:flex-start;padding:7px 0;cursor:pointer;font-size:13.5px;line-height:1.5}
   .search-set-panel label+label{border-top:1px dashed var(--line,#e3e3e3)}
   .search-set-panel input{margin-top:3px}
@@ -1183,7 +1185,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v297';
+  window.__kgShell='v298';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -1368,6 +1370,7 @@
     <p class="search-hint" id="searchHint">検索は入力した文字列そのままで探します。期間・料金・曜日などの条件は「絞り込む」から選んでください。スペースや「+」で語を区切ると、全部の語を含むものだけに絞れます（例：くるみ なんば広場）。言葉の当て方（AND・OR検索・読みの近さで広げる等）は「検索の設定」で変えられます。</p>
     <div class="search-set-row"><button type="button" class="search-set-btn" id="searchSetBtn" aria-expanded="false">検索の設定</button></div>
     <div class="search-set-panel" id="searchSetPanel" hidden>
+      <div class="ss-head"><strong>検索の設定</strong><button type="button" id="searchSetClose" class="btn-ghost" style="padding:6px 12px;border-radius:8px">閉じる ✕</button></div>
       <p style="margin:0 0 8px;font-size:13px;color:var(--muted)">検索の「言葉の当て方」を変える場所です（条件で絞る「絞り込み」とは別です）。邪魔なものは切れば済みます。使い方はヘルプの「検索の設定の使い方」にまとめています。</p>
       <p class="ss-group">広げ方</p>
       <label><input type="checkbox" id="ssOr"> <span><strong>OR検索</strong>（スペースで区切った語の、どれかを含むものを出す）<span class="ss-desc">切っている間は、入力した文字列そのままを1語として探します。</span></span></label>
@@ -3562,7 +3565,9 @@ function renderHistList(){
   var BOXES={ssOr:"or", ssAnd:"and", ssExpand:"expand", ssSound:"sound", ssDym:"dym", ssMembers:"members", ssDict:"dict", ssDesc:"desc", ssSimple:"simple", ssAddr:"addr", ssEpisode:"episode", ssTier:"tier", ssHist:"hist"};
   function syncBoxes(){ Object.keys(BOXES).forEach(function(id){ var c=document.getElementById(id); if(c) c.checked=!!searchSettings[BOXES[id]]; }); }
   syncBoxes();
-  btn.addEventListener("click", function(){ var open=panel.hidden; panel.hidden=!open; btn.setAttribute("aria-expanded", open?"true":"false"); var ctl=panel.closest(".controls"); if(ctl) ctl.classList.toggle("ss-open", open); if(open){ renderAliasList(); renderHistList(); } });
+  btn.addEventListener("click", function(){ var open=panel.hidden; panel.hidden=!open; btn.setAttribute("aria-expanded", open?"true":"false"); if(open){ renderAliasList(); renderHistList(); } });
+  var ssClose=document.getElementById("searchSetClose");
+  if(ssClose) ssClose.addEventListener("click", function(){ panel.hidden=true; btn.setAttribute("aria-expanded","false"); });
   Object.keys(BOXES).forEach(function(id){
     var c=document.getElementById(id); if(!c) return;
     c.addEventListener("change", function(){
