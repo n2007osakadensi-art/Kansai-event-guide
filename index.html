@@ -40,7 +40,7 @@
   .search-hint{font-size:12.5px;color:var(--muted);margin:6px 2px 0;line-height:1.5}
   .search-set-row{text-align:right;margin:2px 2px 0}
   .search-set-btn{background:none;border:none;color:var(--muted);font-size:12.5px;cursor:pointer;padding:4px 2px;text-decoration:underline}
-  .search-set-panel{border:1.5px solid var(--line,#ddd);border-radius:10px;padding:10px 12px;margin:6px 2px 0;background:var(--card,#fff)}
+  .search-set-panel{border:1.5px solid var(--line,#ddd);border-radius:10px;padding:10px 12px;margin:6px 2px 0;background:var(--card,#fff);max-height:calc(100vh - 175px);max-height:calc(100dvh - 175px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
   .search-set-panel label{display:flex;gap:8px;align-items:flex-start;padding:7px 0;cursor:pointer;font-size:13.5px;line-height:1.5}
   .search-set-panel label+label{border-top:1px dashed var(--line,#e3e3e3)}
   .search-set-panel input{margin-top:3px}
@@ -1179,7 +1179,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v293';
+  window.__kgShell='v294';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -3341,13 +3341,16 @@ function soundKeyOf(text){
   }
   return out;
 }
-function soundKeyOfEvent(ev){
+function soundKeysOfEvent(ev){
+  /* フィールド単位（タイトル／出演者1人ごと／会場／主催者）の骨格キーの集まり。
+     単位をまたいだ一致は拾わない（別々の言葉の子音がたまたまつながる誤検出を防ぐ。v294） */
   var n=(ev._perfList||[]).length;
-  if(ev._sk!=null && ev._skN===n) return ev._sk;
-  var perf=(ev._perfList||[]).join(" ");
-  ev._sk=soundKeyOf((ev.title||"")+" "+perf+" "+(ev.venue||"")+" "+(ev.organizerName||""));
+  if(ev._sks!=null && ev._skN===n) return ev._sks;
+  var ks=[soundKeyOf(ev.title||""), soundKeyOf(ev.venue||""), soundKeyOf(ev.organizerName||"")];
+  (ev._perfList||[]).forEach(function(p){ ks.push(soundKeyOf(p)); });
+  ev._sks=ks.filter(function(k){ return k.length>=3; });
   ev._skN=n;
-  return ev._sk;
+  return ev._sks;
 }
 /* 類音展開: 正規化済みの読みから、混同しやすい音を1か所だけ置き換えた近い読みを作る。
    対象は ュ/ェ の混同（ちゆ↔ちえ等）と つ↔ち、を↔お に限る（広げすぎない） */
@@ -4055,7 +4058,9 @@ function contentPass(ev, opts){
   }
   /* 単語ごとの変換（v293）: 音の骨格キーで照合する候補判定。期間・終了・属性の条件は通常検索と同じ */
   if(opts.qSound!=null){
-    return soundKeyOfEvent(ev).indexOf(opts.qSound)>=0;
+    var sks=soundKeysOfEvent(ev);
+    for(var ski=0; ski<sks.length; ski++){ if(sks[ski].indexOf(opts.qSound)>=0) return true; }
+    return false;
   }
   var urlQ=currentTicketUrlQuery();
   if(urlQ!=null){
