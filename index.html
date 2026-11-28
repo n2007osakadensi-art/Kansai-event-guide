@@ -1163,7 +1163,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v276';
+  window.__kgShell='v277';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -1849,6 +1849,16 @@
   <div class="page-scroll"><div class="sample-feed" id="sampleFeed"><p style="color:var(--muted)">読み込み中…</p></div></div>
 </div>
 <div class="psheet" id="profSheet" role="dialog" aria-modal="true" aria-label="プロフィール"><div class="psheet-panel" id="profSheetPanel"></div></div>
+<div class="psheet" id="kgQrOverlay" role="dialog" aria-modal="true" aria-label="QRコード" style="z-index:170"><div class="psheet-panel" style="top:auto">
+  <div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">QRコード</span><button type="button" class="ps-close" id="kgQrClose" aria-label="閉じる">✕</button></div>
+  <div style="padding:6px 18px 22px;text-align:center">
+    <h3 id="kgQrTitle" style="margin:6px 0 10px;font-size:17px"></h3>
+    <div id="kgQrBox" style="display:flex;justify-content:center;padding:12px;background:#fff;border-radius:12px;min-height:120px;align-items:center"></div>
+    <p id="kgQrUrl" style="word-break:break-all;font-size:12px;color:var(--muted);margin:12px 0 6px"></p>
+    <p style="font-size:13px;margin:6px 0 12px">このQRコードを読み取ると、このページが開きます。フライヤーやSNSへの掲載に使えます。</p>
+    <button type="button" class="modal-fav" id="kgQrCopy">URLをコピー</button>
+  </div>
+</div></div>
 <div class="tl-overlay" id="tlOverlay" role="dialog" aria-modal="true" aria-label="タイムライン">
   <div class="sg-top tl-top">
     <span class="sg-brand">TIMELINE</span>
@@ -5070,6 +5080,7 @@ function openDirDetail(kind, name){
   view = kind==="artist" ? "artistDetail" : kind==="venue" ? "venueDetail" : "organizerDetail";
   if(kind==="artist") kgSetPageHash("#/artist/"+encodeURIComponent(name));
   else if(kind==="venue") kgSetPageHash("#/venue/"+encodeURIComponent(name));
+  else if(kind==="organizer") kgSetPageHash("#/organizer/"+encodeURIComponent(name));
   render();
   window.scrollTo({top:0});
 }
@@ -5246,6 +5257,15 @@ function renderDetailInner(){
   }
   els.detailBody.innerHTML=body;
   wireCardImages(els.detailBody);
+  var dNote=els.detailBody.querySelector(".prof-note");
+  if(dNote){
+    var srow=document.createElement("div");
+    srow.style.cssText="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap";
+    srow.innerHTML='<button class="modal-fav" type="button" id="detailShareBtn">共有する</button><button class="modal-fav" type="button" id="detailQrBtn">QRコード</button>';
+    dNote.parentNode.insertBefore(srow, dNote.nextSibling);
+    var dsb=document.getElementById("detailShareBtn"); if(dsb) dsb.addEventListener("click", function(){ kgShareProfile(kind, name); });
+    var dqb=document.getElementById("detailQrBtn"); if(dqb) dqb.addEventListener("click", function(){ kgShowQr(name, kgProfileUrl(kind, name)); });
+  }
   var tbb=document.getElementById("tlBackBtn");
   if(tbb) tbb.addEventListener("click", function(){ tlResume(); });
   els.detailBody.querySelectorAll("[data-cal-nav]").forEach(function(b){ b.addEventListener("click", function(){ var dt=new Date(detailCal.ym+"-01T00:00:00"); dt.setMonth(dt.getMonth()+Number(b.getAttribute("data-cal-nav"))); detailCal.ym=dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0"); detailCal.day=null; renderDetail(); }); });
@@ -6273,6 +6293,7 @@ function openModal(ev){
     + '<div class="mini-acts-row">'
     + '<button class="mini-btn'+(isFav?" on":"")+'" type="button" id="modalFav">'+(isFav?"♥ お気に入り中":"♡ お気に入り")+'</button>'
     + '<button class="mini-btn" type="button" id="modalShare">共有</button>'
+    + '<button class="mini-btn" type="button" id="modalQr">QRコード</button>'
     + '<button class="mini-btn" type="button" id="modalList">'+(inListsCount? "✓ リスト（"+inListsCount+"）" : "＋ リスト")+'</button>'
     + '<button class="mini-btn'+(isPlan?" on":"")+'" type="button" id="modalPlan">'+(isPlan?"✓ 回しプラン":"＋ 回しプラン")+(planPatterns.length>1 && activePattern()? "："+esc(activePattern().name) : "")+'</button>'
     + ((ev.date===todayStr() && !isEnded(ev) && !/^【中止】/.test(ev.title||""))? '<button class="mini-btn" type="button" id="modalRoute">このイベントの後で回せる現場</button>' : '')
@@ -6307,6 +6328,7 @@ function openModal(ev){
     else if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(shareText).then(function(){ toast("共有文をコピーしました"); }, function(){ toast("コピーできませんでした"); }); }
     else { toast("このブラウザでは共有できません"); }
   });
+  var mqr=document.getElementById("modalQr"); if(mqr) mqr.addEventListener("click", function(){ kgShowQr(ev.title, KG_ORIGIN+"#/event/"+ev.id); });
   document.getElementById("modalList").addEventListener("click", function(){ openListPicker("event", String(ev.id)); });
   document.getElementById("modalPlan").addEventListener("click", function(){ togglePlan(String(ev.id)); openModal(ev); render(); });
   /* 見ているイベントを起点に回せる現場へ（v104）。起点の基準時刻はこの公演の終了時刻 */
@@ -8202,7 +8224,7 @@ function applyData(events, cachedSavedAt, cachedSlim, cachedLite){
 var deepLinkDone=false;
 var kgHashOpened=false;
 /* ページごとURL（スペース版と同形式、2026-11-26）: #/event/<id>、#/artist/<名前>、
-   #/venue/<名前>。詳細やプロフィールを開くとアドレスバーのURLがそのページのものに
+   #/venue/<名前>、#/organizer/<名前>（主催者は v277 で追加）。詳細やプロフィールを開くとアドレスバーのURLがそのページのものに
    更新され、閉じると一覧側のURLに戻る。そのURLを直接開くと対象ページが表示される。
    存在しないID・名前では通常画面のまま。ボタンは追加しない（URLの取得は
    アドレスバーと標準の共有／コピー操作で行う） */
@@ -8213,7 +8235,7 @@ function kgSetPageHash(h){
   }catch(e){}
 }
 function kgPageHash(){
-  var m=(location.hash||"").match(/^#\/(event|artist|venue)\/(.+)$/);
+  var m=(location.hash||"").match(/^#\/(event|artist|venue|organizer)\/(.+)$/);
   if(!m) return null;
   var v=m[2]; try{ v=decodeURIComponent(v); }catch(e){}
   return {kind:m[1], value:v};
@@ -8232,6 +8254,8 @@ function kgOpenHashTarget(forceT){
     if(artistProfileFor(rn) || artistEvents(rn).length){ kgHashOpened=true; openDirDetail("artist", rn); }
   } else if(t.kind==="venue"){
     if(venueProfileFor(t.value) || allEvents.some(function(ev){ return (ev.venue||"")===t.value; })){ kgHashOpened=true; openDirDetail("venue", t.value); }
+  } else if(t.kind==="organizer"){
+    if(organizerProfileFor(t.value) || allEvents.some(function(ev){ return (ev.organizerName||"")===t.value; })){ kgHashOpened=true; openDirDetail("organizer", t.value); }
   }
 }
 window.addEventListener("hashchange", function(){
@@ -10995,6 +11019,7 @@ function openProfSheet(kind, name){
   document.body.style.overflow="hidden";
   if(kind==="artist") kgSetPageHash("#/artist/"+encodeURIComponent(name));
   else if(kind==="venue") kgSetPageHash("#/venue/"+encodeURIComponent(name));
+  else if(kind==="organizer") kgSetPageHash("#/organizer/"+encodeURIComponent(name));
 }
 function closeProfSheet(){
   profSheetState.open=false;
@@ -11027,6 +11052,69 @@ function psToggleFollow(){
   if(tlState.open || tlState.suspended) renderTlMe();
   renderProfSheet();
 }
+/* 共有とQRコード（v277、Kota発案）: SNSなどで広めてもらうための導線。
+   共有はイベント詳細の共有と同じ流儀で、本文にURLまで含めて端末の
+   共有機能へ渡す（無い環境ではコピー）。QRは同梱の生成ライブラリ
+   （assets/qrcode.js）を、初めて使う時だけ読み込む */
+var KG_ORIGIN="https://n2007osakadensi-art.github.io/Kansai-event-guide/";
+var kgQrLibP=null, kgQrCurrentUrl="";
+function kgLoadQrLib(){
+  if(window.qrcode) return Promise.resolve(true);
+  if(kgQrLibP) return kgQrLibP;
+  kgQrLibP=new Promise(function(res){
+    var sc=document.createElement("script");
+    sc.src="assets/qrcode.js";
+    sc.onload=function(){ res(!!window.qrcode); };
+    sc.onerror=function(){ kgQrLibP=null; res(false); };
+    document.head.appendChild(sc);
+  });
+  return kgQrLibP;
+}
+function kgCopyText(t, msg){
+  function done(){ toast(msg); }
+  if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(t).then(done, function(){ kgCopyFallback(t); done(); }); }
+  else { kgCopyFallback(t); done(); }
+}
+function kgCopyFallback(t){
+  try{ var ta=document.createElement("textarea"); ta.value=t; ta.style.position="fixed"; ta.style.opacity="0"; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta); }catch(e){}
+}
+function kgShareText(text){
+  if(navigator.share){ navigator.share({text:text}).catch(function(){}); }
+  else kgCopyText(text, "共有文をコピーしました");
+}
+function kgShowQr(title, url){
+  var ov=document.getElementById("kgQrOverlay"); if(!ov) return;
+  kgQrCurrentUrl=url;
+  document.getElementById("kgQrTitle").textContent=title;
+  document.getElementById("kgQrUrl").textContent=url;
+  var box=document.getElementById("kgQrBox");
+  box.innerHTML='<p style="margin:0;color:#555">読み込み中…</p>';
+  ov.classList.add("open");
+  kgLoadQrLib().then(function(ok){
+    if(!ov.classList.contains("open")) return;
+    if(!ok){ box.innerHTML='<p style="margin:0;color:#555">QRコードを表示できませんでした。下のURLを使ってください。</p>'; return; }
+    try{
+      var qr=qrcode(0, "M");
+      qr.addData(url);
+      qr.make();
+      box.innerHTML=qr.createSvgTag(5, 12);
+      var svg=box.querySelector("svg"); if(svg){ svg.style.width="220px"; svg.style.height="220px"; }
+    }catch(e){ box.innerHTML='<p style="margin:0;color:#555">QRコードを表示できませんでした。下のURLを使ってください。</p>'; }
+  });
+}
+function kgProfileUrl(kind, name){ return KG_ORIGIN+"#/"+kind+"/"+encodeURIComponent(name); }
+function kgShareProfile(kind, name){
+  var label=kind==="artist"? "出演者" : kind==="venue"? "会場" : "主催者";
+  kgShareText(name+"（"+label+"）の公演一覧｜関西イベントガイド\n"+kgProfileUrl(kind, name));
+}
+(function(){
+  var c=document.getElementById("kgQrClose");
+  if(c) c.addEventListener("click", function(){ var ov=document.getElementById("kgQrOverlay"); if(ov) ov.classList.remove("open"); });
+  var cp=document.getElementById("kgQrCopy");
+  if(cp) cp.addEventListener("click", function(){ if(kgQrCurrentUrl) kgCopyText(kgQrCurrentUrl, "URLをコピーしました"); });
+  var ov=document.getElementById("kgQrOverlay");
+  if(ov) ov.addEventListener("click", function(e){ if(e.target===ov) ov.classList.remove("open"); });
+})();
 function renderProfSheet(){
   var panel=document.getElementById("profSheetPanel"); if(!panel) return;
   var kind=profSheetState.kind, name=profSheetState.name;
@@ -11056,6 +11144,7 @@ function renderProfSheet(){
     + (handle? '<p class="ps-handle">'+esc(handle)+'</p>' : "")
     + profStatsHTML(kind, evs, upcoming)
     + '<div style="margin-top:10px"><button class="modal-fav'+(followed?" on":"")+'" type="button" id="psFollowBtn">'+followLabel+'</button></div>'
+    + '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="modal-fav" type="button" id="psShareBtn">共有する</button><button class="modal-fav" type="button" id="psQrBtn">QRコード</button></div>'
     + '<p class="prof-note">'+(kind==="artist" ? "推し登録がフォローです。公演がタイムラインの「フォロー中」に流れます。" : "フォローすると、タイムラインの「フォロー中」に流れます。")+'</p>'
     + '</div>'
     + '<div class="ps-tabs"><button type="button" class="fopt" data-ps-tab="sched" aria-pressed="'+(profSheetState.tab==="sched")+'">スケジュール</button><button type="button" class="fopt" data-ps-tab="info" aria-pressed="'+(profSheetState.tab==="info")+'">情報</button></div>'
@@ -11098,6 +11187,8 @@ function renderProfSheet(){
   var cb=document.getElementById("psClose"); if(cb) cb.addEventListener("click", closeProfSheet);
   var bb=document.getElementById("psBack"); if(bb) bb.addEventListener("click", closeProfSheet);
   var fb=document.getElementById("psFollowBtn"); if(fb) fb.addEventListener("click", psToggleFollow);
+  var shb=document.getElementById("psShareBtn"); if(shb) shb.addEventListener("click", function(){ kgShareProfile(kind, name); });
+  var qrb=document.getElementById("psQrBtn"); if(qrb) qrb.addEventListener("click", function(){ kgShowQr(name, kgProfileUrl(kind, name)); });
   panel.querySelectorAll("[data-ps-tab]").forEach(function(b){ b.addEventListener("click", function(){ profSheetState.tab=b.getAttribute("data-ps-tab"); renderProfSheet(); }); });
   panel.querySelectorAll("[data-ps-ev]").forEach(function(b){ b.addEventListener("click", function(){ var ev=profSheetState.all[Number(b.getAttribute("data-ps-ev"))]; if(ev){ els.overlay.classList.add("prof-above"); openModal(ev); } }); });
   panel.querySelectorAll("[data-ps-co]").forEach(function(b){ b.addEventListener("click", function(){ openProfSheet("artist", b.getAttribute("data-ps-co")); }); });
