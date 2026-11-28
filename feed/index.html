@@ -642,27 +642,33 @@ function buildFeedArtistResolver(){
   if(feedArtistResolveCache && feedArtistResolveSrc===allEvents && feedArtistResolveVer===feedHayVer) return feedArtistResolveCache;
   var counts={};
   allEvents.forEach(function(ev){ (ev._perfList||[]).forEach(function(p){ counts[p]=(counts[p]||0)+1; }); });
-  var profNorm={}, aliasNorm={};
+  var profNorm={}, aliasNorm={}, aliasExact={};
   Object.keys(feedArtistProfiles).forEach(function(k){ var nk=normSearch(k); if(nk && !profNorm[nk]) profNorm[nk]=k; });
-  Object.keys(feedArtistProfiles).forEach(function(k){ (feedArtistProfiles[k].al||[]).forEach(function(a){ var na=normSearch(a); if(na && !aliasNorm[na]) aliasNorm[na]=k; }); });
-  var formalNorm={}, wordNorm={};
+  Object.keys(feedArtistProfiles).forEach(function(k){ (feedArtistProfiles[k].al||[]).forEach(function(a){ if(a && !aliasExact[a]) aliasExact[a]=k; var na=normSearch(a); if(na && !aliasNorm[na]) aliasNorm[na]=k; }); });
+  var formalNorm={}, wordNorm={}, formalExact={}, wordExact={};
   function formalScore(f){ return (feedArtistProfiles[f]?1000000000:0)+(counts[f]||0); }
   function addDict(formal, words){
+    if(formal && !formalExact[formal]) formalExact[formal]=formal;
     var nf=normSearch(formal); if(!nf) return;
     if(!formalNorm[nf] || formalScore(formal)>formalScore(formalNorm[nf])) formalNorm[nf]=formal;
-    (words||[]).forEach(function(w){ var nw=normSearch(w); if(!nw) return; if(!wordNorm[nw] || formalScore(formal)>formalScore(wordNorm[nw])) wordNorm[nw]=formal; });
+    (words||[]).forEach(function(w){ if(w && (!wordExact[w] || formalScore(formal)>formalScore(wordExact[w]))) wordExact[w]=formal; var nw=normSearch(w); if(!nw) return; if(!wordNorm[nw] || formalScore(formal)>formalScore(wordNorm[nw])) wordNorm[nw]=formal; });
   }
   Object.keys(feedDictByName).forEach(function(f){
     if(feedDictKindByName[f]==="アーティスト" || feedArtistProfiles[f]) addDict(f, feedDictByName[f]);
   });
-  var R={profNorm:profNorm, aliasNorm:aliasNorm, formalNorm:formalNorm, wordNorm:wordNorm, memo:{}};
+  var R={profNorm:profNorm, aliasNorm:aliasNorm, formalNorm:formalNorm, wordNorm:wordNorm, aliasExact:aliasExact, formalExact:formalExact, wordExact:wordExact, memo:{}};
   feedArtistResolveCache=R; feedArtistResolveSrc=allEvents; feedArtistResolveVer=feedHayVer;
   return R;
 }
 function feedResolveArtistStep123(p){
   if(!p) return null;
   if(feedArtistProfiles[p]) return p;
-  var R=buildFeedArtistResolver(), np=normSearch(p);
+  var R=buildFeedArtistResolver();
+  /* 完全一致を正規化一致より先に見る（本体と同仕様: 記号だけが違う別グループを守る） */
+  if(R.aliasExact[p]) return R.aliasExact[p];
+  var fx=R.formalExact[p] || R.wordExact[p] || null;
+  if(fx) return feedArtistProfiles[fx] ? fx : (R.profNorm[normSearch(fx)] || fx);
+  var np=normSearch(p);
   if(!np) return null;
   if(R.profNorm[np]) return R.profNorm[np];
   if(R.aliasNorm[np]) return R.aliasNorm[np];
