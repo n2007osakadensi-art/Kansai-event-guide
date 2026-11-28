@@ -1167,7 +1167,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v282';
+  window.__kgShell='v284';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -1767,9 +1767,12 @@
     </div>
     <div class="help-sec"><h3>イベントの探し方</h3>
       <ul>
-        <li>上の検索欄には、イベント名・出演者名・会場名・主催者名の、どれを入れても探せます。入力の途中でも候補が出ます。</li>
-        <li>読み方（ひらがな）でも探せます。英字の大文字・小文字や、全角・半角の違いは気にしなくて大丈夫です。</li>
+        <li>上の検索欄には、イベント名・出演者名・会場名・主催者名の、どれを入れても探せます。名前の一部だけでも探せますし、入力の途中でも候補が出ます。</li>
+        <li>読み方でも探せます。カタカナでもひらがなでも大丈夫で、記号まじりの名前も読み方で引けるように登録しています（たとえば「∀-Chu☆」は「オルチュ」で探せます）。</li>
+        <li>表記の違いは気にしなくて大丈夫です。英字の大文字・小文字、全角・半角、ひらがなとカタカナの違い、小さい仮名（ゃ・っ）、長音（ー）の有無、スペースや記号の有無は、自動でそろえて照合します。</li>
         <li>略称や愛称、別の書き方でも見つかるようにしています。正式な名前と、略称・読み方・別名を結びつけてあるので、思い出した書き方のままで探せます。</li>
+        <li>打ち間違いでも見つかることがあります。濁点の違い（「ぱ」と「ば」）や、英語のスペルのよくある間違い（重ね字の有無など）に対応しています。</li>
+        <li>入れた言葉が特定の出演者・会場・主催者の名前だと分かったときは、その相手の公演を先に並べて表示し、それ以外の一致は「その他の一致」として分けて出します。</li>
         <li>「vol.14」のような開催回数の表記でも探せます。</li>
         <li>チケット販売ページのURLでも探せます。チケットサイトで見つけたイベントページのURL（やイベントコード）をそのまま検索欄に貼り付けると、そのチケットで買える公演をこのガイドで探せます。</li>
         <li>日付の記憶が少し違っているときは、近い日の同じイベントを候補に出すことがあります。</li>
@@ -11514,7 +11517,7 @@ function refreshTlLogin(){
     var cm=e.target.closest("[data-tlcal-mgr]");
     if(cm){ openCalMgrInTimeline(); return; }
     var cb2=e.target.closest("[data-tlcal]");
-    if(cb2){ tlResetQuery(); tlScopeArtist=null; tlScopePreset=null; tlScopeListId=null; tlCalId=cb2.getAttribute("data-tlcal"); tlState.items=buildTimelineItems(); tlState.idx=0; renderTlScope(); tlBuildTicker(); tlApplyMode(); if(!tlState.items.length) toast("このマイタブには表示できるイベントがありません"); return; }
+    if(cb2){ tlResetQuery(); tlScopeArtist=null; tlScopePreset=null; tlScopeListId=null; tlCalId=cb2.getAttribute("data-tlcal"); tlState.items=buildTimelineItems(); tlState.idx=0; renderTlScope(); tlBuildTicker(); tlApplyMode(); if(!tlState.items.length){ var g2=tlGate(); toast(g2==="loading" ? "出演者情報を読み込み中です" : g2==="failed" ? "出演者情報を読み込めませんでした" : "このマイタブには表示できるイベントがありません"); } return; }
     var b=e.target.closest("[data-tlscope]"); if(!b) return;
     var v=b.getAttribute("data-tlscope");
     tlResetQuery();
@@ -11528,12 +11531,9 @@ function refreshTlLogin(){
     tlApplyMode();
     if(!tlState.items.length){
       if(tlState.timer) clearTimeout(tlState.timer);
-      if(prefs.tlMode!=="feed"){
-        var st=tlEl("tlStage");
-        if(st) st.innerHTML='<section class="tl-slide"><div class="tl-end"><h2>この範囲には表示できるイベントがありません</h2><p>お気に入り・行きたい・気になるの印や、リストへの追加をすると、ここに流れます。</p></div></section>';
-        var cnt=tlEl("tlCount"); if(cnt) cnt.textContent="0 / 0";
-      }
-      toast("この範囲には表示できるイベントがありません");
+      var gate=tlGate();
+      if(prefs.tlMode!=="feed"){ tlShow(0); }
+      toast(gate==="loading" ? "出演者情報を読み込み中です" : gate==="failed" ? "出演者情報を読み込めませんでした" : (tlScopePreset==="follow" ? "フォロー中のイベントはまだありません" : "この範囲のイベントはまだありません"));
     }
   });
   var sortEl=tlEl("tlSort");
