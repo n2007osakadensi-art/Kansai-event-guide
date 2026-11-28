@@ -1163,7 +1163,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v272';
+  window.__kgShell='v273';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7230,7 +7230,7 @@ function scoreEventFor(ev, pv){
   var s=0;
   var cats=evCategories(ev);
   if(cats.some(function(c){ return pv.cats.indexOf(c)>=0; })) s+=4;
-  if(ev._perfList.some(function(p){ return pv.artists.indexOf(p)>=0; })) s+=6;
+  if((ev._perfList||[]).some(function(p){ return pv.artists.indexOf(p)>=0; })) s+=6;
   if(pv.prefs.indexOf(ev.prefecture)>=0 || (ev.area && pv.areas.indexOf(ev.area)>=0)) s+=3;
   if(pv.free && isFreeEvent(ev)) s+=2.5;
   if(pv.weekend && evOverlapsWeekendOrHoliday(ev)) s+=2;
@@ -7250,7 +7250,7 @@ function scoreEventFor(ev, pv){
 function scoreEvent(ev){ return scoreEventFor(ev, prefs); }
 function prefMatchAny(ev, pv){
   if(evCategories(ev).some(function(c){ return pv.cats.indexOf(c)>=0; })) return true;
-  if(ev._perfList.some(function(p){ return pv.artists.indexOf(p)>=0; })) return true;
+  if((ev._perfList||[]).some(function(p){ return pv.artists.indexOf(p)>=0; })) return true;
   if(pv.prefs.indexOf(ev.prefecture)>=0 || (ev.area && pv.areas.indexOf(ev.area)>=0)) return true;
   if(pv.free && isFreeEvent(ev)) return true;
   if(pv.weekend && evOverlapsWeekendOrHoliday(ev)) return true;
@@ -8152,6 +8152,11 @@ function maybeOpenStartFeed(){
   }, 600);
 }
 function applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite){
+  /* データの入口の門番（v273）: キャッシュ・軽量スナップショット・反映待ち
+     など、どの経路から来たイベントでも、描画側が前提にする派生項目
+     （_perfList）が配列でなければここで補う。1件の形の崩れで一覧全体が
+     描画エラーになる事故（v271）を二度と起こさないための恒常対策 */
+  events.forEach(function(ev){ if(ev && !Array.isArray(ev._perfList)){ ev._perfList=splitPerfs(ev.performers); } });
   /* 反映待ち（v57）: シート由来データは lastSheetEvents にそのまま保持し、
      表示用 allEvents にはこの端末の送信分を重ねたものを使う。
      キャッシュ保存はシート由来データに対して行われるため、反映待ちは混ざらない */
@@ -8372,6 +8377,7 @@ function evCacheStore(value){
   }).catch(function(){ return false; });
 }
 function evCachePut(events, lite){
+  slimSnapshotWrite(events);
   /* 保存側の件数ガード（v232）: 既存キャッシュ（1,000件以上）より極端に
      少ない結果は、部分的な読み込みの可能性が高いので保存しない。
      壊れた部分データが端末内の正常な控えを置き換えるのを防ぐ */
@@ -8379,6 +8385,37 @@ function evCachePut(events, lite){
     if(cur && cur.events && cur.events.length>=1000 && events.length < Math.floor(cur.events.length*0.6)) return false;
     return evCachePutInner(events, lite);
   });
+}
+/* 軽量スナップショット（v271で新設・v273で形を完全化）: IndexedDB の控えが
+   端末の容量不足などで消えた場合でも、次回起動で真っ白な読み込み画面を
+   見せないための保険。開催予定分だけを localStorage（IndexedDB とは別の
+   保存領域）に小さく残す。項目は通常の軽量データと同じ形にそろえる
+   （v271 では項目を絞りすぎて描画エラーになった反省から、出演者・リンク・
+   備考まで含める。重い説明文だけを除く）。書き込みは裏で行い、容量不足で
+   失敗しても本処理には影響させない */
+var SLIM_LS_KEY="kg_slim_events_v1";
+function slimSnapshotWrite(events){
+  try{
+    setTimeout(function(){
+      try{
+        var slim=[];
+        events.forEach(function(ev){
+          if(!ev || ev.id==null || isEnded(ev)) return;
+          slim.push({id:ev.id, title:ev.title||"", date:ev.date||"", dateEnd:ev.dateEnd||"", timeLabel:ev.timeLabel||"", startMin:(ev.startMin==null?null:ev.startMin), endMin:(ev.endMin==null?null:ev.endMin), venue:ev.venue||"", sheetVs:ev.sheetVs||"", area:ev.area||"", prefecture:ev.prefecture||"", category:ev.category||"", categories:(Array.isArray(ev.categories)?ev.categories.slice():ev.categories||""), subCategories:(Array.isArray(ev.subCategories)?ev.subCategories.slice():[]), price:ev.price||"", performers:ev.performers||"", description:"", linkWeb:ev.linkWeb||"", linkTicket:ev.linkTicket||"", linkX:ev.linkX||"", linkInstagram:ev.linkInstagram||"", organizerName:ev.organizerName||"", imageUrl:ev.imageUrl||"", isFree:!!ev.isFree, priceClass:ev.priceClass||"", notes:ev.notes||"", relatedIds:(Array.isArray(ev.relatedIds)?ev.relatedIds.slice():[]), performersNone:!!ev.performersNone, collabCafe:!!ev.collabCafe, _views:(ev._views==null?null:ev._views), _impressions:(ev._impressions==null?null:ev._impressions)});
+        });
+        if(slim.length<500) return;
+        localStorage.setItem(SLIM_LS_KEY, JSON.stringify({savedAt:Date.now(), events:slim}));
+      }catch(e){}
+    }, 0);
+  }catch(e){}
+}
+function slimSnapshotRead(){
+  try{
+    var raw=localStorage.getItem(SLIM_LS_KEY); if(!raw) return null;
+    var d=JSON.parse(raw);
+    if(d && Array.isArray(d.events) && d.events.length>=500) return d;
+  }catch(e){}
+  return null;
 }
 function evCachePutInner(events, lite){
   /* 容量不足の端末では全件保存が失敗することがある。その場合は
@@ -8461,10 +8498,18 @@ function load(force){
   /* 端末内に保存データがあれば即表示し、最新の取得は裏で続ける。
      保存データがない初回だけ、従来どおり取得完了を待つ */
   try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
-  var mirrorWait=Promise.race([restoreLocalMirror(), new Promise(function(res){ setTimeout(res, 4000); })]);
+  /* ミラー復元とキャッシュ読みは並行に進める（v271・v273で再投入）:
+     復元が遅い端末でも一覧の表示を待たせない。復元の待ち上限は1.5秒に
+     縮め、上限を超えた場合は復元が終わった時点で状態を読み直して
+     画面に反映する */
+  var mirrorSettled=false;
+  var mirrorP=restoreLocalMirror().then(function(){ mirrorSettled=true; });
+  var mirrorWait=Promise.race([mirrorP, new Promise(function(res){ setTimeout(res, 1500); })]);
+  var cacheP=evCacheGet();
   mirrorWait.then(function(){
   resyncLocalState();
-  evCacheGet().then(function(cached){
+  if(!mirrorSettled){ mirrorP.then(function(){ resyncLocalState(); if(allEvents.length) render(); }); }
+  cacheP.then(function(cached){
     if(cached && cached.events && cached.events.length){
       detailsState = cached.lite ? "pending" : "merged";
       try{ applyData(cached.events, cached.savedAt, cached.slim, cached.lite); }
@@ -8482,7 +8527,19 @@ function load(force){
          手動操作（force）では常に最新を取得する */
       if(force || cached.lite || (ageMin>=60 && !dataSaver)) startNetworkLoad(true);
     }else{
-      startNetworkLoad(false);
+      /* IndexedDB の控えが無い（消えた）場合でも、localStorage の軽量
+         スナップショットがあれば先に一覧だけ出して、裏で最新を取りに
+         行く（v271で新設、v273で形を完全化して再投入）。真っ白な
+         読み込み画面のまま待たせないため */
+      var slimSnap=slimSnapshotRead();
+      if(slimSnap){
+        detailsState="pending";
+        try{ applyData(slimSnap.events, slimSnap.savedAt, true, true); }
+        catch(e){ startNetworkLoad(false); return; }
+        startNetworkLoad(true);
+      }else{
+        startNetworkLoad(false);
+      }
     }
   });
   });
