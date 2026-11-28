@@ -1153,6 +1153,10 @@
   .tl-fcard .tl-ev-title{font-size:clamp(19px,2.6vw,24px)}
   .tl-feed-end{flex:none;max-width:680px;width:100%;margin:6px auto 0;text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center}
   .tl-feed-end p{margin:0;color:rgba(244,242,236,.7);font-size:13.5px}
+  .tl-state{max-width:680px;margin:24px auto;padding:28px 20px;text-align:center;color:#f4f2ec}
+  .tl-state h3{margin:0 0 8px;font-size:17px}
+  .tl-state p{margin:0;font-size:14px;line-height:1.7;opacity:.85}
+  .search-tier-divider{grid-column:1/-1;margin:12px 0 2px;padding:10px 4px 0;border-top:2px solid var(--line,#ddd);color:var(--muted,#777);font-size:13.5px;font-weight:700}
   .sg-banner button.tl-start{background:transparent;border:1.5px solid #f2c14e;color:#f2c14e}
 </style>
 <script>
@@ -1163,7 +1167,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v280';
+  window.__kgShell='v281';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -1733,6 +1737,32 @@
         <li>当日の急な中止や変更は、公式のSNSだけで知らされることも少なくありません。出かける前に、イベントの詳しい画面から公式のページもあわせて確認してください。</li>
         <li>掲載もれがないよう、毎日見直しを続けています。それでも載っていないイベントを見つけたときは、ページ下の「掲載・修正依頼」から教えてください。公式の発表で確認できれば掲載します。</li>
         <li>間違いや変更に気づいたときも、同じ「掲載・修正依頼」から教えてください。公式の発表と照らして直します。</li>
+      </ul>
+    </div>
+    <div class="help-sec"><h3>これからの改善（ロードマップ）</h3>
+      <p>このサイトは完成ではなく、使いながら育てています。今、力を入れているのは次のことです。</p>
+      <ul>
+        <li>読み込みの速さと安定さ：回線が遅いときや古い端末でも、止まらずに使えるようにし続けています。</li>
+        <li>ログインと同期の確実さ：別の端末でも同じ内容で使えることを、確実にしていきます。</li>
+        <li>掲載もれの補完と、載っている情報の詳しさの底上げ。</li>
+        <li>おすすめの精度：あなたの印やフォローをもとに、一人ひとりに合う表示を磨いていきます。</li>
+      </ul>
+      <p>仕組みの関係で、どうしても起きる遅延もあります。</p>
+      <ul>
+        <li>情報は公式の発表を確認してから載せるため、発表から掲載まで少し時間がかかることがあります。</li>
+        <li>イベントの詳しい内容は段階を追って発表されるため、載ったばかりのイベントは情報が少なく、後から詳しくなります。</li>
+        <li>端末側に保存された表示が最新の状態に切り替わるまで、少し時間がかかることがあります。その場合は、しばらく待つか開き直してください。</li>
+        <li>画像が多いページでは、画像の表示に時間がかかることがあります。</li>
+      </ul>
+    </div>
+    <div class="help-sec"><h3>これまでに改善したこと</h3>
+      <ul>
+        <li>検索で、読み方・略称・別の書き方でも見つかるようにしました。アーティスト名で探したときは、その出演イベントが前に並ぶようにしました。</li>
+        <li>読み込みの途中で「0件」と見えてしまう問題を直し、読み込み中だと分かる表示にしました。</li>
+        <li>アーティスト・会場・主催者・イベントのページに、共有ボタンとQRコードを付けました。</li>
+        <li>気持ちの度合い（5段階）と、自分だけのメモを使えるようにしました。</li>
+        <li>中止・変更になったイベントだけを絞り込めるようにしました。</li>
+        <li>同じ出演者のページが、表記の違いで分かれてしまう問題を直しました。</li>
       </ul>
     </div>
     <div class="help-sec"><h3>イベントの探し方</h3>
@@ -3544,6 +3574,50 @@ function searchHay(ev){
   ev._hay=normSearch(parts.filter(Boolean).join(" "));
   return ev._hay;
 }
+/* 名前解決と段分け（v281）: 打った言葉が登録済みの名前（アーティスト・会場・
+   主催者）にちょうど当たるとき、その分野で一致したイベントを前に並べ、
+   残りの部分一致は「その他の一致」として分ける。言葉そのものは変えず、
+   何も隠さない。実測の発端は "Unity" 検索（本来17件に無関係8件が混入）。
+   監査: docs/loading-and-search-audit-20261128.md */
+var searchTierInfo=null;
+var qresCache={key:"", res:null};
+function resolveQueryName(raw){
+  var q=normSearch(String(raw||"").trim().replace(/\s+/g," "));
+  if(!q || q.length<2) return null;
+  var hits=[];
+  var f=resolveArtistName(String(raw||"").trim());
+  var pidx=buildPerfIndex();
+  if(f && pidx[f]){
+    var denotes = normSearch(f)===q || (readingByName[f] && normSearch(readingByName[f])===q) || dictWords(f).some(function(w){ return normSearch(w)===q; });
+    if(denotes) hits.push({kind:"artist", name:f, field:"出演イベント"});
+  }
+  var vHit={};
+  allEvents.forEach(function(ev){
+    if(!ev.venue || vHit[ev.venue]) return;
+    var cand=[ev.venue, stripVenueSuffix(ev.venue)];
+    var vp=venueProfileFor(ev.venue);
+    if(vp){ if(vp.n) cand.push(vp.n); (vp.al||[]).forEach(function(a){ cand.push(a); }); }
+    for(var ci=0; ci<cand.length; ci++){ if(cand[ci] && normSearch(cand[ci])===q){ vHit[ev.venue]=1; break; } }
+  });
+  Object.keys(vHit).forEach(function(v){ hits.push({kind:"venue", name:v, field:"開催イベント"}); });
+  var oHit={};
+  allEvents.forEach(function(ev){ var o=(ev.organizerName||"").trim(); if(o && !oHit[o] && normSearch(o)===q) oHit[o]=1; });
+  Object.keys(oHit).forEach(function(o){ hits.push({kind:"organizer", name:o, field:"主催イベント"}); });
+  if(hits.length!==1) return null;
+  return hits[0];
+}
+function resolveQueryNameCached(raw){
+  var key=String(raw||"")+"|"+allEvents.length+"|"+detailsState;
+  if(qresCache.key===key) return qresCache.res;
+  var r=resolveQueryName(raw);
+  qresCache={key:key, res:r};
+  return r;
+}
+function searchTierOf(ev, res){
+  if(res.kind==="artist") return ev._perfList.some(function(p){ return resolveArtistName(p)===res.name || normSearch(p)===normSearch(res.name); })? 0:1;
+  if(res.kind==="venue") return sameVenueFacility(ev.venue||"", res.name)? 0:1;
+  return ((ev.organizerName||"").trim()===res.name)? 0:1;
+}
 /* 候補選択時の完全一致判定：イベント名＝そのタイトルの公演のみ、
    アーティスト＝出演者欄にその名前が exactly ある公演のみ、
    会場＝その会場（会場DBで同一施設と判定される表記ゆれを含む）のみ */
@@ -5137,6 +5211,11 @@ function artistCalHTML(evs){
   h+='</div>';
   return h;
 }
+function detailEmptyHTML(kind){
+  if((kind==="artist"||kind==="organizer") && (detailsState==="pending"||detailsState==="none")) return '<div class="state"><h2>出演者情報を読み込み中です</h2><p>読み込みが終わると、このページの公演が表示し直されます。そのまま少しお待ちください。</p></div>';
+  if((kind==="artist"||kind==="organizer") && detailsState==="failed") return '<div class="state"><h2>出演者情報を読み込めませんでした</h2><p>通信の状態を確認して、開き直してください。</p></div>';
+  return '<div class="state"><h2>開催予定のイベントはありません</h2><p>新しい公演が掲載されるとここに表示されます。</p></div>';
+}
 function renderDetailInner(){
   if(!detailCtx) return;
   var kind=detailCtx.kind, name=detailCtx.name;
@@ -5252,7 +5331,7 @@ function renderDetailInner(){
   if(typeof tlState!=="undefined" && tlState.suspended) body='<button type="button" class="tl-backbar" id="tlBackBtn">← タイムラインに戻る</button>'+body;
   if(kind==="artist") body+=artistCalHTML(evs);
   body+='<h3 style="margin:18px 0 10px;font-size:16px">開催予定・開催中（'+shownUpcoming.length+'件）</h3>'
-    + (shownUpcoming.length? '<div class="grid">'+shownUpcoming.map(cardHTML).join("")+'</div>' : '<div class="state"><h2>開催予定のイベントはありません</h2><p>新しい公演が掲載されるとここに表示されます。</p></div>');
+    + (shownUpcoming.length? '<div class="grid">'+shownUpcoming.map(cardHTML).join("")+'</div>' : detailEmptyHTML(kind));
   if(shownPast.length){
     body+='<h3 style="margin:22px 0 10px;font-size:16px">終了したイベント（'+shownPast.length+'件）</h3><div class="grid">'+shownPast.map(cardHTML).join("")+'</div>';
   }
@@ -5423,6 +5502,14 @@ function renderOshiBar(){
 
 /* ---------- 一覧の分割表示（スマホで数千件を一度に描画しない） ---------- */
 var PAGE_SIZE=48, gridShown=0, currentList=[];
+function gridChunkHTML(from, to){
+  var html="";
+  for(var i=from;i<to;i++){
+    if(searchTierInfo && i===searchTierInfo.split) html+='<div class="search-tier-divider">その他の一致（名前の一部などが含まれるもの）</div>';
+    html+=cardHTML(currentList[i]);
+  }
+  return html;
+}
 function renderGrid(){
   /* 特集ビューではカード（サムネイル）の枠を特集の世界観に切り替える（v56） */
   if(els.grid){ els.grid.classList.toggle("grid-xmas", view==="christmas"); els.grid.classList.toggle("grid-expo", view==="expo"); }
@@ -5449,7 +5536,7 @@ function renderGrid(){
     return;
   }
   gridShown=Math.min(PAGE_SIZE, currentList.length);
-  els.grid.innerHTML=currentList.slice(0,gridShown).map(cardHTML).join("");
+  els.grid.innerHTML=gridChunkHTML(0, gridShown);
   wireCardImages(els.grid);
   updateMore();
 }
@@ -5543,6 +5630,15 @@ function renderInner(){
   }
   renderHomeExtras();
   var list=filtered();
+  searchTierInfo=null;
+  if(!exactTarget && query.trim() && ["lists","fav","oshi","christmas","expo"].indexOf(view)<0){
+    var qres=resolveQueryNameCached(query);
+    if(qres){
+      var t0=[], t1=[];
+      list.forEach(function(ev){ (searchTierOf(ev, qres)===0? t0:t1).push(ev); });
+      if(t0.length && t1.length){ list=t0.concat(t1); searchTierInfo={kind:qres.kind, name:qres.name, field:qres.field, split:t0.length, total:list.length}; }
+    }
+  }
   currentList=list;
   currentGuideBadges={};
   var epQbadge=episodeQueryOf(query);
@@ -5558,6 +5654,7 @@ function renderInner(){
     + (activeFilterCount()>0 ? " ・ 絞り込み "+activeFilterCount()+"条件" : "")
     + (endedRescue ? " ・ 検索に当たったのが終了したイベントのみのため、終了分を表示しています" : (!showEnded && endedHidden>0 ? " ・ 終了した"+endedHidden.toLocaleString()+"件は非表示中" : ""));
   if(episodeQueryOf(query) && Object.keys(currentGuideBadges).length) els.resultLine.innerHTML += " ・ 話数・回数はガイド集計（公式番号がない公演は開催順）";
+  if(searchTierInfo) els.resultLine.innerHTML += " ・ 「"+esc(searchTierInfo.name)+"」の"+searchTierInfo.field+" "+searchTierInfo.split.toLocaleString()+"件／その他の一致 "+(searchTierInfo.total-searchTierInfo.split).toLocaleString()+"件";
   /* 検索が実行されたことが分かるよう、検索語が変わったときだけ件数と
      一覧に軽い動きを付ける（Kota指示 2026-11-23）。即時検索の速さはそのまま */
   if(query!==lastSearchFxQuery){
@@ -8351,7 +8448,8 @@ function applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite){
     if(typeof tlState!=="undefined" && tlState.open){
       tlState.items=buildTimelineItems();
       if(prefs.tlMode==="feed"){ renderTlMe(); var tf=tlEl("tlFeed"); var tst=tf?tf.scrollTop:0; tlRenderFeed(); if(tf) tf.scrollTop=tst; }
-      else if(tlState.items.length){ if(tlState.idx>=tlState.items.length) tlState.idx=tlState.items.length-1; tlShow(tlState.idx); }
+      else { if(tlState.idx>=tlState.items.length) tlState.idx=Math.max(0, tlState.items.length-1); tlShow(tlState.idx); }
+      if(typeof profSheetState!=="undefined" && profSheetState.open){ try{ renderProfSheet(); }catch(e){} }
     }
   }catch(e){}
   if(window.__kgBootMarkOk) window.__kgBootMarkOk();
@@ -10026,7 +10124,7 @@ els.moreBtn.addEventListener("click", function(){
   var start=gridShown;
   gridShown=Math.min(gridShown+PAGE_SIZE, currentList.length);
   if(gridShown<=start) return;
-  els.grid.insertAdjacentHTML("beforeend", currentList.slice(start, gridShown).map(cardHTML).join(""));
+  els.grid.insertAdjacentHTML("beforeend", gridChunkHTML(start, gridShown));
   wireCardImages(els.grid);
   updateMore();
 });
@@ -10499,6 +10597,26 @@ function tlIdNum(ev){ var n=parseInt(ev.id,10); return isNaN(n)? Number.MAX_SAFE
    本体検索と同じ照合で探す（フィードアプリの検索と同じ考え方）。
    終了分だけが当たる場合は終了分も出す（本体検索の救済と同じ） */
 var tlQuery="", tlExactTarget=null, tlSearchTotal=0, tlSearchRescued=false;
+/* タイムラインの関門（v281）: 出演者・主催者は詳細データ（2便目）で届くため、
+   結合が終わるまではフォロー中・推し等が0件にしか見えない。その間を
+   「無い」と見せないための状態判定と表示。監査: docs/loading-and-search-audit-20261128.md */
+function tlGate(){
+  var needs = tlScopePreset==="follow" || tlScopePreset==="oshi" || !!tlScopeArtist || !!tlCalId || !!(tlQuery || tlExactTarget);
+  if(!needs) return null;
+  if(detailsState==="pending" || detailsState==="none") return "loading";
+  if(detailsState==="failed") return "failed";
+  return null;
+}
+function tlStateBlock(kind){
+  if(kind==="loading") return '<div class="tl-state"><h3>出演者情報を読み込み中です</h3><p>読み込みが終わると、フォロー中のイベントがここに表示されます。そのまま少しお待ちください。</p></div>';
+  if(kind==="failed") return '<div class="tl-state"><h3>出演者情報を読み込めませんでした</h3><p>通信の状態を確認してください。自動でもう一度取得しています。フォローや推しの登録自体は消えていません。</p></div>';
+  if(tlScopePreset==="follow"){
+    var fc=favPerfs.size+follows.venues.length+follows.organizers.length+savedWords.length;
+    if(!fc) return '<div class="tl-state"><h3>フォロー中のイベントはまだありません</h3><p>出演者・会場・主催者をフォローすると、その公演がここに流れてきます。</p></div>';
+    return '<div class="tl-state"><h3>フォロー中のイベントはまだありません</h3><p>フォローした相手の開催予定のイベントは、まだ掲載されていません。新しい公演が載ると、ここに流れてきます。</p></div>';
+  }
+  return '<div class="tl-state"><h3>この範囲のイベントはまだありません</h3><p>範囲を切り替えるか、印を付けたイベントが増えると、ここに表示されます。</p></div>';
+}
 function buildTimelineItems(){
   if(tlQuery || tlExactTarget){
     /* 本体の検索そのもの（filtered()）を、検索語と候補選択だけ差し替えて
@@ -10630,7 +10748,11 @@ function tlEndSlideHTML(){
 }
 function tlShow(i){
   var n=tlState.items.length+1;
-  if(!tlState.items.length) return;
+  if(!tlState.items.length){
+    var stE=tlEl("tlStage"); if(stE) stE.innerHTML=tlStateBlock(tlGate() || "empty");
+    var cntE=tlEl("tlCount"); if(cntE) cntE.textContent="";
+    return;
+  }
   tlState.idx=((i%n)+n)%n;
   var st=tlEl("tlStage"); if(!st) return;
   st.innerHTML = tlState.idx<tlState.items.length ? tlSlideHTML(tlState.items[tlState.idx]) : tlEndSlideHTML();
@@ -10676,6 +10798,12 @@ function tlRenderFeed(){
   var keepMe=(meEl && meEl.parentNode===feed)? meEl : null;
   if(keepMe) feed.removeChild(keepMe);
   feed.scrollTop=0;
+  var gate=tlGate();
+  if(gate || !tlState.items.length){
+    feed.innerHTML=tlStateBlock(gate || "empty");
+    if(keepMe) feed.insertBefore(keepMe, feed.firstChild);
+    return;
+  }
   feed.innerHTML=tlState.items.map(function(ev){
     return '<button type="button" class="tl-fcard" data-tl-id="'+esc(String(ev.id))+'">'+tlMediaHTML(ev)+tlBodyHTML(ev, "h3")+'</button>';
   }).join("")
@@ -11177,7 +11305,10 @@ function renderProfSheet(){
     if(upcoming.length){
       h+='<p class="ps-sec">開催予定・開催中（'+upcoming.length+'件）</p>'+upcoming.map(function(ev, i){ return psRowHTML(ev, i); }).join("");
     } else {
-      h+='<p class="ps-sec">開催予定・開催中</p><p>開催予定のイベントはまだ掲載されていません。</p>';
+      var psEmptyMsg = ((profSheetState.kind==="artist"||profSheetState.kind==="organizer") && (detailsState==="pending"||detailsState==="none")) ? "出演者情報を読み込み中です。読み込みが終わると表示し直します。"
+        : ((profSheetState.kind==="artist"||profSheetState.kind==="organizer") && detailsState==="failed") ? "出演者情報を読み込めませんでした。通信の状態を確認して、開き直してください。"
+        : "開催予定のイベントはまだ掲載されていません。";
+      h+='<p class="ps-sec">開催予定・開催中</p><p>'+psEmptyMsg+'</p>';
     }
     if(past.length){
       h+='<p class="ps-sec">終了したイベント（'+past.length+'件）</p>'+past.slice(0,20).map(function(ev, j){ return psRowHTML(ev, upcoming.length+j); }).join("");
