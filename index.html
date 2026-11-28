@@ -45,6 +45,9 @@
   .search-set-panel label+label{border-top:1px dashed var(--line,#e3e3e3)}
   .search-set-panel input{margin-top:3px}
   .search-set-panel .ss-desc{color:var(--muted);font-size:12.5px;display:block}
+  .search-set-panel .ss-group{font-weight:700;font-size:13px;color:var(--muted);margin:12px 0 0}
+  .search-set-panel .ss-group:first-child{margin-top:0}
+  .search-set-panel .ss-always{font-size:12.5px;color:var(--muted);line-height:1.6;border-top:1px dashed var(--line,#e3e3e3);padding-top:8px;margin:10px 0 0}
   .search-box{flex:1;display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:0 12px;min-height:46px}
   .search-box svg{flex:none;color:var(--muted)}
   .search-box input{flex:1;border:0;outline:0;background:transparent;color:var(--ink);min-height:44px;font-size:16px;min-width:0}
@@ -1176,7 +1179,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v289';
+  window.__kgShell='v290';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -1361,9 +1364,21 @@
     <p class="search-hint" id="searchHint">検索は入力した文字列そのままで探します。期間・料金・曜日などの条件は「絞り込む」から選んでください。言葉の当て方（OR検索・読みの近さで広げる等）は「検索の設定」で変えられます。</p>
     <div class="search-set-row"><button type="button" class="search-set-btn" id="searchSetBtn" aria-expanded="false">検索の設定</button></div>
     <div class="search-set-panel" id="searchSetPanel" hidden>
+      <p class="ss-group">広げ方</p>
       <label><input type="checkbox" id="ssOr"> <span><strong>OR検索</strong>（スペースで区切った語の、どれかを含むものを出す）<span class="ss-desc">切っている間は、入力した文字列そのままを1語として探します。</span></span></label>
       <label><input type="checkbox" id="ssExpand"> <span><strong>読みの近いものも出す</strong>（類音展開）<span class="ss-desc">「ちゅ」と「ちぇ」のような読みの混同を広げて探し、結果は「読みの近いもの」として分けて表示します。</span></span></label>
+      <label><input type="checkbox" id="ssMembers"> <span><strong>メンバー名でも探す</strong><span class="ss-desc">グループのメンバー名でも、そのグループの公演を探せます。</span></span></label>
+      <label><input type="checkbox" id="ssDict"> <span><strong>辞書の読み・略称で探す</strong><span class="ss-desc">ガイドの検索辞書に登録された読み・略称・別表記でも探せます。</span></span></label>
+      <label><input type="checkbox" id="ssSimple"> <span><strong>タイトルの年号・副題を外して探す</strong><span class="ss-desc">「〜2026」のような年号や副題を落とした形でも探せます（登録タイトルは変わりません）。</span></span></label>
+      <label><input type="checkbox" id="ssAddr"> <span><strong>住所の書き方の違いを吸収する</strong><span class="ss-desc">丁目・番地の書き方が違っても、住所で探せます。</span></span></label>
+      <label><input type="checkbox" id="ssEpisode"> <span><strong>話数・回数で探す</strong><span class="ss-desc">「vol.10」「第3回」のような番号でも探せます。</span></span></label>
+      <label><input type="checkbox" id="ssDesc"> <span><strong>説明文も検索対象にする</strong><span class="ss-desc">通常は対象外です。説明文の中の言葉でも探したいときだけ。</span></span></label>
+      <p class="ss-group">出し方</p>
+      <label><input type="checkbox" id="ssTier"> <span><strong>名前が1つに決まるときは、その相手を先に出す</strong><span class="ss-desc">残りの部分一致は「その他の一致」として分けて表示します。</span></span></label>
       <label><input type="checkbox" id="ssDym"> <span><strong>0件のときに「もしかして」を出す</strong><span class="ss-desc">見つからなかったとき、近い名前の候補を出します。</span></span></label>
+      <p class="ss-group">候補と履歴</p>
+      <label><input type="checkbox" id="ssHist"> <span><strong>検索履歴を候補に出す</strong><span class="ss-desc">検索した言葉をこの端末に覚えて、検索欄を押したときに候補に出します（他の端末には送りません）。</span></span></label>
+      <div style="padding:2px 0 6px"><button type="button" id="histClear" class="btn-ghost" style="padding:6px 12px;border-radius:8px">検索履歴を消す</button></div>
       <div style="border-top:1px dashed var(--line,#e3e3e3);padding-top:10px;margin-top:2px">
         <p style="font-size:13.5px;margin:0 0 4px"><strong>自分の読み・略称</strong> <span style="color:var(--muted);font-size:12.5px">自分だけに効きます。ログインしていると他の端末にも同期されます。共有の辞書には入りません。</span></p>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -1373,6 +1388,7 @@
         </div>
         <div id="aliasList" style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"></div>
       </div>
+      <p class="ss-always">常に有効（切れません）：表記のそろえ（ひらがな・カタカナ・濁点・長音・全角と半角の違いの吸収）と、URLでの検索（チケット・公式サイト・XやInstagramのURLの貼り付け）。</p>
     </div>
     <div class="view-tabs" role="tablist" aria-label="表示切り替え">
       <button class="view-tab" role="tab" data-view="home" aria-selected="true" type="button">トップ</button>
@@ -1799,7 +1815,7 @@
         <li>入れた言葉が特定の出演者・会場・主催者の名前だと分かったときは、その相手の公演を先に並べて表示し、それ以外の一致は「その他の一致」として分けて出します。</li>
         <li>「vol.14」のような開催回数の表記でも探せます。</li>
         <li>URLでも探せます。チケット販売ページのURL（やイベントコード）はもちろん、公式サイトのページや、X・Instagramの告知投稿のURLをそのまま検索欄に貼り付けると、そのリンクが登録されたイベントを探せます。アーティストや主催者のアカウントのURLを貼ると、その相手のイベントがまとめて出ます（名前が分からないときの探し方としても使えます）。</li>
-        <li>検索欄のそばの「検索の設定」で、言葉の当て方を変えられます。スペースで区切った語のどれかを含むものを出す「OR検索」（邪魔になるときは切れます）、「ちゅ」と「ちぇ」のような読みの混同を広げて探す「読みの近いもの」（結果は分けて表示します）、見つからなかったときに近い名前を出す「もしかして」があります。</li>
+        <li>検索欄のそばの「検索の設定」で、言葉の当て方を変えられます。「広げ方」（OR検索・読みの近いもの・メンバー名・辞書の読みや略称・年号や副題を外した形・住所の書き方の吸収・話数や回数・説明文を対象にする）、「出し方」（名前が1つに決まるときはその相手を先に出す・0件のときの「もしかして」）、「候補と履歴」（検索履歴を候補に出す・履歴を消す）が切り替えられます。邪魔になるものは切れば済みます。表記のそろえ（ひらがな・カタカナ・濁点など）とURLでの検索は常に有効です。</li>
         <li>「自分の読み・略称」も検索の設定から追加できます。自分の呼び方や読み方を登録しておくと、その言葉でも探せるようになります。自分だけに効く設定で、ログインしていると他の端末にも同期されます（みんなで使う共有の辞書とは別です）。</li>
         <li>日付の記憶が少し違っているときは、近い日の同じイベントを候補に出すことがあります。</li>
         <li>「ジャンル」のボタンでカテゴリに絞れます。日付や場所（都道府県・エリア・沿線）での絞り込みもできて、検索と一緒に使えます。</li>
@@ -3225,12 +3241,26 @@ function normSearch(s){
    ・自分の読み・略称: 利用者が自分用に追加する読み・略称。共有の検索辞書とは別で、
      その人にだけ効く（userdata の aliases で同期）。dictWords の合流点で足すので、
      通常検索・候補・名前解決のすべてに同じく効く */
-var searchSettings={or:false, expand:true, dym:true};
-try{ var _ssv=JSON.parse(localStorage.getItem("kg_search_settings_v1")||"null"); if(_ssv && typeof _ssv==="object"){ searchSettings.or=!!_ssv.or; searchSettings.expand=_ssv.expand!==false; searchSettings.dym=_ssv.dym!==false; } }catch(e){}
+var searchSettings={or:false, expand:true, dym:true, members:true, dict:true, desc:false, simple:true, addr:true, episode:true, tier:true, hist:true};
+try{ var _ssv=JSON.parse(localStorage.getItem("kg_search_settings_v1")||"null"); if(_ssv && typeof _ssv==="object"){ Object.keys(searchSettings).forEach(function(k){ if(typeof _ssv[k]==="boolean") searchSettings[k]=_ssv[k]; }); } }catch(e){}
 function saveSearchSettings(){ try{ localStorage.setItem("kg_search_settings_v1", JSON.stringify(searchSettings)); }catch(e){} }
 var myAliases={};
 try{ var _mav=JSON.parse(localStorage.getItem("kg_my_aliases_v1")||"{}"); if(_mav && typeof _mav==="object" && !Array.isArray(_mav)) myAliases=_mav; }catch(e){}
-function saveMyAliases(){ try{ localStorage.setItem("kg_my_aliases_v1", JSON.stringify(myAliases)); }catch(e){} dictWords.memo={}; if(typeof allEvents!=="undefined" && allEvents) allEvents.forEach(function(ev){ ev._hay=null; }); }
+function saveMyAliases(){ try{ localStorage.setItem("kg_my_aliases_v1", JSON.stringify(myAliases)); }catch(e){} dictWords.memo={}; kgHayReset(); }
+function kgHayReset(){ if(typeof allEvents!=="undefined" && allEvents) allEvents.forEach(function(ev){ ev._hay=null; }); }
+/* 検索履歴（v290）: 端末内のみ（同期しない）。候補の先頭に出す（設定で切れる・消せる） */
+var searchHistory=[];
+try{ var _shv=JSON.parse(localStorage.getItem("kg_search_history_v1")||"[]"); if(Array.isArray(_shv)) searchHistory=_shv.filter(function(x){ return typeof x==="string" && x; }).slice(0,15); }catch(e){}
+function pushSearchHistory(q){
+  if(!searchSettings.hist) return;
+  q=String(q||"").trim();
+  if(q.length<2 || q.indexOf("://")>=0) return;
+  searchHistory=searchHistory.filter(function(x){ return x!==q; });
+  searchHistory.unshift(q);
+  searchHistory=searchHistory.slice(0,15);
+  try{ localStorage.setItem("kg_search_history_v1", JSON.stringify(searchHistory)); }catch(e){}
+}
+function clearSearchHistory(){ searchHistory=[]; try{ localStorage.removeItem("kg_search_history_v1"); }catch(e){} }
 function orTermsOf(raw){ var t=String(raw||"").trim().split(/[\s　]+/).filter(Boolean); return t.length>=2? t : null; }
 /* 類音展開: 正規化済みの読みから、混同しやすい音を1か所だけ置き換えた近い読みを作る。
    対象は ュ/ェ の混同（ちゆ↔ちえ等）と つ↔ち、を↔お に限る（広げすぎない） */
@@ -3277,6 +3307,7 @@ function dymNameList(){
     var forms={}; forms[normSearch(label)]=1;
     dictWords(label).forEach(function(w){ forms[normSearch(w)]=1; });
     if(readingByName[label]) forms[normSearch(readingByName[label])]=1;
+    var _ap=artistProfileFor(label); if(_ap && _ap.al) _ap.al.forEach(function(a){ forms[normSearch(a)]=1; });
     list.push({label:label, kind:kind, forms:Object.keys(forms).filter(Boolean)});
   }
   allEvents.forEach(function(ev){
@@ -3314,12 +3345,22 @@ function renderAliasList(){
 (function(){
   var btn=document.getElementById("searchSetBtn"), panel=document.getElementById("searchSetPanel");
   if(!btn || !panel) return;
-  var cOr=document.getElementById("ssOr"), cEx=document.getElementById("ssExpand"), cDy=document.getElementById("ssDym");
-  function syncBoxes(){ if(cOr) cOr.checked=searchSettings.or; if(cEx) cEx.checked=searchSettings.expand; if(cDy) cDy.checked=searchSettings.dym; }
+  var BOXES={ssOr:"or", ssExpand:"expand", ssDym:"dym", ssMembers:"members", ssDict:"dict", ssDesc:"desc", ssSimple:"simple", ssAddr:"addr", ssEpisode:"episode", ssTier:"tier", ssHist:"hist"};
+  function syncBoxes(){ Object.keys(BOXES).forEach(function(id){ var c=document.getElementById(id); if(c) c.checked=!!searchSettings[BOXES[id]]; }); }
   syncBoxes();
   btn.addEventListener("click", function(){ var open=panel.hidden; panel.hidden=!open; btn.setAttribute("aria-expanded", open?"true":"false"); if(open) renderAliasList(); });
-  function changed(){ searchSettings.or=!!(cOr&&cOr.checked); searchSettings.expand=!!(cEx&&cEx.checked); searchSettings.dym=!!(cDy&&cDy.checked); saveSearchSettings(); render(); }
-  [cOr,cEx,cDy].forEach(function(c){ if(c) c.addEventListener("change", changed); });
+  Object.keys(BOXES).forEach(function(id){
+    var c=document.getElementById(id); if(!c) return;
+    c.addEventListener("change", function(){
+      var k=BOXES[id];
+      searchSettings[k]=!!c.checked;
+      saveSearchSettings();
+      if(k==="members" || k==="dict" || k==="desc") kgHayReset();
+      render();
+    });
+  });
+  var hc=document.getElementById("histClear");
+  if(hc) hc.addEventListener("click", function(){ clearSearchHistory(); toast("検索履歴を消しました"); });
   var addBtn=document.getElementById("aliasAdd");
   if(addBtn) addBtn.addEventListener("click", function(){
     var n=(document.getElementById("aliasName").value||"").trim(), w=(document.getElementById("aliasWord").value||"").trim();
@@ -3742,24 +3783,28 @@ function searchHay(ev){
     if(readingByName[p]) parts.push(readingByName[p]);
     var ap=artistProfileFor(p);
     if(ap && ap.al && ap.al.length) parts.push(ap.al.join(" "));
-    var dw=dictWords(p); if(dw.length) parts.push(dw.join(" "));
-    /* グループならメンバー名でも探せるようにする */
-    var mems=groupMembers(p); if(mems.length) parts.push(mems.join(" "));
+    var dw=hayDictWords(p); if(dw.length) parts.push(dw.join(" "));
+    /* グループならメンバー名でも探せるようにする（検索の設定で切れる） */
+    if(searchSettings.members){ var mems=groupMembers(p); if(mems.length) parts.push(mems.join(" ")); }
   });
+  if(searchSettings.desc && ev.description) parts.push(ev.description);
   tagsOf(ev).forEach(function(t){ parts.push(t.tag); });
-  var tdw=dictWords(ev.title); if(tdw.length) parts.push(tdw.join(" "));
-  var vdw=dictWords(ev.venue); if(vdw.length) parts.push(vdw.join(" "));
+  var tdw=hayDictWords(ev.title); if(tdw.length) parts.push(tdw.join(" "));
+  var vdw=hayDictWords(ev.venue); if(vdw.length) parts.push(vdw.join(" "));
   venueVariants(ev.venue).forEach(function(vv){ if(vv!==ev.venue) parts.push(vv); });
   var vp=venueProfileFor(ev.venue);
   if(vp){
     if(vp.n) parts.push(vp.n);
     if(vp.al && vp.al.length) parts.push(vp.al.join(" "));
     if(vp.ad){ parts.push(vp.ad); addressVariants(vp.ad).forEach(function(av){ if(av!==vp.ad) parts.push(av); }); }
-    if(vp.n){ var ndw=dictWords(vp.n); if(ndw.length) parts.push(ndw.join(" ")); venueVariants(vp.n).forEach(function(vv){ if(vv!==vp.n) parts.push(vv); }); }
+    if(vp.n){ var ndw=hayDictWords(vp.n); if(ndw.length) parts.push(ndw.join(" ")); venueVariants(vp.n).forEach(function(vv){ if(vv!==vp.n) parts.push(vv); }); }
   }
   ev._hay=normSearch(parts.filter(Boolean).join(" "));
   return ev._hay;
 }
+/* 検索の設定「辞書の読み・略称で探す」がOFFのときは共有辞書を hay に入れない
+   （自分の読み・略称は常に入れる） */
+function hayDictWords(name){ if(searchSettings.dict) return dictWords(name); var a=myAliases[name]; return a? a.slice() : []; }
 /* 名前解決と段分け（v281）: 打った言葉が登録済みの名前（アーティスト・会場・
    主催者）にちょうど当たるとき、その分野で一致したイベントを前に並べ、
    残りの部分一致は「その他の一致」として分ける。言葉そのものは変えず、
@@ -3927,7 +3972,7 @@ function contentPass(ev, opts){
   /* キーワード照合は入力文字列そのまま（1語として）部分一致のみ。
      スペースで分割して複数の条件にしたり、語を抜き出して別の条件に
      変えたりはしない */
-  var epQ=episodeQueryOf(query);
+  var epQ=searchSettings.episode? episodeQueryOf(query) : null;
   if(epQ && !epQ.bare){
     /* 入力文字列そのままの照合を先に見る：公式名そのまま（番号付きタイトル等）の
        検索を話数解釈で潰さない。当たらなければ話数照合で判定する */
@@ -3952,13 +3997,13 @@ function contentPass(ev, opts){
   }
   var q=normSearch(String(query||"").trim().replace(/\s+/g," "));
   if(q && searchHay(ev).indexOf(q)<0){
-    /* 住所の表記ゆれ：丁目・番地の書き方が違っても住所で照合する */
-    if(/[\d０-９]/.test(String(query||"")) || /市|区|町|村|丁目|番地/.test(String(query||""))){
+    /* 住所の表記ゆれ：丁目・番地の書き方が違っても住所で照合する（検索の設定で切れる） */
+    if(searchSettings.addr && (/[\d０-９]/.test(String(query||"")) || /市|区|町|村|丁目|番地/.test(String(query||"")))){
       var aq=addrNormText(query);
       if(aq && searchHay(ev).indexOf(aq)>=0) return true;
     }
-    /* 簡易検索：年号・副題を落としたタイトルキーでも照合する（登録タイトルは変えない） */
-    var sq=simpleTitleKey(String(query||"").trim());
+    /* 簡易検索：年号・副題を落としたタイトルキーでも照合する（登録タイトルは変えない。検索の設定で切れる） */
+    var sq=searchSettings.simple? simpleTitleKey(String(query||"").trim()) : "";
     if(!sq || simpleHay(ev).indexOf(sq)<0){
       /* 番号だけの書き方（「シリーズ名 107」等）は話数照合でも拾う */
       if(epQ && epQ.bare && episodeMatch(ev, epQ)) return true;
@@ -5844,7 +5889,7 @@ function renderInner(){
   urlPartyInfo=null;
   if(currentTicketUrlQuery()!=null && list.length>1) urlPartyInfo=partyForUrlMatches(list);
   if(!exactTarget && query.trim() && ["lists","fav","oshi","christmas","expo"].indexOf(view)<0){
-    var qres=resolveQueryNameCached(query);
+    var qres=searchSettings.tier? resolveQueryNameCached(query) : null;
     if(qres){
       var t0=[], t1=[];
       list.forEach(function(ev){ (searchTierOf(ev, qres)===0? t0:t1).push(ev); });
@@ -8384,7 +8429,15 @@ function collectSuggestItems(text){
 
 function renderSuggest(){
   var q=els.searchInput.value.trim();
-  if(q.length<1 || exactTarget){ els.suggest.classList.remove("show"); els.suggest.innerHTML=""; return; }
+  if(exactTarget){ els.suggest.classList.remove("show"); els.suggest.innerHTML=""; return; }
+  if(q.length<1){
+    /* 入力が空のときは検索履歴を候補に出す（検索の設定で切れる） */
+    if(searchSettings.hist && searchHistory.length && document.activeElement===els.searchInput){
+      els.suggest.innerHTML='<div class="sug-saved">検索履歴（タップで再検索）</div>'+searchHistory.map(function(h){ return '<button type="button" role="option" data-suggest="'+esc(h)+'" data-suggest-kind="history"><span class="sk" style="background:#8a8f98">履歴</span><span>'+esc(h)+'</span></button>'; }).join("");
+      els.suggest.classList.add("show");
+    } else { els.suggest.classList.remove("show"); els.suggest.innerHTML=""; }
+    return;
+  }
   /* 候補も入力文字列そのままに対して出す（語を抜き出して化かさない） */
   var text=normSearch(q.replace(/\s+/g," "));
   if(!text){ els.suggest.classList.remove("show"); els.suggest.innerHTML=""; return; }
@@ -8401,6 +8454,15 @@ function renderSuggest(){
 /* 候補の選択: アーティスト／会場はそのページを直接開く（検索からデータベースへ飛べるように、v202）。
    イベント候補は従来どおり「その候補の条件だけ」で表示する（キーワード検索には戻さない） */
 function applySuggestPick(kind, value){
+  pushSearchHistory(value);
+  if(kind==="history"){
+    els.searchInput.value=value; query=value; exactTarget=null;
+    els.clearSearch.style.display="block";
+    els.suggest.classList.remove("show");
+    view="all";
+    render();
+    return;
+  }
   if(kind==="artist" || kind==="venue"){
     els.suggest.classList.remove("show");
     els.searchInput.blur();
@@ -8425,7 +8487,7 @@ document.addEventListener("click", function(e){
 });
 /* 検索を確定したら候補は閉じる（選ばなくても閉じる。スクロールしても残らない） */
 els.searchInput.addEventListener("keydown", function(e){
-  if(e.key==="Enter"){ e.preventDefault(); els.suggest.classList.remove("show"); els.searchInput.blur(); }
+  if(e.key==="Enter"){ e.preventDefault(); pushSearchHistory(els.searchInput.value); els.suggest.classList.remove("show"); els.searchInput.blur(); }
 });
 /* ヘッダーの情報（件数・データ説明）の表示切替（v223）。状態は端末内に保持する */
 (function(){
@@ -8454,7 +8516,7 @@ document.getElementById("emptyState").addEventListener("click", function(e){
   var sb=e.target.closest("[data-suggest]");
   if(sb){ applySuggestPick(sb.getAttribute("data-suggest-kind")||"event", sb.getAttribute("data-suggest")); return; }
   var db2=e.target.closest("[data-dym]");
-  if(db2){ var dv=db2.getAttribute("data-dym"); if(dv){ els.searchInput.value=dv; query=dv; exactTarget=null; els.clearSearch.style.display="block"; if(view==="home") view="all"; render(); } return; }
+  if(db2){ var dv=db2.getAttribute("data-dym"); if(dv){ pushSearchHistory(dv); els.searchInput.value=dv; query=dv; exactTarget=null; els.clearSearch.style.display="block"; if(view==="home") view="all"; render(); } return; }
   var b=e.target.closest("[data-date-suggest]"); if(!b) return;
   var d=b.getAttribute("data-date-suggest"); if(!d) return;
   periodPreset="all"; dateFrom=d; dateTo=d;
