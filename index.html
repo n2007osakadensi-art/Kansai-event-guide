@@ -1169,7 +1169,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v287';
+  window.__kgShell='v288';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -8991,12 +8991,13 @@ function startNetworkLoad(background){
    クローラー管理などで登録した検索ワードがスマホ公開版にも届くようにする
    （Kota指示：調査クローラー管理などでの検索の特殊な設定はスマホ公開版にも反映）。
    列は A=正式名 / B=種別 / C=検索ワード（、区切り）。失敗しても同梱辞書で動く */
-var sheetDictLoaded=false;
+var sheetDictLoaded=false, sheetDictAttempts=0;
 function loadSheetDict(){
   if(sheetDictLoaded) return;
   sheetDictLoaded=true;
+  sheetDictAttempts++;
   var cbName="__kgDictCb"+(++loadSeq);
-  var settled=false;
+  var settled=false, gotResp=false;
   var script=document.createElement("script");
   var timer=setTimeout(function(){ finish(); }, 30000);
   function finish(){
@@ -9004,8 +9005,18 @@ function loadSheetDict(){
     clearTimeout(timer);
     try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; }
     if(script.parentNode) script.parentNode.removeChild(script);
+    /* v288: 辞書が取れなかったら諦めずに再試行する。シート辞書は同梱スナップ
+       ショットより新しい語（読み・略称の追加分）を運ぶ正本なので、1回の失敗で
+       そのセッションずっと古い辞書のままになる事故を防ぐ（2026-11-29 の
+       「オルチュ」候補不発の原因）。間隔は 20秒→45秒、最大3回まで */
+    if(!gotResp && sheetDictAttempts<3){
+      sheetDictLoaded=false;
+      var delay=sheetDictAttempts===1?20000:45000;
+      setTimeout(function(){ loadSheetDict(); }, delay);
+    }
   }
   window[cbName]=function(resp){
+    gotResp=true;
     try{
       var rows=(resp && resp.table && resp.table.rows)||[];
       var added=0, kindChanged=false;
