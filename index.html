@@ -1179,7 +1179,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v295';
+  window.__kgShell='v296';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -1854,6 +1854,7 @@
         <li>メンバー名や辞書で探したくないとき: 「メンバー名でも探す」「辞書の読み・略称でも探す」を切ると、名前そのものだけに絞って探せます。逆に、グループのメンバー名しか覚えていないときはオンにしておくと便利です。</li>
         <li>検索履歴について: 検索した言葉は回数つきでこの端末にだけ残り、よく使う言葉は候補の先頭に出ます。他の端末には送られません。履歴の一覧は設定の中で確認でき、1件ずつ消すことも、まとめて消すこともできます。候補に出したくないときは「検索履歴を候補に出す」を切ってください。ファイルに書き出してバックアップすることもでき、別の端末で読み込めば引き継げます。</li>
         <li>自分の呼び方で探したいとき: 設定の下のほうの「自分の読み・略称」に、名前と自分の読み・略称の組を追加すると、その言葉でも探せるようになります。自分だけに効く設定で、共有の辞書には入りません。ファイルへの書き出し・読み込みもできます（ログインしていない端末への持ち運びや、バックアップに）。</li>
+        <li>タイムラインの中の検索にも効きます: タイムライン上部の検索も、広げ方の設定（読みの近いもの・単語ごとの変換など）がそのまま効きます。候補には、よく使う検索ワードと検索履歴も出ます。タイムラインで Enter を押した検索も履歴に残ります。</li>
         <li>設定はこの端末に保存され、ログインしていると他の端末にも同期されます（検索履歴だけは同期されません）。表記のそろえ（ひらがな・カタカナ・濁点・長音・全角半角の吸収）とURLでの検索は、設定に関係なく常に有効です。</li>
       </ul>
     </div>
@@ -3418,14 +3419,49 @@ function vowelSubseq(hayVw, needleVw){
   for(var j=0;j<hayVw.length && i<needleVw.length;j++){ if(hayVw.charAt(j)===needleVw.charAt(i)) i++; }
   return i>=needleVw.length;
 }
+function runSkeleton(r){
+  var s=r.replace(/x/g,"ks").replace(/c(?![h])/g,"k").replace(/r/g,"l").replace(/z/g,"s").replace(/v/g,"b").replace(/sh/g,"s").replace(/ts/g,"t");
+  var out="", prev="";
+  for(var i=0;i<s.length;i++){ var ch=s.charAt(i); if("aiueo".indexOf(ch)>=0){ prev=""; continue; } if(ch!==prev) out+=ch; prev=ch; }
+  return out;
+}
+function soundUnitOf(text){
+  /* フィールド単位の音の署名（v296）: 単語（ラン）ごとの骨格と、その継ぎ目位置を持つ。
+     一致は継ぎ目にそろった範囲でだけ認める。PINK の末尾と Billboard の頭をつないだ
+     「kblb」のような、単語をまたぐ偶然の一致を防ぐため */
+  var s=String(text||"").toLowerCase();
+  s=s.replace(/[Ａ-Ｚａ-ｚ０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0)-0xFEE0); });
+  s=s.replace(/[ァ-ヶ]/g, function(c){ return String.fromCharCode(c.charCodeAt(0)-0x60); });
+  var runs=s.match(/[a-z]+|[ぁ-ん]+|[一-龯々]+|[0-9]+/g)||[];
+  var stream="", parts=[];
+  runs.forEach(function(r){
+    var rr=/^[ぁ-ん]+$/.test(r)? kanaToRomaji(r) : r;
+    stream+=rr;
+    var sk=runSkeleton(rr);
+    if(sk) parts.push(sk);
+  });
+  var f="", b=[0];
+  parts.forEach(function(p){ f+=p; b.push(f.length); });
+  return {f:f, b:b, vw:stream.replace(/[^aiueo]/g,"")};
+}
+function soundUnitMatch(u, q){
+  if(u.f.length<3) return false;
+  if(!vowelSubseq(u.vw, q.vw3)) return false;
+  var from=0, idx;
+  while((idx=u.f.indexOf(q.sk, from))>=0){
+    if(u.b.indexOf(idx)>=0 && u.b.indexOf(idx+q.sk.length)>=0) return true;
+    from=idx+1;
+  }
+  return false;
+}
 function soundKeysOfEvent(ev){
   /* フィールド単位（タイトル／出演者1人ごと／会場／主催者）の音の署名の集まり。
      単位をまたいだ一致は拾わない（別々の言葉の子音がたまたまつながる誤検出を防ぐ。v294） */
   var n=(ev._perfList||[]).length;
   if(ev._sks!=null && ev._skN===n) return ev._sks;
-  var ks=[soundSigOf(ev.title||""), soundSigOf(ev.venue||""), soundSigOf(ev.organizerName||"")];
-  (ev._perfList||[]).forEach(function(p){ ks.push(soundSigOf(p)); });
-  ev._sks=ks.filter(function(k){ return k.sk.length>=3; });
+  var ks=[soundUnitOf(ev.title||""), soundUnitOf(ev.venue||""), soundUnitOf(ev.organizerName||"")];
+  (ev._perfList||[]).forEach(function(p){ ks.push(soundUnitOf(p)); });
+  ev._sks=ks.filter(function(k){ return k.f.length>=3; });
   ev._skN=n;
   return ev._sks;
 }
@@ -4197,7 +4233,7 @@ function contentPass(ev, opts){
      v295: 骨格だけでなく母音の並び（先頭3つ）も見る。骨格が同じ別物（COVERS等）を落とす */
   if(opts.qSound!=null){
     var sks=soundKeysOfEvent(ev);
-    for(var ski=0; ski<sks.length; ski++){ if(sks[ski].sk.indexOf(opts.qSound.sk)>=0 && vowelSubseq(sks[ski].vw, opts.qSound.vw3)) return true; }
+    for(var ski=0; ski<sks.length; ski++){ if(soundUnitMatch(sks[ski], opts.qSound)) return true; }
     return false;
   }
   var urlQ=currentTicketUrlQuery();
@@ -6023,7 +6059,7 @@ function gridChunkHTML(from, to){
     if(urlPartyInfo && i===0) html+='<div class="url-party-bar">このURLは「'+esc(urlPartyInfo.name)+'」（'+urlPartyInfo.label+'）のリンクです。その相手のイベントを表示しています。<button type="button" data-upkind="'+urlPartyInfo.seg+'" data-upname="'+esc(urlPartyInfo.name)+'">「'+esc(urlPartyInfo.name)+'」のページを開く</button></div>';
     if(searchTierInfo && i===searchTierInfo.split) html+='<div class="search-tier-divider">その他の一致（名前の一部などが含まれるもの）</div>';
     if(expansionInfo && i===expansionInfo.split) html+='<div class="search-tier-divider">読みの近いもの（「'+esc(expansionInfo.variants.slice(0,3).join("」「"))+'」で一致）</div>';
-    if(soundInfo && i===soundInfo.split) html+='<div class="search-tier-divider">単語の変換を変えた一致（読み・英字の書き方の違い）</div>';
+    if(soundInfo && i===soundInfo.split) html+=dymChipsHTML(query)+'<div class="search-tier-divider">単語の変換を変えた一致（読み・英字の書き方の違い）</div>';
     html+=cardHTML(currentList[i]);
   }
   return html;
@@ -6104,6 +6140,52 @@ function renderActiveFilters(){
     + (chips.length>1 ? '<button type="button" class="af-clear" data-afclear="__all">すべて外す</button>' : "");
 }
 
+/* 類音展開と単語ごとの変換の「拾い直し」は、本体の一覧とタイムライン内検索で
+   共通に使う（v296、Kota指示「タイムライン側の検索にも設定を」）。
+   どちらも検索の設定で切り替えられ、条件（候補選択中・URL検索・終了救済中・対象外ビュー）も共通 */
+function expansionPass(base, q){
+  if(!searchSettings.expand || exactTarget || currentTicketUrlQuery()!=null || endedRescue) return null;
+  if(["lists","fav","oshi","christmas","expo"].indexOf(view)>=0) return null;
+  if(searchSettings.or && orTermsOf(q)) return null;
+  if(andTermsOf(q)) return null;
+  var qn=normSearch(String(q||"").trim().replace(/\s+/g," "));
+  var vars=nearReadingVariants(qn);
+  if(!vars.length) return null;
+  var inBase={}; base.forEach(function(ev){ inBase[String(ev.id)]=1; });
+  var exList=allEvents.filter(function(ev){
+    if(inBase[String(ev.id)]) return false;
+    return vars.some(function(v){ return contentPass(ev, {qOverride:v}); });
+  });
+  if(!exList.length) return null;
+  var tsN=todayStr();
+  exList.sort(function(a,b){
+    var ea=isEnded(a)?1:0, eb=isEnded(b)?1:0; if(ea!==eb) return ea-eb;
+    var ka=isOngoing(a)?tsN:(a.date||"9999-12-31"), kb=isOngoing(b)?tsN:(b.date||"9999-12-31");
+    if(ka!==kb) return ka<kb?-1:1;
+    var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin;
+    return as-bs;
+  });
+  return {list:exList, variants:vars};
+}
+function soundPass(base, q){
+  if(!searchSettings.sound || exactTarget || currentTicketUrlQuery()!=null || endedRescue) return null;
+  if(["lists","fav","oshi","christmas","expo"].indexOf(view)>=0) return null;
+  if(base.length) return null;
+  var qSig=soundSigOf(q);
+  var qo={sk:qSig.sk, vw3:qSig.vw.slice(0,3)};
+  if(qo.sk.length<3) return null;
+  var sndList=allEvents.filter(function(ev){ return contentPass(ev, {qSound:qo}); });
+  if(!sndList.length) return null;
+  var tsS=todayStr();
+  sndList.sort(function(a,b){
+    var ea=isEnded(a)?1:0, eb=isEnded(b)?1:0; if(ea!==eb) return ea-eb;
+    var ka=isOngoing(a)?tsS:(a.date||"9999-12-31"), kb=isOngoing(b)?tsS:(b.date||"9999-12-31");
+    if(ka!==kb) return ka<kb?-1:1;
+    var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin;
+    return as-bs;
+  });
+  return {list:sndList};
+}
 var lastSearchFxQuery="";
 function render(){
   if(window.__kgMark){ window.__kgMark('render'); try{ renderInner(); }catch(e){ kgRenderError('render', e); }finally{ window.__kgUnmark(); } return; }
@@ -6171,48 +6253,16 @@ function renderInner(){
       orInfo={terms:ort2.map(function(t){ var nq=normSearch(t); var c=0; list.forEach(function(ev){ if(nq && searchHay(ev).indexOf(nq)>=0) c++; }); return {t:t, c:c}; })};
     }
   }
-  if(searchSettings.expand && !exactTarget && currentTicketUrlQuery()==null && !endedRescue && ["lists","fav","oshi","christmas","expo"].indexOf(view)<0 && !(searchSettings.or && orTermsOf(query)) && !andTermsOf(query)){
-    var qn=normSearch(String(query||"").trim().replace(/\s+/g," "));
-    var vars=nearReadingVariants(qn);
-    if(vars.length){
-      var inBase={}; list.forEach(function(ev){ inBase[String(ev.id)]=1; });
-      var exList=allEvents.filter(function(ev){
-        if(inBase[String(ev.id)]) return false;
-        return vars.some(function(v){ return contentPass(ev, {qOverride:v}); });
-      });
-      if(exList.length){
-        var tsN=todayStr();
-        exList.sort(function(a,b){
-          var ea=isEnded(a)?1:0, eb=isEnded(b)?1:0; if(ea!==eb) return ea-eb;
-          var ka=isOngoing(a)?tsN:(a.date||"9999-12-31"), kb=isOngoing(b)?tsN:(b.date||"9999-12-31");
-          if(ka!==kb) return ka<kb?-1:1;
-          var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin;
-          return as-bs;
-        });
-        expansionInfo={split:list.length, total:list.length+exList.length, variants:vars};
-        list=list.concat(exList);
-      }
-    }
+  var expR=expansionPass(list, query);
+  if(expR){
+    expansionInfo={split:list.length, total:list.length+expR.list.length, variants:expR.variants};
+    list=list.concat(expR.list);
   }
   /* 単語ごとの変換（v293）: 通常の照合で1件も当たらなかったときだけ、音の骨格で拾い直す */
-  if(searchSettings.sound && !exactTarget && currentTicketUrlQuery()==null && !endedRescue && !list.length && ["lists","fav","oshi","christmas","expo"].indexOf(view)<0){
-    var qSig3=soundSigOf(query);
-    var qk3={sk:qSig3.sk, vw3:qSig3.vw.slice(0,3)};
-    if(qk3.sk.length>=3){
-      var sndList=allEvents.filter(function(ev){ return contentPass(ev, {qSound:qk3}); });
-      if(sndList.length){
-        var tsS=todayStr();
-        sndList.sort(function(a,b){
-          var ea=isEnded(a)?1:0, eb=isEnded(b)?1:0; if(ea!==eb) return ea-eb;
-          var ka=isOngoing(a)?tsS:(a.date||"9999-12-31"), kb=isOngoing(b)?tsS:(b.date||"9999-12-31");
-          if(ka!==kb) return ka<kb?-1:1;
-          var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin;
-          return as-bs;
-        });
-        soundInfo={split:0, total:sndList.length};
-        list=sndList;
-      }
-    }
+  var sndR=soundPass(list, query);
+  if(sndR){
+    soundInfo={split:0, total:sndR.list.length};
+    list=sndR.list;
   }
   currentList=list;
   currentGuideBadges={};
@@ -8641,15 +8691,20 @@ function zeroHitGuideHTML(){
   }
   /* もしかして（v289、検索の設定でONのとき）: 部分一致の候補も無いとき、
      編集距離で近い名前を出す（打ち間違い・読み違いの受け皿） */
-  if(searchSettings.dym){
-    var dyms=dymCandidates(nameText);
-    if(dyms.length){
-      return '<p style="margin:14px 0 8px;font-size:14px">もしかして：</p><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">'
-        + dyms.map(function(it){ return '<button type="button" class="btn-ghost" data-dym="'+esc(it.label)+'" style="padding:8px 12px;border-radius:8px">'+esc(it.label)+'</button>'; }).join("")
-        + '</div>';
-    }
-  }
+  var dh=dymChipsHTML(nameText);
+  if(dh) return dh;
   return "";
+}
+/* もしかしてのチップ（v296で部品化）: 0件の案内と、骨格の拾い直しが
+   効いたときの結果の上とで共用する。拾い直しの誤検出が正しい名前への
+   近道（もしかして）を塞がないようにするための併記 */
+function dymChipsHTML(qraw){
+  if(!searchSettings.dym) return "";
+  var dyms=dymCandidates(String(qraw||"").trim());
+  if(!dyms.length) return "";
+  return '<p style="margin:14px 0 8px;font-size:14px">もしかして：</p><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">'
+    + dyms.map(function(it){ return '<button type="button" class="btn-ghost" data-dym="'+esc(it.label)+'" style="padding:8px 12px;border-radius:8px">'+esc(it.label)+'</button>'; }).join("")
+    + '</div>';
 }
 function collectSuggestItems(text){
   function score(label){ var n=normSearch(label); return (n.indexOf(text)===0?0:10000)+label.length; }
@@ -11222,7 +11277,7 @@ function tlIdNum(ev){ var n=parseInt(ev.id,10); return isNaN(n)? Number.MAX_SAFE
 /* タイムライン内検索（v130）: 検索中は範囲指定を外し、全イベントから
    本体検索と同じ照合で探す（フィードアプリの検索と同じ考え方）。
    終了分だけが当たる場合は終了分も出す（本体検索の救済と同じ） */
-var tlQuery="", tlExactTarget=null, tlSearchTotal=0, tlSearchRescued=false;
+var tlQuery="", tlExactTarget=null, tlSearchTotal=0, tlSearchRescued=false, tlSearchExtra=0;
 /* タイムラインの関門（v281）: 出演者・主催者は詳細データ（2便目）で届くため、
    結合が終わるまではフォロー中・推し等が0件にしか見えない。その間を
    「無い」と見せないための状態判定と表示。監査: docs/loading-and-search-audit-20261128.md */
@@ -11251,6 +11306,19 @@ function buildTimelineItems(){
     query=tlQuery; exactTarget=tlExactTarget; view="all";
     var hits=filtered();
     tlSearchTotal=hits.length; tlSearchRescued=endedRescue;
+    /* 検索の設定の拾い直し（類音展開・単語ごとの変換）もタイムライン内検索に
+       効かせる（v296、Kota指示）。本体の一覧と同じ部品・同じ条件で、
+       タイムラインでは日付順の流れに混ぜて出す */
+    tlSearchExtra=0;
+    if(!tlExactTarget){
+      var exT=expansionPass(hits, tlQuery);
+      if(exT){ hits=hits.concat(exT.list); tlSearchExtra+=exT.list.length; }
+      if(!hits.length){
+        var snT=soundPass(hits, tlQuery);
+        if(snT){ hits=snT.list; tlSearchExtra+=snT.list.length; }
+      }
+      tlSearchTotal=hits.length;
+    }
     query=sQ; exactTarget=sE; view=sV; endedRescue=sR;
     tlApplySort(hits);
     return hits.slice(0,120);
@@ -12186,7 +12254,7 @@ function refreshTlLogin(){
         note.innerHTML=zg || ("「"+esc(tlQuery)+"」に一致するイベントが見つかりませんでした");
         note.classList.remove("hidden");
       }
-      else if(tlQuery || tlExactTarget){ note.textContent="「"+tlQuery+"」の検索結果 "+tlSearchTotal+"件"+(tlSearchTotal>tlState.items.length? "（開催日順の先頭"+tlState.items.length+"件を表示）":"")+(tlSearchRescued? "（終了分を表示しています）":"")+"（全イベントから検索中・範囲指定は解除）"; note.classList.remove("hidden"); }
+      else if(tlQuery || tlExactTarget){ note.textContent="「"+tlQuery+"」の検索結果 "+tlSearchTotal+"件"+(tlSearchTotal>tlState.items.length? "（開催日順の先頭"+tlState.items.length+"件を表示）":"")+(tlSearchRescued? "（終了分を表示しています）":"")+(tlSearchExtra? "（読み・変換の違いによる拾い直し "+tlSearchExtra+"件を含む）":"")+"（全イベントから検索中・範囲指定は解除）"; note.classList.remove("hidden"); }
       else { note.textContent=""; note.classList.add("hidden"); }
     }
   }
@@ -12200,7 +12268,7 @@ function refreshTlLogin(){
       tdeb=setTimeout(function(){ tlQuery=tsi.value.trim(); tlApplyQuery(true); }, 180);
     });
     tsi.addEventListener("focus", renderTlSuggest);
-    tsi.addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); tlHideSuggest(); tsi.blur(); } });
+    tsi.addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); pushSearchHistory(tsi.value.trim()); tlHideSuggest(); tsi.blur(); } });
     tsi.addEventListener("search", function(){ if(!tsi.value && tlQuery){ tlQuery=""; tlExactTarget=null; tlApplyQuery(true); } });
   }
   if(tsc) tsc.addEventListener("click", function(){ tlResetQuery(); tlApplyQuery(true); if(tsi) tsi.focus(); });
@@ -12210,7 +12278,20 @@ function refreshTlLogin(){
   function renderTlSuggest(){
     if(!tlSug || !tsi) return;
     var q=tsi.value.trim();
-    if(!q){ tlHideSuggest(); return; }
+    if(!q){
+      /* 空欄のときは、よく使う検索ワードと検索履歴を出す（本体の検索と同機能、v296） */
+      if(!searchSettings.hist){ tlHideSuggest(); return; }
+      var hist=histLoad();
+      if(!hist.length){ tlHideSuggest(); return; }
+      var fq=hist.filter(function(h){ return h.n>=2; });
+      var rc=hist.filter(function(h){ return h.n<2; });
+      var hh="";
+      if(fq.length) hh+='<div style="padding:8px 14px 2px;font-size:11.5px;color:rgba(244,242,236,.55)">よく使う検索ワード</div>'+fq.map(function(h){ return '<button type="button" role="option" data-tl-suggest="'+esc(h.w)+'" data-tl-suggest-kind="history"><span class="sk" style="background:#8a6d1f">頻出</span><span>'+esc(h.w)+'</span><span style="color:rgba(244,242,236,.6);font-size:12.5px">'+h.n+'回</span></button>'; }).join("");
+      if(rc.length) hh+='<div style="padding:8px 14px 2px;font-size:11.5px;color:rgba(244,242,236,.55)">検索履歴</div>'+rc.map(function(h){ return '<button type="button" role="option" data-tl-suggest="'+esc(h.w)+'" data-tl-suggest-kind="history"><span class="sk" style="background:#5a5148">履歴</span><span>'+esc(h.w)+'</span></button>'; }).join("");
+      tlSug.innerHTML=hh;
+      tlSug.classList.add("show");
+      return;
+    }
     var text=normSearch(q.replace(/\s+/g," "));
     if(!text){ tlHideSuggest(); return; }
     var items=collectSuggestItems(text);
@@ -12225,7 +12306,9 @@ function refreshTlLogin(){
        openDirDetail はタイムライン表示中はプロフィールシートへ振り分ける） */
     if(kind==="artist" || kind==="venue"){ tlHideSuggest(); openDirDetail(kind, v); return; }
     if(tsi) tsi.value=v;
-    tlQuery=v; tlExactTarget={kind:kind||"event", value:v};
+    pushSearchHistory(v);
+    if(kind==="history"){ tlQuery=v; tlExactTarget=null; }
+    else { tlQuery=v; tlExactTarget={kind:kind||"event", value:v}; }
     tlHideSuggest(); tlApplyQuery(true);
   }
   if(tlSug) tlSug.addEventListener("click", function(e){
