@@ -712,6 +712,15 @@
   .mytt-stagehead{position:sticky;top:46px;z-index:2;background:var(--bg);display:flex;align-items:center;gap:7px;font-weight:800;font-size:13.5px;padding:7px 4px;margin:0 -4px}
   .sh-dot{flex:none;width:11px;height:11px;border-radius:50%;display:inline-block}
   .mytt-pk-evhead{display:flex;align-items:center;gap:7px;font-weight:800;font-size:13.5px;margin:12px 0 6px}
+  .mytt-datecard{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:var(--surface)}
+  .mytt-datecard .dc-main{display:block;width:100%;text-align:left;border:none;background:none;color:var(--ink);cursor:pointer;font-family:inherit;padding:0}
+  .mytt-datecard .dc-date{display:flex;align-items:center;font-size:16px;font-weight:800;margin-bottom:6px}
+  .mytt-datecard .dc-n{margin-left:auto;font-size:12.5px;color:var(--muted);font-weight:700}
+  .mytt-datecard .dc-ev{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:700;line-height:1.5;padding:2px 0}
+  .mytt-datecard .dc-actions{display:flex;gap:8px;margin-top:10px}
+  .mytt-pin-btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 13px;min-height:38px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit}
+  .mytt-pin-btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .mytt-pin-btn.danger{color:#c62828;border-color:#e5a3a3;background:none}
   .set-sec{font-weight:800;font-size:13px;color:var(--muted);margin:18px 0 8px}
   .set-row{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);background:none;border-radius:10px;padding:12px;font-size:14.5px;font-weight:700;color:var(--ink);cursor:pointer;margin-bottom:8px}
   .set-row .set-sub{display:block;font-size:12px;color:var(--muted);font-weight:400;margin-top:2px;line-height:1.5}
@@ -1343,7 +1352,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v333';
+  window.__kgShell='v334';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2134,6 +2143,7 @@
         <li>出演者を選ぶ画面では、名前で探す検索欄、会場ごとの絞り込み（サーキットなど複数会場のとき）、「選択中だけ表示」が使えます。会場の見出しはスクロールしても上に残るので、今どの会場の出演者かを見失いません。複数会場のイベントでは、左右スワイプ（または会場名の両脇の ‹ ›）でも会場を切り替えられます。</li>
         <li>作ったマイタイムテーブルは、「好み」タブの一番上と、設定画面からいつでも見返せます。表の上には作成済みの日付が並び、切り替えられます。下のナビの「マイTT」には、今日の選択数がバッジで出ます。</li>
         <li>表の中は、イベント名の見出しと会場・ステージの小見出しで分かれていて、スクロールしても見出しが上に残ります。イベントごと・会場ごとに色も分かれているので、どこを見る表か一目で分かります。</li>
+        <li>表の上の「作成した一覧」から、作ったマイタイムテーブルの一覧が開けます。日付ごとにイベント名と組数が並び、押すとその日の表が開きます。📌「固定する」を押した日は、一覧の先頭に残ります（固定は表の画面からもできます）。</li>
         <li>当日の表には「出演中」と「次の出番（あと何分か）」が大きく出ます。トップページにも、次の出番が近づくと帯でお知らせします。</li>
         <li>選択をまとめて外したいときは、表の「この日の選択をすべて外す」、出演者を選ぶ画面の「このイベントの選択をすべて外す」が使えます。</li>
         <li>出演者ごとに自分だけのメモを書けます。メモは共有の文面には入りません。</li>
@@ -8841,9 +8851,9 @@ var pfArtistQ="";
 function renderPrefsView(){
   var data=prefOptionData();
   var el=document.getElementById("prefsBody");
-  var myttDwl=myttDatesWithPicks();
+  var myttDwl=myttSortedDates();
   var myttSec='<div class="pf-sec"><h3>マイタイムテーブル</h3>'
-    +(myttDwl.length? myttDwl.map(function(x){ return '<button type="button" class="mytt-pf-row" data-pf-mytt="'+esc(x.date)+'"><span>'+esc(fmtDate(x.date))+'・'+x.n+'組</span><span class="mpf-go">開く ›</span></button>'; }).join("")
+    +(myttDwl.length? myttDwl.map(function(x){ return '<button type="button" class="mytt-pf-row" data-pf-mytt="'+esc(x.date)+'"><span>'+(myttPins().indexOf(x.date)>=0?'📌 ':'')+esc(fmtDate(x.date))+'・'+x.n+'組</span><span class="mpf-go">開く ›</span></button>'; }).join("")
       : '<p class="pf-note" style="margin:0 0 8px">まだ作成がありません。イベントのタイムテーブルから出演者を選ぶと、ここに日付ごとに並びます。</p><button type="button" class="mytt-pf-row" data-pf-mytt=""><span>マイタイムテーブルを開く</span><span class="mpf-go">開く ›</span></button>')
     +'</div>';
   el.innerHTML = myttSec +
@@ -10815,6 +10825,46 @@ function myttDatesWithPicks(){
   var m={}; myttLoad().forEach(function(p){ m[p.date]=(m[p.date]||0)+1; });
   return Object.keys(m).sort().map(function(d){ return {date:d, n:m[d]}; });
 }
+/* 作成したマイタイムテーブルの固定（ピン留め、v334）：日付単位で端末内に保存し、
+   一覧では固定した日が先に並ぶ */
+var MYTT_PIN_KEY='kg_mytt_pins_v1';
+function myttPins(){ try{ var a=JSON.parse(localStorage.getItem(MYTT_PIN_KEY)||"[]"); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function myttTogglePin(date){
+  var a=myttPins(); var i=a.indexOf(date);
+  if(i>=0) a.splice(i,1); else a.push(date);
+  try{ localStorage.setItem(MYTT_PIN_KEY, JSON.stringify(a)); }catch(e){}
+}
+function myttSortedDates(){
+  var pins=myttPins();
+  return myttDatesWithPicks().slice().sort(function(a,b){
+    var pa=pins.indexOf(a.date)>=0?0:1, pb=pins.indexOf(b.date)>=0?0:1;
+    if(pa!==pb) return pa-pb;
+    return a.date<b.date?-1:1;
+  });
+}
+function myttListPageHTML(){
+  var pins=myttPins();
+  var h='<div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">作成したマイタイムテーブル</span><button type="button" class="ps-close" data-mytt-close aria-label="閉じる">✕</button></div>';
+  h+='<div style="padding:4px 16px 20px">';
+  var dwl=myttSortedDates();
+  if(!dwl.length){
+    h+='<p style="color:var(--muted);line-height:1.7">まだ作成がありません。「出演者を選ぶ」からイベントを開いて、出演者を選ぶと、ここに日付ごとに並びます。</p>';
+  } else {
+    h+='<p style="font-size:12.5px;color:var(--muted);margin:0 0 10px;line-height:1.6">日付を押すとその日の表が開きます。📌で固定すると、一覧の先頭に残ります。</p>';
+    var picksAll=myttLoad();
+    dwl.forEach(function(x){
+      var pinned=pins.indexOf(x.date)>=0;
+      var evMap={}, evOrder=[];
+      picksAll.filter(function(p){ return p.date===x.date; }).forEach(function(p){ if(!evMap[p.evId]){ evMap[p.evId]=0; evOrder.push(p.evId); } evMap[p.evId]++; });
+      h+='<div class="mytt-datecard"><button type="button" class="dc-main" data-mytt-jump="'+esc(x.date)+'"><span class="dc-date">'+(pinned?'📌 ':'')+esc(fmtDate(x.date))+'<span class="dc-n">'+x.n+'組</span></span>'
+        +evOrder.map(function(evid){ var evx=allEvents.find(function(y){ return String(y.id)===String(evid); }); return '<span class="dc-ev"><span class="sh-dot" style="background:'+myttColorFor("ev:"+evid)+'"></span>'+esc(evx?evx.title:"")+'（'+evMap[evid]+'組）</span>'; }).join("")
+        +'</button><div class="dc-actions"><button type="button" class="mytt-pin-btn'+(pinned?" on":"")+'" data-mytt-pin="'+esc(x.date)+'">'+(pinned?"📌 固定中（外す）":"📌 固定する")+'</button><button type="button" class="mytt-pin-btn danger" data-mytt-clear-date2="'+esc(x.date)+'">すべて外す</button></div></div>';
+    });
+  }
+  h+='<button type="button" class="mytt-big-btn" data-mytt-to-events>新しく作る（出演者を選ぶ）</button>';
+  h+='</div>';
+  return h;
+}
 function myttBadgeUpdate(){
   var b=document.getElementById("myttBadge"); if(!b) return;
   var n=myttLoad().filter(function(p){ return p.date===todayStr(); }).length;
@@ -10960,15 +11010,17 @@ function renderMytt(){
   var page=myttState.page||"table";
   if(page==="events"){ panel.innerHTML=myttEventsPageHTML(); return; }
   if(page==="acts"){ panel.innerHTML=myttActsPageHTML(); return; }
+  if(page==="list"){ panel.innerHTML=myttListPageHTML(); return; }
   var date=myttState.date, r=myttEntries(date);
   var isToday=(date===todayStr()); var nowD=new Date(); var nowMin=nowD.getHours()*60+nowD.getMinutes();
-  var h='<div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">マイタイムテーブル</span><button type="button" class="ps-close" data-mytt-close aria-label="閉じる">✕</button></div>';
+  var h='<div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">マイタイムテーブル</span><button type="button" class="mytt-back" data-mytt-to-list style="margin-left:auto">作成した一覧</button><button type="button" class="ps-close" data-mytt-close aria-label="閉じる">✕</button></div>';
   h+='<div style="padding:4px 16px 20px">';
   h+='<div class="mytt-daynav"><button type="button" class="mytt-daybtn" data-mytt-day="-1">‹ 前日</button><span class="mytt-datestr">'+esc(fmtDate(date))+'</span><button type="button" class="mytt-daybtn" data-mytt-day="1">翌日 ›</button></div>';
-  var dwl=myttDatesWithPicks();
+  var dwl=myttSortedDates(); var pinNow=myttPins().indexOf(date)>=0;
   if(dwl.length>1 || (dwl.length===1 && dwl[0].date!==date)){
-    h+='<div class="mytt-dates"><span class="md-label">作成済み</span>'+dwl.map(function(x){ return '<button type="button" class="mytt-datechip'+(x.date===date?" on":"")+'" data-mytt-jump="'+esc(x.date)+'">'+esc(fmtDate(x.date))+'（'+x.n+'組）</button>'; }).join("")+'</div>';
+    h+='<div class="mytt-dates"><span class="md-label">作成済み</span>'+dwl.map(function(x){ return '<button type="button" class="mytt-datechip'+(x.date===date?" on":"")+'" data-mytt-jump="'+esc(x.date)+'">'+(myttPins().indexOf(x.date)>=0?'📌 ':'')+esc(fmtDate(x.date))+'（'+x.n+'組）</button>'; }).join("")+'</div>';
   }
+  if(r.picks.length) h+='<div style="margin-bottom:10px"><button type="button" class="mytt-pin-btn'+(pinNow?" on":"")+'" data-mytt-pin="'+esc(date)+'">'+(pinNow?"📌 この日を固定中（外す）":"📌 この日を固定する")+'</button></div>';
   if(isToday && r.picks.length){
     var ninfo=myttNextInfo(); var ntext=myttNextText(ninfo);
     if(ntext) h+='<div class="mytt-next">'+esc(ntext)+'</div>';
@@ -12966,6 +13018,12 @@ function closeProfSheet(){
     if(e.target.closest("[data-mytt-pickedonly]")){ myttState.actPickedOnly=!myttState.actPickedOnly; renderMytt(); panel.scrollTop=0; return; }
     var jp=e.target.closest("[data-mytt-jump]");
     if(jp){ myttState.date=jp.getAttribute("data-mytt-jump"); myttState.page="table"; renderMytt(); panel.scrollTop=0; return; }
+    if(e.target.closest("[data-mytt-to-list]")){ myttState.page="list"; renderMytt(); panel.scrollTop=0; return; }
+    var pn=e.target.closest("[data-mytt-pin]");
+    if(pn){ myttTogglePin(pn.getAttribute("data-mytt-pin")); renderMytt(); return; }
+    var cd2=e.target.closest("[data-mytt-clear-date2]");
+    if(cd2){ var d2=cd2.getAttribute("data-mytt-clear-date2");
+      if(window.confirm(fmtDate(d2)+"の選択をすべて外しますか？")){ myttSave(myttLoad().filter(function(p){ return p.date!==d2; })); renderMytt(); } return; }
     if(e.target.closest("[data-mytt-clear-date]")){
       if(window.confirm(fmtDate(myttState.date)+"の選択をすべて外しますか？")){
         myttSave(myttLoad().filter(function(p){ return p.date!==myttState.date; }));
