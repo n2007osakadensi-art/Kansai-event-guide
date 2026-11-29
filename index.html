@@ -662,6 +662,12 @@
   .mytt-pick-act.conf .pa-conf{color:#e53935}
   .mytt-pick-act.tight .pa-conf{color:#ef8f00}
   .maf-conf{color:#e53935;font-weight:800;font-size:12px}
+  .mt-drop{margin-left:auto;flex:none;border:1px solid var(--line);background:var(--surface);color:#c62828;border-radius:999px;padding:6px 12px;min-height:36px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit}
+  .mytt-pair{padding:6px 0;border-top:1px dashed rgba(180,120,0,.35)}
+  .mytt-pair:first-of-type{border-top:none}
+  .pair-btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:7px}
+  .pair-btns .pb-label{font-size:12px;font-weight:800}
+  .pair-btn{border:1px solid #d9a441;background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 13px;min-height:38px;font-size:12.5px;font-weight:800;cursor:pointer;font-family:inherit;max-width:100%}
   .mytt-pick-act .pa-state{flex:none;font-size:12px;font-weight:800;color:var(--accent)}
   .mytt-pick-act.on{background:rgba(216,27,96,.08)}
   .mytt-daynav{display:flex;align-items:center;gap:8px;margin-bottom:10px}
@@ -1369,7 +1375,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v339';
+  window.__kgShell='v340';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -11049,7 +11055,8 @@ function renderMytt(){
     if(r.overPairs.length || r.travels.length){
       h+='<div class="mytt-notice"><b>お知らせ</b>';
       r.overPairs.forEach(function(pr){
-        h+='<div>時間が重なっています：'+esc(myttEntryName(pr[0]))+'（'+myttFmt(pr[0].s)+'-'+myttFmt(pr[0].e)+'／'+esc(pr[0].stage)+'）と '+esc(myttEntryName(pr[1]))+'（'+myttFmt(pr[1].s)+'-'+myttFmt(pr[1].e)+'／'+esc(pr[1].stage)+'）</div>';
+        h+='<div class="mytt-pair"><div>時間が重なっています：'+esc(myttEntryName(pr[0]))+'（'+myttFmt(pr[0].s)+'-'+myttFmt(pr[0].e)+'／'+esc(pr[0].stage)+'）と '+esc(myttEntryName(pr[1]))+'（'+myttFmt(pr[1].s)+'-'+myttFmt(pr[1].e)+'／'+esc(pr[1].stage)+'）</div>'
+          +'<div class="pair-btns"><span class="pb-label">その場で寄せる：</span><button type="button" class="pair-btn" data-mytt-choose="'+esc(pr[0].key)+'" data-mytt-drop-other="'+esc(pr[1].key)+'">'+esc(myttEntryName(pr[0]))+'にする</button><button type="button" class="pair-btn" data-mytt-choose="'+esc(pr[1].key)+'" data-mytt-drop-other="'+esc(pr[0].key)+'">'+esc(myttEntryName(pr[1]))+'にする</button></div></div>';
       });
       r.travels.forEach(function(tv){
         h+='<div>移動がタイトです：'+esc(tv.a.stage)+' → '+esc(tv.b.stage)+'（間隔'+tv.gap+'分）</div>';
@@ -11075,7 +11082,7 @@ function renderMytt(){
         g.stages[st].forEach(function(en){
           var now=isToday && nowMin>=en.s && nowMin<en.e;
           var isOver=!!overSet[en.key+"|"+en.kind+"|"+en.s];
-          h+='<div class="mytt-entry'+(isOver?" over":"")+'" style="border-left:3px solid '+stc+'"><span class="mt-time">'+myttFmt(en.s)+'-'+myttFmt(en.e)+'</span><span><span class="mt-name">'+esc(en.label)+(en.kind==="tokuten"?' <span style="font-size:12px;color:var(--muted)">'+esc(en.tkLabel)+'</span>':"")+(now?'<span class="tt-now-badge" style="display:inline-block">出演中</span>':"")+'</span>'+(isOver?'<div class="mt-over">時間が重なっています</div>':"")+'</span></div>';
+          h+='<div class="mytt-entry'+(isOver?" over":"")+'" style="border-left:3px solid '+stc+'"><span class="mt-time">'+myttFmt(en.s)+'-'+myttFmt(en.e)+'</span><span><span class="mt-name">'+esc(en.label)+(en.kind==="tokuten"?' <span style="font-size:12px;color:var(--muted)">'+esc(en.tkLabel)+'</span>':"")+(now?'<span class="tt-now-badge" style="display:inline-block">出演中</span>':"")+'</span>'+(isOver?'<div class="mt-over">時間が重なっています</div>':"")+'</span>'+(en.kind==="live"?'<button type="button" class="mt-drop" data-mytt-drop="'+esc(en.key)+'">外す</button>':"")+'</div>';
         });
         h+='</div>';
       });
@@ -13101,6 +13108,10 @@ function closeProfSheet(){
     if(e.target.closest("[data-mytt-to-list]")){ myttState.page="list"; renderMytt(); panel.scrollTop=0; return; }
     var pn=e.target.closest("[data-mytt-pin]");
     if(pn){ myttTogglePin(pn.getAttribute("data-mytt-pin")); renderMytt(); return; }
+    var drp=e.target.closest("[data-mytt-drop]");
+    if(drp){ var dk=drp.getAttribute("data-mytt-drop"); var stD=panel.scrollTop; myttSave(myttLoad().filter(function(p){ return p.key!==dk; })); renderMytt(); panel.scrollTop=stD; return; }
+    var cho=e.target.closest("[data-mytt-choose]");
+    if(cho){ var ok2=cho.getAttribute("data-mytt-drop-other"); var stC=panel.scrollTop; myttSave(myttLoad().filter(function(p){ return p.key!==ok2; })); renderMytt(); panel.scrollTop=stC; return; }
     var cd2=e.target.closest("[data-mytt-clear-date2]");
     if(cd2){ var d2=cd2.getAttribute("data-mytt-clear-date2");
       if(window.confirm(fmtDate(d2)+"の選択をすべて外しますか？")){ myttSave(myttLoad().filter(function(p){ return p.date!==d2; })); renderMytt(); } return; }
