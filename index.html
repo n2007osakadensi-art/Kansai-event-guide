@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="ja"><head>
 
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#b92b37">
 <link rel="manifest" href="./app.webmanifest">
@@ -1233,7 +1233,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v320';
+  window.__kgShell='v321';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7788,6 +7788,18 @@ document.getElementById("lbNext").addEventListener("click", function(){ lbGo(1);
   }
 })();
 })();
+/* ピンチズームは画像ビューアの中だけ（v321、Kota指示：画像以外で勝手に拡大されて見にくくなるため）。
+   ビューアの拡大はポインタイベントの自前実装（.lb-stage は touch-action:none）なので、
+   ブラウザ標準のピンチ拡大を止めてもビューア内のピンチは効く。ビューア内は対象外にする */
+["gesturestart","gesturechange"].forEach(function(t){
+  document.addEventListener(t, function(e){
+    if(e.target && e.target.closest && e.target.closest("#lightbox")) return;
+    e.preventDefault();
+  }, {passive:false});
+});
+document.addEventListener("touchmove", function(e){
+  if(e.touches && e.touches.length>1 && !(e.target && e.target.closest && e.target.closest("#lightbox"))) e.preventDefault();
+}, {passive:false});
 if(!window.PointerEvent){
   lbImg.addEventListener("click", function(){ if(!lbOpen) return; if(lbScale>1) lbReset(true); else closeLightbox(); });
   lbStage.addEventListener("click", function(e){ if(lbOpen && e.target===lbStage) closeLightbox(); });
