@@ -616,6 +616,9 @@
   .tt-row{display:flex;gap:12px;padding:9px 13px;font-size:14.5px;border-bottom:1px solid var(--line)}
   .tt-row:last-child{border-bottom:0}
   .tt-row.tt-head{background:var(--accent);color:var(--accent-ink);font-weight:800;letter-spacing:.02em}
+  .tt-row.tt-head-link{width:100%;border:0;border-bottom:1px solid var(--line);font:inherit;text-align:left;cursor:pointer}
+  .tt-head-go{margin-left:auto;font-size:12px;font-weight:700;opacity:.85;white-space:nowrap}
+  .venue-multi .venue-link{display:block;margin:3px 0}
   .tt-row:nth-child(even){background:var(--surface2)}
   .tt-time{flex:none;font-weight:800;min-width:52px}
   .tt-note{margin-top:10px;font-size:14px;color:var(--muted);white-space:pre-wrap}
@@ -1230,7 +1233,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v319';
+  window.__kgShell='v320';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2544,6 +2547,10 @@ function parseGvizObject(json){
      備考だけにあるイベントを拾うために使う） */
   var notesIdx=null;
   Object.keys(idx).forEach(function(k){ if(k.toLowerCase()==="notes") notesIdx=idx[k]; });
+  /* 複数会場列（シート列 venues・ヘッダー名で取得。events_details の末尾列として
+     2026-11-30 に追加。列が無いタブ／旧データでは空リスト） */
+  var venuesIdx=null;
+  Object.keys(idx).forEach(function(k){ if(k.toLowerCase()==="venues") venuesIdx=idx[k]; });
   /* 複数画像タブ（events_images）用： imageUrls 列（公開URLのJSON配列文字列） */
   var imgUrlsIdx = idx["imageUrls"]!=null ? idx["imageUrls"] : null;
   var events=[];
@@ -2567,6 +2574,7 @@ function parseGvizObject(json){
     ev.performersNone = pnIdx==null ? false : (parseSheetBool(rawCellValue(c[pnIdx]))===true);
     ev.relatedIds = relIdx==null ? [] : parseRelatedIds(rawCellValue(c[relIdx]));
     ev.notes = notesIdx==null ? "" : String(rawCellValue(c[notesIdx])||"").trim();
+    ev.venuesList = venuesIdx==null ? [] : parseVenuesCell(rawCellValue(c[venuesIdx]));
     ev.sheetImageUrls = imgUrlsIdx==null ? null : String(rawCellValue(c[imgUrlsIdx])||"");
     if(!ev.title && !ev.id) return;
     ev.date = normalizeDate(ev.date);
@@ -7045,6 +7053,31 @@ function parseRelatedIds(raw){
   arr.forEach(function(x){ var k=String(x==null?"":x).trim(); if(k && /^\d+$/.test(k) && !seen[k]){ seen[k]=1; out.push(k); } });
   return out;
 }
+/* 複数会場リスト（シート列 venues・JSON配列文字列）の解釈。JSON でなければ
+   区切り文字で割る。会場プロフィールキーの配列を返す（v320） */
+function parseVenuesCell(raw){
+  if(raw==null) return [];
+  var s=String(raw).trim(); if(!s) return [];
+  var arr=null;
+  if(s.charAt(0)==="["){ try{ var j=JSON.parse(s); if(Array.isArray(j)) arr=j; }catch(e){} }
+  if(!arr) arr=s.split(/[|｜\n]+/);
+  var out=[], seen={};
+  arr.forEach(function(x){ var k=String(x==null?"":x).trim(); if(k && !seen[k]){ seen[k]=1; out.push(k); } });
+  return out;
+}
+/* タイムテーブルの会場見出し（【…】）が、このイベント自身の複数会場リストの
+   どれか1件にだけ対応するとき、その会場キーを返す。対応が無い／複数ある
+   ときは空（見出しはリンクにしない。推測で飛ばさない）（v320） */
+function stageVenueKey(ev, stageName){
+  var list=(ev && ev.venuesList)||[];
+  if(list.length<2) return "";
+  var nm=String(stageName||"").trim(); if(!nm) return "";
+  for(var i=0;i<list.length;i++){ if(list[i]===nm) return list[i]; }
+  var prof=venueProfileFor(nm);
+  if(prof){ for(var j=0;j<list.length;j++){ if(venueProfileFor(list[j])===prof) return list[j]; } }
+  var hits=list.filter(function(v){ return sameVenueFacility(nm, v); });
+  return hits.length===1 ? hits[0] : "";
+}
 /* 関連イベントの双方向解決： 自分が指している相手＋自分を指している相手（逆引き）。
    シートの relatedEventIds が片側にしか入っていなくても、両側の詳細で関連として出す */
 var relRevCache={src:null, rev:null};
@@ -7201,7 +7234,7 @@ function openModal(ev){
   if(desc){
     var nowInfo=ttNowSlots(ev);
     descHTML='<div class="tt-now-line'+(nowInfo.list.length?" on":"")+'" id="ttNowLine">'+(nowInfo.list.length?esc(ttNowLineText(nowInfo)):"")+'</div>'
-      + '<div class="tt">'+desc.rows.map(function(r, ri){ var pp=descRowParts(r); var tx=(pp.label&&pp.text)?(pp.label+" "+pp.text):(pp.text||pp.label); if(!pp.time && !pp.label && /^【[^】]+】$/.test(tx)) return '<div class="tt-row tt-head" data-tt-row="'+ri+'"><span>'+esc(tx)+'</span></div>'; return '<div class="tt-row'+(nowInfo.rows[ri]?" now":"")+'" data-tt-row="'+ri+'"><span class="tt-time">'+esc(pp.time||"")+'</span><span>'+esc(tx)+'<span class="tt-now-badge">出演中</span></span></div>'; }).join("")+'</div>'
+      + '<div class="tt">'+desc.rows.map(function(r, ri){ var pp=descRowParts(r); var tx=(pp.label&&pp.text)?(pp.label+" "+pp.text):(pp.text||pp.label); if(!pp.time && !pp.label && /^【[^】]+】$/.test(tx)){ var svk=stageVenueKey(ev, tx.slice(1,-1)); if(svk) return '<button type="button" class="tt-row tt-head tt-head-link" data-venue-open="'+esc(svk)+'" data-tt-row="'+ri+'"><span>'+esc(tx)+'</span><span class="tt-head-go">会場DB ›</span></button>'; return '<div class="tt-row tt-head" data-tt-row="'+ri+'"><span>'+esc(tx)+'</span></div>'; } return '<div class="tt-row'+(nowInfo.rows[ri]?" now":"")+'" data-tt-row="'+ri+'"><span class="tt-time">'+esc(pp.time||"")+'</span><span>'+esc(tx)+'<span class="tt-now-badge">出演中</span></span></div>'; }).join("")+'</div>'
       + (desc.note?'<div class="tt-note">'+esc(desc.note)+'</div>':"");
   } else if(ev.description){
     descHTML='<div class="desc">'+esc(ev.description)+'</div>';
@@ -7240,7 +7273,7 @@ function openModal(ev){
     + (ev._pending?'<p class="pending-note">反映待ち：あなたが送信した内容を、この端末だけに表示しています。確認のうえガイドへ反映されると、正式な掲載に切り替わります。</p>':"")
     + '<dl class="detail">'
     + '<dt>日時</dt><dd>'+esc(dateLabel(ev))+(ev.timeLabel?"　"+esc(ev.timeLabel):"")+'</dd>'
-    + (ev.venue?'<dt>会場</dt><dd><button type="button" class="venue-link" data-venue-open="'+esc(ev.venue)+'">'+esc(ev.venue)+'</button>'+vsChipHTML(ev)+'</dd>':"")
+    + ((ev.venuesList && ev.venuesList.length>=2)?'<dt>会場</dt><dd class="venue-multi">'+ev.venuesList.map(function(v){ return '<button type="button" class="venue-link" data-venue-open="'+esc(v)+'">'+esc(v)+'</button>'; }).join("")+vsChipHTML(ev)+'</dd>':(ev.venue?'<dt>会場</dt><dd><button type="button" class="venue-link" data-venue-open="'+esc(ev.venue)+'">'+esc(ev.venue)+'</button>'+vsChipHTML(ev)+'</dd>':""))
     + (place?'<dt>エリア</dt><dd>'+esc(place)+'</dd>':"")
     + '<dt>カテゴリ</dt><dd>'+esc(evCategories(ev).join("、")||"—")+'</dd>'
     + (ev.price||pc?'<dt>料金</dt><dd>'+esc(ev.price||"")+(pc?(ev.price?" ":"")+'<span class="badge-long">'+PRICE_LABELS[pc]+'</span>':"")+'</dd>':"")
@@ -9504,7 +9537,7 @@ function loadViaJsonp(sheetName, done, fail, opts){
    集まるため、失敗すると最新分が丸ごと見えなくなっていた）。
    失敗は失敗として呼び出し側へ返し、表示は端末内の控えのまま、
    自動再試行に委ねる */
-var KG_CHUNK_TABS={"events":"AB","events_lite":"U","events_details":"I"};
+var KG_CHUNK_TABS={"events":"AB","events_lite":"U","events_details":"J"};
 function kgGvizTableFromText(text){
   var s=text.indexOf("{"), e=text.lastIndexOf("}");
   if(s<0||e<s) throw new Error("想定外の応答形式でした");
@@ -10458,6 +10491,7 @@ function mergeDetails(events, detEvents){
     out.linkWeb=d.linkWeb||""; out.linkTicket=d.linkTicket||""; out.linkX=d.linkX||""; out.linkInstagram=d.linkInstagram||"";
     out.organizerName=d.organizerName||"";
     out.notes=d.notes||"";
+    out.venuesList=d.venuesList||[];
     out._perfList=splitPerfs(out.performers);
     out._hay=null;
     return out;
