@@ -618,6 +618,11 @@
   .tt-row:nth-child(even){background:var(--surface2)}
   .tt-time{flex:none;font-weight:800;min-width:52px}
   .tt-note{margin-top:10px;font-size:14px;color:var(--muted);white-space:pre-wrap}
+  .tt-row.now{background:rgba(229,72,77,.09);box-shadow:inset 3px 0 0 #e5484d}
+  .tt-now-badge{display:none;background:#e5484d;color:#fff;font-size:11px;font-weight:800;border-radius:999px;padding:1px 8px;margin-left:8px;vertical-align:2px;white-space:nowrap}
+  .tt-row.now .tt-now-badge{display:inline-block}
+  .tt-now-line{display:none;margin:0 0 10px;padding:9px 12px;border:1px solid #e5484d;border-radius:10px;color:#e5484d;font-weight:800;font-size:14px;line-height:1.5}
+  .tt-now-line.on{display:block}
   .link-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
   .link-btn{flex:1 1 44%;text-align:center;text-decoration:none;border-radius:10px;padding:12px 10px;font-weight:800;font-size:14.5px;min-height:48px;display:flex;align-items:center;justify-content:center}
   .lb-web{background:var(--accent);color:#fff}
@@ -1224,7 +1229,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v313';
+  window.__kgShell='v314';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -1959,6 +1964,7 @@
     </div>
     <div class="help-sec"><h3>印の付け方</h3>
       <p>イベントの詳しい画面で、気持ちに合わせて印を付けられます。印は自分だけに見えるもので、他の人には分かりません。</p>
+      <p>タイムテーブルが載っているイベントでは、当日の公演中に開くと、いま出演している出演者に「出演中」の印が付き、タイムテーブルの上にも「ただいま出演中」として表示されます。判定はタイムテーブルの時刻どおり（オンタイム）で、実際の進行が前後している場合は表示とずれることがあります。</p>
       <ul>
         <li>♥ お気に入り：あとで見返したいイベントに。</li>
         <li>★ 推し：応援している出演者を登録すると、その人の公演が見つけやすくなります。</li>
@@ -7190,7 +7196,9 @@ function openModal(ev){
   var desc=parseDesc(ev.description);
   var descHTML="";
   if(desc){
-    descHTML='<div class="tt">'+desc.rows.map(function(r){ var pp=descRowParts(r); var tx=(pp.label&&pp.text)?(pp.label+" "+pp.text):(pp.text||pp.label); return '<div class="tt-row"><span class="tt-time">'+esc(pp.time||"")+'</span><span>'+esc(tx)+'</span></div>'; }).join("")+'</div>'
+    var nowInfo=ttNowSlots(ev);
+    descHTML='<div class="tt-now-line'+(nowInfo.list.length?" on":"")+'" id="ttNowLine">'+(nowInfo.list.length?esc(ttNowLineText(nowInfo)):"")+'</div>'
+      + '<div class="tt">'+desc.rows.map(function(r, ri){ var pp=descRowParts(r); var tx=(pp.label&&pp.text)?(pp.label+" "+pp.text):(pp.text||pp.label); return '<div class="tt-row'+(nowInfo.rows[ri]?" now":"")+'" data-tt-row="'+ri+'"><span class="tt-time">'+esc(pp.time||"")+'</span><span>'+esc(tx)+'<span class="tt-now-badge">出演中</span></span></div>'; }).join("")+'</div>'
       + (desc.note?'<div class="tt-note">'+esc(desc.note)+'</div>':"");
   } else if(ev.description){
     descHTML='<div class="desc">'+esc(ev.description)+'</div>';
@@ -7388,8 +7396,12 @@ function openModal(ev){
     });
   });
   els.modal.scrollTop=0;
+  /* 出演中表示は開いている間だけ1分ごとに静かに更新する（アニメーションなし） */
+  if(ttNowTimer){ clearInterval(ttNowTimer); ttNowTimer=null; }
+  if(desc) ttNowTimer=setInterval(refreshTtNow, 60000);
 }
 function closeModal(){
+  if(ttNowTimer){ clearInterval(ttNowTimer); ttNowTimer=null; }
   els.overlay.classList.remove("open");
   if(!(typeof profSheetState!=="undefined" && profSheetState.open)) kgClearPageHash();
   els.overlay.classList.remove("tl-above");
@@ -10515,6 +10527,57 @@ function isNonPerfAct(act){
   if(!a) return true;
   if(/^(時間調整|調整時間|調整|開場|開演|終演|閉場|物販|特典会|受付|入場|リハーサル|サウンドチェック|休憩|準備)/.test(a)) return true;
   return /^(OPEN|CLOSE)([\s:：]|$)/.test(a);
+}
+/* タイムテーブルの「いま出演中」判定（v314、Kota指示）。対象はタイムテーブルが
+   記載されているイベントのみ。押し巻き（前倒し・遅れ）は考慮せず、表記どおり
+   オンタイムとして判定する。終了時刻が無い行は次の行の開始まで、最後の行は
+   イベント終了時刻（無ければ開始+120分）までを出番とする */
+function ttNowSlots(ev){
+  var out={rows:{}, list:[]};
+  if(!ev || !ev.date) return out;
+  var today=todayStr();
+  if(ev.date>today) return out;
+  if(ev.dateEnd && ev.dateEnd<today) return out;
+  if(/^【中止】/.test(ev.title||"")) return out;
+  var desc=parseDesc(ev.description); if(!desc || !desc.rows) return out;
+  var nowD=new Date(); var now=nowD.getHours()*60+nowD.getMinutes();
+  var slots=[];
+  desc.rows.forEach(function(row, i){
+    var pp=descRowParts(row);
+    var ts=rfTimesOf(pp.time); if(!ts.length) return;
+    var act=((pp.label&&pp.text)?(pp.label+" "+pp.text):(pp.text||pp.label)).trim();
+    slots.push({i:i, s:ts[0], e:(ts.length>1?ts[1]:null), act:act, time:pp.time});
+  });
+  for(var k=0;k<slots.length;k++){
+    if(slots[k].e==null){
+      var nx=(k+1<slots.length)?slots[k+1].s:null;
+      slots[k].e=(nx!=null && nx>slots[k].s)?nx:((ev.endMin!=null && ev.endMin>slots[k].s)?ev.endMin:Math.min(slots[k].s+120, 24*60));
+    }
+  }
+  slots.forEach(function(sl){
+    if(now>=sl.s && now<sl.e && sl.act && !isNonPerfAct(sl.act)){
+      out.rows[sl.i]=true;
+      out.list.push({act:sl.act, time:sl.time});
+    }
+  });
+  return out;
+}
+function ttNowLineText(info){
+  return "ただいま出演中："+info.list.map(function(x){ return x.act+(x.time?"（"+x.time+"）":""); }).join("、");
+}
+var ttNowTimer=null;
+function refreshTtNow(){
+  if(!currentEv || !els.overlay.classList.contains("open")) return;
+  var info=ttNowSlots(currentEv);
+  var rows=els.overlay.querySelectorAll("[data-tt-row]");
+  Array.prototype.forEach.call(rows, function(el){
+    el.classList.toggle("now", !!info.rows[Number(el.getAttribute("data-tt-row"))]);
+  });
+  var line=document.getElementById("ttNowLine");
+  if(line){
+    if(info.list.length){ line.textContent=ttNowLineText(info); line.classList.add("on"); }
+    else line.classList.remove("on");
+  }
 }
 function rfSlotScan(ev, baseMin, travel){
   var desc=parseDesc(ev.description); if(!desc || !desc.rows) return null;
