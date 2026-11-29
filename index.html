@@ -397,6 +397,14 @@
   .lb-stage img.lb-pan:active{cursor:grabbing}
   @media (prefers-reduced-motion: reduce){.lb-stage img.lb-anim{transition:none}}
   .lb-hint{margin:0;padding:8px 14px 14px;color:rgba(255,255,255,.75);font-size:12.5px;text-align:center}
+  /* 複数枚のときの切り替えUI（v310）: 枚数表示と左右ボタン。スワイプでも切り替わる */
+  .lb-count{flex:none;color:rgba(255,255,255,.85);font-size:12.5px;font-weight:700;display:none}
+  .lb.open.lb-multi .lb-count{display:inline}
+  .lb-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(15,15,18,.55);color:#fff;font-size:26px;line-height:1;display:none;align-items:center;justify-content:center;cursor:pointer;font-family:inherit;padding:0}
+  .lb.open.lb-multi .lb-nav{display:flex}
+  .lb-nav.prev{left:10px}
+  .lb-nav.next{right:10px}
+  .lb-nav:disabled{opacity:.3;cursor:default}
   .modal-media .ph{position:absolute;inset:0}
   .modal-in{padding:18px 18px 0}
   .modal-in h2{margin:8px 0 12px;font-size:21px;line-height:1.4}
@@ -1216,7 +1224,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v309';
+  window.__kgShell='v310';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -1752,14 +1760,15 @@
 <div class="lb" id="lightbox" role="dialog" aria-modal="true" aria-label="画像ビューア">
   <div class="lb-bar">
     <span class="lb-title" id="lbTitle"></span>
+    <span class="lb-count" id="lbCount"></span>
     <span class="lb-actions">
       <button class="lb-btn" type="button" id="lbZoomBtn">拡大する</button>
       <a class="lb-btn" id="lbSave" href="#" target="_blank" rel="noopener" download="">画像を保存</a>
       <button class="lb-btn" type="button" id="lbClose">閉じる</button>
     </span>
   </div>
-  <div class="lb-stage" id="lbStage"><img id="lbImg" alt=""><div class="lb-loading" id="lbLoading">画像を読み込み中…</div></div>
-  <p class="lb-hint">画像をタップすると、タップした位置を中心に拡大／もとに戻すを切り替えられます。拡大時はドラッグ（指でスライド）で移動でき、ピンチやマウスホイールでも拡大縮小できます。「画像を保存」を押すと原寸画像が開くので、そのまま保存できます。</p>
+  <div class="lb-stage" id="lbStage"><img id="lbImg" alt=""><div class="lb-loading" id="lbLoading">画像を読み込み中…</div><button class="lb-nav prev" type="button" id="lbPrev" aria-label="前の画像">‹</button><button class="lb-nav next" type="button" id="lbNext" aria-label="次の画像">›</button></div>
+  <p class="lb-hint" id="lbHint">画像をタップすると、タップした位置を中心に拡大／もとに戻すを切り替えられます。拡大時はドラッグ（指でスライド）で移動でき、ピンチやマウスホイールでも拡大縮小できます。「画像を保存」を押すと原寸画像が開くので、そのまま保存できます。</p>
 </div>
 <div class="ob-overlay" id="obOverlay" role="dialog" aria-modal="true" aria-label="好みのアンケート">
   <div class="ob-panel">
@@ -7393,7 +7402,7 @@ function closeModal(){
   else document.body.style.overflow="";
 }
 els.overlay.addEventListener("click", function(e){ if(e.target===els.overlay) closeModal(); });
-document.addEventListener("keydown", function(e){ if(e.key!=="Escape") return; if(lbOpen) closeLightbox(); else if(filterIsOpen()) setFilterOpen(false); else closeModal(); });
+document.addEventListener("keydown", function(e){ if(lbOpen && e.key==="ArrowLeft"){ lbGo(-1); return; } if(lbOpen && e.key==="ArrowRight"){ lbGo(1); return; } if(e.key!=="Escape") return; if(lbOpen) closeLightbox(); else if(filterIsOpen()) setFilterOpen(false); else closeModal(); });
 
 /* ---------- image viewer (lightbox) ---------- */
 var lbBox=document.getElementById("lightbox"), lbImg=document.getElementById("lbImg"),
@@ -7439,28 +7448,57 @@ function lbStagePoint(clientX, clientY){
   var sr=lbStage.getBoundingClientRect();
   return { x: clientX-(sr.left+sr.width/2), y: clientY-(sr.top+sr.height/2) };
 }
-function openLightbox(ev, url){
-  var src=url||(ev?ev.imageUrl:"");
-  if(!ev || !src) return;
+/* 複数枚対応（v310）: ライトボックス内でもスワイプ／ボタンで切り替える。
+   以前は開いた1枚しか見られず、拡大表示のまま次へ進めなかった */
+var lbEv=null, lbUrls=[];
+function lbShow(){
+  var ev=lbEv; if(!ev || !lbUrls.length) return;
+  if(lbPos<0) lbPos=0; if(lbPos>lbUrls.length-1) lbPos=lbUrls.length-1;
+  var src=lbUrls[lbPos];
   lbReset(false);
-  /* 拡大表示にも画像の保険を効かせる（v101）: ギャラリーで差し替え済みの
-     URLが渡ってくるのが通常経路。ここでも失敗したら元URLへ差し替え、
-     それも駄目ならライトボックスを閉じる */
+  /* 拡大表示にも画像の保険を効かせる（v101）: ここでも失敗したら元URLへ
+     差し替え、それも駄目ならライトボックスを閉じる */
   delete lbImg.dataset.fbTried; delete lbImg.dataset.fbWait;
-  lbImg.setAttribute("data-fbk", String(ev.id)+":"+(lbPos||0));
+  lbImg.setAttribute("data-fbk", String(ev.id)+":"+lbPos);
   lbImg.setAttribute("data-fbmode", "lb");
   lbImg.onerror=function(){ evImgErr(lbImg); };
   lbImg.onload=function(){ if(lbLoading) lbLoading.classList.remove("on"); };
   if(lbLoading) lbLoading.classList.add("on");
   lbImg.src=src;
-  lbImg.alt=ev.title+" のフライヤー画像";
-  lbTitle.textContent=ev.title||"";
+  lbImg.alt=ev.title+" のフライヤー画像（"+(lbPos+1)+"枚目）";
   lbSave.href=src;
+  var multi=lbUrls.length>1;
+  lbBox.classList.toggle("lb-multi", multi);
+  var cnt=document.getElementById("lbCount");
+  if(cnt) cnt.textContent=(lbPos+1)+" / "+lbUrls.length;
+  var pv=document.getElementById("lbPrev"), nx=document.getElementById("lbNext");
+  if(pv) pv.disabled=(lbPos<=0);
+  if(nx) nx.disabled=(lbPos>=lbUrls.length-1);
+  var hint=document.getElementById("lbHint");
+  if(hint) hint.textContent=multi
+    ? "左右にスワイプするか、‹ › ボタンで画像を切り替えられます。画像をタップすると、タップした位置を中心に拡大／もとに戻すを切り替えられます。拡大時はドラッグで移動でき、ピンチでも拡大縮小できます。「画像を保存」を押すと原寸画像が開くので、そのまま保存できます。"
+    : "画像をタップすると、タップした位置を中心に拡大／もとに戻すを切り替えられます。拡大時はドラッグ（指でスライド）で移動でき、ピンチやマウスホイールでも拡大縮小できます。「画像を保存」を押すと原寸画像が開くので、そのまま保存できます。";
+}
+function lbGo(d){
+  var n=lbPos+d;
+  if(n<0 || n>lbUrls.length-1) return;
+  lbPos=n; lbShow();
+}
+function openLightbox(ev, url){
+  if(!ev) return;
+  lbEv=ev;
+  lbUrls=eventImageList(ev);
+  if(!lbUrls.length && ev.imageUrl) lbUrls=[ev.imageUrl];
+  if(!lbUrls.length) return;
+  if(url){ var ix=lbUrls.indexOf(url); if(ix>=0) lbPos=ix; }
+  if(lbPos<0 || lbPos>lbUrls.length-1) lbPos=0;
+  lbTitle.textContent=ev.title||"";
+  lbShow();
   lbBox.classList.add("open"); lbOpen=true;
   document.body.style.overflow="hidden";
 }
 function closeLightbox(){
-  lbBox.classList.remove("open"); lbOpen=false;
+  lbBox.classList.remove("open"); lbBox.classList.remove("lb-multi"); lbOpen=false;
   if(lbLoading) lbLoading.classList.remove("on");
   lbReset(false);
   lbImg.removeAttribute("src");
@@ -7472,12 +7510,15 @@ function toggleLbZoom(){
 }
 lbZoomBtn.addEventListener("click", toggleLbZoom);
 document.getElementById("lbClose").addEventListener("click", closeLightbox);
+document.getElementById("lbPrev").addEventListener("click", function(){ lbGo(-1); });
+document.getElementById("lbNext").addEventListener("click", function(){ lbGo(1); });
 /* ドラッグで移動／ピンチ・ホイールで拡大縮小／タップで点中心の拡大トグル */
 (function(){
   var pointers=new Map(), dragStart=null, pinchStart=null, tapInfo=null, moved=false;
   function setP(e){ pointers.set(e.pointerId, {x:e.clientX, y:e.clientY}); }
   lbStage.addEventListener("pointerdown", function(e){
     if(!lbOpen) return;
+    if(e.target && e.target.closest && e.target.closest(".lb-nav")) return;
     setP(e);
     try{ lbStage.setPointerCapture(e.pointerId); }catch(err){}
     lbImg.classList.remove("lb-anim");
@@ -7522,11 +7563,16 @@ document.getElementById("lbClose").addEventListener("click", closeLightbox);
   function endPointer(e){
     var wasTap = tapInfo && !moved && (Date.now()-tapInfo.t)<400;
     var tapTarget=tapInfo?tapInfo.target:null;
+    var swipeDx=0, swipeDy=0;
+    if(dragStart){ swipeDx=e.clientX-dragStart.x; swipeDy=e.clientY-dragStart.y; }
     pointers.delete(e.pointerId);
     if(pointers.size<2) pinchStart=null;
     if(pointers.size===0){
       dragStart=null;
-      if(wasTap){
+      /* 等倍で横に大きくスワイプしたら前後の画像へ（v310）。拡大中は移動が優先 */
+      if(lbScale===1 && lbUrls.length>1 && Math.abs(swipeDx)>=48 && Math.abs(swipeDx)>Math.abs(swipeDy)*1.5){
+        lbGo(swipeDx<0?1:-1);
+      } else if(wasTap){
         if(tapTarget===lbImg){
           var p=lbStagePoint(tapInfo.x, tapInfo.y);
           if(lbScale>1) lbReset(true); else lbZoomAt(p.x, p.y, 2, true);
