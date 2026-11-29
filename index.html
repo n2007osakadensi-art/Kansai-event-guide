@@ -739,6 +739,12 @@
   .mytt-dates .md-label{font-size:12px;font-weight:800;color:var(--muted)}
   .mytt-datechip{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 11px;min-height:36px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit}
   .mytt-datechip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .mytt-setlabel{font-size:13px;font-weight:800;color:var(--muted);margin:16px 0 8px}
+  .mytt-setrow{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:13px 14px;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font-size:14.5px;font-weight:700;cursor:pointer;font-family:inherit;text-align:left}
+  .mytt-setrow .ms-state{flex:none;font-size:12.5px;font-weight:800;color:var(--accent)}
+  .mytt-setrow:disabled{opacity:.45;cursor:default}
+  .mytt-setrow.danger{color:#c62828;border-color:#e5b1b1}
+  .ms-note{font-size:12.5px;color:var(--muted);line-height:1.6;margin:2px 0 10px}
   .mytt-cd{font-variant-numeric:tabular-nums;font-weight:900;white-space:nowrap}
   .mytt-cd .cd-c{animation:cdBlink 1s steps(1,end) infinite}
   @keyframes cdBlink{0%,49%{opacity:1}50%,100%{opacity:.2}}
@@ -1413,7 +1419,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v357';
+  window.__kgShell='v358';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2205,11 +2211,12 @@
         <li>作ったマイタイムテーブルは、「好み」タブの一番上と、設定画面からいつでも見返せます。表の上には作成済みの日付が並び、切り替えられます。下のナビの「マイTT」には、今日の選択数がバッジで出ます。</li>
         <li>表の中は、イベント名の見出しと会場・ステージの小見出しで分かれていて、スクロールしても見出しが上に残ります。イベントごと・会場ごとに色も分かれているので、どこを見る表か一目で分かります。</li>
         <li>表の上の「作成した一覧」から、作ったマイタイムテーブルの一覧が開けます。日付ごとにイベント名と組数が並び、押すとその日の表が開きます。📌「固定する」を押した日は、一覧の先頭に残ります（固定は表の画面からもできます）。</li>
-        <li>当日の表には「出演中」と「次の出番（あと何分か）」が大きく出ます。トップページにも、次の出番が近づくと帯でお知らせします。</li>
+        <li>当日の表には「出演中」と「次の出番（あと何分何秒かのカウントダウン）」が大きく出ます。トップページにも、次の出番が近づくと帯でお知らせします。</li>
+        <li>お知らせや当日の案内は、✕でその日だけ閉じられます。閉じたものを戻したいときや、表示そのものを止めたいときは、表の上の「設定」（マイタイムテーブルの設定）から操作できます。お知らせのポップアップをもう一度出す設定もここです。</li>
         <li>選択をまとめて外したいときは、表の「この日の選択をすべて外す」、出演者を選ぶ画面の「このイベントの選択をすべて外す」が使えます。</li>
         <li>出演者ごとに自分だけのメモを書けます。メモは共有の文面には入りません。</li>
         <li>「SNSで共有」で、組んだ表をテキストとして共有できます。</li>
-        <li>選択はこの端末の中に保存されます（ログイン同期にはまだ含まれません）。</li>
+        <li>選択はアカウントに同期されるので、ログインすれば別の端末でも同じ表が見られます。</li>
       </ul>
     </div>
     <div class="help-sec"><h3>リストとマイタブ</h3>
@@ -10904,6 +10911,26 @@ function myttSortedDates(){
     return a.date<b.date?-1:1;
   });
 }
+function myttSettingsHTML(){
+  var uih=myttUiHide();
+  var nbN=Object.keys(uih.nb||{}).length, noteN=Object.keys(uih.note||{}).length, seenN=Object.keys(uih.seen||{}).length;
+  var dates=myttDatesWithPicks(); var total=myttLoad().length;
+  var h='<div class="ps-closebar"><button type="button" class="mytt-back" data-mytt-to-table>‹ 表に戻る</button><span style="font-weight:700;padding:8px 4px">マイタイムテーブルの設定</span><button type="button" class="ps-close" data-mytt-close aria-label="閉じる">✕</button></div>';
+  h+='<div style="padding:6px 16px 24px">';
+  h+='<div class="mytt-setlabel">表示</div>';
+  h+='<button type="button" class="mytt-setrow" data-mytt-set-toggle="notices"><span>お知らせ（重なり・移動）を表示</span><span class="ms-state">'+(prefs.myttNoticesOff?"オフ":"オン")+'</span></button>';
+  h+='<button type="button" class="mytt-setrow" data-mytt-set-toggle="guide"><span>当日の案内を表示</span><span class="ms-state">'+(prefs.myttGuideOff?"オフ":"オン")+'</span></button>';
+  h+='<div class="mytt-setlabel">閉じた項目を戻す</div>';
+  h+='<p class="ms-note">表の中で✕を押して閉じたお知らせや案内は、ここで元に戻せます。</p>';
+  h+='<button type="button" class="mytt-setrow" data-mytt-uih-reset'+((nbN+noteN)===0?" disabled":"")+'><span>閉じたお知らせ・案内を全部戻す</span><span class="ms-state">'+(nbN+noteN)+'件</span></button>';
+  h+='<button type="button" class="mytt-setrow" data-mytt-seen-reset'+(seenN===0?" disabled":"")+'><span>お知らせポップアップをもう一度出すようにする</span><span class="ms-state">'+seenN+'日分</span></button>';
+  h+='<div class="mytt-setlabel">データ</div>';
+  h+='<p class="ms-note">作成済みの表は'+dates.length+'日分、選択は'+total+'件です。ログインしていれば、選択はアカウントに同期されます。</p>';
+  h+='<button type="button" class="mytt-setrow danger" data-mytt-clear-all'+(total===0?" disabled":"")+'><span>すべての日付の選択を消す</span><span class="ms-state"></span></button>';
+  h+='</div>';
+  return h;
+}
+function openMyttSettings(){ openMytt(); myttState.page="settings"; renderMytt(); }
 function myttListPageHTML(){
   var pins=myttPins();
   var h='<div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">作成したマイタイムテーブル</span><button type="button" class="ps-close" data-mytt-close aria-label="閉じる">✕</button></div>';
@@ -11144,9 +11171,10 @@ function renderMytt(){
   if(page==="events"){ panel.innerHTML=myttEventsPageHTML(); return; }
   if(page==="acts"){ panel.innerHTML=myttActsPageHTML(); return; }
   if(page==="list"){ panel.innerHTML=myttListPageHTML(); return; }
+  if(page==="settings"){ panel.innerHTML=myttSettingsHTML(); return; }
   var date=myttState.date, r=myttEntries(date);
   var isToday=(date===todayStr()); var nowD=new Date(); var nowMin=nowD.getHours()*60+nowD.getMinutes();
-  var h='<div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">マイタイムテーブル</span><button type="button" class="mytt-back" data-mytt-to-list style="margin-left:auto">作成した一覧</button><button type="button" class="ps-close" data-mytt-close aria-label="閉じる">✕</button></div>';
+  var h='<div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">マイタイムテーブル</span><button type="button" class="mytt-back" data-mytt-to-list style="margin-left:auto">作成した一覧</button><button type="button" class="mytt-back" data-mytt-to-settings>設定</button><button type="button" class="ps-close" data-mytt-close aria-label="閉じる">✕</button></div>';
   h+='<div style="padding:4px 16px 20px">';
   h+='<div class="mytt-daynav"><button type="button" class="mytt-daybtn" data-mytt-day="-1">‹ 前日</button><span class="mytt-datestr">'+esc(fmtDate(date))+'</span><button type="button" class="mytt-daybtn" data-mytt-day="1">翌日 ›</button></div>';
   var dwl=myttSortedDates(); var pinNow=myttPins().indexOf(date)>=0;
@@ -11280,6 +11308,7 @@ function myttEventNote(ev){
 function myttUiHide(){
   try{ var v=JSON.parse(localStorage.getItem("kg_mytt_uihide_v1")||"{}"); return (v && typeof v==="object")? v : {}; }catch(e){ return {}; }
 }
+function myttUiHideSave(h){ try{ localStorage.setItem("kg_mytt_uihide_v1", JSON.stringify(h)); }catch(e){} }
 function myttUiHideSet(kind, key){
   var h=myttUiHide(); if(!h[kind]) h[kind]={}; h[kind][key]=1;
   try{ localStorage.setItem("kg_mytt_uihide_v1", JSON.stringify(h)); }catch(e){}
@@ -11593,6 +11622,7 @@ function renderSettings(){
   var h='<div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">設定</span><button type="button" class="ps-close" data-set-close aria-label="閉じる">✕</button></div>';
   h+='<div style="padding:4px 16px 20px">';
   h+='<div class="set-sec">マイタイムテーブル</div>';
+  h+=goRow("myttset", "マイタイムテーブルの細かな設定", "閉じたお知らせ・案内を戻す、表示のオン・オフ");
   h+=goRow("mytt", "マイタイムテーブルを開く", (function(){ var n=myttDatesWithPicks().length; return n?("作成済み "+n+"日分があります"):"まだ作成がありません"; })());
   h+=togRow("myttNotices", "お知らせ（重なり・移動）を表示", "オフにすると、表のお知らせバーとポップアップは出ません", !prefs.myttNoticesOff);
   h+=togRow("myttGuide", "当日の案内を表示", "リストバンド交換場所やドリンク代などの案内です", !prefs.myttGuideOff);
@@ -11617,6 +11647,7 @@ function renderSettings(){
 function settingsAction(act){
   closeSettings();
   if(act==="mytt"){ openMytt(); }
+  else if(act==="myttset"){ openMyttSettings(); }
   else if(act==="search"){
     var t=document.querySelector('.view-tab[data-view="all"]'); if(t) t.click();
     setTimeout(function(){ var p=document.getElementById("searchSetPanel"); var b=document.getElementById("searchSetBtn"); if(b && p && p.hidden) b.click(); }, 200);
@@ -13340,6 +13371,12 @@ function closeProfSheet(){
     var jp=e.target.closest("[data-mytt-jump]");
     if(jp){ myttState.date=jp.getAttribute("data-mytt-jump"); myttState.page="table"; renderMytt(); panel.scrollTop=0; return; }
     if(e.target.closest("[data-mytt-to-list]")){ myttState.page="list"; renderMytt(); panel.scrollTop=0; return; }
+    if(e.target.closest("[data-mytt-to-settings]")){ myttState.page="settings"; renderMytt(); panel.scrollTop=0; return; }
+    var mst=e.target.closest("[data-mytt-set-toggle]");
+    if(mst){ var mk=mst.getAttribute("data-mytt-set-toggle"); if(mk==="notices") prefs.myttNoticesOff=!prefs.myttNoticesOff; else if(mk==="guide") prefs.myttGuideOff=!prefs.myttGuideOff; savePrefs(); renderMytt(); return; }
+    if(e.target.closest("[data-mytt-uih-reset]")){ var uh=myttUiHide(); uh.nb={}; uh.note={}; myttUiHideSave(uh); renderMytt(); return; }
+    if(e.target.closest("[data-mytt-seen-reset]")){ var uh2=myttUiHide(); uh2.seen={}; myttUiHideSave(uh2); renderMytt(); return; }
+    if(e.target.closest("[data-mytt-clear-all]")){ if(window.confirm("すべての日付のマイタイムテーブルの選択を消します。よろしいですか？")){ myttSave([]); myttState.stageSel={}; renderMytt(); } return; }
     var pn=e.target.closest("[data-mytt-pin]");
     if(pn){ myttTogglePin(pn.getAttribute("data-mytt-pin")); renderMytt(); return; }
     var drp=e.target.closest("[data-mytt-drop]");
