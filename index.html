@@ -1254,7 +1254,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v322';
+  window.__kgShell='v323';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2295,6 +2295,7 @@
   <button type="button" data-bnav="timeline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.3v7.4L16.5 12z" fill="currentColor" stroke="none"/></svg>タイムライン</button>
   <button type="button" data-bnav="calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>カレンダー</button>
   <button type="button" data-bnav="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H15a3 3 0 0 0 0-6h-6a3 3 0 0 1 0-6h.6"/></svg>回しプラン</button>
+  <button type="button" data-bnav="mytt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>マイTT</button>
 </nav>
 <div class="toast" id="toast" role="status"></div>
 
@@ -6807,7 +6808,7 @@ function renderPlan(){
   els.planBody.innerHTML = groupSlots(slots).map(function(g){
     var conf={}; g.items.forEach(function(a,ai){ var as=a.startMin, ae=(a.ev&&a.ev.endMin!=null)?a.ev.endMin:(as!=null?as+120:null); if(as==null||ae==null) return; g.items.forEach(function(b,bi){ if(ai===bi) return; var bs=b.startMin, be=(b.ev&&b.ev.endMin!=null)?b.ev.endMin:(bs!=null?bs+120:null); if(bs==null||be==null) return; if(as<be && bs<ae){ conf[ai]=1; conf[bi]=1; } }); });
     var gpsBtn = (g.date===todayStr() && g.items.length)? '<p style="margin:0 0 8px"><button type="button" class="btn-ghost" data-plan-gps="'+esc(String(g.items[0].id))+'">現在地（GPS）から最初の現場への経路</button></p>' : "";
-    var dayHtml = '<div class="plan-day"><h3>'+esc(fmtDateFull(g.date))+'</h3>' + gpsBtn + planDayBarHTML(g) + g.items.map(function(s, si){
+    var dayHtml = '<div class="plan-day" data-plan-date="'+esc(g.date)+'"><h3>'+esc(fmtDateFull(g.date))+'</h3>' + gpsBtn + planDayBarHTML(g) + g.items.map(function(s, si){
       return (si>0? planLegHTML(g.items[si-1], s) + planGapHTML(g.items[si-1], s) : "") + '<button class="slot" type="button" data-open="'+esc(s.id)+'"><span class="slot-time">'+esc(s.time||"時間未定")+'</span><span class="slot-main"><span class="slot-act">'+esc(s.act)+'</span><span class="slot-sub" style="display:block">'+esc(s.title)+(s.venue?" ・ "+esc(s.venue)+vsChipHTML(s):"")+'</span></span><span class="tag '+(s.kind==="fav"||s.kind==="plan"?"tag-fav":"tag-oshi")+'">'+(s.kind==="plan"?"✓ プラン":(s.kind==="fav"?"♥ お気に入り":"★ 推し"))+'</span>'+(conf[si]? '<span class="tag tag-conf">⚠ 時間が重なっています</span>' : '')+'</button>';
     }).join("");
     dayHtml += planDayMarksHTML(g);
@@ -9278,8 +9279,17 @@ function syncBnav(tv){
     var b=e.target.closest("button[data-bnav]"); if(!b) return;
     var k=b.getAttribute("data-bnav");
     if(k==="timeline"){ openTimeline(); return; }
+    if(k==="mytt"){ openMytt(todayStr()); return; }
     var t=document.querySelector('.view-tab[data-view="'+k+'"]');
     if(t) t.click();
+    /* 下部ナビの「回しプラン」は今日のスケジュールへすぐアクセスできるよう、
+       その日のグループまでスクロールする（v323、Kota指示） */
+    if(k==="plan"){
+      setTimeout(function(){
+        var pd=document.querySelector('.plan-day[data-plan-date="'+todayStr()+'"]');
+        if(pd) pd.scrollIntoView({block:"start"});
+      }, 120);
+    }
   });
 })();
 document.querySelectorAll(".view-tab").forEach(function(t){
