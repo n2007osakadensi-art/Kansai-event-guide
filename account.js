@@ -526,7 +526,7 @@
   function udCounts(o){
     o=o||{}; var f=o.follows||{}; var pc=0;
     if(o.plans && Array.isArray(o.plans.patterns)) o.plans.patterns.forEach(function(p){ pc+=((p&&p.ids)||[]).length; });
-    return [ (o.want||[]).length, (o.interest||[]).length, ((f.venues||[]).length)+((f.organizers||[]).length), (o.lists||[]).length, pc, (o.cals||[]).length, (o.words||[]).length, Object.keys(o.heat||{}).length, Object.keys(o.memos||{}).length, (o.siglog||[]).length ];
+    return [ (o.want||[]).length, (o.interest||[]).length, ((f.venues||[]).length)+((f.organizers||[]).length), (o.lists||[]).length, pc, (o.cals||[]).length, (o.words||[]).length, Object.keys(o.heat||{}).length, Object.keys(o.memos||{}).length, (o.siglog||[]).length, (o.mytt||[]).length ];
   }
   async function manualWrite(){
     if(!(member||user)){ text('ログインしてから実行できます。'); return; }
@@ -645,7 +645,7 @@
      Google=主軸はシートの g:{uidハッシュ} 行、保険は users/{uid}/userdata/main。
      取り込みは原則「統合」（和集合）で、端末のデータを勝手に消さない。
      反映は localStorage へ書いて1回だけ再読込 */
-  var UD_KEYS={want:'kg_trial_want_events_v1',interest:'kg_trial_interest_events_v1',lists:'kg_trial_lists_v1',follows:'kg_trial_follows_v1',prefs:'kg_trial_prefs_v1',profiles:'kg_filter_profiles_v1',learned:'kg_trial_learn_v1',showEnded:'kg_trial_show_ended',plans:'kg_trial_plans_v1',plan:'kg_trial_plan_v1',cals:'kg_trial_calendars_v1',words:'kg_trial_saved_words_v1',heat:'kg_trial_heat_v1',memos:'kg_trial_memos_v1',siglog:'kg_trial_siglog_v1',ssettings:'kg_search_settings_v1',aliases:'kg_my_aliases_v1',snippets:'kg_snippets_v1'};
+  var UD_KEYS={want:'kg_trial_want_events_v1',interest:'kg_trial_interest_events_v1',lists:'kg_trial_lists_v1',follows:'kg_trial_follows_v1',prefs:'kg_trial_prefs_v1',profiles:'kg_filter_profiles_v1',learned:'kg_trial_learn_v1',showEnded:'kg_trial_show_ended',plans:'kg_trial_plans_v1',plan:'kg_trial_plan_v1',cals:'kg_trial_calendars_v1',words:'kg_trial_saved_words_v1',heat:'kg_trial_heat_v1',memos:'kg_trial_memos_v1',siglog:'kg_trial_siglog_v1',ssettings:'kg_search_settings_v1',aliases:'kg_my_aliases_v1',snippets:'kg_snippets_v1',mytt:'kg_mytt_v1',myttpins:'kg_mytt_pins_v1'};
   function udArr(v){ return Array.isArray(v)? v : []; }
   function udParse(k, fb){ try{ var v=localStorage.getItem(k); return v==null? fb : JSON.parse(v); }catch(e){ return fb; } }
   function udReadLocal(){
@@ -666,7 +666,9 @@
       siglog:udArr(udParse(UD_KEYS.siglog,[])),
       ssettings:udParse(UD_KEYS.ssettings,null),
       aliases:udParse(UD_KEYS.aliases,{}),
-      snippets:udArr(udParse(UD_KEYS.snippets,[]))
+      snippets:udArr(udParse(UD_KEYS.snippets,[])),
+      mytt:udArr(udParse(UD_KEYS.mytt,[])),
+      myttpins:udArr(udParse(UD_KEYS.myttpins,[]))
     };
   }
   function udSig(){ try{ return JSON.stringify(udReadLocal()); }catch(e){ return ''; } }
@@ -759,6 +761,14 @@
       else snips.push({t:String(row.t), at:+row.at||0});
     });
     out.snippets=snips.slice(0,30);
+    /* マイタイムテーブル（v351）: 選択はキーで和集合（消さない）。同じキーの競合は端末側を優先 */
+    var mpicks=(local.mytt||[]).map(udClone).filter(function(x){ return x && typeof x.key==='string' && x.key; });
+    (cloud.mytt||[]).forEach(function(row){
+      if(!row || typeof row.key!=='string' || !row.key) return;
+      if(!mpicks.some(function(x){ return x.key===row.key; })) mpicks.push(udClone(row));
+    });
+    out.mytt=mpicks;
+    out.myttpins=udUnion(local.myttpins, cloud.myttpins);
     return out;
   }
   function udWriteLocal(d){
@@ -784,6 +794,8 @@
       if(d.ssettings && typeof d.ssettings==='object') safeSet(UD_KEYS.ssettings, JSON.stringify(d.ssettings));
       if(d.aliases && typeof d.aliases==='object') safeSet(UD_KEYS.aliases, JSON.stringify(d.aliases));
       if(Array.isArray(d.snippets)) safeSet(UD_KEYS.snippets, JSON.stringify(d.snippets));
+      if(Array.isArray(d.mytt)) safeSet(UD_KEYS.mytt, JSON.stringify(d.mytt));
+      if(Array.isArray(d.myttpins)) safeSet(UD_KEYS.myttpins, JSON.stringify(d.myttpins));
     }catch(e){}
   }
   var udBusy=false, udLastSig='';
