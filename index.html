@@ -1477,7 +1477,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v371';
+  window.__kgShell='v372';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2273,6 +2273,7 @@
         <li>「時間順（タイムライン）」の表示では、複数ステージの出番が1本の流れに混ざって並びます。会場・ステージごとに色が分かれていて、上の色の名前を押すとそのステージだけを濃く残せます。各行のステージ名のピルを押すと、そのステージの出演者を追加・変更できます。</li>
         <li>表のイベント名の横の「詳細」や、時間順の各行のイベント名から、そのイベントの詳しい画面へ飛べます。</li>
         <li>マイタイムテーブルの設定では、開いたときの表示（会場別／時間順）、カウントダウンのオン・オフ、特典会を最初から入れるかどうか、物販の既定の参加時間、移動の余裕の基準、共有文に特典会を入れるかどうかなど、使い方に合わせて細かく変えられます。</li>
+        <li>サイトやアプリを開いたときに最初に表示する画面は、設定の「起動」で選べます（トップ／イベント／タイムライン／カレンダー／回しプラン／マイタイムテーブル）。</li>
         <li>推しに登録している出演者には「★推し」の印が付き、「推しを全部追加」でそのイベントの推しをまとめて表に入れられます。</li>
         <li>時間順の表示では、出番と出番の間に15分以上の空きがあると「空き○分」が間に表示されます。</li>
         <li>「カレンダーに入れる」で、その日の表をカレンダー形式（.ics）で送れます。スマホのカレンダーに取り込むと、出番ごとに予定として並びます。</li>
@@ -8595,7 +8596,7 @@ function loadPrefs(){
       /* タイムラインの表示方法（v57）: "slide"（サイネージ型）／"feed"（縦スクロール）。端末内に保持 */
       p.tlMode = o.tlMode==="feed" ? "feed" : "slide";
       /* 最初のページ（v66）: "list"（通常のイベント一覧）／"feed"（タイムラインを自動で開く）。既定は通常 */
-      p.startView = o.startView==="feed" ? "feed" : "list";
+      p.startView = ["feed","timeline","calendar","plan","mytt","all","home"].indexOf(o.startView)>=0 ? o.startView : "list";
       /* フォロー中の並び（v83）: "date"（開催日順）／"new"（新着順）。読み込み側の許可リストに入れないと再読み込みで消える（v87で修正） */
       p.tlFollowSort = o.tlFollowSort==="new" ? "new" : "date";
       return p;
@@ -9773,6 +9774,25 @@ function maybeOpenStartFeed(){
     openTimeline();
   }, 600);
 }
+var startViewDone=false;
+function maybeApplyStartView(){
+  if(startViewDone) return;
+  if(!prefs) return;
+  var k=prefs.startView||"list";
+  if(k==="list"||k==="home"||k==="feed"){ startViewDone=true; return; }
+  if(!prefs.onboarded && !kgAdminOn() && !kgHasLocalSession()){ startViewDone=true; return; }
+  if(typeof detailsState!=="undefined" && detailsState==="pending") return;
+  startViewDone=true;
+  setTimeout(function(){
+    if(els.overlay && els.overlay.classList.contains("open")) return;
+    if(k==="timeline"){ if(typeof tlState==="undefined" || !tlState.open) openTimeline(); }
+    else if(k==="mytt"){ openMytt(); }
+    else if(k==="calendar"||k==="plan"||k==="all"){
+      var t=document.querySelector('.view-tab[data-view="'+k+'"]'); if(t) t.click();
+      if(k==="plan"){ setTimeout(function(){ var pd=document.querySelector('.plan-day[data-plan-date="'+todayStr()+'"]'); if(pd) pd.scrollIntoView({block:"start"}); }, 150); }
+    }
+  }, 400);
+}
 function applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite){
   /* データの入口の門番（v273）: キャッシュ・軽量スナップショット・反映待ち
      など、どの経路から来たイベントでも、描画側が前提にする派生項目
@@ -9803,6 +9823,7 @@ function applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite){
   }
   if(detailsState!=="pending") tryDeepLink();
   maybeOpenStartFeed();
+  maybeApplyStartView();
   loadProfiles();
   loadEventImages();
   /* データが差し替わったら、開いているタイムラインも新しいデータで
@@ -11831,6 +11852,11 @@ function renderSettings(){
   }
   var h='<div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">設定</span><button type="button" class="ps-close" data-set-close aria-label="閉じる">✕</button></div>';
   h+='<div style="padding:4px 16px 20px">';
+  h+='<div class="set-sec">起動</div>';
+  var svCur=prefs.startView||"list"; if(svCur==="feed") svCur="timeline"; if(svCur==="home") svCur="list";
+  [["list","トップ（通常）","いつもの最初の画面で開きます"],["all","イベント","イベント一覧で開きます"],["timeline","タイムライン","タイムラインで開きます"],["calendar","カレンダー","カレンダーで開きます"],["plan","回しプラン","回しプランで開きます"],["mytt","マイタイムテーブル","マイタイムテーブルで開きます"]].forEach(function(o){
+    h+='<button type="button" class="set-row" data-set-startview="'+o[0]+'"><span>'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+(svCur===o[0]?'<span class="set-state on">選択中</span>':"")+'</button>';
+  });
   h+='<div class="set-sec">マイタイムテーブル</div>';
   h+=goRow("myttset", "マイタイムテーブルの細かな設定", "閉じたお知らせ・案内を戻す、表示のオン・オフ");
   h+=goRow("mytt", "マイタイムテーブルを開く", (function(){ var n=myttDatesWithPicks().length; return n?("作成済み "+n+"日分があります"):"まだ作成がありません"; })());
@@ -13755,6 +13781,8 @@ function closeProfSheet(){
   var panel=document.getElementById("setPanel"); if(!panel) return;
   panel.addEventListener("click", function(e){
     if(e.target.closest("[data-set-close]")){ closeSettings(); return; }
+    var svw2=e.target.closest("[data-set-startview]");
+    if(svw2){ prefs.startView=svw2.getAttribute("data-set-startview"); savePrefs(); renderSettings(); return; }
     var tg=e.target.closest("[data-set-tog]");
     if(tg){
       var k=tg.getAttribute("data-set-tog");
