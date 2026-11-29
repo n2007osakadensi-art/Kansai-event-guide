@@ -657,6 +657,11 @@
   .mytt-pick-act{display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;border-top:1px solid var(--line);padding:10px 12px;min-height:48px;font-size:14px;color:var(--ink);cursor:pointer;text-align:left}
   .mytt-pick-act .pa-time{flex:none;font-weight:700;font-variant-numeric:tabular-nums}
   .mytt-pick-act .pa-name{flex:1 1 auto;min-width:0;font-weight:700}
+  .mytt-pick-act .pa-conf{display:block;font-size:12px;font-weight:800;margin-top:2px}
+  .mytt-pick-act.conf{background:rgba(229,57,53,.08)}
+  .mytt-pick-act.conf .pa-conf{color:#e53935}
+  .mytt-pick-act.tight .pa-conf{color:#ef8f00}
+  .maf-conf{color:#e53935;font-weight:800;font-size:12px}
   .mytt-pick-act .pa-state{flex:none;font-size:12px;font-weight:800;color:var(--accent)}
   .mytt-pick-act.on{background:rgba(216,27,96,.08)}
   .mytt-daynav{display:flex;align-items:center;gap:8px;margin-bottom:10px}
@@ -1364,7 +1369,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v338';
+  window.__kgShell='v339';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -11202,6 +11207,44 @@ function myttEventsPageHTML(){
   h+='</div>';
   return h;
 }
+/* 選ぶ画面での重なり・移動チェック（v339）：その日の選択全体と比べて、
+   時間が重なる相手と、別会場で間が10分未満の相手を返す */
+function myttConflictFor(act){
+  var picks=myttLoad().filter(function(p){ return p.date===act.date && p.key!==act.key; });
+  var over=null, tight=null;
+  picks.forEach(function(p){
+    if(act.s < p.e && p.s < act.e){ if(!over) over=p; }
+    else if(p.stage!==act.stage){
+      var gap=(act.s>=p.e)? act.s-p.e : p.s-act.e;
+      if(gap>=0 && gap<10 && !tight) tight=p;
+    }
+  });
+  if(over) return {type:"over", name:over.name, stage:over.stage};
+  if(tight) return {type:"tight", name:tight.name, stage:tight.stage};
+  return null;
+}
+function myttConfText(cf){
+  if(!cf) return "";
+  return cf.type==="over" ? "⚠ "+cf.name+"（"+cf.stage+"）と時間が重なっています" : "⚠ "+cf.name+"（"+cf.stage+"）のあと移動がきつめです";
+}
+function myttRefreshConflicts(){
+  if(!panel || !panel.querySelectorAll) return;
+  var btns=panel.querySelectorAll("[data-mytt-pick-toggle]");
+  Array.prototype.forEach.call(btns, function(b){
+    var act=myttPickerActs[b.getAttribute("data-mytt-pick-toggle")]; if(!act) return;
+    var cf=myttConflictFor(act);
+    b.classList.toggle("conf", !!cf && cf.type==="over");
+    b.classList.toggle("tight", !!cf && cf.type==="tight");
+    var el=b.querySelector(".pa-conf");
+    if(el) el.textContent=myttConfText(cf);
+  });
+  var cfEl=document.getElementById("myttActsConf");
+  if(cfEl){
+    var r=myttEntries(myttState.date);
+    var n=r.overPairs.length;
+    cfEl.textContent=n? "⚠ 時間の重なり "+n+"件（表でもお知らせします）" : "";
+  }
+}
 function myttActListHTML(ev){
   var acts=myttActsOfCached(ev);
   var list=Object.keys(acts).map(function(k){ return acts[k]; }).sort(function(a,b){ return a.s-b.s || String(a.stage).localeCompare(String(b.stage),"ja"); });
@@ -11220,7 +11263,8 @@ function myttActListHTML(ev){
   shown.forEach(function(a){
     if(a.stage!==lastStage){ lastStage=a.stage; h+='<div class="mytt-pick-stage mytt-stage-sticky"><span class="sh-pill" style="background:'+myttColorFor("st:"+a.stage)+'">'+esc(a.stage)+'</span></div>'; }
     var on=!!pickedKeys[a.key];
-    h+='<button type="button" class="mytt-pick-act'+(on?" on":"")+'" data-mytt-pick-toggle="'+esc(a.key)+'"><span class="pa-time">'+myttFmt(a.s)+'-'+myttFmt(a.e)+'</span><span class="pa-name">'+esc(a.name)+(a.tkText?'<span class="pa-tk">'+esc(a.tkText)+'</span>':"")+'</span><span class="pa-state">'+(on?"✓ 選択中":"＋ 追加")+'</span></button>';
+    var cf=myttConflictFor(a);
+    h+='<button type="button" class="mytt-pick-act'+(on?" on":"")+(cf?(cf.type==="over"?" conf":" tight"):"")+'" data-mytt-pick-toggle="'+esc(a.key)+'"><span class="pa-time">'+myttFmt(a.s)+'-'+myttFmt(a.e)+'</span><span class="pa-name">'+esc(a.name)+(a.tkText?'<span class="pa-tk">'+esc(a.tkText)+'</span>':"")+'<span class="pa-conf">'+esc(myttConfText(cf))+'</span></span><span class="pa-state">'+(on?"✓ 選択中":"＋ 追加")+'</span></button>';
   });
   return h;
 }
@@ -11263,7 +11307,8 @@ function myttActsPageHTML(){
   h+='<div class="mytt-vchips"><button type="button" class="mytt-vchip'+(myttState.actPickedOnly?" on":"")+'" data-mytt-pickedonly>✓ 選択中だけ表示</button>'+(pickedN?'<button type="button" class="mytt-vchip danger" data-mytt-clear-ev>このイベントの選択をすべて外す（'+pickedN+'組）</button>':"")+'</div>';
   h+='<div id="myttActList">'+myttActListHTML(ev)+'</div>';
   h+='</div>';
-  h+='<div class="mytt-acts-foot"><span id="myttActsCount">'+pickedN+'組 選択中</span><button type="button" class="mytt-foot-btn" data-mytt-to-table>マイタイムテーブルを見る</button></div>';
+  var dayR=myttEntries(myttState.date);
+  h+='<div class="mytt-acts-foot"><span id="myttActsCount">'+pickedN+'組 選択中</span><span id="myttActsConf" class="maf-conf">'+(dayR.overPairs.length? "⚠ 時間の重なり "+dayR.overPairs.length+"件" : "")+'</span><button type="button" class="mytt-foot-btn" data-mytt-to-table>マイタイムテーブルを見る</button></div>';
   return h;
 }
 function myttShareText(){
@@ -13035,6 +13080,7 @@ function closeProfSheet(){
         if(myttState.actPickedOnly && !added) pt.style.display="none";
         var cntEl=document.getElementById("myttActsCount");
         if(cntEl){ var pk=myttPickedKeys(); var n2=Object.keys(myttPickerActs).filter(function(k){ return pk[myttPickerActs[k].key]; }).length; cntEl.textContent=n2+"組 選択中"; }
+        myttRefreshConflicts();
       } else { var st2=panel.scrollTop; renderMytt(); panel.scrollTop=st2; } } } return; }
     var dy=e.target.closest("[data-mytt-day]");
     if(dy){ myttState.date=myttShiftDate(myttState.date, parseInt(dy.getAttribute("data-mytt-day"),10)||0); if(myttState.page==="acts") myttState.page="events"; renderMytt(); panel.scrollTop=0; return; }
