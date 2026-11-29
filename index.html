@@ -668,6 +668,11 @@
   .street-chip{flex:none;font-size:11.5px;font-weight:800;border-radius:999px;padding:2px 8px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
   .street-chip.in{border-color:var(--accent);color:var(--accent)}
   .street-art.plain{opacity:.75;font-weight:400}
+  .street-block{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:6px}
+  .street-block .street-art{border:0;padding:0;margin:0}
+  .street-evs{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px}
+  .street-evs-label{font-size:12px;font-weight:800;color:var(--muted);margin-bottom:6px}
+  .street-ev{display:inline-block;border:1px solid var(--accent);color:var(--accent);background:none;border-radius:999px;padding:5px 10px;font-size:12.5px;font-weight:700;margin:0 6px 6px 0;cursor:pointer}
   .link-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
   .link-btn{flex:1 1 44%;text-align:center;text-decoration:none;border-radius:10px;padding:12px 10px;font-weight:800;font-size:14.5px;min-height:48px;display:flex;align-items:center;justify-content:center}
   .lb-web{background:var(--accent);color:#fff}
@@ -1274,7 +1279,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v326';
+  window.__kgShell='v327';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -12646,15 +12651,24 @@ function renderStreet(){
   if(cur.limits && cur.limits.length){
     h+='<div class="street-limits"><b>この名簿の限界</b><ul style="margin:6px 0 0;padding-left:18px">'+cur.limits.map(function(L){ return '<li>'+esc(L)+'</li>'; }).join("")+'</ul></div>';
   }
-  var arts=(cur.artists||[]).slice().sort(function(a,b){ return (b.guideCount||0)-(a.guideCount||0) || String(a.name).localeCompare(String(b.name), "ja"); });
+  if(cur.programEventTotal!=null) h+='<p class="street-meta"><b>ガイド掲載の公演</b>：このプログラムの公演 '+cur.programEventTotal+'件を掲載しています（下の一覧で、出演者ごとに公演日と公演ページへのリンクがあります）</p>';
+  var arts=(cur.artists||[]).slice().sort(function(a,b){ return ((b.programEvents||[]).length-(a.programEvents||[]).length) || (b.guideCount||0)-(a.guideCount||0) || String(a.name).localeCompare(String(b.name), "ja"); });
   h+=arts.map(function(a){
     var chips='';
     if(a.guideCount>0) chips+='<span class="street-chip in">ガイド登場 '+a.guideCount+'件'+(a.guideLatest?'（最新 '+esc(a.guideLatest)+'）':'')+'</span>';
     else chips+='<span class="street-chip">ガイド未登場</span>';
     if(a.hasProfile) chips+='<span class="street-chip in">プロフィール有</span>';
     var inner='<span class="st-name">'+esc(a.name)+(a.reading?'<span class="st-reading">'+esc(a.reading)+'</span>':'')+'</span>'+chips;
-    if(a.guideCount>0 || a.hasProfile) return '<button type="button" class="street-art" data-street-artist="'+esc(a.matchedAs||a.name)+'">'+inner+'</button>';
-    return '<div class="street-art plain">'+inner+'</div>';
+    var head=(a.guideCount>0 || a.hasProfile)
+      ? '<button type="button" class="street-art" data-street-artist="'+esc(a.matchedAs||a.name)+'">'+inner+'</button>'
+      : '<div class="street-art plain">'+inner+'</div>';
+    var pe=a.programEvents||[];
+    if(!pe.length) return (a.guideCount>0 || a.hasProfile) ? head : '<div class="street-art plain">'+inner+'</div>';
+    var evs='<div class="street-evs"><div class="street-evs-label">このプログラムでの出演（'+pe.length+'件）</div>'+pe.map(function(ev){
+      var dl=ev.date? ev.date.slice(5).replace("-","/") : "";
+      return '<button type="button" class="street-ev" data-street-ev="'+esc(String(ev.id))+'">'+esc(dl)+' '+esc(ev.title)+'</button>';
+    }).join("")+'</div>';
+    return '<div class="street-block">'+head+evs+'</div>';
   }).join("");
   h+='<p style="font-size:12px;color:var(--muted);margin-top:12px">「ガイド登場」は、このガイドのイベント出演者との照合結果です（'+(streetData.generatedAt||"")+'時点）。同名の別人の可能性が残る名前もあります。</p>';
   body.innerHTML=h;
@@ -12663,6 +12677,7 @@ document.addEventListener("click", function(e){
   var os=e.target.closest("[data-open-street]"); if(os){ openStreet(); return; }
   if(e.target.closest("[data-close-street]")){ closeStreet(); return; }
   var sp=e.target.closest("[data-street-prog]"); if(sp){ streetProgId=sp.getAttribute("data-street-prog"); renderStreet(); var sc=document.querySelector("#streetOverlay .page-scroll"); if(sc) sc.scrollTop=0; return; }
+  var sev=e.target.closest("[data-street-ev]"); if(sev){ var evid=sev.getAttribute("data-street-ev"); closeStreet(); var evx=allEvents.find(function(x){ return String(x.id)===evid; }); if(evx) openModal(evx); return; }
   var sa=e.target.closest("[data-street-artist]"); if(sa){ var nm=sa.getAttribute("data-street-artist"); var rn=(typeof resolveArtistName==="function")? (resolveArtistName(nm)||nm) : nm; closeStreet(); openDirDetail("artist", rn); return; }
 });
 function psFollowed(kind, name){
