@@ -676,6 +676,15 @@
   .mt-drop{margin-left:auto;flex:none;border:1px solid var(--line);background:var(--surface);color:#c62828;border-radius:999px;padding:6px 12px;min-height:36px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit}
   .mytt-empty-stage{display:block;width:100%;border:1px dashed var(--line);background:transparent;color:var(--muted);border-radius:10px;padding:12px;margin:6px 0 10px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;text-align:center}
   .mytt-clear-btn.rebuild{color:var(--accent);border-color:var(--accent)}
+  .mytt-seg{display:flex;gap:6px;margin-bottom:12px}
+  .mytt-seg .seg-btn{flex:1;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;padding:9px 10px;min-height:42px;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit}
+  .mytt-seg .seg-btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .mytt-tl-row{display:flex;gap:12px;padding:10px 2px;border-top:1px solid var(--line);align-items:flex-start}
+  .mytt-tl-row.over{background:rgba(229,57,53,.07)}
+  .mytt-tl-row .tl-main{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+  .mytt-tl-row .tl-meta{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  .mytt-nowline{display:flex;align-items:center;gap:8px;margin:8px 0;color:#d81b60;font-size:12px;font-weight:900}
+  .mytt-nowline:before,.mytt-nowline:after{content:"";flex:1;border-top:2px solid #d81b60}
   .mytt-noticebar{display:flex;align-items:center;gap:6px;width:100%;border:1px solid #d9a441;background:rgba(217,164,65,.12);color:var(--ink);border-radius:10px;padding:11px 13px;min-height:46px;font-size:13.5px;font-weight:800;cursor:pointer;font-family:inherit;margin-bottom:12px;text-align:left}
   .mytt-noticebar .nb-go{margin-left:auto;color:var(--accent)}
   .mytt-pair{padding:6px 0;border-top:1px dashed rgba(180,120,0,.35)}
@@ -1390,7 +1399,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v346';
+  window.__kgShell='v347';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -11128,6 +11137,18 @@ function renderMytt(){
     }
     /* イベント見出し＋ステージ小見出しでグループ化し、どちらもスクロールに
        追随させる（v333）。色はイベント単位・会場/ステージ単位で分ける */
+    h+='<div class="mytt-seg" role="tablist" aria-label="表の見方"><button type="button" class="seg-btn'+(myttState.view!=="time"?" on":"")+'" data-mytt-view="venue">会場別</button><button type="button" class="seg-btn'+(myttState.view==="time"?" on":"")+'" data-mytt-view="time">時間順（タイムライン）</button></div>';
+    if(myttState.view==="time"){
+      var nowLineDone=false;
+      r.entries.forEach(function(en, idx){
+        var nowT=isToday && nowMin>=en.s && nowMin<en.e;
+        var isOverT=!!r.over[idx];
+        if(isToday && !nowLineDone && en.e>nowMin){ h+='<div class="mytt-nowline"><span>いま '+myttFmt(nowMin)+'</span></div>'; nowLineDone=true; }
+        var stc2=myttColorFor("st:"+en.stage);
+        h+='<div class="mytt-tl-row'+(isOverT?" over":"")+'"><span class="mt-time">'+myttFmt(en.s)+'-'+myttFmt(en.e)+'</span><span class="tl-main"><span class="mt-name">'+esc(en.label)+(en.kind==="tokuten"?' <span style="font-size:12px;color:var(--muted)">'+esc(en.tkLabel)+'</span>':"")+(nowT?'<span class="tt-now-badge" style="display:inline-block">出演中</span>':"")+'</span><span class="tl-meta"><span class="sh-dot" style="background:'+stc2+'"></span>'+esc(en.stage)+'｜'+esc(en.evTitle)+'</span>'+(isOverT?'<span class="mt-over">時間が重なっています</span>':"")+'</span>'+(en.kind==="live"?'<button type="button" class="mt-drop" data-mytt-drop="'+esc(en.key)+'">外す</button>':"")+'</div>';
+      });
+      if(isToday && !nowLineDone) h+='<div class="mytt-nowline"><span>いま '+myttFmt(nowMin)+'</span></div>';
+    } else {
     var overSet={}; r.entries.forEach(function(en, i){ if(r.over[i]) overSet[en.key+"|"+en.kind+"|"+en.s]=en; });
     var evOrder=[], evMap={};
     r.entries.forEach(function(en){
@@ -11155,6 +11176,7 @@ function renderMytt(){
       });
       h+='</div>';
     });
+    }
     h+='<div style="display:flex;align-items:center;margin:16px 0 8px"><span style="font-weight:800">選択中の出演者</span><button type="button" class="mytt-clear-btn" data-mytt-clear-date>この日の選択をすべて外す</button><button type="button" class="mytt-clear-btn rebuild" data-mytt-rebuild>削除して作り直す</button></div>';
     var pkEvOrder=[], pkEvMap={};
     r.picks.forEach(function(p){
@@ -13212,6 +13234,8 @@ function closeProfSheet(){
     if(pn){ myttTogglePin(pn.getAttribute("data-mytt-pin")); renderMytt(); return; }
     var drp=e.target.closest("[data-mytt-drop]");
     if(drp){ var dk=drp.getAttribute("data-mytt-drop"); var stD=panel.scrollTop; myttSave(myttLoad().filter(function(p){ return p.key!==dk; })); renderMytt(); panel.scrollTop=stD; return; }
+    var vw=e.target.closest("[data-mytt-view]");
+    if(vw){ myttState.view=vw.getAttribute("data-mytt-view"); renderMytt(); return; }
     if(e.target.closest("[data-mytt-notices]")){ openMyttNotices(); return; }
     var cho=e.target.closest("[data-mytt-choose]");
     if(cho){ var ok2=cho.getAttribute("data-mytt-drop-other"); var stC=panel.scrollTop; myttSave(myttLoad().filter(function(p){ return p.key!==ok2; })); renderMytt(); panel.scrollTop=stC; return; }
