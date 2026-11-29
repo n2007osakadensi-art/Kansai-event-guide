@@ -1375,7 +1375,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v340';
+  window.__kgShell='v341';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -10990,9 +10990,39 @@ function myttEntries(date){
   var travels=[];
   for(var k2=0;k2+1<entries.length;k2++){
     var a=entries[k2], b=entries[k2+1];
-    if(a.stage && b.stage && a.stage!==b.stage){ var gap=b.s-a.e; if(gap>=0 && gap<10) travels.push({a:a, b:b, gap:gap}); }
+    if(a.stage && b.stage && a.stage!==b.stage){
+      var gap=b.s-a.e; if(gap<0) continue;
+      var evA=allEvents.find(function(x){ return String(x.id)===String(a.evId); });
+      var evB=allEvents.find(function(x){ return String(x.id)===String(b.evId); });
+      var need=myttTravelNeed(evA, a.stage, evB, b.stage);
+      if(need){
+        if(gap<need.min) travels.push({a:a, b:b, gap:gap, need:need.min, hard:true});
+        else if(gap<need.min+10) travels.push({a:a, b:b, gap:gap, need:need.min, hard:false});
+      } else if(gap<10) travels.push({a:a, b:b, gap:gap, need:null, hard:false});
+    }
   }
   return {picks:picks, entries:entries, over:over, overPairs:overPairs, travels:travels};
+}
+/* 会場・ステージのプロフィール（座標持ち）を引く。複数会場イベントは
+   ステージ名から会場キーを解決し、引けなければイベントの会場で代用する */
+function myttStageProfile(ev, stage){
+  if(!ev) return null;
+  var key=stageVenueKey(ev, stage);
+  if(key) return venueProfileFor(key);
+  var p=venueProfileFor(stage);
+  if(p) return p;
+  return venueProfileFor(ev.venue);
+}
+/* 会場間の移動の目安（v341）。既存の回し計算（直線距離→徒歩/電車の概算、
+   rfHaversineKm/rfTravelMin）を共用する。座標が無い会場同士は null を返し、
+   判定は従来の間隔ルールに倒す。同じ施設内は3分 */
+function myttTravelNeed(evA, stageA, evB, stageB){
+  var pA=myttStageProfile(evA, stageA), pB=myttStageProfile(evB, stageB);
+  if(!pA || !pB) return null;
+  if(pA===pB) return {min:3, km:0};
+  if(!pA.lt || !pA.lg || !pB.lt || !pB.lg) return null;
+  var km=rfHaversineKm(pA.lt, pA.lg, pB.lt, pB.lg);
+  return {min:rfTravelMin(km), km:km};
 }
 function myttEntryName(en){ return en.label+(en.kind==="tokuten"?"（"+en.tkLabel+"）":""); }
 var myttState={open:false, date:""};
@@ -11059,7 +11089,9 @@ function renderMytt(){
           +'<div class="pair-btns"><span class="pb-label">その場で寄せる：</span><button type="button" class="pair-btn" data-mytt-choose="'+esc(pr[0].key)+'" data-mytt-drop-other="'+esc(pr[1].key)+'">'+esc(myttEntryName(pr[0]))+'にする</button><button type="button" class="pair-btn" data-mytt-choose="'+esc(pr[1].key)+'" data-mytt-drop-other="'+esc(pr[0].key)+'">'+esc(myttEntryName(pr[1]))+'にする</button></div></div>';
       });
       r.travels.forEach(function(tv){
-        h+='<div>移動がタイトです：'+esc(tv.a.stage)+' → '+esc(tv.b.stage)+'（間隔'+tv.gap+'分）</div>';
+        if(tv.hard) h+='<div>移動が間に合いません：'+esc(tv.a.stage)+' → '+esc(tv.b.stage)+'（間隔'+tv.gap+'分／移動の目安'+tv.need+'分）</div>';
+        else if(tv.need!=null) h+='<div>移動がタイトです：'+esc(tv.a.stage)+' → '+esc(tv.b.stage)+'（間隔'+tv.gap+'分／移動の目安'+tv.need+'分）</div>';
+        else h+='<div>移動がタイトです：'+esc(tv.a.stage)+' → '+esc(tv.b.stage)+'（間隔'+tv.gap+'分）</div>';
       });
       h+='</div>';
     }
@@ -11218,21 +11250,31 @@ function myttEventsPageHTML(){
    時間が重なる相手と、別会場で間が10分未満の相手を返す */
 function myttConflictFor(act){
   var picks=myttLoad().filter(function(p){ return p.date===act.date && p.key!==act.key; });
-  var over=null, tight=null;
+  var over=null, hard=null, tight=null;
+  var evAct=allEvents.find(function(x){ return String(x.id)===String(act.evId); });
   picks.forEach(function(p){
     if(act.s < p.e && p.s < act.e){ if(!over) over=p; }
     else if(p.stage!==act.stage){
       var gap=(act.s>=p.e)? act.s-p.e : p.s-act.e;
-      if(gap>=0 && gap<10 && !tight) tight=p;
+      if(gap<0) return;
+      var evP=allEvents.find(function(x){ return String(x.id)===String(p.evId); });
+      var need=myttTravelNeed(evAct, act.stage, evP, p.stage);
+      if(need){
+        if(gap<need.min){ if(!hard) hard={p:p, need:need.min}; }
+        else if(gap<need.min+10 && !tight) tight={p:p, need:need.min};
+      } else if(gap<10 && !tight) tight={p:p, need:null};
     }
   });
   if(over) return {type:"over", name:over.name, stage:over.stage};
-  if(tight) return {type:"tight", name:tight.name, stage:tight.stage};
+  if(hard) return {type:"hard", name:hard.p.name, stage:hard.p.stage, need:hard.need};
+  if(tight) return {type:"tight", name:tight.p.name, stage:tight.p.stage, need:tight.need};
   return null;
 }
 function myttConfText(cf){
   if(!cf) return "";
-  return cf.type==="over" ? "⚠ "+cf.name+"（"+cf.stage+"）と時間が重なっています" : "⚠ "+cf.name+"（"+cf.stage+"）のあと移動がきつめです";
+  if(cf.type==="over") return "⚠ "+cf.name+"（"+cf.stage+"）と時間が重なっています";
+  if(cf.type==="hard") return "⚠ "+cf.name+"（"+cf.stage+"）のあと移動が間に合いません（移動の目安"+cf.need+"分）";
+  return "⚠ "+cf.name+"（"+cf.stage+"）のあと移動がきつめです"+(cf.need!=null?"（移動の目安"+cf.need+"分）":"");
 }
 function myttRefreshConflicts(){
   if(!panel || !panel.querySelectorAll) return;
@@ -11240,7 +11282,7 @@ function myttRefreshConflicts(){
   Array.prototype.forEach.call(btns, function(b){
     var act=myttPickerActs[b.getAttribute("data-mytt-pick-toggle")]; if(!act) return;
     var cf=myttConflictFor(act);
-    b.classList.toggle("conf", !!cf && cf.type==="over");
+    b.classList.toggle("conf", !!cf && (cf.type==="over" || cf.type==="hard"));
     b.classList.toggle("tight", !!cf && cf.type==="tight");
     var el=b.querySelector(".pa-conf");
     if(el) el.textContent=myttConfText(cf);
@@ -11271,7 +11313,7 @@ function myttActListHTML(ev){
     if(a.stage!==lastStage){ lastStage=a.stage; h+='<div class="mytt-pick-stage mytt-stage-sticky"><span class="sh-pill" style="background:'+myttColorFor("st:"+a.stage)+'">'+esc(a.stage)+'</span></div>'; }
     var on=!!pickedKeys[a.key];
     var cf=myttConflictFor(a);
-    h+='<button type="button" class="mytt-pick-act'+(on?" on":"")+(cf?(cf.type==="over"?" conf":" tight"):"")+'" data-mytt-pick-toggle="'+esc(a.key)+'"><span class="pa-time">'+myttFmt(a.s)+'-'+myttFmt(a.e)+'</span><span class="pa-name">'+esc(a.name)+(a.tkText?'<span class="pa-tk">'+esc(a.tkText)+'</span>':"")+'<span class="pa-conf">'+esc(myttConfText(cf))+'</span></span><span class="pa-state">'+(on?"✓ 選択中":"＋ 追加")+'</span></button>';
+    h+='<button type="button" class="mytt-pick-act'+(on?" on":"")+(cf?((cf.type==="over"||cf.type==="hard")?" conf":" tight"):"")+'" data-mytt-pick-toggle="'+esc(a.key)+'"><span class="pa-time">'+myttFmt(a.s)+'-'+myttFmt(a.e)+'</span><span class="pa-name">'+esc(a.name)+(a.tkText?'<span class="pa-tk">'+esc(a.tkText)+'</span>':"")+'<span class="pa-conf">'+esc(myttConfText(cf))+'</span></span><span class="pa-state">'+(on?"✓ 選択中":"＋ 追加")+'</span></button>';
   });
   return h;
 }
