@@ -659,6 +659,16 @@
   .mytt-pick-act .pa-name{flex:1 1 auto;min-width:0;font-weight:700}
   .mytt-pick-act .pa-state{flex:none;font-size:12px;font-weight:800;color:var(--accent)}
   .mytt-pick-act.on{background:rgba(216,27,96,.08)}
+  .mytt-daynav{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .mytt-datestr{flex:1 1 auto;text-align:center;font-weight:800;font-size:16px}
+  .mytt-daybtn{flex:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px;font-size:13.5px;font-weight:700;cursor:pointer}
+  .mytt-search{margin-bottom:6px}
+  .mytt-search input{width:100%;box-sizing:border-box;font-size:16px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:8px 12px;font-family:inherit}
+  .mytt-sres{display:flex;gap:8px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);background:none;border-radius:10px;padding:10px 12px;margin-top:6px;color:var(--ink);cursor:pointer;min-height:48px}
+  .mytt-sres .sr-date{flex:none;font-size:12.5px;font-weight:800;color:var(--muted)}
+  .mytt-sres .sr-title{flex:1 1 auto;min-width:0;font-size:14px;font-weight:700}
+  .mytt-sres .sr-n{flex:none;font-size:12px;color:var(--muted)}
+  .mytt-badge{display:inline-block;font-size:11px;font-weight:800;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:1px 7px;margin-left:6px;vertical-align:1px;white-space:nowrap}
   .set-sec{font-weight:800;font-size:13px;color:var(--muted);margin:18px 0 8px}
   .set-row{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);background:none;border-radius:10px;padding:12px;font-size:14.5px;font-weight:700;color:var(--ink);cursor:pointer;margin-bottom:8px}
   .set-row .set-sub{display:block;font-size:12px;color:var(--muted);font-weight:400;margin-top:2px;line-height:1.5}
@@ -1290,7 +1300,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v328';
+  window.__kgShell='v329';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2073,7 +2083,8 @@
         <li>画面下のナビの「マイTT」、または詳しい画面の「マイタイムテーブル」ボタンで、その日の分が時刻順にまとまって見られます。開催中は「出演中」の印も付きます。</li>
         <li>選んだ枠同士の時間が重なると、止めはしませんが「お知らせ」で重なり具合が分かります。会場が変わって間隔が短い移動もお知らせします。</li>
         <li>出演者ごとに「特典会・物販も入れる」を選ぶと、特典会の時間も自分の表に入ります。時間の記載がない場合は、出演終了から60分として扱います。「物販の参加時間」で15分・30分・45分・60分の切り上げも選べるので、回しの途中で抜ける場合にも合わせられます（物販を諦める場合はチェックを外してください）。</li>
-        <li>画面下のナビの「マイTT」からは、その日にタイムテーブルがあるイベントの出演者を一覧からそのまま選べます。イベント詳細を開かなくても組み立てられます。</li>
+        <li>画面下のナビの「マイTT」からは、その日にタイムテーブルがあるイベントの出演者を一覧からそのまま選べます。イベント詳細を開かなくても組み立てられます。タイムラインの画面からも「マイタイムテーブル」のボタンで開けます。</li>
+        <li>日付は「前日／翌日」で切り替えられます。上の検索欄にイベント名を入れると、タイムテーブルが記載されているイベントだけが候補に出て、選ぶとその開催日の表に切り替わります。複数ステージやサーキットのイベントには、そのことが分かる印が付きます。</li>
         <li>出演者ごとに自分だけのメモを書けます。メモは共有の文面には入りません。</li>
         <li>「SNSで共有」で、組んだ表をテキストとして共有できます。</li>
         <li>選択はこの端末の中に保存されます（ログイン同期にはまだ含まれません）。</li>
@@ -2186,6 +2197,7 @@
   <div class="tl-vswitch" role="group" aria-label="タイムラインとカレンダーの切り替え">
     <button type="button" class="on" aria-current="true">タイムライン</button>
     <button type="button" id="tlToCalBtn">カレンダー</button>
+    <button type="button" id="tlToMyttBtn">マイタイムテーブル</button>
   </div>
   <div class="tl-search" id="tlSearch">
     <input id="tlSearchInput" type="search" placeholder="タイムライン内を検索（イベント名・会場・出演者）" aria-label="タイムライン内を検索">
@@ -10828,7 +10840,8 @@ function renderMytt(){
   var isToday=(date===todayStr()); var nowD=new Date(); var nowMin=nowD.getHours()*60+nowD.getMinutes();
   var h='<div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">マイタイムテーブル</span><button type="button" class="ps-close" data-mytt-close aria-label="閉じる">✕</button></div>';
   h+='<div style="padding:4px 16px 20px">';
-  h+='<div style="font-weight:800;font-size:16px;margin-bottom:10px">'+esc(fmtDate(date))+'</div>';
+  h+='<div class="mytt-daynav"><button type="button" class="mytt-daybtn" data-mytt-day="-1">‹ 前日</button><span class="mytt-datestr">'+esc(fmtDate(date))+'</span><button type="button" class="mytt-daybtn" data-mytt-day="1">翌日 ›</button></div>';
+  h+='<div class="mytt-search"><input type="search" id="myttSearch" placeholder="イベント名で探す（タイムテーブルがあるイベントだけ）" aria-label="マイタイムテーブル用にイベントを探す" value="'+esc(myttState.q||"")+'"><div id="myttSearchRes">'+myttSearchHTML()+'</div></div>';
   if(!r.picks.length){
     h+='<p style="color:var(--muted);line-height:1.7">まだ選択がありません。下の「出演者を選ぶ」から、またはイベント詳細のタイムテーブルの「＋ マイTT」から選んでください。</p>';
   } else {
@@ -10867,18 +10880,57 @@ function renderMytt(){
    （v328、スマホで操作しやすく）。詳細を開かなくても下部ナビのマイTTから
    直接組み立てられるようにする */
 var myttPickerActs={};
+var myttActsCache={};
+function myttActsOfCached(ev){
+  var k=String(ev.id)+"|"+((ev.description||"").length);
+  if(!myttActsCache[k]) myttActsCache[k]=myttActsOf(ev);
+  return myttActsCache[k];
+}
+function myttStageInfo(ev, acts){
+  var stages={};
+  Object.keys(acts).forEach(function(k){ stages[acts[k].stage]=1; });
+  var n=Object.keys(stages).length;
+  var circuit=/サーキット|CIRCUIT/i.test(ev.title||"");
+  return {n:n, multi:n>=2, circuit:circuit};
+}
+function myttShiftDate(ds, n){
+  var p=String(ds).split("-"); var d=new Date(+p[0], (+p[1])-1, (+p[2])+n);
+  return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);
+}
+/* イベント名検索（v329）：タイムテーブルが記載されているイベントだけを
+   候補に出す。選ぶとそのイベントの開催日に切り替えて候補を開く */
+function myttSearchHTML(){
+  var q=(myttState.q||"").trim(); if(!q) return "";
+  var nq=normSearch(q); if(!nq) return "";
+  var hits=[];
+  allEvents.forEach(function(ev){
+    if(hits.length>=40) return;
+    if(normSearch(ev.title||"").indexOf(nq)<0 && normSearch(ev.venue||"").indexOf(nq)<0) return;
+    var acts=myttActsOfCached(ev); if(!Object.keys(acts).length) return;
+    hits.push({ev:ev, acts:acts});
+  });
+  hits.sort(function(a,b){ return String(a.ev.date).localeCompare(String(b.ev.date)); });
+  if(!hits.length) return '<p style="font-size:12.5px;color:var(--muted);margin:6px 0 0">タイムテーブルがあるイベントで、一致するものがありません。</p>';
+  return hits.slice(0,20).map(function(hx){
+    var si=myttStageInfo(hx.ev, hx.acts);
+    var badge=si.multi?'<span class="mytt-badge">'+(si.circuit?"サーキット":"複数ステージ")+'（'+si.n+'）</span>':"";
+    return '<button type="button" class="mytt-sres" data-mytt-goto="'+esc(String(hx.ev.id))+'"><span class="sr-date">'+esc(fmtDate(hx.ev.date))+'</span><span class="sr-title">'+esc(hx.ev.title)+badge+'</span><span class="sr-n">'+Object.keys(hx.acts).length+'組</span></button>';
+  }).join("");
+}
 function myttPickerHTML(date, r){
   var pickedKeys={}; r.picks.forEach(function(p){ pickedKeys[p.key]=1; });
   var evs=allEvents.filter(function(ev){ return ev.date===date; });
   var blocks=[];
   myttPickerActs={};
   evs.forEach(function(ev){
-    var acts=myttActsOf(ev); var keys=Object.keys(acts); if(!keys.length) return;
+    var acts=myttActsOfCached(ev); var keys=Object.keys(acts); if(!keys.length) return;
     var list=keys.map(function(k){ return acts[k]; }).sort(function(a,b){ return a.s-b.s || String(a.stage).localeCompare(String(b.stage),"ja"); });
     list.forEach(function(a){ myttPickerActs[a.key]=a; });
     var pickedN=list.filter(function(a){ return pickedKeys[a.key]; }).length;
     var openEv=!!(myttState.openEvs && myttState.openEvs[ev.id]) || pickedN>0;
-    var b='<div class="mytt-pick-ev"><button type="button" class="mytt-pick-evhead" data-mytt-ev-toggle="'+esc(String(ev.id))+'"><span>'+esc(ev.title)+'</span><span style="font-size:12px;color:var(--muted)">'+list.length+'組'+(pickedN?'・選択 '+pickedN:'')+' '+(openEv?'▴':'▾')+'</span></button>';
+    var si=myttStageInfo(ev, acts);
+    var badge=si.multi?'<span class="mytt-badge">'+(si.circuit?"サーキット":"複数ステージ")+'（'+si.n+'）</span>':"";
+    var b='<div class="mytt-pick-ev" id="mytt-ev-'+esc(String(ev.id))+'"><button type="button" class="mytt-pick-evhead" data-mytt-ev-toggle="'+esc(String(ev.id))+'"><span>'+esc(ev.title)+badge+'</span><span style="font-size:12px;color:var(--muted)">'+list.length+'組'+(pickedN?'・選択 '+pickedN:'')+' '+(openEv?'▴':'▾')+'</span></button>';
     if(openEv){
       var lastStage="";
       list.forEach(function(a){
@@ -12654,6 +12706,15 @@ function closeProfSheet(){
     if(et){ var evid2=et.getAttribute("data-mytt-ev-toggle"); myttState.openEvs=myttState.openEvs||{}; myttState.openEvs[evid2]=!myttState.openEvs[evid2]; var st1=panel.scrollTop; renderMytt(); panel.scrollTop=st1; return; }
     var pt=e.target.closest("[data-mytt-pick-toggle]");
     if(pt){ var act=myttPickerActs[pt.getAttribute("data-mytt-pick-toggle")]; if(act){ var evx=allEvents.find(function(x){ return String(x.id)===act.evId; }); if(evx){ myttToggle(evx, act); var st2=panel.scrollTop; renderMytt(); panel.scrollTop=st2; } } return; }
+    var dy=e.target.closest("[data-mytt-day]");
+    if(dy){ myttState.date=myttShiftDate(myttState.date, parseInt(dy.getAttribute("data-mytt-day"),10)||0); myttState.openEvs={}; renderMytt(); panel.scrollTop=0; return; }
+    var gt=e.target.closest("[data-mytt-goto]");
+    if(gt){ var gid=gt.getAttribute("data-mytt-goto"); var gev=allEvents.find(function(x){ return String(x.id)===gid; });
+      if(gev){ myttState.date=gev.date; myttState.openEvs={}; myttState.openEvs[gev.id]=true; myttState.q=""; renderMytt();
+        var blk=document.getElementById("mytt-ev-"+gid); if(blk) blk.scrollIntoView({block:"start"}); } return; }
+  });
+  panel.addEventListener("input", function(e){
+    if(e.target && e.target.id==="myttSearch"){ myttState.q=e.target.value; var res=document.getElementById("myttSearchRes"); if(res) res.innerHTML=myttSearchHTML(); }
   });
   panel.addEventListener("change", function(e){
     var t=e.target.closest("[data-mytt-tk]");
@@ -12669,6 +12730,8 @@ function closeProfSheet(){
       ps3.forEach(function(p){ if(p.key===k3) p.memo=mm.value; });
       myttSave(ps3); return; }
   });
+  var tmb=document.getElementById("tlToMyttBtn");
+  if(tmb) tmb.addEventListener("click", function(){ openMytt(todayStr()); });
 })();
 (function(){
   var sh=document.getElementById("setSheet"); if(!sh) return;
