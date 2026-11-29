@@ -676,6 +676,9 @@
   .mt-drop{margin-left:auto;flex:none;border:1px solid var(--line);background:var(--surface);color:#c62828;border-radius:999px;padding:6px 12px;min-height:36px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit}
   .mytt-empty-stage{display:block;width:100%;border:1px dashed var(--line);background:transparent;color:var(--muted);border-radius:10px;padding:12px;margin:6px 0 10px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;text-align:center}
   .mytt-clear-btn.rebuild{color:var(--accent);border-color:var(--accent)}
+  .mytt-evnote{position:relative;padding-right:36px}
+  .mytt-evnote .note-x{position:absolute;top:5px;right:5px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--muted);font-size:13px;cursor:pointer}
+  .mytt-noticebar .nb-x{flex:none;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--muted);font-size:13px}
   .mytt-evnote{font-size:12.5px;color:var(--ink);background:rgba(217,164,65,.12);border:1px solid #d9a441;border-radius:8px;padding:8px 10px;margin:8px 0;line-height:1.65;white-space:pre-wrap}
   .mytt-seg{display:flex;gap:6px;margin-bottom:12px}
   .mytt-seg .seg-btn{flex:1;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;padding:9px 10px;min-height:42px;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit}
@@ -1400,7 +1403,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v351';
+  window.__kgShell='v352';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -11133,9 +11136,10 @@ function renderMytt(){
   if(!r.picks.length){
     h+='<p style="color:var(--muted);line-height:1.7">まだ選択がありません。「出演者を選ぶ」からイベントを開いて、出演者を押して選んでください。イベントの詳細のタイムテーブルからも選べます。</p>';
   } else {
-    if(r.overPairs.length || r.travels.length){
+    var uih=myttUiHide();
+    if((r.overPairs.length || r.travels.length) && !prefs.myttNoticesOff && !(uih.nb && uih.nb[date])){
       var nN=r.overPairs.length + r.travels.length;
-      h+='<button type="button" class="mytt-noticebar" data-mytt-notices>⚠ お知らせ '+nN+'件'+(r.overPairs.length?'（重なり '+r.overPairs.length+'）':'')+(r.travels.length?'（移動 '+r.travels.length+'）':'')+'<span class="nb-go">見る ›</span></button>';
+      h+='<button type="button" class="mytt-noticebar" data-mytt-notices>⚠ お知らせ '+nN+'件'+(r.overPairs.length?'（重なり '+r.overPairs.length+'）':'')+(r.travels.length?'（移動 '+r.travels.length+'）':'')+'<span class="nb-go">見る ›</span><span class="nb-x" data-mytt-nb-hide role="button" aria-label="お知らせを閉じる">✕</span></button>';
     }
     /* イベント見出し＋ステージ小見出しでグループ化し、どちらもスクロールに
        追随させる（v333）。色はイベント単位・会場/ステージ単位で分ける */
@@ -11164,7 +11168,7 @@ function renderMytt(){
       h+='<div class="mytt-evgroup"><div class="mytt-evhead" style="--evc:'+evc+';background:'+evc+'24;border-bottom:3px solid '+evc+'" data-mytt-open-ev="'+esc(evid)+'" data-mytt-ev-date="'+esc(date)+'" role="button" aria-label="'+esc(g.title)+'の出演者を選ぶ・直す"><span class="eh-title">'+esc(g.title)+'</span><span class="eh-edit">直す ›</span></div>';
       var evFull=allEvents.find(function(x){ return String(x.id)===String(evid); });
       var evNote=myttEventNote(evFull);
-      if(evNote) h+='<div class="mytt-evnote">当日の案内：'+esc(evNote)+'</div>';
+      if(evNote && !prefs.myttGuideOff && !(uih.note && uih.note[evid+"|"+date])) h+='<div class="mytt-evnote">当日の案内：'+esc(evNote)+'<span class="note-x" data-mytt-note-hide="'+esc(evid)+'" role="button" aria-label="この案内を閉じる">✕</span></div>';
       var allStages=[]; (evFull? myttStageList(evFull):[]).forEach(function(s2){ if(allStages.indexOf(s2)<0) allStages.push(s2); });
       g.stageOrder.forEach(function(s2){ if(allStages.indexOf(s2)<0) allStages.push(s2); });
       allStages.forEach(function(st){
@@ -11203,6 +11207,10 @@ function renderMytt(){
     h+='<div class="mytt-actions"><button type="button" class="mytt-share-btn" data-mytt-share>SNSで共有</button><button type="button" class="mytt-copy-btn" data-mytt-copy>テキストをコピー</button></div>';
   }
   h+='<button type="button" class="mytt-big-btn" data-mytt-to-events>出演者を選ぶ・変更する</button>';
+  if(r.picks.length && (r.overPairs.length || r.travels.length) && !prefs.myttNoticesOff && !(uih.seen && uih.seen[date]) && !(uih.nb && uih.nb[date])){
+    myttUiHideSet("seen", date);
+    setTimeout(function(){ if(myttState.open && myttState.page==="table" && myttState.date===date) openMyttNotices(); }, 60);
+  }
   h+='</div>';
   panel.innerHTML=h;
 }
@@ -11225,6 +11233,13 @@ function myttStageInfo(ev, acts){
 function myttEventNote(ev){
   var d=ev? parseDesc(ev.description): null;
   return (d && d.note)? String(d.note): "";
+}
+function myttUiHide(){
+  try{ var v=JSON.parse(localStorage.getItem("kg_mytt_uihide_v1")||"{}"); return (v && typeof v==="object")? v : {}; }catch(e){ return {}; }
+}
+function myttUiHideSet(kind, key){
+  var h=myttUiHide(); if(!h[kind]) h[kind]={}; h[kind][key]=1;
+  try{ localStorage.setItem("kg_mytt_uihide_v1", JSON.stringify(h)); }catch(e){}
 }
 function myttStageList(ev){
   var acts=myttActsOfCached(ev); var seen={}, out=[];
@@ -11406,7 +11421,7 @@ function myttActsPageHTML(){
   if(dayEvs.length>1){
     var allPicks=myttLoad();
     var actNote=myttEventNote(ev);
-    if(actNote) h+='<div class="mytt-evnote">当日の案内：'+esc(actNote)+'</div>';
+    if(actNote && !prefs.myttGuideOff && !(myttUiHide().note && myttUiHide().note[ev.id+"|"+myttState.date])) h+='<div class="mytt-evnote">当日の案内：'+esc(actNote)+'<span class="note-x" data-mytt-note-hide="'+esc(ev.id)+'" role="button" aria-label="この案内を閉じる">✕</span></div>';
     h+='<div class="mytt-chips-label">同じ日のイベント</div><div class="mytt-evchips" aria-label="同じ日のイベントを切り替え">'
       +dayEvs.map(function(x){
         var pn=allPicks.filter(function(p){ return p.evId===String(x.id) && p.date===myttState.date; }).length;
@@ -11496,6 +11511,8 @@ function renderSettings(){
   h+='<div style="padding:4px 16px 20px">';
   h+='<div class="set-sec">マイタイムテーブル</div>';
   h+=goRow("mytt", "マイタイムテーブルを開く", (function(){ var n=myttDatesWithPicks().length; return n?("作成済み "+n+"日分があります"):"まだ作成がありません"; })());
+  h+=togRow("myttNotices", "お知らせ（重なり・移動）を表示", "オフにすると、表のお知らせバーとポップアップは出ません", !prefs.myttNoticesOff);
+  h+=togRow("myttGuide", "当日の案内を表示", "リストバンド交換場所やドリンク代などの案内です", !prefs.myttGuideOff);
   h+='<div class="set-sec">検索</div>';
   h+=goRow("search", "検索の設定", "言葉の当て方（OR検索・読みや略称での検索など）と、自分の読み・略称はここです");
   h+='<div class="set-sec">表示</div>';
@@ -13246,6 +13263,9 @@ function closeProfSheet(){
     if(drp){ var dk=drp.getAttribute("data-mytt-drop"); var stD=panel.scrollTop; myttSave(myttLoad().filter(function(p){ return p.key!==dk; })); renderMytt(); panel.scrollTop=stD; return; }
     var vw=e.target.closest("[data-mytt-view]");
     if(vw){ myttState.view=vw.getAttribute("data-mytt-view"); renderMytt(); return; }
+    if(e.target.closest("[data-mytt-nb-hide]")){ myttUiHideSet("nb", myttState.date); renderMytt(); return; }
+    var nhx=e.target.closest("[data-mytt-note-hide]");
+    if(nhx){ myttUiHideSet("note", nhx.getAttribute("data-mytt-note-hide")+"|"+myttState.date); renderMytt(); return; }
     if(e.target.closest("[data-mytt-notices]")){ openMyttNotices(); return; }
     var cho=e.target.closest("[data-mytt-choose]");
     if(cho){ var ok2=cho.getAttribute("data-mytt-drop-other"); var stC=panel.scrollTop; myttSave(myttLoad().filter(function(p){ return p.key!==ok2; })); renderMytt(); panel.scrollTop=stC; return; }
@@ -13321,6 +13341,8 @@ function closeProfSheet(){
       if(k==="reco"){ prefs.recoOff=!prefs.recoOff; savePrefs(); render(); }
       else if(k==="feat"){ prefs.featOff=!prefs.featOff; savePrefs(); render(); }
       else if(k==="ended"){ var cb=document.getElementById("showEndedChk"); if(cb) cb.click(); }
+      else if(k==="myttNotices"){ prefs.myttNoticesOff=!prefs.myttNoticesOff; savePrefs(); }
+      else if(k==="myttGuide"){ prefs.myttGuideOff=!prefs.myttGuideOff; savePrefs(); }
       renderSettings(); return;
     }
     var ac=e.target.closest("[data-set-act]");
