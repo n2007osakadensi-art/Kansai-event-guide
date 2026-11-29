@@ -1185,7 +1185,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v303';
+  window.__kgShell='v304';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -1398,6 +1398,11 @@
       </div>
       <p style="color:var(--muted);font-size:12.5px;margin:0 0 6px">検索履歴は端末間では同期しませんが、ファイルに書き出しておけば、別の端末で読み込んで引き継げます。読み込みは今ある履歴に足す形です。</p>
       <div style="border-top:1px dashed var(--line,#e3e3e3);padding-top:10px;margin-top:2px">
+        <p style="font-size:13.5px;margin:0 0 4px"><strong>保存した検索ワード</strong> <span id="savedWordCount" style="color:var(--muted);font-size:12.5px"></span></p>
+        <div id="savedWordList" style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap"></div>
+        <p style="color:var(--muted);font-size:12.5px;margin:6px 0 0">プロフィールの無い主催などを追うための保存で、フォローとして数えます。追加は、検索候補の下の「この検索ワードを保存」から。タイムラインの「マイ」にある一覧と同じものです。</p>
+      </div>
+      <div style="border-top:1px dashed var(--line,#e3e3e3);padding-top:10px;margin-top:2px">
         <p style="font-size:13.5px;margin:0 0 4px"><strong>自分の読み・略称</strong> <span style="color:var(--muted);font-size:12.5px">自分だけに効きます。ログインしていると他の端末にも同期されます。共有の辞書には入りません。</span></p>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <input id="aliasName" type="text" placeholder="名前（例：∀-Chu☆）" style="flex:1;min-width:130px;padding:7px 9px;border:1.5px solid var(--line,#ccc);border-radius:8px;background:transparent;color:inherit">
@@ -1411,6 +1416,21 @@
           <input type="file" id="aliasImportFile" accept=".json,.txt,application/json,text/plain" style="display:none">
         </div>
         <p style="color:var(--muted);font-size:12.5px;margin:6px 0 0">書き出したファイルは、別の端末やブラウザでも読み込めます。読み込みは今ある分に足す形で取り込みます（消えません）。「名前=読み」の形で1行ずつ書いたテキストファイルも読み込めます。</p>
+      </div>
+      <div style="border-top:1px dashed var(--line,#e3e3e3);padding-top:10px;margin-top:2px">
+        <p style="font-size:13.5px;margin:0 0 4px"><strong>入力支援（定型文と一時置き場）</strong> <span style="color:var(--muted);font-size:12.5px">コピペが使えないときの代わりです。定型文はログインしていると他の端末にも同期されます。一時置き場はこの端末だけです。</span></p>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <input id="snipInput" type="text" placeholder="定型文（例：なんば広場）" style="flex:1;min-width:160px;padding:7px 9px;border:1.5px solid var(--line,#ccc);border-radius:8px;background:transparent;color:inherit">
+          <button type="button" id="snipAdd" class="btn-ghost" style="padding:7px 12px;border-radius:8px">追加</button>
+        </div>
+        <div id="snipList" style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"></div>
+        <p style="color:var(--muted);font-size:12.5px;margin:6px 0 0">定型文のチップを押すと、この画面を閉じて、検索欄に入れて検索します。</p>
+        <p style="font-size:13.5px;margin:12px 0 4px"><strong>一時置き場</strong> <span style="color:var(--muted);font-size:12.5px">言葉を置いておく場所です。入力すると自動で保存されます。</span></p>
+        <textarea id="scratchPad" rows="3" placeholder="ここに言葉を置いておけます" style="width:100%;box-sizing:border-box;padding:8px 9px;border:1.5px solid var(--line,#ccc);border-radius:8px;background:transparent;color:inherit;font-family:inherit;font-size:13.5px"></textarea>
+        <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" id="scratchToSearch" class="btn-ghost" style="padding:6px 12px;border-radius:8px">検索欄へ貼る</button>
+          <button type="button" id="scratchClear" class="btn-ghost" style="padding:6px 12px;border-radius:8px">空にする</button>
+        </div>
       </div>
       <p class="ss-always">常に有効（切れません）：表記のそろえ（ひらがな・カタカナ・濁点・長音・全角と半角の違いの吸収）と、URLでの検索（チケット・公式サイト・XやInstagramのURLの貼り付け）。</p>
     </div>
@@ -1863,6 +1883,8 @@
         <li>姓名のスペースについて: 「姓名のスペース違いを同じ人として扱う」がオン（最初からオン）の間は、「堀内 玲」と「堀内玲」のようにスペースがある・ないだけの違いは同じ人のページにまとまります。別の人として分けたいときは切ってください（文字を入力して探すときは、どちらでも当たります）。</li>
         <li>検索履歴について: 検索した言葉は回数つきでこの端末にだけ残り、よく使う言葉は候補の先頭に出ます。他の端末には送られません。履歴の一覧は設定の中で確認でき、1件ずつ消すことも、まとめて消すこともできます。候補に出したくないときは「検索履歴を候補に出す」を切ってください。ファイルに書き出してバックアップすることもでき、別の端末で読み込めば引き継げます。</li>
         <li>自分の呼び方で探したいとき: 設定の下のほうの「自分の読み・略称」に、名前と自分の読み・略称の組を追加すると、その言葉でも探せるようになります。自分だけに効く設定で、共有の辞書には入りません。ファイルへの書き出し・読み込みもできます（ログインしていない端末への持ち運びや、バックアップに）。</li>
+        <li>入力がしづらいとき: 設定の下のほうの「入力支援（定型文と一時置き場）」に、よく使う言葉を定型文として保存しておくと、チップを押すだけで検索欄に入れて検索できます。スマホの調子でコピペが使えないときは、「一時置き場」に言葉を置いておいて「検索欄へ貼る」で使えます。一時置き場はこの端末だけに残り、定型文はログインしていると他の端末にも同期されます。</li>
+        <li>保存した検索ワードについて: 検索の設定の「候補と履歴」からも一覧と取り消しができます（追加は、検索候補の下の「この検索ワードを保存」から）。タイムラインの「マイ」にある一覧と同じものです。</li>
         <li>タイムラインの中の検索にも効きます: タイムライン上部の検索も、広げ方の設定（読みの近いもの・単語ごとの変換など）がそのまま効きます。候補には、よく使う検索ワードと検索履歴も出ます。タイムラインで Enter を押した検索も履歴に残ります。</li>
         <li>設定はこの端末に保存され、ログインしていると他の端末にも同期されます（検索履歴だけは同期されません）。表記のそろえ（ひらがな・カタカナ・濁点・長音・全角半角の吸収）とURLでの検索は、設定に関係なく常に有効です。</li>
       </ul>
@@ -3564,6 +3586,44 @@ function dymCandidates(qRaw){
   scored.sort(function(a,b){ return a.d-b.d || a.label.length-b.label.length; });
   return scored.slice(0,3);
 }
+/* 入力支援（v304、仕様: docs/specs/input-assist-spec-20261129.md）
+   定型文: kg_snippets_v1 = [{t, at}]、上限30件。アカウント同期対象（account.js の UD_KEYS snippets）。
+   一時置き場: kg_scratchpad_v1 = 文字列。端末内のみ（同期しない）。 */
+var SNIP_KEY="kg_snippets_v1", SCRATCH_KEY="kg_scratchpad_v1";
+var snippets=(function(){ try{ var v=JSON.parse(localStorage.getItem(SNIP_KEY)||"[]"); return Array.isArray(v)? v.filter(function(x){ return x && typeof x.t==="string" && x.t.trim(); }).map(function(x){ return {t:x.t, at:+x.at||0}; }).slice(0,30) : []; }catch(e){ return []; } })();
+function saveSnippets(){ kgSafeSet(SNIP_KEY, JSON.stringify(snippets)); }
+function renderSnipList(){
+  var box=document.getElementById("snipList"); if(!box) return;
+  if(!snippets.length){ box.innerHTML='<span style="color:var(--muted);font-size:12.5px">定型文はまだありません</span>'; return; }
+  box.innerHTML=snippets.map(function(s){
+    return '<span class="oshi-tag"><button type="button" data-snip-use="'+esc(s.t)+'" style="padding:2px 4px;background:none;border:none;color:inherit;font:inherit;cursor:pointer">'+esc(s.t)+'</button><button type="button" data-snip-del="'+esc(s.t)+'" aria-label="定型文を削除">✕</button></span>';
+  }).join("");
+}
+function renderSavedWordList(){
+  var box=document.getElementById("savedWordList"); if(!box) return;
+  var cnt=document.getElementById("savedWordCount"); if(cnt) cnt.textContent=savedWords.length? "（"+savedWords.length+"件）":"";
+  if(!savedWords.length){ box.innerHTML='<span style="color:var(--muted);font-size:12.5px">保存した検索ワードはまだありません</span>'; return; }
+  box.innerHTML=savedWords.map(function(x){
+    return '<span class="oshi-tag"><span style="padding:2px 4px">'+esc(x.w)+(x.on===false? '（オフ）':'')+'</span><button type="button" data-sword-del="'+esc(x.w)+'" aria-label="保存をやめる">✕</button></span>';
+  }).join("");
+}
+function initScratchPad(){
+  var ta=document.getElementById("scratchPad"); if(!ta) return;
+  try{ ta.value=localStorage.getItem(SCRATCH_KEY)||""; }catch(e){ ta.value=""; }
+}
+/* 定型文・一時置き場から検索欄へ入れて検索する（候補の履歴チップと同じ経路。パネルは閉じる） */
+function applySearchText(w){
+  w=String(w||"").trim(); if(!w) return;
+  var panel=document.getElementById("searchSetPanel"); if(panel) panel.hidden=true;
+  var btn=document.getElementById("searchSetBtn"); if(btn) btn.setAttribute("aria-expanded","false");
+  pushSearchHistory(w);
+  els.searchInput.value=w; query=w; exactTarget=null;
+  els.clearSearch.style.display="block";
+  if(els.suggest) els.suggest.classList.remove("show");
+  view="all";
+  render();
+  window.scrollTo(0,0);
+}
 /* 検索の設定パネルの配線（検索欄のそば。フィルターとは置き場を分ける） */
 function renderAliasList(){
   var box=document.getElementById("aliasList"); if(!box) return;
@@ -3586,7 +3646,7 @@ function renderHistList(){
   var BOXES={ssOr:"or", ssAnd:"and", ssExpand:"expand", ssSound:"sound", ssDym:"dym", ssMembers:"members", ssDict:"dict", ssDesc:"desc", ssSimple:"simple", ssAddr:"addr", ssEpisode:"episode", ssTier:"tier", ssHist:"hist", ssSpaceName:"spaceName"};
   function syncBoxes(){ Object.keys(BOXES).forEach(function(id){ var c=document.getElementById(id); if(c) c.checked=!!searchSettings[BOXES[id]]; }); }
   syncBoxes();
-  btn.addEventListener("click", function(){ var open=panel.hidden; panel.hidden=!open; btn.setAttribute("aria-expanded", open?"true":"false"); if(open){ renderAliasList(); renderHistList(); } });
+  btn.addEventListener("click", function(){ var open=panel.hidden; panel.hidden=!open; btn.setAttribute("aria-expanded", open?"true":"false"); if(open){ renderAliasList(); renderHistList(); renderSnipList(); renderSavedWordList(); initScratchPad(); } });
   var ssClose=document.getElementById("searchSetClose");
   if(ssClose) ssClose.addEventListener("click", function(){ panel.hidden=true; btn.setAttribute("aria-expanded","false"); });
   Object.keys(BOXES).forEach(function(id){
@@ -3602,6 +3662,44 @@ function renderHistList(){
   });
   var hc=document.getElementById("histClear");
   if(hc) hc.addEventListener("click", function(){ clearSearchHistory(); renderHistList(); toast("検索履歴を消しました"); });
+  var swBox=document.getElementById("savedWordList");
+  if(swBox) swBox.addEventListener("click", function(e){
+    var b=e.target.closest("[data-sword-del]"); if(!b) return;
+    var w=b.getAttribute("data-sword-del");
+    savedWords=savedWords.filter(function(x){ return x.w!==w; });
+    saveSavedWords(); renderSavedWordList(); render();
+    toast("検索ワードの保存をやめました："+w);
+  });
+  var snipAddBtn=document.getElementById("snipAdd");
+  if(snipAddBtn) snipAddBtn.addEventListener("click", function(){
+    var inp=document.getElementById("snipInput");
+    var t=(inp.value||"").trim();
+    if(!t){ toast("定型文を入れてください"); return; }
+    if(snippets.some(function(x){ return x.t===t; })){ toast("その定型文はもうあります"); return; }
+    if(snippets.length>=30){ toast("定型文は30件までです"); return; }
+    snippets.push({t:t, at:Date.now()});
+    saveSnippets();
+    inp.value="";
+    renderSnipList();
+    toast("定型文を追加しました："+t);
+  });
+  var snipBox=document.getElementById("snipList");
+  if(snipBox) snipBox.addEventListener("click", function(e){
+    var del=e.target.closest("[data-snip-del]");
+    if(del){ var dt=del.getAttribute("data-snip-del"); snippets=snippets.filter(function(x){ return x.t!==dt; }); saveSnippets(); renderSnipList(); toast("定型文を消しました："+dt); return; }
+    var use=e.target.closest("[data-snip-use]");
+    if(use){ applySearchText(use.getAttribute("data-snip-use")); }
+  });
+  var pad=document.getElementById("scratchPad");
+  if(pad) pad.addEventListener("input", function(){ kgSafeSet(SCRATCH_KEY, pad.value); });
+  var padGo=document.getElementById("scratchToSearch");
+  if(padGo) padGo.addEventListener("click", function(){
+    var v=(pad? pad.value : ""); 
+    if(!String(v||"").trim()){ toast("一時置き場が空です"); return; }
+    applySearchText(v);
+  });
+  var padClear=document.getElementById("scratchClear");
+  if(padClear) padClear.addEventListener("click", function(){ if(pad) pad.value=""; kgSafeSet(SCRATCH_KEY, ""); toast("一時置き場を空にしました"); });
   var hbox=document.getElementById("histList");
   if(hbox) hbox.addEventListener("click", function(e){
     var b=e.target.closest("[data-hist-del]"); if(!b) return;
