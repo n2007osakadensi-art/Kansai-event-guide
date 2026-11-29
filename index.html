@@ -775,6 +775,11 @@
   .mytt-reorderbar button{flex:none;border:none;border-radius:999px;background:#fff;color:var(--accent);font-size:13px;font-weight:900;padding:7px 16px;cursor:pointer;font-family:inherit}
   #myttPanel.reordering .mytt-evhead{touch-action:none;box-shadow:inset 0 0 0 2px var(--accent)}
   .mytt-evhead{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+  #myttPanel.mytt-dragging .mytt-evhead{position:relative;top:auto}
+  #myttPanel.mytt-dragging .mytt-stagehead{position:relative;top:auto}
+  .mytt-evgroup.dragging{position:relative;z-index:40}
+  .mytt-evgroup.dragging .mytt-evhead{box-shadow:0 10px 24px rgba(0,0,0,.28)}
+  .mytt-evhead:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
   .mytt-evgroup.dragging{position:relative;z-index:7;background:var(--bg);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.28)}
   .tl-evbtn{background:none;border:none;color:var(--ink);font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;padding:2px 0;text-align:left}
   .mytt-tl-row .tl-meta{order:-1}
@@ -1484,7 +1489,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v373';
+  window.__kgShell='v374';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2276,7 +2281,7 @@
         <li>作ったマイタイムテーブルは、「好み」タブの一番上と、設定画面からいつでも見返せます。表の上には作成済みの日付が並び、切り替えられます。下のナビの「マイTT」には、今日の選択数がバッジで出ます。</li>
         <li>表の中は、イベント名の見出しと会場・ステージの小見出しで分かれていて、スクロールしても見出しが上に残ります。イベントごと・会場ごとに色も分かれているので、どこを見る表か一目で分かります。</li>
         <li>複数会場のイベントでは、会場名の横の「📌 固定」を押すと、その会場が表を開いたときの最初の表示になります（もう一度押すと解除）。</li>
-        <li>同時開催などで複数のイベントが1つの表に入っているときは、イベント名の見出しを長押しすると並び替えモードになります。スマホでは ↑ ↓ ボタン、PCでは見出しのドラッグで表示順を変えられます（終わったら「完了」を押します）。</li>
+        <li>同時開催などで複数のイベントが1つの表に入っているときは、イベント名の見出しを長押しすると並び替えモードになります。スマホでは ↑ ↓ ボタン、PCでは見出しのドラッグか、見出しを選んで十字キーの ↑ ↓ で表示順を変えられます（終わったら「完了」を押します）。</li>
         <li>「時間順（タイムライン）」の表示では、複数ステージの出番が1本の流れに混ざって並びます。会場・ステージごとに色が分かれていて、上の色の名前を押すとそのステージだけを濃く残せます。各行のステージ名のピルを押すと、そのステージの出演者を追加・変更できます。</li>
         <li>表のイベント名の横の「詳細」や、時間順の各行のイベント名から、そのイベントの詳しい画面へ飛べます。</li>
         <li>マイタイムテーブルの設定では、開いたときの表示（会場別／時間順）、カウントダウンのオン・オフ、特典会を最初から入れるかどうか、物販の既定の参加時間、移動の余裕の基準、共有文に特典会を入れるかどうかなど、使い方に合わせて細かく変えられます。</li>
@@ -11344,7 +11349,7 @@ function renderMytt(){
     if(savedOrd.length){ var origIdx={}; evOrder.forEach(function(x,i2){ origIdx[x]=i2; }); evOrder.sort(function(a,b){ var ia=savedOrd.indexOf(a), ib=savedOrd.indexOf(b); if(ia<0) ia=1000+origIdx[a]; if(ib<0) ib=1000+origIdx[b]; return ia-ib; }); }
     evOrder.forEach(function(evid){
       var g=evMap[evid]; var evc=myttColorFor("ev:"+evid);
-      var evN=parseInt(evc.slice(1),16), evBg='rgba('+((evN>>16)&255)+','+((evN>>8)&255)+','+(evN&255)+',.16)'; h+='<div class="mytt-evgroup" data-evgroup="'+esc(evid)+'"><div class="mytt-evhead" style="--evc:'+evc+';background-image:linear-gradient('+evBg+','+evBg+'),repeating-linear-gradient(45deg,transparent 0 14px,rgba(127,127,127,.06) 14px 28px);border-bottom:3px solid '+evc+'" data-mytt-open-ev="'+esc(evid)+'" data-mytt-ev-date="'+esc(date)+'" role="button" aria-label="'+esc(g.title)+'の出演者を選ぶ・直す"><span class="eh-title">'+esc(g.title)+'</span></div><div class=\"mytt-evtools\"><button type=\"button\" class=\"evtool\" data-mytt-detail=\"'+esc(evid)+'\">イベント詳細を見る</button>'+(myttState.reorder&&evOrder.length>1?'<span class=\"eh-move\"><button type=\"button\" data-mytt-ev-move=\"-1\" data-mytt-move-ev=\"'+esc(evid)+'\" aria-label=\"上へ\">↑</button><button type=\"button\" data-mytt-ev-move=\"1\" data-mytt-move-ev=\"'+esc(evid)+'\" aria-label=\"下へ\">↓</button></span>':"")+'</div>';
+      var evN=parseInt(evc.slice(1),16), evBg='rgba('+((evN>>16)&255)+','+((evN>>8)&255)+','+(evN&255)+',.16)'; h+='<div class="mytt-evgroup" data-evgroup="'+esc(evid)+'"><div class="mytt-evhead" style="--evc:'+evc+';background-image:linear-gradient('+evBg+','+evBg+'),repeating-linear-gradient(45deg,transparent 0 14px,rgba(127,127,127,.06) 14px 28px);border-bottom:3px solid '+evc+'" data-mytt-open-ev="'+esc(evid)+'" data-mytt-ev-date="'+esc(date)+'" '+(myttState.reorder?' tabindex="0"':"")+' role="button" aria-label="'+esc(g.title)+'の出演者を選ぶ・直す"><span class="eh-title">'+esc(g.title)+'</span></div><div class=\"mytt-evtools\"><button type=\"button\" class=\"evtool\" data-mytt-detail=\"'+esc(evid)+'\">イベント詳細を見る</button>'+(myttState.reorder&&evOrder.length>1?'<span class=\"eh-move\"><button type=\"button\" data-mytt-ev-move=\"-1\" data-mytt-move-ev=\"'+esc(evid)+'\" aria-label=\"上へ\">↑</button><button type=\"button\" data-mytt-ev-move=\"1\" data-mytt-move-ev=\"'+esc(evid)+'\" aria-label=\"下へ\">↓</button></span>':"")+'</div>';
       var evFull=allEvents.find(function(x){ return String(x.id)===String(evid); });
       var evNote=myttEventNote(evFull);
       if(evNote && !prefs.myttGuideOff && !(uih.note && uih.note[evid+"|"+date])) h+='<div class="mytt-evnote">当日の案内：'+esc(evNote)+'<span class="note-x" data-mytt-note-hide="'+esc(evid)+'" role="button" aria-label="この案内を閉じる">✕</span></div>';
@@ -13709,19 +13714,21 @@ function closeProfSheet(){
   }
   function myttStartDrag(e, group){
     var container=group.parentElement; if(!container) return;
+    var head=group.querySelector(".mytt-evhead"); if(!head) return;
     var startY=e.clientY, offset=0;
-    dragG=group; group.classList.add("dragging");
+    dragG=group; group.classList.add("dragging"); panel.classList.add("mytt-dragging");
     function mv(ev){
       if(!dragG) return;
       if(ev.cancelable) ev.preventDefault();
       group.style.transform="translateY("+(ev.clientY-startY+offset)+"px)";
-      var rect=group.getBoundingClientRect(); var mid=rect.top+rect.height/2;
+      var hr=head.getBoundingClientRect(); var mid=hr.top+hr.height/2;
       var sibs=container.querySelectorAll("[data-evgroup]");
       for(var i=0;i<sibs.length;i++){
         var s=sibs[i]; if(s===group) continue;
-        var r=s.getBoundingClientRect(); var sm=r.top+r.height/2;
-        if(mid<sm && group.nextElementSibling===s){ container.insertBefore(group, s); offset+=r.height; group.style.transform="translateY("+(ev.clientY-startY+offset)+"px)"; }
-        else if(mid>sm && group.previousElementSibling===s){ container.insertBefore(s, group); offset-=r.height; group.style.transform="translateY("+(ev.clientY-startY+offset)+"px)"; }
+        var sh=s.querySelector(".mytt-evhead"); if(!sh) continue;
+        var r=sh.getBoundingClientRect(); var sm=r.top+r.height/2;
+        if(mid<sm && group.nextElementSibling===s){ container.insertBefore(group, s); offset+=s.getBoundingClientRect().height; group.style.transform="translateY("+(ev.clientY-startY+offset)+"px)"; break; }
+        else if(mid>sm && group.previousElementSibling===s){ container.insertBefore(s, group); offset-=s.getBoundingClientRect().height; group.style.transform="translateY("+(ev.clientY-startY+offset)+"px)"; break; }
       }
     }
     function up(){
@@ -13729,6 +13736,7 @@ function closeProfSheet(){
       document.removeEventListener("pointerup", up, true);
       document.removeEventListener("pointercancel", up, true);
       if(dragG){ dragG.classList.remove("dragging"); dragG.style.transform=""; dragG=null; }
+      panel.classList.remove("mytt-dragging");
       window.__myttSuppressTap=Date.now();
       myttSaveDomOrder();
     }
@@ -13756,6 +13764,17 @@ function closeProfSheet(){
     document.addEventListener("pointercancel", cancel, true);
   }, true);
   panel.addEventListener("contextmenu", function(e){ if(myttState.reorder || lpTimer) e.preventDefault(); });
+  panel.addEventListener("keydown", function(e){
+    if(!myttState.reorder || myttState.page!=="table") return;
+    if(e.key!=="ArrowUp" && e.key!=="ArrowDown") return;
+    var head=e.target.closest && e.target.closest(".mytt-evhead"); if(!head) return;
+    var group=head.closest("[data-evgroup]"); if(!group) return;
+    e.preventDefault();
+    var evid=group.getAttribute("data-evgroup");
+    myttEvMove(myttState.date, evid, e.key==="ArrowUp"?-1:1);
+    renderMytt();
+    var nh=panel.querySelector('[data-evgroup="'+evid+'"] .mytt-evhead'); if(nh) nh.focus();
+  });
   /* 出演者画面での左右スワイプで会場・ステージを切り替える（v332）。
      入力欄から始まったタッチと、縦スクロールは対象にしない */
   var swX=null, swY=null, swEv=null;
