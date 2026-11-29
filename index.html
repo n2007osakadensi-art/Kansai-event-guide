@@ -674,6 +674,8 @@
   .mytt-pick-act.tight .pa-conf{color:#ef8f00}
   .maf-conf{color:#e53935;font-weight:800;font-size:12px}
   .mt-drop{margin-left:auto;flex:none;border:1px solid var(--line);background:var(--surface);color:#c62828;border-radius:999px;padding:6px 12px;min-height:36px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit}
+  .mytt-noticebar{display:flex;align-items:center;gap:6px;width:100%;border:1px solid #d9a441;background:rgba(217,164,65,.12);color:var(--ink);border-radius:10px;padding:11px 13px;min-height:46px;font-size:13.5px;font-weight:800;cursor:pointer;font-family:inherit;margin-bottom:12px;text-align:left}
+  .mytt-noticebar .nb-go{margin-left:auto;color:var(--accent)}
   .mytt-pair{padding:6px 0;border-top:1px dashed rgba(180,120,0,.35)}
   .mytt-pair:first-of-type{border-top:none}
   .pair-btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:7px}
@@ -1386,7 +1388,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v344';
+  window.__kgShell='v345';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2251,6 +2253,7 @@
 </div>
 <div class="psheet" id="profSheet" role="dialog" aria-modal="true" aria-label="プロフィール"><div class="psheet-panel" id="profSheetPanel"></div></div>
 <div class="psheet" id="myttSheet" role="dialog" aria-modal="true" aria-label="マイタイムテーブル" style="z-index:160"><div class="psheet-panel" id="myttPanel"></div></div>
+<div class="psheet" id="myttNoticeSheet" role="dialog" aria-modal="true" aria-label="マイタイムテーブルのお知らせ" style="z-index:175"><div class="psheet-panel" id="myttNoticePanel"></div></div>
 <div class="psheet" id="setSheet" role="dialog" aria-modal="true" aria-label="設定" style="z-index:160"><div class="psheet-panel" id="setPanel"></div></div>
 <div class="page-overlay" id="streetOverlay" role="dialog" aria-modal="true" aria-label="公認ストリートライブ登録アーティスト">
   <div class="page-top"><h2>公認ストリートライブ</h2><button class="page-close" type="button" data-close-street>閉じる</button></div>
@@ -11036,6 +11039,30 @@ function myttTravelNeed(evA, stageA, evB, stageB){
   return {min:rfTravelMin(km), km:km};
 }
 function myttEntryName(en){ return en.label+(en.kind==="tokuten"?"（"+en.tkLabel+"）":""); }
+/* お知らせはポップアップで出す（v345、表の場所を空ける） */
+function myttRenderNotices(){
+  var np=document.getElementById("myttNoticePanel"); if(!np) return;
+  var r=myttEntries(myttState.date);
+  var h='<div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">お知らせ</span><button type="button" class="ps-close" data-mytt-notice-close aria-label="閉じる">✕</button></div>';
+  h+='<div style="padding:4px 16px 20px">';
+  if(!r.overPairs.length && !r.travels.length){
+    h+='<p style="color:var(--muted)">いまはお知らせはありません。</p>';
+  }
+  r.overPairs.forEach(function(pr){
+    h+='<div class="mytt-pair"><div>時間が重なっています：'+esc(myttEntryName(pr[0]))+'（'+myttFmt(pr[0].s)+'-'+myttFmt(pr[0].e)+'／'+esc(pr[0].stage)+'）と '+esc(myttEntryName(pr[1]))+'（'+myttFmt(pr[1].s)+'-'+myttFmt(pr[1].e)+'／'+esc(pr[1].stage)+'）</div>'
+      +'<div class="pair-btns"><span class="pb-label">その場で寄せる：</span><button type="button" class="pair-btn" data-mytt-nchoose="'+esc(pr[0].key)+'" data-mytt-ndrop="'+esc(pr[1].key)+'">'+esc(myttEntryName(pr[0]))+'にする</button><button type="button" class="pair-btn" data-mytt-nchoose="'+esc(pr[1].key)+'" data-mytt-ndrop="'+esc(pr[0].key)+'">'+esc(myttEntryName(pr[1]))+'にする</button></div></div>';
+  });
+  r.travels.forEach(function(tv){
+    if(tv.hard) h+='<div class="mytt-pair"><div>移動が間に合いません：'+esc(tv.a.stage)+' → '+esc(tv.b.stage)+'（間隔'+tv.gap+'分／移動の目安'+tv.need+'分）</div></div>';
+    else if(tv.need!=null) h+='<div class="mytt-pair"><div>移動がタイトです：'+esc(tv.a.stage)+' → '+esc(tv.b.stage)+'（間隔'+tv.gap+'分／移動の目安'+tv.need+'分）</div></div>';
+    else h+='<div class="mytt-pair"><div>移動がタイトです：'+esc(tv.a.stage)+' → '+esc(tv.b.stage)+'（間隔'+tv.gap+'分）</div></div>';
+  });
+  if(r.travels.length) h+='<p style="font-size:12px;color:var(--muted);line-height:1.6;margin-top:10px">移動の目安は、会場間の直線距離からの概算です。実際の経路とは異なることがあります。</p>';
+  h+='</div>';
+  np.innerHTML=h;
+}
+function openMyttNotices(){ myttRenderNotices(); var sh=document.getElementById("myttNoticeSheet"); if(sh) sh.classList.add("open"); }
+function closeMyttNotices(){ var sh=document.getElementById("myttNoticeSheet"); if(sh) sh.classList.remove("open"); }
 var myttState={open:false, date:""};
 var myttTimer=null;
 function openMytt(date){
@@ -11094,17 +11121,8 @@ function renderMytt(){
     h+='<p style="color:var(--muted);line-height:1.7">まだ選択がありません。「出演者を選ぶ」からイベントを開いて、出演者を押して選んでください。イベントの詳細のタイムテーブルからも選べます。</p>';
   } else {
     if(r.overPairs.length || r.travels.length){
-      h+='<div class="mytt-notice"><b>お知らせ</b>';
-      r.overPairs.forEach(function(pr){
-        h+='<div class="mytt-pair"><div>時間が重なっています：'+esc(myttEntryName(pr[0]))+'（'+myttFmt(pr[0].s)+'-'+myttFmt(pr[0].e)+'／'+esc(pr[0].stage)+'）と '+esc(myttEntryName(pr[1]))+'（'+myttFmt(pr[1].s)+'-'+myttFmt(pr[1].e)+'／'+esc(pr[1].stage)+'）</div>'
-          +'<div class="pair-btns"><span class="pb-label">その場で寄せる：</span><button type="button" class="pair-btn" data-mytt-choose="'+esc(pr[0].key)+'" data-mytt-drop-other="'+esc(pr[1].key)+'">'+esc(myttEntryName(pr[0]))+'にする</button><button type="button" class="pair-btn" data-mytt-choose="'+esc(pr[1].key)+'" data-mytt-drop-other="'+esc(pr[0].key)+'">'+esc(myttEntryName(pr[1]))+'にする</button></div></div>';
-      });
-      r.travels.forEach(function(tv){
-        if(tv.hard) h+='<div>移動が間に合いません：'+esc(tv.a.stage)+' → '+esc(tv.b.stage)+'（間隔'+tv.gap+'分／移動の目安'+tv.need+'分）</div>';
-        else if(tv.need!=null) h+='<div>移動がタイトです：'+esc(tv.a.stage)+' → '+esc(tv.b.stage)+'（間隔'+tv.gap+'分／移動の目安'+tv.need+'分）</div>';
-        else h+='<div>移動がタイトです：'+esc(tv.a.stage)+' → '+esc(tv.b.stage)+'（間隔'+tv.gap+'分）</div>';
-      });
-      h+='</div>';
+      var nN=r.overPairs.length + r.travels.length;
+      h+='<button type="button" class="mytt-noticebar" data-mytt-notices>⚠ お知らせ '+nN+'件'+(r.overPairs.length?'（重なり '+r.overPairs.length+'）':'')+(r.travels.length?'（移動 '+r.travels.length+'）':'')+'<span class="nb-go">見る ›</span></button>';
     }
     /* イベント見出し＋ステージ小見出しでグループ化し、どちらもスクロールに
        追随させる（v333）。色はイベント単位・会場/ステージ単位で分ける */
@@ -11397,6 +11415,24 @@ function myttCopy(){
   if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function(){ toast("マイタイムテーブルをコピーしました"); }, function(){ toast("コピーできませんでした"); });
   else toast("この環境ではコピーできません");
 }
+/* お知らせポップアップ側の操作（v345） */
+(function(){
+  var nsh=document.getElementById("myttNoticeSheet"), np=document.getElementById("myttNoticePanel");
+  if(!nsh || !np) return;
+  nsh.addEventListener("click", function(e){ if(e.target===nsh) closeMyttNotices(); });
+  np.addEventListener("click", function(e){
+    if(e.target.closest("[data-mytt-notice-close]")){ closeMyttNotices(); return; }
+    var cho=e.target.closest("[data-mytt-nchoose]");
+    if(cho){
+      var dropK=cho.getAttribute("data-mytt-ndrop");
+      myttSave(myttLoad().filter(function(p){ return p.key!==dropK; }));
+      var r2=myttEntries(myttState.date);
+      renderMytt();
+      if(!r2.overPairs.length && !r2.travels.length) closeMyttNotices(); else myttRenderNotices();
+      return;
+    }
+  });
+})();
 /* 全体設定シート（v325、Kota指示）：アプリ全体の設定を下部ナビの「設定」から
    一括で扱えるようにする集約画面。設定の実体は既存の仕組み（検索の設定パネル、
    prefs、終了表示チェック、ログイン/同期ボタン、再読み込みボタン）で、ここは
@@ -13170,6 +13206,7 @@ function closeProfSheet(){
     if(pn){ myttTogglePin(pn.getAttribute("data-mytt-pin")); renderMytt(); return; }
     var drp=e.target.closest("[data-mytt-drop]");
     if(drp){ var dk=drp.getAttribute("data-mytt-drop"); var stD=panel.scrollTop; myttSave(myttLoad().filter(function(p){ return p.key!==dk; })); renderMytt(); panel.scrollTop=stD; return; }
+    if(e.target.closest("[data-mytt-notices]")){ openMyttNotices(); return; }
     var cho=e.target.closest("[data-mytt-choose]");
     if(cho){ var ok2=cho.getAttribute("data-mytt-drop-other"); var stC=panel.scrollTop; myttSave(myttLoad().filter(function(p){ return p.key!==ok2; })); renderMytt(); panel.scrollTop=stC; return; }
     var cd2=e.target.closest("[data-mytt-clear-date2]");
