@@ -658,6 +658,17 @@
   .mytt-pick-act .pa-time{flex:none;font-weight:700;font-variant-numeric:tabular-nums}
   .mytt-pick-act .pa-name{flex:1 1 auto;min-width:0;font-weight:700}
   .mytt-pick-act .pa-conf{display:block;font-size:12px;font-weight:800;margin-top:2px}
+  .mytt-purpose{font-size:13px;color:var(--muted);line-height:1.65;margin:0 0 10px}
+  .mytt-ctx{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}
+  .mytt-ctx .ctx-tx{font-weight:800;font-size:14px}
+  .mytt-ctx .ctx-all{margin-left:auto;border:1px solid var(--line);background:var(--surface);color:var(--accent);border-radius:999px;padding:7px 12px;min-height:38px;font-size:12.5px;font-weight:800;cursor:pointer;font-family:inherit}
+  .mytt-chips-label{font-size:11.5px;font-weight:800;color:var(--muted);margin:2px 0 4px}
+  .mytt-pick-act .pa-check{flex:none;width:27px;height:27px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:900;color:transparent}
+  .mytt-pick-act.on{box-shadow:inset 4px 0 0 var(--accent)}
+  .mytt-pick-act.on .pa-check{background:var(--accent);border-color:var(--accent);color:#fff}
+  .mytt-pick-act .pa-state{flex:none;border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:800;color:var(--muted)}
+  .mytt-pick-act.on .pa-state{background:var(--accent);border-color:var(--accent);color:#fff}
+  .mytt-foot-btn{background:var(--accent);color:#fff;border:none;border-radius:999px;padding:11px 18px;min-height:46px;font-size:13.5px;font-weight:800;cursor:pointer;font-family:inherit}
   .mytt-pick-act.conf{background:rgba(229,57,53,.08)}
   .mytt-pick-act.conf .pa-conf{color:#e53935}
   .mytt-pick-act.tight .pa-conf{color:#ef8f00}
@@ -1375,7 +1386,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v342';
+  window.__kgShell='v343';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -11313,7 +11324,7 @@ function myttActListHTML(ev){
     if(a.stage!==lastStage){ lastStage=a.stage; h+='<div class="mytt-pick-stage mytt-stage-sticky"><span class="sh-pill" style="background:'+myttColorFor("st:"+a.stage)+'">'+esc(a.stage)+'</span></div>'; }
     var on=!!pickedKeys[a.key];
     var cf=myttConflictFor(a);
-    h+='<button type="button" class="mytt-pick-act'+(on?" on":"")+(cf?((cf.type==="over"||cf.type==="hard")?" conf":" tight"):"")+'" data-mytt-pick-toggle="'+esc(a.key)+'"><span class="pa-time">'+myttFmt(a.s)+'-'+myttFmt(a.e)+'</span><span class="pa-name">'+esc(a.name)+(a.tkText?'<span class="pa-tk">'+esc(a.tkText)+'</span>':"")+'<span class="pa-conf">'+esc(myttConfText(cf))+'</span></span><span class="pa-state">'+(on?"✓ 選択中":"＋ 追加")+'</span></button>';
+    h+='<button type="button" class="mytt-pick-act'+(on?" on":"")+(cf?((cf.type==="over"||cf.type==="hard")?" conf":" tight"):"")+'" data-mytt-pick-toggle="'+esc(a.key)+'"><span class="pa-check">'+(on?"✓":"")+'</span><span class="pa-time">'+myttFmt(a.s)+'-'+myttFmt(a.e)+'</span><span class="pa-name">'+esc(a.name)+(a.tkText?'<span class="pa-tk">'+esc(a.tkText)+'</span>':"")+'<span class="pa-conf">'+esc(myttConfText(cf))+'</span></span><span class="pa-state">'+(on?"✓ 選択中":"＋ 追加")+'</span></button>';
   });
   return h;
 }
@@ -11330,11 +11341,17 @@ function myttActsPageHTML(){
   h+='<div style="padding:4px 16px 76px">';
   h+='<div style="font-weight:800;font-size:16px;line-height:1.45">'+esc(ev.title)+badge+'</div>';
   h+='<div style="font-size:13px;color:var(--muted);margin:2px 0 10px">'+esc(fmtDate(ev.date))+'／'+esc(ev.venue||"")+'</div>';
+  /* この画面で何をするかをはっきり示す（v343） */
+  if(myttState.actVenue){
+    h+='<div class="mytt-ctx"><span class="sh-pill" style="background:'+myttColorFor("st:"+myttState.actVenue)+'">'+esc(myttState.actVenue)+'</span><span class="ctx-tx">の出演者を直しています</span><button type="button" class="ctx-all" data-mytt-venue="">すべての会場を見る</button></div>';
+  } else {
+    h+='<p class="mytt-purpose">見たい出演者を押して選ぶページです。押すと選択、もう一度押すと外れます。</p>';
+  }
   /* 同じ日の他のイベントへ、一覧に戻らずそのまま切り替える（v336） */
   var dayEvs=myttTimetableEventsOn(myttState.date);
   if(dayEvs.length>1){
     var allPicks=myttLoad();
-    h+='<div class="mytt-evchips" aria-label="同じ日のイベントを切り替え">'
+    h+='<div class="mytt-chips-label">同じ日のイベント</div><div class="mytt-evchips" aria-label="同じ日のイベントを切り替え">'
       +dayEvs.map(function(x){
         var pn=allPicks.filter(function(p){ return p.evId===String(x.id) && p.date===myttState.date; }).length;
         var rel=String(x.id)!==String(ev.id) && (((ev.relatedEventIds||[]).map(String).indexOf(String(x.id))>=0) || ((x.relatedEventIds||[]).map(String).indexOf(String(ev.id))>=0) || (!!ev.organizerName && !!x.organizerName && ev.organizerName===x.organizerName));
@@ -13126,6 +13143,7 @@ function closeProfSheet(){
       if(myttState.page==="acts"){
         pt.classList.toggle("on", added);
         var stEl=pt.querySelector(".pa-state"); if(stEl) stEl.textContent=added?"✓ 選択中":"＋ 追加";
+        var ckEl=pt.querySelector(".pa-check"); if(ckEl) ckEl.textContent=added?"✓":"";
         if(myttState.actPickedOnly && !added) pt.style.display="none";
         var cntEl=document.getElementById("myttActsCount");
         if(cntEl){ var pk=myttPickedKeys(); var n2=Object.keys(myttPickerActs).filter(function(k){ return pk[myttPickerActs[k].key]; }).length; cntEl.textContent=n2+"組 選択中"; }
