@@ -739,6 +739,9 @@
   .mytt-dates .md-label{font-size:12px;font-weight:800;color:var(--muted)}
   .mytt-datechip{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 11px;min-height:36px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit}
   .mytt-datechip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .mytt-cd{font-variant-numeric:tabular-nums;font-weight:900;white-space:nowrap}
+  .mytt-cd .cd-c{animation:cdBlink 1s steps(1,end) infinite}
+  @keyframes cdBlink{0%,49%{opacity:1}50%,100%{opacity:.2}}
   .mytt-next{background:rgba(216,27,96,.09);border:1px solid var(--accent);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:14.5px;font-weight:800;margin-bottom:12px;line-height:1.5}
   .mytt-next.done{background:var(--surface);border-color:var(--line);color:var(--muted);font-weight:700}
   .mytt-clear-btn{margin-left:auto;border:1px solid var(--line);background:none;color:#c62828;border-radius:999px;padding:6px 11px;min-height:34px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
@@ -1410,7 +1413,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v355';
+  window.__kgShell='v356';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -10954,12 +10957,29 @@ function myttNextText(info){
   if(info.next) return "次の出番 "+myttFmt(info.next.s)+" "+info.next.label+"（"+info.next.stage+"）・あと"+(info.next.s-info.nowMin)+"分";
   return "";
 }
+function myttCdTarget(minOfDay){ var d=new Date(); d.setHours(0, minOfDay, 0, 0); return d.getTime(); }
+function myttFmtCd(ms){
+  var sec=Math.max(0, Math.floor(ms/1000));
+  var h=Math.floor(sec/3600), m=Math.floor((sec%3600)/60), s=sec%60;
+  var c='<span class="cd-c">:</span>';
+  if(h>0) return h+c+("0"+m).slice(-2)+c+("0"+s).slice(-2);
+  return m+c+("0"+s).slice(-2);
+}
+function myttCdSpan(minOfDay){
+  var tgt=myttCdTarget(minOfDay);
+  return '<span class="mytt-cd" data-cd-target="'+tgt+'">'+myttFmtCd(tgt-Date.now())+'</span>';
+}
+function myttNextHTML(info){
+  if(info.cur) return "出演中："+esc(info.cur.label)+"（"+esc(info.cur.stage)+"）・終了まで "+myttCdSpan(info.cur.e);
+  if(info.next) return "次の出番 "+myttFmt(info.next.s)+" "+esc(info.next.label)+"（"+esc(info.next.stage)+"）・あと "+myttCdSpan(info.next.s);
+  return "";
+}
 function myttRenderNextBar(){
   var bar=document.getElementById("myttBar"); if(!bar) return;
   var info=myttNextInfo();
   var t=(window.__myttBarOK && info.has)?myttNextText(info):"";
   bar.classList.toggle("hidden", !t);
-  if(t){ var tx=document.getElementById("myttBarText"); if(tx) tx.textContent=t; }
+  if(t){ var tx=document.getElementById("myttBarText"); if(tx) tx.innerHTML=myttNextHTML(info); }
 }
 function myttFmt(min){ if(min==null) return ""; return Math.floor(min/60)+":"+("0"+(min%60)).slice(-2); }
 function myttParseActText(tx){
@@ -11137,7 +11157,7 @@ function renderMytt(){
   if(r.picks.length) h+='<button type="button" class="mytt-big-btn" data-mytt-to-events style="margin-bottom:12px">出演者を選ぶ・変更する</button>';
   if(isToday && r.picks.length){
     var ninfo=myttNextInfo(); var ntext=myttNextText(ninfo);
-    if(ntext) h+='<div class="mytt-next">'+esc(ntext)+'</div>';
+    if(ntext) h+='<div class="mytt-next">'+myttNextHTML(ninfo)+'</div>';
     else if(!ninfo.cur && !ninfo.next) h+='<div class="mytt-next done">今日の出番はすべて終わりました</div>';
   }
   if(!r.picks.length){
@@ -13399,6 +13419,17 @@ function closeProfSheet(){
     }
     swEv=null;
   }, {passive:true});
+  setInterval(function(){
+    var cds=document.querySelectorAll(".mytt-cd"); if(!cds.length) return;
+    var crossed=false;
+    Array.prototype.forEach.call(cds, function(el){
+      var tgt=Number(el.getAttribute("data-cd-target")); if(!tgt) return;
+      var rem=tgt-Date.now();
+      if(rem<0){ crossed=true; el.textContent="0:00"; }
+      else el.innerHTML=myttFmtCd(rem);
+    });
+    if(crossed && myttState.open && myttState.page==="table") renderMytt();
+  }, 1000);
   var tmb=document.getElementById("tlToMyttBtn");
   if(tmb) tmb.addEventListener("click", function(){ openMytt(); });
   var mbb=document.getElementById("myttBarBtn");
