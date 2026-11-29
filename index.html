@@ -703,6 +703,9 @@
   .mytt-bar-go{flex:none;color:var(--accent);font-weight:800}
   .mytt-pf-row{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:12px;margin-bottom:8px;color:var(--ink);cursor:pointer;font-family:inherit;font-size:14.5px;font-weight:700;min-height:50px}
   .mytt-pf-row .mpf-go{color:var(--accent);font-weight:800;font-size:13px}
+  .mytt-pager{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .mytt-pgbtn{flex:none;width:44px;height:44px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:50%;font-size:20px;font-weight:800;cursor:pointer;font-family:inherit;line-height:1}
+  .mytt-pglabel{flex:1 1 auto;text-align:center;font-weight:800;font-size:15px}
   .set-sec{font-weight:800;font-size:13px;color:var(--muted);margin:18px 0 8px}
   .set-row{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);background:none;border-radius:10px;padding:12px;font-size:14.5px;font-weight:700;color:var(--ink);cursor:pointer;margin-bottom:8px}
   .set-row .set-sub{display:block;font-size:12px;color:var(--muted);font-weight:400;margin-top:2px;line-height:1.5}
@@ -1334,7 +1337,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v331';
+  window.__kgShell='v332';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2122,7 +2125,7 @@
         <li>出演者ごとに「特典会・物販も入れる」を選ぶと、特典会の時間も自分の表に入ります。時間の記載がない場合は、出演終了から60分として扱います。「物販の参加時間」で15分・30分・45分・60分の切り上げも選べるので、回しの途中で抜ける場合にも合わせられます（物販を諦める場合はチェックを外してください）。</li>
         <li>画面下のナビの「マイTT」、またはタイムライン画面の「マイタイムテーブル」から開けます。まずイベントの一覧からイベントを押して開き、出演者のボタンを押して選ぶ形です（押すたびに選択中／追加が切り替わります）。イベントの詳細のタイムテーブルからも選べます。</li>
         <li>日付は「前日／翌日」で切り替えられます。イベント一覧の上の検索欄にイベント名を入れると、タイムテーブルが記載されているイベントだけが候補に出ます。複数ステージやサーキットのイベントには、そのことが分かる印と会場名の一覧が付きます。</li>
-        <li>出演者を選ぶ画面では、名前で探す検索欄、会場ごとの絞り込み（サーキットなど複数会場のとき）、「選択中だけ表示」が使えます。会場の見出しはスクロールしても上に残るので、今どの会場の出演者かを見失いません。</li>
+        <li>出演者を選ぶ画面では、名前で探す検索欄、会場ごとの絞り込み（サーキットなど複数会場のとき）、「選択中だけ表示」が使えます。会場の見出しはスクロールしても上に残るので、今どの会場の出演者かを見失いません。複数会場のイベントでは、左右スワイプ（または会場名の両脇の ‹ ›）でも会場を切り替えられます。</li>
         <li>作ったマイタイムテーブルは、「好み」タブの一番上と、設定画面からいつでも見返せます。表の上には作成済みの日付が並び、切り替えられます。下のナビの「マイTT」には、今日の選択数がバッジで出ます。</li>
         <li>当日の表には「出演中」と「次の出番（あと何分か）」が大きく出ます。トップページにも、次の出番が近づくと帯でお知らせします。</li>
         <li>選択をまとめて外したいときは、表の「この日の選択をすべて外す」、出演者を選ぶ画面の「このイベントの選択をすべて外す」が使えます。</li>
@@ -11006,6 +11009,24 @@ function myttStageInfo(ev, acts){
   var circuit=/サーキット|CIRCUIT/i.test(ev.title||"");
   return {n:n, multi:n>=2, circuit:circuit};
 }
+function myttStageList(ev){
+  var acts=myttActsOfCached(ev); var seen={}, out=[];
+  Object.keys(acts).forEach(function(k){ var st=acts[k].stage; if(!seen[st]){ seen[st]=1; out.push(st); } });
+  return out;
+}
+/* 会場・ステージの切り替え（スワイプ／ページャーボタン共用、v332）：
+   「すべての会場」→ 会場1 → 会場2 … の順に移動し、端では止まる */
+function myttVenueStep(dir){
+  var ev=allEvents.find(function(x){ return String(x.id)===String(myttState.actEvId); });
+  if(!ev) return;
+  var stops=[""].concat(myttStageList(ev));
+  var idx=stops.indexOf(myttState.actVenue||""); if(idx<0) idx=0;
+  var nx=idx+dir; if(nx<0) nx=0; if(nx>stops.length-1) nx=stops.length-1;
+  if(nx===idx) return;
+  myttState.actVenue=stops[nx];
+  renderMytt();
+  var panel=document.getElementById("myttPanel"); if(panel) panel.scrollTop=0;
+}
 function myttShiftDate(ds, n){
   var p=String(ds).split("-"); var d=new Date(+p[0], (+p[1])-1, (+p[2])+n);
   return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);
@@ -11104,6 +11125,9 @@ function myttActsPageHTML(){
   if(si.multi){
     var stages=[]; var cnt={};
     list.forEach(function(a){ if(!cnt[a.stage]){ cnt[a.stage]=0; stages.push(a.stage); } cnt[a.stage]++; });
+    var stops=[""].concat(stages); var curIdx=stops.indexOf(myttState.actVenue||""); if(curIdx<0) curIdx=0;
+    h+='<div class="mytt-pager"><button type="button" class="mytt-pgbtn" data-mytt-vprev aria-label="前の会場">‹</button><span class="mytt-pglabel">'+esc(myttState.actVenue||"すべての会場")+'（'+(curIdx+1)+'/'+stops.length+'）</span><button type="button" class="mytt-pgbtn" data-mytt-vnext aria-label="次の会場">›</button></div>';
+    h+='<p style="font-size:12px;color:var(--muted);margin:0 0 8px">左右スワイプでも会場を切り替えられます。</p>';
     h+='<div class="mytt-vchips"><button type="button" class="mytt-vchip'+(!myttState.actVenue?" on":"")+'" data-mytt-venue="">すべての会場</button>'
       +stages.map(function(st){ return '<button type="button" class="mytt-vchip'+(myttState.actVenue===st?" on":"")+'" data-mytt-venue="'+esc(st)+'">'+esc(st)+'（'+cnt[st]+'）</button>'; }).join("")
       +'</div>';
@@ -12893,6 +12917,8 @@ function closeProfSheet(){
     if(e.target.closest("[data-mytt-to-table]")){ myttState.page="table"; renderMytt(); panel.scrollTop=0; return; }
     var vc=e.target.closest("[data-mytt-venue]");
     if(vc){ myttState.actVenue=vc.getAttribute("data-mytt-venue")||""; renderMytt(); panel.scrollTop=0; return; }
+    if(e.target.closest("[data-mytt-vprev]")){ myttVenueStep(-1); return; }
+    if(e.target.closest("[data-mytt-vnext]")){ myttVenueStep(1); return; }
     if(e.target.closest("[data-mytt-pickedonly]")){ myttState.actPickedOnly=!myttState.actPickedOnly; renderMytt(); panel.scrollTop=0; return; }
     var jp=e.target.closest("[data-mytt-jump]");
     if(jp){ myttState.date=jp.getAttribute("data-mytt-jump"); myttState.page="table"; renderMytt(); panel.scrollTop=0; return; }
@@ -12929,6 +12955,20 @@ function closeProfSheet(){
       ps3.forEach(function(p){ if(p.key===k3) p.memo=mm.value; });
       myttSave(ps3); return; }
   });
+  /* 出演者画面での左右スワイプで会場・ステージを切り替える（v332）。
+     入力欄から始まったタッチと、縦スクロールは対象にしない */
+  var swX=null, swY=null;
+  panel.addEventListener("touchstart", function(e){
+    if(myttState.page!=="acts" || !e.touches || e.touches.length!==1){ swX=null; return; }
+    if(e.target.closest && e.target.closest("input,textarea,select")){ swX=null; return; }
+    swX=e.touches[0].clientX; swY=e.touches[0].clientY;
+  }, {passive:true});
+  panel.addEventListener("touchend", function(e){
+    if(swX===null || myttState.page!=="acts"){ swX=null; return; }
+    var t=e.changedTouches && e.changedTouches[0]; if(!t){ swX=null; return; }
+    var dx=t.clientX-swX, dy=t.clientY-swY; swX=null;
+    if(Math.abs(dx)>=64 && Math.abs(dx)>Math.abs(dy)*1.6) myttVenueStep(dx<0?1:-1);
+  }, {passive:true});
   var tmb=document.getElementById("tlToMyttBtn");
   if(tmb) tmb.addEventListener("click", function(){ openMytt(); });
   var mbb=document.getElementById("myttBarBtn");
