@@ -676,6 +676,7 @@
   .mt-drop{margin-left:auto;flex:none;border:1px solid var(--line);background:var(--surface);color:#c62828;border-radius:999px;padding:6px 12px;min-height:36px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit}
   .mytt-empty-stage{display:block;width:100%;border:1px dashed var(--line);background:transparent;color:var(--muted);border-radius:10px;padding:12px;margin:6px 0 10px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;text-align:center}
   .mytt-clear-btn.rebuild{color:var(--accent);border-color:var(--accent)}
+  .mytt-evnote{font-size:12.5px;color:var(--ink);background:rgba(217,164,65,.12);border:1px solid #d9a441;border-radius:8px;padding:8px 10px;margin:8px 0;line-height:1.65;white-space:pre-wrap}
   .mytt-seg{display:flex;gap:6px;margin-bottom:12px}
   .mytt-seg .seg-btn{flex:1;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;padding:9px 10px;min-height:42px;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit}
   .mytt-seg .seg-btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -1399,7 +1400,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v348';
+  window.__kgShell='v349';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -11162,6 +11163,8 @@ function renderMytt(){
       var g=evMap[evid]; var evc=myttColorFor("ev:"+evid);
       h+='<div class="mytt-evgroup"><div class="mytt-evhead" style="--evc:'+evc+';background:'+evc+'24;border-bottom:3px solid '+evc+'" data-mytt-open-ev="'+esc(evid)+'" data-mytt-ev-date="'+esc(date)+'" role="button" aria-label="'+esc(g.title)+'の出演者を選ぶ・直す"><span class="eh-title">'+esc(g.title)+'</span><span class="eh-edit">直す ›</span></div>';
       var evFull=allEvents.find(function(x){ return String(x.id)===String(evid); });
+      var evNote=myttEventNote(evFull);
+      if(evNote) h+='<div class="mytt-evnote">当日の案内：'+esc(evNote)+'</div>';
       var allStages=[]; (evFull? myttStageList(evFull):[]).forEach(function(s2){ if(allStages.indexOf(s2)<0) allStages.push(s2); });
       g.stageOrder.forEach(function(s2){ if(allStages.indexOf(s2)<0) allStages.push(s2); });
       allStages.forEach(function(st){
@@ -11218,6 +11221,10 @@ function myttStageInfo(ev, acts){
   var n=Object.keys(stages).length;
   var circuit=/サーキット|CIRCUIT/i.test(ev.title||"");
   return {n:n, multi:n>=2, circuit:circuit};
+}
+function myttEventNote(ev){
+  var d=ev? parseDesc(ev.description): null;
+  return (d && d.note)? String(d.note): "";
 }
 function myttStageList(ev){
   var acts=myttActsOfCached(ev); var seen={}, out=[];
@@ -11398,6 +11405,8 @@ function myttActsPageHTML(){
   var dayEvs=myttTimetableEventsOn(myttState.date);
   if(dayEvs.length>1){
     var allPicks=myttLoad();
+    var actNote=myttEventNote(ev);
+    if(actNote) h+='<div class="mytt-evnote">当日の案内：'+esc(actNote)+'</div>';
     h+='<div class="mytt-chips-label">同じ日のイベント</div><div class="mytt-evchips" aria-label="同じ日のイベントを切り替え">'
       +dayEvs.map(function(x){
         var pn=allPicks.filter(function(p){ return p.evId===String(x.id) && p.date===myttState.date; }).length;
