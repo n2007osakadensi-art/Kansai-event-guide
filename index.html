@@ -1224,7 +1224,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v312';
+  window.__kgShell='v313';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -1768,7 +1768,7 @@
     </span>
   </div>
   <div class="lb-stage" id="lbStage"><img id="lbImg" alt=""><div class="lb-loading" id="lbLoading">画像を読み込み中…</div><button class="lb-nav prev" type="button" id="lbPrev" aria-label="前の画像">‹</button><button class="lb-nav next" type="button" id="lbNext" aria-label="次の画像">›</button></div>
-  <p class="lb-hint" id="lbHint">画像をタップすると、タップした位置を中心に拡大／もとに戻すを切り替えられます。拡大時はドラッグ（指でスライド）で移動でき、ピンチやマウスホイールでも拡大縮小できます。「画像を保存」を押すと原寸画像が開くので、そのまま保存できます。</p>
+  <p class="lb-hint" id="lbHint">画像をタップすると閉じます。ダブルタップか「拡大する」ボタンで拡大でき、拡大時はドラッグ（指でスライド）で移動、ピンチやマウスホイールでも拡大縮小できます。拡大中にタップすると元の大きさに戻ります。「画像を保存」を押すと原寸画像が開くので、そのまま保存できます。</p>
 </div>
 <div class="ob-overlay" id="obOverlay" role="dialog" aria-modal="true" aria-label="好みのアンケート">
   <div class="ob-panel">
@@ -7416,6 +7416,8 @@ var lbOpen=false;
    transform 方式では、タップした点が指の下に残るよう中心を合わせて拡大する */
 var lbScale=1, lbTx=0, lbTy=0;
 var lbPos=0;
+var lbTapTimer=null;
+function lbClearTapTimer(){ if(lbTapTimer){ clearTimeout(lbTapTimer); lbTapTimer=null; } }
 var LB_MIN=1, LB_MAX=6;
 function lbApply(anim){
   lbImg.classList.toggle("lb-anim", !!anim);
@@ -7433,6 +7435,7 @@ function lbClamp(){
 /* ステージ中心を原点とした座標 (cx,cy) の点が、拡大後も同じ画面位置に
    残るよう平行移動を計算してから倍率を変える */
 function lbZoomAt(cx, cy, next, anim){
+  lbClearTapTimer();
   next=Math.min(LB_MAX, Math.max(LB_MIN, next));
   if(next===lbScale){ lbApply(anim); return; }
   var k=next/lbScale;
@@ -7452,6 +7455,7 @@ function lbStagePoint(clientX, clientY){
    以前は開いた1枚しか見られず、拡大表示のまま次へ進めなかった */
 var lbEv=null, lbUrls=[];
 function lbShow(){
+  lbClearTapTimer();
   var ev=lbEv; if(!ev || !lbUrls.length) return;
   if(lbPos<0) lbPos=0; if(lbPos>lbUrls.length-1) lbPos=lbUrls.length-1;
   var src=lbUrls[lbPos];
@@ -7476,8 +7480,8 @@ function lbShow(){
   if(nx) nx.disabled=(lbPos>=lbUrls.length-1);
   var hint=document.getElementById("lbHint");
   if(hint) hint.textContent=multi
-    ? "左右にスワイプするか、‹ › ボタンで画像を切り替えられます。画像をタップすると、タップした位置を中心に拡大／もとに戻すを切り替えられます。拡大時はドラッグで移動でき、ピンチでも拡大縮小できます。「画像を保存」を押すと原寸画像が開くので、そのまま保存できます。"
-    : "画像をタップすると、タップした位置を中心に拡大／もとに戻すを切り替えられます。拡大時はドラッグ（指でスライド）で移動でき、ピンチやマウスホイールでも拡大縮小できます。「画像を保存」を押すと原寸画像が開くので、そのまま保存できます。";
+    ? "左右にスワイプするか、‹ › ボタンで画像を切り替えられます。画像をタップすると閉じます。ダブルタップか「拡大する」ボタンで拡大でき、拡大時はドラッグで移動、ピンチでも拡大縮小できます。拡大中にタップすると元の大きさに戻ります。「画像を保存」を押すと原寸画像が開くので、そのまま保存できます。"
+    : "画像をタップすると閉じます。ダブルタップか「拡大する」ボタンで拡大でき、拡大時はドラッグ（指でスライド）で移動、ピンチやマウスホイールでも拡大縮小できます。拡大中にタップすると元の大きさに戻ります。「画像を保存」を押すと原寸画像が開くので、そのまま保存できます。";
 }
 function lbGo(d){
   var n=lbPos+d;
@@ -7498,6 +7502,7 @@ function openLightbox(ev, url){
   document.body.style.overflow="hidden";
 }
 function closeLightbox(){
+  lbClearTapTimer();
   /* 拡大表示で見ていた枚目を、背後の詳細ギャラリーにも合わせる（v311）。
      ギャラリー側はスクロールに連動してドットと枚数表示が追いつく */
   try{
@@ -7536,6 +7541,7 @@ document.getElementById("lbNext").addEventListener("click", function(){ lbGo(1);
       tapInfo={x:e.clientX, y:e.clientY, t:Date.now(), target:e.target};
       pinchStart=null;
     } else if(pointers.size===2){
+      lbClearTapTimer();
       var pts=Array.from(pointers.values());
       pinchStart={ d: Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y), scale: lbScale };
       dragStart=null; tapInfo=null;
@@ -7565,6 +7571,7 @@ document.getElementById("lbNext").addEventListener("click", function(){ lbGo(1);
       lbTx=dragStart.tx+dx; lbTy=dragStart.ty+dy;
       lbClamp(); lbApply(false);
     } else if(dragStart && (Math.abs(e.clientX-dragStart.x)+Math.abs(e.clientY-dragStart.y)>6)){
+      if(!moved) lbClearTapTimer();
       moved=true;
     }
   });
@@ -7583,8 +7590,27 @@ document.getElementById("lbNext").addEventListener("click", function(){ lbGo(1);
       } else if(wasTap){
         if(tapTarget===lbImg){
           var p=lbStagePoint(tapInfo.x, tapInfo.y);
-          if(lbScale>1) lbReset(true); else lbZoomAt(p.x, p.y, 2, true);
+          if(lbScale>1){ lbClearTapTimer(); lbReset(true); }
+          else if(lbTapTimer){
+            /* 2回目のタップ＝ダブルタップ。閉じる予約を取り消して拡大する */
+            lbClearTapTimer();
+            lbZoomAt(p.x, p.y, 2, true);
+          } else {
+            /* 等倍での1回目のタップは「閉じる」予約だけにし、ダブルタップの
+               猶予（280ms）を置く（v313、Kota指示：タップで閉じられるように。
+               ドラッグ・スワイプ・ピンチはタップ判定から外れており、
+               指が画面に触れている間は絶対に閉じない＝予期しない閉じ方を防ぐ） */
+            var lbCloseTries=0;
+            var lbChk=function(){
+              lbTapTimer=null;
+              if(!lbOpen) return;
+              if(pointers.size>0 && lbCloseTries<3){ lbCloseTries++; lbTapTimer=setTimeout(lbChk, 120); return; }
+              if(pointers.size===0) closeLightbox();
+            };
+            lbTapTimer=setTimeout(lbChk, 280);
+          }
         } else if(tapTarget===lbStage || tapTarget===lbBox){
+          lbClearTapTimer();
           closeLightbox();
         }
       }
@@ -7715,7 +7741,7 @@ document.getElementById("lbNext").addEventListener("click", function(){ lbGo(1);
 })();
 })();
 if(!window.PointerEvent){
-  lbImg.addEventListener("click", function(){ if(lbOpen) toggleLbZoom(); });
+  lbImg.addEventListener("click", function(){ if(!lbOpen) return; if(lbScale>1) lbReset(true); else closeLightbox(); });
   lbStage.addEventListener("click", function(e){ if(lbOpen && e.target===lbStage) closeLightbox(); });
 }
 function zoomFromCard(e){
