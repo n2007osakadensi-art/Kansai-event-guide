@@ -1185,7 +1185,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v306';
+  window.__kgShell='v307';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -3110,7 +3110,7 @@ var xmasSub="all";
 var imgOnly=false, ticketOnly=false, ongoingOnly=false, cancelOnly=false;
 var webOnly=false, xOnly=false, igOnly=false, descOnly=false, favOnly=false, oshiOnly=false, wantOnly=false, intOnly=false;
 var calCursor=null, calSel="", calScope="all", calAnchor="";
-var dirQuery="", detailCtx=null, teamFilter="すべて";
+var dirQuery="", detailCtx=null, detailReturn=null, teamFilter="すべて";
 var detailCal={ym:null, day:null};
 var dirCatFilter="すべて", dirEventsOnly=false;
 var venueGenres=new Set(), venueGenreSubs=new Set(), venueGenreGroups=new Set(), venueGenreClosed={}, venueSugDismissed="";
@@ -5867,6 +5867,9 @@ function openDirDetail(kind, name){
     return;
   }
   if(els.overlay.classList.contains("open")) closeModal();
+  /* 詳細の戻り先を覚える（詳細から詳細へ移ったときは最初の戻り先を保持する）。
+     検索（イベント一覧）から開いた詳細は「戻る」で検索結果へ戻す（v307、Kota指示） */
+  if(view!=="artistDetail" && view!=="venueDetail" && view!=="organizerDetail") detailReturn={view:view};
   detailCtx={kind:kind, name:name}; teamFilter="すべて"; detailCal={ym:null, day:null};
   view = kind==="artist" ? "artistDetail" : kind==="venue" ? "venueDetail" : "organizerDetail";
   if(kind==="artist") kgSetPageHash("#/artist/"+encodeURIComponent(name));
@@ -10953,6 +10956,11 @@ els.dirList.addEventListener("click", function(e){
 });
 document.getElementById("detailBack").addEventListener("click", function(){
   view = detailCtx && detailCtx.kind==="artist" ? "artists" : "venues";
+  /* 検索（イベント一覧）から開いた詳細は、検索結果の一覧へ戻る。検索語と
+     完全一致の条件は保持したままにする（v307、Kota指示 2026-11-29）。
+     一覧タブを手で切り替えたときの検索リセット（v267）とは別経路で、そちらは変えない */
+  if(detailReturn && (detailReturn.view==="all" || detailReturn.view==="home")) view=detailReturn.view;
+  detailReturn=null;
   detailCtx=null; kgClearPageHash(); render(); window.scrollTo({top:0});
 });
 
