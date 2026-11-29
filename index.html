@@ -804,6 +804,14 @@
   .eh-edit{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 11px;font-size:12px;font-weight:800;font-family:inherit}
   .mytt-evhead{cursor:pointer}
   .mytt-stagehead{cursor:pointer}
+  .mytt-stagehead.tk{display:flex;align-items:stretch;justify-content:flex-start;padding:0;background:var(--surface);border:1.5px solid var(--stc);border-radius:12px;overflow:hidden;margin:0 0 8px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  .mytt-stagehead .tk-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:10px 14px}
+  .mytt-stagehead .tk-name{font-size:19px;font-weight:900;letter-spacing:.02em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mytt-stagehead .tk-edit{font-size:11px;font-weight:800;color:var(--muted);margin-left:8px;vertical-align:2px}
+  .mytt-stagehead .tk-sub{font-size:11.5px;color:var(--muted);font-weight:700}
+  .mytt-stagehead .tk-stub{flex:none;width:94px;border-left:2px dashed var(--stc);background:rgba(127,127,127,.08);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:8px 6px}
+  .mytt-stagehead .tk-time{font-size:13px;font-weight:900;font-variant-numeric:tabular-nums;color:var(--ink)}
+  .mytt-stagehead .tk-barcode{width:64px;height:18px;opacity:.75;background:repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 4px,var(--ink) 4px 5px,transparent 5px 9px,var(--ink) 9px 12px,transparent 12px 14px)}
   .mytt-stagehead .sh-pill::after{content:" ✎";font-size:11px;opacity:.9}
   .set-sec{font-weight:800;font-size:13px;color:var(--muted);margin:18px 0 8px}
   .set-row{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);background:none;border-radius:10px;padding:12px;font-size:14.5px;font-weight:700;color:var(--ink);cursor:pointer;margin-bottom:8px}
@@ -1436,7 +1444,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v361';
+  window.__kgShell='v362';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -11282,12 +11290,12 @@ function renderMytt(){
       allStages.forEach(function(st){
         if(modeOne && st!==selStage) return;
         if(!g.stages[st]){
-          if(modeOne){ var stc=myttColorFor("st:"+st); h+='<div class="mytt-stagegroup"><div class="mytt-stagehead" data-mytt-open-stage="'+esc(st)+'" data-mytt-stage-ev="'+esc(evid)+'" data-mytt-ev-date="'+esc(date)+'" role="button" aria-label="'+esc(st)+'の出演者を選ぶ・直す"><span class="sh-pill" style="background:'+stc+'">'+esc(st)+'</span></div><button type="button" class="mytt-empty-stage" data-mytt-open-stage="'+esc(st)+'" data-mytt-stage-ev="'+esc(evid)+'" data-mytt-ev-date="'+esc(date)+'">まだ選んでいません（タップで選べます）</button></div>'; }
+          if(modeOne){ h+='<div class="mytt-stagegroup">'+myttStageTicket(evid, date, st, null)+'<button type="button" class="mytt-empty-stage" data-mytt-open-stage="'+esc(st)+'" data-mytt-stage-ev="'+esc(evid)+'" data-mytt-ev-date="'+esc(date)+'">まだ選んでいません（タップで選べます）</button></div>'; }
           else unpicked.push(st);
           return;
         }
         var stc=myttColorFor("st:"+st);
-        h+='<div class="mytt-stagegroup"><div class="mytt-stagehead" data-mytt-open-stage="'+esc(st)+'" data-mytt-stage-ev="'+esc(evid)+'" data-mytt-ev-date="'+esc(date)+'" role="button" aria-label="'+esc(st)+'の出演者を選ぶ・直す"><span class="sh-pill" style="background:'+stc+'">'+esc(st)+'</span></div>';
+        h+='<div class="mytt-stagegroup">'+myttStageTicket(evid, date, st, g.stages[st]);
         (g.stages[st]||[]).forEach(function(en){
           var now=isToday && nowMin>=en.s && nowMin<en.e;
           var isOver=!!overSet[en.key+"|"+en.kind+"|"+en.s];
@@ -11371,6 +11379,21 @@ function myttUiHideSave(h){ try{ localStorage.setItem("kg_mytt_uihide_v1", JSON.
 function myttUiHideSet(kind, key){
   var h=myttUiHide(); if(!h[kind]) h[kind]={}; h[kind][key]=1;
   try{ localStorage.setItem("kg_mytt_uihide_v1", JSON.stringify(h)); }catch(e){}
+}
+function myttStageTicket(evid, date, st, entries){
+  var stc=myttColorFor("st:"+st);
+  var lives=(entries||[]).filter(function(en){ return en.kind==="live"; });
+  var sub, stub;
+  if(lives.length){
+    var s0=Math.min.apply(null, lives.map(function(en){ return en.s; }));
+    var e0=Math.max.apply(null, lives.map(function(en){ return en.e; }));
+    sub=esc(fmtDate(date))+' ・ '+lives.length+'組';
+    stub='<span class="tk-time">'+myttFmt(s0)+'–'+myttFmt(e0)+'</span><span class="tk-barcode"></span>';
+  } else {
+    sub='まだ選んでいません';
+    stub='<span class="tk-time">―</span><span class="tk-barcode" style="opacity:.3"></span>';
+  }
+  return '<div class="mytt-stagehead tk" style="--stc:'+stc+'" data-mytt-open-stage="'+esc(st)+'" data-mytt-stage-ev="'+esc(evid)+'" data-mytt-ev-date="'+esc(date)+'" role="button" aria-label="'+esc(st)+'の出演者を選ぶ・直す"><span class="tk-main"><span class="tk-name">'+esc(st)+'<span class="tk-edit">✎ 直す</span></span><span class="tk-sub">'+sub+'</span></span><span class="tk-stub">'+stub+'</span></div>';
 }
 function myttStageList(ev){
   var acts=myttActsOfCached(ev); var seen={}, out=[];
