@@ -161,7 +161,7 @@
   .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);text-align:left;padding:0;width:100%;display:flex;flex-direction:column;position:relative;color:var(--ink)}
   .card.has-oshi{border-color:var(--oshi);border-width:2px}
   .card-media{position:relative;aspect-ratio:4/3;background:var(--surface2);overflow:hidden}
-  .card-media img{width:100%;height:100%;object-fit:cover;display:block}
+  .card-media img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}
   .ph{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#fff;text-align:center;padding:16px}
   .ph .ph-cat{font-size:20px;font-weight:800;letter-spacing:.04em;text-shadow:0 1px 6px rgba(0,0,0,.35)}
   .ph .ph-sub{font-size:12px;opacity:.9}
@@ -1224,7 +1224,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v311';
+  window.__kgShell='v312';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7719,10 +7719,22 @@ if(!window.PointerEvent){
   lbStage.addEventListener("click", function(e){ if(lbOpen && e.target===lbStage) closeLightbox(); });
 }
 function zoomFromCard(e){
-  var zb=e.target.closest("[data-zoom]"); if(!zb) return false;
+  var zb=e.target.closest("[data-zoom]");
+  var zid=zb?zb.getAttribute("data-zoom"):null;
+  if(!zid){
+    /* カードの画像そのもののタップでも拡大表示を開く（v312、Kota指示）。
+       「拡大」ボタンと同じ行き先。画像が無いカードのプレースホルダは対象外 */
+    var im=e.target;
+    if(im && im.tagName==="IMG" && !im.closest("button") && !im.closest("a")){
+      var cd=im.closest(".card");
+      if(cd && im.closest(".card-media")) zid=cd.getAttribute("data-id");
+    }
+  }
+  if(!zid) return false;
+  var ev=allEvents.find(function(x){ return String(x.id)===zid; });
+  if(!ev) return false;
   e.stopPropagation();
-  var ev=allEvents.find(function(x){ return String(x.id)===zb.getAttribute("data-zoom"); });
-  if(ev){ lbPos=0; openLightbox(ev); }
+  lbPos=0; openLightbox(ev);
   return true;
 }
 
