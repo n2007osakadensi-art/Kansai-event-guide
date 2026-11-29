@@ -685,6 +685,10 @@
   .mytt-unpicked .up-chip{display:inline-flex;align-items:center;gap:5px;border:1px dashed var(--line);background:transparent;color:var(--muted);border-radius:999px;padding:7px 11px;min-height:36px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit}
   .mytt-stagepager{display:flex;align-items:center;gap:8px;margin:6px 0 10px}
   .mytt-stagepager .vsp-btn{flex:none;width:42px;height:42px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:19px;cursor:pointer;font-family:inherit}
+  .mytt-stagepager .vsp-pin{flex:none;min-height:42px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:13px;font-weight:800;cursor:pointer;font-family:inherit}
+  .mytt-stagepager .vsp-pin.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .eh-move{display:inline-flex;gap:4px;margin:0 6px}
+  .eh-move button{width:34px;height:34px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:15px;cursor:pointer;font-family:inherit;line-height:1}
   .mytt-stagepager .vsp-label{flex:1;text-align:center;font-weight:800;font-size:14.5px;display:flex;align-items:center;justify-content:center;gap:6px}
   .mytt-seg.sub .seg-btn{min-height:38px;font-size:12.5px;padding:7px 8px}
   .mytt-seg{display:flex;gap:6px;margin-bottom:12px}
@@ -1419,7 +1423,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v358';
+  window.__kgShell='v359';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2210,6 +2214,8 @@
         <li>出演者を選ぶ画面では、名前で探す検索欄、会場ごとの絞り込み（サーキットなど複数会場のとき）、「選択中だけ表示」が使えます。会場の見出しはスクロールしても上に残るので、今どの会場の出演者かを見失いません。複数会場のイベントでは、左右スワイプ（または会場名の両脇の ‹ ›）でも会場を切り替えられます。</li>
         <li>作ったマイタイムテーブルは、「好み」タブの一番上と、設定画面からいつでも見返せます。表の上には作成済みの日付が並び、切り替えられます。下のナビの「マイTT」には、今日の選択数がバッジで出ます。</li>
         <li>表の中は、イベント名の見出しと会場・ステージの小見出しで分かれていて、スクロールしても見出しが上に残ります。イベントごと・会場ごとに色も分かれているので、どこを見る表か一目で分かります。</li>
+        <li>複数会場のイベントでは、会場名の横の「📌 固定」を押すと、その会場が表を開いたときの最初の表示になります（もう一度押すと解除）。</li>
+        <li>同時開催などで複数のイベントが1つの表に入っているときは、イベント名の見出しの ↑ ↓ で表示順を並び替えられます。</li>
         <li>表の上の「作成した一覧」から、作ったマイタイムテーブルの一覧が開けます。日付ごとにイベント名と組数が並び、押すとその日の表が開きます。📌「固定する」を押した日は、一覧の先頭に残ります（固定は表の画面からもできます）。</li>
         <li>当日の表には「出演中」と「次の出番（あと何分何秒かのカウントダウン）」が大きく出ます。トップページにも、次の出番が近づくと帯でお知らせします。</li>
         <li>お知らせや当日の案内は、✕でその日だけ閉じられます。閉じたものを戻したいときや、表示そのものを止めたいときは、表の上の「設定」（マイタイムテーブルの設定）から操作できます。お知らせのポップアップをもう一度出す設定もここです。</li>
@@ -11218,9 +11224,11 @@ function renderMytt(){
       if(!g.stages[en.stage]){ g.stages[en.stage]=[]; g.stageOrder.push(en.stage); }
       g.stages[en.stage].push(en);
     });
+    var savedOrd=(myttEvOrderSaved()[date]||[]);
+    if(savedOrd.length){ var origIdx={}; evOrder.forEach(function(x,i2){ origIdx[x]=i2; }); evOrder.sort(function(a,b){ var ia=savedOrd.indexOf(a), ib=savedOrd.indexOf(b); if(ia<0) ia=1000+origIdx[a]; if(ib<0) ib=1000+origIdx[b]; return ia-ib; }); }
     evOrder.forEach(function(evid){
       var g=evMap[evid]; var evc=myttColorFor("ev:"+evid);
-      h+='<div class="mytt-evgroup" data-evgroup="'+esc(evid)+'"><div class="mytt-evhead" style="--evc:'+evc+';background:'+evc+'24;border-bottom:3px solid '+evc+'" data-mytt-open-ev="'+esc(evid)+'" data-mytt-ev-date="'+esc(date)+'" role="button" aria-label="'+esc(g.title)+'の出演者を選ぶ・直す"><span class="eh-title">'+esc(g.title)+'</span><span class="eh-edit">直す ›</span></div>';
+      h+='<div class="mytt-evgroup" data-evgroup="'+esc(evid)+'"><div class="mytt-evhead" style="--evc:'+evc+';background:'+evc+'24;border-bottom:3px solid '+evc+'" data-mytt-open-ev="'+esc(evid)+'" data-mytt-ev-date="'+esc(date)+'" role="button" aria-label="'+esc(g.title)+'の出演者を選ぶ・直す"><span class="eh-title">'+esc(g.title)+'</span>'+(evOrder.length>1?'<span class="eh-move"><button type="button" data-mytt-ev-move="-1" data-mytt-move-ev="'+esc(evid)+'" aria-label="このイベントを上へ">↑</button><button type="button" data-mytt-ev-move="1" data-mytt-move-ev="'+esc(evid)+'" aria-label="このイベントを下へ">↓</button></span>':"")+'<span class="eh-edit">直す ›</span></div>';
       var evFull=allEvents.find(function(x){ return String(x.id)===String(evid); });
       var evNote=myttEventNote(evFull);
       if(evNote && !prefs.myttGuideOff && !(uih.note && uih.note[evid+"|"+date])) h+='<div class="mytt-evnote">当日の案内：'+esc(evNote)+'<span class="note-x" data-mytt-note-hide="'+esc(evid)+'" role="button" aria-label="この案内を閉じる">✕</span></div>';
@@ -11231,8 +11239,8 @@ function renderMytt(){
       if(modeOne){
         if(!myttState.stageSel) myttState.stageSel={};
         selStage=myttState.stageSel[evid];
-        if(!selStage || allStages.indexOf(selStage)<0){ selStage=allStages[0]; myttState.stageSel[evid]=selStage; }
-        h+='<div class="mytt-stagepager"><button type="button" class="vsp-btn" data-mytt-tprev="'+esc(evid)+'" aria-label="前の会場">‹</button><span class="vsp-label"><span class="sh-dot" style="background:'+myttColorFor("st:"+selStage)+'"></span>'+esc(selStage)+'（'+(allStages.indexOf(selStage)+1)+'/'+allStages.length+'）</span><button type="button" class="vsp-btn" data-mytt-tnext="'+esc(evid)+'" aria-label="次の会場">›</button></div>';
+        if(!selStage || allStages.indexOf(selStage)<0){ var vpin=myttVenuePins()[evid]; selStage=(vpin && allStages.indexOf(vpin)>=0)? vpin : allStages[0]; myttState.stageSel[evid]=selStage; }
+        h+='<div class="mytt-stagepager"><button type="button" class="vsp-btn" data-mytt-tprev="'+esc(evid)+'" aria-label="前の会場">‹</button><span class="vsp-label"><span class="sh-dot" style="background:'+myttColorFor("st:"+selStage)+'"></span>'+esc(selStage)+'（'+(allStages.indexOf(selStage)+1)+'/'+allStages.length+'）</span><button type="button" class="vsp-btn" data-mytt-tnext="'+esc(evid)+'" aria-label="次の会場">›</button><button type="button" class="vsp-pin'+(myttVenuePins()[evid]===selStage?" on":"")+'" data-mytt-vpin="'+esc(evid)+'" data-mytt-vpin-stage="'+esc(selStage)+'">'+(myttVenuePins()[evid]===selStage?"📌 固定中":"📌 固定")+'</button></div>';
       }
       var unpicked=[];
       allStages.forEach(function(st){
@@ -11307,6 +11315,21 @@ function myttEventNote(ev){
 }
 function myttUiHide(){
   try{ var v=JSON.parse(localStorage.getItem("kg_mytt_uihide_v1")||"{}"); return (v && typeof v==="object")? v : {}; }catch(e){ return {}; }
+}
+function myttVenuePins(){ try{ return JSON.parse(localStorage.getItem("kg_mytt_venuepins_v1")||"{}"); }catch(e){ return {}; } }
+function myttEvOrderSaved(){ try{ return JSON.parse(localStorage.getItem("kg_mytt_evorder_v1")||"{}"); }catch(e){ return {}; } }
+function myttEvMove(date, evid, dir){
+  var r=myttEntries(date); var ids=[];
+  r.entries.forEach(function(en){ if(ids.indexOf(en.evId)<0) ids.push(en.evId); });
+  var saved=myttEvOrderSaved(); var ord=saved[date]||[];
+  var orig={}; ids.forEach(function(x,i2){ orig[x]=i2; });
+  ids.sort(function(a,b){ var ia=ord.indexOf(a), ib=ord.indexOf(b); if(ia<0) ia=1000+orig[a]; if(ib<0) ib=1000+orig[b]; return ia-ib; });
+  var i=-1; ids.forEach(function(x,ix){ if(String(x)===String(evid)) i=ix; });
+  if(i<0) return;
+  var j=i+dir; if(j<0||j>=ids.length) return;
+  var t=ids[i]; ids[i]=ids[j]; ids[j]=t;
+  saved[date]=ids;
+  try{ localStorage.setItem("kg_mytt_evorder_v1", JSON.stringify(saved)); }catch(e){}
 }
 function myttUiHideSave(h){ try{ localStorage.setItem("kg_mytt_uihide_v1", JSON.stringify(h)); }catch(e){} }
 function myttUiHideSet(kind, key){
@@ -13358,6 +13381,10 @@ function closeProfSheet(){
     if(dy){ myttState.date=myttShiftDate(myttState.date, parseInt(dy.getAttribute("data-mytt-day"),10)||0); if(myttState.page==="acts") myttState.page="events"; renderMytt(); panel.scrollTop=0; return; }
     var osg=e.target.closest("[data-mytt-open-stage]");
     if(osg){ myttState.actEvId=osg.getAttribute("data-mytt-stage-ev"); myttState.date=osg.getAttribute("data-mytt-ev-date")||myttState.date; myttState.actVenue=osg.getAttribute("data-mytt-open-stage")||""; myttState.actQ=""; myttState.actPickedOnly=false; myttState.page="acts"; renderMytt(); panel.scrollTop=0; return; }
+    var emv=e.target.closest("[data-mytt-ev-move]");
+    if(emv){ myttEvMove(myttState.date, emv.getAttribute("data-mytt-move-ev"), Number(emv.getAttribute("data-mytt-ev-move"))); renderMytt(); return; }
+    var vpn=e.target.closest("[data-mytt-vpin]");
+    if(vpn){ var vp=myttVenuePins(); var ve=vpn.getAttribute("data-mytt-vpin"), vs=vpn.getAttribute("data-mytt-vpin-stage"); if(vp[ve]===vs) delete vp[ve]; else vp[ve]=vs; try{ localStorage.setItem("kg_mytt_venuepins_v1", JSON.stringify(vp)); }catch(e2){} renderMytt(); return; }
     var oe=e.target.closest("[data-mytt-open-ev]");
     if(oe){ var oid=oe.getAttribute("data-mytt-open-ev"); var oev=allEvents.find(function(x){ return String(x.id)===oid; });
       if(oev){ myttState.actEvId=oev.id; myttState.date=oev.date; myttState.actQ=""; myttState.actVenue=""; myttState.actPickedOnly=false; myttState.page="acts"; renderMytt(); panel.scrollTop=0; } return; }
