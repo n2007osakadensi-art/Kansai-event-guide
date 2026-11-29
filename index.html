@@ -39,6 +39,21 @@
   .search-row{display:flex;gap:8px}
   .search-hint{font-size:12.5px;color:var(--muted);margin:6px 2px 0;line-height:1.5}
   .search-set-row{text-align:right;margin:2px 2px 0}
+  .controls-toggle{display:none;width:100%;margin-top:8px;padding:8px 10px;border:1px solid var(--line,#ccc);border-radius:10px;background:var(--card,#fff);color:var(--muted);font-size:13px;font-weight:700;cursor:pointer}
+  /* 検索中はヘッダーを畳んで結果を広く見せる（スマホのみ、v308 Kota指摘） */
+  @media (max-width:760px){
+    body.kg-searching .controls-toggle{display:block}
+    body.kg-searching:not(.kg-controls-open) #searchHint{display:none}
+    body.kg-searching:not(.kg-controls-open) .search-set-row{display:none}
+    body.kg-searching:not(.kg-controls-open) #catChips{display:none}
+    body.kg-searching:not(.kg-controls-open) #sortSel{display:none}
+    body.kg-searching:not(.kg-controls-open) #noticeStrip{display:none}
+    body.kg-searching:not(.kg-controls-open) #routeFitBtn{display:none}
+    body.kg-searching #activeFilters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+    body.kg-searching #activeFilters::-webkit-scrollbar{display:none}
+    body.kg-searching #activeFilters>*{flex:0 0 auto}
+    body.kg-searching #activeFilters .af-label{display:none}
+  }
   .search-set-btn{background:none;border:none;color:var(--muted);font-size:12.5px;cursor:pointer;padding:4px 2px;text-decoration:underline}
   /* 設定パネルは、ページに埋め込まず画面に重なるシートとして出す（v298）。
      v294（枠内スクロール＝見える範囲が狭い）と v297（ページに埋め込み＝
@@ -1185,7 +1200,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v307';
+  window.__kgShell='v308';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -1369,6 +1384,7 @@
     </div>
     <p class="search-hint" id="searchHint">検索は入力した文字列そのままで探します。期間・料金・曜日などの条件は「絞り込む」から選んでください。スペースや「+」で語を区切ると、全部の語を含むものだけに絞れます（例：くるみ なんば広場）。言葉の当て方（AND・OR検索・読みの近さで広げる等）は「検索の設定」で変えられます。</p>
     <div class="search-set-row"><button type="button" class="search-set-btn" id="searchSetBtn" aria-expanded="false">検索の設定</button></div>
+    <button type="button" class="controls-toggle" id="controlsToggle" aria-expanded="false">カテゴリ・並び替えを開く ▾</button>
     <div class="search-set-panel" id="searchSetPanel" hidden>
       <div class="ss-head"><strong>検索の設定</strong><button type="button" id="searchSetClose" class="btn-ghost" style="padding:6px 12px;border-radius:8px">閉じる ✕</button></div>
       <p style="margin:0 0 8px;font-size:13px;color:var(--muted)">検索の「言葉の当て方」を変える場所です（条件で絞る「絞り込み」とは別です）。邪魔なものは切れば済みます。使い方は「使い方」ページの「検索の設定の使い方」にまとめています。</p>
@@ -6343,6 +6359,19 @@ function soundPass(base, q){
   return {list:sndList};
 }
 var lastSearchFxQuery="";
+/* 検索中はヘッダーを畳む（スマホ表示のみCSSで効く、v308 Kota指摘：
+   カテゴリ等は出しっぱなしでよいが、検索したら結果が見える範囲を広げる） */
+function kgSyncSearchingClass(){
+  var s=!!(query || exactTarget) && (view==="all" || view==="home");
+  document.body.classList.toggle("kg-searching", s);
+  if(!s) document.body.classList.remove("kg-controls-open");
+  var t=document.getElementById("controlsToggle");
+  if(t){ var open=document.body.classList.contains("kg-controls-open"); t.textContent=open? "カテゴリ・並び替えを閉じる ▴" : "カテゴリ・並び替えを開く ▾"; t.setAttribute("aria-expanded", open? "true":"false"); }
+}
+(function(){
+  var t=document.getElementById("controlsToggle");
+  if(t) t.addEventListener("click", function(){ document.body.classList.toggle("kg-controls-open"); kgSyncSearchingClass(); });
+})();
 function render(){
   if(window.__kgMark){ window.__kgMark('render'); try{ renderInner(); }catch(e){ kgRenderError('render', e); }finally{ window.__kgUnmark(); } return; }
   try{ renderInner(); }catch(e){ kgRenderError('render', e); }
@@ -6350,6 +6379,7 @@ function render(){
 function renderInner(){
   if(deepLinkDone && view!=="artistDetail" && view!=="venueDetail" && !(els.overlay && els.overlay.classList.contains("open")) && !(typeof profSheetState!=="undefined" && profSheetState.open)) kgClearPageHash();
   kgUiRestoreKick();
+  kgSyncSearchingClass();
   renderChips(); renderOshiBar(); renderTagBar(); renderXmasChrome(); renderExpoChrome(); renderSignageChrome();
   if(!els.filterPanel.classList.contains("hidden")) renderFilterOpts(); else updateFilterBadge();
   renderCountsOnly();
