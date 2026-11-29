@@ -680,6 +680,9 @@
   .mytt-evnote .note-x{position:absolute;top:5px;right:5px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--muted);font-size:13px;cursor:pointer}
   .mytt-noticebar .nb-x{flex:none;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--muted);font-size:13px}
   .mytt-evnote{font-size:12.5px;color:var(--ink);background:rgba(217,164,65,.12);border:1px solid #d9a441;border-radius:8px;padding:8px 10px;margin:8px 0;line-height:1.65;white-space:pre-wrap}
+  .mytt-unpicked{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 0 4px}
+  .mytt-unpicked .up-label{font-size:11.5px;color:var(--muted);font-weight:700}
+  .mytt-unpicked .up-chip{display:inline-flex;align-items:center;gap:5px;border:1px dashed var(--line);background:transparent;color:var(--muted);border-radius:999px;padding:7px 11px;min-height:36px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit}
   .mytt-seg{display:flex;gap:6px;margin-bottom:12px}
   .mytt-seg .seg-btn{flex:1;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;padding:9px 10px;min-height:42px;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit}
   .mytt-seg .seg-btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -1403,7 +1406,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v352';
+  window.__kgShell='v353';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -11171,7 +11174,9 @@ function renderMytt(){
       if(evNote && !prefs.myttGuideOff && !(uih.note && uih.note[evid+"|"+date])) h+='<div class="mytt-evnote">当日の案内：'+esc(evNote)+'<span class="note-x" data-mytt-note-hide="'+esc(evid)+'" role="button" aria-label="この案内を閉じる">✕</span></div>';
       var allStages=[]; (evFull? myttStageList(evFull):[]).forEach(function(s2){ if(allStages.indexOf(s2)<0) allStages.push(s2); });
       g.stageOrder.forEach(function(s2){ if(allStages.indexOf(s2)<0) allStages.push(s2); });
+      var unpicked=[];
       allStages.forEach(function(st){
+        if(!g.stages[st]){ unpicked.push(st); return; }
         var stc=myttColorFor("st:"+st);
         h+='<div class="mytt-stagegroup"><div class="mytt-stagehead" data-mytt-open-stage="'+esc(st)+'" data-mytt-stage-ev="'+esc(evid)+'" data-mytt-ev-date="'+esc(date)+'" role="button" aria-label="'+esc(st)+'の出演者を選ぶ・直す"><span class="sh-pill" style="background:'+stc+'">'+esc(st)+'</span></div>';
         (g.stages[st]||[]).forEach(function(en){
@@ -11179,9 +11184,11 @@ function renderMytt(){
           var isOver=!!overSet[en.key+"|"+en.kind+"|"+en.s];
           h+='<div class="mytt-entry'+(isOver?" over":"")+'" style="border-left:3px solid '+stc+'"><span class="mt-time">'+myttFmt(en.s)+'-'+myttFmt(en.e)+'</span><span><span class="mt-name">'+esc(en.label)+(en.kind==="tokuten"?' <span style="font-size:12px;color:var(--muted)">'+esc(en.tkLabel)+'</span>':"")+(now?'<span class="tt-now-badge" style="display:inline-block">出演中</span>':"")+'</span>'+(isOver?'<div class="mt-over">時間が重なっています</div>':"")+'</span>'+(en.kind==="live"?'<button type="button" class="mt-drop" data-mytt-drop="'+esc(en.key)+'">外す</button>':"")+'</div>';
         });
-        if(!g.stages[st]) h+='<button type="button" class="mytt-empty-stage" data-mytt-open-stage="'+esc(st)+'" data-mytt-stage-ev="'+esc(evid)+'" data-mytt-ev-date="'+esc(date)+'">まだ選んでいません（タップで選べます）</button>';
         h+='</div>';
       });
+      if(unpicked.length){
+        h+='<div class="mytt-unpicked"><span class="up-label">未選択の会場</span>'+unpicked.map(function(st){ var c2=myttColorFor("st:"+st); return '<button type="button" class="up-chip" data-mytt-open-stage="'+esc(st)+'" data-mytt-stage-ev="'+esc(evid)+'" data-mytt-ev-date="'+esc(date)+'"><span class="sh-dot" style="background:'+c2+'"></span>'+esc(st)+' 選ぶ ›</button>'; }).join("")+'</div>';
+      }
       h+='</div>';
     });
     }
