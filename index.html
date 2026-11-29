@@ -1410,7 +1410,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v354';
+  window.__kgShell='v355';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -11234,7 +11234,6 @@ function renderMytt(){
     });
     h+='<div class="mytt-actions"><button type="button" class="mytt-share-btn" data-mytt-share>SNSで共有</button><button type="button" class="mytt-copy-btn" data-mytt-copy>テキストをコピー</button></div>';
   }
-  h+='<button type="button" class="mytt-big-btn" data-mytt-to-events>出演者を選ぶ・変更する</button>';
   if(r.picks.length && (r.overPairs.length || r.travels.length) && !prefs.myttNoticesOff && !(uih.seen && uih.seen[date]) && !(uih.nb && uih.nb[date])){
     myttUiHideSet("seen", date);
     setTimeout(function(){ if(myttState.open && myttState.page==="table" && myttState.date===date) openMyttNotices(); }, 60);
@@ -11486,18 +11485,48 @@ function myttActsPageHTML(){
   h+='<div class="mytt-acts-foot"><span id="myttActsCount">'+pickedN+'組 選択中</span><span id="myttActsConf" class="maf-conf">'+(dayR.overPairs.length? "⚠ 時間の重なり "+dayR.overPairs.length+"件" : "")+'</span><button type="button" class="mytt-foot-btn" data-mytt-to-table>マイタイムテーブルを見る</button></div>';
   return h;
 }
+function myttShareWeight(s){
+  var url="https://n2007osakadensi-art.github.io/Kansai-event-guide/";
+  var t=String(s).split(url).join(""); var w=23;
+  for(var i=0;i<t.length;i++){ w += (t.charCodeAt(i)>255? 2:1); }
+  return w;
+}
 function myttShareText(){
   var r=myttEntries(myttState.date); if(!r.picks.length) return "";
   var titles=[]; r.picks.forEach(function(p){ if(titles.indexOf(p.evTitle)<0) titles.push(p.evTitle); });
-  var lines=["【マイタイムテーブル】"+fmtDate(myttState.date), titles.join("／")];
-  r.entries.forEach(function(en){ lines.push(myttFmt(en.s)+"-"+myttFmt(en.e)+" "+myttEntryName(en)+" @"+en.stage); });
+  var lines=["【マイタイムテーブル】"+fmtDate(myttState.date)];
+  var evOrder=[], evMap={};
+  r.entries.forEach(function(en){ if(en.kind!=="live") return; if(!evMap[en.evId]){ evMap[en.evId]={title:en.evTitle, stages:{}, order:[]}; evOrder.push(en.evId); } var g=evMap[en.evId]; if(!g.stages[en.stage]){ g.stages[en.stage]=[]; g.order.push(en.stage); } g.stages[en.stage].push(en); });
+  evOrder.forEach(function(evid){ var g=evMap[evid]; if(evOrder.length>1) lines.push("■"+g.title); g.order.forEach(function(st){ lines.push("【"+st+"】"+g.stages[st].map(function(en){ return myttFmt(en.s)+" "+myttEntryName(en); }).join("／")); }); });
+  if(r.overPairs.length || r.travels.length) lines.push("⚠重なり"+r.overPairs.length+"・移動注意"+r.travels.length);
   if(titles.join(" ").indexOf("VIVID")>=0) lines.push("#VIVIDSOUND");
   lines.push("#マイタイムテーブル");
   lines.push("https://n2007osakadensi-art.github.io/Kansai-event-guide/");
   return lines.join("\n");
 }
+function myttShareShortText(){
+  var r=myttEntries(myttState.date); if(!r.picks.length) return "";
+  var titles=[]; r.picks.forEach(function(p){ if(titles.indexOf(p.evTitle)<0) titles.push(p.evTitle); });
+  var lives=r.entries.filter(function(en){ return en.kind==="live"; });
+  var lines=["【マイタイムテーブル】"+fmtDate(myttState.date), titles.join("／")+"（全"+lives.length+"組）"];
+  var foot=[];
+  if(titles.join(" ").indexOf("VIVID")>=0) foot.push("#VIVIDSOUND");
+  foot.push("#マイタイムテーブル");
+  foot.push("https://n2007osakadensi-art.github.io/Kansai-event-guide/");
+  var shown=0;
+  for(var i=0;i<lives.length;i++){
+    var line=myttFmt(lives[i].s)+" "+myttEntryName(lives[i])+" @"+lives[i].stage;
+    var rest=lives.length-i-1;
+    var trial=lines.concat([line]).concat(rest>0? ["…他"+rest+"組"] : []).concat(foot).join("\n");
+    if(myttShareWeight(trial)>275) break;
+    lines.push(line); shown++;
+  }
+  if(lives.length-shown>0) lines.push("…他"+(lives.length-shown)+"組");
+  return lines.concat(foot).join("\n");
+}
 function myttShare(){
   var t=myttShareText(); if(!t) return;
+  if(myttShareWeight(t)>280) t=myttShareShortText();
   if(navigator.share){ navigator.share({text:t}).catch(function(){}); }
   else window.open("https://twitter.com/intent/tweet?text="+encodeURIComponent(t), "_blank");
 }
