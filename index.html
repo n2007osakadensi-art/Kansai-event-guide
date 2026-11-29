@@ -706,6 +706,12 @@
   .mytt-pager{display:flex;align-items:center;gap:8px;margin-bottom:6px}
   .mytt-pgbtn{flex:none;width:44px;height:44px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:50%;font-size:20px;font-weight:800;cursor:pointer;font-family:inherit;line-height:1}
   .mytt-pglabel{flex:1 1 auto;text-align:center;font-weight:800;font-size:15px}
+  .mytt-evgroup{margin-bottom:14px}
+  .mytt-evhead{position:sticky;top:0;z-index:3;background:var(--bg);border-left:6px solid var(--accent);height:46px;display:flex;align-items:center;padding:0 10px;margin:0 -4px}
+  .mytt-evhead .eh-title{font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mytt-stagehead{position:sticky;top:46px;z-index:2;background:var(--bg);display:flex;align-items:center;gap:7px;font-weight:800;font-size:13.5px;padding:7px 4px;margin:0 -4px}
+  .sh-dot{flex:none;width:11px;height:11px;border-radius:50%;display:inline-block}
+  .mytt-pk-evhead{display:flex;align-items:center;gap:7px;font-weight:800;font-size:13.5px;margin:12px 0 6px}
   .set-sec{font-weight:800;font-size:13px;color:var(--muted);margin:18px 0 8px}
   .set-row{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);background:none;border-radius:10px;padding:12px;font-size:14.5px;font-weight:700;color:var(--ink);cursor:pointer;margin-bottom:8px}
   .set-row .set-sub{display:block;font-size:12px;color:var(--muted);font-weight:400;margin-top:2px;line-height:1.5}
@@ -1337,7 +1343,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v332';
+  window.__kgShell='v333';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2127,6 +2133,7 @@
         <li>日付は「前日／翌日」で切り替えられます。イベント一覧の上の検索欄にイベント名を入れると、タイムテーブルが記載されているイベントだけが候補に出ます。複数ステージやサーキットのイベントには、そのことが分かる印と会場名の一覧が付きます。</li>
         <li>出演者を選ぶ画面では、名前で探す検索欄、会場ごとの絞り込み（サーキットなど複数会場のとき）、「選択中だけ表示」が使えます。会場の見出しはスクロールしても上に残るので、今どの会場の出演者かを見失いません。複数会場のイベントでは、左右スワイプ（または会場名の両脇の ‹ ›）でも会場を切り替えられます。</li>
         <li>作ったマイタイムテーブルは、「好み」タブの一番上と、設定画面からいつでも見返せます。表の上には作成済みの日付が並び、切り替えられます。下のナビの「マイTT」には、今日の選択数がバッジで出ます。</li>
+        <li>表の中は、イベント名の見出しと会場・ステージの小見出しで分かれていて、スクロールしても見出しが上に残ります。イベントごと・会場ごとに色も分かれているので、どこを見る表か一目で分かります。</li>
         <li>当日の表には「出演中」と「次の出番（あと何分か）」が大きく出ます。トップページにも、次の出番が近づくと帯でお知らせします。</li>
         <li>選択をまとめて外したいときは、表の「この日の選択をすべて外す」、出演者を選ぶ画面の「このイベントの選択をすべて外す」が使えます。</li>
         <li>出演者ごとに自分だけのメモを書けます。メモは共有の文面には入りません。</li>
@@ -10825,6 +10832,14 @@ function myttNextInfo(){
   });
   return {cur:cur, next:next, nowMin:nowMin, has:r.picks.length>0};
 }
+/* 表の色分け（v333）：イベント単位と会場・ステージ単位で色を付ける。
+   同じ会場・ステージは常に同じ色になるよう、名前から決める */
+var MYTT_COLORS=["#d81b60","#1e88e5","#43a047","#fb8c00","#8e24aa","#00acc1","#e53935","#5e35b1","#00897b","#7cb342","#3949ab","#f4511e"];
+function myttColorFor(key){
+  var s=String(key), hsum=0;
+  for(var i=0;i<s.length;i++){ hsum=(hsum*31 + s.charCodeAt(i))>>>0; }
+  return MYTT_COLORS[hsum % MYTT_COLORS.length];
+}
 function myttNextText(info){
   if(info.cur) return "出演中："+info.cur.label+"（"+info.cur.stage+"）";
   if(info.next) return "次の出番 "+myttFmt(info.next.s)+" "+info.next.label+"（"+info.next.stage+"）・あと"+(info.next.s-info.nowMin)+"分";
@@ -10882,7 +10897,7 @@ function myttEntries(date){
   picks.sort(function(a,b){ return a.s-b.s; });
   var entries=[];
   picks.forEach(function(p){
-    entries.push({s:p.s, e:p.e, label:p.name, stage:p.stage, evTitle:p.evTitle, kind:"live", key:p.key, tkLabel:""});
+    entries.push({s:p.s, e:p.e, label:p.name, stage:p.stage, evTitle:p.evTitle, evId:p.evId, kind:"live", key:p.key, tkLabel:""});
     if(p.tk){
       /* 特典会・物販：記載があればその時間、無ければ出演終了から60分を
          基本として扱う（v328、Kota指示）。参加時間の短縮指定（tkMin）が
@@ -10891,7 +10906,7 @@ function myttEntries(date){
       if(p.ts!=null){ ts=p.ts; te=(p.te!=null?p.te:p.ts+60); lbl=p.tkLabel; }
       else { ts=p.e; te=p.e+60; lbl="物販・特典会（目安）"; }
       if(p.tkMin && te>ts+p.tkMin) te=ts+p.tkMin;
-      entries.push({s:ts, e:te, label:p.name, stage:p.stage, evTitle:p.evTitle, kind:"tokuten", key:p.key, tkLabel:lbl});
+      entries.push({s:ts, e:te, label:p.name, stage:p.stage, evTitle:p.evTitle, evId:p.evId, kind:"tokuten", key:p.key, tkLabel:lbl});
     }
   });
   entries.sort(function(a,b){ return a.s-b.s || a.e-b.e; });
@@ -10972,12 +10987,41 @@ function renderMytt(){
       });
       h+='</div>';
     }
-    r.entries.forEach(function(en, i){
-      var now=isToday && nowMin>=en.s && nowMin<en.e;
-      h+='<div class="mytt-entry'+(r.over[i]?" over":"")+'"><span class="mt-time">'+myttFmt(en.s)+'-'+myttFmt(en.e)+'</span><span><span class="mt-name">'+esc(en.label)+(en.kind==="tokuten"?' <span style="font-size:12px;color:var(--muted)">'+esc(en.tkLabel)+'</span>':"")+(now?'<span class="tt-now-badge" style="display:inline-block">出演中</span>':"")+'</span><div class="mt-sub">'+esc(en.stage)+'／'+esc(en.evTitle)+'</div>'+(r.over[i]?'<div class="mt-over">時間が重なっています</div>':"")+'</span></div>';
+    /* イベント見出し＋ステージ小見出しでグループ化し、どちらもスクロールに
+       追随させる（v333）。色はイベント単位・会場/ステージ単位で分ける */
+    var overSet={}; r.entries.forEach(function(en, i){ if(r.over[i]) overSet[en.key+"|"+en.kind+"|"+en.s]=en; });
+    var evOrder=[], evMap={};
+    r.entries.forEach(function(en){
+      if(!evMap[en.evId]){ evMap[en.evId]={title:en.evTitle, stageOrder:[], stages:{}}; evOrder.push(en.evId); }
+      var g=evMap[en.evId];
+      if(!g.stages[en.stage]){ g.stages[en.stage]=[]; g.stageOrder.push(en.stage); }
+      g.stages[en.stage].push(en);
+    });
+    evOrder.forEach(function(evid){
+      var g=evMap[evid]; var evc=myttColorFor("ev:"+evid);
+      h+='<div class="mytt-evgroup"><div class="mytt-evhead" style="border-left-color:'+evc+'"><span class="eh-title">'+esc(g.title)+'</span></div>';
+      g.stageOrder.forEach(function(st){
+        var stc=myttColorFor("st:"+st);
+        h+='<div class="mytt-stagegroup"><div class="mytt-stagehead"><span class="sh-dot" style="background:'+stc+'"></span>'+esc(st)+'</div>';
+        g.stages[st].forEach(function(en){
+          var now=isToday && nowMin>=en.s && nowMin<en.e;
+          var isOver=!!overSet[en.key+"|"+en.kind+"|"+en.s];
+          h+='<div class="mytt-entry'+(isOver?" over":"")+'" style="border-left:3px solid '+stc+'"><span class="mt-time">'+myttFmt(en.s)+'-'+myttFmt(en.e)+'</span><span><span class="mt-name">'+esc(en.label)+(en.kind==="tokuten"?' <span style="font-size:12px;color:var(--muted)">'+esc(en.tkLabel)+'</span>':"")+(now?'<span class="tt-now-badge" style="display:inline-block">出演中</span>':"")+'</span>'+(isOver?'<div class="mt-over">時間が重なっています</div>':"")+'</span></div>';
+        });
+        h+='</div>';
+      });
+      h+='</div>';
     });
     h+='<div style="display:flex;align-items:center;margin:16px 0 8px"><span style="font-weight:800">選択中の出演者</span><button type="button" class="mytt-clear-btn" data-mytt-clear-date>この日の選択をすべて外す</button></div>';
+    var pkEvOrder=[], pkEvMap={};
     r.picks.forEach(function(p){
+      if(!pkEvMap[p.evId]){ var evP=allEvents.find(function(x){ return String(x.id)===String(p.evId); }); pkEvMap[p.evId]=(evP?evP.title:""); pkEvOrder.push(p.evId); }
+    });
+    var pkItems=[];
+    pkEvOrder.forEach(function(evid){ pkItems.push({head:evid}); r.picks.filter(function(p){ return p.evId===evid; }).forEach(function(p){ pkItems.push({pick:p}); }); });
+    pkItems.forEach(function(it){
+      if(it.head!==undefined){ h+='<div class="mytt-pk-evhead"><span class="sh-dot" style="background:'+myttColorFor("ev:"+it.head)+'"></span>'+esc(pkEvMap[it.head])+'</div>'; return; }
+      var p=it.pick;
       h+='<div class="mytt-pick"><div class="mp-head"><span class="mp-name">'+esc(p.name)+'</span><span style="font-size:12.5px;color:var(--muted)">'+myttFmt(p.s)+'-'+myttFmt(p.e)+'／'+esc(p.stage)+'</span><button type="button" class="mytt-del" data-mytt-del="'+esc(p.key)+'">外す</button></div>'
         +'<label class="mytt-tk"><input type="checkbox" data-mytt-tk="'+esc(p.key)+'"'+(p.tk?" checked":"")+'> 特典会・物販も入れる'+(p.ts!=null?'（'+esc(p.tkText)+'）':'（時間の記載なし：出演終了から60分として扱います）')+'</label>'
         +(p.tk?'<div class="mytt-tkmin-row"><span>物販の参加時間</span><select class="mytt-tkmin" data-mytt-tkmin="'+esc(p.key)+'">'
