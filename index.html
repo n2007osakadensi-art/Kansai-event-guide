@@ -1507,7 +1507,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v378';
+  window.__kgShell='v379';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -10294,7 +10294,70 @@ function kgScheduleLoadRetry(background){
   kgLoadRetryTimer=setTimeout(function(){ try{ startNetworkLoad(background); }catch(e){} }, delay);
   return true;
 }
+/* 月別シャードJSONの先行読み（v379、試験導入）: 設定でオンにした端末だけ、
+   起動時に data/shard-index.json に載る月（当面 2026-11 / 2026-12）を、
+   シートと同じ gviz 形式の JSON から先に表示する。シート読みが最終正本で、
+   この後に必ず全件で上書きする。シャード側は端末キャッシュへ書かない。
+   件数が目次と合わないファイルは使わない（壊れた部分データを表示に使わない） */
+function shardModeOn(){ try{ return localStorage.getItem("kg_shard_mode_v1")==="1"; }catch(e){ return false; } }
+function shardFastPath(done){
+  var finished=false;
+  function fin(){ if(finished) return; finished=true; done(); }
+  var deadline=Date.now()+10000;
+  function remain(){ return Math.max(500, deadline-Date.now()); }
+  kgFetchText("data/shard-index.json", Math.min(4000, remain()), function(text){
+    var idx=null;
+    try{ idx=JSON.parse(text); }catch(e){ fin(); return; }
+    var months=(idx&&idx.months)||[];
+    if(!months.length){ fin(); return; }
+    var liteAll=[], detAll=[], li=0;
+    function fetchLite(){
+      if(li>=months.length){ applyLite(); return; }
+      var mo=months[li++];
+      kgFetchText(mo.lite, remain(), function(t){
+        try{
+          var evs=parseGvizObject(JSON.parse(t));
+          if(evs.length===mo.liteCount) liteAll=liteAll.concat(evs);
+        }catch(e){}
+        fetchLite();
+      }, function(){ fetchLite(); });
+    }
+    function applyLite(){
+      if(!liteAll.length){ fin(); return; }
+      detailsState="pending";
+      if(!applyDataSafe(liteAll)){ fin(); return; }
+      var di=0;
+      (function fetchDet(){
+        if(di>=months.length){ applyDet(); return; }
+        var mo=months[di++];
+        kgFetchText(mo.details, remain(), function(t){
+          try{
+            var evs=parseGvizObject(JSON.parse(t));
+            if(evs.length===mo.detCount) detAll=detAll.concat(evs);
+          }catch(e){}
+          fetchDet();
+        }, function(){ fetchDet(); });
+      })();
+    }
+    function applyDet(){
+      if(detAll.length){
+        var merged=mergeDetails(allEvents.slice(), detAll);
+        applyDataSafe(merged);
+      }
+      fin();
+    }
+    fetchLite();
+  }, function(){ fin(); });
+}
 function startNetworkLoad(background){
+  if(!background && shardModeOn() && !window.__shardFastTried){
+    window.__shardFastTried=1;
+    shardFastPath(function(){ startNetworkLoadInner(background); });
+    return;
+  }
+  startNetworkLoadInner(background);
+}
+function startNetworkLoadInner(background){
   /* 初回読み込み軽量化（2026-11-23、仕様 lite-first-loading-spec）：
      events_lite（軽量・19列）を先に取得して一覧を出し、events_details
      （出演者・説明・リンク・主催者）を続けて取得して id で結合し、静かに
@@ -11997,6 +12060,7 @@ function renderSettings(){
   h+=goRow("prefs", "好みタブを開く", "好きなジャンル・気になるアーティスト・よく行くエリア・最初のページなど");
   h+='<div class="set-sec">データ</div>';
   h+=goRow("reload", "データを再読み込み", "最新のイベント情報を取り直します");
+  if(kgAdminOn()) h+=togRow("shard", "月別JSONの先行読み（試験）", "11月・12月分を先に表示します。問題があればオフにしてください", shardModeOn());
   h+='<div style="font-size:12.5px;color:var(--muted);line-height:1.6">バージョン '+(window.__kgShell||"")+'／イベント '+allEvents.length+'件</div>';
   h+='<div class="set-sec">案内</div>';
   h+=goRow("help", "使い方を開く", "機能ごとの説明と、サンプルアカウントの見本があります");
@@ -13934,6 +13998,7 @@ function closeProfSheet(){
       else if(k==="ended"){ var cb=document.getElementById("showEndedChk"); if(cb) cb.click(); }
       else if(k==="myttNotices"){ prefs.myttNoticesOff=!prefs.myttNoticesOff; savePrefs(); }
       else if(k==="myttGuide"){ prefs.myttGuideOff=!prefs.myttGuideOff; savePrefs(); }
+      else if(k==="shard"){ try{ localStorage.setItem("kg_shard_mode_v1", shardModeOn()?"0":"1"); }catch(e){} }
       renderSettings(); return;
     }
     var ac=e.target.closest("[data-set-act]");
