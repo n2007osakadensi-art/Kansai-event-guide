@@ -167,6 +167,7 @@
   @media(min-width:1120px){.grid{grid-template-columns:repeat(4,1fr)}}
 
   .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);text-align:left;padding:0;width:100%;display:flex;flex-direction:column;position:relative;color:var(--ink)}
+  .card{content-visibility:auto;contain-intrinsic-size:auto 300px}
   .card.has-oshi{border-color:var(--oshi);border-width:2px}
   .card-media{position:relative;aspect-ratio:4/3;background:var(--surface2);overflow:hidden}
   .card-media img{width:100%;height:100%;object-fit:cover;display:block;cursor:pointer}
@@ -1507,7 +1508,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v379';
+  window.__kgShell='v380';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -9594,13 +9595,24 @@ window.addEventListener("scroll", function(){
 }, {passive:true});
 els.searchInput.addEventListener("focus", renderSuggest);
 var searchRenderTimer=null;
-els.searchInput.addEventListener("input", function(){
+var searchComposing=false;
+function onSearchInput(){
   exactTarget=null; /* 手入力に戻ったら候補の完全一致は解除し、入力した語だけで検索する */
   tagFilter="";
   query=els.searchInput.value; els.clearSearch.style.display = query? "block":"none"; renderSuggest();
   if(query && view==="home") view="all"; /* トップで検索を始めたらイベントタブへ移る（v207。候補から選んだ場合は元々イベントタブへ移る） */
   clearTimeout(searchRenderTimer); searchRenderTimer=setTimeout(render, 110);
+}
+els.searchInput.addEventListener("input", function(){
+  /* 日本語入力の変換中は、未確定の文字列で候補と一覧を描き直さない（v380）。
+     変換のたびに描画が走ると入力に表示が追いつかずカクついて見えるため、
+     確定した瞬間に1回だけ通常経路を回す。候補の描画自体は従来どおり
+     タイマー無しの同期描画で、遅延は入れていない（v219の規則どおり） */
+  if(searchComposing) return;
+  onSearchInput();
 });
+els.searchInput.addEventListener("compositionstart", function(){ searchComposing=true; });
+els.searchInput.addEventListener("compositionend", function(){ searchComposing=false; onSearchInput(); });
 els.clearSearch.addEventListener("click", function(){ els.searchInput.value=""; query=""; exactTarget=null; els.clearSearch.style.display="none"; render(); els.searchInput.focus(); });
 document.getElementById("emptyState").addEventListener("click", function(e){
   var rb=e.target.closest("[data-rel-id]");
