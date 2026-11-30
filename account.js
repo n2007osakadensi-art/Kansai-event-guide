@@ -821,6 +821,7 @@
   function udArmWatchers(){
     if(udArmWatchers.done) return; udArmWatchers.done=true;
     setInterval(function(){ udPushNow(); }, 45000);
+    window.addEventListener('online', function(){ udPushNow(); }); /* v382: 再接続で同期待ちを送る */
     document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='hidden') udPushNow(); });
     window.addEventListener('beforeunload', function(){ udPushNow(); });
   }

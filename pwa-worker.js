@@ -1,12 +1,15 @@
 /*
  * PWA shell cache for the Kansai Event Guide.
- * It caches the application shell and same-origin assets only. Google Sheets,
- * external images, notifications, and cloud/account sync are not cached here.
+ * It caches the application shell and same-origin assets. Event data itself
+ * lives in the app's IndexedDB cache, not here. Event images from the known
+ * image hosts are kept in a separate runtime cache (v382) so events the user
+ * has viewed stay readable offline. Google Sheets responses, notifications,
+ * and cloud/account sync are not cached here.
  */
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v381';
+var CACHE_NAME=CACHE_PREFIX+'v382';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
@@ -74,10 +77,43 @@ self.addEventListener('activate',function(event){
   })());
 });
 
+var IMG_CACHE='kg-event-guide-imgcache-v1';
+var IMG_HOSTS=['www.notion.so','notion.so','storage.googleapis.com','pbs.twimg.com','prod-files-secure.s3.us-west-2.amazonaws.com','n2007osakadensi-art.github.io','cdn.jsdelivr.net'];
+var imgTrimBusy=false;
+function trimImgCache(cache){
+  if(imgTrimBusy)return;
+  imgTrimBusy=true;
+  cache.keys().then(function(keys){
+    if(keys.length>500){
+      var extra=keys.slice(0,keys.length-450);
+      return Promise.all(extra.map(function(k){return cache.delete(k);}));
+    }
+  }).catch(function(){}).then(function(){ imgTrimBusy=false; });
+}
+
 self.addEventListener('fetch',function(event){
   var request=event.request;
   if(request.method!=='GET')return;
   var url=new URL(request.url);
+  /* イベント画像（既知の画像ホストのみ）: 一度表示した画像を端末に残し、
+     オフラインでも見られるようにする。容量の上限として古いものから消す */
+  if(request.destination==='image'&&url.origin!==self.location.origin&&IMG_HOSTS.indexOf(url.hostname)>=0){
+    event.respondWith((async function(){
+      var cache=await caches.open(IMG_CACHE);
+      var hit=await cache.match(request);
+      if(hit)return hit;
+      try{
+        var resp=await fetch(request);
+        if(resp&&(resp.status===200||resp.type==='opaque')){
+          try{ await cache.put(request,resp.clone()); trimImgCache(cache); }catch(ignore){}
+        }
+        return resp;
+      }catch(e){
+        return new Response('',{status:503,statusText:'Offline'});
+      }
+    })());
+    return;
+  }
   if(url.origin!==self.location.origin||isAppApi(url)||!isShellRequest(request,url))return;
   var isNavigation=request.mode==='navigate';
   event.respondWith((async function(){
