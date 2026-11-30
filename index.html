@@ -20,7 +20,7 @@
     .rf-plan{color:#81c784} .rf-plan.warn{color:#ef9a9a}
   }
   *{box-sizing:border-box}
-  html{-webkit-text-size-adjust:100%;overflow-x:clip}
+  html{-webkit-text-size-adjust:100%;overflow-x:clip;scrollbar-gutter:stable}
   body{margin:0;overflow-x:clip;padding-bottom:calc(58px + env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif;line-height:1.55}
   button,input{font:inherit}
   button{min-height:40px;cursor:pointer}
@@ -53,6 +53,16 @@
     body.kg-searching #activeFilters::-webkit-scrollbar{display:none}
     body.kg-searching #activeFilters>*{flex:0 0 auto}
     body.kg-searching #activeFilters .af-label{display:none}
+  }
+  /* PCでもスクロール中は検索バー以外を畳む（v376、Kota指摘。スマホの検索中畳みと同セット） */
+  @media (min-width:761px){
+    body.kg-scrolled .controls-toggle{display:block}
+    body.kg-scrolled:not(.kg-controls-open) #searchHint{display:none}
+    body.kg-scrolled:not(.kg-controls-open) .search-set-row{display:none}
+    body.kg-scrolled:not(.kg-controls-open) #catChips{display:none}
+    body.kg-scrolled:not(.kg-controls-open) #sortSel{display:none}
+    body.kg-scrolled:not(.kg-controls-open) #noticeStrip{display:none}
+    body.kg-scrolled:not(.kg-controls-open) #routeFitBtn{display:none}
   }
   /* スマホ幅の入力ズーム防止（v309）: iPhoneは文字サイズ16px未満の入力欄に
      フォーカスすると画面を自動拡大し、戻すまで表示がずれる。全ての入力欄・
@@ -780,6 +790,11 @@
   .mytt-evgroup.dragging{position:relative;z-index:40}
   .mytt-evgroup.dragging .mytt-evhead{box-shadow:0 10px 24px rgba(0,0,0,.28)}
   .mytt-evgroup.sel .mytt-evhead{box-shadow:inset 0 0 0 3px var(--accent)}
+  .mytt-cal-row{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;text-decoration:none;color:var(--ink);background:var(--surface);min-height:48px}
+  .mytt-cal-row .mc-time{font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .mytt-cal-row .mc-name{flex:1;font-weight:700;min-width:0}
+  .mytt-cal-row .mc-stage{color:var(--muted);font-size:12px;white-space:nowrap}
+  .mytt-cal-row .mc-tk{font-size:11px;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:0 6px}
   .mytt-evhead:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
   .mytt-evgroup.dragging{position:relative;z-index:7;background:var(--bg);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.28)}
   .tl-evbtn{background:none;border:none;color:var(--ink);font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;padding:2px 0;text-align:left}
@@ -1490,7 +1505,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v375';
+  window.__kgShell='v376';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2367,6 +2382,7 @@
 <div class="psheet" id="profSheet" role="dialog" aria-modal="true" aria-label="プロフィール"><div class="psheet-panel" id="profSheetPanel"></div></div>
 <div class="psheet" id="myttSheet" role="dialog" aria-modal="true" aria-label="マイタイムテーブル" style="z-index:160"><div class="psheet-panel" id="myttPanel"></div></div>
 <div class="psheet" id="myttNoticeSheet" role="dialog" aria-modal="true" aria-label="マイタイムテーブルのお知らせ" style="z-index:175"><div class="psheet-panel" id="myttNoticePanel"></div></div>
+<div class="psheet" id="myttCalSheet" role="dialog" aria-modal="true" aria-label="カレンダーに追加" style="z-index:176"><div class="psheet-panel" id="myttCalPanel"></div></div>
 <div class="psheet" id="setSheet" role="dialog" aria-modal="true" aria-label="設定" style="z-index:160"><div class="psheet-panel" id="setPanel"></div></div>
 <div class="page-overlay" id="streetOverlay" role="dialog" aria-modal="true" aria-label="公認ストリートライブ登録アーティスト">
   <div class="page-top"><h2>公認ストリートライブ</h2><button class="page-close" type="button" data-close-street>閉じる</button></div>
@@ -11754,7 +11770,29 @@ function myttIcsText(){
   lines.push("END:VCALENDAR");
   return lines.join("\r\n");
 }
+function myttGcalUrl(en){
+  function p2(n){ return (n<10?"0":"")+n; }
+  function dt(min){ return myttState.date.replace(/-/g,"")+"T"+p2(Math.floor(min/60))+p2(min%60)+"00"; }
+  var ev=allEvents.find(function(x){ return String(x.id)===String(en.evId); });
+  var text=en.label+(en.kind==="tokuten"?"（特典会）":"");
+  return "https://calendar.google.com/calendar/render?action=TEMPLATE&text="+encodeURIComponent(text)+"&dates="+dt(en.s)+"/"+dt(en.e)+"&details="+encodeURIComponent(ev?ev.title:"")+"&location="+encodeURIComponent(en.stage||"");
+}
+function openMyttCalMenu(){
+  var r=myttEntries(myttState.date);
+  var h='<div class="ps-closebar"><span>カレンダーに追加</span><button type="button" class="ps-x" data-mytt-cal-close aria-label="閉じる">✕</button></div>';
+  h+='<p class="mytt-note" style="margin:2px 2px 10px">押すとGoogleカレンダーにその予定が開きます（1件ずつ）。まとめて入れたいときは下の .ics を使ってください。</p>';
+  r.entries.forEach(function(en){ h+='<a class="mytt-cal-row" href="'+myttGcalUrl(en)+'" target="_blank" rel="noopener"><span class="mc-time">'+esc(myttFmt(en.s))+'–'+esc(myttFmt(en.e))+'</span><span class="mc-name">'+esc(en.label)+(en.kind==="tokuten"?' <span class="mc-tk">特典会</span>':"")+'</span><span class="mc-stage">'+esc(en.stage||"")+'</span></a>'; });
+  h+='<button type="button" class="mytt-big-btn" data-mytt-cal-ics>.icsファイルでまとめて保存</button>';
+  var p=document.getElementById("myttCalPanel"); if(p) p.innerHTML=h;
+  var sh=document.getElementById("myttCalSheet"); if(sh) sh.classList.add("open");
+}
+function closeMyttCalMenu(){ var sh=document.getElementById("myttCalSheet"); if(sh) sh.classList.remove("open"); }
 function myttIcs(){
+  /* PCではポップアップメニュー（Googleカレンダーへ1件ずつ／.ics一括）、スマホは従来の共有・保存 */
+  if(window.matchMedia && matchMedia("(pointer:fine)").matches){ openMyttCalMenu(); return; }
+  myttIcsDownload();
+}
+function myttIcsDownload(){
   var t=myttIcsText(); if(!t) return;
   var blob=new Blob([t], {type:"text/calendar"});
   var fname="mytimetable-"+myttState.date+".ics";
@@ -11870,6 +11908,16 @@ function myttCopy(){
       if(!r2.overPairs.length && !r2.travels.length) closeMyttNotices(); else myttRenderNotices();
       return;
     }
+  });
+})();
+/* カレンダー追加メニュー側の操作（v376） */
+(function(){
+  var csh=document.getElementById("myttCalSheet"), cp=document.getElementById("myttCalPanel");
+  if(!csh || !cp) return;
+  csh.addEventListener("click", function(e){ if(e.target===csh) closeMyttCalMenu(); });
+  cp.addEventListener("click", function(e){
+    if(e.target.closest("[data-mytt-cal-close]")){ closeMyttCalMenu(); return; }
+    if(e.target.closest("[data-mytt-cal-ics]")){ closeMyttCalMenu(); myttIcsDownload(); return; }
   });
 })();
 /* 全体設定シート（v325、Kota指示）：アプリ全体の設定を下部ナビの「設定」から
@@ -12599,6 +12647,12 @@ els.activeFilters.addEventListener("click", function(e){
 /* 先頭に戻るボタン */
 window.addEventListener("scroll", function(){
   els.topBtn.classList.toggle("show", window.scrollY>900);
+}, {passive:true});
+/* スクロール中は検索バー以外を畳む（PC、v376）。境界で揺れないよう付け外しに幅を持たせる */
+window.addEventListener("scroll", function(){
+  var y=window.scrollY||0;
+  if(y>140) document.body.classList.add("kg-scrolled");
+  else if(y<60) document.body.classList.remove("kg-scrolled");
 }, {passive:true});
 els.topBtn.addEventListener("click", function(){ window.scrollTo({top:0, behavior:"smooth"}); });
 /* ---------- デジタルサイネージ ----------
