@@ -1507,7 +1507,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v377';
+  window.__kgShell='v378';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -4589,6 +4589,33 @@ document.addEventListener("click", function(e){
   var cl=e.target.closest("[data-mfacet-clear]");
   if(cl){ kgMemberFacets={artist:cl.getAttribute("data-martist"), facets:[]}; refreshMemberSurfaces(); return; }
 });
+/* 社不レート（隠しタグ）: 平日昼間イベントの裏評価。画面には一切出さず、
+   検索の hay にだけ「社不」「社不<段階>」を混ぜる（Kota 2026-12-01）。
+   段階: 午前スタート=5 / 午後=4 / 16時台=3 / 17時台=2 / 18時以降=1（健全） /
+   深夜（23時以降と5時前）=6 ※クラブ・DJイベントは深夜6の対象外。
+   土日と学校の長期休み期間（夏・冬・春休み）の平日は対象外。 */
+function shafuLevel(ev){
+  if(!ev || !ev.date || ev.startMin==null) return 0;
+  var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(ev.date); if(!m) return 0;
+  var y=+m[1], mo=+m[2], d=+m[3];
+  var dow=new Date(y, mo-1, d).getDay();
+  if(dow===0 || dow===6) return 0;
+  var md=mo*100+d;
+  if(md>=721 && md<=831) return 0;
+  if(md>=1224 || md<=107) return 0;
+  if(md>=325 && md<=405) return 0;
+  var s=ev.startMin;
+  if(s>=1380 || s<300){
+    var cat=String(ev.category||"")+" "+String(ev.categories||"")+" "+String(ev.title||"");
+    if(/クラブ|DJ/i.test(cat)) return 0;
+    return 6;
+  }
+  if(s<720) return 5;
+  if(s<960) return 4;
+  if(s<1020) return 3;
+  if(s<1080) return 2;
+  return 1;
+}
 function searchHay(ev){
   if(ev._hay) return ev._hay;
   var parts=[ev.title, ev.venue, ev.vs, ev.performers, ev.category, ev.categories, ev.area, ev.prefecture, ev.organizerName, ev.date];
@@ -4616,6 +4643,7 @@ function searchHay(ev){
     if(vp.ad){ parts.push(vp.ad); addressVariants(vp.ad).forEach(function(av){ if(av!==vp.ad) parts.push(av); }); }
     if(vp.n){ var ndw=hayDictWords(vp.n); if(ndw.length) parts.push(ndw.join(" ")); venueVariants(vp.n).forEach(function(vv){ if(vv!==vp.n) parts.push(vv); }); }
   }
+  var sfLv=shafuLevel(ev); if(sfLv>0) parts.push("社不 社不"+sfLv+" しゃふ しゃふ"+sfLv);
   ev._hay=normSearch(parts.filter(Boolean).join(" "));
   return ev._hay;
 }
