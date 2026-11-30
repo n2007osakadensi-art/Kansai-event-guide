@@ -1508,7 +1508,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v380';
+  window.__kgShell='v381';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -3042,9 +3042,11 @@ function dateLabel(ev){
   return s;
 }
 function evCategories(ev){
+  if(ev._cats) return ev._cats;
   var set=[];
   if(ev.category) set.push(ev.category);
   if(ev.categories){ String(ev.categories).split(/[、,，\/|／｜]/).forEach(function(x){ x=x.trim(); if(x&&set.indexOf(x)<0) set.push(x); }); }
+  ev._cats=set;
   return set;
 }
 /* 推しの照合（v104で検索側と統一）: 以前は登録名と出演者文字列の完全一致だけで、
@@ -3155,9 +3157,11 @@ function textPriceClassOf(ev){
    「一部無料」（金額あり＋無料表記）は金額優先で paid に寄せる */
 function priceClassOf(ev){
   if(ev && ev._pcSheet!=null) return ev._pcSheet ? ev._pcSheet : null;
+  if(ev && "_pcC" in ev) return ev._pcC;
   var tc=textPriceClassOf(ev);
-  if(tc==="partial") return "paid";
-  return tc;
+  var r=(tc==="partial") ? "paid" : tc;
+  if(ev) ev._pcC=r;
+  return r;
 }
 /* 無料フラグ：シートに isFree 列があるイベントはその値を正とする。
    列が無い場合は料金テキスト判定（入場無料／ドリンク代のみ）で補う */
@@ -3317,8 +3321,9 @@ function expoBaseList(){
 /* ---------- 追加の絞り込み軸（曜日・開始時間帯・会期） ---------- */
 var DOW_LABELS=["日","月","火","水","木","金","土"];
 function evWeekdays(ev){
+  if(ev._wds) return ev._wds;
   var set={}, ds=ev.date, end=effectiveEnd(ev), guard=0;
-  if(!ds) return set;
+  if(!ds){ ev._wds=set; return set; }
   while(ds<=end && guard++<400){
     var m=ds.match(/^(\d{4})-(\d{2})-(\d{2})/);
     if(!m) break;
@@ -3326,6 +3331,7 @@ function evWeekdays(ev){
     if(Object.keys(set).length>=7) break;
     ds=addDays(ds,1);
   }
+  ev._wds=set;
   return set;
 }
 var TIMEBAND_LABELS={am:"午前（〜12時）",noon:"昼（12〜16時）",eve:"夕方（16〜19時）",night:"夜（19時〜）",none:"時間未定"};
@@ -4740,6 +4746,14 @@ function hasCancelChange(ev){
   for(var i=0;i<CANCEL_BODY_MARKS.length;i++){ if(b.indexOf(CANCEL_BODY_MARKS[i])>=0) return true; }
   return false;
 }
+var spKeysMemo={fp:null, map:null};
+function selPerfKeys(){
+  var fp=selPerfs.size+"|"+Array.from(selPerfs).sort().join(" ");
+  if(spKeysMemo.fp===fp) return spKeysMemo.map;
+  var m={}; selPerfs.forEach(function(sp){ m[normSearch(sp)]=1; });
+  spKeysMemo={fp:fp, map:m};
+  return m;
+}
 function contentPass(ev, opts){
   opts=opts||{};
   /* タイムライン内検索もこの関数と filtered() をそのまま使う（v139で
@@ -4756,7 +4770,7 @@ function contentPass(ev, opts){
   if(selPrefs.size && selPrefs.has(ev.prefecture)===false) return false;
   if(selAreas.size && !selAreas.has(ev.area||"（エリア未設定）")) return false;
   if(selVenues.size && !venueMatchesSel(ev)) return false;
-  if(selPerfs.size){ var pok=false; var spKeys={}; selPerfs.forEach(function(sp){ spKeys[normSearch(sp)]=1; }); ev._perfList.forEach(function(p){ if(selPerfs.has(p) || spKeys[normSearch(p)] || selPerfs.has(resolveArtistName(p))){ pok=true; return; } var pp=artistProfileFor(p); if(pp){ selPerfs.forEach(function(sp){ if(artistProfileFor(sp)===pp) pok=true; }); } }); if(!pok) return false; }
+  if(selPerfs.size){ var pok=false; var spKeys=selPerfKeys(); ev._perfList.forEach(function(p){ if(selPerfs.has(p) || spKeys[normSearch(p)] || selPerfs.has(resolveArtistName(p))){ pok=true; return; } var pp=artistProfileFor(p); if(pp){ selPerfs.forEach(function(sp){ if(artistProfileFor(sp)===pp) pok=true; }); } }); if(!pok) return false; }
   if(selPrices.size){ var pc=priceClassOf(ev); if(!pc || !selPrices.has(pc)) return false; }
   if(selThemes.size){ var ok=false; selThemes.forEach(function(t){ if(themeMatch(ev,t)) ok=true; }); if(!ok) return false; }
   if(selDows.size){ var wds=evWeekdays(ev), wok=false; selDows.forEach(function(d){ if(wds[d]) wok=true; }); if(!wok) return false; }

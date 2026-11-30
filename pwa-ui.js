@@ -12,11 +12,21 @@
     var hadController=!!navigator.serviceWorker.controller;
     var swReloadAt=0;
     try{ swReloadAt=parseInt(localStorage.getItem('kg_sw_reload_at')||'0',10)||0; }catch(e){}
-    navigator.serviceWorker.addEventListener('controllerchange',function(){
-      if(!hadController) return;
+    var swUpdatePending=false;
+    function swReloadNow(){
       if(Date.now()-swReloadAt<60000) return;
       try{ localStorage.setItem('kg_sw_reload_at',String(Date.now())); }catch(e){}
       location.reload();
+    }
+    navigator.serviceWorker.addEventListener('controllerchange',function(){
+      if(!hadController) return;
+      /* v381: 見ている最中は読み直さない。新版の反映は、画面が隠れた
+         （アプリを切り替えた・閉じた）瞬間まで先送りする */
+      if(document.hidden){ swReloadNow(); return; }
+      swUpdatePending=true;
+    });
+    document.addEventListener('visibilitychange',function(){
+      if(document.hidden && swUpdatePending){ swUpdatePending=false; swReloadNow(); }
     });
     navigator.serviceWorker.register('./pwa-worker.js',{scope:'./',updateViaCache:'none'})
       .then(function(reg){
