@@ -1405,6 +1405,34 @@
      近日開催のイベント名が流れ続ける（サイネージ全画面モードとは別に常時表示する） */
   .home-ticker{display:flex;align-items:stretch;background:#17181c;color:#f4f2ec;border-radius:12px;overflow:hidden;min-height:50px;margin:0 0 14px;box-shadow:var(--shadow)}
   .home-ticker .sg-ticker-track{animation-duration:60s}
+  /* スクリーンセーバ（v388）: 置いて眺める全画面表示。流れる文字／発車標の2スタイル */
+  .sv-overlay{position:fixed;inset:0;z-index:160;background:#07080a;color:#f4f2ec;display:none;flex-direction:column;overflow:hidden}
+  .sv-overlay.open{display:flex}
+  .sv-bg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transition:opacity 2.5s ease;transform:scale(1.07)}
+  .sv-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,5,7,.74),rgba(4,5,7,.55) 40%,rgba(4,5,7,.8))}
+  .sv-drift{position:relative;flex:1;display:flex;flex-direction:column;justify-content:space-evenly;animation:svDrift 300s ease-in-out infinite alternate;min-height:0}
+  @keyframes svDrift{from{transform:translate(0,0)}to{transform:translate(10px,14px)}}
+  .sv-lane{overflow:hidden;padding:12px 0}
+  .sv-lane .sg-ticker-seq{font-size:clamp(17px,2.6vw,26px)}
+  .sv-lane.big .sg-ticker-seq{font-size:clamp(24px,4.4vw,42px);font-weight:700}
+  .sv-lane .rev{animation-direction:reverse}
+  .sv-boardwrap{padding:3vh 4vw;overflow:hidden}
+  .sv-board-head{display:flex;justify-content:space-between;align-items:baseline;border-bottom:3px solid #f2c14e;padding-bottom:8px;margin-bottom:4px;font-weight:800;letter-spacing:.08em}
+  .sv-board-head>span:first-child{font-size:clamp(20px,3.4vw,32px)}
+  .sv-board-sub{color:#f2c14e;font-size:11px;letter-spacing:.3em;font-weight:700}
+  .sv-b-row{display:grid;grid-template-columns:92px 1fr auto;align-items:center;column-gap:14px;padding:10px 8px;border-bottom:1px solid rgba(255,255,255,.14);animation:svFlip .5s both;transform-origin:top center}
+  @keyframes svFlip{from{transform:rotateX(85deg);opacity:0}to{transform:rotateX(0);opacity:1}}
+  .sv-b-row.mine{border-left:4px solid #f2c14e}
+  .sv-b-time{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:clamp(18px,3vw,28px);font-weight:700;color:#f2c14e}
+  .sv-b-title{font-size:clamp(16px,2.6vw,25px);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sv-b-venue{color:rgba(244,242,236,.65);font-size:clamp(12px,1.8vw,16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sv-b-status{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:clamp(13px,2vw,18px);color:#ffd97a;white-space:nowrap}
+  .sv-board-empty{padding:30px 6px;color:rgba(244,242,236,.7);font-size:16px}
+  .sv-clock{position:absolute;top:14px;right:18px;font-size:14px;color:rgba(244,242,236,.78);letter-spacing:.06em;z-index:3}
+  .sv-controls{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:10px;opacity:0;pointer-events:none;transition:opacity .3s;z-index:3}
+  .sv-controls.show{opacity:1;pointer-events:auto}
+  .sv-controls button{background:rgba(20,21,26,.88);color:#f4f2ec;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:10px 18px;font-size:14px;cursor:pointer}
+  @media (prefers-reduced-motion: reduce){.sv-drift{animation:none}.sv-b-row{animation:none}}
   /* タイムライン（v57、サイネージ融合）: サイネージの全画面スライドを土台に、
      端末内の利用（推し・お気に入り・好み・閲覧傾向）だけで並べる没入型フィード。
      スライド表示と縦フィード表示を切り替えられ、選択は端末内に保持する */
@@ -1542,7 +1570,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v387';
+  window.__kgShell='v388';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -1847,6 +1875,7 @@
       <div class="sgb-main"><span class="sgb-kicker">DIGITAL SIGNAGE</span><strong>サイネージ表示</strong><span class="sgb-text" id="sgBannerText">全7,803件から、本日開催 926件・今週末・新着・人気などを大画面で自動ローテーション表示します。</span></div>
       <button type="button" id="sgStartBtn">サイネージを開始</button>
       <button type="button" id="tlStartBtn" class="tl-start">タイムラインを見る</button>
+      <button type="button" id="svStartBtn" class="tl-start">スクリーンセーバ</button>
     </div>
     <div class="xmas-banner" id="xmasBanner">
       <div class="xb-main"><strong>クリスマス特集</strong><span id="xmasBannerText">イルミネーション・クリスマスマーケット・クリスマスのライブなど 351件を掲載中</span></div>
@@ -2125,6 +2154,26 @@
     <div class="sg-ticker-view"><div class="sg-ticker-track" id="sgTicker"></div></div>
   </div>
 </div>
+<div class="sv-overlay" id="svOverlay" role="dialog" aria-modal="true" aria-label="スクリーンセーバ">
+  <div class="sv-bg" id="svBgA"></div><div class="sv-bg" id="svBgB"></div>
+  <div class="sv-shade"></div>
+  <div class="sv-drift" id="svDrift">
+    <div id="svFlow">
+      <div class="sv-lane"><div class="sg-ticker-view"><div class="sg-ticker-track" id="svLane1"></div></div></div>
+      <div class="sv-lane big"><div class="sg-ticker-view"><div class="sg-ticker-track rev" id="svLane2"></div></div></div>
+      <div class="sv-lane"><div class="sg-ticker-view"><div class="sg-ticker-track" id="svLane3"></div></div></div>
+    </div>
+    <div class="sv-boardwrap hidden" id="svBoardWrap">
+      <div class="sv-board-head"><span>本日・明日の公演</span><span class="sv-board-sub">DEPARTURES ★=あなたの印・フォロー</span></div>
+      <div id="svBoard"></div>
+    </div>
+  </div>
+  <div class="sv-clock" id="svClock"></div>
+  <div class="sv-controls" id="svControls">
+    <button type="button" id="svStyleBtn">発車標に切り替え</button>
+    <button type="button" id="svCloseBtn">終了</button>
+  </div>
+</div>
 <div class="page-overlay" id="helpOverlay" role="dialog" aria-modal="true" aria-label="使い方">
   <div class="page-top"><h2>使い方</h2><button class="page-close" type="button" data-close-help>閉じる</button></div>
   <div class="page-scroll"><div class="page-inner">
@@ -2313,6 +2362,16 @@
     </div>
     <div class="help-sec"><h3>トップページの流れる文字</h3>
       <p>トップページ上の帯を流れるイベントは、固定ではありません。あなたの付けた印（行きたい・気になるなど）やフォロー中の出演者・会場・主催者の公演、サイト内でよく見られている人気の公演、ピックアップ、新着を混ぜて、あなたの端末向けに組み立てています。日が変わると顔ぶれも入れ替わります。各イベントの先頭の小さなタグが、選ばれた理由です。生誕・ワンマン・サーキットのような特別な公演や、その時期ならではの公演（クリスマス、十日戎など）も混ざります。</p>
+    </div>
+    <div class="help-sec"><h3>スクリーンセーバ</h3>
+      <p>置いて眺めるための全画面表示です。ホームのバナーの「スクリーンセーバ」から開始します。</p>
+      <ul>
+        <li><strong>流れる文字</strong>：トップページの帯と同じ材料（あなたの印・フォロー・人気・ピックアップ・季節など）で組み立てたイベントが、大きな文字でゆっくり流れます。背景には公演の画像が薄く切り替わります。</li>
+        <li><strong>発車標</strong>：駅の発車標のように、本日と明日の公演を時刻順に並べます。「開催中」「あと◯分」の状態つきで、あなたの印やフォローの公演には★が付きます。表示の切り替わりでは、パラパラとめくれる動きが入ります。</li>
+        <li>画面をタップすると操作ボタンが出ます。「切り替え」で2つの表示を切り替え、「終了」で戻ります。</li>
+        <li>好みの設定で、操作がない時間が続いたときに自動で開始することもできます（ホーム画面だけ・初期設定はオフ）。</li>
+        <li>対応している端末では、表示中は画面が自動で消えにくくなります（端末やOSのバージョンによっては効きません）。</li>
+      </ul>
     </div>
     <div class="help-sec"><h3>回しプラン</h3>
       <p>同じ日にいくつかのイベントをはしごしたいときの計画表です。</p>
@@ -8844,7 +8903,7 @@ function renderListPicker(){
    おすすめはスコア式で、適用先はホームの棚「あなたへのおすすめ」と
    並び替え「おすすめ順」だけ。一覧の並び順・絞り込みの初期値には干渉しない */
 var LS_PREFS="kg_trial_prefs_v1", LS_LEARN="kg_trial_learn_v1";
-function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:""}; }
+function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow"}; }
 function loadPrefs(){
   try{
     var o=JSON.parse(localStorage.getItem(LS_PREFS)||"null");
@@ -8857,6 +8916,8 @@ function loadPrefs(){
       p.calMode=["month","week","2week"].indexOf(o.calMode)>=0? o.calMode : "month"; p.weekStart=o.weekStart===1?1:0; p.topBand=["both","ticker","week","none"].indexOf(o.topBand)>=0? o.topBand : "both"; p.weekShowAll=o.weekShowAll!==false; p.weekShowMine=o.weekShowMine!==false; p.weekCalId=typeof o.weekCalId==="string"? o.weekCalId : "";
       /* タイムラインの表示方法（v57）: "slide"（サイネージ型）／"feed"（縦スクロール）。端末内に保持 */
       p.tlMode = o.tlMode==="feed" ? "feed" : "slide";
+      /* スクリーンセーバ（v388）: 自動開始（分。0=しない）と表示スタイル */
+      p.svAuto=[0,3,5,10].indexOf(o.svAuto)>=0? o.svAuto : 0; p.svStyle=o.svStyle==="board"? "board" : "flow";
       /* 最初のページ（v66）: "list"（通常のイベント一覧）／"feed"（タイムラインを自動で開く）。既定は通常 */
       p.startView = ["feed","timeline","calendar","plan","mytt","all","home"].indexOf(o.startView)>=0 ? o.startView : "list";
       /* フォロー中の並び（v83）: "date"（開催日順）／"new"（新着順）。読み込み側の許可リストに入れないと再読み込みで消える（v87で修正） */
@@ -9275,6 +9336,15 @@ function renderPrefsView(){
     + '<button type="button" data-pf-start="feed" class="'+(prefs.startView==="feed"?"on":"")+'" aria-pressed="'+(prefs.startView==="feed")+'">タイムライン</button>'
     + '</div><p class="pf-sv-note">タイムラインにすると、サイトを開いたときにタイムラインが自動で表示されます（閉じれば通常の画面に戻ります）。</p></div>'
     + '</div>'
+    + '<div class="pf-startview"><span class="pf-sv-label">スクリーンセーバ</span><div class="cal-scope pf-sv-scope" role="group" aria-label="スクリーンセーバの表示の切り替え">'
+    + '<button type="button" data-pf-svstyle="flow" class="'+((prefs.svStyle||"flow")!=="board"?"on":"")+'" aria-pressed="'+((prefs.svStyle||"flow")!=="board")+'">流れる文字</button>'
+    + '<button type="button" data-pf-svstyle="board" class="'+(prefs.svStyle==="board"?"on":"")+'" aria-pressed="'+(prefs.svStyle==="board")+'">発車標</button>'
+    + '</div><div class="cal-scope pf-sv-scope" role="group" aria-label="スクリーンセーバの自動開始" style="margin-top:8px">'
+    + '<button type="button" data-pf-svauto="0" class="'+(!prefs.svAuto?"on":"")+'" aria-pressed="'+(!prefs.svAuto)+'">自動開始しない</button>'
+    + '<button type="button" data-pf-svauto="3" class="'+(prefs.svAuto===3?"on":"")+'" aria-pressed="'+(prefs.svAuto===3)+'">3分で開始</button>'
+    + '<button type="button" data-pf-svauto="5" class="'+(prefs.svAuto===5?"on":"")+'" aria-pressed="'+(prefs.svAuto===5)+'">5分で開始</button>'
+    + '<button type="button" data-pf-svauto="10" class="'+(prefs.svAuto===10?"on":"")+'" aria-pressed="'+(prefs.svAuto===10)+'">10分で開始</button>'
+    + '</div><p class="pf-sv-note">ホームのバナーの「スクリーンセーバ」から開始できる、置いて眺める全画面表示です。自動開始はホーム画面で操作がない時間が続いたときだけです。</p></div>'
     + '<div class="pf-actions"><button type="button" class="btn-accent" id="pfRedo">'+(prefs.onboarded?"アンケートを最初からやり直す":"アンケートに答える")+'</button>'
     + '<button type="button" class="btn-ghost" id="pfReset">好みをリセット</button></div>'
     + '<p class="pf-note">タップするとその場で保存されます（この端末内のみ・外部送信なし）。</p>';
@@ -9289,6 +9359,8 @@ document.getElementById("prefsBody").addEventListener("click", function(e){
   var dsp=e.target.closest("[data-pf-disp]"); if(dsp){ var dk=dsp.getAttribute("data-pf-disp"); if(dk==="reco") prefs.recoOff=!prefs.recoOff; else if(dk==="feat") prefs.featOff=!prefs.featOff; savePrefs(); renderPrefsView(); render(); return; }
   var svw=e.target.closest("[data-pf-start]"); if(svw){ prefs.startView = svw.getAttribute("data-pf-start")==="feed" ? "feed" : "list"; savePrefs(); renderPrefsView(); toast(prefs.startView==="feed" ? "最初のページをタイムラインにしました" : "最初のページを通常（イベント一覧）にしました"); return; }
   var bd=e.target.closest("[data-pf-band]"); if(bd){ var bv=bd.getAttribute("data-pf-band"); prefs.topBand=["both","ticker","week","none"].indexOf(bv)>=0? bv : "both"; savePrefs(); renderPrefsView(); render(); toast("トップページの帯を変更しました"); return; }
+  var svs=e.target.closest("[data-pf-svstyle]"); if(svs){ prefs.svStyle = svs.getAttribute("data-pf-svstyle")==="board" ? "board" : "flow"; savePrefs(); renderPrefsView(); toast("スクリーンセーバの表示を切り替えました"); return; }
+  var sva=e.target.closest("[data-pf-svauto]"); if(sva){ var av=parseInt(sva.getAttribute("data-pf-svauto"),10); prefs.svAuto=[0,3,5,10].indexOf(av)>=0? av:0; savePrefs(); renderPrefsView(); if(typeof svResetIdle==="function") svResetIdle(); toast(prefs.svAuto? "操作がないと"+prefs.svAuto+"分でスクリーンセーバを開始します" : "スクリーンセーバの自動開始をやめました"); return; }
   if(e.target.closest("#pfRedo")){ obOpen(); return; }
   if(e.target.closest("#pfReset")){
     prefs.cats=[]; prefs.artists=[]; prefs.prefs=[]; prefs.areas=[]; prefs.free=false; prefs.weekend=false; prefs.collab=false;
@@ -13462,6 +13534,190 @@ window.KG_SIGNAGE={build:buildSignageData, slides:buildSignageSlides, open:openS
     else if(e.key==="ArrowRight"){ sgGo(sgState.idx+1); }
     else if(e.key==="ArrowLeft"){ sgGo(sgState.idx-1); }
   });
+})();
+
+/* ---------- スクリーンセーバ（v388） ----------
+   置いて眺める全画面表示。スタイルは2つ:
+   flow = ティッカー（v386/387）と同じ材料を大きな文字で3レーン流す＋背景画像の緩やかな切替
+   board = 駅の発車標風。本日・明日の公演を時刻順に、状態（開催中／あと◯分／明日）つきで表示し、
+           切り替わり時に行フリップ＋タイトルの文字パラパラで「めくる」感じを出す
+   焼き付き対策に全体が緩やかにドリフトする。Wake Lockは対応端末でのみ効く。
+   自動開始は好み設定（既定オフ）で、ホーム画面かつ他の全画面表示が無いときだけ */
+var svState={open:false, style:"flow", clockTimer:null, bgTimer:null, boardTimer:null, ctrlTimer:null, wake:null, bgList:[], bgIdx:0, bgFlip:false};
+var svScrTimers=[];
+function svFmtMin(m){ if(m==null) return "—"; var h=Math.floor(m/60), mm=m%60; return (h<10?"0":"")+h+":"+(mm<10?"0":"")+mm; }
+function svBoardRows(nowMin){
+  var today=todayStr(), tom=addDays(today,1);
+  var fset=followEventSet();
+  function mine(ev){ var id=String(ev.id); return heatOf(id)>0 || favEvents.has(id) || planIds.has(id) || fset.has(id); }
+  var list=allEvents.filter(function(ev){
+    if(ev._pending || isEnded(ev)) return false;
+    if(ev.date!==today && ev.date!==tom) return false;
+    if(ev.date===today && ev.startMin!=null && ev.startMin<nowMin && !isOngoing(ev)) return false;
+    return true;
+  });
+  list.sort(function(a,b){
+    if(a.date!==b.date) return a.date<b.date?-1:1;
+    var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin;
+    return as-bs;
+  });
+  return list.slice(0,9).map(function(ev){
+    var st="";
+    if(ev.date===today && ev.startMin!=null && ev.startMin<=nowMin && isOngoing(ev)) st="開催中";
+    else if(ev.date===today && ev.startMin!=null && ev.startMin>=nowMin && ev.startMin-nowMin<=90) st="あと"+(ev.startMin-nowMin)+"分";
+    else if(ev.date===tom) st="明日";
+    return {id:ev.id, time:svFmtMin(ev.startMin), title:ev.title||"", venue:ev.venue||"", status:st, mine:mine(ev)};
+  });
+}
+function svScrambleTitles(wrap){
+  var pool="アイウエオカキクケコサシスセソタチツテトナニヌネノ0123456789";
+  wrap.querySelectorAll(".sv-b-title").forEach(function(el){
+    var final=el.getAttribute("data-scr")||""; if(!final) return;
+    var step=0, total=Math.max(6, Math.min(14, final.length));
+    var iv=setInterval(function(){
+      step++;
+      var cut=Math.floor(final.length*step/total), s=final.slice(0,cut);
+      for(var i=cut;i<final.length;i++) s+=pool[Math.floor(Math.random()*pool.length)];
+      el.textContent=s;
+      if(step>=total){ el.textContent=final; clearInterval(iv); }
+    }, 45);
+    svScrTimers.push(iv);
+  });
+}
+function svRenderBoard(scramble){
+  var wrap=sgEl("svBoard"); if(!wrap) return;
+  var now=new Date(), rows=svBoardRows(now.getHours()*60+now.getMinutes());
+  if(!rows.length){ wrap.innerHTML='<div class="sv-board-empty">本日・明日の公演はありません</div>'; return; }
+  wrap.innerHTML=rows.map(function(r,i){
+    return '<div class="sv-b-row'+(r.mine?" mine":"")+'" style="animation-delay:'+(i*70)+'ms">'
+      +'<span class="sv-b-time">'+esc(r.time)+'</span>'
+      +'<span><div class="sv-b-title" data-scr="'+esc(r.title)+'">'+esc(r.title)+'</div>'
+      +(r.venue? '<div class="sv-b-venue">'+esc(r.venue)+'</div>' : "")+'</span>'
+      +'<span class="sv-b-status">'+(r.mine? "★":"")+esc(r.status)+'</span></div>';
+  }).join("");
+  if(scramble && !sgReducedMotion()) svScrambleTitles(wrap);
+}
+function svFit(track, speed){
+  if(sgReducedMotion()){ track.style.animationDuration=""; return; }
+  requestAnimationFrame(function(){
+    var w=track.scrollWidth/2;
+    if(w>0){ var dur=Math.max(20, Math.round(w/speed))+"s"; if(track.style.animationDuration!==dur) track.style.animationDuration=dur; }
+  });
+}
+function svShowBg(idx){
+  var a=sgEl("svBgA"), b=sgEl("svBgB"); if(!a || !b) return;
+  if(!svState.bgList.length){ a.style.opacity="0"; b.style.opacity="0"; return; }
+  var url=svState.bgList[idx%svState.bgList.length];
+  var showEl=svState.bgFlip? a : b, hideEl=svState.bgFlip? b : a;
+  var img=new Image();
+  img.onload=function(){ showEl.style.backgroundImage='url("'+url+'")'; showEl.style.opacity="1"; hideEl.style.opacity="0"; svState.bgFlip=!svState.bgFlip; };
+  img.src=url;
+}
+function svBuildFlow(){
+  var d=buildSignageData(), lanes=[[],[],[]];
+  d.tickerEvents.forEach(function(item,i){ lanes[i%3].push(item); });
+  ["svLane1","svLane2","svLane3"].forEach(function(id,i){
+    var tr=sgEl(id); if(!tr) return;
+    tr.innerHTML=lanes[i].length? sgTickerTrackHTML(lanes[i]) : "";
+    svFit(tr, [42,26,50][i]);
+  });
+  var imgs=[], seen={};
+  d.tickerEvents.forEach(function(item){ var u=item.ev && item.ev.imageUrl; if(u && !seen[u]){ seen[u]=1; imgs.push(u); } });
+  svState.bgList=imgs.slice(0,8); svState.bgIdx=0; svState.bgFlip=false;
+  svShowBg(0);
+}
+function svUpdateClock(){
+  var el=sgEl("svClock"); if(!el) return;
+  var now=new Date();
+  el.textContent=fmtDateFull(todayStr())+" "+String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0");
+}
+function svApplyStyle(){
+  var flow=sgEl("svFlow"), bw=sgEl("svBoardWrap"), btn=sgEl("svStyleBtn");
+  if(flow) flow.classList.toggle("hidden", svState.style==="board");
+  if(bw) bw.classList.toggle("hidden", svState.style!=="board");
+  if(btn) btn.textContent= svState.style==="board"? "流れる文字に切り替え" : "発車標に切り替え";
+}
+function svShowControls(){
+  var c=sgEl("svControls"); if(!c) return;
+  c.classList.add("show");
+  if(svState.ctrlTimer) clearTimeout(svState.ctrlTimer);
+  svState.ctrlTimer=setTimeout(function(){ c.classList.remove("show"); }, 3500);
+}
+function svWake(on){
+  try{
+    if(on && navigator.wakeLock && navigator.wakeLock.request){
+      navigator.wakeLock.request("screen").then(function(wl){ svState.wake=wl; }).catch(function(){});
+    } else if(!on && svState.wake){ svState.wake.release(); svState.wake=null; }
+  }catch(e){}
+}
+function openScreensaver(){
+  if(!allEvents.length){ toast("データの読み込みが終わってから開始できます"); return; }
+  if(sgState.open) closeSignage();
+  if(typeof tlState!=="undefined" && tlState.open && typeof closeTimeline==="function") closeTimeline();
+  svState.style=(typeof prefs!=="undefined" && prefs.svStyle==="board")? "board" : "flow";
+  var ov=sgEl("svOverlay"); if(!ov) return;
+  ov.classList.add("open"); svState.open=true;
+  document.body.style.overflow="hidden";
+  svApplyStyle();
+  svBuildFlow();
+  if(svState.style==="board") svRenderBoard(true);
+  svUpdateClock();
+  if(svState.clockTimer) clearInterval(svState.clockTimer);
+  svState.clockTimer=setInterval(svUpdateClock, 1000);
+  if(svState.bgTimer) clearInterval(svState.bgTimer);
+  svState.bgTimer=setInterval(function(){ svState.bgIdx++; svShowBg(svState.bgIdx); }, 12000);
+  if(svState.boardTimer) clearInterval(svState.boardTimer);
+  svState.boardTimer=setInterval(function(){ if(svState.open && svState.style==="board") svRenderBoard(false); }, 60000);
+  svShowControls();
+  svWake(true);
+  try{ var p=document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if(p && p.catch) p.catch(function(){}); }catch(e){}
+}
+function closeScreensaver(){
+  svState.open=false;
+  if(svState.clockTimer) clearInterval(svState.clockTimer);
+  if(svState.bgTimer) clearInterval(svState.bgTimer);
+  if(svState.boardTimer) clearInterval(svState.boardTimer);
+  if(svState.ctrlTimer) clearTimeout(svState.ctrlTimer);
+  svScrTimers.forEach(function(iv){ clearInterval(iv); }); svScrTimers=[];
+  var ov=sgEl("svOverlay"); if(ov) ov.classList.remove("open");
+  document.body.style.overflow="";
+  svWake(false);
+  try{ if(document.fullscreenElement && document.exitFullscreen) document.exitFullscreen(); }catch(e){}
+  svResetIdle();
+}
+var svIdleTimer=null;
+function svResetIdle(){
+  if(svIdleTimer) clearTimeout(svIdleTimer);
+  svIdleTimer=null;
+  if(svState.open) return;
+  var mins=(typeof prefs!=="undefined" && prefs.svAuto)||0;
+  if(!mins) return;
+  svIdleTimer=setTimeout(function(){
+    if(svState.open || sgState.open) return;
+    if(typeof tlState!=="undefined" && tlState.open) return;
+    if(typeof view!=="undefined" && view!=="home") return;
+    if(document.querySelector("#overlay.open, .page-overlay.open, .ob-overlay.open")) return;
+    openScreensaver();
+  }, mins*60000);
+}
+window.KG_SAVER={open:openScreensaver, close:closeScreensaver, rows:svBoardRows,
+  state:function(){ return {open:svState.open, style:svState.style}; }};
+(function initScreensaver(){
+  var sb=sgEl("svStartBtn"); if(sb) sb.addEventListener("click", openScreensaver);
+  var cb=sgEl("svCloseBtn"); if(cb) cb.addEventListener("click", closeScreensaver);
+  var tb=sgEl("svStyleBtn");
+  if(tb) tb.addEventListener("click", function(){
+    svState.style= svState.style==="board"? "flow" : "board";
+    if(typeof prefs!=="undefined"){ prefs.svStyle=svState.style; savePrefs(); }
+    svApplyStyle();
+    if(svState.style==="board") svRenderBoard(true);
+    svShowControls();
+  });
+  var ov=sgEl("svOverlay"); if(ov) ov.addEventListener("pointerdown", function(){ svShowControls(); });
+  document.addEventListener("keydown", function(e){ if(svState.open && e.key==="Escape") closeScreensaver(); });
+  document.addEventListener("visibilitychange", function(){ if(svState.open && document.visibilityState==="visible") svWake(true); });
+  ["pointerdown","keydown","touchstart","wheel"].forEach(function(t){ document.addEventListener(t, svResetIdle, {passive:true}); });
+  svResetIdle();
 })();
 
 /* ---------- タイムライン（v57、サイネージ融合） ----------
