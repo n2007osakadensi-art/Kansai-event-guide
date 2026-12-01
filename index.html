@@ -1455,6 +1455,8 @@
   .sv-drift{position:relative;flex:1;display:flex;flex-direction:column;justify-content:space-evenly;animation:svDrift 300s ease-in-out infinite alternate;min-height:0}
   @keyframes svDrift{from{transform:translate(0,0)}to{transform:translate(10px,14px)}}
   .sv-lane{overflow:hidden;padding:12px 0}
+  .sv-lane .sg-ticker-track{animation-duration:100s}
+  .sv-lane.big .sg-ticker-track{animation-duration:130s}
   .sv-lane .sg-ticker-seq{font-size:clamp(17px,2.6vw,26px)}
   .sv-lane.big .sg-ticker-seq{font-size:clamp(24px,4.4vw,42px);font-weight:700}
   .sv-lane .rev{animation-direction:reverse}
@@ -1474,10 +1476,10 @@
   .sv-controls{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:10px;opacity:0;pointer-events:none;transition:opacity .3s;z-index:3}
   .sv-controls.show{opacity:1;pointer-events:auto}
   .sv-controls button{background:rgba(20,21,26,.88);color:#f4f2ec;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:10px 18px;font-size:14px;cursor:pointer}
-  .sv-flash{position:absolute;left:0;right:0;top:16%;display:none;align-items:stretch;background:#b3352b;color:#fff;min-height:56px;z-index:2;box-shadow:0 6px 30px rgba(0,0,0,.5)}
+  .sv-flash{position:absolute;left:0;right:0;bottom:0;display:none;align-items:stretch;background:rgba(150,35,26,.94);color:#fff;min-height:42px;z-index:2;box-shadow:0 -4px 18px rgba(0,0,0,.35)}
   .sv-flash.show{display:flex}
-  .sv-flash-label{flex:none;display:flex;align-items:center;background:#7e1f16;color:#fff;font-weight:800;letter-spacing:.18em;padding:0 16px;font-size:15px}
-  .sv-flash .sg-ticker-seq{font-size:clamp(17px,2.6vw,26px);font-weight:700}
+  .sv-flash-label{flex:none;display:flex;align-items:center;background:rgba(110,22,14,.95);color:#fff;font-weight:800;letter-spacing:.18em;padding:0 12px;font-size:13px}
+  .sv-flash .sg-ticker-seq{font-size:clamp(14px,2.2vw,20px);font-weight:700}
   .sv-flash-sep{margin:0 18px;color:#ffd97a}
   .sv-jihou{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(5,6,8,.88);z-index:4;text-align:center;padding:20px}
   .sv-jihou.show{display:flex;animation:svJihouIn .45s ease both}
@@ -1487,6 +1489,29 @@
   .sv-jihou-msg{font-size:clamp(18px,3.4vw,28px);font-weight:700;margin-top:6px}
   .sv-jihou-sub{color:rgba(244,242,236,.8);font-size:clamp(14px,2.4vw,20px);margin-top:10px}
   @media (prefers-reduced-motion: reduce){.sv-jihou.show{animation:none}}
+  /* スクリーンセーバは「流れる文字を見る」ために明示的に開始する表示なので、
+     端末の視差効果を減らす設定でも、セーバ内の流れる文字だけは生かす（v398） */
+  @media (prefers-reduced-motion: reduce){.sv-overlay .sg-ticker-track{animation-name:sgtick;animation-timing-function:linear;animation-iteration-count:infinite}}
+  /* スマホ横向き（v398）: 高さが無いので vh 基準に切り替え、発車標も圧縮する */
+  @media (orientation: landscape){
+    .sv-lane{padding:5px 0}
+    .sv-lane .sg-ticker-seq{font-size:clamp(15px,3.6vh,24px)}
+    .sv-lane.big .sg-ticker-seq{font-size:clamp(22px,6.4vh,40px)}
+    .sv-boardwrap{padding:2vh 3vw}
+    .sv-board-head>span:first-child{font-size:clamp(17px,4.2vh,28px)}
+    .sv-b-row{padding:6px 8px;grid-template-columns:80px 1fr auto}
+    .sv-b-time{font-size:clamp(15px,3.6vh,24px)}
+    .sv-b-title{font-size:clamp(14px,3.4vh,22px)}
+    .sv-b-venue{font-size:clamp(11px,2.5vh,15px)}
+    .sv-b-status{font-size:clamp(12px,2.8vh,17px)}
+    .sv-jihou-time{font-size:clamp(54px,22vh,130px)}
+    .sv-jihou-msg{font-size:clamp(16px,4vh,26px)}
+    .sv-clock{font-size:12.5px;top:10px;right:14px}
+    .sv-controls{bottom:12px}
+    .sv-flash{min-height:38px}
+    .sv-flash .sg-ticker-seq{font-size:clamp(13px,3vh,19px)}
+    .sv-flash-label{font-size:12px;padding:0 10px}
+  }
   @media (prefers-reduced-motion: reduce){.sv-drift{animation:none}.sv-b-row{animation:none}}
   /* タイムライン（v57、サイネージ融合）: サイネージの全画面スライドを土台に、
      端末内の利用（推し・お気に入り・好み・閲覧傾向）だけで並べる没入型フィード。
@@ -1625,7 +1650,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v397';
+  window.__kgShell='v398';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -13737,7 +13762,8 @@ function svBoardRows(nowMin){
     var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin;
     return as-bs;
   });
-  return list.slice(0,9).map(function(ev){
+  var svCap=(typeof window!=="undefined" && window.innerHeight && window.innerHeight<500)? 6 : 9;
+  return list.slice(0,svCap).map(function(ev){
     var st="";
     if(ev.date===today && ev.startMin!=null && ev.startMin<=nowMin && isOngoing(ev)) st="開催中";
     else if(ev.date===today && ev.startMin!=null && ev.startMin>=nowMin && ev.startMin-nowMin<=90) st="あと"+(ev.startMin-nowMin)+"分";
@@ -13773,12 +13799,20 @@ function svRenderBoard(scramble){
   }).join("");
   if(scramble && !sgReducedMotion()) svScrambleTitles(wrap);
 }
-function svFit(track, speed){
-  if(sgReducedMotion()){ track.style.animationDuration=""; return; }
+function svFit(track, speed, force){
+  if(sgReducedMotion() && !force){ track.style.animationDuration=""; return; }
   requestAnimationFrame(function(){
     var w=track.scrollWidth/2;
     if(w>0){ var dur=Math.max(20, Math.round(w/speed))+"s"; if(track.style.animationDuration!==dur) track.style.animationDuration=dur; }
   });
+}
+/* 流れの速さを測り直す（回転・リサイズ・表示直後の再測定用、v398） */
+function svRefit(){
+  if(!svState.open) return;
+  ["svLane1","svLane2","svLane3"].forEach(function(id,i){
+    var tr=sgEl(id); if(tr && tr.innerHTML) svFit(tr, [42,26,50][i], true);
+  });
+  var ft=sgEl("svFlashTrack"); if(ft && ft.innerHTML) svFit(ft, 70, true);
 }
 function svShowBg(idx){
   var a=sgEl("svBgA"), b=sgEl("svBgB"); if(!a || !b) return;
@@ -13795,8 +13829,10 @@ function svBuildFlow(){
   ["svLane1","svLane2","svLane3"].forEach(function(id,i){
     var tr=sgEl(id); if(!tr) return;
     tr.innerHTML=lanes[i].length? sgTickerTrackHTML(lanes[i]) : "";
-    svFit(tr, [42,26,50][i]);
+    svFit(tr, [42,26,50][i], true);
   });
+  /* 表示直後はレイアウトが落ち着かず測り損ねることがあるため、少し置いて測り直す */
+  setTimeout(svRefit, 600);
   var imgs=[], seen={};
   d.tickerEvents.forEach(function(item){ var u=item.ev && item.ev.imageUrl; if(u && !seen[u]){ seen[u]=1; imgs.push(u); } });
   svState.bgList=imgs.slice(0,8); svState.bgIdx=0; svState.bgFlip=false;
@@ -13961,9 +13997,9 @@ function svRunFlash(){
   var band=sgEl("svFlash"), track=sgEl("svFlashTrack"); if(!band || !track) return;
   var seq=items.map(function(s){ return esc(s); }).join('<span class="sv-flash-sep">●</span>');
   track.innerHTML='<div class="sg-ticker-seq">'+seq+'</div><div class="sg-ticker-seq" aria-hidden="true">'+seq+'</div>';
-  svFit(track, 70);
+  svFit(track, 70, true);
   band.classList.add("show"); svState.flashOn=true;
-  setTimeout(function(){ band.classList.remove("show"); svState.flashOn=false; }, 24000);
+  setTimeout(function(){ band.classList.remove("show"); svState.flashOn=false; }, 18000);
 }
 function svShowJihou(){
   var ov=sgEl("svJihou"); if(!ov) return;
@@ -14030,8 +14066,8 @@ function openScreensaver(){
   svState.boardTimer=setInterval(function(){ if(svState.open && svState.style==="board") svRenderBoard(false); }, 60000);
   if(svState.flashTimer) clearInterval(svState.flashTimer);
   if(svState.flashKick) clearTimeout(svState.flashKick);
-  svState.flashKick=setTimeout(svRunFlash, 20000);
-  svState.flashTimer=setInterval(svRunFlash, 90000);
+  svState.flashKick=setTimeout(svRunFlash, 45000);
+  svState.flashTimer=setInterval(svRunFlash, 120000);
   svShowControls();
   svWake(true);
   try{ var p=document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if(p && p.catch) p.catch(function(){}); }catch(e){}
@@ -14085,6 +14121,10 @@ window.KG_SAVER={open:openScreensaver, close:closeScreensaver, rows:svBoardRows,
   });
   var ov=sgEl("svOverlay"); if(ov) ov.addEventListener("pointerdown", function(){ svShowControls(); });
   document.addEventListener("keydown", function(e){ if(svState.open && e.key==="Escape") closeScreensaver(); });
+  var svRszT=null;
+  function svOnResize(){ if(!svState.open) return; if(svRszT) clearTimeout(svRszT); svRszT=setTimeout(function(){ svRefit(); if(svState.style==="board") svRenderBoard(false); }, 250); }
+  window.addEventListener("resize", svOnResize);
+  window.addEventListener("orientationchange", svOnResize);
   document.addEventListener("visibilitychange", function(){ if(svState.open && document.visibilityState==="visible") svWake(true); });
   ["pointerdown","keydown","touchstart","wheel"].forEach(function(t){ document.addEventListener(t, svResetIdle, {passive:true}); });
   svResetIdle();
