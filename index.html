@@ -1654,7 +1654,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v401';
+  window.__kgShell='v402';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -1813,7 +1813,6 @@
   <div class="site-in">
     <h1><button type="button" id="siteTitleBtn" class="site-title-btn" aria-label="トップに戻る">関西イベントガイド<span class="trial">（シート＋Notion試作）</span></button></h1>
     <div class="meta-line">
-      <span class="hist-nav"><button type="button" id="histBack" class="hist-btn" aria-label="前のページに戻る" disabled>‹ 戻る</button><button type="button" id="histFwd" class="hist-btn" aria-label="次のページに進む" disabled>進む ›</button></span>
       <span>最終更新：<strong id="updatedAt">2026年11月21日 07:23</strong></span>
       <span><button type="button" data-open-help style="border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:4px 12px;min-height:40px;margin-right:6px">使い方</button><button type="button" id="kg-account-open" style="border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:4px 12px;min-height:40px">ログイン / 同期</button></span>
       <span><button type="button" id="kg-editor-open" style="border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:4px 12px;min-height:40px">＋ 新規登録・修正</button></span>
@@ -2361,6 +2360,7 @@
     </div>
     <div class="help-sec"><h3>イベントの探し方</h3>
       <ul>
+        <li><strong>戻る・進む</strong>：画面の左端から右へスワイプすると、前に見ていた画面に戻れます。右端から左へスワイプすると、戻った先の画面へ進めます。写真の拡大表示やカレンダーの上など、横スワイプに別の役目がある場所では働きません。</li>
         <li>上の検索欄には、イベント名・出演者名・会場名・主催者名の、どれを入れても探せます。名前の一部だけでも探せますし、入力の途中でも候補が出ます。</li>
         <li>読み方でも探せます。カタカナでもひらがなでも大丈夫で、記号まじりの名前も読み方で引けるように登録しています（たとえば「∀-Chu☆」は「オルチュ」で探せます）。</li>
         <li>表記の違いは気にしなくて大丈夫です。英字の大文字・小文字、全角・半角、ひらがなとカタカナの違い、小さい仮名（ゃ・っ）、長音（ー）の有無、スペースや記号の有無は、自動でそろえて照合します。</li>
@@ -10210,6 +10210,62 @@ function kgHistGo(d){
   var hf=document.getElementById("histFwd"); if(hf) hf.addEventListener("click", function(){ kgHistGo(1); });
   kgHistPush();
   kgHistSync();
+})();
+/* ---------- 端スワイプで戻る・進む（v402、Kota依頼） ----------
+   左端（24px以内）から右へ大きくスワイプすると「戻る」、右端から左へは
+   「進む」。判定は kgEdgeFire（横移動64px以上かつ縦より優位なときだけ）。
+   干渉の切り分けは kgEdgeBlocked に集約する */
+function kgEdgeDir(x, w){
+  if(x<=24) return "back";
+  if(x>=w-24) return "fwd";
+  return null;
+}
+function kgEdgeFire(dir, dx, dy){
+  if(Math.abs(dx)<64 || Math.abs(dx)<=Math.abs(dy)*1.6) return 0;
+  if(dir==="back" && dx>0) return -1;
+  if(dir==="fwd" && dx<0) return 1;
+  return 0;
+}
+function kgEdgeBlocked(t){
+  if(typeof lbOpen!=="undefined" && lbOpen) return true;
+  if(typeof tlState!=="undefined" && tlState.open) return true;
+  if(typeof filterIsOpen==="function" && filterIsOpen()) return true;
+  if(document.querySelector(".psheet.open, #svOverlay.open, .page-overlay.open")) return true;
+  var lp=document.getElementById("lpSheet"), sh=document.getElementById("shSheet");
+  if(lp && !lp.classList.contains("hidden")) return true;
+  if(sh && !sh.classList.contains("hidden")) return true;
+  if(!t || !t.closest) return true;
+  if(t.closest("input, textarea, select")) return true;
+  if(t.closest("#calGrid")) return true;
+  var n=t;
+  while(n && n!==document.body){
+    if(n.clientWidth && n.scrollWidth>n.clientWidth+4){
+      var ox="";
+      try{ ox=getComputedStyle(n).overflowX; }catch(e){}
+      if(ox==="auto" || ox==="scroll") return true;
+    }
+    n=n.parentElement;
+  }
+  return false;
+}
+(function(){
+  var gDir=null, gX=0, gY=0;
+  document.addEventListener("touchstart", function(e){
+    gDir=null;
+    if(!e.touches || e.touches.length!==1) return;
+    var x=e.touches[0].clientX;
+    var dir=kgEdgeDir(x, window.innerWidth);
+    if(!dir) return;
+    if(kgEdgeBlocked(e.target)) return;
+    gDir=dir; gX=x; gY=e.touches[0].clientY;
+  }, {passive:true});
+  document.addEventListener("touchend", function(e){
+    if(!gDir) return;
+    var dir=gDir; gDir=null;
+    var t=e.changedTouches && e.changedTouches[0]; if(!t) return;
+    var go=kgEdgeFire(dir, t.clientX-gX, t.clientY-gY);
+    if(go) kgHistGo(go);
+  }, {passive:true});
 })();
 if(els.xmasSubs){
   els.xmasSubs.addEventListener("click", function(e){
