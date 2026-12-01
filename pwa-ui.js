@@ -5,28 +5,14 @@
   var swStatus='このブラウザではオフライン用キャッシュを利用できません。';
   var secureContext=location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1';
   if('serviceWorker' in navigator&&secureContext){
-    /* 更新を「開いている画面」にも届ける（2026-11-24）:
-       新しい版が有効になったら一度だけ自動で読み直す。これが無いと、
-       タブを開いたままの利用者には修正がいつまでも届かない。
-       初回登録（まだ管理者がいない）では読み直さない。 */
+    /* 更新は裏処理で完結させる（v394、Kota指示）:
+       新しい版は裏で受け取って入れ替え、開いている画面は読み直さない。
+       見ている最中にトップページへ戻されることがないよう、更新による
+       自動リロードはしない。新しい版は、次にアプリを開いたときに反映される。 */
     var hadController=!!navigator.serviceWorker.controller;
-    var swReloadAt=0;
-    try{ swReloadAt=parseInt(localStorage.getItem('kg_sw_reload_at')||'0',10)||0; }catch(e){}
-    var swUpdatePending=false;
-    function swReloadNow(){
-      if(Date.now()-swReloadAt<60000) return;
-      try{ localStorage.setItem('kg_sw_reload_at',String(Date.now())); }catch(e){}
-      location.reload();
-    }
     navigator.serviceWorker.addEventListener('controllerchange',function(){
       if(!hadController) return;
-      /* v381: 見ている最中は読み直さない。新版の反映は、画面が隠れた
-         （アプリを切り替えた・閉じた）瞬間まで先送りする */
-      if(document.hidden){ swReloadNow(); return; }
-      swUpdatePending=true;
-    });
-    document.addEventListener('visibilitychange',function(){
-      if(document.hidden && swUpdatePending){ swUpdatePending=false; swReloadNow(); }
+      window.__kgUpdateReady=true; /* 次回起動で新版になる合図だけ残す */
     });
     navigator.serviceWorker.register('./pwa-worker.js',{scope:'./',updateViaCache:'none'})
       .then(function(reg){
