@@ -9,7 +9,7 @@
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v388';
+var CACHE_NAME=CACHE_PREFIX+'v391';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
@@ -161,5 +161,45 @@ self.addEventListener('fetch',function(event){
       }
       return new Response('',{status:503,statusText:'Offline'});
     }
+  })());
+});
+
+/* プッシュ通知（v390）: 基盤（kg-push）から届いた通知を表示し、
+   タップで該当ページを開く。ペイロードは {title, body, url, tag} */
+self.addEventListener('push',function(event){
+  var data={title:'関西イベントガイド',body:'',url:'./',tag:''};
+  if(event.data){
+    try{
+      var j=event.data.json();
+      if(j.title)data.title=j.title;
+      if(j.body)data.body=j.body;
+      if(j.url)data.url=j.url;
+      if(j.tag)data.tag=j.tag;
+    }catch(e){
+      try{ data.body=event.data.text(); }catch(ignore){}
+    }
+  }
+  event.waitUntil(self.registration.showNotification(data.title,{
+    body:data.body,
+    tag:data.tag||undefined,
+    data:{url:data.url},
+    icon:'./icons/icon-192.png',
+    badge:'./icons/icon-192.png'
+  }));
+});
+
+self.addEventListener('notificationclick',function(event){
+  event.notification.close();
+  var target=(event.notification.data&&event.notification.data.url)||'./';
+  event.waitUntil((async function(){
+    var wins=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    for(var i=0;i<wins.length;i++){
+      var win=wins[i];
+      if('focus' in win){
+        try{ await win.navigate(target); }catch(ignore){}
+        return win.focus();
+      }
+    }
+    if(self.clients.openWindow)return self.clients.openWindow(target);
   })());
 });
