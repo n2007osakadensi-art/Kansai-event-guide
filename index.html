@@ -1015,6 +1015,10 @@
   .suggest button .sk{flex:none;font-size:11px;font-weight:800;color:#fff;border-radius:999px;padding:2px 8px}
   .search-wrap{position:relative;flex:1;display:flex}
   .badge-ended{position:absolute;left:8px;bottom:8px;z-index:3;background:rgba(30,30,30,.85);color:#fff;font-size:12px;font-weight:800;border-radius:999px;padding:4px 10px}
+  .ev-stamp{position:absolute;top:36px;right:10px;z-index:4;transform:rotate(-8deg);font-weight:900;letter-spacing:.1em;padding:3px 10px;border:3px double currentColor;border-radius:6px;background:rgba(255,255,255,.85);color:#c22f2f;pointer-events:none;font-size:15px;line-height:1.3;box-shadow:0 1px 4px rgba(0,0,0,.18)}
+  .ev-stamp.st-postpone{color:#cf7410}
+  .ev-stamp.st-soldout{color:#27407c;font-size:12px;letter-spacing:.06em}
+  .modal-media .ev-stamp{top:12px}
   .badge-now{position:absolute;left:8px;bottom:8px;z-index:3;background:var(--accent);color:#fff;font-size:12px;font-weight:800;border-radius:999px;padding:4px 10px}
   .badge-pending{position:absolute;left:8px;top:8px;z-index:3;background:#b8860b;color:#fff;font-size:12px;font-weight:800;border-radius:999px;padding:4px 10px}
   .pending-note{margin:10px 0 0;font-size:13px;line-height:1.6;font-weight:700;color:#8a6508;background:#fdf3d7;border:1px solid #e3c565;border-radius:10px;padding:10px 12px}
@@ -1654,7 +1658,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v406';
+  window.__kgShell='v407';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -3970,6 +3974,7 @@ function cardHTML(ev){
     ? '<img src="'+esc(mediaList[0])+'" alt="'+esc(ev.title)+' のフライヤー画像" loading="lazy" data-fallback="1" data-fbk="'+esc(ev.id)+':0" data-fbmode="card"><div class="ph hidden" style="background:'+catColor(ev.category)+'"><div class="ph-cat">'+catIcon(ev.category,24)+esc(ev.category||"イベント")+'</div><div class="ph-sub">'+esc(fmtDate(ev.date))+'</div></div>'
     : '<div class="ph" style="background:'+catColor(ev.category)+'"><div class="ph-cat">'+catIcon(ev.category,24)+esc(ev.category||"イベント")+'</div><div class="ph-sub">'+esc(fmtDate(ev.date))+'</div></div>';
   var ended=isEnded(ev), ongoing=isOngoing(ev), longRun=isLongRun(ev);
+  var stamp=evStampOf(ev);
   var nextPerf=perfNextText(ev);
   var stateBadge = ended ? '<span class="badge-ended">終了</span>' : (ongoing && ev.dateEnd ? '<span class="badge-now">開催中</span>' : (ongoing ? '<span class="badge-now">本日開催</span>' : ""));
   var pc=priceClassOf(ev);
@@ -3979,6 +3984,7 @@ function cardHTML(ev){
     + (oshi?'<span class="oshi-badge">★ 推し出演</span>':"")
     + (ev._pending?'<span class="badge-pending">反映待ち</span>':"")
     + stateBadge
+    + (stamp?'<span class="ev-stamp '+stamp.cls+'">'+stamp.text+'</span>':"")
     + '<button class="fav-btn'+(isFav?" on":"")+'" type="button" data-fav="'+esc(ev.id)+'" aria-label="お気に入り" aria-pressed="'+isFav+'">'+(isFav?"♥":"♡")+'</button>'
     + '</div><div class="card-body">'
     + '<div class="card-date">'+esc(dateLabel(ev))+(ev.timeLabel?'<span class="time">'+esc(ev.timeLabel)+'</span>':"")+'</div>'
@@ -5072,6 +5078,32 @@ function hasCancelChange(ev){
   var b=String(ev.notes||"")+"\n"+String(ev.description||"");
   for(var i=0;i<CANCEL_BODY_MARKS.length;i++){ if(b.indexOf(CANCEL_BODY_MARKS[i])>=0) return true; }
   return false;
+}
+/* 状態スタンプ（v407）: 中止・雨天中止・延期・完売を実施記録の印から判定する。
+   hasCancelChange と同じ流儀で、条件文の角括弧（雨天決行・荒天中止・〜の場合）は
+   実施記録とみなさない。優先順位は 雨天中止＞中止＞延期＞完売 */
+function evStampOf(ev){
+  var t=String(ev.title||"");
+  var b=t+"\n"+String(ev.notes||"")+"\n"+String(ev.description||"");
+  var rain=false, cancel=false, postpone=false, soldout=false;
+  if(t.indexOf("【中止】")===0) cancel=true;
+  if(t.indexOf("【延期】")===0) postpone=true;
+  if(t.indexOf("【完売】")===0) soldout=true;
+  var toks=b.match(/【[^】]*】/g)||[];
+  for(var i=0;i<toks.length;i++){
+    var tok=toks[i];
+    var cond=(tok.indexOf("決行")>=0 || tok.indexOf("荒天")>=0 || tok.indexOf("場合")>=0);
+    if(tok.indexOf("雨天中止")>=0 && !cond) rain=true;
+    else if(tok.indexOf("中止")>=0 && !cond) cancel=true;
+    if((tok.indexOf("延期")>=0 || tok.indexOf("順延")>=0) && !cond) postpone=true;
+    if(tok.indexOf("完売")>=0) soldout=true;
+  }
+  if(!rain && b.indexOf("開催中止")>=0) cancel=true;
+  if(rain) return {text:"雨天中止", cls:"st-cancel"};
+  if(cancel) return {text:"中止", cls:"st-cancel"};
+  if(postpone) return {text:"延期", cls:"st-postpone"};
+  if(soldout) return {text:"SOLD OUT", cls:"st-soldout"};
+  return null;
 }
 var spKeysMemo={fp:null, map:null};
 function selPerfKeys(){
@@ -8001,6 +8033,7 @@ function openModal(ev){
   var myActs=desc?myttActsOf(ev):{};
   var myIsPeriod=!!(ev.dateEnd && ev.dateEnd>ev.date);
   var myOpenCount=myIsPeriod? myttLoad().filter(function(p){ return p.evId===String(ev.id); }).length : myttCountForDate(ev.date);
+  var evStamp=evStampOf(ev);
   var myPicked={}; myttLoad().forEach(function(p){ myPicked[p.key]=true; });
   var descHTML="";
   if(desc){
@@ -8039,7 +8072,7 @@ function openModal(ev){
   }
   els.modal.innerHTML =
     '<button type="button" class="modal-backbar" id="modalBackBar">‹ タイムラインに戻る</button>'
-    + '<div class="modal-media'+(imgList.length?"":" noimg")+'">'+media+(imgList.length?'<button class="zoom-btn" type="button" data-lbopen="cur" aria-label="'+esc(ev.title)+' の画像を拡大表示">画像を拡大</button>':"")+'</div><div class="modal-in">'
+    + '<div class="modal-media'+(imgList.length?"":" noimg")+'">'+media+(imgList.length?'<button class="zoom-btn" type="button" data-lbopen="cur" aria-label="'+esc(ev.title)+' の画像を拡大表示">画像を拡大</button>':"")+(evStamp?'<span class="ev-stamp '+evStamp.cls+'">'+evStamp.text+'</span>':"")+'</div><div class="modal-in">'
     + '<div class="close-row"><span class="cat-chip" style="background:'+catColor(ev.category)+'">'+catIcon(ev.category,13)+esc(ev.category||"イベント")+'</span>'
     + '<button class="close-btn" type="button" id="modalClose" aria-label="閉じる">✕</button></div>'
     + '<h2 id="modalTitle">'+esc(ev.title)+'</h2>'
