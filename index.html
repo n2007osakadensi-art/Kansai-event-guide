@@ -1650,7 +1650,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v398';
+  window.__kgShell='v399';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7817,6 +7817,22 @@ function relatedEventsOf(ev){
   out.sort(function(a,b){ if(a.date!==b.date) return a.date<b.date?-1:1; var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin; return as-bs; });
   return out;
 }
+/* 次回開催の最小限レコード判定（v399）：時刻・出演者・料金・画像がすべて
+   未定のレコードは「詳細は後日発表」として扱う。詳細未発表は情報不備では
+   ない（Kota 2026-12-01 の次回開催ルール）。出演者なし確定（performersNone）
+   や無料（isFree／料金区分あり）は「未定」ではないので最小限に数えない */
+function relIsMinimal(ev2){
+  if(!ev2) return false;
+  var perfMissing=!ev2.performersNone && !String(ev2.performers||"").trim();
+  var priceMissing=!String(ev2.price||"").trim() && !ev2.isFree && !ev2.priceClass;
+  return ev2.startMin==null && perfMissing && priceMissing && eventImageList(ev2).length===0;
+}
+function relNextNote(ev2, isNext){
+  var parts=[];
+  if(isNext) parts.push("次回開催");
+  if(relIsMinimal(ev2)) parts.push("詳細は後日発表");
+  return parts.join("・");
+}
 function relatedEventsHTML(ev){
   var selfId=String(ev.id);
   var used={}; used[selfId]=1;
@@ -7824,7 +7840,17 @@ function relatedEventsHTML(ev){
   function byDateAsc(a,b){ if(a.date!==b.date) return a.date<b.date?-1:1; var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin; return as-bs; }
   function take(list){ var out=[]; list.forEach(function(e2){ var k=String(e2.id); if(!used[k]){ used[k]=1; out.push(e2); } }); return out; }
   var structured=relatedEventsOf(ev);
-  if(structured.length) axes.push({label:"同時開催・関連イベント", list:take(structured), total:structured.length});
+  if(structured.length){
+    var st2=take(structured);
+    if(st2.length){
+      /* 次回＝自分より後の日付で最も近い1件（structured は日付昇順）。
+         最小限レコードには「詳細は後日発表」を併記する（v399） */
+      var snotes2={}, nextSt=null;
+      st2.forEach(function(e2){ if(!nextSt && ev.date && e2.date && e2.date>ev.date) nextSt=e2; });
+      st2.forEach(function(e2){ var n2=relNextNote(e2, !!nextSt && String(e2.id)===String(nextSt.id)); if(n2) snotes2[String(e2.id)]=n2; });
+      axes.push({label:"同時開催・関連イベント", list:st2, total:structured.length, notes:snotes2, timeTba:true});
+    }
+  }
   var bk=episodeBaseKey(ev.title);
   /* 他の開催日（v179）：「次の日程」が伝わる並びにする。同日→今後（近い順）→
      過去（近い順）。先頭が次回にあたる場合は行に「次回」と出す */
@@ -7928,13 +7954,23 @@ function relatedEventsHTML(ev){
         var lab=esc(fmtDate(e2.date))+(dateCount[e2.date]>1 && e2.startMin!=null? ' '+esc(minToTime(e2.startMin)) : '');
         var inner=(nextId && String(e2.id)===nextId? '<span class="rel-chip-next">次回</span>' : '')+'<span>'+lab+'</span>';
         return isSelf? '<span class="rel-chip on" aria-current="true">'+inner+'</span>' : '<button type="button" class="rel-chip" data-rel-id="'+esc(String(e2.id))+'">'+inner+'</button>';
-      }).join("")+'</div></div>';
+      }).join("")+'</div>';
+      /* 次回が最小限レコードのときは、チップだけでは会場と詳細未発表が
+         伝わらないので、タップで遷移できる1行を足す（v399） */
+      if(nextId){
+        var nev=null;
+        ax.list.forEach(function(e2){ if(String(e2.id)===nextId) nev=e2; });
+        if(nev && relIsMinimal(nev)){
+          html+='<button type="button" class="rel-row" data-rel-id="'+esc(String(nev.id))+'"><span class="rel-date">'+esc(fmtDate(nev.date))+(nev.startMin!=null? ' '+esc(minToTime(nev.startMin)) : ' 時刻未定')+'</span><span class="rel-title">'+esc(nev.title)+'</span><span class="rel-venue">'+esc(nev.venue||"会場未定")+'</span><span class="rel-note">次回開催・詳細は後日発表</span></button>';
+        }
+      }
+      html+='</div>';
       return;
     }
     html+=ax.list.slice(0, ax.max||5).map(function(e2){
-      var tm=e2.startMin!=null? ' '+esc(minToTime(e2.startMin))+(ax.range&&e2.endMin!=null&&e2.endMin>e2.startMin?'–'+esc(minToTime(e2.endMin)):'') : '';
+      var tm=e2.startMin!=null? ' '+esc(minToTime(e2.startMin))+(ax.range&&e2.endMin!=null&&e2.endMin>e2.startMin?'–'+esc(minToTime(e2.endMin)):'') : (ax.timeTba? ' 時刻未定' : '');
       var rnote=(ax.notes && ax.notes[String(e2.id)])? '<span class="rel-note">'+esc(ax.notes[String(e2.id)])+'</span>' : '';
-      var vspan=ax.venueMode? (e2.vs? '<span class="rel-venue">'+esc(e2.vs)+'</span>' : '') : '<span class="rel-venue">'+esc(e2.venue||"")+'</span>';
+      var vspan=ax.venueMode? (e2.vs? '<span class="rel-venue">'+esc(e2.vs)+'</span>' : '') : '<span class="rel-venue">'+esc(e2.venue||"会場未定")+'</span>';
       return '<button type="button" class="rel-row" data-rel-id="'+esc(String(e2.id))+'"><span class="rel-date">'+esc(fmtDate(e2.date))+tm+'</span><span class="rel-title">'+esc(e2.title)+'</span>'+vspan+rnote+'</button>';
     }).join("");
     if(ax.org) html+='<button type="button" class="rel-row" data-org-open="'+esc(ax.org)+'"><span class="rel-title">主催「'+esc(ax.org)+'」の全スケジュールを見る →</span></button>';
@@ -7995,6 +8031,7 @@ function openModal(ev){
     + '<button class="close-btn" type="button" id="modalClose" aria-label="閉じる">✕</button></div>'
     + '<h2 id="modalTitle">'+esc(ev.title)+'</h2>'
     + (ev._pending?'<p class="pending-note">反映待ち：あなたが送信した内容を、この端末だけに表示しています。確認のうえガイドへ反映されると、正式な掲載に切り替わります。</p>':"")
+    + (relIsMinimal(ev) && !isEnded(ev)?'<p class="pending-note">次回開催の告知時点の情報です。時刻・出演者・料金などの詳細は後日発表されます。</p>':"")
     + '<dl class="detail">'
     + '<dt>日時</dt><dd>'+esc(dateLabel(ev))+(ev.timeLabel?"　"+esc(ev.timeLabel):"")+'</dd>'
     + ((ev.venuesList && ev.venuesList.length>=2)?'<dt>会場</dt><dd class="venue-multi">'+ev.venuesList.map(function(v){ return '<button type="button" class="venue-link" data-venue-open="'+esc(v)+'">'+esc(v)+'</button>'; }).join("")+vsChipHTML(ev)+'</dd>':(ev.venue?'<dt>会場</dt><dd><button type="button" class="venue-link" data-venue-open="'+esc(ev.venue)+'">'+esc(ev.venue)+'</button>'+vsChipHTML(ev)+'</dd>':""))
