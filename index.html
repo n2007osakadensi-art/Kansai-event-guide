@@ -1654,7 +1654,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v403';
+  window.__kgShell='v404';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7993,6 +7993,8 @@ function openModal(ev){
   var isPlan=planIds.has(String(ev.id));
   var desc=parseDesc(ev.description);
   var myActs=desc?myttActsOf(ev):{};
+  var myIsPeriod=!!(ev.dateEnd && ev.dateEnd>ev.date);
+  var myOpenCount=myIsPeriod? myttLoad().filter(function(p){ return p.evId===String(ev.id); }).length : myttCountForDate(ev.date);
   var myPicked={}; myttLoad().forEach(function(p){ myPicked[p.key]=true; });
   var descHTML="";
   if(desc){
@@ -8000,7 +8002,7 @@ function openModal(ev){
     descHTML='<div class="tt-now-line'+(nowInfo.list.length?" on":"")+'" id="ttNowLine">'+(nowInfo.list.length?esc(ttNowLineText(nowInfo)):"")+'</div>'
       + '<div class="tt">'+desc.rows.map(function(r, ri){ var pp=descRowParts(r); var tx=(pp.label&&pp.text)?(pp.label+" "+pp.text):(pp.text||pp.label); if(!pp.time && !pp.label && /^【[^】]+】$/.test(tx)){ var svk=stageVenueKey(ev, tx.slice(1,-1)); if(svk) return '<button type="button" class="tt-row tt-head tt-head-link" data-venue-open="'+esc(svk)+'" data-tt-row="'+ri+'"><span>'+esc(tx)+'</span><span class="tt-head-go">会場DB ›</span></button>'; return '<div class="tt-row tt-head" data-tt-row="'+ri+'"><span>'+esc(tx)+'</span></div>'; } var ma=myActs[ri]; var mpk=ma&&myPicked[ma.key]; return '<div class="tt-row'+(nowInfo.rows[ri]?" now":"")+(mpk?" picked":"")+'" data-tt-row="'+ri+'"><span class="tt-time">'+esc(pp.time||"")+'</span><span>'+esc(tx)+'<span class="tt-now-badge">出演中</span></span>'+(ma?'<button type="button" class="tt-add'+(mpk?" on":"")+'" data-mytt-add="'+ri+'">'+(mpk?"✓ マイTT":"＋ マイTT")+'</button>':"")+'</div>'; }).join("")+'</div>'
       + (desc.note?'<div class="tt-note">'+esc(desc.note)+'</div>':"")
-      + (Object.keys(myActs).length?'<button type="button" class="mytt-open-btn" data-mytt-open="'+esc(ev.date||"")+'">マイタイムテーブル（'+myttCountForDate(ev.date)+'件の選択）</button>':"");
+      + (Object.keys(myActs).length?'<button type="button" class="mytt-open-btn" data-mytt-open="'+esc(ev.date||"")+'">マイタイムテーブル（'+myOpenCount+'件の選択）</button>':"");
   } else if(ev.description){
     descHTML='<div class="desc">'+esc(ev.description)+'</div>';
   } else if(detailsState==="pending"){ descHTML='<div class="desc" style="color:var(--muted)">出演者・詳細情報を読み込み中です…</div>'; }
@@ -11712,7 +11714,26 @@ function ttNowLineText(info){
    任意で自分の表に入れられる。保存は端末内（kg_mytt_v1）のみ（試験導入のため
    アカウント同期にはまだ含めない） */
 var MYTT_KEY="kg_mytt_v1";
-function myttLoad(){ try{ var a=JSON.parse(localStorage.getItem(MYTT_KEY)||"[]"); if(!Array.isArray(a)) return []; /* イベント単位の予定ブロック（v396で一時的に入れた形）は非対応に戻したため除く（v397） */ return a.filter(function(p){ return !(p && (p.block || /\|event$/.test(String(p.key||"")))); }); }catch(e){ return []; } }
+function myttLoad(){ try{ var a=JSON.parse(localStorage.getItem(MYTT_KEY)||"[]"); if(!Array.isArray(a)) return []; /* イベント単位の予定ブロック（v396で一時的に入れた形）は非対応に戻したため除く（v397） */ a=a.filter(function(p){ return !(p && (p.block || /\|event$/.test(String(p.key||"")))); }); myttMigratePeriodKeys(a); return a; }catch(e){ return []; } }
+/* v404: 期間イベントの選択キーが日付を含む形になったため、旧キーで保存された
+   期間イベント分の選択を1回だけ新キーへ書き換える（単日分は触らない） */
+function myttMigratePeriodKeys(a){
+  try{
+    if(localStorage.getItem("kg_mytt_mig_v404")) return;
+    if(typeof allEvents==="undefined" || !allEvents.length) return;
+    var changed=false;
+    a.forEach(function(p){
+      if(!p || !p.evId || !p.key || !p.date) return;
+      var seg=String(p.key).split("|"); if(seg.length!==4) return;
+      var ev=null; for(var i=0;i<allEvents.length;i++){ if(String(allEvents[i].id)===String(p.evId)){ ev=allEvents[i]; break; } }
+      if(!ev || !(ev.dateEnd && ev.dateEnd>ev.date)) return;
+      if(!(p.date>=ev.date && p.date<=ev.dateEnd)) return;
+      p.key=seg[0]+"|"+p.date+"|"+seg[1]+"|"+seg[2]+"|"+seg[3]; changed=true;
+    });
+    if(changed) try{ localStorage.setItem(MYTT_KEY, JSON.stringify(a)); }catch(e){}
+    localStorage.setItem("kg_mytt_mig_v404","1");
+  }catch(e){}
+}
 function myttSave(a){ try{ localStorage.setItem(MYTT_KEY, JSON.stringify(a)); }catch(e){} myttBadgeUpdate(); }
 function myttDatesWithPicks(){
   var m={}; myttLoad().forEach(function(p){ m[p.date]=(m[p.date]||0)+1; });
@@ -11861,7 +11882,7 @@ function myttActsOf(ev){
     if(!pp.time && !pp.label && /^【[^】]+】$/.test(tx)){ stage=tx.slice(1,-1); return; }
     if(pp.stage) stage=pp.stage;
     var ts=rfTimesOf(pp.time); if(!ts.length) return;
-    slots.push({i:i, s:ts[0], e:(ts.length>1?ts[1]:null), tx:tx, stage:stage});
+    slots.push({i:i, s:ts[0], e:(ts.length>1?ts[1]:null), tx:tx, stage:stage, rawTime:String(pp.time||"")});
   });
   for(var k=0;k<slots.length;k++){
     if(slots[k].e==null){
@@ -11869,11 +11890,52 @@ function myttActsOf(ev){
       slots[k].e=(nx!=null && nx>slots[k].s)?nx:((ev.endMin!=null && ev.endMin>slots[k].s)?ev.endMin:Math.min(slots[k].s+120, 24*60));
     }
   }
+  /* 期間イベント（連日を1件で掲載）の日割り（v404）: 行に日付の明記が
+     あればその日だけ、無ければ開催期間の全日（31日超の長期は初日のみ） */
+  var isPeriod=!!(ev.dateEnd && ev.dateEnd>ev.date);
+  var days=[];
+  if(isPeriod){
+    var dp0=String(ev.date).split("-"), cur=new Date(+dp0[0], (+dp0[1])-1, +dp0[2]);
+    for(var gi=0; gi<400; gi++){
+      var ds=cur.getFullYear()+"-"+("0"+(cur.getMonth()+1)).slice(-2)+"-"+("0"+cur.getDate()).slice(-2);
+      if(ds>ev.dateEnd) break;
+      days.push(ds);
+      if(ds===ev.dateEnd) break;
+      cur.setDate(cur.getDate()+1);
+    }
+    if(!days.length) days=[ev.date];
+  }
+  function resolveMD(m, d){
+    var y0=Number(String(ev.date).slice(0,4));
+    for(var dy=0; dy<=1; dy++){
+      var cds=(y0+dy)+"-"+("0"+m).slice(-2)+"-"+("0"+d).slice(-2);
+      if(cds>=ev.date && cds<=(ev.dateEnd||ev.date)) return cds;
+    }
+    return "";
+  }
+  function rowDay(sl){
+    var hay=sl.rawTime+" "+sl.tx, mm;
+    var re1=/(\d{1,2})[\/／](\d{1,2})/g, re2=/(\d{1,2})月(\d{1,2})日/g;
+    while((mm=re1.exec(hay))){ var r1=resolveMD(+mm[1], +mm[2]); if(r1) return r1; }
+    while((mm=re2.exec(hay))){ var r2=resolveMD(+mm[1], +mm[2]); if(r2) return r2; }
+    return "";
+  }
   var out={};
   slots.forEach(function(sl){
     var pa=myttParseActText(sl.tx);
     if(!pa.name || isNonPerfAct(pa.name)) return;
-    out[sl.i]={key:String(ev.id)+"|"+sl.stage+"|"+sl.s+"|"+pa.name, evId:String(ev.id), evTitle:ev.title||"", date:ev.date||"", stage:sl.stage, name:pa.name, s:sl.s, e:sl.e, tkText:pa.tkText, tkLabel:pa.tkLabel, ts:pa.ts, te:pa.te, tk:false};
+    var actDays;
+    if(!isPeriod){ actDays=[ev.date||""]; }
+    else {
+      var rd=rowDay(sl);
+      if(rd) actDays=[rd];
+      else if(days.length<=31) actDays=days;
+      else actDays=[ev.date];
+    }
+    actDays.forEach(function(ad){
+      var key=isPeriod? (String(ev.id)+"|"+ad+"|"+sl.stage+"|"+sl.s+"|"+pa.name) : (String(ev.id)+"|"+sl.stage+"|"+sl.s+"|"+pa.name);
+      out[isPeriod? (sl.i+"@"+ad) : sl.i]={key:key, evId:String(ev.id), evTitle:ev.title||"", date:ad, stage:sl.stage, name:pa.name, s:sl.s, e:sl.e, tkText:pa.tkText, tkLabel:pa.tkLabel, ts:pa.ts, te:pa.te, tk:false};
+    });
   });
   return out;
 }
@@ -12309,7 +12371,7 @@ function myttEvCardHTML(hx, pickedKeys){
   var badge=si.multi?'<span class="mytt-badge">'+(si.circuit?"サーキット":"複数ステージ")+'（'+si.n+'）</span>':"";
   return '<button type="button" class="mytt-evcard" data-mytt-open-ev="'+esc(String(ev.id))+'">'
     +'<span class="ec-title">'+esc(ev.title)+badge+'</span>'
-    +'<span class="ec-sub">'+esc(fmtDate(ev.date))+'／'+esc(ev.venue||"")+'</span>'
+    +'<span class="ec-sub">'+esc((ev.dateEnd && ev.dateEnd>ev.date)? dateLabel(ev) : fmtDate(ev.date))+'／'+esc(ev.venue||"")+'</span>'
     +((ev.venuesList && ev.venuesList.length>=2)?'<span class="ec-venues">'+ev.venuesList.map(function(v){ return esc(String(v).replace(/（[^）]*）$/,"")); }).join("／")+'</span>':"")
     +'<span class="ec-n">出演 '+list.length+'組'+(pickedN?'・<b>選択 '+pickedN+'組</b>':'')+'<span class="ec-go">選ぶ ›</span></span></button>';
 }
@@ -12322,9 +12384,10 @@ function myttEvListHTML(){
   }
   var date=myttState.date, out=[];
   allEvents.forEach(function(ev){
-    if(ev.date!==date) return;
-    var acts=myttActsOfCached(ev);
-    if(acts && Object.keys(acts).length) out.push({ev:ev, acts:acts});
+    if(!(ev.date<=date && date<=(ev.dateEnd||ev.date))) return;
+    var acts=myttActsOfCached(ev); if(!acts) return;
+    var dayActs={}; Object.keys(acts).forEach(function(k){ if(acts[k].date===date) dayActs[k]=acts[k]; });
+    if(Object.keys(dayActs).length) out.push({ev:ev, acts:dayActs});
   });
   if(out.length) return out.map(function(hx){ return myttEvCardHTML(hx, pickedKeys); }).join("");
   if(typeof detailsState!=="undefined" && (detailsState==="pending" || detailsState==="none")) return '<p style="color:var(--muted);line-height:1.7">詳細情報を読み込み中です。タイムテーブルは、詳細の読み込みが終わると選べるようになります（終わると自動で表示し直します）。</p>';
@@ -12334,9 +12397,9 @@ function myttEvListHTML(){
 /* その日にタイムテーブルがあるイベント（出演者を選べるイベント）の一覧 */
 function myttTimetableEventsOn(date){
   return allEvents.filter(function(ev){
-    if(ev.date!==date) return false;
+    if(!(ev.date<=date && date<=(ev.dateEnd||ev.date))) return false;
     var acts=myttActsOfCached(ev);
-    return acts && Object.keys(acts).length>0;
+    return acts && Object.keys(acts).some(function(k){ return acts[k].date===date; });
   }).sort(function(a,b){ return (a.startMin||0)-(b.startMin||0) || String(a.title).localeCompare(String(b.title),"ja"); });
 }
 function myttEventsPageHTML(){
@@ -12400,7 +12463,7 @@ function myttRefreshConflicts(){
 }
 function myttActListHTML(ev){
   var acts=myttActsOfCached(ev);
-  var list=Object.keys(acts).map(function(k){ return acts[k]; }).sort(function(a,b){ return a.s-b.s || String(a.stage).localeCompare(String(b.stage),"ja"); });
+  var list=Object.keys(acts).map(function(k){ return acts[k]; }).sort(function(a,b){ return (a.date<b.date?-1:(a.date>b.date?1:0)) || a.s-b.s || String(a.stage).localeCompare(String(b.stage),"ja"); });
   myttPickerActs={}; list.forEach(function(a){ myttPickerActs[a.key]=a; });
   var pickedKeys=myttPickedKeys();
   var q=(myttState.actQ||"").trim(); var nq=q?normSearch(q):"";
@@ -12412,8 +12475,10 @@ function myttActListHTML(ev){
     return true;
   });
   if(!shown.length) return '<p style="color:var(--muted);line-height:1.7;margin-top:12px">条件に合う出演者がいません。</p>';
-  var h="", lastStage="";
+  var multiDay=list.some(function(a){ return a.date!==list[0].date; });
+  var h="", lastStage="", lastDate="";
   shown.forEach(function(a){
+    if(multiDay && a.date!==lastDate){ lastDate=a.date; lastStage=""; h+='<div class="mytt-pick-stage mytt-stage-sticky"><span class="sh-pill" style="background:'+myttColorFor("date:"+a.date)+'">'+esc(fmtDate(a.date))+'</span></div>'; }
     if(a.stage!==lastStage){ lastStage=a.stage; h+='<div class="mytt-pick-stage mytt-stage-sticky"><span class="sh-pill" style="background:'+myttColorFor("st:"+a.stage)+'">'+esc(a.stage)+'</span></div>'; }
     var on=!!pickedKeys[a.key];
     var cf=myttConflictFor(a);
@@ -12433,7 +12498,7 @@ function myttActsPageHTML(){
   var h='<div class="ps-closebar"><button type="button" class="mytt-back" data-mytt-to-events>‹ イベント一覧</button><span style="font-weight:700;padding:8px 4px">出演者を選ぶ</span><button type="button" class="mytt-back" data-mytt-detail-act style="margin-left:auto">イベント詳細</button><button type="button" class="mytt-back" data-mytt-to-table>表を見る ›</button><button type="button" class="ps-close" data-mytt-close aria-label="閉じる">✕</button></div>';
   h+='<div style="padding:4px 16px 76px">';
   h+='<div style="font-weight:800;font-size:16px;line-height:1.45">'+esc(ev.title)+badge+'</div>';
-  h+='<div style="font-size:13px;color:var(--muted);margin:2px 0 10px">'+esc(fmtDate(ev.date))+'／'+esc(ev.venue||"")+'</div>';
+  h+='<div style="font-size:13px;color:var(--muted);margin:2px 0 10px">'+esc((ev.dateEnd && ev.dateEnd>ev.date)? dateLabel(ev) : fmtDate(ev.date))+'／'+esc(ev.venue||"")+'</div>';
   /* この画面で何をするかをはっきり示す（v343） */
   if(myttState.actVenue){
     h+='<div class="mytt-ctx"><span class="sh-pill" style="background:'+myttColorFor("st:"+myttState.actVenue)+'">'+esc(myttState.actVenue)+'</span><span class="ctx-tx">の出演者を直しています</span><button type="button" class="ctx-all" data-mytt-venue="">すべての会場を見る</button></div>';
