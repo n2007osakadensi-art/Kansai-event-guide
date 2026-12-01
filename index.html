@@ -765,6 +765,13 @@
   .mytt-back{border:none;background:none;color:var(--accent);font-weight:800;font-size:14px;padding:8px 4px;cursor:pointer;font-family:inherit}
   .mytt-big-btn{display:block;width:100%;margin-top:16px;border:none;background:var(--accent);color:#fff;font-weight:800;font-size:15.5px;border-radius:12px;padding:15px;min-height:54px;cursor:pointer;font-family:inherit}
   .mytt-evcard{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:13px 14px;margin-bottom:10px;color:var(--ink);cursor:pointer;font-family:inherit}
+  .mytt-blockcard{cursor:default}
+  .mytt-block-btn{display:block;width:100%;margin-top:9px;padding:10px 12px;border-radius:9px;border:1px solid var(--line);background:var(--surface2,#f3f1ea);color:var(--ink);font-size:13.5px;font-weight:600;cursor:pointer;font-family:inherit}
+  .mytt-block-btn.on{background:#fdf3d7;border-color:#d9a514;color:#7a5b00}
+  .mytt-others{margin-top:16px}
+  .mytt-others-h{font-weight:700;font-size:14.5px;margin-bottom:4px}
+  .mytt-planbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fdf3d7;border:1px solid #d9a514;color:#7a5b00;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.55;margin-bottom:12px}
+  .mytt-plan-go{margin-left:auto;background:#d9a514;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit}
   .mytt-evcard .ec-title{display:block;font-size:15.5px;font-weight:800;line-height:1.45}
   .mytt-evcard .ec-sub{display:block;font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.5}
   .mytt-evcard .ec-venues{display:block;font-size:12px;color:var(--muted);margin-top:2px;line-height:1.55}
@@ -1618,7 +1625,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v395';
+  window.__kgShell='v396';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -10274,6 +10281,7 @@ function applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite){
   els.loadingState.hidden=true; els.errorState.hidden=true; els.controls.hidden=false; els.listMain.classList.remove("hidden");
   syncEndedUI();
   render();
+  if(typeof myttState!=="undefined" && myttState.open && typeof renderMytt==="function"){ var mpp=document.getElementById("myttPanel"); var mst2=mpp?mpp.scrollTop:0; renderMytt(); if(mpp) mpp.scrollTop=mst2; }
   /* 初回アクセス時のみ、読み込み完了後に少し遅らせてアンケートを自動表示する。
      回答／スキップが完了した端末（onboarded）では二度と自動表示しない。
      プロフィール取得（loadProfiles）より前に予約する：補助データ側の失敗で
@@ -10830,7 +10838,12 @@ function startNetworkLoadInner(background){
         allDet.forEach(function(d){ if(d && d.id!=null && String(d.id)!=="") detIdSeen[String(d.id)]=1; });
         var detCovered=0;
         liteEvents.forEach(function(ev){ if(detIdSeen[String(ev.id)]) detCovered++; });
-        if(detCovered < liteEvents.length){
+        var detMissing=liteEvents.length-detCovered;
+        /* 欠けが数件だけなら全体を止めない（v396）: 詳細行が1件欠けるだけで
+           結合全体が失敗し、端末が古い控えのまま固まる事故があった（2026-12-01、
+           欠けはシート側の行抜け）。塊ごとの取得失敗は数千件単位で欠けるため、
+           「5件以下かつ99%以上」で線引きすれば本物の部分失敗とは混ざらない */
+        if(detMissing>0 && (detMissing>5 || detCovered<liteEvents.length*0.99)){
           detailsState="failed";
           clearTimers();
           kgScheduleLoadRetry(true);
@@ -10838,6 +10851,7 @@ function startNetworkLoadInner(background){
           if(allEvents.length) render();
           return;
         }
+        if(detMissing>0){ window.__kgDetMissing=detMissing; kgScheduleLoadRetry(true); }
         var merged=mergeDetails(liteEvents, allDet);
         detailsState="merged";
         clearTimers();
@@ -11667,6 +11681,40 @@ function myttActsOf(ev){
   });
   return out;
 }
+/* タイムテーブルが無いイベントを、イベント自体の時間で予定ブロックとして
+   入れるための act 形（v396、ラーメンEXPOのようなイベントのスケジュール対応） */
+function myttBlockAct(ev){
+  var s=(ev.startMin!=null)? ev.startMin : 600;
+  var e=(ev.endMin!=null && ev.endMin>s)? ev.endMin : s+120;
+  var stage=String(ev.venue||"").replace(/（[^）]*）\s*$/,"");
+  return {key:String(ev.id)+"|event", evId:String(ev.id), evTitle:ev.title||"", date:ev.date||"", stage:stage||(ev.venue||""), name:ev.title||"", s:s, e:e, tkText:"", tkLabel:"", ts:null, te:null, tk:false, block:true};
+}
+function myttBlockCardHTML(ev, pickedKeys){
+  var on=!!pickedKeys[String(ev.id)+"|event"];
+  var timeTxt=ev.timeLabel || ((ev.startMin!=null)? (myttFmt(ev.startMin)+(ev.endMin!=null?("–"+myttFmt(ev.endMin)):"")) : "時間未定");
+  return '<div class="mytt-evcard mytt-blockcard"><span class="ec-title">'+esc(ev.title)+'</span>'
+    +'<span class="ec-sub">'+esc(fmtDate(ev.date))+'／'+esc(timeTxt)+'／'+esc(ev.venue||"")+'</span>'
+    +'<button type="button" class="mytt-block-btn'+(on?" on":"")+'" data-mytt-block="'+esc(String(ev.id))+'">'+(on?"✓ 予定に入っています（押すと外す）":"このイベントを予定に入れる")+'</button></div>';
+}
+/* その日の選択が「連動したイベント・ライブ」の範囲か（v396）: すべて同一
+   イベントか同一会場施設なら連動扱い。複数の会場にまたがる日は回しプラン側 */
+function myttDayLinked(picks){
+  var seen={}, ids=[];
+  picks.forEach(function(p){ if(!seen[p.evId]){ seen[p.evId]=1; ids.push(p.evId); } });
+  if(ids.length<2) return true;
+  var list=ids.map(function(id){ return allEvents.find(function(x){ return String(x.id)===String(id); }); }).filter(Boolean);
+  for(var i=0;i<list.length;i++) for(var j=i+1;j<list.length;j++){ if(!sameVenueFacility(list[i], list[j])) return false; }
+  return true;
+}
+/* 複数会場にまたがる日は、その日のイベントを回しプランへ自動で入れる（v396） */
+function myttSyncPlan(date){
+  var picks=myttLoad().filter(function(p){ return p.date===date; });
+  if(!picks.length || myttDayLinked(picks)) return false;
+  var changed=false;
+  picks.forEach(function(p){ if(!planIds.has(String(p.evId))){ planIds.add(String(p.evId)); changed=true; } });
+  if(changed) savePlans();
+  return true;
+}
 function myttToggle(ev, act){
   var picks=myttLoad(), idx=-1;
   picks.forEach(function(p,i){ if(p.key===act.key) idx=i; });
@@ -11838,6 +11886,7 @@ function renderMytt(){
   }
   if(r.picks.length) h+='<div style="margin-bottom:10px"><button type="button" class="mytt-pin-btn'+(pinNow?" on":"")+'" data-mytt-pin="'+esc(date)+'">'+(pinNow?"📌 この日を固定中（外す）":"📌 この日を固定する")+'</button></div>';
   if(r.picks.length) h+='<button type="button" class="mytt-big-btn" data-mytt-to-events style="margin-bottom:12px">出演者を選ぶ・変更する</button>';
+  if(r.picks.length && myttSyncPlan(date)) h+='<div class="mytt-planbar">この日は複数の会場のイベントにまたがっているので、回しプランにも入っています。<button type="button" class="mytt-plan-go" data-mytt-to-plan>回しプランで見る ›</button></div>';
       if(myttState.reorder){ h+='<div class="mytt-reorderbar"><span>並び替え中：ドラッグか ↑↓ で移動</span><button type="button" data-mytt-reorder-done="1">完了</button></div>'; }
   if(isToday && r.picks.length){
     var ninfo=myttNextInfo(); var ntext=myttNextText(ninfo);
@@ -12090,14 +12139,24 @@ function myttEvListHTML(){
     if(!hits.length) return '<p style="color:var(--muted);line-height:1.7">タイムテーブルがあるイベントで、一致するものがありません。</p>';
     return hits.slice(0,20).map(function(hx){ return myttEvCardHTML(hx, pickedKeys); }).join("");
   }
-  var date=myttState.date, out=[];
+  var date=myttState.date, out=[], others=[];
   allEvents.forEach(function(ev){
     if(ev.date!==date) return;
-    var acts=myttActsOfCached(ev); if(!Object.keys(acts).length) return;
-    out.push({ev:ev, acts:acts});
+    var acts=myttActsOfCached(ev);
+    if(acts && Object.keys(acts).length) out.push({ev:ev, acts:acts});
+    else others.push(ev);
   });
-  if(!out.length) return '<p style="color:var(--muted);line-height:1.7">この日にタイムテーブルがあるイベントはまだありません。上の検索から、他の日のイベントも探せます。</p>';
-  return out.map(function(hx){ return myttEvCardHTML(hx, pickedKeys); }).join("");
+  var h="";
+  if(out.length) h+=out.map(function(hx){ return myttEvCardHTML(hx, pickedKeys); }).join("");
+  else if(typeof detailsState!=="undefined" && (detailsState==="pending" || detailsState==="none")) h+='<p style="color:var(--muted);line-height:1.7">詳細情報を読み込み中です。タイムテーブルは、詳細の読み込みが終わると選べるようになります（終わると自動で表示し直します）。</p>';
+  else if(typeof detailsState!=="undefined" && detailsState==="failed") h+='<p style="color:var(--muted);line-height:1.7">詳細情報を読み込めませんでした。通信の状態を確認して開き直してください（自動でも再試行しています）。</p>';
+  else h+='<p style="color:var(--muted);line-height:1.7">この日にタイムテーブルがあるイベントはまだありません。上の検索から、他の日のイベントも探せます。</p>';
+  if(others.length){
+    others.sort(function(a,b){ return (a.startMin==null?9999:a.startMin)-(b.startMin==null?9999:b.startMin) || String(a.title).localeCompare(String(b.title),"ja"); });
+    h+='<div class="mytt-others"><div class="mytt-others-h">タイムテーブルがないイベント</div><p style="font-size:12.5px;color:var(--muted);margin:0 0 8px;line-height:1.6">イベント自体を、開催時間の予定としてマイタイムテーブルに入れられます。</p>'
+      + others.map(function(ev){ return myttBlockCardHTML(ev, pickedKeys); }).join("") + '</div>';
+  }
+  return h;
 }
 /* その日にタイムテーブルがあるイベント（出演者を選べるイベント）の一覧 */
 function myttTimetableEventsOn(date){
@@ -14696,6 +14755,9 @@ function closeProfSheet(){
         if(cntEl){ var pk=myttPickedKeys(); var n2=Object.keys(myttPickerActs).filter(function(k){ return pk[myttPickerActs[k].key]; }).length; cntEl.textContent=n2+"組 選択中"; }
         myttRefreshConflicts();
       } else { var st2=panel.scrollTop; renderMytt(); panel.scrollTop=st2; } } } return; }
+    var blk=e.target.closest("[data-mytt-block]");
+    if(blk){ var bev=allEvents.find(function(x){ return String(x.id)===blk.getAttribute("data-mytt-block"); }); if(bev){ var added=myttToggle(bev, myttBlockAct(bev)); toast(added? "マイタイムテーブルに予定として入れました" : "予定から外しました"); var st3=panel.scrollTop; renderMytt(); panel.scrollTop=st3; } return; }
+    if(e.target.closest("[data-mytt-to-plan]")){ closeMytt(); var ptp=document.querySelector('.view-tab[data-view="plan"]'); if(ptp) ptp.click(); return; }
     var dy=e.target.closest("[data-mytt-day]");
     if(dy){ myttState.stageHi=""; myttState.date=myttShiftDate(myttState.date, parseInt(dy.getAttribute("data-mytt-day"),10)||0); if(myttState.page==="acts") myttState.page="events"; renderMytt(); panel.scrollTop=0; return; }
     var mdt=e.target.closest("[data-mytt-detail]");
