@@ -9,7 +9,7 @@
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v404';
+var CACHE_NAME=CACHE_PREFIX+'v405';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
@@ -28,6 +28,7 @@ var SHELL_FILES=[
   './assets/dict.json',
   './assets/readings.json',
   './assets/venue-supp.json',
+  './assets/seasonal-2026.json',
   './assets/qrcode.js'
 ];
 var SCOPE_URL=new URL(self.registration.scope);
