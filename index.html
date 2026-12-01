@@ -1542,7 +1542,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v386';
+  window.__kgShell='v387';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2312,7 +2312,7 @@
       <p>見落としやすいイベントをそっと目立たせる仕組みです。広告ではありません。お金をもらって載せることも、人気順に偏らせることもしていません。最後の機会になりそうな公演や、告知がSNSだけの公演などを、理由と一緒に表示します。</p>
     </div>
     <div class="help-sec"><h3>トップページの流れる文字</h3>
-      <p>トップページ上の帯を流れるイベントは、固定ではありません。あなたの付けた印（行きたい・気になるなど）やフォロー中の出演者・会場・主催者の公演、サイト内でよく見られている人気の公演、ピックアップ、新着を混ぜて、あなたの端末向けに組み立てています。日が変わると顔ぶれも入れ替わります。各イベントの先頭の小さなタグが、選ばれた理由です。</p>
+      <p>トップページ上の帯を流れるイベントは、固定ではありません。あなたの付けた印（行きたい・気になるなど）やフォロー中の出演者・会場・主催者の公演、サイト内でよく見られている人気の公演、ピックアップ、新着を混ぜて、あなたの端末向けに組み立てています。日が変わると顔ぶれも入れ替わります。各イベントの先頭の小さなタグが、選ばれた理由です。生誕・ワンマン・サーキットのような特別な公演や、その時期ならではの公演（クリスマス、十日戎など）も混ざります。</p>
     </div>
     <div class="help-sec"><h3>回しプラン</h3>
       <p>同じ日にいくつかのイベントをはしごしたいときの計画表です。</p>
@@ -13020,6 +13020,35 @@ function tickerSalt(){
     return s;
   }catch(e){ return "0"; }
 }
+/* 特別（規模・節目）の判定：タイトルのみで判定する（説明文は拾わない） */
+function tickerSpecialTag(ev){
+  var t=String(ev.title||"");
+  if(/生誕/.test(t)) return "生誕";
+  if(/ワンマン|ONEMAN|ONE[ -]?MAN|単独公演/i.test(t)) return "ワンマン";
+  if(/サーキット|CIRCUIT/i.test(t)) return "サーキット";
+  if(/周年|ANNIVERSARY/i.test(t)) return "周年";
+  if(/フェス|フェスティバル|FESTIVAL|FES/i.test(t)) return "フェス";
+  return "";
+}
+/* 季節の判定：今日の日付に合う行だけが効く（時期で流れが変わる） */
+var TICKER_SEASONS=[
+  {from:"01-01", to:"01-03", tag:"お正月", re:/お正月|新春|ニューイヤー|迎春/},
+  {from:"01-04", to:"01-11", tag:"十日戎", re:/十日戎|えびす|戎まつり|福男/},
+  {from:"02-01", to:"02-14", tag:"バレンタイン", re:/バレンタイン|VALENTINE/i},
+  {from:"03-01", to:"04-10", tag:"お花見", re:/桜まつり|桜フェス|お花見|花見|夜桜/},
+  {from:"07-01", to:"08-31", tag:"夏", re:/夏祭り|納涼|花火|盆踊り/},
+  {from:"10-01", to:"10-31", tag:"ハロウィン", re:/ハロウィン|HALLOWEEN/i},
+  {from:"12-01", to:"12-25", tag:"クリスマス", re:/クリスマス|Xmas|聖夜|CHRISTMAS/i},
+  {from:"12-26", to:"12-31", tag:"年末年始", re:/カウントダウン|年越し|大晦日/}
+];
+function tickerSeasonRow(today){
+  var md=today.slice(5);
+  for(var i=0;i<TICKER_SEASONS.length;i++){
+    var r=TICKER_SEASONS[i];
+    if(md>=r.from && md<=r.to) return r;
+  }
+  return null;
+}
 function buildTickerEvents(upcoming, horizon, today){
   var sig=today+"|"+allEvents.length+"|"+favEvents.size+"|"+wantEvents.size+"|"+intEvents.size
     +"|"+planIds.size+"|"+favPerfs.size+"|"+follows.venues.length+"|"+follows.organizers.length
@@ -13057,14 +13086,26 @@ function buildTickerEvents(upcoming, horizon, today){
       return byDate(a,b);
     }).slice(0,12);
   rotPick(pop, 5).forEach(function(ev){ push(ev, "人気"); });
-  /* 4. ピックアップ（v263 A+B+C。理由がそのままタグになる。最大5件） */
+  /* 4. 特別（生誕・ワンマン・サーキット・周年・フェス。近い順の上位10件から日替わりで最大4件） */
+  var spc=upcoming.filter(function(ev){ return inWin(ev) && !used[String(ev.id)] && tickerSpecialTag(ev); })
+    .sort(byDate).slice(0,10);
+  rotPick(spc, 4).forEach(function(ev){ push(ev, tickerSpecialTag(ev)); });
+  /* 5. 季節（今の時期に合う公演。14日以内の上位8件から日替わりで最大3件） */
+  var srow=tickerSeasonRow(today);
+  if(srow){
+    var d14=addDays(today,14);
+    var sea=upcoming.filter(function(ev){ return inWin(ev) && ev.date<=d14 && !used[String(ev.id)] && srow.re.test(String(ev.title||"")); })
+      .sort(byDate).slice(0,8);
+    rotPick(sea, 3).forEach(function(ev){ push(ev, srow.tag); });
+  }
+  /* 6. ピックアップ（v263 A+B+C。理由がそのままタグになる。最大5件） */
   if(!pickupCache || pickupCache.day!==today) pickupCache={day:today, picks:buildPickups()};
   pickupCache.picks.slice(0,5).forEach(function(p){ if(inWin(p.ev)) push(p.ev, p.why[0]||"ピックアップ"); });
-  /* 5. 新着（新しい順の上位12件から日替わりで最大4件） */
+  /* 7. 新着（新しい順の上位12件から日替わりで最大4件） */
   var fresh=upcoming.filter(function(ev){ return inWin(ev) && !used[String(ev.id)]; })
     .sort(function(a,b){ return sgIdNum(b)-sgIdNum(a); }).slice(0,12);
   rotPick(fresh, 4).forEach(function(ev){ push(ev, "新着"); });
-  /* 6. 開催中を先に、残りは近日を日替わりオフセットで（総数28件まで） */
+  /* 8. 開催中を先に、残りは近日を日替わりオフセットで（総数28件まで） */
   upcoming.filter(function(ev){ return inWin(ev) && !used[String(ev.id)] && isOngoing(ev); })
     .sort(byDate).slice(0,6).forEach(function(ev){ push(ev, "開催中"); });
   var rest=upcoming.filter(function(ev){ return inWin(ev) && !used[String(ev.id)]; }).sort(byDate);
