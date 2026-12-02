@@ -1763,7 +1763,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v472';
+  window.__kgShell='v473';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -13684,12 +13684,20 @@ function myttActsOfCached(ev){
 /* 関連イベント（relatedEventIds の相互リンク）だけで結ばれた同時開催グループ。
    同じ主催者が同じ日に複数会場で開く別々の公演は、リンクが無ければ絶対にまとめない */
 function myttLinkedEvents(ev){
-  if(!ev || !ev.relatedIds || !ev.relatedIds.length) return [ev];
-  var out=[ev];
-  ev.relatedIds.forEach(function(id){
-    var o=allEvents.find(function(x){ return String(x.id)===String(id); });
-    if(o && (o.relatedIds||[]).map(String).indexOf(String(ev.id))>=0) out.push(o);
-  });
+  /* 関連リンクでつながる全イベント（v473）: 旧実装は「相互リンクの直接相手だけ」で、
+     A↔B・B↔C のような鎖や片方向リンクでは3件目以降が入らなかった。
+     双方向リンク（relatedEventsOf）をたどって連結成分をすべて集める */
+  if(!ev) return [];
+  var seen={}, out=[], queue=[ev];
+  seen[String(ev.id)]=1;
+  while(queue.length){
+    var cur=queue.shift();
+    out.push(cur);
+    relatedEventsOf(cur).forEach(function(n){
+      var k=String(n.id);
+      if(!seen[k]){ seen[k]=1; queue.push(n); }
+    });
+  }
   return out;
 }
 /* グループ全員の出演者を1つの表として返す（キーはイベントIDで名前空間化し、
