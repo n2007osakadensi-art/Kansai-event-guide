@@ -285,6 +285,14 @@
   /* Plan */
   #planView{display:none}
   #planView.show{display:block}
+  #specialsView{display:none}
+  #specialsView.show{display:block}
+  .special-grid{display:flex;flex-direction:column;gap:10px}
+  .special-card{position:relative;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px 14px 20px;cursor:pointer;color:var(--ink);width:100%;overflow:hidden;font-family:inherit}
+  .special-card h3{margin:0 0 4px;font-size:16px}
+  .special-card p{margin:0;font-size:13px;color:var(--muted);line-height:1.5}
+  .special-band{position:absolute;left:0;top:0;bottom:0;width:6px}
+  .special-cnt{display:inline-block;margin-top:8px;font-size:12px;font-weight:700;color:var(--accent)}
   .plan-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
   .plan-actions button{border-radius:10px;padding:9px 16px;font-weight:700;font-size:14px;min-height:44px}
   .btn-accent{background:var(--accent);color:#fff;border:0}
@@ -1661,7 +1669,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v418';
+  window.__kgShell='v419';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -1914,8 +1922,7 @@
     <div class="view-tabs" role="tablist" aria-label="表示切り替え">
       <button class="view-tab" role="tab" data-view="home" aria-selected="true" type="button">トップ</button>
       <button class="view-tab" role="tab" data-view="all" aria-selected="false" type="button">イベント</button>
-      <button class="view-tab" role="tab" data-view="christmas" aria-selected="false" type="button">クリスマス特集<span class="cnt" id="xmasCnt">(351)</span></button>
-      <button class="view-tab" role="tab" data-view="expo" aria-selected="false" type="button">アフター万博特集<span class="cnt" id="expoCnt"></span></button>
+      <button class="view-tab" role="tab" data-view="specials" aria-selected="false" type="button">特集</button>
       <button class="view-tab" role="tab" data-view="calendar" aria-selected="false" type="button">カレンダー</button>
       <button class="view-tab" role="tab" data-view="artists" aria-selected="false" type="button">アーティスト</button>
       <button class="view-tab" role="tab" data-view="venues" aria-selected="false" type="button">会場DB</button>
@@ -1976,6 +1983,12 @@
       <div class="xb-main"><strong>アフター万博特集</strong><span id="expoBannerText">パビリオン再展示・レガシーイベント・ミャクミャク参加など</span></div>
       <button type="button" data-goto-expo="1">特集を見る</button>
     </div>
+    <section id="themeHero" class="hidden" aria-label="テーマ特集">
+      <button type="button" id="themeBackBtn" class="modal-fav" style="margin-bottom:10px">← 特集の一覧へ</button>
+      <h2 id="themeTitle" style="margin:0 0 6px;font-size:20px"></h2>
+      <p id="themeDesc" style="margin:0 0 4px;color:var(--muted);font-size:13px"></p>
+      <p id="themeStats" style="margin:0;font-size:13px;font-weight:700"></p>
+    </section>
     <section id="expoHero" class="hidden" aria-label="アフター万博特集">
       <div class="expo-hero">
         <h2>アフター万博特集<span class="expo-kicker">AFTER EXPO</span></h2>
@@ -2180,6 +2193,48 @@
     <p class="rf-note" style="margin-top:14px"><a href="https://www.train-guide.westjr.co.jp/" target="_blank" rel="noopener">JR西日本 運行情報</a>（遅延などの最新状況は公式で確認してください）</p>
   </section>
 
+  <section id="specialsView" aria-label="特集">
+    <h2 style="margin:6px 0 4px;font-size:20px">特集</h2>
+    <p style="color:var(--muted);font-size:13px;margin:0 0 12px">テーマごとに集めた特集です。名前やキーワードで特集を探せます。各特集の中では、通常の検索や絞り込みも使えます。</p>
+    <div style="margin-bottom:14px"><input type="search" id="specialsSearch" placeholder="特集を探す（例: 生誕、ワンマン、正月）" style="width:100%;padding:11px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--ink);font-size:15px"></div>
+    <div class="special-grid" id="specialsList">
+      <button type="button" class="special-card" data-special="seasonal" data-kw="年末年始 お正月 初詣 十日戎 えべっさん カウントダウン 元日 新年 神社">
+        <span class="special-band" style="background:#b3541e"></span>
+        <h3>年末年始・十日戎 特集 2026-2027</h3>
+        <p>クリスマス、カウントダウン、お正月、十日戎のイベントをテーマチップで切り替えて探せます。神社特集（初詣・十日戎）への入口もあります。</p>
+        <span class="special-cnt" id="seasonCnt"></span>
+      </button>
+      <button type="button" class="special-card" data-special="christmas" data-kw="クリスマス christmas サンタ イルミネーション マーケット">
+        <span class="special-band" style="background:#c0392b"></span>
+        <h3>クリスマス特集<span class="cnt" id="xmasCnt"></span></h3>
+        <p>イルミネーション、クリスマスマーケット、クリスマスのライブや催しを種類ごとに探せます。</p>
+      </button>
+      <button type="button" class="special-card" data-special="expo" data-kw="万博 アフター万博 expo ミャクミャク パビリオン">
+        <span class="special-band" style="background:#2471a3"></span>
+        <h3>アフター万博特集<span class="cnt" id="expoCnt"></span></h3>
+        <p>万博のあとも続く、万博関連のイベントを集めました。</p>
+      </button>
+      <button type="button" class="special-card" data-special="bday" data-kw="生誕 生誕祭 バースデー 誕生日 birthday">
+        <span class="special-band" style="background:#d81b60"></span>
+        <h3>生誕祭 特集</h3>
+        <p>タイトルに「生誕」を含むイベントだけを集めました。</p>
+        <span class="special-cnt" id="themeCntBday"></span>
+      </button>
+      <button type="button" class="special-card" data-special="oneman" data-kw="ワンマン one man oneman 単独ライブ">
+        <span class="special-band" style="background:#6a1b9a"></span>
+        <h3>ワンマン 特集</h3>
+        <p>ワンマンライブだけを集めました。</p>
+        <span class="special-cnt" id="themeCntOneman"></span>
+      </button>
+      <button type="button" class="special-card" data-special="anniv" data-kw="周年 アニバーサリー anniversary 記念">
+        <span class="special-band" style="background:#00838f"></span>
+        <h3>周年 特集</h3>
+        <p>タイトルに「周年」を含む、周年記念のイベントだけを集めました。</p>
+        <span class="special-cnt" id="themeCntAnniv"></span>
+      </button>
+    </div>
+    <p id="specialsEmpty" class="hidden" style="color:var(--muted);font-size:14px">当てはまる特集がありません。言葉を変えてみてください。</p>
+  </section>
   <section id="planView" aria-label="回しプラン">
     <div class="plan-actions">
       <button class="btn-accent" id="copyPlanBtn" type="button">プランをテキストでコピー</button>
@@ -3876,7 +3931,7 @@ var dirCatFilter="すべて", dirEventsOnly=false;
 var venueGenres=new Set(), venueGenreSubs=new Set(), venueGenreGroups=new Set(), venueGenreClosed={}, venueSugDismissed="";
 try{ showEnded = localStorage.getItem("kg_trial_show_ended")==="1"; }catch(e){}
 var els={};
-["updatedAt","totalCount","controls","loadingState","errorState","errorDetail","grid","emptyState","emptyTitle","emptyText","resultLine","catChips","searchInput","clearSearch","oshiBar","oshiList","oshiEmpty","favCnt","oshiCnt","listMain","planView","planBody","planEmpty","overlay","modal","toast","suggest","filterPanel","filterBadge","showEndedChk","sortSel","prefOpts","areaOpts","areaSearch","priceOpts","themeOpts","venueOpts","venueSearch","dateFrom","dateTo","hideLongBtn","endedBtn","calView","calGrid","calTitle","calNote","calDayList","calScopeAll","calScopeMine","calScopeMix","calScopeFollow","calLegend","dirView","dirSearch","dirCount","dirList","dirEmpty","detailView","detailBody","dirFilters","venueSuggest","dirVenueNote","moreWrap","moreBtn","moreInfo","activeFilters","loadHint","topBtn","perfOpts","perfSearch","dowOpts","timeOpts","durOpts","organizerOpts","organizerSearch","imgOnlyBtn","ticketOnlyBtn","ongoingOnlyBtn","cancelOnlyBtn","filterBackdrop","filterScroll","filterCloseBtn","filterResultCount","catOpts","vgenreOpts","maxPriceOpts","webOnlyBtn","xOnlyBtn","igOnlyBtn","descOnlyBtn","favOnlyBtn","wantOnlyBtn","intOnlyBtn","oshiOnlyBtn","seasonHero","seasonStats","seasonSubs","xmasCnt","xmasBanner","xmasBannerText","xmasHero","xmasStats","xmasSubs","expoCnt","expoBanner","expoBannerText","expoHero","expoStats","prefsView","prefsCta","genreSuggest","recoShelf","recoGrid","routeView","routeBody","routeFitBtn","routeBack","rfGpsBtn","rfOriginSel","rfMaxSel","rfCatSel","rfFreeChk","rfOriginInfo","listsBar","listsCnt","lpBackdrop","lpSheet","lpTitle","lpBody","lpClose","tlScope","rankShelf","rankList","followShelf","followList","pickupShelf","pickupList","tlSort","searchRow","searchHint"].forEach(function(id){ els[id]=document.getElementById(id); });
+["updatedAt","totalCount","controls","loadingState","errorState","errorDetail","grid","emptyState","emptyTitle","emptyText","resultLine","catChips","searchInput","clearSearch","oshiBar","oshiList","oshiEmpty","favCnt","oshiCnt","listMain","planView","planBody","planEmpty","overlay","modal","toast","suggest","filterPanel","filterBadge","showEndedChk","sortSel","prefOpts","areaOpts","areaSearch","priceOpts","themeOpts","venueOpts","venueSearch","dateFrom","dateTo","hideLongBtn","endedBtn","calView","calGrid","calTitle","calNote","calDayList","calScopeAll","calScopeMine","calScopeMix","calScopeFollow","calLegend","dirView","dirSearch","dirCount","dirList","dirEmpty","detailView","detailBody","dirFilters","venueSuggest","dirVenueNote","moreWrap","moreBtn","moreInfo","activeFilters","loadHint","topBtn","perfOpts","perfSearch","dowOpts","timeOpts","durOpts","organizerOpts","organizerSearch","imgOnlyBtn","ticketOnlyBtn","ongoingOnlyBtn","cancelOnlyBtn","filterBackdrop","filterScroll","filterCloseBtn","filterResultCount","catOpts","vgenreOpts","maxPriceOpts","webOnlyBtn","xOnlyBtn","igOnlyBtn","descOnlyBtn","favOnlyBtn","wantOnlyBtn","intOnlyBtn","oshiOnlyBtn","seasonHero","seasonStats","seasonSubs","specialsView","specialsList","specialsSearch","specialsEmpty","themeHero","themeTitle","themeDesc","themeStats","seasonCnt","themeCntBday","themeCntOneman","themeCntAnniv","xmasCnt","xmasBanner","xmasBannerText","xmasHero","xmasStats","xmasSubs","expoCnt","expoBanner","expoBannerText","expoHero","expoStats","prefsView","prefsCta","genreSuggest","recoShelf","recoGrid","routeView","routeBody","routeFitBtn","routeBack","rfGpsBtn","rfOriginSel","rfMaxSel","rfCatSel","rfFreeChk","rfOriginInfo","listsBar","listsCnt","lpBackdrop","lpSheet","lpTitle","lpBody","lpClose","tlScope","rankShelf","rankList","followShelf","followList","pickupShelf","pickupList","tlSort","searchRow","searchHint"].forEach(function(id){ els[id]=document.getElementById(id); });
 
 var toastTimer=null;
 function toast(msg){
@@ -5312,6 +5367,7 @@ function filtered(){
       if(!stk) return false;
       if(seasonTheme!=="all" && stk!==seasonTheme) return false;
     }
+    if(view==="theme" && !themeHit(ev, themeKey)) return false;
     return contentPass(ev, opts);
   };
   var list=allEvents.filter(function(ev){ return passWith(ev); });
@@ -7224,7 +7280,7 @@ function renderInner(){
   if(deepLinkDone && view!=="artistDetail" && view!=="venueDetail" && !(els.overlay && els.overlay.classList.contains("open")) && !(typeof profSheetState!=="undefined" && profSheetState.open)) kgClearPageHash();
   kgUiRestoreKick();
   kgSyncSearchingClass();
-  renderChips(); renderOshiBar(); renderTagBar(); renderXmasChrome(); renderExpoChrome(); renderSignageChrome(); renderSeasonChrome();
+  renderChips(); renderOshiBar(); renderTagBar(); renderXmasChrome(); renderExpoChrome(); renderSignageChrome(); renderSeasonChrome(); renderThemeChrome();
   if(!els.filterPanel.classList.contains("hidden")) renderFilterOpts(); else updateFilterBadge();
   renderCountsOnly();
   var isPlan = view==="plan";
@@ -7233,18 +7289,21 @@ function renderInner(){
   var isDetail = view==="artistDetail" || view==="venueDetail" || view==="organizerDetail";
   var isPrefs = view==="prefs";
   var isRoute = view==="routefit";
-  var isList = !isPlan && !isCal && !isDir && !isDetail && !isPrefs && !isRoute;
+  var isSpecials = view==="specials";
+  var isList = !isPlan && !isCal && !isDir && !isDetail && !isPrefs && !isRoute && !isSpecials;
   els.listMain.classList.toggle("hidden", !isList);
   els.planView.classList.toggle("show", isPlan);
+  if(els.specialsView) els.specialsView.classList.toggle("show", isSpecials);
+  if(isSpecials) renderSpecials();
   els.calView.classList.toggle("hidden", !isCal);
   els.dirView.classList.toggle("hidden", !isDir);
   els.detailView.classList.toggle("hidden", !isDetail);
   els.prefsView.classList.toggle("hidden", !isPrefs);
   els.routeView.classList.toggle("hidden", !isRoute);
   /* データベース表示では本体のイベント検索を隠す（検索バーが2つ並ばないように。DB側の検索だけを使う） */
-  if(els.searchRow) els.searchRow.classList.toggle("hidden", isDir);
-  if(els.searchHint) els.searchHint.classList.toggle("hidden", isDir);
-  var tabView = isRoute ? "all" : (isDetail ? (view==="artistDetail" ? "artists" : view==="venueDetail" ? "venues" : "all") : view);
+  if(els.searchRow) els.searchRow.classList.toggle("hidden", isDir || isSpecials);
+  if(els.searchHint) els.searchHint.classList.toggle("hidden", isDir || isSpecials);
+  var tabView = isRoute ? "all" : (isDetail ? (view==="artistDetail" ? "artists" : view==="venueDetail" ? "venues" : "all") : (view==="christmas" || view==="expo" || view==="theme" || view==="seasonal") ? "specials" : view);
   document.querySelectorAll(".view-tab").forEach(function(t){ var on=t.getAttribute("data-view")===tabView; t.setAttribute("aria-selected", on ? "true":"false"); if(on && tabView!==render._lastTabView){ render._lastTabView=tabView; try{ t.scrollIntoView({block:"nearest", inline:"nearest"}); }catch(e){} } });
   if(typeof syncBnav==="function") syncBnav(tabView);
   if(isPlan){ renderPlan(); return; }
@@ -15448,6 +15507,7 @@ function loadSeasonData(){
     });
     seasonThemeById=map;
     if(view==="seasonal") render();
+    if(view==="specials") renderSpecials();
     var ov=document.getElementById("seasonOverlay");
     if(ov && ov.classList.contains("open")) renderSeason();
   }).catch(function(){ seasonLoading=null; });
@@ -15937,6 +15997,73 @@ function schedImgSave(){
   });
   var sh=document.getElementById("schedImgShare"); if(sh) sh.addEventListener("click", schedImgShare);
   var sv=document.getElementById("schedImgSave"); if(sv) sv.addEventListener("click", schedImgSave);
+})();
+/* ---------- 特集ページ（v419、Kota指示） ----------
+   特集が増えてタブに並ぶと邪魔になるため、タブは「特集」1つに集約し、
+   特集だけを探せるページを新設した。生誕・ワンマン・周年は、タイトル
+   条件で集めるテーマ特集としてこのページから開く（通常の検索・絞り
+   込みが効く標準の一覧ビュー） */
+var themeKey="bday";
+var THEMES={
+  bday:{label:"生誕祭 特集", desc:"タイトルに「生誕」を含むイベントだけを集めました。"},
+  oneman:{label:"ワンマン 特集", desc:"ワンマンライブ（タイトルに「ワンマン／ONE MAN」を含む）だけを集めました。"},
+  anniv:{label:"周年 特集", desc:"タイトルに「周年」を含む、周年記念のイベントだけを集めました。"}
+};
+function themeHit(ev, key){
+  var t=String(ev.title||"");
+  if(key==="bday") return t.indexOf("生誕")>=0;
+  if(key==="oneman"){ var u=t.toUpperCase(); return t.indexOf("ワンマン")>=0 || u.indexOf("ONE MAN")>=0 || u.indexOf("ONE-MAN")>=0; }
+  if(key==="anniv") return t.indexOf("周年")>=0;
+  return false;
+}
+function openSpecial(key){
+  if(key==="seasonal"){ goSeasonalView(); return; }
+  if(key==="christmas"){ view="christmas"; }
+  else if(key==="expo"){ view="expo"; }
+  else if(THEMES[key]){ themeKey=key; view="theme"; }
+  else return;
+  render(); window.scrollTo({top:0, behavior:"smooth"});
+}
+function renderSpecials(){
+  function cnt(key){ return allEvents.filter(function(ev){ return themeHit(ev, key) && !isEnded(ev); }).length; }
+  if(els.themeCntBday) els.themeCntBday.textContent="開催予定 "+cnt("bday")+"件";
+  if(els.themeCntOneman) els.themeCntOneman.textContent="開催予定 "+cnt("oneman")+"件";
+  if(els.themeCntAnniv) els.themeCntAnniv.textContent="開催予定 "+cnt("anniv")+"件";
+  if(els.seasonCnt){
+    if(seasonThemeById) els.seasonCnt.textContent="全 "+Object.keys(seasonThemeById).length+" 件のイベント＋神社特集";
+    else if(!seasonData && !seasonLoading) loadSeasonData();
+  }
+  filterSpecials();
+}
+function filterSpecials(){
+  var q=els.specialsSearch? String(els.specialsSearch.value||"").trim().toLowerCase() : "";
+  var visible=0;
+  document.querySelectorAll("#specialsList .special-card").forEach(function(card){
+    var hay=(card.textContent+" "+(card.getAttribute("data-kw")||"")).toLowerCase();
+    var on=!q || hay.indexOf(q)>=0;
+    card.classList.toggle("hidden", !on);
+    if(on) visible++;
+  });
+  if(els.specialsEmpty) els.specialsEmpty.classList.toggle("hidden", visible>0);
+}
+function renderThemeChrome(){
+  if(els.themeHero) els.themeHero.classList.toggle("hidden", view!=="theme");
+  if(view!=="theme") return;
+  var th=THEMES[themeKey]||THEMES.bday;
+  if(els.themeTitle) els.themeTitle.textContent=th.label;
+  if(els.themeDesc) els.themeDesc.textContent=th.desc;
+  if(els.themeStats){
+    var n=allEvents.filter(function(ev){ return themeHit(ev, themeKey) && !isEnded(ev); }).length;
+    els.themeStats.textContent="開催予定・開催中 "+n+"件";
+  }
+}
+(function(){
+  var list=document.getElementById("specialsList");
+  if(list) list.addEventListener("click", function(e){ var c=e.target.closest("[data-special]"); if(c) openSpecial(c.getAttribute("data-special")); });
+  var si=document.getElementById("specialsSearch");
+  if(si) si.addEventListener("input", filterSpecials);
+  var bb=document.getElementById("themeBackBtn");
+  if(bb) bb.addEventListener("click", function(){ view="specials"; render(); window.scrollTo({top:0, behavior:"smooth"}); });
 })();
 function kgShowQr(title, url){
   var ov=document.getElementById("kgQrOverlay"); if(!ov) return;
