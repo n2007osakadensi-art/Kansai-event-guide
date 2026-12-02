@@ -328,6 +328,11 @@
   .slot-pick{display:flex;gap:8px;font-size:12.5px;padding:1px 0}
   .slot-pick-t{font-weight:700;white-space:nowrap}
   .slot-pick-s{color:var(--muted);font-size:11.5px}
+  .plan-parts{margin-top:12px;border:1px dashed var(--line);border-radius:10px;padding:10px 12px}
+  .plan-parts-h{font-size:12.5px;font-weight:700;color:var(--muted);margin-bottom:6px}
+  .plan-part-btn{display:inline-block;margin:0 6px 6px 0;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;cursor:pointer}
+  .plan-part-btn.on{border-color:var(--accent);color:var(--accent)}
+  .plan-part-t{font-weight:400;color:var(--muted);font-size:12px}
   .slot-time{flex:none;font-weight:800;font-size:14.5px;min-width:52px;color:var(--accent)}
   .slot-main{flex:1;min-width:0}
   .slot-act{font-weight:700;font-size:15px}
@@ -1701,7 +1706,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v459';
+  window.__kgShell='v460';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7523,6 +7528,42 @@ function groupSlots(slots){
   slots.forEach(function(s){ if(!map[s.date]){ map[s.date]={date:s.date, items:[]}; groups.push(map[s.date]); } map[s.date].items.push(s); });
   return groups;
 }
+/* 部ごとの回しプラン（v460、Kota指示）: 第◯部・前半後半・特典会のように
+   1ステージを部で分ける公演は、マイTT（複数ステージ用）でもプラン（公演単位）でも
+   なく、その中間として「部」をプランの1枠にできるようにする。部は端末内に保存 */
+var LS_PLAN_PARTS="kg_plan_parts_v1";
+function planPartsLoad(){ try{ return new Set(JSON.parse(localStorage.getItem(LS_PLAN_PARTS)||"[]")); }catch(e){ return new Set(); } }
+var planParts=planPartsLoad();
+function planPartsSave(){ kgSafeSet(LS_PLAN_PARTS, JSON.stringify(Array.from(planParts))); }
+function planPartKey(evId, date, name){ return String(evId)+"|"+date+"|"+name; }
+function planPartsOf(ev){
+  var am=myttActsOfCached(ev)||{};
+  var byKey={};
+  Object.keys(am).forEach(function(k){
+    var a=am[k]; if(!a || !a.stage) return;
+    if(myttIsRealStageName(a.stage) && !/の部$/.test(a.stage)) return;
+    if(a.stage===myttVenueShort(ev.venue)) return;
+    if(/\d+\s*月\d+\s*日|日目/.test(a.stage)) return;
+    var key=a.date+"|"+a.stage; (byKey[key]=byKey[key]||[]).push(a);
+  });
+  var out=[];
+  Object.keys(byKey).forEach(function(key){
+    var arr=byKey[key].slice().sort(function(x, y){ return x.s-y.s; });
+    var dp=key.split("|");
+    out.push({ date: dp[0], name: dp.slice(1).join("|"), s: arr[0].s, e: arr[arr.length-1].e, n: arr.length });
+  });
+  return out.sort(function(x, y){ if(x.date!==y.date) return x.date<y.date? -1: 1; return x.s-y.s; });
+}
+function planPartsSectionHTML(ev){
+  var parts=planPartsOf(ev);
+  if(!parts.length) return "";
+  var h='<div class="plan-parts"><div class="plan-parts-h">部ごとに回しプランへ（見たい部だけ予定を組めます）</div>';
+  h+=parts.map(function(pt){
+    var on=planParts.has(planPartKey(ev.id, pt.date, pt.name));
+    return '<button type="button" class="plan-part-btn'+(on?" on":"")+'" data-plan-part="'+esc(planPartKey(ev.id, pt.date, pt.name))+'">'+(on?"✓ ":"＋ ")+esc(pt.name)+' <span class="plan-part-t">'+esc(myttFmt(pt.s))+"–"+esc(myttFmt(pt.e))+(pt.date!==ev.date?"・"+esc(fmtDate(pt.date)):"")+"・"+pt.n+'組</span></button>';
+  }).join("");
+  return h+'</div>';
+}
 function buildPlanSlots(){
   var slots=[]; var seen={};
   allEvents.forEach(function(ev){
@@ -7576,6 +7617,13 @@ function buildPlanSlots(){
       var key2=ev.id+"|event|"+day; if(seen[key2]) return; seen[key2]=1;
       slots.push({date:day, time:ev.timeLabel||minToTime(ev.startMin), startMin:ev.startMin, act:ev.title, title:ev.title, venue:ev.venue, vs:ev.vs||"", id:ev.id, kind:"plan", ev:ev});
     });
+  });
+  planParts.forEach(function(key){
+    var pp=key.split("|"); var ev2=allEvents.find(function(x){ return String(x.id)===pp[0]; }); if(!ev2) return;
+    var want=pp.slice(2).join("|");
+    var pt=null; planPartsOf(ev2).forEach(function(p2){ if(p2.date===pp[1] && p2.name===want) pt=p2; });
+    if(!pt) return;
+    slots.push({date: pt.date, time: myttFmt(pt.s)+"–"+myttFmt(pt.e), startMin: pt.s, endMin: pt.e, act: pt.name, title: ev2.title, venue: ev2.venue, vs: "", id: ev2.id, kind: "part", ev: ev2});
   });
   slots.sort(function(a,b){ if(a.date!==b.date) return a.date<b.date?-1:1; var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin; return as-bs; });
   return slots;
@@ -7685,7 +7733,7 @@ function planDayMarksHTML(g){
 }
 function planGapHTML(prev, next){
   if(!prev || !next || !prev.ev || !next.ev || next.startMin==null) return "";
-  var prevEnd=(prev.ev.endMin!=null)? prev.ev.endMin : (prev.startMin!=null? prev.startMin+120 : null);
+  var prevEnd=(prev.endMin!=null)? prev.endMin : (prev.ev.endMin!=null)? prev.ev.endMin : (prev.startMin!=null? prev.startMin+120 : null);
   if(prevEnd==null || next.startMin-prevEnd<60) return "";
   var cands=hopCandidates(prev.ev, prevEnd, 8).filter(function(c){
     if(c.startMin==null || planIds.has(String(c.ev.id))) return false;
@@ -7715,7 +7763,7 @@ function planPicksOf(evId, date){
   return myttLoad().filter(function(p){ return String(p.evId)===String(evId) && p.date===date; }).sort(function(a, b){ return (a.s||0)-(b.s||0); });
 }
 function planMyttLinkHTML(s){
-  if(!s || !s.ev) return "";
+  if(!s || !s.ev || s.kind==="part") return "";
   var ps=planPicksOf(s.id, s.date);
   var hasTt=Object.keys(myttActsOfCached(s.ev)||{}).length>0;
   if(!ps.length && !hasTt) return "";
@@ -7736,7 +7784,7 @@ function renderPlan(){
   document.getElementById("icsBtn").disabled = slots.length===0;
   document.getElementById("shioriBtn").disabled = slots.length===0;
   els.planBody.innerHTML = groupSlots(slots).map(function(g){
-    var conf={}; g.items.forEach(function(a,ai){ var as=a.startMin, ae=(a.ev&&a.ev.endMin!=null)?a.ev.endMin:(as!=null?as+120:null); if(as==null||ae==null) return; g.items.forEach(function(b,bi){ if(ai===bi) return; var bs=b.startMin, be=(b.ev&&b.ev.endMin!=null)?b.ev.endMin:(bs!=null?bs+120:null); if(bs==null||be==null) return; if(as<be && bs<ae){ conf[ai]=1; conf[bi]=1; } }); });
+    var conf={}; g.items.forEach(function(a,ai){ var as=a.startMin, ae=(a.endMin!=null)?a.endMin:((a.ev&&a.ev.endMin!=null)?a.ev.endMin:(as!=null?as+120:null)); if(as==null||ae==null) return; g.items.forEach(function(b,bi){ if(ai===bi) return; var bs=b.startMin, be=(b.endMin!=null)?b.endMin:((b.ev&&b.ev.endMin!=null)?b.ev.endMin:(bs!=null?bs+120:null)); if(bs==null||be==null) return; if(as<be && bs<ae){ conf[ai]=1; conf[bi]=1; } }); });
     var gpsBtn = (g.date===todayStr() && g.items.length)? '<p style="margin:0 0 8px"><button type="button" class="btn-ghost" data-plan-gps="'+esc(String(g.items[0].id))+'">現在地（GPS）から最初の現場への経路</button></p>' : "";
     var dayHtml = '<div class="plan-day" data-plan-date="'+esc(g.date)+'"><h3>'+esc(fmtDateFull(g.date))+'</h3>' + gpsBtn + planDayBarHTML(g) + g.items.map(function(s, si){
       return (si>0? planLegHTML(g.items[si-1], s) + planGapHTML(g.items[si-1], s) : "") + '<button class="slot" type="button" data-open="'+esc(s.id)+'"><span class="slot-time">'+esc(s.time||"時間未定")+'</span><span class="slot-main"><span class="slot-act">'+esc(s.act)+'</span><span class="slot-sub" style="display:block">'+esc(s.title)+(s.venue?" ・ "+esc(s.venue)+vsChipHTML(s):"")+'</span></span><span class="tag '+(s.kind==="fav"||s.kind==="plan"?"tag-fav":"tag-oshi")+'">'+(s.kind==="plan"?"✓ プラン":(s.kind==="fav"?"♥ お気に入り":"★ 推し"))+'</span>'+(conf[si]? '<span class="tag tag-conf">⚠ 時間が重なっています</span>' : '')+'</button>' + planMyttLinkHTML(s);
@@ -7770,7 +7818,7 @@ function marginBadge(depMin, travel, arrMin){
 function planLegHTML(prev, next){
   if(!prev || !next || !prev.ev || !next.ev) return "";
   var tr=hopTravelMin(prev.ev, next.ev);
-  var prevEnd=(prev.ev.endMin!=null)? prev.ev.endMin : (prev.startMin!=null? prev.startMin+120 : null);
+  var prevEnd=(prev.endMin!=null)? prev.endMin : (prev.ev.endMin!=null)? prev.ev.endMin : (prev.startMin!=null? prev.startMin+120 : null);
   var mb=(tr!=null)? marginBadge(prevEnd, tr, next.startMin) : null;
   var badge=mb? ' <span class="plan-leg-badge '+mb.cls+'">'+esc(mb.text)+'</span>' : "";
   if(tr===0) return '<div class="plan-leg">→ 同じ会場です'+badge+'</div>';
@@ -8304,7 +8352,8 @@ function openModal(ev){
       + '<div class="tt">'+desc.rows.map(function(r, ri){ var pp=descRowParts(r); var tx=(pp.label&&pp.text)?(pp.label+" "+pp.text):(pp.text||pp.label); if(!pp.time && !pp.label && /^【[^】]+】$/.test(tx)){ var svk=stageVenueKey(ev, tx.slice(1,-1)); if(svk) return '<button type="button" class="tt-row tt-head tt-head-link" data-venue-open="'+esc(svk)+'" data-tt-row="'+ri+'"><span>'+esc(tx)+'</span><span class="tt-head-go">会場DB ›</span></button>'; return '<div class="tt-row tt-head" data-tt-row="'+ri+'"><span>'+esc(tx)+'</span></div>'; } var ma=myActs[ri]; var mpk=ma&&myPicked[ma.key]; return '<div class="tt-row'+(nowInfo.rows[ri]?" now":"")+(mpk?" picked":"")+'" data-tt-row="'+ri+'"><span class="tt-time">'+esc(pp.time||"")+'</span><span>'+esc(tx)+'<span class="tt-now-badge">出演中</span></span>'+(ma?'<button type="button" class="tt-add'+(mpk?" on":"")+'" data-mytt-add="'+ri+'">'+(mpk?"✓ マイTT":"＋ マイTT")+'</button>':"")+'</div>'; }).join("")+'</div>'
       + (desc.note?'<div class="tt-note">'+esc(desc.note)+'</div>':"")
       + (Object.keys(myActs).length?'<button type="button" class="mytt-open-btn" data-mytt-open="'+esc(ev.date||"")+'">マイタイムテーブル（'+myOpenCount+'件の選択）</button>':"")
-      + '<button type="button" class="ttf-btn'+(ttfHas(ev.id)?" on":"")+'" data-ttf-toggle="'+esc(String(ev.id))+'">'+(ttfHas(ev.id)?"✓ タイムテーブルをフォロー中":"このタイムテーブルをフォロー")+'</button>';
+      + '<button type="button" class="ttf-btn'+(ttfHas(ev.id)?" on":"")+'" data-ttf-toggle="'+esc(String(ev.id))+'">'+(ttfHas(ev.id)?"✓ タイムテーブルをフォロー中":"このタイムテーブルをフォロー")+'</button>'
+      + planPartsSectionHTML(ev);
   } else if(ev.description){
     descHTML='<div class="desc">'+esc(ev.description)+'</div>';
   } else if(detailsState==="pending"){ descHTML='<div class="desc" style="color:var(--muted)">出演者・詳細情報を読み込み中です…</div>'; }
@@ -8582,6 +8631,14 @@ function openModal(ev){
       var on=ttfToggle(b.getAttribute("data-ttf-toggle"));
       b.classList.toggle("on", on); b.textContent=on?"✓ タイムテーブルをフォロー中":"このタイムテーブルをフォロー";
       toast(on?"タイムテーブルをフォローしました。トップに表示します":"タイムテーブルのフォローを外しました");
+    });
+  });
+  els.modal.querySelectorAll("[data-plan-part]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var key=b.getAttribute("data-plan-part");
+      if(planParts.has(key)){ planParts.delete(key); toast("回しプランから外しました"); }
+      else { planParts.add(key); toast("回しプランに入れました"); }
+      planPartsSave(); openModal(ev); render();
     });
   });
   els.modal.scrollTop=0;
