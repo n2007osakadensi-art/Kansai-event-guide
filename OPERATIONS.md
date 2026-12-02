@@ -2048,3 +2048,10 @@ v282検証で発覚: 範囲切替ハンドラ側に残っていた汎用の空�
 - メイン側から確定したデータ形式の続報: viewingOptions のキーは liveViewing／delayedViewing／paidStream／freeStream（正規順）。ticketLinks は各ページに販売サイト名ラベル付きで保持され、先頭は linkTicket。
 - v424 の表示側は両形式を読めるようになっていたが、チップ表示の内部キーが paidStreaming/freeStreaming だったため、正規キーのまま届いた場合に落ちる可能性があった。チップ表示側で paidStream/freeStream を正規化し、正規順（ライブビューイング→ディレイビューイング→有料→無料）で並べるよう修正。真偽列のヘッダー名 paidStream/freeStream も拾うよう追加。
 - ticketLinks は確定形式（ラベル付き）に対応済みで変更なし。1件だけの場合は従来どおり「チケット」表示。
+
+## v426（2026-12-02）確定したシート形式に表示を合わせる
+- メイン側から確定したシート形式の連絡: events_details が10列→12列（末尾追加）。11列目 ticketLinks は「ラベル|URL」を改行連結（先頭は従来の linkTicket）。12列目 viewingOptions はコードをカンマ連結（正規順 liveViewing,delayedViewing,paidStream,freeStream）。
+- 表示ラベルを確定形に合わせた: ライブビューイング／ディレイビューイング／有料ライブ配信／無料配信（「あり」は付けない）。
+- ticketLinks の読み取りを「ラベル|URL」形式に対応（ラベル付きで保持。ラベル無しの行は従来どおりドメインから判定）。
+- 現状: 値を持つイベントはまだ無く、次回同期でも列は空の見込み。値が入ったイベントが出た後の同期で、表示に値が届いていることを確認する。
+- 検証: 実関数のハーネスで pipe 形式・ラベル保持・正規順の表示まで全項目合格。
