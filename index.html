@@ -590,7 +590,8 @@
   .perf-hint{font-size:12.5px;color:var(--muted);margin-top:6px}
   .rel-axis{margin-bottom:12px}
   .rel-label{font-size:13px;font-weight:700;color:var(--muted);margin-bottom:6px}
-  .rel-datesel{display:block;width:100%;min-height:44px;margin:2px 0 6px;padding:8px 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-weight:700;font-size:14px}
+  .rel-datepager{display:flex;gap:8px;align-items:center;border:1px dashed var(--border);border-radius:8px;padding:8px 10px;margin:2px 0 6px;font-size:12.5px;color:var(--muted);touch-action:pan-y}
+  .rel-datepager .rd-date{font-weight:700;color:var(--text);font-size:13.5px}
   .rel-row{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:10px 12px;margin-bottom:6px;cursor:pointer;font-size:14px}
   .rel-note{font-size:11.5px;font-weight:700;color:var(--accent)}
   .plan-next{margin:10px 0 4px;border:1px dashed var(--line);border-radius:12px;padding:10px 12px}
@@ -1679,7 +1680,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v436';
+  window.__kgShell='v437';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -8181,13 +8182,15 @@ function relatedEventsHTML(ev){
       });
       var dateCount={}; withSelf.forEach(function(e2){ dateCount[e2.date]=(dateCount[e2.date]||0)+1; });
       var nextId=ax.notes? Object.keys(ax.notes)[0] : null;
-      /* 日付をボタンの並びにしない（Kota指示 2026-12-02、ラーメンEXPO等の
-         多日程シリーズでボタンが並びすぎるため）。ドロップダウンで選ぶ形に統一 */
-      html+='<select class="rel-datesel" aria-label="他の開催日を選ぶ">'+withSelf.map(function(e2){
-        var isSelf=String(e2.id)===selfId;
-        var lab=fmtDate(e2.date)+(dateCount[e2.date]>1 && e2.startMin!=null? ' '+minToTime(e2.startMin) : '')+(nextId && String(e2.id)===nextId? '（次回）' : '')+(isSelf? '（表示中）' : '');
-        return '<option value="'+esc(String(e2.id))+'"'+(isSelf? ' selected' : '')+'>'+esc(lab)+'</option>';
-      }).join("")+'</select>';
+      /* 日付はボタンの並びにしない（Kota指示 2026-12-02）。スマホでは会場・
+         ステージと同じくスワイプで切り替える: 前後の開催日へ帯のスワイプで移動 */
+      var chrono=withSelf.slice().sort(function(a,b){
+        if(a.date!==b.date) return a.date<b.date?-1:1;
+        var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin; return as-bs;
+      });
+      var ci=chrono.findIndex(function(e2){ return String(e2.id)===selfId; });
+      var prevEv=ci>0? chrono[ci-1] : null, nextEv=(ci>=0 && ci<chrono.length-1)? chrono[ci+1] : null;
+      html+='<div class="rel-datepager" data-rel-datepager'+(prevEv? ' data-rel-prev="'+esc(String(prevEv.id))+'"' : '')+(nextEv? ' data-rel-next="'+esc(String(nextEv.id))+'"' : '')+'><span class="rd-date">'+esc(fmtDate(ev.date))+(dateCount[ev.date]>1 && ev.startMin!=null? ' '+esc(minToTime(ev.startMin)) : '')+'</span><span>（'+(ci+1)+'/'+chrono.length+'日）</span>'+(nextId && nextEv && String(nextEv.id)===nextId? '<span>次は次回開催</span>' : '')+((prevEv||nextEv)? '<span>左右スワイプで他の開催日へ</span>' : '')+'</div>';
       /* 次回が最小限レコードのときは、チップだけでは会場と詳細未発表が
          伝わらないので、タップで遷移できる1行を足す（v399） */
       if(nextId){
@@ -8479,11 +8482,22 @@ function openModal(ev){
       if(t) openModal(t);
     });
   });
-  els.modal.querySelectorAll(".rel-datesel").forEach(function(sel){
-    sel.addEventListener("change", function(){
-      var t=allEvents.find(function(e2){ return String(e2.id)===String(sel.value); });
+  els.modal.querySelectorAll("[data-rel-datepager]").forEach(function(strip){
+    var tx0=null, ty0=null;
+    strip.addEventListener("touchstart", function(e){
+      if(!e.touches || e.touches.length!==1){ tx0=null; return; }
+      tx0=e.touches[0].clientX; ty0=e.touches[0].clientY;
+    }, {passive:true});
+    strip.addEventListener("touchend", function(e){
+      if(tx0==null || !e.changedTouches || !e.changedTouches.length) return;
+      var dx=e.changedTouches[0].clientX-tx0, dy=e.changedTouches[0].clientY-ty0;
+      tx0=null;
+      if(Math.abs(dx)<48 || Math.abs(dx)<=Math.abs(dy)*1.6) return;
+      var idAttr=dx<0? "data-rel-next" : "data-rel-prev";
+      var tid=strip.getAttribute(idAttr); if(!tid) return;
+      var t=allEvents.find(function(e2){ return String(e2.id)===String(tid); });
       if(t) openModal(t);
-    });
+    }, {passive:true});
   });
   els.modal.querySelectorAll("[data-mytt-add]").forEach(function(b){
     b.addEventListener("click", function(){
