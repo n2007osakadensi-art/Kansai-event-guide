@@ -1696,7 +1696,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v454';
+  window.__kgShell='v455';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -12734,12 +12734,12 @@ function renderMytt(){
       allStages.forEach(function(st){
         if(modeOne && st!==selStage) return;
         if(!g.stages[st]){
-          if(modeOne){ h+='<div class="mytt-stagegroup">'+myttStageTicket(evFull, evid, date, st, null, allStages.indexOf(st))+'<button type="button" class="mytt-empty-stage" data-mytt-open-stage="'+esc(st)+'" data-mytt-stage-ev="'+esc(evid)+'" data-mytt-ev-date="'+esc(date)+'">まだ選んでいません（タップで選べます）</button></div>'; }
+          if(modeOne){ h+='<div class="mytt-stagegroup">'+myttStagePagerHTML(evFull, evid, date, st, allStages.indexOf(st))+myttStageTicket(evFull, evid, date, st, null, allStages.indexOf(st))+'<button type="button" class="mytt-empty-stage" data-mytt-open-stage="'+esc(st)+'" data-mytt-stage-ev="'+esc(evid)+'" data-mytt-ev-date="'+esc(date)+'">まだ選んでいません（タップで選べます）</button></div>'; }
           else unpicked.push(st);
           return;
         }
         var stc=myttColorFor("st:"+st);
-        h+='<div class="mytt-stagegroup">'+myttStageTicket(evFull, evid, date, st, g.stages[st], allStages.indexOf(st));
+        h+='<div class="mytt-stagegroup">'+myttStagePagerHTML(evFull, evid, date, st, allStages.indexOf(st))+myttStageTicket(evFull, evid, date, st, g.stages[st], allStages.indexOf(st));
         (g.stages[st]||[]).forEach(function(en){
           var now=isToday && nowMin>=en.s && nowMin<en.e;
           var isOver=!!overSet[en.key+"|"+en.kind+"|"+en.s];
@@ -12845,6 +12845,17 @@ function myttUiHideSet(kind, key){
   var h=myttUiHide(); if(!h[kind]) h[kind]={}; h[kind][key]=1;
   try{ localStorage.setItem("kg_mytt_uihide_v1", JSON.stringify(h)); }catch(e){}
 }
+/* 会場・ステージ切り替え（v455でチケット内からイベントブロックの先頭へ移動し、日程切り替えと同じ位置に統一） */
+function myttStagePagerHTML(ev, evid, date, st, gateIdx){
+  var allSt=myttStageList(ev); var actsMap=myttActsOf(ev)||{}; var pk3=myttLoad();
+  Object.keys(pk3).forEach(function(key){ var p=pk3[key]; if(p&&String(p.ev)===String(evid)&&p.date===date){ var a=actsMap[key]; if(a&&a.stage&&allSt.indexOf(a.stage)<0) allSt.push(a.stage); } });
+  if(allSt.length<2) return "";
+  var pinned=myttVenuePins()[evid]===st; var pinBtn='<button type="button" class="vsp-pin'+(pinned?" on":"")+'" data-mytt-vpin="'+esc(evid)+'" data-mytt-vpin-stage="'+esc(st)+'">'+(pinned?"📌 固定中":"📌 固定")+'</button>';
+  if(myttEffStyle()==="dropdown") return '<span class="tk-pager"><select class="mytt-pgsel" data-mytt-stagesel="'+esc(evid)+'" aria-label="会場・ステージを選ぶ">'+allSt.map(function(s2){ return '<option value="'+esc(s2)+'"'+(s2===st?" selected":"")+'>'+esc(s2)+'</option>'; }).join("")+'</select>'+pinBtn+'</span>';
+  if(myttEffStyle()==="buttons") return '<span class="tk-pager"><button type="button" class="vsp-btn" data-mytt-tprev="'+esc(evid)+'" aria-label="前の会場">‹</button><span class="tk-pager-n">'+((gateIdx||0)+1)+'/'+allSt.length+'</span><button type="button" class="vsp-btn" data-mytt-tnext="'+esc(evid)+'" aria-label="次の会場">›</button>'+pinBtn+'</span>';
+  if(myttEffStyle()==="menu") return '<span class="tk-pager"><button type="button" class="mini-btn" data-mytt-menubtn="stage-'+esc(evid)+'">'+esc(st)+' ▾</button>'+pinBtn+'</span><span class="mytt-menu hidden" data-mytt-menu="stage-'+esc(evid)+'">'+allSt.map(function(s2){ return '<button type="button" class="'+(s2===st?"on":"")+'" data-mytt-stage="'+esc(evid+"|"+s2)+'">'+esc(s2)+'</button>'; }).join("")+'</span>';
+  return '<span class="tk-pager"><span class="tk-pager-n">'+((gateIdx||0)+1)+'/'+allSt.length+'</span>'+pinBtn+'</span>';
+}
 function myttStageTicket(ev, evid, date, st, entries, gateIdx){
   var stc=myttColorFor("st:"+st);
   var lives=(entries||[]).filter(function(en){ return en.kind==="live"; });
@@ -12863,19 +12874,11 @@ function myttStageTicket(ev, evid, date, st, entries, gateIdx){
   var CH="ABCDEFGHJKMNPQRSTUVWXYZ23456789"; var ref="";
   for(var j=0;j<6;j++){ ref+=CH[(hs>>>(j*4))%CH.length]; }
   var gate=("0"+((gateIdx||0)+1)).slice(-2);
-  var allSt=myttStageList(ev); var actsMap=myttActsOf(ev)||{}; var pk3=myttLoad();
-  Object.keys(pk3).forEach(function(key){ var p=pk3[key]; if(p&&String(p.ev)===String(evid)&&p.date===date){ var a=actsMap[key]; if(a&&a.stage&&allSt.indexOf(a.stage)<0) allSt.push(a.stage); } });
-  var pagerH="";
-  if(allSt.length>1){ var pinned=myttVenuePins()[evid]===st; var pinBtn='<button type="button" class="vsp-pin'+(pinned?" on":"")+'" data-mytt-vpin="'+esc(evid)+'" data-mytt-vpin-stage="'+esc(st)+'">'+(pinned?"📌 固定中":"📌 固定")+'</button>';
-    if(myttEffStyle()==="dropdown") pagerH='<span class="tk-pager"><select class="mytt-pgsel" data-mytt-stagesel="'+esc(evid)+'" aria-label="会場・ステージを選ぶ">'+allSt.map(function(s2){ return '<option value="'+esc(s2)+'"'+(s2===st?" selected":"")+'>'+esc(s2)+'</option>'; }).join("")+'</select>'+pinBtn+'</span>';
-    else if(myttEffStyle()==="buttons") pagerH='<span class="tk-pager"><button type="button" class="vsp-btn" data-mytt-tprev="'+esc(evid)+'" aria-label="前の会場">‹</button><span class="tk-pager-n">'+((gateIdx||0)+1)+'/'+allSt.length+'</span><button type="button" class="vsp-btn" data-mytt-tnext="'+esc(evid)+'" aria-label="次の会場">›</button>'+pinBtn+'</span>';
-    else if(myttEffStyle()==="menu") pagerH='<span class="tk-pager"><button type="button" class="mini-btn" data-mytt-menubtn="stage-'+esc(evid)+'">'+esc(st)+' ▾</button>'+pinBtn+'</span><span class="mytt-menu hidden" data-mytt-menu="stage-'+esc(evid)+'">'+allSt.map(function(s2){ return '<button type="button" class="'+(s2===st?"on":"")+'" data-mytt-stage="'+esc(evid+"|"+s2)+'">'+esc(s2)+'</button>'; }).join("")+'</span>';
-    else pagerH='<span class="tk-pager"><span class="tk-pager-n">'+((gateIdx||0)+1)+'/'+allSt.length+'</span>'+pinBtn+'</span>'; }
   return '<div class="mytt-stagehead tk" style="--stc:'+stc+'" data-mytt-open-stage="'+esc(st)+'" data-mytt-stage-ev="'+esc(evid)+'" data-mytt-ev-date="'+esc(date)+'" role="button" aria-label="'+esc(st)+'の出演者を選ぶ・直す">'
     +'<span class="tk-band" style="background:'+stc+'"><span class="tk-brand">✈ '+esc(ev? (ev.title||"") : "")+'</span><span class="tk-bp">BOARDING PASS</span></span>'
     +'<span class="tk-body"><span class="tk-main"><span class="tk-name">'+esc(st)+'<span class="tk-edit">✎ 直す</span></span>'
     +'<span class="tk-fields"><span class="tk-f"><label>DATE</label>'+dateTxt+'</span><span class="tk-f"><label>TIME</label>'+timeTxt+'</span><span class="tk-f"><label>ACTS</label>'+actsTxt+'</span><span class="tk-f fare"><label>FARE</label>'+esc(fare)+'</span></span></span>'
-    +'<span class="tk-stub"><span class="tk-gate"><label>GATE</label>'+gate+'</span><span class="tk-ref">'+ref+'</span><span class="tk-barcode"></span></span></span>'+pagerH+'</div>';
+    +'<span class="tk-stub"><span class="tk-gate"><label>GATE</label>'+gate+'</span><span class="tk-ref">'+ref+'</span><span class="tk-barcode"></span></span></span></div>';
 }
 function myttStageList(ev){
   var acts=myttActsOfCached(ev); var seen={}, out=[];
