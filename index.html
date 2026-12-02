@@ -1696,7 +1696,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v452';
+  window.__kgShell='v453';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -15904,7 +15904,7 @@ function closeProfSheet(){
   var swX=null, swY=null, swEv=null, swDatePg=false, swEvDay=null;
   panel.addEventListener("touchstart", function(e){
     if((myttState.page!=="acts" && myttState.page!=="table" && myttState.page!=="events") || !e.touches || e.touches.length!==1){ swX=null; return; }
-    if(e.target.closest && e.target.closest("input,textarea,select")){ swX=null; return; }
+    if(e.target.closest && e.target.closest("input,textarea")){ swX=null; return; }
     swX=e.touches[0].clientX; swY=e.touches[0].clientY;
     var eg=e.target.closest && e.target.closest("[data-evgroup]"); swEv=eg? eg.getAttribute("data-evgroup") : null;
     swDatePg=!!(e.target.closest && e.target.closest("[data-mytt-datepager]"));
@@ -15932,12 +15932,13 @@ function closeProfSheet(){
     if(Math.abs(dx)>=64 && Math.abs(dx)>Math.abs(dy)*1.6){
       var dir=dx<0?1:-1;
       if(myttState.page==="acts" && swDatePg) myttDateStep(dir);
-      else if(myttState.page==="acts") myttVenueStep(dir);
+      else if(myttState.page==="acts"){ var aev3=allEvents.find(function(x){ return String(x.id)===String(myttState.actEvId); }); var stp3=aev3? myttStageInfo(aev3).stops : []; if(stp3.length>=2) myttVenueStep(dir); else myttDateStep(dir); }
       else if(myttState.page==="table" && swEvDay) myttEventDayStep(swEvDay, dir);
       else if(myttState.page==="table" && swEv){
         var evS=allEvents.find(function(x){ return String(x.id)===String(swEv); });
         if(evS && myttStageList(evS).length<2 && myttEventPickDays(swEv).length>1) myttEventDayStep(swEv, dir);
-        else myttTableStageStep(swEv, dir);
+        else if(evS && myttStageList(evS).length>=2) myttTableStageStep(swEv, dir);
+        else { myttState.date=myttShiftDate(myttState.date, dir); renderMytt(); panel.scrollTop=0; }
       }
       else { myttState.date=myttShiftDate(myttState.date, dir); renderMytt(); panel.scrollTop=0; }
     }
