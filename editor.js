@@ -282,7 +282,7 @@
       var idx = pend.length - 1 - ri;
       var done = window.KGPendingReflected ? window.KGPendingReflected(p) : false;
       h += '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #eee">'
-        + '<span style="flex:1;font-size:13.5px">' + escT((p.kind === 'edit' ? '修正：' : '新規：') + (p.ev && p.ev.title || '')) + '<br><span class="mini">' + escT(p.ev && p.ev.date || '') + ' 送信 ' + fmtTs(p.ts) + '</span></span>'
+        + '<span style="flex:1;font-size:13.5px">' + escT((p.kind === 'edit' ? '修正：' : p.kind === 'delete' ? '削除：' : '新規：') + (p.ev && p.ev.title || '')) + '<br><span class="mini">' + escT(p.ev && p.ev.date || '') + ' 送信 ' + fmtTs(p.ts) + '</span></span>'
         + '<span style="font-size:12.5px;font-weight:700;color:' + (done ? '#1a7f37' : '#b26a00') + '">' + (done ? '反映済み' : '反映待ち') + '</span>'
         + (done ? '' : '<button type="button" data-subcancel="' + idx + '" style="min-height:36px">表示を取り消す</button>')
         + '</div>';

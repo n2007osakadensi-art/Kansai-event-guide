@@ -1658,7 +1658,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v412';
+  window.__kgShell='v413';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -8110,6 +8110,7 @@ function openModal(ev){
     + tagSectionHTML(ev)
     + relatedEventsHTML(ev)
     + '<div class="modal-edit-row"><button class="modal-edit-btn" type="button" id="modalEdit">このイベントの修正を送る</button></div>'
+    + ((tagLoggedIn()==="admin" && /^\d+$/.test(String(ev.id)))? '<div class="modal-edit-row"><button class="modal-edit-btn" type="button" id="modalDelete" style="color:#c22f2f;border-color:#c22f2f">このイベントを削除する</button><div id="modalDeleteBox"></div></div>' : '')
     + '</div>';
   els.overlay.classList.add("open");
   document.body.style.overflow="hidden";
@@ -8151,6 +8152,21 @@ function openModal(ev){
     closeModal();
     if(window.KGEditorOpenWithId){ window.KGEditorOpenWithId(id); }
     else { toast("編集フォームを開けませんでした"); }
+  });
+  var mDel=document.getElementById("modalDelete");
+  if(mDel) mDel.addEventListener("click", function(){
+    var box=document.getElementById("modalDeleteBox"); if(!box) return;
+    box.innerHTML='<div style="border:1px solid #c22f2f;border-radius:10px;padding:10px 12px;margin-top:8px">'
+      +'<p style="font-size:13.5px;line-height:1.6;margin:0 0 8px">「'+esc(ev.title)+'」（'+esc(fmtDate(ev.date))+'／'+esc(ev.venue||"")+'）を削除しますか？<br>削除の受付へ送られ、この端末では今すぐ非表示になります。全端末への反映は受付処理（通常30分以内）で完了します。</p>'
+      +'<button type="button" class="mini-btn" id="modalDeleteYes" style="color:#fff;background:#c22f2f;border-color:#c22f2f">削除する</button> '
+      +'<button type="button" class="mini-btn" id="modalDeleteNo">やめる</button></div>';
+    var yBtn=document.getElementById("modalDeleteYes"), nBtn=document.getElementById("modalDeleteNo");
+    if(nBtn) nBtn.addEventListener("click", function(){ box.innerHTML=""; });
+    if(yBtn) yBtn.addEventListener("click", async function(){
+      yBtn.disabled=true; yBtn.textContent="送信中…";
+      var okDel=await evDeleteRequest(ev);
+      if(!okDel){ yBtn.disabled=false; yBtn.textContent="削除する"; }
+    });
   });
   var galIdx=0;
   var galSuppressClick=false;
@@ -9210,6 +9226,14 @@ function mergePendingEvents(sheetEvents){
   var now=Date.now(), kept=[], out=null, pruned=false;
   list.forEach(function(p){
     if(!p || !p.ev || !p.ts || (now-p.ts)>PENDING_TTL_MS){ pruned=true; return; }
+    if(p.kind==="delete" && p.targetId){
+      var dStill=sheetEvents.some(function(ev2){ return String(ev2.id)===String(p.targetId); });
+      if(!dStill){ pruned=true; return; }
+      kept.push(p);
+      if(!out) out=sheetEvents.slice();
+      out=out.filter(function(ev2){ return String(ev2.id)!==String(p.targetId); });
+      return;
+    }
     if(p.kind==="edit" && p.targetId){
       var base=null;
       for(var i=0;i<sheetEvents.length;i++){ if(String(sheetEvents[i].id)===String(p.targetId)){ base=sheetEvents[i]; break; } }
@@ -9233,6 +9257,9 @@ window.KGPendingReflected = function(p){
   try{
     var src = lastSheetEvents || allEvents;
     if(!p || !p.ev || !src) return false;
+    if(p.kind === "delete" && p.targetId){
+      return !src.some(function(ev){ return String(ev.id)===String(p.targetId); });
+    }
     if(p.kind === "edit" && p.targetId){
       for(var i=0;i<src.length;i++){ if(String(src[i].id)===String(p.targetId)) return pendingEditReflected(src[i], p.ev); }
       return false;
@@ -11394,6 +11421,21 @@ var timer=ctl? setTimeout(function(){ ctl.abort();},25000):null;
 try{ await fetch(cfg.formAction,{method:"POST",mode:"no-cors",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:body.toString(),signal:ctl?ctl.signal:undefined}); return true;}
 catch(e){ return false;}
 finally{ if(timer) clearTimeout(timer);}
+}
+/* イベント削除（管理者のみ・v413）: 編集入力と同じ経路で受付へ送り、
+   この端末では反映待ちの仕組みで今すぐ非表示にする */
+async function evDeleteRequest(ev){
+  var submitter=tagLoggedIn();
+  if(submitter!=="admin"){ toast("削除は管理者だけが使えます"); return false; }
+  var ok=await tagSendPayload({ kind:"delete", targetId:String(ev.id), title:ev.title||"", date:ev.date||"", venue:ev.venue||"", submitter:submitter, _subject:"【イベント削除】"+(ev.title||"") });
+  if(!ok){ toast("送信できませんでした。通信の状態を確認してください"); return false; }
+  var list=loadPendings().filter(function(p){ return !(p.kind==="delete" && String(p.targetId)===String(ev.id)); });
+  list.push({ kind:"delete", targetId:String(ev.id), ts:Date.now(), ev:{ title:ev.title||"", date:ev.date||"", venue:ev.venue||"" } });
+  savePendings(list);
+  window.dispatchEvent(new CustomEvent("kg:pending-change"));
+  closeModal();
+  toast("削除を受け付けました。この端末では非表示になりました");
+  return true;
 }
 function openTagView(tag){
 tagFilter=tag;
