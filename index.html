@@ -1684,7 +1684,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v433';
+  window.__kgShell='v434';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7510,31 +7510,46 @@ function buildPlanSlots(){
   var slots=[]; var seen={};
   allEvents.forEach(function(ev){
     if(!planIds.has(String(ev.id))) return;
-    var desc=parseDesc(ev.description); var added=false;
-    if(desc && desc.rows.length){
-      /* タイムテーブルがある場合、プランの時刻は先頭行ではなく「推しの出番」を優先する（v176）。
-         推しの行が無ければ従来どおり先頭行 */
-      var firstOk=-1, oshiRi=-1;
-      for(var ri=0; ri<desc.rows.length; ri++){
-        var rp0=descRowParts(desc.rows[ri]);
-        var a0=(rp0.label&&rp0.text)?(rp0.label+" "+rp0.text):(rp0.text||rp0.label);
-        if(!rp0.time && !a0) continue;
-        if(firstOk<0 && !isNonPerfAct(a0)) firstOk=ri;
-        if(a0 && favPerfs && favPerfs.size){ var na0=normSearch(a0); var hit=false; ensureOshiExpanded().names.forEach(function(nm){ if(nm && na0.indexOf(normSearch(nm))>=0) hit=true; }); if(hit){ oshiRi=ri; break; } }
-      }
-      var useRi = oshiRi>=0? oshiRi : firstOk;
-      if(useRi>=0){
-        var rp=descRowParts(desc.rows[useRi]);
-        var time=rp.time, act=(rp.label&&rp.text)?(rp.label+" "+rp.text):(rp.text||rp.label);
-        var key=ev.id+"|slot"; seen[key]=1;
-        slots.push({date:ev.date, time:time, startMin:(timeToMin(time)!=null?timeToMin(time):ev.startMin), act:act||ev.title, title:ev.title, venue:ev.venue, vs:ev.vs||"", id:ev.id, kind:"plan", ev:ev});
-        added=true;
-      }
+    /* 複数日程・飛び石のイベントも回しプランで管理できるよう、開催日ごとに
+       イベント単位のスロットを置く（v434、Kota指示）。TTがある場合は出番の
+       ある日だけ（日付の明記がない行は全日に付く＝データ側の日割りの意味論
+       そのまま）、TTが無い場合は期間の全日（31日超の長期は初日のみ）。
+       プランはあくまでイベント単位で、出番の選択はマイTTの仕事のまま */
+    var amap=myttActsOfCached(ev)||{};
+    var ttDays=Object.keys(amap).filter(function(d){ return (amap[d]||[]).length>0; }).sort();
+    if(ttDays.length){
+      ttDays.forEach(function(day){
+        var acts=amap[day];
+        /* その日の時刻は先頭行ではなく「推しの出番」を優先する（v176） */
+        var firstOk=-1, oshiAi=-1;
+        for(var ai=0; ai<acts.length; ai++){
+          var a=acts[ai]; if(!a) continue;
+          if(firstOk<0 && !isNonPerfAct(a.tx||"")) firstOk=ai;
+          if(a.tx && favPerfs && favPerfs.size){ var na=normSearch(a.tx); var hit=false; ensureOshiExpanded().names.forEach(function(nm){ if(nm && na.indexOf(normSearch(nm))>=0) hit=true; }); if(hit){ oshiAi=ai; break; } }
+        }
+        var useA = oshiAi>=0? acts[oshiAi] : (firstOk>=0? acts[firstOk] : acts[0]);
+        if(!useA) return;
+        var key=ev.id+"|slot|"+day; if(seen[key]) return; seen[key]=1;
+        slots.push({date:day, time:useA.rawTime||"", startMin:(useA.s!=null?useA.s:ev.startMin), act:useA.tx||ev.title, title:ev.title, venue:ev.venue, vs:ev.vs||"", id:ev.id, kind:"plan", ev:ev});
+      });
+      return;
     }
-    if(!added){
-      var key2=ev.id+"|event"; if(seen[key2]) return; seen[key2]=1;
-      slots.push({date:ev.date, time:ev.timeLabel||minToTime(ev.startMin), startMin:ev.startMin, act:ev.title, title:ev.title, venue:ev.venue, vs:ev.vs||"", id:ev.id, kind:"plan", ev:ev});
+    var days=[ev.date];
+    if(ev.dateEnd && ev.dateEnd>ev.date){
+      var span=[], dp=String(ev.date).split("-"), cur=new Date(+dp[0], (+dp[1])-1, +dp[2]);
+      for(var gi=0; gi<400; gi++){
+        var ds=cur.getFullYear()+"-"+("0"+(cur.getMonth()+1)).slice(-2)+"-"+("0"+cur.getDate()).slice(-2);
+        if(ds>ev.dateEnd) break;
+        span.push(ds);
+        if(ds===ev.dateEnd) break;
+        cur.setDate(cur.getDate()+1);
+      }
+      if(span.length && span.length<=31) days=span;
     }
+    days.forEach(function(day){
+      var key2=ev.id+"|event|"+day; if(seen[key2]) return; seen[key2]=1;
+      slots.push({date:day, time:ev.timeLabel||minToTime(ev.startMin), startMin:ev.startMin, act:ev.title, title:ev.title, venue:ev.venue, vs:ev.vs||"", id:ev.id, kind:"plan", ev:ev});
+    });
   });
   slots.sort(function(a,b){ if(a.date!==b.date) return a.date<b.date?-1:1; var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin; return as-bs; });
   return slots;
