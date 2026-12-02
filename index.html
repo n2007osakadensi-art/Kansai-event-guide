@@ -974,6 +974,8 @@
   .st-chips{display:flex;gap:6px;flex-wrap:wrap;flex:1 1 100%}
   .link-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
   .link-btn{flex:1 1 44%;text-align:center;text-decoration:none;border-radius:10px;padding:12px 10px;font-weight:800;font-size:14.5px;min-height:48px;display:flex;align-items:center;justify-content:center}
+  .view-opt-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+  .view-opt-chip{border:1.5px solid var(--accent);color:var(--accent);border-radius:999px;padding:4px 10px;font-size:12.5px;font-weight:800}
   .lb-web{background:var(--accent);color:#fff}
   .lb-ticket{background:var(--gold);color:#fff}
   .lb-x{background:#111;color:#fff}
@@ -1672,7 +1674,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v423';
+  window.__kgShell='v424';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -3198,6 +3200,16 @@ function parseGvizObject(json){
      2026-11-30 に追加。列が無いタブ／旧データでは空リスト） */
   var venuesIdx=null;
   Object.keys(idx).forEach(function(k){ if(k.toLowerCase()==="venues") venuesIdx=idx[k]; });
+  /* 複数チケットリンク列（シート列 ticketLinks・ヘッダー名で取得。JSON配列
+     （URL文字列 or {url,label}）または改行・カンマ区切り。列が無い間は空） */
+  var tkIdx=null;
+  Object.keys(idx).forEach(function(k){ var lk=k.toLowerCase(); if(lk==="ticketlinks"||lk==="linktickets"||lk==="extraticketlinks") tkIdx=idx[k]; });
+  /* 視聴・配信オプション列（シート列 viewingOptions・ヘッダー名で取得。
+     JSON配列または区切り文字列。列が無い間は空）。4つの真偽列で来た場合も拾う */
+  var voIdx=null;
+  Object.keys(idx).forEach(function(k){ var lk=k.toLowerCase(); if(lk==="viewingoptions"||lk==="viewoptions"||lk==="streamingoptions") voIdx=idx[k]; });
+  var voFlagIdx={};
+  Object.keys(idx).forEach(function(k){ var lk=k.toLowerCase(); if(lk==="liveviewing") voFlagIdx.liveViewing=idx[k]; if(lk==="delayedviewing") voFlagIdx.delayedViewing=idx[k]; if(lk==="paidstreaming") voFlagIdx.paidStreaming=idx[k]; if(lk==="freestreaming") voFlagIdx.freeStreaming=idx[k]; });
   /* 複数画像タブ（events_images）用： imageUrls 列（公開URLのJSON配列文字列） */
   var imgUrlsIdx = idx["imageUrls"]!=null ? idx["imageUrls"] : null;
   var events=[];
@@ -3222,6 +3234,9 @@ function parseGvizObject(json){
     ev.relatedIds = relIdx==null ? [] : parseRelatedIds(rawCellValue(c[relIdx]));
     ev.notes = notesIdx==null ? "" : String(rawCellValue(c[notesIdx])||"").trim();
     ev.venuesList = venuesIdx==null ? [] : parseVenuesCell(rawCellValue(c[venuesIdx]));
+    ev.ticketLinks = tkIdx==null ? [] : parseTicketLinksCell(rawCellValue(c[tkIdx]));
+    ev.viewingOptions = voIdx==null ? [] : parseViewingOptionsCell(rawCellValue(c[voIdx]));
+    ["liveViewing","delayedViewing","paidStreaming","freeStreaming"].forEach(function(k){ if(voFlagIdx[k]!=null && parseSheetBool(rawCellValue(c[voFlagIdx[k]]))===true && ev.viewingOptions.indexOf(k)<0) ev.viewingOptions.push(k); });
     ev.sheetImageUrls = imgUrlsIdx==null ? null : String(rawCellValue(c[imgUrlsIdx])||"");
     if(!ev.title && !ev.id) return;
     ev.date = normalizeDate(ev.date);
@@ -7919,6 +7934,42 @@ function parseRelatedIds(raw){
 }
 /* 複数会場リスト（シート列 venues・JSON配列文字列）の解釈。JSON でなければ
    区切り文字で割る。会場プロフィールキーの配列を返す（v320） */
+/* 複数チケットリンク列の解釈（v424）。JSON配列（URL文字列 or {url,label}）
+   でも、改行・カンマ区切りのURL列でも読める。重複URLは除く */
+function parseTicketLinksCell(v){
+  var s=String(v==null?"":v).trim(); if(!s) return [];
+  var arr=null;
+  if(s.charAt(0)==="["){ try{ var j=JSON.parse(s); if(Array.isArray(j)) arr=j; }catch(e){} }
+  if(!arr) arr=s.split(/[\n,、]+/);
+  var out=[], seen={};
+  arr.forEach(function(it){
+    var url="", label="";
+    if(typeof it==="string"){ url=it.trim(); }
+    else if(it && typeof it==="object"){ url=String(it.url||it.href||"").trim(); label=String(it.label||it.site||it.name||"").trim(); }
+    if(!url || seen[url]) return; seen[url]=1;
+    out.push(label? {url:url, label:label} : {url:url});
+  });
+  return out;
+}
+/* 視聴・配信オプション列の解釈（v424）。キーは liveViewing / delayedViewing /
+   paidStreaming / freeStreaming。日本語ラベルでもキーでも読める */
+function parseViewingOptionsCell(v){
+  var s=String(v==null?"":v).trim(); if(!s) return [];
+  var arr=null;
+  if(s.charAt(0)==="["){ try{ var j=JSON.parse(s); if(Array.isArray(j)) arr=j.map(function(x){ return String(x); }); }catch(e){} }
+  if(!arr) arr=s.split(/[\s,、\/／]+/);
+  var out=[];
+  arr.forEach(function(x){
+    var t=String(x).trim(); if(!t) return;
+    var key=null;
+    if(t==="liveViewing"||t==="ライブビューイング") key="liveViewing";
+    else if(t==="delayedViewing"||t==="ディレイビューイング") key="delayedViewing";
+    else if(t==="paidStreaming"||t==="paidStream"||t==="有料配信"||t==="有料ライブ配信") key="paidStreaming";
+    else if(t==="freeStreaming"||t==="freeStream"||t==="無料配信") key="freeStreaming";
+    if(key && out.indexOf(key)<0) out.push(key);
+  });
+  return out;
+}
 function parseVenuesCell(raw){
   if(raw==null) return [];
   var s=String(raw).trim(); if(!s) return [];
@@ -8121,6 +8172,34 @@ function relatedEventsHTML(ev){
   });
   return html;
 }
+/* ---------- 複数チケットリンク・視聴オプションの表示（v424） ----------
+   データ形式の正本は docs/specs/multi-ticket-links-spec-20261202.md と
+   docs/specs/viewing-streaming-options-spec-20261202.md。シートに列が届く
+   までは空で、届いたらそのまま表示が効く */
+function ticketSiteLabel(url){
+  var h="";
+  try{ h=new URL(String(url)).hostname.replace(/^www\./,""); }catch(e){ var m=String(url).match(/^(?:https?:\/\/)?([^\/]+)/); h=m? m[1].replace(/^www\./,"") : ""; }
+  if(/(^|\.)eplus\.jp$/.test(h)) return "イープラス";
+  if(/(^|\.)pia\.jp$/.test(h)) return "チケットぴあ";
+  if(/(^|\.)l-tike\.com$/.test(h)) return "ローソンチケット";
+  if(/(^|\.)tiget\.net$/.test(h)) return "TIGET";
+  if(/(^|\.)livepocket\.jp$/.test(h)) return "LivePocket";
+  if(/(^|\.)ticketdive\.com$/.test(h)) return "TicketDive";
+  return h;
+}
+function ticketLinksOf(ev){
+  var out=[], seen={};
+  function push(url, label){ url=String(url||"").trim(); if(!url || seen[url]) return; seen[url]=1; out.push({url:url, label: label || ticketSiteLabel(url)}); }
+  if(ev.linkTicket) push(ev.linkTicket, null);
+  (Array.isArray(ev.ticketLinks)? ev.ticketLinks : []).forEach(function(t){ if(typeof t==="string") push(t, null); else if(t) push(t.url||t.href, t.label||t.site||t.name); });
+  return out;
+}
+var VIEWING_LABELS={liveViewing:"ライブビューイングあり", delayedViewing:"ディレイビューイングあり", paidStreaming:"有料ライブ配信あり", freeStreaming:"無料配信あり"};
+function viewingChipsHTML(ev){
+  var keys=(Array.isArray(ev.viewingOptions)? ev.viewingOptions : []).filter(function(k){ return VIEWING_LABELS[k]; });
+  if(!keys.length) return "";
+  return '<div class="view-opt-row">'+keys.map(function(k){ return '<span class="view-opt-chip">'+VIEWING_LABELS[k]+'</span>'; }).join("")+'</div>';
+}
 function openModal(ev){
   currentEv=ev;
   learnFromEvent(ev, 1);
@@ -8151,7 +8230,8 @@ function openModal(ev){
   var pc=priceClassOf(ev);
   var links="";
   if(ev.linkWeb) links+='<a class="link-btn lb-web" href="'+esc(ev.linkWeb)+'" target="_blank" rel="noopener">公式サイト</a>';
-  if(ev.linkTicket) links+='<a class="link-btn lb-ticket" href="'+esc(ev.linkTicket)+'" target="_blank" rel="noopener">チケット</a>';
+  var tlinks=ticketLinksOf(ev);
+  tlinks.forEach(function(t){ links+='<a class="link-btn lb-ticket" href="'+esc(t.url)+'" target="_blank" rel="noopener">'+(tlinks.length>1 ? 'チケット（'+esc(t.label)+'）' : 'チケット')+'</a>'; });
   if(ev.linkX) links+='<a class="link-btn lb-x" href="'+esc(ev.linkX)+'" target="_blank" rel="noopener">X</a>';
   if(ev.linkInstagram) links+='<a class="link-btn lb-ig" href="'+esc(ev.linkInstagram)+'" target="_blank" rel="noopener">Instagram</a>';
   var imgList=eventImageList(ev);
@@ -8187,6 +8267,7 @@ function openModal(ev){
     + (ev.organizerName?'<dt>主催</dt><dd><button type="button" class="venue-link" data-org-open="'+esc(ev.organizerName)+'">'+esc(ev.organizerName)+'</button></dd>':"")
     + '</dl>'
     + (links? '<h3 style="margin:20px 0 8px;font-size:15px">チケット・公式リンク</h3><div class="link-row" style="margin-top:0">'+links+'</div>':"")
+    + viewingChipsHTML(ev)
     + (ev._perfList.length? '<h3 style="margin:20px 0 8px;font-size:15px">出演者</h3><div class="perf-list">'
         + ev._perfList.map(function(p){ var on=favPerfs.has(p); return '<button class="perf'+(on?" on":"")+'" type="button" data-perf="'+esc(p)+'" aria-pressed="'+on+'">'+esc(p)+'</button>'; }).join("")
         + '</div><p class="perf-hint">出演者名をタップすると、その出演者のプロフィールが開きます（推しの登録もできます）。</p>' : (ev.performersNone? '<h3 style="margin:20px 0 8px;font-size:15px">出演者</h3><p>出演者なし</p>' : ""))
@@ -10882,7 +10963,7 @@ function slimSnapshotWrite(events){
         var slim=[];
         events.forEach(function(ev){
           if(!ev || ev.id==null || isEnded(ev)) return;
-          slim.push({id:ev.id, title:ev.title||"", date:ev.date||"", dateEnd:ev.dateEnd||"", timeLabel:ev.timeLabel||"", startMin:(ev.startMin==null?null:ev.startMin), endMin:(ev.endMin==null?null:ev.endMin), venue:ev.venue||"", sheetVs:ev.sheetVs||"", area:ev.area||"", prefecture:ev.prefecture||"", category:ev.category||"", categories:(Array.isArray(ev.categories)?ev.categories.slice():ev.categories||""), subCategories:(Array.isArray(ev.subCategories)?ev.subCategories.slice():[]), price:ev.price||"", performers:ev.performers||"", description:"", linkWeb:ev.linkWeb||"", linkTicket:ev.linkTicket||"", linkX:ev.linkX||"", linkInstagram:ev.linkInstagram||"", organizerName:ev.organizerName||"", imageUrl:ev.imageUrl||"", isFree:!!ev.isFree, priceClass:ev.priceClass||"", notes:ev.notes||"", relatedIds:(Array.isArray(ev.relatedIds)?ev.relatedIds.slice():[]), performersNone:!!ev.performersNone, collabCafe:!!ev.collabCafe, _views:(ev._views==null?null:ev._views), _impressions:(ev._impressions==null?null:ev._impressions)});
+          slim.push({id:ev.id, title:ev.title||"", date:ev.date||"", dateEnd:ev.dateEnd||"", timeLabel:ev.timeLabel||"", startMin:(ev.startMin==null?null:ev.startMin), endMin:(ev.endMin==null?null:ev.endMin), venue:ev.venue||"", sheetVs:ev.sheetVs||"", area:ev.area||"", prefecture:ev.prefecture||"", category:ev.category||"", categories:(Array.isArray(ev.categories)?ev.categories.slice():ev.categories||""), subCategories:(Array.isArray(ev.subCategories)?ev.subCategories.slice():[]), price:ev.price||"", performers:ev.performers||"", description:"", linkWeb:ev.linkWeb||"", linkTicket:ev.linkTicket||"", linkX:ev.linkX||"", linkInstagram:ev.linkInstagram||"", organizerName:ev.organizerName||"", imageUrl:ev.imageUrl||"", isFree:!!ev.isFree, priceClass:ev.priceClass||"", notes:ev.notes||"", relatedIds:(Array.isArray(ev.relatedIds)?ev.relatedIds.slice():[]), ticketLinks:(Array.isArray(ev.ticketLinks)?ev.ticketLinks.slice():[]), viewingOptions:(Array.isArray(ev.viewingOptions)?ev.viewingOptions.slice():[]), performersNone:!!ev.performersNone, collabCafe:!!ev.collabCafe, _views:(ev._views==null?null:ev._views), _impressions:(ev._impressions==null?null:ev._impressions)});
         });
         if(slim.length<500) return;
         localStorage.setItem(SLIM_LS_KEY, JSON.stringify({savedAt:Date.now(), events:slim}));
@@ -11787,6 +11868,8 @@ function mergeDetails(events, detEvents){
     out.organizerName=d.organizerName||"";
     out.notes=d.notes||"";
     out.venuesList=d.venuesList||[];
+    if(d.ticketLinks && d.ticketLinks.length) out.ticketLinks=d.ticketLinks;
+    if(d.viewingOptions && d.viewingOptions.length) out.viewingOptions=d.viewingOptions;
     out._perfList=splitPerfs(out.performers);
     out._hay=null;
     return out;
