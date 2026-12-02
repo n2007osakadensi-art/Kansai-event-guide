@@ -1674,7 +1674,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v427';
+  window.__kgShell='v429';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -8216,6 +8216,7 @@ function openModal(ev){
   var isPlan=planIds.has(String(ev.id));
   var desc=parseDesc(ev.description);
   var myActs=desc?myttActsOf(ev):{};
+  if(myActs && Object.keys(myActs).length && !myttEligible(ev, myActs)) myActs={};
   var myIsPeriod=!!(ev.dateEnd && ev.dateEnd>ev.date);
   var myOpenCount=myIsPeriod? myttLoad().filter(function(p){ return p.evId===String(ev.id); }).length : myttCountForDate(ev.date);
   var evStamp=evStampOf(ev);
@@ -12240,6 +12241,13 @@ function myttToggle(ev, act){
 function myttCountForDate(date){ return myttLoad().filter(function(p){ return p.date===date; }).length; }
 function myttEntries(date){
   var picks=myttLoad().filter(function(p){ return p.date===date; });
+  picks=picks.filter(function(p){
+    var ev=allEvents.find(function(x){ return String(x.id)===String(p.evId); });
+    if(!ev || !ev.description) return true;
+    var a=myttActsOfCached(ev);
+    if(!a || !Object.keys(a).length) return false;
+    return myttEligible(ev, a);
+  });
   picks.sort(function(a,b){ return a.s-b.s; });
   var entries=[];
   picks.forEach(function(p){
@@ -12533,6 +12541,27 @@ function myttStageInfo(ev, acts){
   var circuit=/サーキット|CIRCUIT/i.test(ev.title||"");
   return {n:n, multi:n>=2, circuit:circuit};
 }
+/* マイTTの対象は複数ステージ（サーキット含む）だけ（v428、Kota指示 2026-12-02）。
+   1ステージ・タイテなし・画像のみのイベントは回しプラン側で扱い、差別化する。 */
+function myttEligible(ev, acts){
+  if(!ev) return false;
+  var a=acts||myttActsOfCached(ev);
+  if(!a || !Object.keys(a).length) return false;
+  var names={};
+  Object.keys(a).forEach(function(k){ names[a[k].stage]=1; });
+  var d=parseDesc(ev.description);
+  if(d && Array.isArray(d.stages)) d.stages.forEach(function(s){ if(s && s.name) names[String(s.name)]=1; });
+  var real=Object.keys(names).filter(function(n){
+    if(!n) return false;
+    if(/特典会|物販|前半|後半|コラボ出演|TIMETABLE/i.test(n)) return false;
+    if(/第?\s*[0-9０-９一二三四五六七八九十]+\s*部/.test(n)) return false;
+    if(/\d+\s*月\d+\s*日|日目|（[日月火水木金土]）/.test(n)) return false;
+    return true;
+  });
+  if(real.length>=2) return true;
+  if(ev.venuesList && ev.venuesList.length>=2) return true;
+  return false;
+}
 function myttEventNote(ev){
   var d=ev? parseDesc(ev.description): null;
   return (d && d.note)? String(d.note): "";
@@ -12628,14 +12657,18 @@ function myttPickedKeys(){
 function myttSearchHits(){
   var q=(myttState.q||"").trim(); if(!q) return null;
   var nq=normSearch(q); if(!nq) return [];
-  var hits=[];
+  var date=myttState.date, hits=[];
   allEvents.forEach(function(ev){
     if(hits.length>=40) return;
+    if(!(ev.date<=date && date<=(ev.dateEnd||ev.date))) return;
     if(normSearch(ev.title||"").indexOf(nq)<0 && normSearch(ev.venue||"").indexOf(nq)<0) return;
     var acts=myttActsOfCached(ev); if(!Object.keys(acts).length) return;
-    hits.push({ev:ev, acts:acts});
+    if(!myttEligible(ev, acts)) return;
+    var dayActs={}; Object.keys(acts).forEach(function(k){ if(acts[k].date===date) dayActs[k]=acts[k]; });
+    if(!Object.keys(dayActs).length) return;
+    hits.push({ev:ev, acts:dayActs});
   });
-  hits.sort(function(a,b){ return String(a.ev.date).localeCompare(String(b.ev.date)); });
+  hits.sort(function(a,b){ return (a.ev.startMin||0)-(b.ev.startMin||0) || String(a.ev.title).localeCompare(String(b.ev.title),"ja"); });
   return hits;
 }
 function myttEvCardHTML(hx, pickedKeys){
@@ -12654,6 +12687,7 @@ function myttEvCardHTML(hx, pickedKeys){
    印・フォロー）から数件だけ出す。全件は出さない（探す人は検索を使う）。 */
 function myttPrefScore(ev, date, pickedKeys){
   var acts=myttActsOfCached(ev); if(!acts) return 0;
+  if(!myttEligible(ev, acts)) return 0;
   var s=0;
   Object.keys(acts).forEach(function(k){ if(acts[k].date===date && pickedKeys[acts[k].key]) s=100; });
   if(planIds.has(String(ev.id))) s+=50;
@@ -12671,7 +12705,7 @@ function myttEvListHTML(){
   var pickedKeys=myttPickedKeys();
   var hits=myttSearchHits();
   if(hits!==null){
-    if(!hits.length) return '<p style="color:var(--muted);line-height:1.7">タイムテーブルがあるイベントで、一致するものがありません。</p>';
+    if(!hits.length) return '<p style="color:var(--muted);line-height:1.7">この日に、一致するイベントがありません。検索したまま前日・翌日へ移動すると、他の日も確認できます。</p>';
     return hits.slice(0,20).map(function(hx){ return myttEvCardHTML(hx, pickedKeys); }).join("");
   }
   var date=myttState.date, out=[];
@@ -12691,14 +12725,14 @@ function myttEvListHTML(){
   }
   if(typeof detailsState!=="undefined" && (detailsState==="pending" || detailsState==="none")) return '<p style="color:var(--muted);line-height:1.7">詳細情報を読み込み中です。タイムテーブルは、詳細の読み込みが終わると選べるようになります（終わると自動で表示し直します）。</p>';
   if(typeof detailsState!=="undefined" && detailsState==="failed") return '<p style="color:var(--muted);line-height:1.7">詳細情報を読み込めませんでした。通信の状態を確認して開き直してください（自動でも再試行しています）。</p>';
-  return '<p style="color:var(--muted);line-height:1.7">この日は、あなたの推し・印・フォロー・回しプランに合う候補がありません。他のイベントは上の検索で探せます（他の日も探せます）。</p>';
+  return '<p style="color:var(--muted);line-height:1.7">この日は、あなたの推し・印・フォロー・回しプランに合う候補がありません。他のイベントは上の検索で探せます。検索したまま前日・翌日へ移動して、他の日も確認できます。</p>';
 }
 /* その日にタイムテーブルがあるイベント（出演者を選べるイベント）の一覧 */
 function myttTimetableEventsOn(date){
   return allEvents.filter(function(ev){
     if(!(ev.date<=date && date<=(ev.dateEnd||ev.date))) return false;
     var acts=myttActsOfCached(ev);
-    return acts && Object.keys(acts).some(function(k){ return acts[k].date===date; });
+    return acts && myttEligible(ev, acts) && Object.keys(acts).some(function(k){ return acts[k].date===date; });
   }).sort(function(a,b){ return (a.startMin||0)-(b.startMin||0) || String(a.title).localeCompare(String(b.title),"ja"); });
 }
 function myttEventsPageHTML(){
@@ -12706,8 +12740,8 @@ function myttEventsPageHTML(){
   var h='<div class="ps-closebar"><button type="button" class="mytt-back" data-mytt-to-table>‹ 表に戻る</button><span style="font-weight:700;padding:8px 4px">イベントを選ぶ</span><button type="button" class="ps-close" data-mytt-close aria-label="閉じる">✕</button></div>';
   h+='<div style="padding:4px 16px 20px">';
   h+='<div class="mytt-daynav"><button type="button" class="mytt-daybtn" data-mytt-day="-1">‹ 前日</button><span class="mytt-datestr">'+esc(fmtDate(date))+'</span><button type="button" class="mytt-daybtn" data-mytt-day="1">翌日 ›</button></div>';
-  h+='<div class="mytt-search"><input type="search" id="myttSearch" placeholder="イベント名で探す（タイムテーブルがあるイベントだけ）" aria-label="マイタイムテーブル用にイベントを探す" value="'+esc(myttState.q||"")+'"></div>';
-  h+='<p style="font-size:12.5px;color:var(--muted);margin:0 0 8px;line-height:1.6">候補は、あなたの推し・印・フォロー・回しプランから出しています。イベントを押すと、出演者を選ぶ画面が開きます。他のイベントは上の検索で探せます。</p>';
+  h+='<div class="mytt-search"><input type="search" id="myttSearch" placeholder="イベント名で探す（表示中の日の中から）" aria-label="マイタイムテーブル用にイベントを探す" value="'+esc(myttState.q||"")+'"></div>';
+  h+='<p style="font-size:12.5px;color:var(--muted);margin:0 0 8px;line-height:1.6">候補は、あなたの推し・印・フォロー・回しプランから出しています。イベントを押すと、出演者を選ぶ画面が開きます。他のイベントは上の検索で探せます（検索は表示中の日が対象で、前日・翌日へ移動しても検索したまま確認できます）。</p>';
   h+='<div id="myttEvList">'+myttEvListHTML()+'</div>';
   h+='</div>';
   return h;
@@ -12812,6 +12846,7 @@ function myttActListHTML(ev){
 function myttActsPageHTML(){
   var ev=allEvents.find(function(x){ return String(x.id)===String(myttState.actEvId); });
   if(!ev) return myttEventsPageHTML();
+  if(!myttEligible(ev)) return myttEventsPageHTML();
   var acts=myttActsOfCached(ev);
   var list=Object.keys(acts).map(function(k){ return acts[k]; });
   var pickedKeys=myttPickedKeys();
