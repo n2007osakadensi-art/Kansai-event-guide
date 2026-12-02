@@ -1689,7 +1689,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v440';
+  window.__kgShell='v441';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -12239,7 +12239,7 @@ function myttSettingsHTML(){
   h+='<button type="button" class="mytt-setrow" data-mytt-set-toggle="cd"><span>カウントダウン表示（秒まで動く）</span><span class="ms-state">'+(prefs.myttCdOff?"オフ":"オン")+'</span></button>';
   h+='<div class="mytt-setlabel">カスタマイズ</div>';
   h+=myttOptRow("表を開いたときの表示", "view", [{v:"venue",t:"会場別"},{v:"time",t:"時間順"}], prefs.myttViewDefault==="time"?"time":"venue");
-  h+=myttOptRow("日付・会場・ステージの切り替え方法", "switch", [{v:"swipe",t:"スワイプ"},{v:"buttons",t:"ボタン"},{v:"dropdown",t:"ドロップダウン"}], myttSwitchStyle());
+  h+=myttOptRow("日付・会場・ステージの切り替え方法", "switch", [{v:"dropdown",t:"ドロップダウン"},{v:"buttons",t:"ボタン"}], myttSwitchStyle());
   h+='<button type="button" class="mytt-setrow" data-mytt-set-toggle="tkdef"><span>特典会・物販を最初から入れる</span><span class="ms-state">'+(prefs.myttTkDefault?"オン":"オフ")+'</span></button>';
   h+=myttOptRow("物販の既定の参加時間", "tkmin", [{v:"",t:"最後まで"},{v:"15",t:"15分"},{v:"30",t:"30分"},{v:"45",t:"45分"},{v:"60",t:"60分"}], (prefs.myttTkMinDefault==null?"":String(prefs.myttTkMinDefault)));
   h+=myttOptRow("移動の余裕（これ未満で注意）", "margin", [{v:"0",t:"0分"},{v:"10",t:"10分"},{v:"20",t:"20分"},{v:"30",t:"30分"}], String(myttMargin()));
@@ -12254,9 +12254,11 @@ function myttSettingsHTML(){
   h+='</div>';
   return h;
 }
-/* 日付・会場・ステージの切り替え方法（v438、Kota指示でユーザー設定化）:
-   swipe=スワイプのみ（スマホの既定） / buttons=‹ ›ボタン / dropdown=ドロップダウン */
-function myttSwitchStyle(){ var s=prefs.myttSwitchStyle; return (s==="buttons"||s==="dropdown")? s : "swipe"; }
+/* 日付・会場・ステージの切り替え方法（v438で設定化、v441で整理）:
+   標準はドロップダウン（1つのメニューに集約）。ボタン（‹ ›）も設定で選べる。
+   スワイプはどちらの方式でも併用できるため、「ボタンを完全に隠す」方式は廃止
+   （Kota指示 2026-12-02: VIVID等の会場・ステージ切り替えを1つのメニューにまとめる） */
+function myttSwitchStyle(){ return prefs.myttSwitchStyle==="buttons"? "buttons" : "dropdown"; }
 function myttOptRow(label, key, options, cur){
   return '<div class="mytt-optrow"><span class="mo-label">'+label+'</span><span class="mo-opts">'+options.map(function(o){ return '<button type="button" class="mytt-opt'+(String(cur)===String(o.v)?" on":"")+'" data-mytt-set-choice="'+key+':'+o.v+'">'+o.t+'</button>'; }).join("")+'</span></div>';
 }
@@ -12811,7 +12813,7 @@ function myttStageTicket(ev, evid, date, st, entries, gateIdx){
   if(allSt.length>1){ var pinned=myttVenuePins()[evid]===st; var pinBtn='<button type="button" class="vsp-pin'+(pinned?" on":"")+'" data-mytt-vpin="'+esc(evid)+'" data-mytt-vpin-stage="'+esc(st)+'">'+(pinned?"📌 固定中":"📌 固定")+'</button>';
     if(myttSwitchStyle()==="dropdown") pagerH='<span class="tk-pager"><select class="mytt-pgsel" data-mytt-stagesel="'+esc(evid)+'" aria-label="会場・ステージを選ぶ">'+allSt.map(function(s2){ return '<option value="'+esc(s2)+'"'+(s2===st?" selected":"")+'>'+esc(s2)+'</option>'; }).join("")+'</select>'+pinBtn+'</span>';
     else if(myttSwitchStyle()==="buttons") pagerH='<span class="tk-pager"><button type="button" class="vsp-btn" data-mytt-tprev="'+esc(evid)+'" aria-label="前の会場">‹</button><span class="tk-pager-n">'+((gateIdx||0)+1)+'/'+allSt.length+'</span><button type="button" class="vsp-btn" data-mytt-tnext="'+esc(evid)+'" aria-label="次の会場">›</button>'+pinBtn+'</span>';
-    else pagerH='<span class="tk-pager"><span class="tk-pager-n">'+((gateIdx||0)+1)+'/'+allSt.length+'</span>'+pinBtn+'</span>'; }
+    else pagerH='<span class="tk-pager"><select class="mytt-pgsel" data-mytt-stagesel="'+esc(evid)+'" aria-label="会場・ステージを選ぶ">'+allSt.map(function(s2){ return '<option value="'+esc(s2)+'"'+(s2===st?" selected":"")+'>'+esc(s2)+'</option>'; }).join("")+'</select>'+pinBtn+'</span>'; }
   return '<div class="mytt-stagehead tk" style="--stc:'+stc+'" data-mytt-open-stage="'+esc(st)+'" data-mytt-stage-ev="'+esc(evid)+'" data-mytt-ev-date="'+esc(date)+'" role="button" aria-label="'+esc(st)+'の出演者を選ぶ・直す">'
     +'<span class="tk-band" style="background:'+stc+'"><span class="tk-brand">✈ '+esc(ev? (ev.title||"") : "")+'</span><span class="tk-bp">BOARDING PASS</span></span>'
     +'<span class="tk-body"><span class="tk-main"><span class="tk-name">'+esc(st)+'<span class="tk-edit">✎ 直す</span></span>'
@@ -13098,14 +13100,12 @@ function myttActsPageHTML(){
     var di=actDates.indexOf(showDate);
     var pkByDate={}; list.forEach(function(a){ if(pickedKeys[a.key]) pkByDate[a.date]=(pkByDate[a.date]||0)+1; });
     var swStyle=myttSwitchStyle();
-    if(swStyle==="dropdown"){
-      h+='<div class="mytt-pager"><select class="mytt-pgsel" data-mytt-datesel aria-label="日付を選ぶ">'+actDates.map(function(d){ return '<option value="'+esc(d)+'"'+(d===showDate?" selected":"")+'>'+esc(fmtDate(d))+(pkByDate[d]?'（選択 '+pkByDate[d]+'）':'')+'</option>'; }).join("")+'</select></div>';
-    } else if(swStyle==="buttons"){
+    if(swStyle==="buttons"){
       h+='<div class="mytt-pager" data-mytt-datepager><button type="button" class="mytt-pgbtn" data-mytt-dprev aria-label="前の日">‹</button><span class="mytt-pglabel">'+esc(fmtDate(showDate))+'（'+(di+1)+'/'+actDates.length+'）</span><button type="button" class="mytt-pgbtn" data-mytt-dnext aria-label="次の日">›</button></div>';
       h+='<p style="font-size:12px;color:var(--muted);margin:0 0 8px">日付は左右スワイプでも切り替えられます。</p>';
     } else {
-      h+='<div class="mytt-pager" data-mytt-datepager><span class="mytt-pglabel">'+esc(fmtDate(showDate))+'（'+(di+1)+'/'+actDates.length+'）</span></div>';
-      h+='<p style="font-size:12px;color:var(--muted);margin:0 0 8px">日付は左右スワイプで切り替えられます。</p>';
+      h+='<div class="mytt-pager" data-mytt-datepager><select class="mytt-pgsel" data-mytt-datesel aria-label="日付を選ぶ">'+actDates.map(function(d){ return '<option value="'+esc(d)+'"'+(d===showDate?" selected":"")+'>'+esc(fmtDate(d))+(pkByDate[d]?'（選択 '+pkByDate[d]+'）':'')+'</option>'; }).join("")+'</select></div>';
+      h+='<p style="font-size:12px;color:var(--muted);margin:0 0 8px">日付は左右スワイプでも切り替えられます。</p>';
     }
     h+='<div class="mytt-vchips">'+actDates.map(function(d){ return '<button type="button" class="mytt-vchip'+(d===showDate?" on":"")+'" data-mytt-actdate="'+esc(d)+'">'+esc(fmtDate(d))+(pkByDate[d]?'（'+pkByDate[d]+'）':'')+'</button>'; }).join("")+'</div>';
   }
@@ -13113,14 +13113,12 @@ function myttActsPageHTML(){
     var stages=[]; var cnt={};
     dayList.forEach(function(a){ if(!cnt[a.stage]){ cnt[a.stage]=0; stages.push(a.stage); } cnt[a.stage]++; });
     var stops=[""].concat(stages); var curIdx=stops.indexOf(myttState.actVenue||""); if(curIdx<0) curIdx=0;
-    if(myttSwitchStyle()==="dropdown"){
-      h+='<div class="mytt-pager"><select class="mytt-pgsel" data-mytt-venuesel aria-label="会場を選ぶ">'+stops.map(function(stp){ return '<option value="'+esc(stp)+'"'+((myttState.actVenue||"")===stp?" selected":"")+'>'+esc(stp||"すべての会場")+(stp?'（'+cnt[stp]+'）':'')+'</option>'; }).join("")+'</select></div>';
-    } else if(myttSwitchStyle()==="buttons"){
+    if(myttSwitchStyle()==="buttons"){
       h+='<div class="mytt-pager"><button type="button" class="mytt-pgbtn" data-mytt-vprev aria-label="前の会場">‹</button><span class="mytt-pglabel">'+esc(myttState.actVenue||"すべての会場")+'（'+(curIdx+1)+'/'+stops.length+'）</span><button type="button" class="mytt-pgbtn" data-mytt-vnext aria-label="次の会場">›</button></div>';
       h+='<p style="font-size:12px;color:var(--muted);margin:0 0 8px">左右スワイプでも会場を切り替えられます。</p>';
     } else {
-      h+='<div class="mytt-pager"><span class="mytt-pglabel">'+esc(myttState.actVenue||"すべての会場")+'（'+(curIdx+1)+'/'+stops.length+'）</span></div>';
-      h+='<p style="font-size:12px;color:var(--muted);margin:0 0 8px">左右スワイプで会場を切り替えられます。</p>';
+      h+='<div class="mytt-pager"><select class="mytt-pgsel" data-mytt-venuesel aria-label="会場を選ぶ">'+stops.map(function(stp){ return '<option value="'+esc(stp)+'"'+((myttState.actVenue||"")===stp?" selected":"")+'>'+esc(stp||"すべての会場")+(stp?'（'+cnt[stp]+'）':'')+'</option>'; }).join("")+'</select></div>';
+      h+='<p style="font-size:12px;color:var(--muted);margin:0 0 8px">左右スワイプでも会場を切り替えられます。</p>';
     }
     h+='<div class="mytt-vchips"><button type="button" class="mytt-vchip'+(!myttState.actVenue?" on":"")+'" data-mytt-venue="">すべての会場</button>'
       +stages.map(function(st){ return '<button type="button" class="mytt-vchip'+(myttState.actVenue===st?" on":"")+'" data-mytt-venue="'+esc(st)+'">'+esc(st)+'（'+cnt[st]+'）</button>'; }).join("")
