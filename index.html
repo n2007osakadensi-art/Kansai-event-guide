@@ -1658,7 +1658,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v414';
+  window.__kgShell='v415';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -15448,28 +15448,87 @@ function seasonShrineCard(s, kind){
   if(s.linkWeb) h+='<p style="margin:4px 0;font-size:13px"><a href="'+esc(s.linkWeb)+'" target="_blank" rel="noopener">公式サイト</a></p>';
   return h+'</div>';
 }
+/* 特集ページの作り直し（v415、Kota指示）: テーマごとにただ並べるだけでは
+   特集にならない。各テーマ内をガイドのカテゴリで分け、ページ先頭の
+   カテゴリチップで全体を絞れるようにする。神社は府県別に分ける */
+var seasonCatFilter="すべて";
+function seasonCatOf(ev){ return String(ev.category||"").trim() || "その他"; }
+function seasonGroups(rows){
+  var by={}, order=[];
+  rows.forEach(function(r){ var c=seasonCatOf(r.ev); if(!by[c]){ by[c]=[]; order.push(c); } by[c].push(r); });
+  order.sort(function(x,y){
+    var ix=CAT_ORDER.indexOf(x), iy=CAT_ORDER.indexOf(y);
+    if(ix<0) ix=999; if(iy<0) iy=999;
+    return (ix-iy) || String(x).localeCompare(String(y), "ja");
+  });
+  return order.map(function(c){ return {cat:c, rows:by[c]}; });
+}
+function seasonPrefGroups(list){
+  var order=["大阪府","京都府","兵庫県","滋賀県","奈良県","和歌山県"];
+  var by={}, keys=[];
+  list.forEach(function(s){ var k=String(s.prefecture||"").trim() || "その他"; if(!by[k]){ by[k]=[]; keys.push(k); } by[k].push(s); });
+  keys.sort(function(x,y){
+    var ix=order.indexOf(x), iy=order.indexOf(y);
+    if(ix<0) ix=999; if(iy<0) iy=999;
+    return (ix-iy) || String(x).localeCompare(String(y), "ja");
+  });
+  keys.forEach(function(k){ by[k].sort(function(a,b){ return String(a.municipality||"").localeCompare(String(b.municipality||""), "ja") || String(a.name||"").localeCompare(String(b.name||""), "ja"); }); });
+  return keys.map(function(k){ return {pref:k, list:by[k]}; });
+}
 function renderSeason(){
   var body=document.getElementById("seasonBody"); if(!body) return;
   if(!seasonData){ body.innerHTML='<p style="color:var(--muted)">読み込み中…</p>'; return; }
-  var h='<p style="color:var(--muted);font-size:14px;margin:2px 0 14px">'+esc(seasonData.intro||"")+'</p>';
-  (seasonData.themes||[]).forEach(function(t){
+  /* テーマ横断でイベントを集め、カテゴリ別の総数を出す */
+  var themeRows=(seasonData.themes||[]).map(function(t){
     var rows=[];
     (t.ids||[]).forEach(function(id){ var ev=seasonEvById(id); if(ev) rows.push({ev:ev, badge:"新規"}); });
     (t.extra||[]).forEach(function(x){ var ev=seasonEvById(x.id); if(ev) rows.push({ev:ev, badge:x.badge||""}); });
     rows.sort(function(a,b){ return (a.ev.date<b.ev.date?-1:(a.ev.date>b.ev.date?1:0)) || ((a.ev.startMin||0)-(b.ev.startMin||0)); });
+    return {t:t, rows:rows};
+  });
+  var catTotals={};
+  themeRows.forEach(function(tr){ tr.rows.forEach(function(r){ var c=seasonCatOf(r.ev); catTotals[c]=(catTotals[c]||0)+1; }); });
+  var catList=Object.keys(catTotals).sort(function(x,y){
+    var ix=CAT_ORDER.indexOf(x), iy=CAT_ORDER.indexOf(y);
+    if(ix<0) ix=999; if(iy<0) iy=999;
+    return (ix-iy) || String(x).localeCompare(String(y), "ja");
+  });
+  if(seasonCatFilter!=="すべて" && !catTotals[seasonCatFilter]) seasonCatFilter="すべて";
+  var totalAll=themeRows.reduce(function(a,tr){ return a+tr.rows.length; }, 0);
+  var h='<p style="color:var(--muted);font-size:14px;margin:2px 0 10px">'+esc(seasonData.intro||"")+'</p>';
+  /* カテゴリ絞り込みチップ（テーマをまたいで効く） */
+  h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 6px">'
+    +'<button type="button" data-season-cat="すべて" style="border:1px solid '+(seasonCatFilter==="すべて"? "var(--accent)":"var(--line)")+';background:'+(seasonCatFilter==="すべて"? "var(--accent)":"var(--surface)")+';color:'+(seasonCatFilter==="すべて"? "var(--accent-ink)":"var(--ink)")+';border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;cursor:pointer">すべて（'+totalAll+'）</button>'
+    +catList.map(function(c){
+      var on=seasonCatFilter===c;
+      return '<button type="button" data-season-cat="'+esc(c)+'" style="border:1px solid '+(on? "var(--accent)":"var(--line)")+';background:'+(on? "var(--accent)":"var(--surface)")+';color:'+(on? "var(--accent-ink)":"var(--ink)")+';border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;cursor:pointer"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+esc(catColor(c))+';margin-right:5px"></span>'+esc(c)+'（'+catTotals[c]+'）</button>';
+    }).join("")
+    +'</div>';
+  if(seasonCatFilter!=="すべて") h+='<p style="font-size:12px;color:var(--muted);margin:2px 0 8px">カテゴリ「'+esc(seasonCatFilter)+'」で絞り込み中です。神社特集はカテゴリの対象外のため、そのまま表示しています。</p>';
+  themeRows.forEach(function(tr){
+    var t=tr.t;
+    var rows=(seasonCatFilter==="すべて")? tr.rows : tr.rows.filter(function(r){ return seasonCatOf(r.ev)===seasonCatFilter; });
+    if(!rows.length) return;
     h+='<h3 style="font-size:18px;border-left:5px solid var(--accent);padding-left:10px;margin:22px 0 4px">'+esc(t.title||"")+'（'+rows.length+'件）</h3>';
     if(t.intro) h+='<p style="color:var(--muted);font-size:13px;margin:4px 0 10px">'+esc(t.intro)+'</p>';
-    h+=rows.length? rows.map(function(r){ return seasonEvRow(r.ev, r.badge); }).join("") : '<p style="color:var(--muted);font-size:13px">データを読み込み中です。</p>';
-    if(t.key==="christmas" && rows.length) h+='<button type="button" data-season-to-xmas style="border:1px solid var(--accent);background:none;color:var(--accent);border-radius:10px;padding:10px 14px;font-size:14px;font-weight:700;cursor:pointer;width:100%;margin:2px 0 6px">クリスマス特集（イルミネーション＆マーケットなど全件）はこちら</button>';
+    seasonGroups(rows).forEach(function(g){
+      h+='<h4 style="font-size:15px;margin:14px 0 8px"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+esc(catColor(g.cat))+';margin-right:6px"></span>'+esc(g.cat)+'（'+g.rows.length+'件）</h4>';
+      h+=g.rows.map(function(r){ return seasonEvRow(r.ev, r.badge); }).join("");
+    });
+    if(t.key==="christmas" && seasonCatFilter==="すべて") h+='<button type="button" data-season-to-xmas style="border:1px solid var(--accent);background:none;color:var(--accent);border-radius:10px;padding:10px 14px;font-size:14px;font-weight:700;cursor:pointer;width:100%;margin:2px 0 6px">クリスマス特集（イルミネーション＆マーケットなど全件）はこちら</button>';
   });
   var hats=(seasonData.shrines||[]).filter(function(s){ return (s.kind||[]).indexOf("hatsumode")>=0; });
   var ebis=(seasonData.shrines||[]).filter(function(s){ return (s.kind||[]).indexOf("ebisu")>=0; });
-  var byArea=function(a,b){ return String(a.prefecture||"").localeCompare(String(b.prefecture||""),"ja") || String(a.municipality||"").localeCompare(String(b.municipality||""),"ja"); };
-  hats.sort(byArea); ebis.sort(byArea);
   h+='<h3 style="font-size:18px;border-left:5px solid var(--accent);padding-left:10px;margin:26px 0 4px">神社特集：初詣・十日戎</h3>';
   h+='<p style="color:var(--muted);font-size:13px;margin:4px 0 10px">'+esc(seasonData.shrineIntro||"")+'</p>';
-  h+='<h4 style="font-size:16px;margin:16px 0 8px">初詣におすすめの神社（'+hats.length+'社）</h4>'+hats.map(function(s){ return seasonShrineCard(s,"hatsumode"); }).join("");
-  h+='<h4 style="font-size:16px;margin:16px 0 8px">十日戎の神社（'+ebis.length+'社）</h4>'+ebis.map(function(s){ return seasonShrineCard(s,"ebisu"); }).join("");
+  [["初詣におすすめの神社", hats, "hatsumode"], ["十日戎の神社", ebis, "ebisu"]].forEach(function(sec){
+    if(!sec[1].length) return;
+    h+='<h4 style="font-size:16px;margin:16px 0 8px">'+sec[0]+'（'+sec[1].length+'社）</h4>';
+    seasonPrefGroups(sec[1]).forEach(function(g){
+      h+='<h5 style="font-size:14px;margin:12px 0 6px;color:var(--muted)">'+esc(g.pref)+'（'+g.list.length+'社）</h5>';
+      h+=g.list.map(function(s){ return seasonShrineCard(s, sec[2]); }).join("");
+    });
+  });
   if(seasonData.source) h+='<p style="color:var(--muted);font-size:12px;margin:18px 0 4px">'+esc(seasonData.source)+'</p>';
   body.innerHTML=h;
 }
@@ -15629,6 +15688,7 @@ document.addEventListener("click", function(e){
   if(e.target.closest("[data-close-season]")){ closeSeason(); return; }
   var sev2=e.target.closest("[data-season-ev]"); if(sev2){ var evid2=sev2.getAttribute("data-season-ev"); closeSeason(); var evy=seasonEvById(evid2); if(evy) openModal(evy); return; }
   if(e.target.closest("[data-season-to-xmas]")){ closeSeason(); view="christmas"; render(); window.scrollTo({top:0,behavior:"smooth"}); return; }
+  var scat=e.target.closest("[data-season-cat]"); if(scat){ seasonCatFilter=scat.getAttribute("data-season-cat"); renderSeason(); var sb=document.getElementById("seasonBody"); if(sb) sb.scrollTop=0; var sc=document.querySelector("#seasonOverlay .page-scroll"); if(sc) sc.scrollTop=0; return; }
   if(e.target.closest("[data-close-street]")){ closeStreet(); return; }
   var sp=e.target.closest("[data-street-prog]"); if(sp){ streetProgId=sp.getAttribute("data-street-prog"); streetQuery=""; streetFilter="all"; streetRt=null; renderStreet(); var sc=document.querySelector("#streetOverlay .page-scroll"); if(sc) sc.scrollTop=0; return; }
   var sf=e.target.closest("[data-street-filter]"); if(sf){ streetFilter=sf.getAttribute("data-street-filter"); document.querySelectorAll("[data-street-filter]").forEach(function(b){ b.classList.toggle("on", b===sf); }); var curF=streetCurrentProg(); var LF=document.getElementById("streetList"); if(LF && curF) LF.innerHTML=streetListHTML(curF); return; }
