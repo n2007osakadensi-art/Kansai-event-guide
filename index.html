@@ -1734,7 +1734,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v461';
+  window.__kgShell='v462';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -3167,6 +3167,7 @@ function renderPlanPatterns(){
   }).join("")
   +'<button type="button" class="plan-pat add" data-plan-pat-new="1">＋ 新しいプラン</button>'
   +(ap? (planRenaming? '<span class="plan-rename"><input id="kg-plan-rename-input" type="text" maxlength="30" value="'+esc(ap.name)+'"><button type="button" class="plan-pat util" data-plan-pat-rename-save="1">保存</button><button type="button" class="plan-pat util" data-plan-pat-rename-no="1">やめる</button></span>' : '<button type="button" class="plan-pat util" data-plan-pat-rename="1">名前変更</button>') : '')
+  +(ap? '<button type="button" class="plan-pat util" data-plan-pat-dup="1">このプランを複製</button>' : '')
   +(planPatterns.length>1? '<button type="button" class="plan-pat util" data-plan-pat-del="1">このプランを削除</button>' : '');
 }
 
@@ -7927,7 +7928,7 @@ function renderMp(){
   var di=mpDayItems(date);
   var h='<div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">マイ回しプラン</span><button type="button" class="mytt-back" data-mp-mytt style="margin-left:auto">マイTTで開く</button><button type="button" class="ps-close" data-mp-close aria-label="閉じる">✕</button></div>';
   h+='<div class="mytt-daynav"><button type="button" class="mytt-daybtn" data-mp-day="-1">‹ 前日</button><span class="mytt-datestr">'+esc(fmtDate(date))+'</span><button type="button" class="mytt-daybtn" data-mp-day="1">翌日 ›</button></div>';
-  h+='<p class="mp-note">回しプラン（イベント・部）とマイタイムテーブル（出演者）を、1日の流れで一緒に見て組めます。データは元の2つの機能と共通で、どちらで直しても両方に反映されます。</p>';
+  h+='<p class="mp-note">回しプラン（イベント・部）とマイタイムテーブル（出演者）を、1日の流れで一緒に見て組めます。データは元の2つの機能と共通で、どちらで直しても両方に反映されます。'+(planPatterns.length>1 && activePattern()? ' 対象プラン: '+esc(activePattern().name)+'（切り替えは回しプラン画面で）':'')+'</p>';
   if(!di.timed.length && !di.untimed.length){
     h+='<div class="state"><h2>この日の予定はまだありません</h2><p>下の「出演者を選ぶ・イベントを探す」から組み立てられます。イベントの詳細から回しプランやマイTTに入れた予定も、ここに並びます。</p></div>';
   } else {
@@ -11097,6 +11098,7 @@ document.getElementById("planPatterns").addEventListener("click", function(e){
   var sw=e.target.closest("[data-plan-pat]");
   if(sw){ var pid=sw.getAttribute("data-plan-pat"); if(pid!==planActiveId){ savePlans(); planActiveId=pid; var apx=activePattern(); planIds=new Set(apx? apx.ids : []); savePlans(); render(); } return; }
   if(e.target.closest("[data-plan-pat-new]")){ savePlans(); var np={id:"p"+Date.now(), name:"プラン"+(planPatterns.length+1), ids:[]}; planPatterns.push(np); planActiveId=np.id; planIds=new Set(); savePlans(); render(); return; }
+  if(e.target.closest("[data-plan-pat-dup]")){ savePlans(); var apd=activePattern(); if(!apd) return; var cp={id:"p"+Date.now(), name:(apd.name+"のコピー").slice(0,30), ids:(apd.ids||[]).slice()}; planPatterns.push(cp); planActiveId=cp.id; planIds=new Set(cp.ids); savePlans(); render(); toast("プランを複製しました。名前変更で「雨天用」などにできます"); return; }
   if(e.target.closest("[data-plan-pat-rename]")){ planRenaming=true; render(); var rin=document.getElementById("kg-plan-rename-input"); if(rin){ rin.focus(); rin.select(); } return; }
   if(e.target.closest("[data-plan-pat-rename-save]")){ var ap2=activePattern(); var rin2=document.getElementById("kg-plan-rename-input"); if(ap2 && rin2 && rin2.value.trim()){ ap2.name=rin2.value.trim().slice(0,30); } planRenaming=false; savePlans(); render(); return; }
   if(e.target.closest("[data-plan-pat-rename-no]")){ planRenaming=false; render(); return; }
