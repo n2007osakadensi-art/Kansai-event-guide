@@ -590,12 +590,7 @@
   .perf-hint{font-size:12.5px;color:var(--muted);margin-top:6px}
   .rel-axis{margin-bottom:12px}
   .rel-label{font-size:13px;font-weight:700;color:var(--muted);margin-bottom:6px}
-  .rel-chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-  .rel-chips::-webkit-scrollbar{display:none}
-  .rel-chip{flex:none;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-height:44px;padding:5px 13px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-weight:700;font-size:13.5px;cursor:pointer;line-height:1.25}
-  .rel-chip.on{background:var(--accent);border-color:var(--accent);color:#fff;cursor:default}
-  .rel-chip-next{font-size:9.5px;font-weight:800;color:var(--accent);line-height:1.1}
-  .rel-chip.on .rel-chip-next{color:#fff}
+  .rel-datesel{display:block;width:100%;min-height:44px;margin:2px 0 6px;padding:8px 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-weight:700;font-size:14px}
   .rel-row{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:10px 12px;margin-bottom:6px;cursor:pointer;font-size:14px}
   .rel-note{font-size:11.5px;font-weight:700;color:var(--accent)}
   .plan-next{margin:10px 0 4px;border:1px dashed var(--line);border-radius:12px;padding:10px 12px}
@@ -1684,7 +1679,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v435';
+  window.__kgShell='v436';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -8186,12 +8181,13 @@ function relatedEventsHTML(ev){
       });
       var dateCount={}; withSelf.forEach(function(e2){ dateCount[e2.date]=(dateCount[e2.date]||0)+1; });
       var nextId=ax.notes? Object.keys(ax.notes)[0] : null;
-      html+='<div class="rel-chips">'+withSelf.map(function(e2){
+      /* 日付をボタンの並びにしない（Kota指示 2026-12-02、ラーメンEXPO等の
+         多日程シリーズでボタンが並びすぎるため）。ドロップダウンで選ぶ形に統一 */
+      html+='<select class="rel-datesel" aria-label="他の開催日を選ぶ">'+withSelf.map(function(e2){
         var isSelf=String(e2.id)===selfId;
-        var lab=esc(fmtDate(e2.date))+(dateCount[e2.date]>1 && e2.startMin!=null? ' '+esc(minToTime(e2.startMin)) : '');
-        var inner=(nextId && String(e2.id)===nextId? '<span class="rel-chip-next">次回</span>' : '')+'<span>'+lab+'</span>';
-        return isSelf? '<span class="rel-chip on" aria-current="true">'+inner+'</span>' : '<button type="button" class="rel-chip" data-rel-id="'+esc(String(e2.id))+'">'+inner+'</button>';
-      }).join("")+'</div>';
+        var lab=fmtDate(e2.date)+(dateCount[e2.date]>1 && e2.startMin!=null? ' '+minToTime(e2.startMin) : '')+(nextId && String(e2.id)===nextId? '（次回）' : '')+(isSelf? '（表示中）' : '');
+        return '<option value="'+esc(String(e2.id))+'"'+(isSelf? ' selected' : '')+'>'+esc(lab)+'</option>';
+      }).join("")+'</select>';
       /* 次回が最小限レコードのときは、チップだけでは会場と詳細未発表が
          伝わらないので、タップで遷移できる1行を足す（v399） */
       if(nextId){
@@ -8480,6 +8476,12 @@ function openModal(ev){
   els.modal.querySelectorAll("[data-rel-id]").forEach(function(b){
     b.addEventListener("click", function(){
       var t=allEvents.find(function(e2){ return String(e2.id)===b.getAttribute("data-rel-id"); });
+      if(t) openModal(t);
+    });
+  });
+  els.modal.querySelectorAll(".rel-datesel").forEach(function(sel){
+    sel.addEventListener("change", function(){
+      var t=allEvents.find(function(e2){ return String(e2.id)===String(sel.value); });
       if(t) openModal(t);
     });
   });
