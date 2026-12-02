@@ -1760,7 +1760,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v467';
+  window.__kgShell='v468';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -15332,7 +15332,23 @@ function buildHomeWeek(){
   var end=addDays(start,6);
   var counts={}, myCounts={};
   allEvents.forEach(function(ev){
-    if(ev._pending || isLongRun(ev)) return;
+    if(ev._pending) return;
+    if(isLongRun(ev)){
+      /* 公演カレンダー拡張（v468）: トップの今週のカレンダーも月間カレンダー（v467）と
+         数え方を揃え、公演データのある長期公演は公演日だけに数える */
+      var pd468=perfDaysOf(ev);
+      if(pd468.length>=3){
+        var kinds468=null;
+        for(var pi468=0; pi468<pd468.length; pi468++){
+          var pds468=pd468[pi468];
+          if(pds468>=start && pds468<=end){
+            counts[pds468]=(counts[pds468]||0)+1;
+            if(showMine){ if(kinds468===null) kinds468=wcal? calCustomKinds(ev, wcal) : myCalKinds(ev); if(kinds468.length) myCounts[pds468]=(myCounts[pds468]||0)+1; }
+          }
+        }
+      }
+      return;
+    }
     var ds=ev.date, e2=ev.dateEnd||ev.date, g=0, kinds=null;
     while(ds<=e2 && g++<400){
       if(ds>=start && ds<=end){
