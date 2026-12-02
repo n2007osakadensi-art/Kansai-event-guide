@@ -115,7 +115,7 @@
     field('エリア（市区町村）', '<input id="ke-area" type="text">') +
     '</div>' +
     sec('料金・チケット') +
-    field('料金（例：前売 3,500円／当日 4,000円（ドリンク代別））', '<input id="ke-price" type="text">') +
+    field('料金（例：前売 3,500円／当日 4,000円（ドリンク代別））', '<input id="ke-price" type="text"><p style="margin:6px 0 0"><button id="ke-price-fix" type="button">表記を整える（円表記に統一）</button></p>') +
     '<label class="chk"><input id="ke-isfree" type="checkbox"> 無料イベント（観覧・入場無料）</label>' +
     '<p class="mini" id="ke-pc-auto">料金区分は保存時に自動で決まります（編集はできません）。</p>' +
     field('チケット販売ページ', '<input id="ke-ticket" type="url">') +
@@ -528,6 +528,40 @@
     var kd = $('ke-kind');
     if (kd) kd.addEventListener('change', keDateCheck);
   })();
+  /* ---------- 時刻・料金の表記統一（Kota指示 2026-12-02、仕様 docs/specs/notation-normalize-spec-20261202.md） ----------
+     時刻: 送信時に timeLabel を 開場／開演 表記へ自動変換する（冪等：日本語表記はそのまま）。
+     料金: 「表記を整える」ボタンを押した時だけ円表記へ書き換える（送信時の自動変換はしない）。 */
+  function normalizeTimeLabel(s) {
+    if (!s) return s;
+    var t = String(s).replace(/[Ａ-Ｚａ-ｚ０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/：/g, ':');
+    var map = { OPEN: '開場', START: '開演', CLOSE: '終演', END: '終演' };
+    var items = [], m;
+    var itemRe = /\b(OPEN|START|CLOSE|END)\s*(\d{1,2}):(\d{2})/gi;
+    while ((m = itemRe.exec(t)) !== null) items.push({ label: m[1].toUpperCase(), time: ('0' + (+m[2])).slice(-2) + ':' + m[3] });
+    if (items.length) {
+      var stripped = t.replace(/\b(OPEN|START|CLOSE|END)\s*\d{1,2}:\d{2}/gi, '').replace(/[\s／\/、,・]+/g, '');
+      if (stripped === '') return items.map(function (it) { return map[it.label] + it.time; }).join('／');
+    }
+    return t.replace(/\bOPEN\b/gi, '開場').replace(/\bSTART\b/gi, '開演').replace(/\bCLOSE\b/gi, '終演').replace(/\bEND\b/gi, '終演');
+  }
+  function commaNum(n) { return String(parseInt(String(n).replace(/,/g, ''), 10)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function normalizePriceText(s) {
+    if (!s) return s;
+    var t = String(s).replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
+    t = t.replace(/[¥￥]\s*([0-9][0-9,]*)\s*円?/g, function (_, n) { return commaNum(n) + '円'; });
+    t = t.replace(/([0-9][0-9,]*)\s*(?:yen|YEN|Yen)\s*円?/g, function (_, n) { return commaNum(n) + '円'; });
+    t = t.replace(/(\d{1,3}(?:,\d{3})+|\d{3,})(?![0-9円年])/g, function (n) { return commaNum(n) + '円'; });
+    return t;
+  }
+  (function () {
+    var btn = $('ke-price-fix');
+    if (btn) btn.onclick = function () {
+      var el = $('ke-price'); var v = normalizePriceText(el.value);
+      if (v !== el.value) { el.value = v; status('料金の表記を整えました。'); }
+      else status('料金の表記はすでに整っています。');
+      updatePcAuto();
+    };
+  })();
   /* ---------- テキスト貼り付け取り込み ---------- */
   $('ke-paste-btn').onclick = function () {
     var text = $('ke-paste').value;
@@ -764,7 +798,7 @@
     var payload = {
       kind: $('ke-kind').value, targetId: $('ke-target').value.trim(),
       title: title, date: date, dateEnd: $('ke-dateend').value,
-      timeLabel: $('ke-time').value.trim(),
+      timeLabel: normalizeTimeLabel($('ke-time').value.trim()),
       startMin: timeToMin($('ke-start').value), endMin: timeToMin($('ke-end').value),
       venue: $('ke-venue').value.trim(), venues: lines('ke-venues'), venueSpaceNote: $('ke-venuespace').value.trim(),
       prefecture: $('ke-pref').value, area: $('ke-area').value.trim(),
