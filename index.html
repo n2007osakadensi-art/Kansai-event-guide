@@ -1689,7 +1689,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v444';
+  window.__kgShell='v445';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2603,7 +2603,7 @@
         <li>画面下のナビの「マイTT」、またはタイムライン画面の「マイタイムテーブル」から開けます。まずイベントの一覧からイベントを押して開き、出演者のボタンを押して選ぶ形です（押すたびに選択中／追加が切り替わります）。イベントの詳細のタイムテーブルからも選べます。</li>
         <li>日付は「前日／翌日」で切り替えられます。イベント一覧の上の検索欄にイベント名を入れると、タイムテーブルが記載されているイベントだけが候補に出ます。複数ステージやサーキットのイベントには、そのことが分かる印と会場名の一覧が付きます。</li>
         <li>出演者を選ぶ画面では、名前で探す検索欄、会場ごとの絞り込み（サーキットなど複数会場のとき）、「選択中だけ表示」が使えます。会場の見出しはスクロールしても上に残るので、今どの会場の出演者かを見失いません。複数会場のイベントでは、左右スワイプ（または会場名の両脇の ‹ ›）でも会場を切り替えられます。</li>
-        <li>作ったマイタイムテーブルは、「好み」タブの一番上と、設定画面からいつでも見返せます。表の上には作成済みの日付が並び、切り替えられます。下のナビの「マイTT」には、今日の選択数がバッジで出ます。</li>
+        <li>作ったマイタイムテーブルは、「好み」タブの一番上と、設定画面からいつでも見返せます。表の上で作成済みの日付に切り替えられます（切り替え方法はマイTTの設定で選べます）。下のナビの「マイTT」には、今日の選択数がバッジで出ます。</li>
         <li>表の中は、イベント名の見出しと会場・ステージの小見出しで分かれていて、スクロールしても見出しが上に残ります。イベントごと・会場ごとに色も分かれているので、どこを見る表か一目で分かります。</li>
         <li>複数会場のイベントでは、会場名の横の「📌 固定」を押すと、その会場が表を開いたときの最初の表示になります（もう一度押すと解除）。</li>
         <li>同時開催などで複数のイベントが1つの表に入っているときは、イベント名の見出しを長押しすると並び替えモードになります。スマホでは ↑ ↓ ボタン、PCでは見出しのドラッグか十字キーの ↑ ↓ で表示順を変えられます（枠が付いたイベントがキーで動きます。終わったら「完了」を押します）。PCでは、表や出演者選びで十字キーの ← → を押すと会場・ステージを切り替えられます。</li><li>表をスクロールすると上のバーや見出しは隠れて、表だけに集中できます。次の出番までの時間だけは上に残ります。一番上まで戻すと全部出ます。</li>
@@ -12602,7 +12602,13 @@ function renderMytt(){
   h+='<div class="mytt-daynav"><button type="button" class="mytt-daybtn" data-mytt-day="-1">‹ 前日</button><span class="mytt-datestr">'+esc(fmtDate(date))+'</span><button type="button" class="mytt-daybtn" data-mytt-day="1">翌日 ›</button></div>';
   var dwl=myttSortedDates(); var pinNow=myttPins().indexOf(date)>=0;
   if(dwl.length>1 || (dwl.length===1 && dwl[0].date!==date)){
-    h+='<div class="mytt-dates"><span class="md-label">作成済み</span>'+dwl.map(function(x){ return '<button type="button" class="mytt-datechip'+(x.date===date?" on":"")+'" data-mytt-jump="'+esc(x.date)+'">'+(myttPins().indexOf(x.date)>=0?'📌 ':'')+esc(fmtDate(x.date))+'（'+x.n+'組）</button>'; }).join("")+'</div>';
+    /* 作成済みの日付切り替えも切り替え方式に従う（v445）: ドロップダウン方式のときだけ
+       1つのメニューで出し、ボタン／スワイプ方式ではボタンの列を出さない
+       （前日・翌日とスワイプで足りる。Kota指摘: ここが設定の対象外だった） */
+    if(myttSwitchStyle()==="dropdown"){
+      var cOpts=dwl.slice(); if(!cOpts.some(function(x){ return x.date===date; })) cOpts.unshift({date:date, n:0, cur:true});
+      h+='<div class="mytt-pager"><span style="font-size:12.5px;color:var(--muted);margin-right:8px">作成済み</span><select class="mytt-pgsel" data-mytt-createdsel aria-label="作成済みの日付を選ぶ">'+cOpts.map(function(x){ return '<option value="'+esc(x.date)+'"'+(x.date===date?" selected":"")+'>'+(myttPins().indexOf(x.date)>=0?'📌 ':'')+esc(fmtDate(x.date))+(x.cur?'（表示中）':'（'+x.n+'組）')+'</option>'; }).join("")+'</select></div>';
+    }
   }
   if(r.picks.length) h+='<div style="margin-bottom:10px"><button type="button" class="mytt-pin-btn'+(pinNow?" on":"")+'" data-mytt-pin="'+esc(date)+'">'+(pinNow?"📌 この日を固定中（外す）":"📌 この日を固定する")+'</button></div>';
   h+='<button type="button" class="mytt-big-btn" data-mytt-to-events style="margin-bottom:12px">'+(r.picks.length?"イベントと出演者を変更する":"イベントを選んで出演者を選ぶ")+'</button>';
@@ -15813,6 +15819,8 @@ function closeProfSheet(){
     var edp=e.target.closest && e.target.closest("[data-mytt-evdaypager]"); swEvDay=edp? edp.getAttribute("data-mytt-evdaypager") : null;
   }, {passive:true});
   panel.addEventListener("change", function(e){
+    var cs=e.target.closest && e.target.closest("[data-mytt-createdsel]");
+    if(cs){ myttState.date=cs.value; renderMytt(); return; }
     var ds=e.target.closest && e.target.closest("[data-mytt-datesel]");
     if(ds){ myttState.actDate=ds.value; myttState.actVenue=""; renderMytt(); panel.scrollTop=0; return; }
     var vs=e.target.closest && e.target.closest("[data-mytt-venuesel]");
