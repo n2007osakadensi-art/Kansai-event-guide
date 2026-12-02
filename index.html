@@ -1658,7 +1658,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v411';
+  window.__kgShell='v412';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -12474,16 +12474,17 @@ function myttConflictFor(act){
       } else if(gap<myttMargin() && !tight) tight={p:p, need:null};
     }
   });
-  if(over) return {type:"over", name:over.name, stage:over.stage};
-  if(hard) return {type:"hard", name:hard.p.name, stage:hard.p.stage, need:hard.need};
-  if(tight) return {type:"tight", name:tight.p.name, stage:tight.p.stage, need:tight.need};
+  if(over) return {type:"over", name:over.name, stage:over.stage, evTitle:over.evTitle, date:over.date};
+  if(hard) return {type:"hard", name:hard.p.name, stage:hard.p.stage, need:hard.need, evTitle:hard.p.evTitle, date:hard.p.date};
+  if(tight) return {type:"tight", name:tight.p.name, stage:tight.p.stage, need:tight.need, evTitle:tight.p.evTitle, date:tight.p.date};
   return null;
 }
 function myttConfText(cf){
   if(!cf) return "";
-  if(cf.type==="over") return "⚠ "+cf.name+"（"+cf.stage+"）と時間が重なっています";
-  if(cf.type==="hard") return "⚠ "+cf.name+"（"+cf.stage+"）のあと移動が間に合いません（移動の目安"+cf.need+"分）";
-  return "⚠ "+cf.name+"（"+cf.stage+"）のあと移動がきつめです"+(cf.need!=null?"（移動の目安"+cf.need+"分）":"");
+  var who=(cf.evTitle? cf.evTitle+"の":"")+cf.name+"（"+cf.stage+"）";
+  if(cf.type==="over") return "⚠ "+who+"と時間が重なっています";
+  if(cf.type==="hard") return "⚠ "+who+"のあと移動が間に合いません（移動の目安"+cf.need+"分）";
+  return "⚠ "+who+"のあと移動がきつめです"+(cf.need!=null?"（移動の目安"+cf.need+"分）":"");
 }
 function myttRefreshConflicts(){
   if(!panel || !panel.querySelectorAll) return;
@@ -12498,7 +12499,8 @@ function myttRefreshConflicts(){
   });
   var cfEl=document.getElementById("myttActsConf");
   if(cfEl){
-    var r=myttEntries(myttState.date);
+    var evR=allEvents.find(function(x){ return String(x.id)===String(myttState.actEvId); });
+    var r=myttEntries(evR? myttActDateShown(evR, myttActsOfCached(evR)) : myttState.date);
     var n=r.overPairs.length;
     cfEl.textContent=n? "⚠ 時間の重なり "+n+"件（表でもお知らせします）" : "";
   }
@@ -12608,7 +12610,7 @@ function myttActsPageHTML(){
   h+='<div class="mytt-vchips"><button type="button" class="mytt-vchip'+(myttState.actPickedOnly?" on":"")+'" data-mytt-pickedonly>✓ 選択中だけ表示</button>'+(pickedN?'<button type="button" class="mytt-vchip danger" data-mytt-clear-ev>このイベントの選択をすべて外す（'+pickedN+'組）</button>':"")+'</div>';
   h+='<div id="myttActList">'+myttActListHTML(ev)+'</div>';
   h+='</div>';
-  var dayR=myttEntries(myttState.date);
+  var dayR=myttEntries(showDate);
   h+='<div class="mytt-acts-foot"><span id="myttActsCount">'+pickedN+'組 選択中</span><span id="myttActsConf" class="maf-conf">'+(dayR.overPairs.length? "⚠ 時間の重なり "+dayR.overPairs.length+"件" : "")+'</span><button type="button" class="mytt-foot-btn" data-mytt-to-table>マイタイムテーブルを見る</button></div>';
   return h;
 }
