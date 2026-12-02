@@ -367,6 +367,23 @@
   .mp-group-head{flex:1;min-width:0;background:none;border:none;border-bottom:2px solid var(--ink);padding:4px 2px;cursor:pointer;color:var(--ink);text-align:left}
   .mp-group-title{display:block;font-size:15.5px;font-weight:800}
   .mp-group-sub{display:block;font-size:12px;color:var(--muted)}
+  .ttfm-filters{display:flex;flex-direction:column;gap:8px;margin:0 0 12px}
+  .ttfm-fl{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700}
+  .ttfm-fl>span{flex:none;width:64px;color:var(--muted)}
+  .ttfm-sel{flex:1;min-width:0;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:14px}
+  .ttfm-date{flex:1;min-width:0;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:14px}
+  .ttfm-row{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 10px;background:var(--surface)}
+  .ttfm-main{display:block;width:100%;text-align:left;background:none;border:none;padding:0;cursor:pointer;color:var(--ink)}
+  .ttfm-d{font-size:12px;font-weight:700;color:var(--muted)}
+  .ttfm-t{display:block;font-size:15px;font-weight:800;margin:2px 0}
+  .ttfm-s{display:block;font-size:12.5px;color:var(--muted)}
+  .ttfm-line{display:block;font-size:12.5px;margin-top:3px}
+  .ttfm-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .ttfm-chip{font-size:11px;font-weight:700;border:1px solid var(--line);border-radius:999px;padding:2px 8px;color:var(--muted)}
+  .ttfm-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .ttfm-act{display:flex;gap:10px;padding:6px 2px;border-bottom:1px solid var(--line);font-size:14px}
+  .ttfm-act-t{flex:none;font-weight:700;color:var(--muted);font-size:13px}
+  .ttfm-openbtn{display:block;width:100%;margin-top:8px;padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-weight:700;font-size:13.5px;cursor:pointer}
   .slot-time{flex:none;font-weight:800;font-size:14.5px;min-width:52px;color:var(--accent)}
   .slot-main{flex:1;min-width:0}
   .slot-act{font-weight:700;font-size:15px}
@@ -1741,7 +1758,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v464';
+  window.__kgShell='v465';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2744,6 +2761,7 @@
 <div class="psheet" id="profSheet" role="dialog" aria-modal="true" aria-label="プロフィール"><div class="psheet-panel" id="profSheetPanel"></div></div>
 <div class="psheet" id="myttSheet" role="dialog" aria-modal="true" aria-label="マイタイムテーブル" style="z-index:160"><div class="psheet-panel" id="myttPanel"></div></div>
 <div class="psheet" id="mpSheet" role="dialog" aria-modal="true" aria-label="マイ回しプラン" style="z-index:155"><div class="psheet-panel" id="mpPanel"></div></div>
+<div class="psheet" id="ttfmSheet" role="dialog" aria-modal="true" aria-label="フォロー中のタイムテーブル管理" style="z-index:154"><div class="psheet-panel" id="ttfmPanel"></div></div>
 <div class="psheet" id="myttNoticeSheet" role="dialog" aria-modal="true" aria-label="マイタイムテーブルのお知らせ" style="z-index:175"><div class="psheet-panel" id="myttNoticePanel"></div></div>
 <div class="psheet" id="myttCalSheet" role="dialog" aria-modal="true" aria-label="カレンダーに追加" style="z-index:176"><div class="psheet-panel" id="myttCalPanel"></div></div>
 <div class="psheet" id="setSheet" role="dialog" aria-modal="true" aria-label="設定" style="z-index:160"><div class="psheet-panel" id="setPanel"></div></div>
@@ -10523,7 +10541,7 @@ function renderHomeExtras(){
     }
     els.ttfShelf.classList.toggle("hidden", !ttfRows.length);
     if(ttfRows.length){
-      els.ttfList.innerHTML=ttfRows.map(function(ev){ return ttfRowHTML(ev); }).join("");
+      els.ttfList.innerHTML=ttfRows.map(function(ev){ return ttfRowHTML(ev); }).join("")+'<button type="button" class="ttfm-openbtn" data-ttfm-open>分類して管理する ›</button>';
       els.ttfList.querySelectorAll("[data-ttf-open]").forEach(function(b){
         b.addEventListener("click", function(){
           var t=allEvents.find(function(x){ return String(x.id)===b.getAttribute("data-ttf-open"); });
@@ -12537,6 +12555,177 @@ function ttfRowHTML(ev){
   else line='<span>'+esc(fmtDate(ev.date))+'</span>';
   return '<button type="button" class="ttf-row" data-ttf-open="'+esc(String(ev.id))+'"><span class="ttf-main"><span class="ttf-title">'+esc(ev.title)+'</span><span class="ttf-sub">'+esc(ev.venue||"")+'</span></span><span class="ttf-line">'+line+'</span></button>';
 }
+/* ---------- フォローしたタイムテーブルの分類管理（v465、Kota指示 2026-12-03） ----------
+   対象は「フォローしたタイムテーブル」の管理。分類（エリア・日程・推し・料金・
+   部やステージの分かれ方）で絞り込み、ここから回しプラン追加・出演者選択へ進める。
+   分類はイベントデータから都度導出する（フォローの保存形式は変えない） */
+var ttfmState={open:false, view:"list", evId:"", date:"", fWhen:"", fDate:"", fPref:"", fArea:"", fOshi:"", fPrice:"", fSplit:""};
+function ttfmActsOn(ev, date){
+  var acts=myttGroupActs(ev) || myttActsOfCached(ev); var out=[];
+  Object.keys(acts||{}).forEach(function(k){ var a=acts[k]; if(a.date===date) out.push(a); });
+  return out.sort(function(x,y){ return x.s-y.s; });
+}
+function ttfmRowDates(ev){
+  var acts=myttGroupActs(ev) || myttActsOfCached(ev); var seen={}, ds=[];
+  Object.keys(acts||{}).forEach(function(k){ var d=acts[k].date; if(d && !seen[d]){ seen[d]=1; ds.push(d); } });
+  if(!ds.length){
+    var d=ev.date, d1=ev.dateEnd||ev.date, guard=0;
+    while(d<=d1 && guard<31){ ds.push(d); d=myttShiftDate(d,1); guard++; }
+  }
+  return ds.sort();
+}
+function ttfmIsSplit(ev, date){
+  var acts=ttfmActsOn(ev, date); var st={};
+  acts.forEach(function(a){ st[a.stage||""]=1; });
+  if(Object.keys(st).length>=2) return true;
+  return planPartsOf(ev).some(function(p){ return p.date===date; });
+}
+function ttfmHasOshi(ev, date){ return ttfmActsOn(ev, date).some(function(a){ return myttIsOshi(a); }); }
+function ttfmWeekend(){
+  var t=todayStr(); var p=t.split("-"); var dow=new Date(+p[0], +p[1]-1, +p[2]).getDay();
+  if(dow===0) return [t, t];
+  var sat=myttShiftDate(t, 6-dow); return [sat, myttShiftDate(sat, 1)];
+}
+function ttfmFollowedEvents(){
+  return ttfLoad().map(function(id){ return allEvents.find(function(x){ return String(x.id)===id; }); }).filter(function(ev){ return ev && !isEnded(ev); });
+}
+function ttfmRows(){
+  var today=todayStr(); var rows=[];
+  ttfmFollowedEvents().forEach(function(ev){
+    ttfmRowDates(ev).forEach(function(d){ if(d>=today) rows.push({ev:ev, date:d}); });
+  });
+  rows=rows.filter(function(r){
+    var ev=r.ev, d=r.date;
+    if(ttfmState.fWhen==="today" && d!==today) return false;
+    if(ttfmState.fWhen==="tomorrow" && d!==myttShiftDate(today,1)) return false;
+    if(ttfmState.fWhen==="weekend"){ var wd=ttfmWeekend(); if(d<wd[0] || d>wd[1]) return false; }
+    if(ttfmState.fDate && d!==ttfmState.fDate) return false;
+    if(ttfmState.fPref && (ev.prefecture||"")!==ttfmState.fPref) return false;
+    if(ttfmState.fArea && (ev.area||"")!==ttfmState.fArea) return false;
+    if(ttfmState.fOshi && !ttfmHasOshi(ev, d)) return false;
+    if(ttfmState.fPrice==="free" && !isFreeEvent(ev)) return false;
+    if(ttfmState.fPrice==="paid" && isFreeEvent(ev)) return false;
+    if(ttfmState.fSplit && !ttfmIsSplit(ev, d)) return false;
+    return true;
+  });
+  rows.sort(function(a,b){ if(a.date!==b.date) return a.date<b.date?-1:1; return (a.ev.startMin||0)-(b.ev.startMin||0); });
+  return rows;
+}
+function ttfmSelRow(label, key, opts, cur){
+  return '<label class="ttfm-fl"><span>'+label+'</span><select class="ttfm-sel" data-ttfm-f="'+key+'">'+opts.map(function(o){ return '<option value="'+esc(o[0])+'"'+(String(cur)===String(o[0])?" selected":"")+'>'+esc(o[1])+'</option>'; }).join("")+'</select></label>';
+}
+function ttfmRowHTML(r){
+  var ev=r.ev, d=r.date, today=todayStr();
+  var nn=(d===today)? ttfNowNext(ev): null;
+  var chips=[isFreeEvent(ev)? "無料" : "有料"];
+  if(ttfmHasOshi(ev, d)) chips.push("★推し出演");
+  if(ttfmIsSplit(ev, d)) chips.push("部・ステージ分割");
+  var line=nn&&nn.cur? '出演中：'+esc(nn.cur.name) : (nn&&nn.nxt? '次の出演：'+esc(nn.nxt.name) : "");
+  var inPlan=planIds.has(String(ev.id));
+  return '<div class="ttfm-row">'
+    +'<button type="button" class="ttfm-main" data-ttfm-view="'+esc(String(ev.id))+'|'+esc(d)+'"><span class="ttfm-d">'+esc(fmtDate(d))+'</span><span class="ttfm-t">'+esc(ev.title)+'</span><span class="ttfm-s">'+esc(ev.venue||"")+'</span>'
+    +(line? '<span class="ttfm-line">'+line+'</span>':"")
+    +'<span class="ttfm-chips">'+chips.map(function(c){ return '<span class="ttfm-chip">'+esc(c)+'</span>'; }).join("")+'</span></button>'
+    +'<div class="ttfm-acts">'
+    +'<button type="button" class="mini-btn" data-ttfm-plan="'+esc(String(ev.id))+'">'+(inPlan? "✓ 回しプラン内（外す）":"回しプランに入れる")+'</button>'
+    +(ttfmActsOn(ev, d).length? '<button type="button" class="mini-btn" data-ttfm-pick="'+esc(String(ev.id))+'|'+esc(d)+'">出演者を選ぶ</button>':"")
+    +'<button type="button" class="mini-btn" data-ttfm-detail="'+esc(String(ev.id))+'">詳細</button>'
+    +'</div></div>';
+}
+function ttfmPlanAll(){
+  var rows=ttfmRows(); var seen={}, added=0;
+  rows.forEach(function(r){ var id=String(r.ev.id); if(seen[id]) return; seen[id]=1; if(!planIds.has(id)){ planIds.add(id); added++; } });
+  if(added) savePlans();
+  return added;
+}
+function ttfmListHTML(){
+  var rows=ttfmRows();
+  var prefSet={}, areaSet={};
+  ttfmFollowedEvents().forEach(function(ev){
+    if(ev.prefecture) prefSet[ev.prefecture]=1;
+    if((!ttfmState.fPref || (ev.prefecture||"")===ttfmState.fPref) && ev.area) areaSet[ev.area]=1;
+  });
+  var prefOpts=Object.keys(prefSet).sort().map(function(p){ return [p,p]; });
+  var areaOpts=Object.keys(areaSet).sort().map(function(a){ return [a,a]; });
+  var h='<div class="ps-closebar"><span style="font-weight:800;padding:8px 4px">フォロー中のタイムテーブル</span><button type="button" class="ps-close" data-ttfm-close aria-label="閉じる">✕</button></div>';
+  h+='<div style="padding:4px 16px 24px">';
+  h+='<p class="mp-note">フォローしたタイムテーブルを、エリア・日程・推し・料金などで絞り込んで管理できます。ここから回しプランに入れたり、出演者を選んだりもできます。</p>';
+  h+='<div class="ttfm-filters">'
+    + ttfmSelRow("日程", "when", [["","すべて"],["today","今日"],["tomorrow","明日"],["weekend","今週末"]], ttfmState.fWhen)
+    + '<label class="ttfm-fl"><span>日付指定</span><input type="date" class="ttfm-date" data-ttfm-date value="'+esc(ttfmState.fDate)+'"></label>'
+    + ttfmSelRow("府県", "pref", [["","すべて"]].concat(prefOpts), ttfmState.fPref)
+    + ttfmSelRow("エリア", "area", [["","すべて"]].concat(areaOpts), ttfmState.fArea)
+    + ttfmSelRow("推し", "oshi", [["","すべて"],["oshi","推しが出るものだけ"]], ttfmState.fOshi)
+    + ttfmSelRow("料金", "price", [["","すべて"],["free","無料"],["paid","有料"]], ttfmState.fPrice)
+    + ttfmSelRow("分かれ方", "split", [["","すべて"],["split","部・ステージで分かれるものだけ"]], ttfmState.fSplit)
+    +'</div>';
+  var seenB={}, notInN=0;
+  rows.forEach(function(r){ var id=String(r.ev.id); if(seenB[id]) return; seenB[id]=1; if(!planIds.has(id)) notInN++; });
+  if(notInN) h+='<button type="button" class="mp-viewbtn" data-ttfm-plan-all>表示中をまとめて回しプランに入れる（'+notInN+'件）</button>';
+  if(!rows.length) h+='<div class="state">条件に合うタイムテーブルがありません。</div>';
+  h+=rows.map(ttfmRowHTML).join("");
+  h+='</div>';
+  return h;
+}
+function ttfmDetailHTML(){
+  var ev=allEvents.find(function(x){ return String(x.id)===ttfmState.evId; });
+  if(!ev) return ttfmListHTML();
+  var d=ttfmState.date;
+  var acts=ttfmActsOn(ev, d);
+  var h='<div class="ps-closebar"><button type="button" class="mytt-back" data-ttfm-back>‹ 一覧に戻る</button><button type="button" class="ps-close" data-ttfm-close aria-label="閉じる">✕</button></div>';
+  h+='<div style="padding:4px 16px 24px">';
+  h+='<div style="font-weight:800;font-size:16px">'+esc(ev.title)+'</div>';
+  h+='<p class="mp-note">'+esc(fmtDate(d))+(ev.venue? ' ・ '+esc(ev.venue):"")+'</p>';
+  if(!acts.length) h+='<div class="state">この日の出演情報はまだありません。</div>';
+  else {
+    var order=[], groups={};
+    acts.forEach(function(a){ var st=a.stage||""; if(!groups[st]){ groups[st]=[]; order.push(st); } groups[st].push(a); });
+    order.forEach(function(st){
+      if(st) h+='<div class="mytt-pick-stage"><span class="sh-name">'+esc(st)+'</span></div>';
+      h+=groups[st].map(function(a){
+        return '<div class="ttfm-act"><span class="ttfm-act-t">'+esc(myttFmt(a.s))+'〜'+esc(myttFmt(a.e))+'</span><span>'+(myttIsOshi(a)? "★ ":"")+esc(a.name)+'</span></div>';
+      }).join("");
+    });
+  }
+  h+='<div class="ttfm-acts">'
+    +'<button type="button" class="mini-btn" data-ttfm-plan="'+esc(String(ev.id))+'">'+(planIds.has(String(ev.id))? "✓ 回しプラン内（外す）":"回しプランに入れる")+'</button>'
+    +(acts.length? '<button type="button" class="mini-btn" data-ttfm-pick="'+esc(String(ev.id))+'|'+esc(d)+'">出演者を選ぶ</button>':"")
+    +'<button type="button" class="mini-btn" data-ttfm-detail="'+esc(String(ev.id))+'">詳細</button></div>';
+  h+='</div>';
+  return h;
+}
+function renderTtfm(){
+  var panel=document.getElementById("ttfmPanel"); if(!panel) return;
+  panel.innerHTML=(ttfmState.view==="detail")? ttfmDetailHTML() : ttfmListHTML();
+}
+function openTtfm(){ ttfmState.open=true; ttfmState.view="list"; var sh=document.getElementById("ttfmSheet"); if(sh) sh.classList.add("open"); renderTtfm(); }
+function closeTtfm(){ ttfmState.open=false; var sh=document.getElementById("ttfmSheet"); if(sh) sh.classList.remove("open"); }
+(function(){
+  var panel=document.getElementById("ttfmPanel"); if(!panel) return;
+  panel.addEventListener("click", function(e){
+    var t;
+    t=e.target.closest("[data-ttfm-close]"); if(t){ closeTtfm(); return; }
+    t=e.target.closest("[data-ttfm-back]"); if(t){ ttfmState.view="list"; renderTtfm(); return; }
+    t=e.target.closest("[data-ttfm-view]"); if(t){ var pr=String(t.getAttribute("data-ttfm-view")).split("|"); ttfmState.evId=pr[0]; ttfmState.date=pr[1]; ttfmState.view="detail"; renderTtfm(); panel.scrollTop=0; return; }
+    t=e.target.closest("[data-ttfm-plan]"); if(t){ togglePlan(t.getAttribute("data-ttfm-plan")); renderTtfm(); return; }
+    t=e.target.closest("[data-ttfm-plan-all]"); if(t){ var n=ttfmPlanAll(); toast(n? n+"件を回しプランに入れました" : "追加できる公演がありません"); renderTtfm(); return; }
+    t=e.target.closest("[data-ttfm-pick]"); if(t){ var pr2=String(t.getAttribute("data-ttfm-pick")).split("|"); closeTtfm(); openMytt(); myttState.page="acts"; myttState.actEvId=pr2[0]; myttState.actDate=pr2[1]; myttState.date=pr2[1]; myttState.actVenue=""; renderMytt(); return; }
+    t=e.target.closest("[data-ttfm-detail]"); if(t){ var ev2=allEvents.find(function(x){ return String(x.id)===t.getAttribute("data-ttfm-detail"); }); if(ev2){ closeTtfm(); openModal(ev2); } return; }
+  });
+  panel.addEventListener("change", function(e){
+    var sf=e.target.closest("[data-ttfm-f]");
+    if(sf){ var k=sf.getAttribute("data-ttfm-f"), v=sf.value;
+      if(k==="when") ttfmState.fWhen=v; else if(k==="pref"){ ttfmState.fPref=v; ttfmState.fArea=""; } else if(k==="area") ttfmState.fArea=v;
+      else if(k==="oshi") ttfmState.fOshi=v; else if(k==="price") ttfmState.fPrice=v; else if(k==="split") ttfmState.fSplit=v;
+      renderTtfm(); return; }
+    var di=e.target.closest("[data-ttfm-date]");
+    if(di){ ttfmState.fDate=di.value||""; renderTtfm(); }
+  });
+  document.addEventListener("click", function(e){
+    if(e.target.closest && e.target.closest("[data-ttfm-open]")) openTtfm();
+  });
+})();
+
 /* ---------- 撮影会で撮った枠の記録（v440、Kota指示） ----------
    撮影会のイベント詳細から、モデル・枠（部／時間帯）・メモを端末に記録する。
    記録は自分用で、イベントの日付・タイトル・会場は記録時点のものを一緒に持つ */
@@ -15868,7 +16057,7 @@ function tlMeTtfList(){
 function tlMeTtfHTML(){
   var evs=tlMeTtfList(); var today=todayStr();
   if(!evs.length) return '<p class="tl-me-empty">まだフォローしたタイムテーブルがありません。イベントの詳細で、タイムテーブルの下にある「このタイムテーブルをフォロー」から追加できます。</p>';
-  return '<div class="tl-me-slots">'+evs.map(function(ev){
+  return '<button type="button" class="ttfm-openbtn" data-ttfm-open>分類して管理する ›</button><div class="tl-me-slots">'+evs.map(function(ev){
     var isToday=ev.date<=today && today<=(ev.dateEnd||ev.date);
     var nn=isToday? ttfNowNext(ev): null;
     var st;
