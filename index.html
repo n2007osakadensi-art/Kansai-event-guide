@@ -1684,7 +1684,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v434';
+  window.__kgShell='v435';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7517,6 +7517,15 @@ function buildPlanSlots(){
        プランはあくまでイベント単位で、出番の選択はマイTTの仕事のまま */
     var amap=myttActsOfCached(ev)||{};
     var ttDays=Object.keys(amap).filter(function(d){ return (amap[d]||[]).length>0; }).sort();
+    /* マイTTで選択のあるイベントは、プランに出す日も選択した日にそろえる
+       （v435、同期の見え方の修正）。選択が無いイベントは従来どおり開催日すべて */
+    var pickDays=[], seenPd={};
+    myttLoad().forEach(function(pk){ if(String(pk.evId)===String(ev.id) && !seenPd[pk.date]){ seenPd[pk.date]=1; pickDays.push(pk.date); } });
+    pickDays.sort();
+    if(pickDays.length && ttDays.length){
+      var inter=ttDays.filter(function(d){ return !!seenPd[d]; });
+      if(inter.length) ttDays=inter;
+    }
     if(ttDays.length){
       ttDays.forEach(function(day){
         var acts=amap[day];
@@ -7534,8 +7543,8 @@ function buildPlanSlots(){
       });
       return;
     }
-    var days=[ev.date];
-    if(ev.dateEnd && ev.dateEnd>ev.date){
+    var days=pickDays.length? pickDays.slice() : [ev.date];
+    if(!pickDays.length && ev.dateEnd && ev.dateEnd>ev.date){
       var span=[], dp=String(ev.date).split("-"), cur=new Date(+dp[0], (+dp[1])-1, +dp[2]);
       for(var gi=0; gi<400; gi++){
         var ds=cur.getFullYear()+"-"+("0"+(cur.getMonth()+1)).slice(-2)+"-"+("0"+cur.getDate()).slice(-2);
