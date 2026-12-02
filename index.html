@@ -323,6 +323,11 @@
   .muni-strip-link{font-size:12.5px;font-weight:700;color:var(--accent);white-space:nowrap}
   .muni-note{font-size:10.5px;color:var(--muted);line-height:1.6;margin:6px 0 0}
   .slot{display:flex;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:11px 13px;margin-bottom:8px;align-items:flex-start;text-align:left;width:100%;color:var(--ink)}
+  .slot-link{border:1px dashed var(--line);border-radius:10px;padding:8px 12px;margin:-2px 0 10px;background:var(--surface)}
+  .slot-picks-h{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:2px}
+  .slot-pick{display:flex;gap:8px;font-size:12.5px;padding:1px 0}
+  .slot-pick-t{font-weight:700;white-space:nowrap}
+  .slot-pick-s{color:var(--muted);font-size:11.5px}
   .slot-time{flex:none;font-weight:800;font-size:14.5px;min-width:52px;color:var(--accent)}
   .slot-main{flex:1;min-width:0}
   .slot-act{font-weight:700;font-size:15px}
@@ -1696,7 +1701,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v455';
+  window.__kgShell='v456';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7703,6 +7708,25 @@ function planTailHTML(last){
   if(!cands.length) return "";
   return '<div class="plan-gap"><div class="plan-gap-h">最後の予定のあとに回せる候補</div>'+cands.map(planCandRow).join("")+'</div>';
 }
+/* 回しプラン⇔マイTTの連携（v456、Kota指示「入口と中身まで連携」）:
+   プランはイベント単位のまま、中身（選んだ出演者）は読み取り専用で見せ、
+   直しはマイTT側で行う。それぞれの機能の形は変えない */
+function planPicksOf(evId, date){
+  return myttLoad().filter(function(p){ return String(p.evId)===String(evId) && p.date===date; }).sort(function(a, b){ return (a.s||0)-(b.s||0); });
+}
+function planMyttLinkHTML(s){
+  if(!s || !s.ev) return "";
+  var ps=planPicksOf(s.id, s.date);
+  var hasTt=Object.keys(myttActsOfCached(s.ev)||{}).length>0;
+  if(!ps.length && !hasTt) return "";
+  var h='<div class="slot-link">';
+  if(ps.length){
+    h+='<div class="slot-picks-h">🎫 マイTTで選んだ出演者（'+ps.length+'組）</div>';
+    h+=ps.map(function(p){ return '<div class="slot-pick"><span class="slot-pick-t">'+esc(myttFmt(p.s))+"–"+esc(myttFmt(p.e))+'</span><span>'+esc(p.name||"")+(p.stage?' <span class="slot-pick-s">'+esc(p.stage)+'</span>':"")+'</span></div>'; }).join("");
+  }
+  if(hasTt) h+='<p style="margin:6px 0 0"><button type="button" class="mini-btn" data-plan-mytt="'+esc(String(s.id))+"|"+esc(s.date)+'">マイTTで開く</button></p>';
+  return h+'</div>';
+}
 function renderPlan(){
   renderPlanPatterns();
   renderPlanPick();
@@ -7715,7 +7739,7 @@ function renderPlan(){
     var conf={}; g.items.forEach(function(a,ai){ var as=a.startMin, ae=(a.ev&&a.ev.endMin!=null)?a.ev.endMin:(as!=null?as+120:null); if(as==null||ae==null) return; g.items.forEach(function(b,bi){ if(ai===bi) return; var bs=b.startMin, be=(b.ev&&b.ev.endMin!=null)?b.ev.endMin:(bs!=null?bs+120:null); if(bs==null||be==null) return; if(as<be && bs<ae){ conf[ai]=1; conf[bi]=1; } }); });
     var gpsBtn = (g.date===todayStr() && g.items.length)? '<p style="margin:0 0 8px"><button type="button" class="btn-ghost" data-plan-gps="'+esc(String(g.items[0].id))+'">現在地（GPS）から最初の現場への経路</button></p>' : "";
     var dayHtml = '<div class="plan-day" data-plan-date="'+esc(g.date)+'"><h3>'+esc(fmtDateFull(g.date))+'</h3>' + gpsBtn + planDayBarHTML(g) + g.items.map(function(s, si){
-      return (si>0? planLegHTML(g.items[si-1], s) + planGapHTML(g.items[si-1], s) : "") + '<button class="slot" type="button" data-open="'+esc(s.id)+'"><span class="slot-time">'+esc(s.time||"時間未定")+'</span><span class="slot-main"><span class="slot-act">'+esc(s.act)+'</span><span class="slot-sub" style="display:block">'+esc(s.title)+(s.venue?" ・ "+esc(s.venue)+vsChipHTML(s):"")+'</span></span><span class="tag '+(s.kind==="fav"||s.kind==="plan"?"tag-fav":"tag-oshi")+'">'+(s.kind==="plan"?"✓ プラン":(s.kind==="fav"?"♥ お気に入り":"★ 推し"))+'</span>'+(conf[si]? '<span class="tag tag-conf">⚠ 時間が重なっています</span>' : '')+'</button>';
+      return (si>0? planLegHTML(g.items[si-1], s) + planGapHTML(g.items[si-1], s) : "") + '<button class="slot" type="button" data-open="'+esc(s.id)+'"><span class="slot-time">'+esc(s.time||"時間未定")+'</span><span class="slot-main"><span class="slot-act">'+esc(s.act)+'</span><span class="slot-sub" style="display:block">'+esc(s.title)+(s.venue?" ・ "+esc(s.venue)+vsChipHTML(s):"")+'</span></span><span class="tag '+(s.kind==="fav"||s.kind==="plan"?"tag-fav":"tag-oshi")+'">'+(s.kind==="plan"?"✓ プラン":(s.kind==="fav"?"♥ お気に入り":"★ 推し"))+'</span>'+(conf[si]? '<span class="tag tag-conf">⚠ 時間が重なっています</span>' : '')+'</button>' + planMyttLinkHTML(s);
     }).join("");
     dayHtml += planDayMarksHTML(g);
     /* その日の最後の予定から、移動込みで回せる候補を静かに出す（v76）。
@@ -7771,7 +7795,7 @@ function planText(){
   var lines=["関西イベントガイド 回しプラン",""];
   groupSlots(slots).forEach(function(g){
     lines.push("■ "+fmtDateFull(g.date));
-    g.items.forEach(function(s){ lines.push("  "+(s.time||"時間未定")+"　"+s.act+"（"+s.title+(s.venue?"／"+s.venue+(s.vs?" "+s.vs:""):"")+"）"); });
+    g.items.forEach(function(s){ lines.push("  "+(s.time||"時間未定")+"　"+s.act+"（"+s.title+(s.venue?"／"+s.venue+(s.vs?" "+s.vs:""):"")+"）"); planPicksOf(s.id, s.date).forEach(function(p){ lines.push("    🎫 "+myttFmt(p.s)+"-"+myttFmt(p.e)+" "+(p.name||"")+(p.stage?"（"+p.stage+"）":"")); }); });
     lines.push("");
   });
   return lines.join("\n");
@@ -10700,6 +10724,14 @@ els.planView.addEventListener("click", function(e){
     }
     return;
   }
+  var pm=e.target.closest("[data-plan-mytt]");
+  if(pm){ var pp2=String(pm.getAttribute("data-plan-mytt")).split("|"); var pev=allEvents.find(function(x){ return String(x.id)===pp2[0]; });
+    if(pev){ var hasPk=myttLoad().some(function(p){ return String(p.evId)===pp2[0] && p.date===pp2[1]; });
+      openMytt(pp2[1]);
+      if(hasPk){ myttState.page="table"; }
+      else { myttState.actEvId=pp2[0]; myttState.actDate=pp2[1]; myttState.actVenue=""; myttState.page="acts"; }
+      renderMytt(); }
+    return; }
   var ad=e.target.closest("[data-plan-add]");
   if(ad){ togglePlan(ad.getAttribute("data-plan-add")); render(); return; }
   var pg=e.target.closest("[data-plan-gps]");
