@@ -84,7 +84,7 @@
     field('タイトル（必須）※公式名そのまま', '<input id="ke-title" type="text" maxlength="200">') +
     sec('日付') +
     '<div class="row2">' +
-    field('日付（必須）', '<input id="ke-date" type="date">') +
+    field('日付（必須）', '<input id="ke-date" type="date"><div id="ke-date-past" style="display:none;color:#c26900;font-size:12.5px;font-weight:700;margin-top:4px">過去の日付です</div>') +
     field('終了日（複数日のとき）', '<input id="ke-dateend" type="date">') +
     '</div>' +
     sec('時刻') +
@@ -510,12 +510,35 @@
     });
     return out;
   }
+  /* ---------- 新規登録の日付ガード（Kota指示 2026-12-02） ----------
+     新規登録では、過去日が「自動で」入ったまま作成してしまう事故を防ぐ。
+     自動で入る経路（貼り付け取り込み等）では過去日をセットしない。
+     手動で過去日を選ぶのは正当な操作（過去イベントの掲載）なので許可し、
+     「過去の日付です」と表示だけ出す。修正（既存の読み込み）は対象外。 */
+  var keDateManual = false;
+  function keTodayStr() { var t = new Date(); return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2); }
+  function keDateCheck() {
+    var note = $('ke-date-past'); if (!note) return;
+    var d = $('ke-date').value;
+    note.style.display = ($('ke-kind').value === 'new' && d && d < keTodayStr()) ? 'block' : 'none';
+  }
+  (function () {
+    var de = $('ke-date');
+    if (de) { de.addEventListener('input', function () { keDateManual = true; keDateCheck(); }); de.addEventListener('change', function () { keDateManual = true; keDateCheck(); }); }
+    var kd = $('ke-kind');
+    if (kd) kd.addEventListener('change', keDateCheck);
+  })();
   /* ---------- テキスト貼り付け取り込み ---------- */
   $('ke-paste-btn').onclick = function () {
     var text = $('ke-paste').value;
     if (!text.trim()) { status('貼り付け欄が空です。'); return; }
     var dm = text.match(/(20\d{2})[年\/\-](\d{1,2})[月\/\-](\d{1,2})日?/);
-    if (dm) $('ke-date').value = dm[1] + '-' + ('0' + dm[2]).slice(-2) + '-' + ('0' + dm[3]).slice(-2);
+    var pasteDateNote = '';
+    if (dm) {
+      var pd = dm[1] + '-' + ('0' + dm[2]).slice(-2) + '-' + ('0' + dm[3]).slice(-2);
+      if ($('ke-kind').value === 'new' && pd < keTodayStr()) { pasteDateNote = '日付（' + pd + '）が過去のため自動で入れませんでした。日付を手動で選んでください。'; }
+      else { $('ke-date').value = pd; keDateManual = false; keDateCheck(); }
+    }
     var tm = text.match(/開場\s*(\d{1,2}:\d{2})/), sm = text.match(/開演\s*(\d{1,2}:\d{2})/), em = text.match(/終演\s*(\d{1,2}:\d{2})/);
     var label = [];
     if (tm) { label.push('開場' + tm[1]); $('ke-start').value = tm[1].length === 4 ? '0' + tm[1] : tm[1]; }
@@ -532,7 +555,7 @@
     var pm = text.match(/[^\n]*(円|¥)[^\n]*/);
     if (pm && !$('ke-price').value) $('ke-price').value = pm[0].trim();
     if (!$('ke-desc').value) $('ke-desc').value = text.trim();
-    status('取り込みました。各欄を確認してから送信してください。');
+    status('取り込みました。各欄を確認してから送信してください。' + (pasteDateNote ? ' ' + pasteDateNote : ''));
   };
   /* ---------- 表示データに無い項目の保持（修正で未変更なら payload から除く） ---------- */
   var unloadedSnapshot = null;
@@ -599,6 +622,7 @@
     $('ke-title').value = ev.title || '';
     $('ke-date').value = ev.date || '';
     $('ke-dateend').value = ev.dateEnd || '';
+    keDateManual = false; keDateCheck();
     $('ke-time').value = ev.timeLabel || '';
     $('ke-start').value = minToTime(ev.startMin);
     $('ke-end').value = minToTime(ev.endMin);
@@ -714,6 +738,7 @@
   $('ke-send').onclick = async function () {
     var title = $('ke-title').value.trim(), date = $('ke-date').value;
     if (!title || !date) { status('タイトルと日付は必須です。'); return; }
+    if ($('ke-kind').value === 'new' && date < keTodayStr() && !keDateManual) { status('日付が過去のため送信できません。日付を手動で選び直してください。'); return; }
     /* 重複チェック（指示文§3）: 新規登録の前に、日付が一致しタイトルまたは会場が
        一致する既存イベントがあれば候補を示す。1部・2部や別公演は別件なので
        ブロックはせず、確認のうえもう一度押すと送信できる。 */
@@ -792,6 +817,7 @@
     if ($('ke-img-preview')) $('ke-img-preview').innerHTML = '';
     ttBox.innerHTML = ''; ttRow();
     ttTouched = false; noteTouched = false; loadedEventId = ''; dupArmKey = ''; unloadedSnapshot = null;
+    keDateManual = false; keDateCheck();
     status('');
     updatePcAuto();
     syncChipsFromFields(); resetSections();
