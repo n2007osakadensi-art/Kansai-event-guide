@@ -1674,7 +1674,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v429';
+  window.__kgShell='v430';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -12708,19 +12708,29 @@ function myttEvListHTML(){
     if(!hits.length) return '<p style="color:var(--muted);line-height:1.7">この日に、一致するイベントがありません。検索したまま前日・翌日へ移動すると、他の日も確認できます。</p>';
     return hits.slice(0,20).map(function(hx){ return myttEvCardHTML(hx, pickedKeys); }).join("");
   }
-  var date=myttState.date, out=[];
+  var date=myttState.date, created=[], out=[];
   allEvents.forEach(function(ev){
     if(!(ev.date<=date && date<=(ev.dateEnd||ev.date))) return;
     var acts=myttActsOfCached(ev); if(!acts) return;
     var dayActs={}; Object.keys(acts).forEach(function(k){ if(acts[k].date===date) dayActs[k]=acts[k]; });
     if(!Object.keys(dayActs).length) return;
+    var hasPick=Object.keys(dayActs).some(function(k){ return pickedKeys[dayActs[k].key]; });
+    if(hasPick && myttEligible(ev, acts)){ created.push({ev:ev, acts:dayActs}); return; }
     var sc=myttPrefScore(ev, date, pickedKeys);
     if(sc>0) out.push({ev:ev, acts:dayActs, sc:sc});
   });
+  created.sort(function(a,b){ return (a.ev.startMin||0)-(b.ev.startMin||0); });
   out.sort(function(a,b){ return b.sc-a.sc || (a.ev.startMin||0)-(b.ev.startMin||0); });
-  if(out.length){
-    var h=out.slice(0,10).map(function(hx){ return myttEvCardHTML(hx, pickedKeys); }).join("");
-    if(out.length>10) h+='<p style="color:var(--muted);line-height:1.7">候補が多いため、合うものから10件だけ表示しています。他のイベントは上の検索で探せます。</p>';
+  if(created.length || out.length){
+    var h="";
+    if(created.length){
+      h+='<div class="mytt-chips-label">作成済み（この日）</div>'+created.map(function(hx){ return myttEvCardHTML(hx, pickedKeys); }).join("");
+      if(out.length) h+='<div class="mytt-chips-label">候補</div>';
+    }
+    if(out.length){
+      h+=out.slice(0,10).map(function(hx){ return myttEvCardHTML(hx, pickedKeys); }).join("");
+      if(out.length>10) h+='<p style="color:var(--muted);line-height:1.7">候補が多いため、合うものから10件だけ表示しています。他のイベントは上の検索で探せます。</p>';
+    }
     return h;
   }
   if(typeof detailsState!=="undefined" && (detailsState==="pending" || detailsState==="none")) return '<p style="color:var(--muted);line-height:1.7">詳細情報を読み込み中です。タイムテーブルは、詳細の読み込みが終わると選べるようになります（終わると自動で表示し直します）。</p>';
@@ -12886,7 +12896,8 @@ function myttActsPageHTML(){
   if(actDates.length>1){
     var di=actDates.indexOf(showDate);
     var pkByDate={}; list.forEach(function(a){ if(pickedKeys[a.key]) pkByDate[a.date]=(pkByDate[a.date]||0)+1; });
-    h+='<div class="mytt-pager"><button type="button" class="mytt-pgbtn" data-mytt-dprev aria-label="前の日">‹</button><span class="mytt-pglabel">'+esc(fmtDate(showDate))+'（'+(di+1)+'/'+actDates.length+'）</span><button type="button" class="mytt-pgbtn" data-mytt-dnext aria-label="次の日">›</button></div>';
+    h+='<div class="mytt-pager" data-mytt-datepager><span class="mytt-pglabel">'+esc(fmtDate(showDate))+'（'+(di+1)+'/'+actDates.length+'）</span></div>';
+    h+='<p style="font-size:12px;color:var(--muted);margin:0 0 8px">日付は左右スワイプでも切り替えられます。</p>';
     h+='<div class="mytt-vchips">'+actDates.map(function(d){ return '<button type="button" class="mytt-vchip'+(d===showDate?" on":"")+'" data-mytt-actdate="'+esc(d)+'">'+esc(fmtDate(d))+(pkByDate[d]?'（'+pkByDate[d]+'）':'')+'</button>'; }).join("")+'</div>';
   }
   if(si.multi){
@@ -15543,22 +15554,26 @@ function closeProfSheet(){
 
   /* 出演者画面での左右スワイプで会場・ステージを切り替える（v332）。
      入力欄から始まったタッチと、縦スクロールは対象にしない */
-  var swX=null, swY=null, swEv=null;
+  var swX=null, swY=null, swEv=null, swDatePg=false;
   panel.addEventListener("touchstart", function(e){
-    if((myttState.page!=="acts" && myttState.page!=="table") || !e.touches || e.touches.length!==1){ swX=null; return; }
+    if((myttState.page!=="acts" && myttState.page!=="table" && myttState.page!=="events") || !e.touches || e.touches.length!==1){ swX=null; return; }
     if(e.target.closest && e.target.closest("input,textarea,select")){ swX=null; return; }
     swX=e.touches[0].clientX; swY=e.touches[0].clientY;
     var eg=e.target.closest && e.target.closest("[data-evgroup]"); swEv=eg? eg.getAttribute("data-evgroup") : null;
+    swDatePg=!!(e.target.closest && e.target.closest("[data-mytt-datepager]"));
   }, {passive:true});
   panel.addEventListener("touchend", function(e){
-    if(swX===null || (myttState.page!=="acts" && myttState.page!=="table")){ swX=null; return; }
+    if(swX===null || (myttState.page!=="acts" && myttState.page!=="table" && myttState.page!=="events")){ swX=null; return; }
     var t=e.changedTouches && e.changedTouches[0]; if(!t){ swX=null; return; }
     var dx=t.clientX-swX, dy=t.clientY-swY; swX=null;
     if(Math.abs(dx)>=64 && Math.abs(dx)>Math.abs(dy)*1.6){
-      if(myttState.page==="acts") myttVenueStep(dx<0?1:-1);
-      else if(swEv) myttTableStageStep(swEv, dx<0?1:-1);
+      var dir=dx<0?1:-1;
+      if(myttState.page==="acts" && swDatePg) myttDateStep(dir);
+      else if(myttState.page==="acts") myttVenueStep(dir);
+      else if(myttState.page==="table" && swEv) myttTableStageStep(swEv, dir);
+      else { myttState.date=myttShiftDate(myttState.date, dir); renderMytt(); panel.scrollTop=0; }
     }
-    swEv=null;
+    swEv=null; swDatePg=false;
   }, {passive:true});
   setInterval(function(){
     var cds=document.querySelectorAll(".mytt-cd"); if(!cds.length) return;
