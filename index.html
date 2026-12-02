@@ -1691,7 +1691,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v448';
+  window.__kgShell='v449';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -12211,6 +12211,18 @@ function myttEventDayStep(evid, dir){
   renderMytt();
   var panel=document.getElementById("myttPanel"); if(panel) panel.scrollTop=0;
 }
+/* 作成済みの日付の間を飛ぶ（v449）: 表の前日・翌日は暦日ステップのため、
+   作成済みだけをたどる切り替えがボタン方式では存在しなかった */
+function myttCreatedStep(dir){
+  var dwl=myttSortedDates(); if(!dwl.length) return;
+  var cur=myttState.date, tgt=null, i;
+  if(dir>0){ for(i=0;i<dwl.length;i++){ if(dwl[i].date>cur){ tgt=dwl[i].date; break; } } }
+  else { for(i=dwl.length-1;i>=0;i--){ if(dwl[i].date<cur){ tgt=dwl[i].date; break; } } }
+  if(!tgt) return;
+  myttState.date=tgt; myttState.stageHi="";
+  renderMytt();
+  var panel=document.getElementById("myttPanel"); if(panel) panel.scrollTop=0;
+}
 /* 作成したマイタイムテーブルの固定（ピン留め、v334）：日付単位で端末内に保存し、
    一覧では固定した日が先に並ぶ */
 var MYTT_PIN_KEY='kg_mytt_pins_v1';
@@ -12610,6 +12622,12 @@ function renderMytt(){
     if(myttSwitchStyle()==="dropdown"){
       var cOpts=dwl.slice(); if(!cOpts.some(function(x){ return x.date===date; })) cOpts.unshift({date:date, n:0, cur:true});
       h+='<div class="mytt-pager"><span style="font-size:12.5px;color:var(--muted);margin-right:8px">作成済み</span><select class="mytt-pgsel" data-mytt-createdsel aria-label="作成済みの日付を選ぶ">'+cOpts.map(function(x){ return '<option value="'+esc(x.date)+'"'+(x.date===date?" selected":"")+'>'+(myttPins().indexOf(x.date)>=0?'📌 ':'')+esc(fmtDate(x.date))+(x.cur?'（表示中）':'（'+x.n+'組）')+'</option>'; }).join("")+'</select></div>';
+    } else if(myttSwitchStyle()==="buttons"){
+      var ciB=-1; dwl.forEach(function(x, i){ if(x.date===date) ciB=i; });
+      h+='<div class="mytt-pager"><span style="font-size:12.5px;color:var(--muted)">作成済み</span><button type="button" class="mytt-pgbtn" data-mytt-cprev aria-label="前の作成日">‹</button><span class="mytt-pglabel">'+(ciB>=0? (myttPins().indexOf(date)>=0?'📌 ':'')+esc(fmtDate(date))+'（'+dwl[ciB].n+'組）' : esc(fmtDate(date))+'（作成なし）')+'</span><button type="button" class="mytt-pgbtn" data-mytt-cnext aria-label="次の作成日">›</button></div>';
+    } else {
+      var ciS=-1; dwl.forEach(function(x, i){ if(x.date===date) ciS=i; });
+      if(ciS>=0) h+='<div class="mytt-pager"><span style="font-size:12.5px;color:var(--muted)">作成済み</span><span class="mytt-pglabel">'+esc(fmtDate(date))+'（'+(ciS+1)+'/'+dwl.length+'日）</span></div>';
     }
   }
   if(r.picks.length) h+='<div style="margin-bottom:10px"><button type="button" class="mytt-pin-btn'+(pinNow?" on":"")+'" data-mytt-pin="'+esc(date)+'">'+(pinNow?"📌 この日を固定中（外す）":"📌 この日を固定する")+'</button></div>';
@@ -15716,6 +15734,8 @@ function closeProfSheet(){
     var msc=e.target.closest("[data-mytt-set-choice]");
     if(msc){ var kv=String(msc.getAttribute("data-mytt-set-choice")).split(":"); if(kv[0]==="view") prefs.myttViewDefault=kv[1]; else if(kv[0]==="switch") prefs.myttSwitchStyle=kv[1]; else if(kv[0]==="tkmin") prefs.myttTkMinDefault=(kv[1]===""? null:Number(kv[1])); else if(kv[0]==="margin") prefs.myttMarginMin=Number(kv[1]); savePrefs(); renderMytt(); return; }
     var dpb=e.target.closest("[data-mytt-dprev]"); if(dpb){ myttDateStep(-1); return; }
+    var cpb=e.target.closest("[data-mytt-cprev]"); if(cpb){ myttCreatedStep(-1); return; }
+    var cnb=e.target.closest("[data-mytt-cnext]"); if(cnb){ myttCreatedStep(1); return; }
     var evp=e.target.closest("[data-mytt-evday-prev]"); if(evp){ myttEventDayStep(evp.getAttribute("data-mytt-evday-prev"), -1); return; }
     var evn=e.target.closest("[data-mytt-evday-next]"); if(evn){ myttEventDayStep(evn.getAttribute("data-mytt-evday-next"), 1); return; }
     var dnb=e.target.closest("[data-mytt-dnext]"); if(dnb){ myttDateStep(1); return; }
