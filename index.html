@@ -1701,7 +1701,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v457';
+  window.__kgShell='v458';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -12852,12 +12852,37 @@ function myttGroupActs(ev){
   });
   return out;
 }
+function myttIsRealStageName(n){
+  if(!n) return false;
+  if(/特典会|物販|前半|後半|コラボ出演|TIMETABLE/i.test(n)) return false;
+  if(/第?\s*[0-9０-９一二三四五六七八九十]+\s*部/.test(n)) return false;
+  if(/\d+\s*月\d+\s*日|日目|（[日月火水木金土]）/.test(n)) return false;
+  return true;
+}
+function myttVenueShort(v){ return String(v||"").split("（")[0].trim(); }
+/* 裏側の判別（v458、Kota指示）: 1つのイベントが複数会場・複数ステージにまたがる場合は
+   サーキットとして認識する。材料は 会場（主会場＋追加会場＋関連グループの会場）／
+   実ステージ名／ステージ名が会場名そのもの／タイトルのサーキット表記。カテゴリ分けはしない */
+function myttClassify(ev, acts){
+  var a=acts||myttActsOfCached(ev);
+  var stageSet={};
+  Object.keys(a||{}).forEach(function(k){ if(a[k] && a[k].stage) stageSet[a[k].stage]=1; });
+  var d=parseDesc(ev.description);
+  if(d && Array.isArray(d.stages)) d.stages.forEach(function(s){ if(s && s.name) stageSet[String(s.name)]=1; });
+  var stages=Object.keys(stageSet).filter(myttIsRealStageName);
+  var venues=[]; var vseen={};
+  function addV(v){ var s=myttVenueShort(v); if(s && !vseen[s]){ vseen[s]=1; venues.push(s); } }
+  addV(ev.venue); (ev.venuesList||[]).forEach(addV);
+  var grp=myttLinkedEvents(ev);
+  if(grp.length>1) grp.forEach(function(m){ if(m!==ev){ addV(m.venue); (m.venuesList||[]).forEach(addV); } });
+  var stageIsVenue=stages.some(function(st){ return venues.some(function(v){ return st===v || st.indexOf(v)>=0 || (st.length>=3 && v.indexOf(st)>=0); }); });
+  var circuit = venues.length>=2 || stageIsVenue || /サーキット|CIRCUIT/i.test(ev.title||"");
+  var multi = stages.length>=2 || venues.length>=2;
+  return { stages: stages, venues: venues, circuit: circuit, multi: multi, group: grp.length };
+}
 function myttStageInfo(ev, acts){
-  var stages={};
-  Object.keys(acts).forEach(function(k){ stages[acts[k].stage]=1; });
-  var n=Object.keys(stages).length;
-  var circuit=/サーキット|CIRCUIT/i.test(ev.title||"");
-  return {n:n, multi:n>=2, circuit:circuit};
+  var c=myttClassify(ev, acts);
+  return { n: c.stages.length || c.venues.length, multi: c.multi || c.circuit, circuit: c.circuit };
 }
 /* マイTTの対象は複数ステージ（サーキット含む）だけ（v428、Kota指示 2026-12-02）。
    1ステージ・タイテなし・画像のみのイベントは回しプラン側で扱い、差別化する。 */
@@ -12865,30 +12890,12 @@ function myttEligible(ev, acts){
   if(!ev) return false;
   var a=acts||myttActsOfCached(ev);
   if(!a || !Object.keys(a).length) return false;
-  var names={};
-  Object.keys(a).forEach(function(k){ names[a[k].stage]=1; });
-  var d=parseDesc(ev.description);
-  if(d && Array.isArray(d.stages)) d.stages.forEach(function(s){ if(s && s.name) names[String(s.name)]=1; });
-  var real=Object.keys(names).filter(function(n){
-    if(!n) return false;
-    if(/特典会|物販|前半|後半|コラボ出演|TIMETABLE/i.test(n)) return false;
-    if(/第?\s*[0-9０-９一二三四五六七八九十]+\s*部/.test(n)) return false;
-    if(/\d+\s*月\d+\s*日|日目|（[日月火水木金土]）/.test(n)) return false;
-    return true;
-  });
-  if(real.length>=2) return true;
-  if(ev.venuesList && ev.venuesList.length>=2) return true;
-  var grp=myttLinkedEvents(ev);
-  if(grp.length>1){
-    var gnames={};
-    grp.forEach(function(m){ var ma=myttActsOfCached(m)||{}; Object.keys(ma).forEach(function(k){ var st=ma[k].stage || (m.venue||"").split("（")[0]; if(st) gnames[st]=1; }); });
-    var greal=Object.keys(gnames).filter(function(n){
-      if(/特典会|物販|前半|後半|コラボ出演|TIMETABLE/i.test(n)) return false;
-      if(/第?\s*[0-9０-９一二三四五六七八九十]+\s*部/.test(n)) return false;
-      if(/\d+\s*月\d+\s*日|日目|（[日月火水木金土]）/.test(n)) return false;
-      return true;
-    });
-    if(greal.length>=2) return true;
+  var c=myttClassify(ev, a);
+  if(c.multi || c.circuit) return true;
+  if(c.group>1){
+    var gs={};
+    myttLinkedEvents(ev).forEach(function(m){ var ma=myttActsOfCached(m)||{}; Object.keys(ma).forEach(function(k){ var st=ma[k].stage || myttVenueShort(m.venue); if(st) gs[st]=1; }); });
+    if(Object.keys(gs).filter(myttIsRealStageName).length>=2) return true;
   }
   return false;
 }
