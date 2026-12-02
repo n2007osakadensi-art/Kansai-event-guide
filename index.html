@@ -1763,7 +1763,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v471';
+  window.__kgShell='v472';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7927,8 +7927,7 @@ var mpState={open:false, date:"", q:"", pickEvId:null};
 function mpActsOn(ev, date){
   var am=myttActsOfCached(ev)||{}; var out=[];
   Object.keys(am).forEach(function(k){ var a=am[k]; if(a && a.date===date) out.push(a); });
-  out.sort(function(a,b){ return a.s-b.s; });
-  return out;
+  return myttSortStageBlocks(out);
 }
 function mpUsedIds(date){
   var used={};
@@ -14058,10 +14057,25 @@ function myttDateStep(dir){
   renderMytt();
   var panel=document.getElementById("myttPanel"); if(panel) panel.scrollTop=0;
 }
+/* 出演者リストは会場・ステージごとのブロックに分けて並べる（v472、Kota指示 2026-12-03）。
+   関連イベントを1つにまとめて表示する場合も、2会場の出演者を時刻順に混ぜない。
+   ブロックの順序は、そのステージの最初の出演時刻が早い順 */
+function myttSortStageBlocks(list){
+  var first={};
+  list.forEach(function(a){ var st=String(a.stage||""); if(first[st]==null || a.s<first[st]) first[st]=a.s; });
+  return list.slice().sort(function(a,b){
+    var sa=String(a.stage||""), sb=String(b.stage||"");
+    if(sa!==sb){
+      if(first[sa]!==first[sb]) return first[sa]-first[sb];
+      return sa.localeCompare(sb,"ja");
+    }
+    return a.s-b.s || a.e-b.e;
+  });
+}
 function myttActListHTML(ev){
   var acts=myttGroupActs(ev) || myttActsOfCached(ev);
   var showDate=myttActDateShown(ev, acts);
-  var list=Object.keys(acts).map(function(k){ return acts[k]; }).filter(function(a){ return a.date===showDate; }).sort(function(a,b){ return a.s-b.s || String(a.stage).localeCompare(String(b.stage),"ja"); });
+  var list=myttSortStageBlocks(Object.keys(acts).map(function(k){ return acts[k]; }).filter(function(a){ return a.date===showDate; }));
   myttPickerActs={}; list.forEach(function(a){ myttPickerActs[a.key]=a; });
   var pickedKeys=myttPickedKeys();
   var q=(myttState.actQ||"").trim(); var nq=q?normSearch(q):"";
