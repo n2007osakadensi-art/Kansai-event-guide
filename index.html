@@ -850,8 +850,8 @@
   .tl-evbtn{background:none;border:none;color:var(--ink);font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;padding:2px 0;text-align:left}
   .mytt-tl-row .tl-meta{order:-1}
   .mytt-tl-row .tl-meta .tl-evbtn{order:-1}
-  .tk-pager{display:flex;align-items:center;justify-content:center;gap:8px;border-top:1.5px dashed var(--stc);padding:6px 10px;background:var(--surface)}
-  .tk-pager .mytt-pgsel{flex:0 1 420px}
+  .tk-pager{display:flex;align-items:center;justify-content:center;gap:8px;width:fit-content;max-width:calc(100% - 12px);margin:6px auto 2px;border:1.5px dashed var(--stc);border-radius:999px;padding:6px 12px;background:var(--surface)}
+  .tk-pager .mytt-pgsel{flex:none;max-width:100%}
   .mytt-evday .mytt-pgsel{flex:0 1 320px}
   .tk-pager-n{font-weight:800;font-size:13px;color:var(--ink)}
   .mytt-pick-stage .sh-pill{background:transparent;border:none;box-shadow:none;transform:none;color:var(--ink);border-radius:0;padding:0}
@@ -879,7 +879,7 @@
   .mytt-bar-go{flex:none;color:var(--accent);font-weight:800}
   .mytt-pf-row{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:12px;margin-bottom:8px;color:var(--ink);cursor:pointer;font-family:inherit;font-size:14.5px;font-weight:700;min-height:50px}
   .mytt-pf-row .mpf-go{color:var(--accent);font-weight:800;font-size:13px}
-  .mytt-pager{display:flex;align-items:center;gap:8px;margin-bottom:6px;max-width:560px;margin-left:auto;margin-right:auto}
+  .mytt-pager{display:flex;align-items:center;gap:8px;margin-bottom:6px;max-width:440px;margin-left:auto;margin-right:auto}
   .mytt-pgsel{flex:1 1 auto;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-weight:700;font-size:14px;padding:6px 8px}
   .mytt-pgbtn{flex:none;width:44px;height:44px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:50%;font-size:20px;font-weight:800;cursor:pointer;font-family:inherit;line-height:1}
   .mytt-pglabel{flex:1 1 auto;text-align:center;font-weight:800;font-size:15px}
@@ -1691,7 +1691,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v446';
+  window.__kgShell='v447';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -13029,6 +13029,26 @@ function myttActDates(ev, acts){
   Object.keys(acts||{}).forEach(function(k){ var d=acts[k].date; if(d && !seen[d]){ seen[d]=1; out.push(d); } });
   return out.sort();
 }
+/* 日付が分かれた同一シリーズ（ラーメンEXPO等の日別レコード、次回日程が決まっている
+   イベント同士）も、出演者を選ぶ画面の日付切り替えで行き来できるようにする（v447）。
+   兄弟レコードの判定は詳細画面の「他の開催日」と同じ episodeBaseKey を使う */
+function myttSeriesDateMap(ev){
+  var seen={}, out=[];
+  function add(d, evId){ if(d && !seen[d]){ seen[d]=1; out.push({date:d, evId:String(evId)}); } }
+  myttActDates(ev, myttActsOfCached(ev)).forEach(function(d){ add(d, ev.id); });
+  if(!out.length) add(ev.date, ev.id);
+  var bk=episodeBaseKey(ev.title||"");
+  if(bk){
+    allEvents.forEach(function(e2){
+      if(String(e2.id)===String(ev.id)) return;
+      if(episodeBaseKey(e2.title||"")!==bk) return;
+      var ds2=myttActDates(e2, myttActsOfCached(e2));
+      if(!ds2.length && e2.date) ds2=[e2.date];
+      ds2.forEach(function(d){ add(d, e2.id); });
+    });
+  }
+  return out.sort(function(a,b){ return a.date<b.date? -1 : (a.date>b.date? 1 : 0); });
+}
 /* 選択画面で表示中の日（期間イベントは日ごとに分けて選ぶ。v411） */
 function myttActDateShown(ev, acts){
   var ds=myttActDates(ev, acts);
@@ -13040,10 +13060,14 @@ function myttActDateShown(ev, acts){
 function myttDateStep(dir){
   var ev=allEvents.find(function(x){ return String(x.id)===String(myttState.actEvId); });
   if(!ev) return;
-  var acts=myttActsOfCached(ev); var ds=myttActDates(ev, acts); if(ds.length<2) return;
-  var cur=myttActDateShown(ev, acts); var idx=ds.indexOf(cur); var nx=idx+dir;
-  if(nx<0) nx=0; if(nx>ds.length-1) nx=ds.length-1; if(nx===idx) return;
-  myttState.actDate=ds[nx]; myttState.actVenue="";
+  var smap=myttSeriesDateMap(ev); if(smap.length<2) return;
+  var cur=myttActDateShown(ev, myttActsOfCached(ev));
+  var idx=-1; smap.forEach(function(en, i){ if(en.date===cur && en.evId===String(ev.id)) idx=i; });
+  if(idx<0) smap.forEach(function(en, i){ if(idx<0 && en.date===cur) idx=i; });
+  if(idx<0) return;
+  var nx=idx+dir; if(nx<0) nx=0; if(nx>smap.length-1) nx=smap.length-1; if(nx===idx) return;
+  var tgt=smap[nx];
+  myttState.actEvId=tgt.evId; myttState.actDate=tgt.date; myttState.actVenue="";
   renderMytt();
   var panel=document.getElementById("myttPanel"); if(panel) panel.scrollTop=0;
 }
@@ -13061,7 +13085,7 @@ function myttActListHTML(ev){
     if(nq && normSearch(a.name).indexOf(nq)<0) return false;
     return true;
   });
-  if(!shown.length) return '<p style="color:var(--muted);line-height:1.7;margin-top:12px">条件に合う出演者がいません。</p>';
+  if(!shown.length) return '<p style="color:var(--muted);line-height:1.7;margin-top:12px">'+(Object.keys(acts).length? "条件に合う出演者がいません。" : "このイベントのタイムテーブルはまだ発表されていません。発表されると、ここで出演者を選べるようになります。")+'</p>';
   var h="", lastStage="";
   shown.forEach(function(a){
     if(a.stage!==lastStage){ lastStage=a.stage; h+='<div class="mytt-pick-stage mytt-stage-sticky"><span class="sh-pill" style="background:'+myttColorFor("st:"+a.stage)+'">'+esc(a.stage)+'</span></div>'; }
@@ -13074,7 +13098,7 @@ function myttActListHTML(ev){
 function myttActsPageHTML(){
   var ev=allEvents.find(function(x){ return String(x.id)===String(myttState.actEvId); });
   if(!ev) return myttEventsPageHTML();
-  if(!myttEligible(ev) && !myttLoad().some(function(p){ return String(p.evId)===String(ev.id); })) return myttEventsPageHTML();
+  if(!myttEligible(ev) && !myttLoad().some(function(p){ return String(p.evId)===String(ev.id); }) && !(ev.venuesList && ev.venuesList.length>=2)) return myttEventsPageHTML();
   var acts=myttActsOfCached(ev);
   var list=Object.keys(acts).map(function(k){ return acts[k]; });
   var pickedKeys=myttPickedKeys();
@@ -13096,6 +13120,8 @@ function myttActsPageHTML(){
   }
   /* 同じ日の他のイベントへ、一覧に戻らずそのまま切り替える（v336） */
   var dayEvs=myttTimetableEventsOn(showDate);
+  allEvents.forEach(function(x){ if(x.venuesList && x.venuesList.length>=2 && x.date<=showDate && showDate<=(x.dateEnd||x.date) && !dayEvs.some(function(y){ return String(y.id)===String(x.id); })) dayEvs.push(x); });
+  dayEvs.sort(function(a,b){ return (a.startMin||0)-(b.startMin||0) || String(a.title).localeCompare(String(b.title),"ja"); });
   if(dayEvs.length>1){
     var allPicks=myttLoad();
     var actNote=myttEventNote(ev);
@@ -13111,18 +13137,20 @@ function myttActsPageHTML(){
   h+='<div class="mytt-search"><input type="search" id="myttActSearch" placeholder="見たい出演者を名前で探す" aria-label="出演者を名前で探す" value="'+esc(myttState.actQ||"")+'"></div>';
   var oshiLeft=Object.keys(myttActsOfCached(ev)).map(function(k){ return myttActsOfCached(ev)[k]; }).filter(function(a){ return a.date===showDate && myttIsOshi(a) && !myttPickedKeys()[a.key]; });
   if(oshiLeft.length) h+='<button type="button" class="mytt-oshi-add" data-mytt-add-oshi>★ 推しを全部追加（'+oshiLeft.length+'組）</button>';
-  if(actDates.length>1){
-    var di=actDates.indexOf(showDate);
+  var sMap=myttSeriesDateMap(ev);
+  if(sMap.length>1){
+    var di=-1; sMap.forEach(function(en, i){ if(en.date===showDate && en.evId===String(ev.id)) di=i; }); if(di<0){ di=sMap.findIndex(function(en){ return en.date===showDate; }); } if(di<0) di=0;
     var pkByDate={}; list.forEach(function(a){ if(pickedKeys[a.key]) pkByDate[a.date]=(pkByDate[a.date]||0)+1; });
+    sMap.forEach(function(en){ if(en.evId!==String(ev.id)){ var c=myttLoad().filter(function(pp){ return pp.evId===en.evId && pp.date===en.date; }).length; if(c) pkByDate[en.date]=c; } });
     var swStyle=myttSwitchStyle();
     if(swStyle==="buttons"){
-      h+='<div class="mytt-pager" data-mytt-datepager><button type="button" class="mytt-pgbtn" data-mytt-dprev aria-label="前の日">‹</button><span class="mytt-pglabel">'+esc(fmtDate(showDate))+'（'+(di+1)+'/'+actDates.length+'）</span><button type="button" class="mytt-pgbtn" data-mytt-dnext aria-label="次の日">›</button></div>';
+      h+='<div class="mytt-pager" data-mytt-datepager><button type="button" class="mytt-pgbtn" data-mytt-dprev aria-label="前の日">‹</button><span class="mytt-pglabel">'+esc(fmtDate(showDate))+'（'+(di+1)+'/'+sMap.length+'）</span><button type="button" class="mytt-pgbtn" data-mytt-dnext aria-label="次の日">›</button></div>';
       h+='<p style="font-size:12px;color:var(--muted);margin:0 0 8px">日付は左右スワイプでも切り替えられます。</p>';
     } else if(swStyle==="dropdown"){
-      h+='<div class="mytt-pager" data-mytt-datepager><select class="mytt-pgsel" data-mytt-datesel aria-label="日付を選ぶ">'+actDates.map(function(d){ return '<option value="'+esc(d)+'"'+(d===showDate?" selected":"")+'>'+esc(fmtDate(d))+(pkByDate[d]?'（選択 '+pkByDate[d]+'）':'')+'</option>'; }).join("")+'</select></div>';
+      h+='<div class="mytt-pager" data-mytt-datepager><select class="mytt-pgsel" data-mytt-datesel aria-label="日付を選ぶ">'+sMap.map(function(en){ return '<option value="'+esc(en.date)+'"'+(en.date===showDate && en.evId===String(ev.id)?" selected":"")+'>'+esc(fmtDate(en.date))+(pkByDate[en.date]?'（選択 '+pkByDate[en.date]+'）':'')+(en.evId!==String(ev.id)?'（別日程）':'')+'</option>'; }).join("")+'</select></div>';
       h+='<p style="font-size:12px;color:var(--muted);margin:0 0 8px">日付は左右スワイプでも切り替えられます。</p>';
     } else {
-      h+='<div class="mytt-pager" data-mytt-datepager><span class="mytt-pglabel">'+esc(fmtDate(showDate))+'（'+(di+1)+'/'+actDates.length+'）</span></div>';
+      h+='<div class="mytt-pager" data-mytt-datepager><span class="mytt-pglabel">'+esc(fmtDate(showDate))+'（'+(di+1)+'/'+sMap.length+'）</span></div>';
       h+='<p style="font-size:12px;color:var(--muted);margin:0 0 8px">日付は左右スワイプで切り替えられます。</p>';
     }
   }
@@ -15834,7 +15862,10 @@ function closeProfSheet(){
     var cs=e.target.closest && e.target.closest("[data-mytt-createdsel]");
     if(cs){ myttState.date=cs.value; renderMytt(); return; }
     var ds=e.target.closest && e.target.closest("[data-mytt-datesel]");
-    if(ds){ myttState.actDate=ds.value; myttState.actVenue=""; renderMytt(); panel.scrollTop=0; return; }
+    if(ds){ var dv=ds.value; var cev=allEvents.find(function(x){ return String(x.id)===String(myttState.actEvId); }); var hit=null;
+      if(cev){ myttSeriesDateMap(cev).forEach(function(en){ if(en.date===dv) hit=en; }); }
+      if(hit){ myttState.actEvId=hit.evId; myttState.actDate=hit.date; } else { myttState.actDate=dv; }
+      myttState.actVenue=""; renderMytt(); panel.scrollTop=0; return; }
     var vs=e.target.closest && e.target.closest("[data-mytt-venuesel]");
     if(vs){ myttState.actVenue=vs.value; renderMytt(); return; }
     var ss=e.target.closest && e.target.closest("[data-mytt-stagesel]");
