@@ -1681,7 +1681,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v438';
+  window.__kgShell='v439';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -15159,6 +15159,33 @@ function tlRenderFeed(){
 /* マイページ（v106）: 推し・お気に入り・回しプラン・リスト・フォローを、
    SNSの自分のプロフィールの形でタイムライン上部に束ねる。全て端末内データで、
    他人に表示・公開されることはない。スライド表示では1行バーに畳む */
+/* タイムラインのマイページ用: フォロー中のタイムテーブル一覧（v439、Kota指示で項目追加）。
+   トップの棚と同じ並び（今日の分を先頭に、出演中・次の出演つき） */
+function tlMeTtfList(){
+  var today=todayStr();
+  var evs=ttfLoad().map(function(id){ return allEvents.find(function(x){ return String(x.id)===String(id); }); }).filter(function(ev){ return ev && !isEnded(ev); });
+  evs.sort(function(a,b){
+    var at=(a.date<=today && today<=(a.dateEnd||a.date))?0:1, bt=(b.date<=today && today<=(b.dateEnd||b.date))?0:1;
+    if(at!==bt) return at-bt;
+    if(a.date!==b.date) return a.date<b.date?-1:1;
+    return (a.startMin||0)-(b.startMin||0);
+  });
+  return evs;
+}
+function tlMeTtfHTML(){
+  var evs=tlMeTtfList(); var today=todayStr();
+  if(!evs.length) return '<p class="tl-me-empty">まだフォローしたタイムテーブルがありません。イベントの詳細で、タイムテーブルの下にある「このタイムテーブルをフォロー」から追加できます。</p>';
+  return '<div class="tl-me-slots">'+evs.map(function(ev){
+    var isToday=ev.date<=today && today<=(ev.dateEnd||ev.date);
+    var nn=isToday? ttfNowNext(ev): null;
+    var st;
+    if(nn && nn.cur) st='出演中：'+nn.cur.name+'（'+myttFmt(nn.cur.s)+'〜'+myttFmt(nn.cur.e)+'）';
+    else if(nn && nn.nxt) st='次の出演：'+nn.nxt.name+'（'+myttFmt(nn.nxt.s)+'〜）';
+    else if(isToday) st='本日のタイムテーブル';
+    else st=fmtDate(ev.date)+(ev.venue? ' ・ '+ev.venue : '');
+    return '<button type="button" class="tl-me-slot" data-tlme-open="'+esc(String(ev.id))+'"><span class="tl-me-slot-t">'+esc(isToday? '今日' : fmtDate(ev.date))+'</span><span class="tl-me-slot-a">'+esc(ev.title)+'</span><span class="tl-me-slot-s">'+esc(st)+'</span></button>';
+  }).join("")+'</div>';
+}
 function renderTlMe(){
   var el=tlEl("tlMe"); if(!el) return;
   var slots=buildPlanSlots(), t=todayStr();
@@ -15184,11 +15211,13 @@ function renderTlMe(){
     +'<button type="button" data-tlme="fav"'+(tlMePanel==="fav"?' class="on"':'')+'><strong>'+favEvents.size+'</strong><span>お気に入り</span></button>'
     +'<button type="button" data-tlme="plan"'+(tlMePanel==="plan"?' class="on"':'')+'><strong>'+slots.length+'</strong><span>回しプラン</span></button>'
     +'<button type="button" data-tlme="lists"'+(tlMePanel==="lists"?' class="on"':'')+'><strong>'+myLists.length+'</strong><span>リスト</span></button>'
+    +'<button type="button" data-tlme="ttf"'+(tlMePanel==="ttf"?' class="on"':'')+'><strong>'+tlMeTtfList().length+'</strong><span>TTフォロー</span></button>'
     +'</div>'
     +(tlMePanel==="follow"? '<div class="tl-me-panel">'+tlMeFollowHTML()+'</div>' : '')
     +(tlMePanel==="plan"? '<div class="tl-me-panel"><div class="tl-me-panel-t">今日の回し'+(planPatterns.length>1 && activePattern()? '（'+esc(activePattern().name)+'）' : '')+'</div>'+(planRows? '<div class="tl-me-slots">'+planRows+'</div>' : '<p class="tl-me-empty">'+(planIds.size? '今日のプランはありません。' : '今日のプランはまだありません。イベントの詳細から「回しプラン」に入れられます。')+'</p>')+(slots.length? '<button type="button" class="tl-me-more" data-tlme-scope="plan">回しプランを全部見る（'+slots.length+'件）</button>' : '')+'</div>' : '')
     +(tlMePanel==="fav"? '<div class="tl-me-panel"><div class="tl-me-panel-t">お気に入りの管理</div>'+tlMeFavHTML()+'</div>' : '')
-    +(tlMePanel==="lists"? '<div class="tl-me-panel"><div class="tl-me-panel-t">リスト（ブックマーク）</div>'+tlMeListsHTML()+'</div>' : '');
+    +(tlMePanel==="lists"? '<div class="tl-me-panel"><div class="tl-me-panel-t">リスト（ブックマーク）</div>'+tlMeListsHTML()+'</div>' : '')
+    +(tlMePanel==="ttf"? '<div class="tl-me-panel"><div class="tl-me-panel-t">フォロー中のタイムテーブル</div>'+tlMeTtfHTML()+'</div>' : '');
 }
 /* 推しの一覧表示（v113）: チップの折り返しは組数が増えると圧迫するため、
    リストと同じ1行ずつの見せ方にする。次回出演が近い順に並べ、最初は8組、
@@ -16702,6 +16731,7 @@ function refreshTlLogin(){
     if(v==="fav"){ tlMePanel=tlMePanel==="fav"? null : "fav"; renderTlMe(); return; }
     if(v==="plan"){ tlMePanel=tlMePanel==="plan"? null : "plan"; renderTlMe(); return; }
     if(v==="lists"){ tlMePanel=tlMePanel==="lists"? null : "lists"; renderTlMe(); return; }
+    if(v==="ttf"){ tlMePanel=tlMePanel==="ttf"? null : "ttf"; renderTlMe(); return; }
     closeTimeline(); view=v; render(); window.scrollTo(0,0);
   });
   var scopeEl=tlEl("tlScope");
