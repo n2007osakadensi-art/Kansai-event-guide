@@ -1758,7 +1758,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v465';
+  window.__kgShell='v466';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -10407,7 +10407,7 @@ function rankScore(ev){
   if(favEvents.has(id)){ s+=20; why.push("お気に入り"); }
   if(hasOshi(ev)){ s+=15; why.push("推し出演"); }
   if(ev._views){ var v=Math.min(ev._views,20); if(v>0){ s+=v; why.push("よく見られている"); } }
-  if(ev._wantCloud){ s+=Math.min(ev._wantCloud*3,30); }
+  if(ev._wantCloud){ s+=Math.min(ev._wantCloud*3,30); if(ev._wantCloud>=2) why.push("みんなの注目"); }
   if(ev._favCloud){ s+=Math.min(ev._favCloud*2,20); }
   var lc=0; evCategories(ev).forEach(function(c){ lc+=(learn.cats[c]||0); });
   if(lc>0) s+=Math.min(lc,10);
@@ -11306,6 +11306,7 @@ function applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite){
      キャッシュ保存はシート由来データに対して行われるため、反映待ちは混ざらない */
   lastSheetEvents=events;
   allEvents=mergePendingEvents(events);
+  applyPopularity();
   attachVenueSupp();
   var shownAt = cachedSavedAt ? new Date(cachedSavedAt) : new Date();
   var stamp = shownAt.getFullYear()+"年"+(shownAt.getMonth()+1)+"月"+shownAt.getDate()+"日 "+String(shownAt.getHours()).padStart(2,"0")+":"+String(shownAt.getMinutes()).padStart(2,"0");
@@ -12165,6 +12166,50 @@ function loadTags(){
   script.src=sheetJsonpBase("タグ")+cbName+"&_="+Date.now();
   document.head.appendChild(script);
 }
+/* ---------- みんなの注目集計（v466、Kota指示 2026-12-03） ----------
+   アカウント同期で集まった利用データを匿名集計した「集計」タブ（公開シート、
+   公開同期の対象外）を読み、rankScore の _wantCloud / _favCloud に載せる。
+   集計を書くのは aggregate_usage.py（スクリプト定期実行）または Apps Script
+   （保険の二重化）で、ここは読むだけ。個人が特定される値は含まれない */
+var popByEvent={}, popByName={}, popStarted=false;
+function applyPopularity(){
+  if(!Object.keys(popByEvent).length) return;
+  allEvents.forEach(function(ev){
+    var p=popByEvent[String(ev.id)]; if(!p) return;
+    ev._wantCloud=p.want||0; ev._favCloud=p.fav||0;
+  });
+}
+function loadPopularity(){
+  if(popStarted) return; popStarted=true;
+  var cbName="__kgPopCb"+(++loadSeq);
+  var settled=false;
+  var script=document.createElement("script");
+  var timer=setTimeout(function(){ finish(); }, 30000);
+  function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); }
+  window[cbName]=function(resp){
+    try{
+      var rows=(resp && resp.table && resp.table.rows)||[];
+      var be={}, bn={};
+      rows.forEach(function(r){
+        if(!r || !r.c) return;
+        function cv(i){ var c=r.c[i]; if(!c) return ""; if(c.v!=null) return c.v; return ""; }
+        var kind=String(cv(0)||"").trim(), key=String(cv(1)||"").trim();
+        if(!kind || kind==="kind" || !key) return;
+        var rec={users:parseInt(cv(2),10)||0, want:parseInt(cv(3),10)||0, fav:parseInt(cv(4),10)||0, heatN:parseInt(cv(5),10)||0, heatSum:parseInt(cv(6),10)||0, follows:parseInt(cv(7),10)||0};
+        if(kind==="event") be[key]=rec; else bn[kind+":"+key]=rec;
+      });
+      popByEvent=be; popByName=bn;
+      applyPopularity();
+      if(view==="home") renderHomeExtras();
+    }catch(e){}
+    finish();
+  };
+  script.onerror=function(){ finish(); };
+  script.async=true;
+  script.src=sheetJsonpBase("集計")+cbName+"&_="+Date.now();
+  document.head.appendChild(script);
+}
+
 function tagSectionHTML(ev){
 var id=String(ev.id);
 var list=tagsOf(ev);
@@ -12318,6 +12363,7 @@ function refreshNotices(){ loadNotices(true); }
 loadNotices();
 loadTags();
 loadTagNg();
+loadPopularity();
 loadProfileImages();
 /* プロフィールの自動反映（v92）: シートの artists / venues / readings タブを読み、
    同梱データへマージする。ガイドへ追加・修正してシート同期されれば、再pushなしで反映される。
