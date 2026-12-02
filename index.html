@@ -1689,7 +1689,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v443';
+  window.__kgShell='v444';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -12239,7 +12239,7 @@ function myttSettingsHTML(){
   h+='<button type="button" class="mytt-setrow" data-mytt-set-toggle="cd"><span>カウントダウン表示（秒まで動く）</span><span class="ms-state">'+(prefs.myttCdOff?"オフ":"オン")+'</span></button>';
   h+='<div class="mytt-setlabel">カスタマイズ</div>';
   h+=myttOptRow("表を開いたときの表示", "view", [{v:"venue",t:"会場別"},{v:"time",t:"時間順"}], prefs.myttViewDefault==="time"?"time":"venue");
-  h+=myttOptRow("日付・会場・ステージの切り替え方法", "switch", [{v:"chips",t:"チップ"},{v:"swipe",t:"スワイプ"},{v:"buttons",t:"ボタン"},{v:"dropdown",t:"ドロップダウン"}], myttSwitchStyle());
+  h+=myttOptRow("日付・会場・ステージの切り替え方法", "switch", [{v:"dropdown",t:"ドロップダウン"},{v:"buttons",t:"ボタン"},{v:"swipe",t:"スワイプ"}], myttSwitchStyle());
   h+='<button type="button" class="mytt-setrow" data-mytt-set-toggle="tkdef"><span>特典会・物販を最初から入れる</span><span class="ms-state">'+(prefs.myttTkDefault?"オン":"オフ")+'</span></button>';
   h+=myttOptRow("物販の既定の参加時間", "tkmin", [{v:"",t:"最後まで"},{v:"15",t:"15分"},{v:"30",t:"30分"},{v:"45",t:"45分"},{v:"60",t:"60分"}], (prefs.myttTkMinDefault==null?"":String(prefs.myttTkMinDefault)));
   h+=myttOptRow("移動の余裕（これ未満で注意）", "margin", [{v:"0",t:"0分"},{v:"10",t:"10分"},{v:"20",t:"20分"},{v:"30",t:"30分"}], String(myttMargin()));
@@ -12254,12 +12254,12 @@ function myttSettingsHTML(){
   h+='</div>';
   return h;
 }
-/* 日付・会場・ステージの切り替え方法（v438で設定化、v443でバリエーション拡充）:
-   Kota指示 2026-12-02: 元々あった切り替え方法（チップ／スワイプ／ボタン）は
-   修正版のまま恒常的に残し、それに加えてドロップダウン等のメニュー方式も
-   設定から選べるようにバリエーションを増やす。既定は従来のチップ方式。
-   スワイプ自体は全方式で併用できる（方式は「見える切り替えUI」の選択） */
-function myttSwitchStyle(){ var s=prefs.myttSwitchStyle; return (s==="chips"||s==="swipe"||s==="buttons"||s==="dropdown")? s : "chips"; }
+/* 日付・会場・ステージの切り替え方法（v438で設定化、v444で確定）:
+   Kota指示 2026-12-02 21:01: 会場・日程の選択ボタンが横に並ぶ形（チップの列）
+   自体が邪魔なので出さない。切り替えは1つのコントロールに集約し、方式は
+   ドロップダウン（既定）／ボタン（‹ ›）／スワイプ（ラベルのみ）から設定で選ぶ。
+   スワイプ操作自体は全方式で併用できる。チップ列は方式としても持たない */
+function myttSwitchStyle(){ var s=prefs.myttSwitchStyle; return (s==="swipe"||s==="buttons"||s==="dropdown")? s : "dropdown"; }
 function myttOptRow(label, key, options, cur){
   return '<div class="mytt-optrow"><span class="mo-label">'+label+'</span><span class="mo-opts">'+options.map(function(o){ return '<button type="button" class="mytt-opt'+(String(cur)===String(o.v)?" on":"")+'" data-mytt-set-choice="'+key+':'+o.v+'">'+o.t+'</button>'; }).join("")+'</span></div>';
 }
@@ -12814,7 +12814,6 @@ function myttStageTicket(ev, evid, date, st, entries, gateIdx){
   if(allSt.length>1){ var pinned=myttVenuePins()[evid]===st; var pinBtn='<button type="button" class="vsp-pin'+(pinned?" on":"")+'" data-mytt-vpin="'+esc(evid)+'" data-mytt-vpin-stage="'+esc(st)+'">'+(pinned?"📌 固定中":"📌 固定")+'</button>';
     if(myttSwitchStyle()==="dropdown") pagerH='<span class="tk-pager"><select class="mytt-pgsel" data-mytt-stagesel="'+esc(evid)+'" aria-label="会場・ステージを選ぶ">'+allSt.map(function(s2){ return '<option value="'+esc(s2)+'"'+(s2===st?" selected":"")+'>'+esc(s2)+'</option>'; }).join("")+'</select>'+pinBtn+'</span>';
     else if(myttSwitchStyle()==="buttons") pagerH='<span class="tk-pager"><button type="button" class="vsp-btn" data-mytt-tprev="'+esc(evid)+'" aria-label="前の会場">‹</button><span class="tk-pager-n">'+((gateIdx||0)+1)+'/'+allSt.length+'</span><button type="button" class="vsp-btn" data-mytt-tnext="'+esc(evid)+'" aria-label="次の会場">›</button>'+pinBtn+'</span>';
-    else if(myttSwitchStyle()==="chips") pagerH='<span class="tk-pager">'+allSt.map(function(s2){ return '<button type="button" class="mytt-vchip'+(s2===st?" on":"")+'" data-mytt-stage="'+esc(evid+"|"+s2)+'">'+esc(s2)+'</button>'; }).join("")+pinBtn+'</span>';
     else pagerH='<span class="tk-pager"><span class="tk-pager-n">'+((gateIdx||0)+1)+'/'+allSt.length+'</span>'+pinBtn+'</span>'; }
   return '<div class="mytt-stagehead tk" style="--stc:'+stc+'" data-mytt-open-stage="'+esc(st)+'" data-mytt-stage-ev="'+esc(evid)+'" data-mytt-ev-date="'+esc(date)+'" role="button" aria-label="'+esc(st)+'の出演者を選ぶ・直す">'
     +'<span class="tk-band" style="background:'+stc+'"><span class="tk-brand">✈ '+esc(ev? (ev.title||"") : "")+'</span><span class="tk-bp">BOARDING PASS</span></span>'
@@ -13112,9 +13111,6 @@ function myttActsPageHTML(){
       h+='<div class="mytt-pager" data-mytt-datepager><span class="mytt-pglabel">'+esc(fmtDate(showDate))+'（'+(di+1)+'/'+actDates.length+'）</span></div>';
       h+='<p style="font-size:12px;color:var(--muted);margin:0 0 8px">日付は左右スワイプで切り替えられます。</p>';
     }
-    if(swStyle==="chips"){
-      h+='<div class="mytt-vchips">'+actDates.map(function(d){ return '<button type="button" class="mytt-vchip'+(d===showDate?" on":"")+'" data-mytt-actdate="'+esc(d)+'">'+esc(fmtDate(d))+(pkByDate[d]?'（'+pkByDate[d]+'）':'')+'</button>'; }).join("")+'</div>';
-    }
   }
   if(si.multi){
     var stages=[]; var cnt={};
@@ -13130,11 +13126,6 @@ function myttActsPageHTML(){
     } else {
       h+='<div class="mytt-pager"><span class="mytt-pglabel">'+esc(myttState.actVenue||"すべての会場")+'（'+(curIdx+1)+'/'+stops.length+'）</span></div>';
       h+='<p style="font-size:12px;color:var(--muted);margin:0 0 8px">左右スワイプで会場を切り替えられます。</p>';
-    }
-    if(vStyle==="chips"){
-      h+='<div class="mytt-vchips"><button type="button" class="mytt-vchip'+(!myttState.actVenue?" on":"")+'" data-mytt-venue="">すべての会場</button>'
-        +stages.map(function(st){ return '<button type="button" class="mytt-vchip'+(myttState.actVenue===st?" on":"")+'" data-mytt-venue="'+esc(st)+'">'+esc(st)+'（'+cnt[st]+'）</button>'; }).join("")
-        +'</div>';
     }
   }
   h+='<div class="mytt-vchips"><button type="button" class="mytt-vchip'+(myttState.actPickedOnly?" on":"")+'" data-mytt-pickedonly>✓ 選択中だけ表示</button>'+(pickedN?'<button type="button" class="mytt-vchip danger" data-mytt-clear-ev>このイベントの選択をすべて外す（'+pickedN+'組）</button>':"")+'</div>';
