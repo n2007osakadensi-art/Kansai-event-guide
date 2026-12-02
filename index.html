@@ -1674,7 +1674,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v430';
+  window.__kgShell='v431';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -8216,7 +8216,6 @@ function openModal(ev){
   var isPlan=planIds.has(String(ev.id));
   var desc=parseDesc(ev.description);
   var myActs=desc?myttActsOf(ev):{};
-  if(myActs && Object.keys(myActs).length && !myttEligible(ev, myActs)) myActs={};
   var myIsPeriod=!!(ev.dateEnd && ev.dateEnd>ev.date);
   var myOpenCount=myIsPeriod? myttLoad().filter(function(p){ return p.evId===String(ev.id); }).length : myttCountForDate(ev.date);
   var evStamp=evStampOf(ev);
@@ -11952,8 +11951,14 @@ function ttNowSlots(ev){
   var out={rows:{}, list:[]};
   if(!ev || !ev.date) return out;
   var today=todayStr();
-  if(ev.date>today) return out;
-  if(ev.dateEnd && ev.dateEnd<today) return out;
+  var lastDay=ev.dateEnd||ev.date;
+  if(today<ev.date || today>lastDay) return out;
+  var isPeriod=!!(ev.dateEnd && ev.dateEnd>ev.date);
+  var todayRows=null;
+  if(isPeriod){
+    var acts0=myttActsOfCached(ev);
+    if(acts0 && Object.keys(acts0).length){ todayRows={}; Object.keys(acts0).forEach(function(k){ if(acts0[k].date===today) todayRows[String(k).split("@")[0]]=1; }); }
+  }
   if(/^【中止】/.test(ev.title||"")) return out;
   var desc=parseDesc(ev.description); if(!desc || !desc.rows) return out;
   var nowD=new Date(); var now=nowD.getHours()*60+nowD.getMinutes();
@@ -11971,6 +11976,7 @@ function ttNowSlots(ev){
     }
   }
   slots.forEach(function(sl){
+    if(todayRows && !todayRows[sl.i]) return;
     if(now>=sl.s && now<sl.e && sl.act && !isNonPerfAct(sl.act)){
       out.rows[sl.i]=true;
       out.list.push({act:sl.act, time:sl.time});
@@ -12241,13 +12247,6 @@ function myttToggle(ev, act){
 function myttCountForDate(date){ return myttLoad().filter(function(p){ return p.date===date; }).length; }
 function myttEntries(date){
   var picks=myttLoad().filter(function(p){ return p.date===date; });
-  picks=picks.filter(function(p){
-    var ev=allEvents.find(function(x){ return String(x.id)===String(p.evId); });
-    if(!ev || !ev.description) return true;
-    var a=myttActsOfCached(ev);
-    if(!a || !Object.keys(a).length) return false;
-    return myttEligible(ev, a);
-  });
   picks.sort(function(a,b){ return a.s-b.s; });
   var entries=[];
   picks.forEach(function(p){
@@ -12715,7 +12714,7 @@ function myttEvListHTML(){
     var dayActs={}; Object.keys(acts).forEach(function(k){ if(acts[k].date===date) dayActs[k]=acts[k]; });
     if(!Object.keys(dayActs).length) return;
     var hasPick=Object.keys(dayActs).some(function(k){ return pickedKeys[dayActs[k].key]; });
-    if(hasPick && myttEligible(ev, acts)){ created.push({ev:ev, acts:dayActs}); return; }
+    if(hasPick){ created.push({ev:ev, acts:dayActs}); return; }
     var sc=myttPrefScore(ev, date, pickedKeys);
     if(sc>0) out.push({ev:ev, acts:dayActs, sc:sc});
   });
@@ -12856,7 +12855,7 @@ function myttActListHTML(ev){
 function myttActsPageHTML(){
   var ev=allEvents.find(function(x){ return String(x.id)===String(myttState.actEvId); });
   if(!ev) return myttEventsPageHTML();
-  if(!myttEligible(ev)) return myttEventsPageHTML();
+  if(!myttEligible(ev) && !myttLoad().some(function(p){ return String(p.evId)===String(ev.id); })) return myttEventsPageHTML();
   var acts=myttActsOfCached(ev);
   var list=Object.keys(acts).map(function(k){ return acts[k]; });
   var pickedKeys=myttPickedKeys();
