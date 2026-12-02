@@ -1734,7 +1734,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v462';
+  window.__kgShell='v463';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -10184,8 +10184,14 @@ function renderPrefsView(){
     +'</div>';
   var framesAll=framesLoad().slice().sort(function(a,b){ if(a.date!==b.date) return a.date<b.date? 1 : -1; return 0; });
   var framesSec='<div class="pf-sec"><h3>撮影した枠</h3>'
-    +(framesAll.length? framesAll.map(function(f){ return '<button type="button" class="mytt-pf-row" data-pf-frame="'+esc(f.evId)+'"><span>'+esc(fmtDate(f.date))+' ・ '+esc(f.title)+(f.model? ' ・ '+esc(f.model) : '')+(f.part? '（'+esc(f.part)+'）' : '')+'</span><span class="mpf-go">開く ›</span></button>'; }).join("")
+    +(framesAll.length? framesAll.map(function(f){
+        var lbl=esc(fmtDate(f.date))+' ・ '+esc(f.title)+(f.venue? ' ・ '+esc(f.venue) : '')+(f.model? ' ・ '+esc(f.model) : '')+(f.part? '（'+esc(f.part)+'）' : '');
+        if(f.evId) return '<button type="button" class="mytt-pf-row" data-pf-frame="'+esc(f.evId)+'"><span>'+lbl+'</span><span class="mpf-go">開く ›</span></button>';
+        return '<div class="mytt-pf-row" style="cursor:default"><span>'+lbl+' <span style="background:var(--muted);font-size:11px;border-radius:999px;padding:2px 7px;color:#fff">未登録</span></span><button type="button" class="frame-del" data-pf-frame-del="'+esc(f.fid)+'" aria-label="この枠の記録を削除">✕</button></div>';
+      }).join("")
       : '<p class="pf-note" style="margin:0 0 8px">まだ記録がありません。撮影会のイベント詳細から、撮った枠を記録できます。</p>')
+    +'<p class="pf-note" style="margin:10px 0 0">ガイドに載っていない撮影会の枠は、ここから手入力で記録できます（この端末内のみ）。</p>'
+    +'<div class="frames-form"><input type="date" id="pfFrDate" class="frames-input" aria-label="日付" value="'+esc(todayStr())+'"><input type="text" id="pfFrTitle" class="frames-input" placeholder="撮影会名" aria-label="撮影会名"><input type="text" id="pfFrVenue" class="frames-input" placeholder="会場" aria-label="会場"><input type="text" id="pfFrModel" class="frames-input" placeholder="モデル名" aria-label="モデル名"><input type="text" id="pfFrPart" class="frames-input" placeholder="枠・部（例：第2部 13:00〜13:50）" aria-label="枠・部"><input type="text" id="pfFrMemo" class="frames-input" placeholder="メモ（衣装・チェキなど）" aria-label="メモ"><button type="button" class="mini-btn" data-pf-frame-add="1">枠を追加</button></div>'
     +'</div>';
   el.innerHTML = myttSec + framesSec +
     '<div class="pf-sec"><h3>好きなジャンル</h3>'+genreTilesHTML(prefs.cats, data, "pf-")+'</div>'
@@ -10261,6 +10267,15 @@ function renderPrefsView(){
 document.getElementById("prefsBody").addEventListener("click", function(e){
   var mt=e.target.closest("[data-pf-mytt]"); if(mt){ var md=mt.getAttribute("data-pf-mytt"); if(md) openMytt(md); else openMytt(); return; }
   var pfr=e.target.closest("[data-pf-frame]"); if(pfr){ var fev=allEvents.find(function(x){ return String(x.id)===pfr.getAttribute("data-pf-frame"); }); if(fev) openModal(fev); return; }
+  var pfd=e.target.closest("[data-pf-frame-del]"); if(pfd){ framesSave(framesLoad().filter(function(f){ return f.fid!==pfd.getAttribute("data-pf-frame-del"); })); renderPrefsView(); return; }
+  var pfa=e.target.closest("[data-pf-frame-add]"); if(pfa){
+    var gv2=function(id){ var n=document.getElementById(id); return n? n.value.trim() : ""; };
+    var fd2=gv2("pfFrDate"), ft2=gv2("pfFrTitle"), fv2=gv2("pfFrVenue"), fm2=gv2("pfFrModel"), fp2=gv2("pfFrPart"), fmm2=gv2("pfFrMemo");
+    if(!fd2){ toast("日付を入れてください"); return; }
+    if(!ft2 && !fm2 && !fp2){ toast("撮影会名かモデル名か枠を入れてください"); return; }
+    framesAddManual({date:fd2, title:ft2||"（名称未入力の撮影会）", venue:fv2, model:fm2, part:fp2, memo:fmm2});
+    renderPrefsView(); toast("枠を記録しました"); return;
+  }
   var c=e.target.closest("[data-pf-cat]"); if(c){ toggleInArr(prefs.cats, c.getAttribute("data-pf-cat")); savePrefs(); renderPrefsView(); return; }
   var a=e.target.closest("[data-pf-artist]"); if(a){ toggleInArr(prefs.artists, a.getAttribute("data-pf-artist")); savePrefs(); renderPrefsView(); return; }
   var p=e.target.closest("[data-pf-pref]"); if(p){ toggleInArr(prefs.prefs, p.getAttribute("data-pf-pref")); savePrefs(); renderPrefsView(); return; }
@@ -12489,6 +12504,11 @@ function ttfRowHTML(ev){
 var LS_FRAMES="kg_frames_v1";
 function framesLoad(){ try{ var a=JSON.parse(localStorage.getItem(LS_FRAMES)||"[]"); return Array.isArray(a)? a : []; }catch(e){ return []; } }
 function framesSave(a){ try{ localStorage.setItem(LS_FRAMES, JSON.stringify(a)); }catch(e){} }
+function framesAddManual(o){
+  var a=framesLoad();
+  var f={fid:"f"+Date.now().toString(36)+Math.floor(Math.random()*999), evId:"", date:o.date||"", title:o.title||"", venue:o.venue||"", model:o.model||"", part:o.part||"", memo:o.memo||""};
+  a.push(f); framesSave(a); return f;
+}
 function framesForEvent(evid){ return framesLoad().filter(function(f){ return String(f.evId)===String(evid); }); }
 function framesListHTML(evid){
   var list=framesForEvent(evid);
