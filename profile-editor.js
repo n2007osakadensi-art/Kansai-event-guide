@@ -213,7 +213,7 @@
     var h = '<p style="margin:6px 0 0;font-size:15px;font-weight:700">' + esc(name) + '</p>';
     if (kind === 'artist') {
       h += imgWidgetHTML('avatar', 'アイコン画像', p.av || '', true, true);
-      h += '<label for="kp-f-cat">カテゴリ</label><select id="kp-f-cat"><option value="">（未設定）</option>' + ['アイドル','メンズアイドル','ユニドル','音楽','バンド','ガールズバンド','ダンス','ダンスボーカル','食フェス','バル','マルシェ','ハンドメイド','学祭','文化祭','お笑い','地域まつり','舞台・その他','スポーツ','イルミネーション','展示・展覧会','体験・ワークショップ','コスプレ','DJ','アニクラ','歌い手','踊り手','ファッションショー','撮影会'].map(function (c) { return '<option value="' + c + '"' + (c === (p.c || data.cat || '') ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select>';
+      h += '<label for="kp-f-cat">カテゴリ</label><select id="kp-f-cat"><option value="">（未設定）</option>' + ['アイドル','メンズアイドル','メンズ地下アイドル','ユニドル','音楽','バンド','ガールズバンド','ダンス','ダンスボーカル','食フェス','バル','マルシェ','ハンドメイド','学祭','文化祭','お笑い','地域まつり','舞台・その他','スポーツ','イルミネーション','展示・展覧会','体験・ワークショップ','コスプレ','DJ','アニクラ','歌い手','踊り手','ファッションショー','撮影会'].map(function (c) { return '<option value="' + c + '"' + (c === (p.c || data.cat || '') ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select>';
       h += field('読み（カタカナ）', 'kp-f-rd', data.reading || '');
       h += field('公式サイト', 'kp-f-w', p.w || '');
       h += field('X', 'kp-f-x', p.x || '');
