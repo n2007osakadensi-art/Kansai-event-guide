@@ -1814,7 +1814,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v523';
+  window.__kgShell='v524';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -11263,7 +11263,12 @@ document.addEventListener("click", function(e){
 });
 /* 検索を確定したら候補は閉じる（選ばなくても閉じる。スクロールしても残らない） */
 els.searchInput.addEventListener("keydown", function(e){
-  if(e.key==="Enter"){ e.preventDefault(); pushSearchHistory(els.searchInput.value); els.suggest.classList.remove("show"); els.searchInput.blur(); }
+  if(e.key==="Enter"){
+    /* 日本語入力の変換確定EnterはIMEのもの。横取りして preventDefault や blur をすると
+       確定文字列が二重に入る端末がある（「うえほんまちうえほんまち」化）。変換中は何もしない */
+    if(e.isComposing || searchComposing || e.keyCode===229) return;
+    e.preventDefault(); pushSearchHistory(els.searchInput.value); els.suggest.classList.remove("show"); els.searchInput.blur();
+  }
 });
 /* ヘッダーの情報（件数・データ説明）の表示切替（v223）。状態は端末内に保持する */
 (function(){
@@ -15300,10 +15305,16 @@ els.maxPriceOpts.addEventListener("click", function(e){
   maxPrice = (maxPrice===v) ? null : v;
   render();
 });
-els.organizerSearch.addEventListener("input", function(){ renderFilterOpts(); });
-els.areaSearch.addEventListener("input", function(){ renderFilterOpts(); });
-els.venueSearch.addEventListener("input", function(){ renderFilterOpts(); });
-els.perfSearch.addEventListener("input", function(){ renderFilterOpts(); });
+var fsearchComposing=false;
+[els.organizerSearch, els.areaSearch, els.venueSearch, els.perfSearch].forEach(function(inp){
+  if(!inp) return;
+  inp.addEventListener("compositionstart", function(){ fsearchComposing=true; });
+  inp.addEventListener("compositionend", function(){ fsearchComposing=false; renderFilterOpts(); });
+});
+els.organizerSearch.addEventListener("input", function(){ if(!fsearchComposing) renderFilterOpts(); });
+els.areaSearch.addEventListener("input", function(){ if(!fsearchComposing) renderFilterOpts(); });
+els.venueSearch.addEventListener("input", function(){ if(!fsearchComposing) renderFilterOpts(); });
+els.perfSearch.addEventListener("input", function(){ if(!fsearchComposing) renderFilterOpts(); });
 els.showEndedChk.addEventListener("change", function(){ showEnded=els.showEndedChk.checked; syncEndedUI(); render(); });
 els.endedBtn.addEventListener("click", function(){ showEnded=!showEnded; syncEndedUI(); render(); });
 els.hideLongBtn.addEventListener("click", function(){ hideLong=!hideLong; render(); });
@@ -15449,7 +15460,10 @@ els.detailBody.addEventListener("click", function(e){
   if(e.target.closest("[data-team]")||e.target.closest("#detailOshiBtn")) return;
   gridCardClick(e);
 });
-els.dirSearch.addEventListener("input", function(){ dirQuery=els.dirSearch.value; renderDir(); });
+var dirComposing=false;
+els.dirSearch.addEventListener("compositionstart", function(){ dirComposing=true; });
+els.dirSearch.addEventListener("compositionend", function(){ dirComposing=false; dirQuery=els.dirSearch.value; renderDir(); });
+els.dirSearch.addEventListener("input", function(){ if(dirComposing) return; dirQuery=els.dirSearch.value; renderDir(); });
 els.dirFilters.addEventListener("click", function(e){
   var c=e.target.closest("[data-dircat]"); if(c){ dirCatFilter=c.getAttribute("data-dircat"); renderDir(); return; }
   var ds=e.target.closest("[data-dirsort]"); if(ds){ dirArtistSort=ds.getAttribute("data-dirsort"); dirArtistInitial="すべて"; renderDir(); return; }
@@ -19618,7 +19632,12 @@ function renderThemeChrome(){
   var list=document.getElementById("specialsList");
   if(list) list.addEventListener("click", function(e){ var c=e.target.closest("[data-special]"); if(c) openSpecial(c.getAttribute("data-special")); });
   var si=document.getElementById("specialsSearch");
-  if(si) si.addEventListener("input", filterSpecials);
+  if(si){
+    var siComposing=false;
+    si.addEventListener("compositionstart", function(){ siComposing=true; });
+    si.addEventListener("compositionend", function(){ siComposing=false; filterSpecials(); });
+    si.addEventListener("input", function(){ if(!siComposing) filterSpecials(); });
+  }
   var bb=document.getElementById("themeBackBtn");
   if(bb) bb.addEventListener("click", function(){ view="specials"; render(); window.scrollTo({top:0, behavior:"smooth"}); });
 })();
@@ -20107,14 +20126,24 @@ function refreshTlLogin(){
   var tsi=tlEl("tlSearchInput"), tsc=tlEl("tlSearchClear");
   if(tsi){
     var tdeb=null;
+    var tlComposing=false;
+    tsi.addEventListener("compositionstart", function(){ tlComposing=true; });
+    tsi.addEventListener("compositionend", function(){
+      tlComposing=false;
+      renderTlSuggest();
+      tlExactTarget=null;
+      if(tdeb) clearTimeout(tdeb);
+      tdeb=setTimeout(function(){ tlQuery=tsi.value.trim(); tlApplyQuery(true); }, 180);
+    });
     tsi.addEventListener("input", function(){
+      if(tlComposing) return; /* 変換中は未確定の文字列で候補・一覧を動かさない（本体と同じ） */
       renderTlSuggest();
       tlExactTarget=null; /* 手入力に戻ったら候補の完全一致は解除（本体と同じ） */
       if(tdeb) clearTimeout(tdeb);
       tdeb=setTimeout(function(){ tlQuery=tsi.value.trim(); tlApplyQuery(true); }, 180);
     });
     tsi.addEventListener("focus", renderTlSuggest);
-    tsi.addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); pushSearchHistory(tsi.value.trim()); tlHideSuggest(); tsi.blur(); } });
+    tsi.addEventListener("keydown", function(e){ if(e.key==="Enter"){ if(e.isComposing || tlComposing || e.keyCode===229) return; e.preventDefault(); pushSearchHistory(tsi.value.trim()); tlHideSuggest(); tsi.blur(); } });
     tsi.addEventListener("search", function(){ if(!tsi.value && tlQuery){ tlQuery=""; tlExactTarget=null; tlApplyQuery(true); } });
   }
   if(tsc) tsc.addEventListener("click", function(){ tlResetQuery(); tlApplyQuery(true); if(tsi) tsi.focus(); });
