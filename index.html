@@ -1825,7 +1825,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v542';
+  window.__kgShell='v543';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -18999,11 +18999,16 @@ async function renderSchedSimpleImage(name, range, evs){
   }
   var entries=evs.map(entryLines);
   function colHeight(list){ return list.reduce(function(a, L){ return a + L.length*LP + LG; }, 0); }
-  var half=Math.ceil(entries.length/2);
-  var left=entries.slice(0, half), right=entries.slice(half);
   var headH=190, footH=170;
-  var H=headH + Math.max(colHeight(left), colHeight(right)) + footH;
   var fixedH= IO.size==="square"? 1080 : IO.size==="story"? 1920 : 0;
+  var left=[], right=[], droppedS=0;
+  if(fixedH){
+    var budgetS=fixedH-headH-footH;
+    entries.forEach(function(L){ var h=L.length*LP+LG, cl=colHeight(left), cr=colHeight(right);
+      if(cl<=cr){ if(cl+h<=budgetS) left.push(L); else if(cr+h<=budgetS) right.push(L); else droppedS++; }
+      else { if(cr+h<=budgetS) right.push(L); else if(cl+h<=budgetS) left.push(L); else droppedS++; } });
+  } else { var half=Math.ceil(entries.length/2); left=entries.slice(0, half); right=entries.slice(half); }
+  var H=headH + Math.max(colHeight(left), colHeight(right)) + footH;
   if(fixedH) H=fixedH;
   cv.width=W; cv.height=H;
   kgImgFillBase(cx, W, H, BG, "#ffffff"); kgImgDecor(cx, W, H, BG);
@@ -19029,6 +19034,7 @@ async function renderSchedSimpleImage(name, range, evs){
   }
   drawCol(left, x1, headH);
   drawCol(right, x2, headH);
+  if(droppedS){ cx.fillStyle=(BG? BG.sub : "#5a6068"); cx.font=kgFF(700,26); cx.textAlign="center"; cx.fillText("ほか"+droppedS+"件の予定があります", W/2, H-footH+48); cx.textAlign="left"; }
   var P={line:BG? BG.line : "#e3e0d8", sub:BG? BG.sub : "#5a6068", ink:BG? BG.ink : "#14161a"};
   kgSchedFoot(cx, W, H, pad, P, name, IO, qrOk);
   cv.toBlob(function(b){
@@ -19433,6 +19439,8 @@ async function renderSchedVcalImage(name, range, evs){
   while(cur<=last && days.length<70){ days.push(new Date(cur)); cur.setDate(cur.getDate()+1); }
   function evsOn(ds){ return evs.filter(function(ev){ return ev.date<=ds && (ev.dateEnd||ev.date)>=ds; }); }
   var showDays= days.length<=62? days : days.filter(function(d){ return evsOn(dsOf(d)).length; });
+  var vcalDropped=0;
+  if(IO.size==="square" || IO.size==="story"){ showDays=showDays.filter(function(d){ return evsOn(dsOf(d)).length; }); var maxRowsV=Math.floor(((IO.size==="square"? 1080:1920)-468)/ (IO.layout==="compact"? 56:70)); if(showDays.length>maxRowsV){ vcalDropped=showDays.length-maxRowsV; showDays=showDays.slice(0, maxRowsV); } }
   var rowH= IO.layout==="compact"? 56:70;
   var headH=252, footH=216;
   var H=headH + showDays.length*rowH + footH;
@@ -19471,6 +19479,7 @@ async function renderSchedVcalImage(name, range, evs){
     y+=rowH;
   });
   var P={line:LINE, sub:SUB, ink:INK};
+  if(vcalDropped){ cx.fillStyle=SUB; cx.font=kgFF(700,25); cx.textAlign="center"; cx.fillText("ほか"+vcalDropped+"日分は省略しています", W/2, H-216+44); cx.textAlign="left"; }
   kgSchedFoot(cx, W, H, pad, P, name, IO, qrOk);
   cv=kgImgFitCanvas(cv);
   cv.toBlob(function(b){
