@@ -1778,7 +1778,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v480';
+  window.__kgShell='v481';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -13139,8 +13139,8 @@ function myttSettingsHTML(){
   h+='<button type="button" class="mytt-setrow" data-mytt-set-toggle="cd"><span>カウントダウン表示（秒まで動く）</span><span class="ms-state">'+(prefs.myttCdOff?"オフ":"オン")+'</span></button>';
   h+='<div class="mytt-setlabel">カスタマイズ</div>';
   h+=myttOptRow("表を開いたときの表示", "view", [{v:"venue",t:"会場別"},{v:"time",t:"時間順"}], prefs.myttViewDefault==="time"?"time":"venue");
-  h+=myttOptRow("日付・会場・ステージの切り替え方法", "switch", [{v:"dropdown",t:"ドロップダウン"},{v:"menu",t:"メニュー"},{v:"buttons",t:"ボタン"},{v:"list",t:"リスト"},{v:"tabs",t:"タブ"}], myttSwitchStyle());
-  h+='<p class="ms-note">スワイプでの切り替えは、どの方式でも常に使えます（設定項目からは外しました）。</p>';
+  h+=myttOptRow("日付・会場・ステージの切り替え方法", "switch", [{v:"dropdown",t:"ドロップダウン"},{v:"menu",t:"メニュー"},{v:"buttons",t:"ボタン"},{v:"list",t:"リスト"},{v:"tabs",t:"タブ"},{v:"swipe",t:"スワイプ"}], myttSwitchStyle());
+  h+='<p class="ms-note">スワイプでの切り替え操作は、どの方式でも常に使えます。「スワイプ」方式は、スマホでは切り替え部品を隠してスワイプだけで切り替える形です（PCではボタン形になります）。</p>';
   h+='<button type="button" class="mytt-setrow" data-mytt-set-toggle="tkdef"><span>特典会・物販を最初から入れる</span><span class="ms-state">'+(prefs.myttTkDefault?"オン":"オフ")+'</span></button>';
   h+=myttOptRow("物販の既定の参加時間", "tkmin", [{v:"",t:"最後まで"},{v:"15",t:"15分"},{v:"30",t:"30分"},{v:"45",t:"45分"},{v:"60",t:"60分"}], (prefs.myttTkMinDefault==null?"":String(prefs.myttTkMinDefault)));
   h+=myttOptRow("移動の余裕（これ未満で注意）", "margin", [{v:"0",t:"0分"},{v:"10",t:"10分"},{v:"20",t:"20分"},{v:"30",t:"30分"}], String(myttMargin()));
@@ -13160,12 +13160,12 @@ function myttSettingsHTML(){
    自体が邪魔なので出さない。切り替えは1つのコントロールに集約し、方式は
    ドロップダウン（既定）／ボタン（‹ ›）／スワイプ（ラベルのみ）から設定で選ぶ。
    スワイプ操作自体は全方式で併用できる。チップ列は方式としても持たない */
-function myttSwitchStyle(){ var s=prefs.myttSwitchStyle; return (s==="buttons"||s==="dropdown"||s==="menu"||s==="list"||s==="tabs")? s : "dropdown"; }
+function myttSwitchStyle(){ var s=prefs.myttSwitchStyle; return (s==="buttons"||s==="dropdown"||s==="menu"||s==="list"||s==="tabs"||s==="swipe")? s : "dropdown"; }
 /* スワイプ方式の実効形（v452、Kota 2026-12-02 21:52）: スワイプ操作自体は全方式で常時有効。
    「スワイプ」方式はスマホでは切り替え部品を完全に隠すスワイプ専用。PCはスワイプできないのでボタン形で出す */
 function myttCoarsePointer(){ try{ return !!(window.matchMedia && window.matchMedia("(pointer:coarse)").matches); }catch(e){ return false; } }
-function myttEffStyle(){ return myttSwitchStyle(); }
-function myttSwipeOnlyTouch(){ return false; }
+function myttEffStyle(){ var s=myttSwitchStyle(); if(s==="swipe" && !myttCoarsePointer()) return "buttons"; return s; }
+function myttSwipeOnlyTouch(){ return myttSwitchStyle()==="swipe" && myttCoarsePointer(); }
 function myttOptRow(label, key, options, cur){
   return '<div class="mytt-optrow"><span class="mo-label">'+label+'</span><span class="mo-opts">'+options.map(function(o){ return '<button type="button" class="mytt-opt'+(String(cur)===String(o.v)?" on":"")+'" data-mytt-set-choice="'+key+':'+o.v+'">'+o.t+'</button>'; }).join("")+'</span></div>';
 }
@@ -13559,6 +13559,8 @@ function myttTimeStageHTML(names, counts){
     h+='<div class="mytt-optlist">'+opts.map(function(o){ return '<button type="button" class="'+(o.v===cur?"on":"")+'" data-mytt-stagehi="'+esc(o.v)+'">'+esc(o.t)+'</button>'; }).join("")+'</div>';
   } else if(st==="tabs"){
     h+='<div class="mytt-opttabs">'+opts.map(function(o){ return '<button type="button" class="'+(o.v===cur?"on":"")+'" data-mytt-stagehi="'+esc(o.v)+'">'+esc(o.t)+'</button>'; }).join("")+'</div>';
+  } else {
+    h+='<div class="mytt-pager"><span class="mytt-pglabel">'+esc(curT)+'</span></div>';
   }
   h+='</div>';
   return h;
@@ -17574,10 +17576,10 @@ async function renderSchedImage(){
   var headH=330, footH=220;
   var H=headH + rows.reduce(function(a,r){ return a+r.h; }, 0) + (extra? 56:0) + footH;
   cv.width=W; cv.height=H;
-  cx.fillStyle=P.bg; cx.fillRect(0,0,W,H);
-  cx.fillStyle=P.head; cx.fillRect(0,0,W,headH);
   var cat=artistCategoryOf(name), col=catColor(cat);
   var P=kgImgPalette(kgImgDesign(), col);
+  cx.fillStyle=P.bg; cx.fillRect(0,0,W,H);
+  cx.fillStyle=P.head; cx.fillRect(0,0,W,headH);
   cx.fillStyle=col; cx.beginPath(); cx.arc(pad+72, 128, 72, 0, Math.PI*2); cx.fill();
   cx.fillStyle="#ffffff"; cx.font="800 68px sans-serif"; cx.textAlign="center";
   cx.fillText(String(name).slice(0,1), pad+72, 152);
