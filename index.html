@@ -1814,7 +1814,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v531';
+  window.__kgShell='v532';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -18122,6 +18122,11 @@ function kgImgPaintBg(cx, W, H, P, BG){
   if(BG.kind==="grad"){ var g=cx.createLinearGradient(0,0,0,H); g.addColorStop(0, BG.c1); g.addColorStop(1, BG.c2); cx.fillStyle=g; cx.fillRect(0,0,W,H); }
   kgImgDecor(cx, W, H, BG);
 }
+function kgImgFillBase(cx, W, H, BG, fallback){
+  if(BG && BG.kind==="grad"){ var g=cx.createLinearGradient(0,0,0,H); g.addColorStop(0, BG.c1); g.addColorStop(1, BG.c2); cx.fillStyle=g; }
+  else cx.fillStyle= BG? BG.fill : fallback;
+  cx.fillRect(0, 0, W, H);
+}
 /* 背景の柄・季節の飾り（v530、Kota指示）: 選んだ背景が「それらしく」見えるよう、
    ベース色の上に薄く模様・モチーフを描く。本文はこの後に描かれるので読みにくくはならない */
 function kgImgDecor(cx, W, H, BG){
@@ -18132,20 +18137,72 @@ function kgImgDecor(cx, W, H, BG){
   function star(x, y, r, color, alpha){ cx.save(); cx.globalAlpha=alpha; cx.fillStyle=color; cx.beginPath(); for(var i=0;i<10;i++){ var an=-Math.PI/2+i*Math.PI/5, rad=(i%2===0)? r : r*.45; var px2=x+Math.cos(an)*rad, py2=y+Math.sin(an)*rad; if(i===0) cx.moveTo(px2, py2); else cx.lineTo(px2, py2); } cx.closePath(); cx.fill(); cx.restore(); }
   var i, x, y;
   /* 柄（背景色と独立に組み合わせる） */
-  if(BG.pattern==="dots"){ cx.save(); cx.globalAlpha=.05; cx.fillStyle=BG.ink; for(y=24; y<H; y+=48){ for(x=((y/48)%2)? 24:48; x<W; x+=48){ cx.beginPath(); cx.arc(x, y, 3.5, 0, Math.PI*2); cx.fill(); } } cx.restore(); }
-  else if(BG.pattern==="stripes"){ cx.save(); cx.globalAlpha=.045; cx.fillStyle=BG.ink; cx.translate(W/2, H/2); cx.rotate(-0.5); for(x=-W; x<W; x+=64) cx.fillRect(x, -H, 26, H*2); cx.restore(); }
-  else if(BG.pattern==="check"){ cx.save(); cx.globalAlpha=.05; cx.fillStyle=BG.ink; for(x=0; x<W; x+=48) cx.fillRect(x, 0, 2, H); for(y=0; y<H; y+=48) cx.fillRect(0, y, W, 2); cx.restore(); }
+  if(BG.pattern==="dots"){ cx.save(); cx.globalAlpha=.07; cx.fillStyle=BG.ink; for(y=24; y<H; y+=48){ for(x=((y/48)%2)? 24:48; x<W; x+=48){ cx.beginPath(); cx.arc(x, y, 3.5, 0, Math.PI*2); cx.fill(); } } cx.restore(); }
+  else if(BG.pattern==="stripes"){ cx.save(); cx.globalAlpha=.06; cx.fillStyle=BG.ink; cx.translate(W/2, H/2); cx.rotate(-0.5); for(x=-W; x<W; x+=64) cx.fillRect(x, -H, 26, H*2); cx.restore(); }
+  else if(BG.pattern==="check"){ cx.save(); cx.globalAlpha=.07; cx.fillStyle=BG.ink; for(x=0; x<W; x+=48) cx.fillRect(x, 0, 2, H); for(y=0; y<H; y+=48) cx.fillRect(0, y, W, 2); cx.restore(); }
   /* 季節・行事のモチーフ（背景色・柄と独立に組み合わせる） */
   var sea=BG.season;
+  /* 標準系デザインは上部に不透明なヘッダー帯があるため、上端に固定するモチーフは帯の下へ逃がす（帯に隠れて「選んでも何も変わらない」になるのを防ぐ） */
+  var topY= (["standard","dark","color","blackboard","neon","retro","pop","wa","minimal"].indexOf(kgImgDesign())>=0)? 448 : 0;
   if(sea==="spring"){ ell("#f2a7bb", .45, 26, 10, 20); dots("#f6c3d2", .5, 30, 2, 4); }
-  else if(sea==="summer"){ cx.save(); cx.globalAlpha=.45; cx.fillStyle="#ffd94d"; cx.beginPath(); cx.arc(W-104, 92, 52, 0, Math.PI*2); cx.fill(); cx.restore(); cx.save(); cx.strokeStyle="#7ec3ea"; cx.globalAlpha=.4; cx.lineWidth=7; for(i=0;i<3;i++){ cx.beginPath(); for(x=0; x<=W; x+=18){ y=H-44-i*30+Math.sin(x/90+i)*9; if(x===0) cx.moveTo(x, y); else cx.lineTo(x, y); } cx.stroke(); } cx.restore(); }
+  else if(sea==="summer"){ cx.save(); cx.globalAlpha=.45; cx.fillStyle="#ffd94d"; cx.beginPath(); cx.arc(W-104, topY+92, 52, 0, Math.PI*2); cx.fill(); cx.restore(); cx.save(); cx.strokeStyle="#7ec3ea"; cx.globalAlpha=.4; cx.lineWidth=7; for(i=0;i<3;i++){ cx.beginPath(); for(x=0; x<=W; x+=18){ y=H-44-i*30+Math.sin(x/90+i)*9; if(x===0) cx.moveTo(x, y); else cx.lineTo(x, y); } cx.stroke(); } cx.restore(); }
   else if(sea==="autumn"){ ell("#e08a3c", .45, 16, 12, 24); ell("#c96f2e", .4, 12, 10, 20); ell("#d9a441", .4, 10, 9, 16); }
   else if(sea==="winter"){ dots("#ffffff", .9, 60, 2, 5); dots("#a8c8ec", .55, 40, 2, 4); }
-  else if(sea==="xmas"){ var cols=["#c0392b", "#2e7d4f", "#c9a227"]; cx.save(); for(i=0;i<15;i++){ x=36+i*(W-72)/14; y=16+((i%3)*16); cx.strokeStyle="rgba(120,90,30,.5)"; cx.lineWidth=2; cx.beginPath(); cx.moveTo(x, 0); cx.lineTo(x, y); cx.stroke(); cx.fillStyle=cols[i%3]; cx.beginPath(); cx.arc(x, y+13, 12, 0, Math.PI*2); cx.fill(); } cx.restore(); for(i=0;i<12;i++) star(rnd()*W, rnd()*H*.7, 7+rnd()*8, "#c9a227", .55); dots("#c9a227", .35, 24, 2, 3.5); }
-  else if(sea==="newyear"){ cx.save(); for(i=0;i<13;i++){ x=40+i*(W-80)/12; y=20+((i%2)*14); cx.fillStyle=(i%2===0)? "#c73e2e" : "#c9a227"; cx.beginPath(); cx.arc(x, y, 11, 0, Math.PI*2); cx.fill(); } cx.restore(); ell("#f2a7bb", .5, 16, 9, 17); dots("#c9a227", .4, 26, 2, 3.5); }
-  else if(sea==="halloween"){ cx.save(); cx.fillStyle="#f5c542"; cx.beginPath(); cx.arc(W-108, 96, 46, 0, Math.PI*2); cx.fill(); cx.fillStyle=BG.fill; cx.beginPath(); cx.arc(W-84, 82, 40, 0, Math.PI*2); cx.fill(); cx.restore(); for(i=0;i<14;i++) star(rnd()*W, rnd()*H*.75, 5+rnd()*6, "#f08c00", .7); dots("#f08c00", .5, 22, 2, 4); }
+  else if(sea==="xmas"){ var cols=["#c0392b", "#2e7d4f", "#c9a227"]; cx.save(); for(i=0;i<15;i++){ x=36+i*(W-72)/14; y=topY+16+((i%3)*16); cx.strokeStyle="rgba(120,90,30,.5)"; cx.lineWidth=2; cx.beginPath(); cx.moveTo(x, topY); cx.lineTo(x, y); cx.stroke(); cx.fillStyle=cols[i%3]; cx.beginPath(); cx.arc(x, y+13, 12, 0, Math.PI*2); cx.fill(); } cx.restore(); for(i=0;i<12;i++) star(rnd()*W, rnd()*H*.7, 7+rnd()*8, "#c9a227", .55); dots("#c9a227", .35, 24, 2, 3.5); }
+  else if(sea==="newyear"){ cx.save(); for(i=0;i<13;i++){ x=40+i*(W-80)/12; y=topY+20+((i%2)*14); cx.fillStyle=(i%2===0)? "#c73e2e" : "#c9a227"; cx.beginPath(); cx.arc(x, y, 11, 0, Math.PI*2); cx.fill(); } cx.restore(); ell("#f2a7bb", .5, 16, 9, 17); dots("#c9a227", .4, 26, 2, 3.5); }
+  else if(sea==="halloween"){ cx.save(); cx.fillStyle="#f5c542"; cx.beginPath(); cx.arc(W-108, topY+96, 46, 0, Math.PI*2); cx.fill(); cx.fillStyle=BG.fill; cx.beginPath(); cx.arc(W-84, topY+82, 40, 0, Math.PI*2); cx.fill(); cx.restore(); for(i=0;i<14;i++) star(rnd()*W, rnd()*H*.75, 5+rnd()*6, "#f08c00", .7); dots("#f08c00", .5, 22, 2, 4); }
 }
 function kgAsOfText(){ var d=new Date(); return d.getFullYear()+"年"+(d.getMonth()+1)+"月"+d.getDate()+"日時点の情報"; }
+function kgImgLab(list, v){ for(var i=0;i<list.length;i++) if(list[i][0]===v) return list[i][1]; return v; }
+function kgImgSettingsText(){
+  var o=kgImgOpts();
+  var DL=KG_IMG_DESIGNS[kgImgDesign()]||kgImgDesign();
+  var bgc=kgImgLab([["theme","テーマ"],["white","白"],["black","黒"],["navy","紺"],["pink","ピンク"],["sky","水色"],["cream","クリーム"],["custom","コード"]], o.bgcolor); if(o.bgcolor==="custom") bgc+="（"+(kgImgNormCode(o.bgCode)||o.bgCode)+"）";
+  var spc=kgImgLab([["theme","テーマ色"],["pink","ピンク"],["red","赤"],["blue","青"],["green","緑"],["orange","オレンジ"],["purple","紫"],["black","黒"],["custom","コード"]], o.spcolor); if(o.spcolor==="custom") spc+="（"+(kgImgNormCode(o.spCode)||o.spCode)+"）";
+  var L=[];
+  L.push("【スケジュール画像の設定】");
+  L.push("デザイン: "+DL);
+  L.push("色付け: "+kgImgLab([["all","すべて目立たせる"],["special","特別な公演だけ"],["none","目立たせない"]], o.highlight));
+  L.push("目立たせる色: "+spc);
+  L.push("背景色: "+bgc);
+  L.push("柄: "+kgImgLab([["none","なし"],["dots","ドット"],["stripes","ストライプ"],["check","チェック"],["grad","グラデーション"]], o.bgpattern));
+  L.push("季節: "+kgImgLab([["none","なし"],["spring","春"],["summer","夏"],["autumn","秋"],["winter","冬"],["xmas","クリスマス"],["newyear","お正月"],["halloween","ハロウィン"]], o.bgseason));
+  L.push("フォント: "+kgImgLab([["gothic","ゴシック"],["mincho","明朝"],["round","丸ゴシック"],["hand","手描き"],["display","見出し"]], o.font));
+  L.push("レイアウト: "+kgImgLab([["standard","標準"],["compact","コンパクト"]], o.layout));
+  L.push("サイズ: "+kgImgLab([["tate","縦長"],["square","正方形"],["story","ストーリー"]], o.size));
+  L.push("表示する情報: 時刻"+(o.showTime!==false?"ON":"OFF")+" / 会場"+(o.showVenue!==false?"ON":"OFF")+" / 料金"+(o.showPrice!==false?"ON":"OFF"));
+  L.push("アイコン: "+(o.icon?"ON":"OFF")+" / URL: "+(o.url?"ON":"OFF")+" / QR: "+(o.qr?"ON":"OFF"));
+  L.push("時点表記: "+(o.asof?"ON":"OFF")+" / バージョン表記: "+(o.ver?"ON":"OFF"));
+  if(o.heading) L.push("見出し: "+o.heading);
+  return L.join("\n");
+}
+function kgImgSettingsPrompt(){
+  var o=kgImgOpts();
+  var dv=kgImgDesign();
+  var DL=KG_IMG_DESIGNS[dv]||dv;
+  var DD={"standard":"上部にアーティスト名の大きなヘッダー帯を置き、その下のカードに公演を並べる標準デザイン","dark":"黒い背景に白文字のダークモード風デザイン","color":"アーティストのテーマカラーを基調にしたカラフルなデザイン","blackboard":"黒板にチョークで書いたようなデザイン（チョーク風の白文字と点線）","calendar":"月間カレンダー（グリッド）形式で日付マスに公演名を入れるデザイン","neon":"暗い背景にネオンサイン風の光る文字のデザイン","retro":"レトロな配色と罫線のデザイン","pop":"明るくポップな色使いのデザイン","wa":"和風の落ち着いた配色のデザイン","minimal":"余白を活かした最小限のモノクロデザイン","note":"罫線ノートに手書きしたようなデザイン（文字がわずかに傾く）","monthly":"黒背景に大きな月の数字と2列の日付リストを配するデザイン","simple":"2列にシンプルに並べる文字中心のデザイン","frame":"写真フレームのような額縁デザイン","manga":"漫画のコマ割り風デザイン","bold":"大きな太字タイトルが主役のボールドデザイン","graffiti":"コンクリート壁にスプレーで描いたようなグラフィティデザイン","vcal":"縦型カレンダーリスト（日付ごとに1行）デザイン","info":"上部に色帯ヘッダーを持つインフォグラフィック風デザイン","ticket":"ライブチケットの半券風デザイン（左に日付スタブ、ミシン目）"};
+  var bgcName=kgImgLab([["theme","デザイン標準の配色"],["white","白"],["black","黒"],["navy","紺"],["pink","淡いピンク"],["sky","淡い水色"],["cream","クリーム色"],["custom","カラーコード "+(kgImgNormCode(o.bgCode)||o.bgCode)]], o.bgcolor);
+  var patT={"dots":"背景に淡いドット柄を入れる。","stripes":"背景に淡い斜めストライプを入れる。","check":"背景に淡いチェック格子を入れる。","grad":"背景は上下のグラデーションにする。"};
+  var seaT={"spring":"背景に桜の花びらを散らす。","summer":"太陽と波のモチーフを入れる。","autumn":"紅葉の葉を散らす。","winter":"雪のような白い点を散らす。","xmas":"クリスマスの飾り（赤・緑・金のオーナメントと金の星）を入れる。","newyear":"お正月の飾り（赤と金の丸、梅の花びら）を入れる。","halloween":"ハロウィンの三日月とオレンジの星を入れる。"};
+  var fontT={"gothic":"フォントは太めのゴシック体。","mincho":"フォントは明朝体で上品に。","round":"フォントは丸ゴシックで柔らかく。","hand":"フォントは手書き風で親しみやすく。","display":"フォントは見出し向けの太い装飾書体で力強く。"};
+  var spcName=kgImgLab([["theme","アーティストのテーマカラー"],["pink","ピンク"],["red","赤"],["blue","青"],["green","緑"],["orange","オレンジ"],["purple","紫"],["black","黒"],["custom","カラーコード "+(kgImgNormCode(o.spCode)||o.spCode)]], o.spcolor);
+  var items=["日付と曜日","公演名"]; if(o.showTime!==false) items.push("開場・開演時刻"); if(o.showVenue!==false) items.push("会場名"); if(o.showPrice!==false) items.push("料金");
+  var sizeT={"tate":"縦長の告知画像（幅1080px、内容量に応じて高さ可変）。","square":"正方形（1080×1080px）の告知画像。","story":"縦長ストーリーサイズ（1080×1920px）の告知画像。"};
+  var L=[];
+  L.push("アイドル／アーティストのライブスケジュール告知画像を作成してください。");
+  L.push("アーティスト名は「（アーティスト名）」、対象期間は（期間）に置き換えてください。");
+  L.push("デザイン: "+DL+" ― "+(DD[dv]||""));
+  L.push("背景の基調色は"+bgcName+"。"+(patT[o.bgpattern]||"")+(seaT[o.bgseason]||""));
+  L.push(fontT[o.font]||"");
+  if(o.highlight==="all") L.push("生誕祭・ワンマン・周年などの特別な公演は、"+spcName+"の帯と★印で目立たせてください。");
+  else if(o.highlight==="special") L.push("特別な公演だけを"+spcName+"で目立たせ、通常の公演は控えめにしてください。");
+  else L.push("公演ごとの目立たせ装飾はしないでください。");
+  L.push("各公演には "+items.join("、")+" を表示してください。");
+  if(o.heading) L.push("見出し文は「"+o.heading+"」としてください。");
+  L.push(sizeT[o.size]||"");
+  L.push("文字は読みやすく、情報の欠けや誤字がないようにしてください。");
+  return L.filter(Boolean).join("\n");
+}
 function kgImgSettingsHTML(kind){
   var o=kgImgOpts();
   function chip(attr, v, cur, label){ return '<button type="button" class="mytt-vchip'+(cur===v? " on":"")+'" '+attr+'="'+v+'">'+label+'</button>'; }
@@ -18171,10 +18228,13 @@ function kgImgSettingsHTML(kind){
   h+='<div class="sched-per"><span class="imgset-l">時点表記</span>'+onoff("data-imgopt-asof", o.asof)+'</div>';
   if(kind==="img") h+='<div class="sched-per"><span class="imgset-l">版の表記</span>'+onoff("data-imgopt-ver", o.ver)+'</div>';
   h+='<div class="sched-per"><span class="imgset-l">見出し</span><input type="text" class="imgset-head" data-imgopt-heading maxlength="30" value="'+esc(o.heading||"")+'" placeholder="空欄で標準（画像下部の表記）"></div>';
+  h+='<div class="sched-per"><button type="button" class="chipbtn" data-imgset-copy="1">設定をコピー</button> <button type="button" class="chipbtn" data-imgset-prompt="1">設定をプロンプトにする</button></div>';
   h+='</div>';
   return h;
 }
 function kgImgOptFromEl(t){
+  var cb=t && t.closest && t.closest("[data-imgset-copy],[data-imgset-prompt]");
+  if(cb){ kgCopyText(cb.hasAttribute("data-imgset-copy")? kgImgSettingsText() : kgImgSettingsPrompt()); return true; }
   var el=t && t.closest && t.closest("[data-imgopt-hl],[data-imgopt-font],[data-imgopt-layout],[data-imgopt-bgc],[data-imgopt-bgp],[data-imgopt-bgs],[data-imgopt-size],[data-imgopt-icon],[data-imgopt-url],[data-imgopt-qr],[data-imgopt-asof],[data-imgopt-ver],[data-imgopt-sp],[data-imgopt-time],[data-imgopt-venue],[data-imgopt-price]");
   if(!el) return false;
   var M=[["data-imgopt-hl","highlight",0],["data-imgopt-font","font",0],["data-imgopt-layout","layout",0],["data-imgopt-bgc","bgcolor",0],["data-imgopt-bgp","bgpattern",0],["data-imgopt-bgs","bgseason",0],["data-imgopt-size","size",0],["data-imgopt-icon","icon",1],["data-imgopt-url","url",1],["data-imgopt-qr","qr",1],["data-imgopt-asof","asof",1],["data-imgopt-ver","ver",1],["data-imgopt-sp","spcolor",0],["data-imgopt-time","showTime",1],["data-imgopt-venue","showVenue",1],["data-imgopt-price","showPrice",1]];
@@ -18520,17 +18580,18 @@ async function renderSchedImage(){
   var nameX=pad, iconY=(IO.size==="square")? 84:100, iconS=(IO.size==="square")? 104:120;
   if(IO.icon){
     cx.fillStyle=col; kgRR(cx, pad, iconY, iconS, iconS, 28); cx.fill();
-    cx.fillStyle="#ffffff"; cx.font=kgFF(800,Math.round(iconS*.5)); cx.textAlign="center";
-    cx.fillText(String(name).slice(0,1), pad+iconS/2, iconY+iconS*.68);
+    cx.fillStyle="#ffffff"; cx.font=kgFF(800,Math.round(iconS*.5)); cx.textAlign="center"; cx.textBaseline="middle";
+    cx.fillText(String(name).slice(0,1), pad+iconS/2, iconY+iconS/2);
     cx.textAlign="left"; nameX=pad+iconS+34;
   }
-  cx.fillStyle=P.heroInk;
+  cx.fillStyle=P.heroInk; cx.textBaseline="middle";
   var ns=(IO.size==="square")? 66:78; cx.font=kgFF(800,ns);
   while(cx.measureText(name).width>W-nameX-pad && ns>34){ ns-=4; cx.font=kgFF(800,ns); }
   var nm=name; while(cx.measureText(nm).width>W-nameX-pad && nm.length>2) nm=nm.slice(0,-1);
   if(nm!==name) nm+="…";
-  if(P.glow){ cx.save(); cx.shadowColor=P.glow; cx.shadowBlur=26; cx.fillText(nm, nameX, iconY+iconS*.62); cx.restore(); }
-  else cx.fillText(nm, nameX, iconY+iconS*.62);
+  if(P.glow){ cx.save(); cx.shadowColor=P.glow; cx.shadowBlur=26; cx.fillText(nm, nameX, iconY+iconS/2); cx.restore(); }
+  else cx.fillText(nm, nameX, iconY+iconS/2);
+  cx.textBaseline="alphabetic";
   if(isBoard){
     cx.font=kgFF(700,30);
     var bw2=cx.measureText("日直").width+26, bx=W-pad-bw2;
@@ -18658,7 +18719,7 @@ async function renderSchedNoteImage(name, range, evs){
   }
   var H= fixedH || (headH + shown.length*rowH + (extra? 54:0) + footH);
   cv.width=W; cv.height=H;
-  cx.fillStyle=BG? BG.fill : "#fdfcf6"; cx.fillRect(0, 0, W, H); kgImgDecor(cx, W, H, BG);
+  kgImgFillBase(cx, W, H, BG, "#fdfcf6"); kgImgDecor(cx, W, H, BG);
   cx.strokeStyle=(BG && BG.ink==="#f2f3f5")? "rgba(255,255,255,.35)" : "rgba(140,165,200,.55)"; cx.lineWidth=2;
   for(var ly=headH-PITCH; ly<H-30; ly+=PITCH){ cx.beginPath(); cx.moveTo(0, ly); cx.lineTo(W, ly); cx.stroke(); }
   cx.fillStyle=(BG && BG.ink==="#f2f3f5")? "rgba(255,255,255,.35)" : "rgba(140,165,200,.5)";
@@ -18743,7 +18804,7 @@ async function renderSchedMonthlyImage(name, range, evs){
   if(fixedH) rowH=Math.max(42, Math.floor((fixedH-headH-footH)/Math.max(rowsPerCol, 1)));
   var H= fixedH || (headH + rowsPerCol*rowH + footH);
   cv.width=W; cv.height=H;
-  cx.fillStyle=BG? BG.fill : "#0a0a0b"; cx.fillRect(0, 0, W, H); kgImgDecor(cx, W, H, BG);
+  kgImgFillBase(cx, W, H, BG, "#0a0a0b"); kgImgDecor(cx, W, H, BG);
   if(IO.icon){ cx.fillStyle=col; cx.beginPath(); cx.arc(W-pad-40, 292, 30, 0, Math.PI*2); cx.fill(); cx.fillStyle="#ffffff"; cx.font=kgFF(800,32); cx.textAlign="center"; cx.fillText(String(name).slice(0,1), W-pad-40, 303); cx.textAlign="left"; }
   var rf=schedParseDs(range.from);
   cx.fillStyle=MINK; cx.font=kgFF(900,190);
@@ -18751,7 +18812,7 @@ async function renderSchedMonthlyImage(name, range, evs){
   var mw=cx.measureText(String(rf.getMonth()+1)).width;
   cx.font=kgFF(800,54);
   var nm2=(IO.heading||name); while(cx.measureText(nm2).width>W-pad*2-mw-30 && nm2.length>2) nm2=nm2.slice(0,-1);
-  cx.fillText(nm2, pad+mw+28, 118);
+  cx.save(); cx.textBaseline="middle"; cx.fillText(nm2, pad+mw+28, 100); cx.restore();
   cx.font=kgFF(700,40); cx.fillStyle=BG? BG.sub : "#b9bdc7";
   cx.fillText("S C H E D U L E", pad+mw+30, 178);
   cx.font=kgFF(700,30);
@@ -18852,7 +18913,7 @@ async function renderSchedSimpleImage(name, range, evs){
   var fixedH= IO.size==="square"? 1080 : IO.size==="story"? 1920 : 0;
   if(fixedH) H=fixedH;
   cv.width=W; cv.height=H;
-  cx.fillStyle=BG? BG.fill : "#ffffff"; cx.fillRect(0, 0, W, H); kgImgDecor(cx, W, H, BG);
+  kgImgFillBase(cx, W, H, BG, "#ffffff"); kgImgDecor(cx, W, H, BG);
   if(IO.icon){ cx.fillStyle=col; cx.beginPath(); cx.arc(pad+34, 64, 30, 0, Math.PI*2); cx.fill(); cx.fillStyle="#ffffff"; cx.font=kgFF(800,32); cx.textAlign="center"; cx.fillText(String(name).slice(0,1), pad+34, 75); cx.textAlign="left"; }
   var title=(IO.heading? IO.heading : name+" SCHEDULE");
   cx.fillStyle=col; cx.font=kgFF(800,52); cx.textAlign="center";
@@ -18910,7 +18971,7 @@ async function renderSchedFrameImage(name, range, evs){
   cv.width=W; cv.height=H;
   var seed=987654; function rnd(){ seed=(seed*1103515245+12345)%2147483648; return seed/2147483648; }
   if(xmas){
-    if(BG){ cx.fillStyle=BG.fill; cx.fillRect(0, 0, W, H); } else { var g0=cx.createLinearGradient(0, 0, 0, H); g0.addColorStop(0, "#fdfdf8"); g0.addColorStop(1, "#e8efe8"); cx.fillStyle=g0; cx.fillRect(0, 0, W, H); } kgImgDecor(cx, W, H, BG);
+    if(BG){ kgImgFillBase(cx, W, H, BG, P.bg); } else { var g0=cx.createLinearGradient(0, 0, 0, H); g0.addColorStop(0, "#fdfdf8"); g0.addColorStop(1, "#e8efe8"); cx.fillStyle=g0; cx.fillRect(0, 0, W, H); } kgImgDecor(cx, W, H, BG);
     cx.fillStyle="rgba(255,255,255,.7)";
     for(var sn=0; sn<70; sn++){ cx.beginPath(); cx.arc(rnd()*W, rnd()*H, 2+rnd()*3, 0, Math.PI*2); cx.fill(); }
     var greens=["#1e5c3a", "#2e7d4f", "#27663f"];
@@ -19000,7 +19061,7 @@ async function renderSchedMangaImage(name, range, evs){
   if(extra) rowsH+=PITCH;
   var H= fixedH || (headLines*PITCH + rowsH + footLines*PITCH + 30);
   cv.width=W; cv.height=H;
-  cx.fillStyle=BG? BG.fill : "#fcfcfa"; cx.fillRect(0, 0, W, H); kgImgDecor(cx, W, H, BG);
+  kgImgFillBase(cx, W, H, BG, "#fcfcfa"); kgImgDecor(cx, W, H, BG);
   var ink=BG? BG.ink : "#1d1d1f", sub=BG? BG.sub : "#45484e";
   cx.save();
   cx.translate(W/2, H/2); cx.rotate(-0.028); cx.translate(-W/2, -H/2);
@@ -19088,7 +19149,7 @@ async function renderSchedBoldImage(name, range, evs){
   var H= fixedH || (headH + rowsSum + (extra? 54:0) + footH);
   cv.width=W; cv.height=H;
   var BG=kgImgBgSpec(); var SPC=kgImgSpColor(BG? BG.ink : "#111111"); var INK=BG? BG.ink : "#111111";
-  cx.fillStyle=BG? BG.fill : "#ffffff"; cx.fillRect(0, 0, W, H); kgImgDecor(cx, W, H, BG);
+  kgImgFillBase(cx, W, H, BG, "#ffffff"); kgImgDecor(cx, W, H, BG);
   cx.fillStyle=INK; cx.font=kgFF(900,118);
   cx.fillText(IO.heading? IO.heading : "SCHEDULE", pad, 148);
   var rf=schedParseDs(range.from);
@@ -19185,7 +19246,7 @@ async function renderSchedGraffitiImage(name, range, evs){
   var rowsSum=shown.reduce(function(a, r){ return a+r.h; }, 0);
   var H= fixedH || (headH + rowsSum + (extra? 50:0) + footH);
   cv.width=W; cv.height=H;
-  var g0=cx.createLinearGradient(0, 0, 0, H); g0.addColorStop(0, wall); g0.addColorStop(1, wall);
+  var g0=cx.createLinearGradient(0, 0, 0, H); g0.addColorStop(0, (BG && BG.kind==="grad")? BG.c1 : wall); g0.addColorStop(1, (BG && BG.kind==="grad")? BG.c2 : wall);
   cx.fillStyle=g0; cx.fillRect(0, 0, W, H); kgImgDecor(cx, W, H, BG);
   cx.fillStyle="rgba(0,0,0,.06)"; cx.fillRect(0, 0, W, 10); cx.fillRect(0, H-10, W, 10);
   for(var i1=0; i1<700; i1++){ cx.fillStyle="rgba(0,0,0,"+(0.03+rnd()*0.08)+")"; cx.fillRect(rnd()*W, rnd()*H, 2.4, 2.4); }
@@ -19284,13 +19345,13 @@ async function renderSchedVcalImage(name, range, evs){
   var H=headH + showDays.length*rowH + footH;
   cv.width=W; cv.height=H;
   var INK=BG? BG.ink : "#14161a", SUB=BG? BG.sub : "#5a6068", LINE=BG? BG.line : "#e3e0d8";
-  cx.fillStyle=BG? BG.fill : "#ffffff"; cx.fillRect(0, 0, W, H); kgImgDecor(cx, W, H, BG);
+  kgImgFillBase(cx, W, H, BG, "#ffffff"); kgImgDecor(cx, W, H, BG);
   var d0=schedParseDs(range.from), d1=schedParseDs(range.to);
   var mlabel= (d0.getFullYear()===d1.getFullYear() && d0.getMonth()===d1.getMonth())? (d0.getFullYear()+"年"+(d0.getMonth()+1)+"月") : (md(range.from)+" - "+md(range.to));
   cx.fillStyle=col; cx.font=kgFF(800, 56); cx.fillText(mlabel, pad, 108);
   cx.fillStyle=INK; cx.font=kgFF(800, 40);
   var nm=(IO.heading||name); while(cx.measureText(nm).width>W-pad*2-(IO.icon? 100:0) && nm.length>2) nm=nm.slice(0,-1);
-  cx.fillText(nm, pad, 172);
+  cx.save(); cx.textBaseline="middle"; cx.fillText(nm, pad, 158); cx.restore();
   cx.fillStyle=SUB; cx.font=kgFF(700, 26); cx.fillText("全"+evs.length+"件", pad, 216);
   if(IO.icon){ cx.fillStyle=col; cx.beginPath(); cx.arc(W-pad-40, 108, 38, 0, Math.PI*2); cx.fill(); cx.fillStyle="#ffffff"; cx.font=kgFF(800, 38); cx.textAlign="center"; cx.fillText(String(name).slice(0,1), W-pad-40, 121); cx.textAlign="left"; }
   cx.fillStyle=col; cx.fillRect(pad, headH-14, W-pad*2, 4);
@@ -19402,8 +19463,9 @@ async function renderSchedInfoImage(name, range, evs){
     H=headH+56+shown.reduce(function(a,r){ return a+r.h; }, 0)+(extra? 40:0)+26+footH;
   }
   cv.width=W; cv.height=H;
-  cx.fillStyle=bodyBg; cx.fillRect(0, 0, W, H); kgImgDecor(cx, W, H, BG);
+  kgImgFillBase(cx, W, H, BG, "#fdfaf6");
   cx.fillStyle=col; cx.fillRect(0, 0, W, headH);
+  kgImgDecor(cx, W, H, BG);
   var ttl= IO.heading || (oshi? name : name+" 出演情報");
   cx.fillStyle="#ffffff"; cx.font=kgFF(800,54);
   var twMax=W-pad*2-(IO.icon? 120:0);
@@ -19490,11 +19552,11 @@ async function renderSchedTicketImage(name, range, evs){
     var H=headH+footH+44; rows.forEach(function(r){ H+=r.h+14; });
   }
   cv.width=W; cv.height=H;
-  cx.fillStyle=BGFILL; cx.fillRect(0, 0, W, H); kgImgDecor(cx, W, H, BG);
+  kgImgFillBase(cx, W, H, BG, P.bg); kgImgDecor(cx, W, H, BG);
   cx.fillStyle=col; cx.font=kgFF(800, 30); cx.fillText("S C H E D U L E", pad, 84);
   cx.fillStyle=INK; cx.font=kgFF(800, 54);
   var nm=(IO.heading||name); while(cx.measureText(nm).width>W-pad*2-(IO.icon? 110:0) && nm.length>2) nm=nm.slice(0,-1);
-  cx.fillText(nm, pad, 152);
+  cx.save(); cx.textBaseline="middle"; cx.fillText(nm, pad, 134); cx.restore();
   if(IO.icon){ cx.fillStyle=col; cx.beginPath(); cx.arc(W-pad-42, 108, 40, 0, Math.PI*2); cx.fill(); cx.fillStyle="#ffffff"; cx.font=kgFF(800, 40); cx.textAlign="center"; cx.fillText(String(name).slice(0,1), W-pad-42, 122); cx.textAlign="left"; }
   cx.fillStyle=SUB; cx.font=kgFF(700, 26); cx.fillText(md(range.from)+" - "+md(range.to)+"　全"+evs.length+"件", pad, 196);
   var y=headH;
