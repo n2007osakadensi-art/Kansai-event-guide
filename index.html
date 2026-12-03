@@ -1825,7 +1825,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v541';
+  window.__kgShell='v542';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -18239,7 +18239,7 @@ function kgImgSettingsText(){
   L.push("サイズ: "+kgImgLab([["tate","縦長"],["square","正方形"],["story","ストーリー"]], o.size));
   L.push("表示する情報: 時刻"+(o.showTime!==false?"ON":"OFF")+" / 会場"+(o.showVenue!==false?"ON":"OFF")+" / 料金"+(o.showPrice!==false?"ON":"OFF"));
   L.push("時間の表示: "+(o.timeMode==="slot"? "出番" : "開場・開演"));
-  L.push("名前の表示: "+(o.nameMode==="none"? "出さない" : (o.nameMode==="sel"? "選んだ推し（"+(o.nameSel||[]).join("・")+"）" : "自動")));
+  L.push("名前・表示する推し: "+(o.nameMode==="none"? "名前を出さない" : (o.nameMode==="sel"? "選んだ推しだけ表示（"+(o.nameSel||[]).join("・")+"）" : "自動")));
   L.push("アイコン: "+(o.icon?"ON":"OFF")+" / URL: "+(o.url?"ON":"OFF")+" / QR: "+(o.qr?"ON":"OFF"));
   L.push("時点表記: "+(o.asof?"ON":"OFF")+" / バージョン表記: "+(o.ver?"ON":"OFF"));
   if(o.heading) L.push("見出し: "+o.heading);
@@ -18291,9 +18291,9 @@ function kgImgSettingsHTML(kind, ctx){
     h+='<div class="sched-per"><span class="imgset-l">会場</span>'+onoff("data-imgopt-venue", o.showVenue)+'</div>';
     h+='<div class="sched-per"><span class="imgset-l">料金</span>'+onoff("data-imgopt-price", o.showPrice)+'</div>';
     h+='<div class="sched-per"><span class="imgset-l">時間の表示</span>'+chip("data-imgopt-timemode", "event", o.timeMode, "開場・開演")+chip("data-imgopt-timemode", "slot", o.timeMode, "出番")+'</div>';
-    var nmChips=chip("data-imgopt-namemode", "auto", o.nameMode, "自動")+chip("data-imgopt-namemode", "none", o.nameMode, "出さない");
-    if(ctx==="oshi"){ try{ var selN=o.nameSel||[]; Array.from(favPerfs||[]).forEach(function(nm2){ nmChips+='<button type="button" class="mytt-vchip'+((o.nameMode==="sel" && selN.indexOf(nm2)>=0)? " on":"")+'" data-imgopt-namesel="'+esc(nm2)+'">'+esc(nm2)+'</button>'; }); }catch(e){} }
-    h+='<div class="sched-per"><span class="imgset-l">名前の表示</span>'+nmChips+'</div>';
+    if(ctx==="oshi"){ var selN=o.nameSel||[], oshiChips=""; try{ Array.from(favPerfs||[]).forEach(function(nm2){ oshiChips+='<button type="button" class="mytt-vchip'+((o.nameMode==="sel" && selN.indexOf(nm2)>=0)? " on":"")+'" data-imgopt-namesel="'+esc(nm2)+'">'+esc(nm2)+'</button>'; }); }catch(e){}
+      h+='<div class="sched-per"><span class="imgset-l">表示する推し</span>'+oshiChips+'</div>'; }
+    else { h+='<div class="sched-per"><span class="imgset-l">名前の表示</span>'+chip("data-imgopt-namemode", "auto", o.nameMode, "自動")+chip("data-imgopt-namemode", "none", o.nameMode, "出さない")+'</div>'; }
     h+='<div class="sched-per"><span class="imgset-l">アイコン</span>'+onoff("data-imgopt-icon", o.icon)+'</div>';
     h+='<div class="sched-per"><span class="imgset-l">URL</span>'+onoff("data-imgopt-url", o.url)+'</div>';
     h+='<div class="sched-per"><span class="imgset-l">QRコード</span>'+onoff("data-imgopt-qr", o.qr)+'</div>';
@@ -18374,7 +18374,7 @@ function schedWrapLines(cx, text, maxW, maxLines){
 }
 var oshiEvNames={};
 function oshiLabelOf(ev){ var a=oshiEvNames[String(ev && ev.id)]||[]; if(!a.length) return ""; var oO=kgImgOpts(), nmO=oO.nameMode||"auto"; if(nmO==="none") return ""; if(nmO==="sel"){ var sel=oO.nameSel||[]; var inter=a.filter(function(x){ return sel.indexOf(x)>=0; }); if(!inter.length) return ""; var t2=inter.slice(0, 2).join("・"); if(inter.length>2) t2+=" ほか"; return t2; } var t=a.slice(0, 2).join("・"); if(a.length>2) t+=" ほか"; return t; }
-function oshiNamesLine(){ var oO=kgImgOpts(), nmO=oO.nameMode||"auto"; if(nmO==="none") return ""; if(nmO==="sel") return (oO.nameSel||[]).join("・"); try{ var ids=schedImgState._evIds; if(ids){ var seen=[]; Object.keys(ids).forEach(function(id){ (oshiEvNames[id]||[]).forEach(function(n){ if(seen.indexOf(n)<0) seen.push(n); }); }); var flt=Array.from(favPerfs).filter(function(n){ return seen.indexOf(n)>=0; }); if(flt.length) return flt.join("・"); } return Array.from(favPerfs).join("・"); }catch(e){ return ""; } }
+function oshiNamesLine(){ var oO=kgImgOpts(); try{ var ids=schedImgState._evIds, seen=[]; if(ids){ Object.keys(ids).forEach(function(id){ (oshiEvNames[id]||[]).forEach(function(n){ if(seen.indexOf(n)<0) seen.push(n); }); }); } if(oO.nameMode==="sel" && oO.nameSel && oO.nameSel.length) seen=seen.filter(function(n){ return oO.nameSel.indexOf(n)>=0; }); var flt=Array.from(favPerfs).filter(function(n){ return seen.indexOf(n)>=0; }); if(flt.length) return flt.join("・"); if(oO.nameMode==="sel") return (oO.nameSel||[]).join("・"); return Array.from(favPerfs).join("・"); }catch(e){ return ""; } }
 function schedEventsForOshi(range){
   var t=todayStr();
   var seen={}, out=[];
@@ -18566,6 +18566,7 @@ async function renderSchedCalendarImage(name, range, evs){
 async function renderSchedImage(){
   var name=schedImgState.name, range=schedPeriodRange(schedImgState.period);
   var evs=schedEventsForCurrent(name, range);
+  if(schedImgState.oshi){ var IOs=kgImgOpts(); if(IOs.nameMode==="sel" && IOs.nameSel && IOs.nameSel.length){ evs=evs.filter(function(ev){ var ns=oshiEvNames[ev.id]||[]; return ns.some(function(n){ return IOs.nameSel.indexOf(n)>=0; }); }); } }
   renderSchedEvList(evs);
   if(schedImgState.excl) evs=evs.filter(function(ev2){ return !schedImgState.excl[String(ev2.id)]; });
   var __im={}; evs.forEach(function(e3){ __im[String(e3.id)]=1; }); schedImgState._evIds=__im;
@@ -19480,9 +19481,9 @@ async function renderSchedVcalImage(name, range, evs){
 }
 
 function kgImgDispName(name){
-  var IO=kgImgOpts(), nm=IO.nameMode||"auto";
-  if(nm==="none") return schedImgState.oshi? "推しの予定" : "スケジュール";
-  if(nm==="sel" && schedImgState.oshi){ var sel=IO.nameSel||[]; if(sel.length===1) return sel[0]; if(sel.length>1) return sel.join("・"); }
+  if(schedImgState && schedImgState.oshi) return name;
+  var IO=kgImgOpts();
+  if(IO.nameMode==="none") return "スケジュール";
   return name;
 }
 function kgImgTimeText(ev, name){
