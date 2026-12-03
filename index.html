@@ -566,6 +566,13 @@
   .tl-me-panel-t{font-size:12.5px;font-weight:800;margin:2px 0 6px;opacity:.9}
   .tl-me-stats{display:flex;gap:6px;margin-top:10px}
   .tl-me-stats.r2{margin-top:6px}
+  .tl-me-menuedit{display:block;margin-top:8px;background:none;border:0;color:#f4f2ec;opacity:.75;font-size:12.5px;font-weight:700;padding:4px 0;cursor:pointer;font-family:inherit;text-decoration:underline;text-align:left}
+  .tlmm-row{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+  .tlmm-name{flex:1;font-weight:700;font-size:14.5px}
+  .tlmm-btn{min-width:44px;min-height:38px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;font-size:14px;cursor:pointer;font-family:inherit}
+  .tlmm-btn:disabled{opacity:.35}
+  .tlmm-vis{min-width:68px;font-size:13px}
+  .tlmm-vis.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
   .tl-me-stats button{flex:1;background:rgba(244,242,236,.07);border:1px solid rgba(244,242,236,.22);color:#f4f2ec;border-radius:10px;padding:7px 2px;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:52px}
   .tl-me-stats strong{font-size:16px}
   .tl-me-stats span{font-size:10.5px;opacity:.85}
@@ -1815,7 +1822,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v534';
+  window.__kgShell='v535';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2855,6 +2862,7 @@
 .dc-empty{padding:18px 4px;opacity:.75}
 </style>
 <div class="psheet" id="dcSheet" role="dialog" aria-modal="true" aria-label="当日チェック" style="z-index:158"><div class="psheet-panel" id="dcPanel"></div></div>
+<div class="psheet" id="tlMeMenuSheet" role="dialog" aria-modal="true" aria-label="マイページメニューの編集" style="z-index:159"><div class="psheet-panel" id="tlMeMenuPanel"></div></div>
 <div class="psheet" id="ttfmSheet" role="dialog" aria-modal="true" aria-label="フォロー中のタイムテーブル管理" style="z-index:154"><div class="psheet-panel" id="ttfmPanel"></div></div>
 <div class="psheet" id="myttNoticeSheet" role="dialog" aria-modal="true" aria-label="マイタイムテーブルのお知らせ" style="z-index:175"><div class="psheet-panel" id="myttNoticePanel"></div></div>
 <div class="psheet" id="myttCalSheet" role="dialog" aria-modal="true" aria-label="カレンダーに追加" style="z-index:176"><div class="psheet-panel" id="myttCalPanel"></div></div>
@@ -16937,8 +16945,68 @@ function tlMeLogHTML(){
   }).join("");
   return h+'<button type="button" class="btn-ghost" data-tlme="logopen" style="margin-top:10px">ノートを全画面で開く</button>';
 }
+var TLME_MENU_ITEMS=[{k:"follow",label:"フォロー"},{k:"fav",label:"お気に入り"},{k:"plan",label:"回しプラン"},{k:"ttf",label:"TTフォロー"},{k:"lists",label:"リスト"},{k:"oshiimg",label:"推しの予定画像"},{k:"lognote",label:"推し活ノート"}];
+var LS_TLME_MENU="kg_tlme_menu_v1";
+function tlMeMenuCfg(){
+  var cfg=null; try{ cfg=JSON.parse(localStorage.getItem(LS_TLME_MENU)||"null"); }catch(e){}
+  var def=TLME_MENU_ITEMS.map(function(i){ return i.k; });
+  var order=def.slice(), hidden={};
+  if(cfg){
+    if(Array.isArray(cfg.order)){ var seen={}, o2=[]; cfg.order.forEach(function(k){ if(def.indexOf(k)>=0 && !seen[k]){ seen[k]=1; o2.push(k); } }); def.forEach(function(k){ if(!seen[k]) o2.push(k); }); order=o2; }
+    if(Array.isArray(cfg.hidden)) cfg.hidden.forEach(function(k){ if(def.indexOf(k)>=0) hidden[k]=1; });
+  }
+  return {order:order, hidden:hidden};
+}
+function tlMeMenuSave(cfg){ try{ localStorage.setItem(LS_TLME_MENU, JSON.stringify({order:cfg.order, hidden:Object.keys(cfg.hidden)})); }catch(e){} }
+function tlMeStatsHTML(planCount){
+  var cfg=tlMeMenuCfg();
+  var btns={
+    follow:'<button type="button" data-tlme="follow"'+(tlMePanel==="follow"?' class="on"':'')+'><strong>'+(favPerfs.size+follows.venues.length+follows.organizers.length+savedWords.length)+'</strong><span>フォロー</span></button>',
+    fav:'<button type="button" data-tlme="fav"'+(tlMePanel==="fav"?' class="on"':'')+'><strong>'+favEvents.size+'</strong><span>お気に入り</span></button>',
+    plan:'<button type="button" data-tlme="plan"'+(tlMePanel==="plan"?' class="on"':'')+'><strong>'+planCount+'</strong><span>回しプラン</span></button>',
+    ttf:'<button type="button" data-tlme="ttf"'+(tlMePanel==="ttf"?' class="on"':'')+'><strong>'+tlMeTtfList().length+'</strong><span>TTフォロー</span></button>',
+    lists:'<button type="button" data-tlme="lists"'+(tlMePanel==="lists"?' class="on"':'')+'><strong>'+myLists.length+'</strong><span>リスト</span></button>',
+    oshiimg:'<button type="button" data-tlme="oshiimg"><strong>'+favPerfs.size+'</strong><span>推しの予定画像</span></button>',
+    lognote:'<button type="button" data-tlme="lognote"'+(tlMePanel==="lognote"?' class="on"':'')+'><strong>'+logNoteRows().length+'</strong><span>推し活ノート</span></button>'
+  };
+  var vis=cfg.order.filter(function(k){ return !cfg.hidden[k]; });
+  var h="";
+  for(var ci=0; ci<vis.length; ci+=4){ h+='<div class="tl-me-stats'+(ci>0? " r2":"")+'">'+vis.slice(ci, ci+4).map(function(k){ return btns[k]; }).join("")+'</div>'; }
+  return h+'<button type="button" class="tl-me-menuedit" data-tlme="menuedit">メニューの並び替え・表示設定</button>';
+}
+function openTlMeMenuEditor(){ renderTlMeMenuEditor(); var sh=document.getElementById("tlMeMenuSheet"); if(sh) sh.classList.add("open"); }
+function closeTlMeMenuEditor(){ var sh=document.getElementById("tlMeMenuSheet"); if(sh) sh.classList.remove("open"); }
+function renderTlMeMenuEditor(){
+  var p=document.getElementById("tlMeMenuPanel"); if(!p) return;
+  var cfg=tlMeMenuCfg();
+  var labels={}; TLME_MENU_ITEMS.forEach(function(i){ labels[i.k]=i.label; });
+  var h='<div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">マイページメニューの編集</span><button type="button" class="ps-close" data-tlmm="close" aria-label="閉じる">✕</button></div>';
+  h+='<p style="margin:10px 4px;color:var(--muted);font-size:13px;line-height:1.6">並び順と表示・非表示を設定できます。この端末に保存されます。</p>';
+  cfg.order.forEach(function(k, idx){
+    var vis=!cfg.hidden[k];
+    h+='<div class="tlmm-row"><span class="tlmm-name">'+esc(labels[k])+'</span><button type="button" class="tlmm-btn" data-tlmm="up:'+k+'"'+(idx===0? " disabled":"")+'>↑</button><button type="button" class="tlmm-btn" data-tlmm="down:'+k+'"'+(idx===cfg.order.length-1? " disabled":"")+'>↓</button><button type="button" class="tlmm-btn tlmm-vis'+(vis? " on":"")+'" data-tlmm="vis:'+k+'">'+(vis? "表示中":"非表示")+'</button></div>';
+  });
+  h+='<button type="button" class="btn-ghost" data-tlmm="reset" style="margin-top:12px">並び順と表示を初期状態に戻す</button>';
+  p.innerHTML=h;
+}
+document.addEventListener("click", function(e){
+  if(e.target && e.target.id==="tlMeMenuSheet"){ closeTlMeMenuEditor(); return; }
+  var b=(e.target && e.target.closest)? e.target.closest("[data-tlmm]") : null; if(!b) return;
+  var v=b.getAttribute("data-tlmm");
+  if(v==="close"){ closeTlMeMenuEditor(); return; }
+  if(v==="reset"){ try{ localStorage.removeItem(LS_TLME_MENU); }catch(err){} renderTlMeMenuEditor(); renderTlMe(); return; }
+  var parts=String(v).split(":"); var act=parts[0], k=parts[1];
+  var cfg=tlMeMenuCfg(); var i=cfg.order.indexOf(k); if(i<0) return;
+  if(act==="up" && i>0){ cfg.order.splice(i,1); cfg.order.splice(i-1,0,k); }
+  else if(act==="down" && i<cfg.order.length-1){ cfg.order.splice(i,1); cfg.order.splice(i+1,0,k); }
+  else if(act==="vis"){ if(cfg.hidden[k]) delete cfg.hidden[k]; else cfg.hidden[k]=1; }
+  else return;
+  tlMeMenuSave(cfg); renderTlMeMenuEditor(); renderTlMe();
+});
+
 function renderTlMe(){
   var el=tlEl("tlMe"); if(!el) return;
+  if(tlMePanel && tlMeMenuCfg().hidden[tlMePanel]) tlMePanel=null;
   var slots=buildPlanSlots(), t=todayStr();
   var favUpCount=allEvents.filter(function(ev){ return favEvents.has(String(ev.id)) && !isEnded(ev); }).length;
   var todaySlots=slots.filter(function(s){ return s.date===t; });
@@ -16957,17 +17025,7 @@ function renderTlMe(){
   el.innerHTML=
     '<div class="tl-me-head"><span class="tl-me-ava big">★</span><div><div class="tl-me-name">マイページ</div><div class="tl-me-state">'+esc(state||"この端末")+'</div></div></div>'
     +(tlMeNoteOpen? '<p class="tl-me-note">あなたの端末の中だけの表示です。他人に公開されることはありません。<button type="button" class="tl-me-note-x" data-tlme-note="1">隠す</button></p>' : '<button type="button" class="tl-me-note-link" data-tlme-note="1">この表示について ›</button>')
-    +'<div class="tl-me-stats">'
-    +'<button type="button" data-tlme="follow"'+(tlMePanel==="follow"?' class="on"':'')+'><strong>'+(favPerfs.size+follows.venues.length+follows.organizers.length+savedWords.length)+'</strong><span>フォロー</span></button>'
-    +'<button type="button" data-tlme="fav"'+(tlMePanel==="fav"?' class="on"':'')+'><strong>'+favEvents.size+'</strong><span>お気に入り</span></button>'
-    +'<button type="button" data-tlme="plan"'+(tlMePanel==="plan"?' class="on"':'')+'><strong>'+slots.length+'</strong><span>回しプラン</span></button>'
-    +'<button type="button" data-tlme="ttf"'+(tlMePanel==="ttf"?' class="on"':'')+'><strong>'+tlMeTtfList().length+'</strong><span>TTフォロー</span></button>'
-    +'</div>'
-    +'<div class="tl-me-stats r2">'
-    +'<button type="button" data-tlme="lists"'+(tlMePanel==="lists"?' class="on"':'')+'><strong>'+myLists.length+'</strong><span>リスト</span></button>'
-    +'<button type="button" data-tlme="oshiimg"><strong>'+favPerfs.size+'</strong><span>推しの予定画像</span></button>'
-    +'<button type="button" data-tlme="lognote"'+(tlMePanel==="lognote"?' class="on"':'')+'><strong>'+logNoteRows().length+'</strong><span>推し活ノート</span></button>'
-    +'</div>'
+    +tlMeStatsHTML(slots.length)
     +(tlMePanel==="follow"? '<div class="tl-me-panel">'+tlMeFollowHTML()+'</div>' : '')
     +(tlMePanel==="plan"? '<div class="tl-me-panel"><div class="tl-me-panel-t">今日の回し'+(planPatterns.length>1 && activePattern()? '（'+esc(activePattern().name)+'）' : '')+'</div>'+(planRows? '<div class="tl-me-slots">'+planRows+'</div>' : '<p class="tl-me-empty">'+(planIds.size? '今日のプランはありません。' : '今日のプランはまだありません。イベントの詳細から「回しプラン」に入れられます。')+'</p>')+(slots.length? '<button type="button" class="tl-me-more" data-tlme-scope="plan">回しプランを全部見る（'+slots.length+'件）</button>' : '')+'</div>' : '')
     +(tlMePanel==="fav"? '<div class="tl-me-panel"><div class="tl-me-panel-t">お気に入りの管理</div>'+tlMeFavHTML()+'</div>' : '')
@@ -20389,6 +20447,7 @@ function refreshTlLogin(){
     if(v==="lognote"){ tlMePanel=tlMePanel==="lognote"? null : "lognote"; renderTlMe(); return; }
     if(v==="logopen"){ openLogNote(); return; }
     if(v==="ttf"){ tlMePanel=tlMePanel==="ttf"? null : "ttf"; renderTlMe(); return; }
+    if(v==="menuedit"){ openTlMeMenuEditor(); return; }
     closeTimeline(); view=v; render(); window.scrollTo(0,0);
   });
   var scopeEl=tlEl("tlScope");
