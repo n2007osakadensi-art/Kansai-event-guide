@@ -955,6 +955,15 @@
   .mytt-menu button{display:block;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid var(--line);padding:10px 8px;font:inherit;font-size:14px;font-weight:700;color:var(--ink);cursor:pointer}
   .mytt-menu button:last-child{border-bottom:none}
   .mytt-menu button.on{color:var(--accent)}
+  .mytt-optlist{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:4px 6px;margin:6px auto 8px;max-width:440px;max-height:230px;overflow-y:auto}
+  .mytt-optlist button{display:block;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid var(--line);padding:9px 8px;font:inherit;font-size:14px;font-weight:700;color:var(--ink);cursor:pointer}
+  .mytt-optlist button:last-child{border-bottom:none}
+  .mytt-optlist button.on{color:var(--accent)}
+  .mytt-opttabs{display:flex;gap:6px;overflow-x:auto;max-width:440px;margin:6px auto 8px;padding:2px 2px 6px;scrollbar-width:none}
+  .mytt-opttabs::-webkit-scrollbar{display:none}
+  .mytt-opttabs button{flex:0 0 auto;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 12px;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+  .mytt-opttabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .mytt-timehi{max-width:440px;margin:0 auto}
   .mytt-pgbtn{flex:none;width:44px;height:44px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:50%;font-size:20px;font-weight:800;cursor:pointer;font-family:inherit;line-height:1}
   .mytt-pglabel{flex:1 1 auto;text-align:center;font-weight:800;font-size:15px}
   .mytt-evgroup{margin-bottom:14px}
@@ -1769,7 +1778,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v478';
+  window.__kgShell='v479';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -13116,7 +13125,8 @@ function myttSettingsHTML(){
   h+='<button type="button" class="mytt-setrow" data-mytt-set-toggle="cd"><span>カウントダウン表示（秒まで動く）</span><span class="ms-state">'+(prefs.myttCdOff?"オフ":"オン")+'</span></button>';
   h+='<div class="mytt-setlabel">カスタマイズ</div>';
   h+=myttOptRow("表を開いたときの表示", "view", [{v:"venue",t:"会場別"},{v:"time",t:"時間順"}], prefs.myttViewDefault==="time"?"time":"venue");
-  h+=myttOptRow("日付・会場・ステージの切り替え方法", "switch", [{v:"dropdown",t:"ドロップダウン"},{v:"menu",t:"メニュー"},{v:"buttons",t:"ボタン"},{v:"swipe",t:"スワイプ"}], myttSwitchStyle());
+  h+=myttOptRow("日付・会場・ステージの切り替え方法", "switch", [{v:"dropdown",t:"ドロップダウン"},{v:"menu",t:"メニュー"},{v:"buttons",t:"ボタン"},{v:"list",t:"リスト"},{v:"tabs",t:"タブ"}], myttSwitchStyle());
+  h+='<p class="ms-note">スワイプでの切り替えは、どの方式でも常に使えます（設定項目からは外しました）。</p>';
   h+='<button type="button" class="mytt-setrow" data-mytt-set-toggle="tkdef"><span>特典会・物販を最初から入れる</span><span class="ms-state">'+(prefs.myttTkDefault?"オン":"オフ")+'</span></button>';
   h+=myttOptRow("物販の既定の参加時間", "tkmin", [{v:"",t:"最後まで"},{v:"15",t:"15分"},{v:"30",t:"30分"},{v:"45",t:"45分"},{v:"60",t:"60分"}], (prefs.myttTkMinDefault==null?"":String(prefs.myttTkMinDefault)));
   h+=myttOptRow("移動の余裕（これ未満で注意）", "margin", [{v:"0",t:"0分"},{v:"10",t:"10分"},{v:"20",t:"20分"},{v:"30",t:"30分"}], String(myttMargin()));
@@ -13136,12 +13146,12 @@ function myttSettingsHTML(){
    自体が邪魔なので出さない。切り替えは1つのコントロールに集約し、方式は
    ドロップダウン（既定）／ボタン（‹ ›）／スワイプ（ラベルのみ）から設定で選ぶ。
    スワイプ操作自体は全方式で併用できる。チップ列は方式としても持たない */
-function myttSwitchStyle(){ var s=prefs.myttSwitchStyle; return (s==="swipe"||s==="buttons"||s==="dropdown"||s==="menu")? s : "dropdown"; }
+function myttSwitchStyle(){ var s=prefs.myttSwitchStyle; return (s==="buttons"||s==="dropdown"||s==="menu"||s==="list"||s==="tabs")? s : "dropdown"; }
 /* スワイプ方式の実効形（v452、Kota 2026-12-02 21:52）: スワイプ操作自体は全方式で常時有効。
    「スワイプ」方式はスマホでは切り替え部品を完全に隠すスワイプ専用。PCはスワイプできないのでボタン形で出す */
 function myttCoarsePointer(){ try{ return !!(window.matchMedia && window.matchMedia("(pointer:coarse)").matches); }catch(e){ return false; } }
-function myttEffStyle(){ var s=myttSwitchStyle(); if(s==="swipe" && !myttCoarsePointer()) return "buttons"; return s; }
-function myttSwipeOnlyTouch(){ return myttSwitchStyle()==="swipe" && myttCoarsePointer(); }
+function myttEffStyle(){ return myttSwitchStyle(); }
+function myttSwipeOnlyTouch(){ return false; }
 function myttOptRow(label, key, options, cur){
   return '<div class="mytt-optrow"><span class="mo-label">'+label+'</span><span class="mo-opts">'+options.map(function(o){ return '<button type="button" class="mytt-opt'+(String(cur)===String(o.v)?" on":"")+'" data-mytt-set-choice="'+key+':'+o.v+'">'+o.t+'</button>'; }).join("")+'</span></div>';
 }
@@ -13232,16 +13242,17 @@ function myttParseActText(tx){
   var label=inner.replace(/\d{1,2}[:：]\d{2}\s*[-〜~–]\s*\d{1,2}[:：]\d{2}/,"").trim();
   return {name:m[1].trim(), tkText:inner, tkLabel:label||"特典会", ts:(ts.length?ts[0]:null), te:(ts.length>1?ts[1]:null)};
 }
+function myttIsDateHead(n){ n=String(n||"").trim(); return /^\d{4}年\d{1,2}月\d{1,2}日/.test(n) || /^\d{1,2}月\d{1,2}日/.test(n) || /^\d{1,2}\/\d{1,2}/.test(n); }
 function myttActsOf(ev){
   var desc=parseDesc(ev && ev.description); if(!desc || !desc.rows) return {};
-  var stage=String(ev.venue||"").replace(/（[^）]*）\s*$/,""), slots=[];
+  var stage=String(ev.venue||"").replace(/（[^）]*）\s*$/,""), slots=[], dayHint="";
   desc.rows.forEach(function(row, i){
     var pp=descRowParts(row);
     var tx=((pp.label&&pp.text)?(pp.label+" "+pp.text):(pp.text||pp.label)).trim();
-    if(!pp.time && !pp.label && /^【[^】]+】$/.test(tx)){ stage=tx.slice(1,-1); return; }
-    if(pp.stage) stage=pp.stage;
+    if(!pp.time && !pp.label && /^【[^】]+】$/.test(tx)){ var hd=tx.slice(1,-1); if(myttIsDateHead(hd)) dayHint=hd; else stage=hd; return; }
+    if(pp.stage){ if(myttIsDateHead(pp.stage)) dayHint=pp.stage; else stage=pp.stage; }
     var ts=rfTimesOf(pp.time); if(!ts.length) return;
-    slots.push({i:i, s:ts[0], e:(ts.length>1?ts[1]:null), tx:tx, stage:stage, rawTime:String(pp.time||"")});
+    slots.push({i:i, s:ts[0], e:(ts.length>1?ts[1]:null), tx:tx, stage:stage, rawTime:String(pp.time||""), dayHint:dayHint});
   });
   for(var k=0;k<slots.length;k++){
     if(slots[k].e==null){
@@ -13273,7 +13284,7 @@ function myttActsOf(ev){
     return "";
   }
   function rowDay(sl){
-    var hay=sl.rawTime+" "+sl.tx, mm;
+    var hay=(sl.dayHint||"")+" "+sl.rawTime+" "+sl.tx, mm;
     var re1=/(\d{1,2})[\/／](\d{1,2})/g, re2=/(\d{1,2})月(\d{1,2})日/g;
     while((mm=re1.exec(hay))){ var r1=resolveMD(+mm[1], +mm[2]); if(r1) return r1; }
     while((mm=re2.exec(hay))){ var r2=resolveMD(+mm[1], +mm[2]); if(r2) return r2; }
@@ -13516,6 +13527,28 @@ function closeMytt(){
   var sh=document.getElementById("myttSheet"); if(sh) sh.classList.remove("open");
   if(!((typeof profSheetState!=="undefined" && profSheetState.open) || (els.overlay && els.overlay.classList.contains("open")))) document.body.style.overflow="";
 }
+function myttTimeStageHTML(names, counts){
+  var cur=myttState.stageHi||"";
+  var opts=[{v:"", t:"すべて"}].concat(names.map(function(st){ return {v:st, t:st+"（"+counts[st]+"）"}; }));
+  var st=myttEffStyle();
+  var curT="すべて"; opts.forEach(function(o){ if(o.v===cur) curT=o.t; });
+  var h='<div class="mytt-timehi">';
+  if(st==="dropdown"){
+    h+='<div class="mytt-pager"><select class="mytt-pgsel" data-mytt-stagehi-sel aria-label="会場・ステージを選ぶ">'+opts.map(function(o){ return '<option value="'+esc(o.v)+'"'+(o.v===cur?" selected":"")+'>'+esc(o.t)+'</option>'; }).join("")+'</select></div>';
+  } else if(st==="menu"){
+    h+='<div class="mytt-pager"><button type="button" class="mini-btn" data-mytt-menubtn="timehi">'+esc(curT)+' ▾</button></div>';
+    h+='<div class="mytt-menu hidden" data-mytt-menu="timehi">'+opts.map(function(o){ return '<button type="button" class="'+(o.v===cur?"on":"")+'" data-mytt-stagehi="'+esc(o.v)+'">'+esc(o.t)+'</button>'; }).join("")+'</div>';
+  } else if(st==="buttons"){
+    var ci=0; opts.forEach(function(o, i){ if(o.v===cur) ci=i; });
+    h+='<div class="mytt-pager"><button type="button" class="mytt-pgbtn" data-mytt-stagehi-step="-1" aria-label="前の会場・ステージ">‹</button><span class="mytt-pglabel">'+esc(curT)+'（'+(ci+1)+'/'+opts.length+'）</span><button type="button" class="mytt-pgbtn" data-mytt-stagehi-step="1" aria-label="次の会場・ステージ">›</button></div>';
+  } else if(st==="list"){
+    h+='<div class="mytt-optlist">'+opts.map(function(o){ return '<button type="button" class="'+(o.v===cur?"on":"")+'" data-mytt-stagehi="'+esc(o.v)+'">'+esc(o.t)+'</button>'; }).join("")+'</div>';
+  } else if(st==="tabs"){
+    h+='<div class="mytt-opttabs">'+opts.map(function(o){ return '<button type="button" class="'+(o.v===cur?"on":"")+'" data-mytt-stagehi="'+esc(o.v)+'">'+esc(o.t)+'</button>'; }).join("")+'</div>';
+  }
+  h+='</div>';
+  return h;
+}
 function renderMytt(){
   var panel=document.getElementById("myttPanel"); if(!panel) return;
   var page=myttState.page||"table";
@@ -13542,6 +13575,10 @@ function renderMytt(){
     } else if(swEff==="menu"){
       h+='<div class="mytt-pager"><button type="button" class="mini-btn" data-mytt-menubtn="created">'+esc(fmtDate(date))+' ▾</button></div>';
       h+='<div class="mytt-menu hidden" data-mytt-menu="created">'+dwl.map(function(x){ return '<button type="button" class="'+(x.date===date?"on":"")+'" data-mytt-jump="'+esc(x.date)+'">'+(myttPins().indexOf(x.date)>=0?'📌 ':'')+esc(fmtDate(x.date))+'（'+x.n+'組）</button>'; }).join("")+'</div>';
+    } else if(swEff==="list"){
+      h+='<div class="mytt-optlist">'+dwl.map(function(x){ return '<button type="button" class="'+(x.date===date?"on":"")+'" data-mytt-jump="'+esc(x.date)+'">'+(myttPins().indexOf(x.date)>=0?'📌 ':'')+esc(fmtDate(x.date))+'（'+x.n+'組）</button>'; }).join("")+'</div>';
+    } else if(swEff==="tabs"){
+      h+='<div class="mytt-opttabs">'+dwl.map(function(x){ return '<button type="button" class="'+(x.date===date?"on":"")+'" data-mytt-jump="'+esc(x.date)+'">'+(myttPins().indexOf(x.date)>=0?'📌 ':'')+esc(fmtDate(x.date))+'（'+x.n+'組）</button>'; }).join("")+'</div>';
     } else if(swEff==="buttons"){
       var ciB=-1; dwl.forEach(function(x, i){ if(x.date===date) ciB=i; });
       h+='<div class="mytt-pager"><button type="button" class="mytt-pgbtn" data-mytt-cprev aria-label="前の作成日">‹</button><span class="mytt-pglabel">'+(ciB>=0? (myttPins().indexOf(date)>=0?'📌 ':'')+esc(fmtDate(date))+'（'+dwl[ciB].n+'組）' : esc(fmtDate(date))+'（作成なし）')+'</span><button type="button" class="mytt-pgbtn" data-mytt-cnext aria-label="次の作成日">›</button></div>';
@@ -13582,8 +13619,8 @@ function renderMytt(){
       var tStageNames=[]; var tStageCount={};
       r.entries.forEach(function(en){ if(tStageNames.indexOf(en.stage)<0) tStageNames.push(en.stage); tStageCount[en.stage]=(tStageCount[en.stage]||0)+1; });
       if(tStageNames.length>1){
-        h+='<div class="mytt-legend">'+tStageNames.map(function(st){ return '<button type="button" class="mytt-lg-chip'+(myttState.stageHi===st?" on":"")+'" data-mytt-stagehi="'+esc(st)+'">'+esc(st)+'（'+tStageCount[st]+'）</button>'; }).join("")+'</div>';
-        h+='<p class="ms-note" style="margin:-4px 0 10px">会場のボタンを押すと、その会場の出番だけが濃く残ります。各行の会場ボタンを押すと、その会場の出演者を追加・変更できます。</p>';
+        h+=myttTimeStageHTML(tStageNames, tStageCount);
+        h+='<p class="ms-note" style="margin:-4px 0 10px">会場・ステージを選ぶと、その出番だけが濃く残ります。各行の会場ボタンを押すと、その会場の出演者を追加・変更できます。</p>';
       }
       var nowLineDone=false; var prevEnd=null;
       r.entries.forEach(function(en, idx){
@@ -13622,6 +13659,10 @@ function renderMytt(){
           h+='<div class="mytt-menu hidden" data-mytt-menu="evgo-'+esc(evid)+'">'+evOrder.map(function(xid){ var xe=allEvents.find(function(y){ return String(y.id)===String(xid); }); return '<button type="button" class="'+(String(xid)===String(evid)?"on":"")+'" data-mytt-evgo-jump="'+esc(xid)+'">'+esc(xe?xe.title:xid)+'</button>'; }).join("")+'</div>';
         } else if(myttEffStyle()==="buttons"){
           h+='<div class="mytt-evday" data-mytt-evgopager="'+esc(evid)+'"><div class="ed-ctl"><button type="button" class="mytt-pgbtn" data-mytt-evgo="-1" data-mytt-evgo-cur="'+esc(evid)+'" aria-label="前のイベント">‹</button><span class="mytt-pglabel mytt-pglabel-ev">'+esc(g.title)+'</span><button type="button" class="mytt-pgbtn" data-mytt-evgo="1" data-mytt-evgo-cur="'+esc(evid)+'" aria-label="次のイベント">›</button></div></div>';
+        } else if(myttEffStyle()==="list"){
+          h+='<div class="mytt-optlist">'+evOrder.map(function(xid){ var xe=allEvents.find(function(y){ return String(y.id)===String(xid); }); return '<button type="button" class="'+(String(xid)===String(evid)?"on":"")+'" data-mytt-evgo-jump="'+esc(xid)+'">'+esc(xe?xe.title:xid)+'</button>'; }).join("")+'</div>';
+        } else if(myttEffStyle()==="tabs"){
+          h+='<div class="mytt-opttabs">'+evOrder.map(function(xid){ var xe=allEvents.find(function(y){ return String(y.id)===String(xid); }); return '<button type="button" class="'+(String(xid)===String(evid)?"on":"")+'" data-mytt-evgo-jump="'+esc(xid)+'">'+esc(xe?xe.title:xid)+'</button>'; }).join("")+'</div>';
         } else {
           h+='<div class="mytt-evday" data-mytt-evgopager="'+esc(evid)+'"><div class="ed-ctl"><span class="mytt-pglabel mytt-pglabel-ev">'+esc(g.title)+'</span></div><span class="ed-hint">左右スワイプでイベントを移動</span></div>';
         }
@@ -13817,6 +13858,8 @@ function myttStagePagerHTML(ev, evid, date, st, gateIdx){
   if(myttEffStyle()==="dropdown") return '<span class="tk-pager"><select class="mytt-pgsel" data-mytt-stagesel="'+esc(evid)+'" aria-label="会場・ステージを選ぶ">'+allSt.map(function(s2){ return '<option value="'+esc(s2)+'"'+(s2===st?" selected":"")+'>'+esc(s2)+'</option>'; }).join("")+'</select>'+pinBtn+'</span>';
   if(myttEffStyle()==="buttons") return '<span class="tk-pager"><button type="button" class="vsp-btn" data-mytt-tprev="'+esc(evid)+'" aria-label="前の会場">‹</button><span class="tk-pager-n">'+((gateIdx||0)+1)+'/'+allSt.length+'</span><button type="button" class="vsp-btn" data-mytt-tnext="'+esc(evid)+'" aria-label="次の会場">›</button>'+pinBtn+'</span>';
   if(myttEffStyle()==="menu") return '<span class="tk-pager"><button type="button" class="mini-btn" data-mytt-menubtn="stage-'+esc(evid)+'">'+esc(st)+' ▾</button>'+pinBtn+'</span><span class="mytt-menu hidden" data-mytt-menu="stage-'+esc(evid)+'">'+allSt.map(function(s2){ return '<button type="button" class="'+(s2===st?"on":"")+'" data-mytt-stage="'+esc(evid+"|"+s2)+'">'+esc(s2)+'</button>'; }).join("")+'</span>';
+  if(myttEffStyle()==="list") return '<div class="mytt-optlist">'+allSt.map(function(s2){ return '<button type="button" class="'+(s2===st?"on":"")+'" data-mytt-stage="'+esc(evid+"|"+s2)+'">'+esc(s2)+'</button>'; }).join("")+'</div><div style="text-align:center">'+pinBtn+'</div>';
+  if(myttEffStyle()==="tabs") return '<div class="mytt-opttabs">'+allSt.map(function(s2){ return '<button type="button" class="'+(s2===st?"on":"")+'" data-mytt-stage="'+esc(evid+"|"+s2)+'">'+esc(s2)+'</button>'; }).join("")+'</div><div style="text-align:center">'+pinBtn+'</div>';
   return '<span class="tk-pager"><span class="tk-pager-n">'+((gateIdx||0)+1)+'/'+allSt.length+'</span>'+pinBtn+'</span>';
 }
 function myttStageTicket(ev, evid, date, st, entries, gateIdx){
@@ -14169,6 +14212,12 @@ function myttEventPagerHTML(ev, dayEvs, showDate){
     h+='<div class="mytt-pager" data-mytt-evpager><button type="button" class="mini-btn mytt-menubtn-ev" data-mytt-menubtn="actsev">🎪 '+esc(ev.title)+pos+' ▾</button></div>';
     h+='<div class="mytt-menu hidden" data-mytt-menu="actsev">'+dayEvs.map(function(x){ var pn=pnOf(x); return '<button type="button" class="'+(String(x.id)===String(ev.id)?"on":"")+'" data-mytt-ev-jump="'+esc(String(x.id))+'">'+esc(x.title)+(relOf(x)?"（同時開催）":"")+(pn?"（選択 "+pn+"）":"")+'</button>'; }).join("")+'</div>';
     h+='<p style="font-size:12px;color:var(--muted);margin:0 0 8px">左右スワイプでもイベントを切り替えられます。</p>';
+  } else if(st==="list"){
+    h+='<div class="mytt-optlist">'+dayEvs.map(function(x){ var pn=pnOf(x); return '<button type="button" class="'+(String(x.id)===String(ev.id)?"on":"")+'" data-mytt-ev-jump="'+esc(String(x.id))+'">'+esc(x.title)+(relOf(x)?"（同時開催）":"")+(pn?"（選択 "+pn+"）":"")+'</button>'; }).join("")+'</div>';
+    h+='<p style="font-size:12px;color:var(--muted);margin:0 0 8px">左右スワイプでもイベントを切り替えられます。</p>';
+  } else if(st==="tabs"){
+    h+='<div class="mytt-opttabs">'+dayEvs.map(function(x){ var pn=pnOf(x); return '<button type="button" class="'+(String(x.id)===String(ev.id)?"on":"")+'" data-mytt-ev-jump="'+esc(String(x.id))+'">'+esc(x.title)+(relOf(x)?"（同時開催）":"")+(pn?"（選択 "+pn+"）":"")+'</button>'; }).join("")+'</div>';
+    h+='<p style="font-size:12px;color:var(--muted);margin:0 0 8px">左右スワイプでもイベントを切り替えられます。</p>';
   } else {
     h+='<div class="mytt-pager" data-mytt-evpager><span class="mytt-pglabel mytt-pglabel-ev">'+esc(ev.title)+pos+'</span></div>';
     h+='<p style="font-size:12px;color:var(--muted);margin:0 0 8px">左右スワイプでイベントを切り替えられます。</p>';
@@ -14226,6 +14275,12 @@ function myttActsPageHTML(){
       h+='<div class="mytt-pager" data-mytt-datepager><button type="button" class="mini-btn" data-mytt-menubtn="actsdate">📅 '+esc(fmtDate(showDate))+'（'+(di+1)+'/'+sMap.length+'） ▾</button></div>';
       h+='<div class="mytt-menu hidden" data-mytt-menu="actsdate">'+sMap.map(function(en){ return '<button type="button" class="'+(en.date===showDate && en.evId===String(ev.id)?"on":"")+'" data-mytt-actdate="'+esc(en.date)+'" data-mytt-ev="'+esc(en.evId)+'">'+esc(fmtDate(en.date))+(pkByDate[en.date]?'（選択 '+pkByDate[en.date]+'）':'')+(en.evId!==String(ev.id)?'（別日程）':'')+'</button>'; }).join("")+'</div>';
       h+='<p style="font-size:12px;color:var(--muted);margin:0 0 8px">日付は左右スワイプでも切り替えられます。</p>';
+    } else if(swStyle==="list"){
+      h+='<div class="mytt-optlist">'+sMap.map(function(en){ return '<button type="button" class="'+(en.date===showDate && en.evId===String(ev.id)?"on":"")+'" data-mytt-actdate="'+esc(en.date)+'" data-mytt-ev="'+esc(en.evId)+'">'+esc(fmtDate(en.date))+(pkByDate[en.date]?'（選択 '+pkByDate[en.date]+'）':'')+(en.evId!==String(ev.id)?'（別日程）':'')+'</button>'; }).join("")+'</div>';
+      h+='<p style="font-size:12px;color:var(--muted);margin:0 0 8px">日付は左右スワイプでも切り替えられます。</p>';
+    } else if(swStyle==="tabs"){
+      h+='<div class="mytt-opttabs">'+sMap.map(function(en){ return '<button type="button" class="'+(en.date===showDate && en.evId===String(ev.id)?"on":"")+'" data-mytt-actdate="'+esc(en.date)+'" data-mytt-ev="'+esc(en.evId)+'">'+esc(fmtDate(en.date))+(pkByDate[en.date]?'（選択 '+pkByDate[en.date]+'）':'')+(en.evId!==String(ev.id)?'（別日程）':'')+'</button>'; }).join("")+'</div>';
+      h+='<p style="font-size:12px;color:var(--muted);margin:0 0 8px">日付は左右スワイプでも切り替えられます。</p>';
     } else {
       h+='<div class="mytt-pager" data-mytt-datepager><span class="mytt-pglabel">'+esc(fmtDate(showDate))+'（'+(di+1)+'/'+sMap.length+'）</span></div>';
       h+='<p style="font-size:12px;color:var(--muted);margin:0 0 8px">日付は左右スワイプで切り替えられます。</p>';
@@ -14246,6 +14301,12 @@ function myttActsPageHTML(){
     } else if(vStyle==="menu"){
       h+='<div class="mytt-pager"><button type="button" class="mini-btn" data-mytt-menubtn="actsvenue">会場: '+esc(myttState.actVenue||"すべての会場")+' ▾</button></div>';
       h+='<div class="mytt-menu hidden" data-mytt-menu="actsvenue">'+stops.map(function(stp){ return '<button type="button" class="'+((myttState.actVenue||"")===stp?"on":"")+'" data-mytt-venue="'+esc(stp)+'">'+esc(stp||"すべての会場")+(stp?'（'+cnt[stp]+'）':'')+'</button>'; }).join("")+'</div>';
+      h+='<p style="font-size:12px;color:var(--muted);margin:0 0 8px">左右スワイプでも会場を切り替えられます。</p>';
+    } else if(vStyle==="list"){
+      h+='<div class="mytt-optlist">'+stops.map(function(stp){ return '<button type="button" class="'+((myttState.actVenue||"")===stp?"on":"")+'" data-mytt-venue="'+esc(stp)+'">'+esc(stp||"すべての会場")+(stp?'（'+cnt[stp]+'）':'')+'</button>'; }).join("")+'</div>';
+      h+='<p style="font-size:12px;color:var(--muted);margin:0 0 8px">左右スワイプでも会場を切り替えられます。</p>';
+    } else if(vStyle==="tabs"){
+      h+='<div class="mytt-opttabs">'+stops.map(function(stp){ return '<button type="button" class="'+((myttState.actVenue||"")===stp?"on":"")+'" data-mytt-venue="'+esc(stp)+'">'+esc(stp||"すべての会場")+(stp?'（'+cnt[stp]+'）':'')+'</button>'; }).join("")+'</div>';
       h+='<p style="font-size:12px;color:var(--muted);margin:0 0 8px">左右スワイプでも会場を切り替えられます。</p>';
     } else {
       h+='<div class="mytt-pager"><span class="mytt-pglabel">'+esc(myttState.actVenue||"すべての会場")+'（'+(curIdx+1)+'/'+stops.length+'）</span></div>';
@@ -16836,6 +16897,8 @@ function closeProfSheet(){
     var tn=e.target.closest("[data-mytt-tnext]"); if(tn){ myttTableStageStep(tn.getAttribute("data-mytt-tnext"), 1); return; }
     var shi=e.target.closest("[data-mytt-stagehi]");
     if(shi){ var sv=shi.getAttribute("data-mytt-stagehi"); myttState.stageHi=(myttState.stageHi===sv)? "":sv; renderMytt(); return; }
+    var shs=e.target.closest("[data-mytt-stagehi-step]");
+    if(shs){ var dirS=parseInt(shs.getAttribute("data-mytt-stagehi-step"),10)||0; var namesS=[]; myttEntries(myttState.date).entries.forEach(function(en){ if(namesS.indexOf(en.stage)<0) namesS.push(en.stage); }); var optsS=[""].concat(namesS); var ciS=optsS.indexOf(myttState.stageHi||""); if(ciS<0) ciS=0; ciS=Math.max(0, Math.min(optsS.length-1, ciS+dirS)); myttState.stageHi=optsS[ciS]; renderMytt(); return; }
     var vw=e.target.closest("[data-mytt-view]");
     if(vw){ myttState.view=vw.getAttribute("data-mytt-view"); myttState.stageHi=""; renderMytt(); return; }
     if(e.target.closest("[data-mytt-nb-hide]")){ myttUiHideSet("nb", myttState.date); renderMytt(); return; }
@@ -16961,7 +17024,7 @@ function closeProfSheet(){
     var eg=e.target.closest && e.target.closest("[data-evgroup]"); swEv=eg? eg.getAttribute("data-evgroup") : null;
     swDatePg=!!(e.target.closest && e.target.closest("[data-mytt-datepager]"));
     swEvPg=!!(e.target.closest && e.target.closest("[data-mytt-evpager]"));
-    swLegend=!!(e.target.closest && e.target.closest(".mytt-legend"));
+    swLegend=!!(e.target.closest && (e.target.closest(".mytt-legend") || e.target.closest(".mytt-timehi") || e.target.closest(".mytt-optlist") || e.target.closest(".mytt-opttabs")));
     var edp=e.target.closest && e.target.closest("[data-mytt-evgopager]"); swEvGo=edp? edp.getAttribute("data-mytt-evgopager") : null;
   }, {passive:true});
   panel.addEventListener("change", function(e){
@@ -16969,6 +17032,8 @@ function closeProfSheet(){
     if(egs2){ var goTgt=egs2.value; var pg2=egs2.closest("[data-mytt-evgopager]"); myttEventGoTo(goTgt); if(pg2) egs2.value=pg2.getAttribute("data-mytt-evgopager"); return; }
     var cs=e.target.closest && e.target.closest("[data-mytt-createdsel]");
     if(cs){ myttState.date=cs.value; renderMytt(); return; }
+    var shsel=e.target.closest && e.target.closest("[data-mytt-stagehi-sel]");
+    if(shsel){ myttState.stageHi=shsel.value||""; renderMytt(); return; }
     var evs=e.target.closest && e.target.closest("[data-mytt-evsel]");
     if(evs){ var evC2=allEvents.find(function(x){ return String(x.id)===String(myttState.actEvId); }); var sdC2=evC2? myttActDateShown(evC2, myttGroupActs(evC2) || myttActsOfCached(evC2)) : myttState.date; myttSwitchEvent(evs.value, sdC2); return; }
     var ds=e.target.closest && e.target.closest("[data-mytt-datesel]");
