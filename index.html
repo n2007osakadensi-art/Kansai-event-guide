@@ -1136,7 +1136,12 @@
   .ev-stamp.st-postpone{color:#cf7410}
   .ev-stamp.st-soldout{color:#27407c;font-size:12px;letter-spacing:.06em}
   .ev-stamp.st-custom{font-size:13px;letter-spacing:.04em}
+  .ev-stamp.st-venue{color:#6a3db5}
+  .ev-stamp.st-time{color:#1f6f8b}
+  .ev-stamps{position:absolute;top:36px;right:10px;z-index:4;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+  .ev-stamps .ev-stamp{position:static}
   .modal-media .ev-stamp{top:12px}
+  .modal-media .ev-stamps{top:12px}
   .badge-now{position:absolute;left:8px;bottom:8px;z-index:3;background:var(--accent);color:#fff;font-size:12px;font-weight:800;border-radius:999px;padding:4px 10px}
   .badge-pending{position:absolute;left:8px;top:8px;z-index:3;background:#b8860b;color:#fff;font-size:12px;font-weight:800;border-radius:999px;padding:4px 10px}
   .pending-note{margin:10px 0 0;font-size:13px;line-height:1.6;font-weight:700;color:#8a6508;background:#fdf3d7;border:1px solid #e3c565;border-radius:10px;padding:10px 12px}
@@ -1804,7 +1809,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v521';
+  window.__kgShell='v522';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -4256,7 +4261,6 @@ function cardHTML(ev){
     ? '<img src="'+esc(mediaList[0])+'" alt="'+esc(ev.title)+' のフライヤー画像" loading="lazy" data-fallback="1" data-fbk="'+esc(ev.id)+':0" data-fbmode="card"><div class="ph hidden" style="background:'+catColor(ev.category)+'"><div class="ph-cat">'+catIcon(ev.category,24)+esc(ev.category||"イベント")+'</div><div class="ph-sub">'+esc(fmtDate(ev.date))+'</div></div>'
     : '<div class="ph" style="background:'+catColor(ev.category)+'"><div class="ph-cat">'+catIcon(ev.category,24)+esc(ev.category||"イベント")+'</div><div class="ph-sub">'+esc(fmtDate(ev.date))+'</div></div>';
   var ended=isEnded(ev), ongoing=isOngoing(ev), longRun=isLongRun(ev);
-  var stamp=evStampOf(ev);
   var nextPerf=perfNextText(ev);
   var stateBadge = ended ? '<span class="badge-ended">終了</span>' : (ongoing && ev.dateEnd ? '<span class="badge-now">開催中</span>' : (ongoing ? '<span class="badge-now">本日開催</span>' : ""));
   var pc=priceClassOf(ev);
@@ -4266,7 +4270,7 @@ function cardHTML(ev){
     + (oshi?'<span class="oshi-badge">★ 推し出演</span>':"")
     + (ev._pending?'<span class="badge-pending">反映待ち</span>':"")
     + stateBadge
-    + (stamp?'<span class="ev-stamp '+stamp.cls+'"'+(stamp.style?' style="'+stamp.style+'"':"")+'>'+stamp.text+'</span>':"")
+    + stampsHTML(ev)
     + '<button class="fav-btn'+(isFav?" on":"")+'" type="button" data-fav="'+esc(ev.id)+'" aria-label="お気に入り" aria-pressed="'+isFav+'">'+(isFav?"♥":"♡")+'</button>'
     + '</div><div class="card-body">'
     + '<div class="card-date">'+esc(dateLabel(ev))+(ev.timeLabel?'<span class="time">'+esc(ev.timeLabel)+'</span>':"")+'</div>'
@@ -5365,14 +5369,14 @@ function hasCancelChange(ev){
    詳しい画面から上書き・取り消しできる。設定は受付経由で公開シートの「スタンプ」
    タブに反映され、全端末に行き渡る。この端末では送信直後から反映する。
    値: rain=雨天中止 / cancel=中止 / postpone=延期 / soldout=SOLD OUT / none=消す */
-var STAMP_KINDS={ rain:{text:"雨天中止", cls:"st-cancel"}, cancel:{text:"中止", cls:"st-cancel"}, postpone:{text:"延期", cls:"st-postpone"}, soldout:{text:"SOLD OUT", cls:"st-soldout"} };
+var STAMP_KINDS={ rain:{text:"雨天中止", cls:"st-cancel"}, cancel:{text:"中止", cls:"st-cancel"}, postpone:{text:"延期", cls:"st-postpone"}, venue:{text:"会場変更", cls:"st-venue"}, time:{text:"時間変更", cls:"st-time"}, soldout:{text:"SOLD OUT", cls:"st-soldout"} };
 var STAMP_COLORS={ red:"#c22f2f", orange:"#cf7410", blue:"#27407c", green:"#1e7d32", purple:"#6a3db5", black:"#333333" };
 function stampCustomParse(ov){
   if(!ov || ov.indexOf("custom:")!==0) return null;
   var rest=ov.slice(7), color="red", text=rest;
   var ci=rest.lastIndexOf(":");
   if(ci>=0 && STAMP_COLORS[rest.slice(ci+1)]){ color=rest.slice(ci+1); text=rest.slice(0,ci); }
-  text=String(text||"").slice(0,12);
+  text=String(text||"").slice(0,26);
   if(!text) return null;
   return { text:text, color:color };
 }
@@ -5385,22 +5389,41 @@ function stampOverrideOf(ev){
   if(Object.prototype.hasOwnProperty.call(stampOvrSheet, id)) return stampOvrSheet[id];
   return null;
 }
-function evStampOf(ev){
-  var ov=stampOverrideOf(ev);
-  if(ov){
-    if(ov==="none") return null;
-    var cu=stampCustomParse(ov);
-    if(cu) return {text:esc(cu.text), cls:"st-custom", style:"color:"+STAMP_COLORS[cu.color]};
-    var d=STAMP_KINDS[ov]; if(d) return {text:d.text, cls:d.cls};
+function stampSpecList(ov){
+  if(ov==null) return null;
+  if(ov==="none") return [];
+  var parts=String(ov).split("||").map(function(x){ return x.trim(); }).filter(Boolean);
+  var out=[];
+  for(var i=0;i<parts.length && out.length<2;i++){
+    if(STAMP_KINDS[parts[i]] || stampCustomParse(parts[i])) out.push(parts[i]);
   }
-  return evStampAuto(ev);
+  return out;
+}
+function stampSpecView(sp){
+  var cu=stampCustomParse(sp);
+  if(cu) return {text:esc(cu.text), cls:"st-custom", style:"color:"+STAMP_COLORS[cu.color]};
+  var d=STAMP_KINDS[sp]; return d? {text:d.text, cls:d.cls} : null;
+}
+function evStampsOf(ev){
+  var ov=stampOverrideOf(ev);
+  if(ov!=null){
+    var specs=stampSpecList(ov);
+    if(specs) return specs.map(stampSpecView).filter(Boolean);
+  }
+  return evStampAutoList(ev);
+}
+function evStampOf(ev){ var l=evStampsOf(ev); return l.length? l[0] : null; }
+function stampsHTML(ev){
+  var l=evStampsOf(ev);
+  if(!l.length) return "";
+  return '<span class="ev-stamps">'+l.map(function(st){ return '<span class="ev-stamp '+st.cls+'"'+(st.style? ' style="'+st.style+'"':"")+'>'+st.text+'</span>'; }).join("")+'</span>';
 }
 function stampOvLabel(ov){
   if(!ov) return "";
   if(ov==="none") return "スタンプなし";
-  var cu=stampCustomParse(ov);
-  if(cu) return "「"+cu.text+"」";
-  return STAMP_KINDS[ov]? STAMP_KINDS[ov].text : "";
+  var specs=stampSpecList(ov);
+  if(!specs) return "";
+  return specs.map(function(sp){ var cu=stampCustomParse(sp); return cu? "「"+cu.text+"」" : STAMP_KINDS[sp].text; }).join("・");
 }
 var stampStarted=false;
 var LS_VIEWCNT="kg_viewcnt_v1";
@@ -5467,7 +5490,7 @@ function loadStamps(){
         function cv(i){ var c=r.c[i]; if(!c) return ""; if(c.v!=null) return c.v; return ""; }
         var eid=String(cv(0)||"").trim(), st=String(cv(1)||"").trim();
         if(!eid || eid==="eventId" || !st) return;
-        if(st==="none" || STAMP_KINDS[st] || stampCustomParse(st)) out[eid]=st;
+        if(stampSpecList(st)) out[eid]=st;
       });
       stampOvrSheet=out;
       if(allEvents.length) render();
@@ -5492,10 +5515,21 @@ async function stampSendSetting(ev, val){
 /* 状態スタンプ（v407）: 中止・雨天中止・延期・完売を実施記録の印から判定する。
    hasCancelChange と同じ流儀で、条件文の角括弧（雨天決行・荒天中止・〜の場合）は
    実施記録とみなさない。優先順位は 雨天中止＞中止＞延期＞完売 */
-function evStampAuto(ev){
+function stampChangeDetail(ev, kind){
+  var lines=(String(ev.notes||"")+"\n"+String(ev.description||"")+"\n"+String(ev.title||"")).split("\n");
+  for(var i=0;i<lines.length;i++){
+    var ln=lines[i];
+    var hit= kind==="venue"? (ln.indexOf("会場")>=0 || ln.indexOf("場所")>=0) : (ln.indexOf("時間")>=0 || ln.indexOf("開演")>=0 || ln.indexOf("開場")>=0);
+    if(!hit) continue;
+    var m=ln.match(/([^\s：、。（(【】]{1,14})→([^\s：、。）)【】]{1,14})/);
+    if(m) return m[1]+"→"+m[2];
+  }
+  return "";
+}
+function evStampAutoList(ev){
   var t=String(ev.title||"");
   var b=t+"\n"+String(ev.notes||"")+"\n"+String(ev.description||"");
-  var rain=false, cancel=false, postpone=false, soldout=false;
+  var rain=false, cancel=false, postpone=false, soldout=false, venue=false, time=false;
   if(t.indexOf("【中止】")===0) cancel=true;
   if(t.indexOf("【延期】")===0) postpone=true;
   if(t.indexOf("【完売】")===0) soldout=true;
@@ -5507,14 +5541,22 @@ function evStampAuto(ev){
     else if(tok.indexOf("中止")>=0 && !cond) cancel=true;
     if((tok.indexOf("延期")>=0 || tok.indexOf("順延")>=0) && !cond) postpone=true;
     if(tok.indexOf("完売")>=0) soldout=true;
+    if(!cond && tok.indexOf("会場変更")>=0) venue=true;
+    if(!cond && (tok.indexOf("時間変更")>=0 || /開演.{0,4}変更/.test(tok) || /開場.{0,4}変更/.test(tok))) time=true;
   }
   if(!rain && b.indexOf("開催中止")>=0) cancel=true;
-  if(rain) return {text:"雨天中止", cls:"st-cancel"};
-  if(cancel) return {text:"中止", cls:"st-cancel"};
-  if(postpone) return {text:"延期", cls:"st-postpone"};
-  if(soldout) return {text:"SOLD OUT", cls:"st-soldout"};
-  return null;
+  if(b.indexOf("会場が変更になりました")>=0 || b.indexOf("会場変更のお知らせ")>=0) venue=true;
+  if(b.indexOf("時間変更のお知らせ")>=0 || b.indexOf("開演時間が変更になりました")>=0 || b.indexOf("開場時間が変更になりました")>=0) time=true;
+  var out=[];
+  if(rain) out.push({text:"雨天中止", cls:"st-cancel"});
+  if(cancel) out.push({text:"中止", cls:"st-cancel"});
+  if(postpone) out.push({text:"延期", cls:"st-postpone"});
+  if(venue){ var vd=stampChangeDetail(ev, "venue"); out.push({text:"会場変更"+(vd? " "+vd : ""), cls:"st-venue"}); }
+  if(time){ var td=stampChangeDetail(ev, "time"); out.push({text:"時間変更"+(td? " "+td : ""), cls:"st-time"}); }
+  if(soldout) out.push({text:"SOLD OUT", cls:"st-soldout"});
+  return out.slice(0, 2);
 }
+function evStampAuto(ev){ var l=evStampAutoList(ev); return l.length? l[0] : null; }
 var spKeysMemo={fp:null, map:null};
 function selPerfKeys(){
   var fp=selPerfs.size+"|"+Array.from(selPerfs).sort().join(" ");
@@ -8916,7 +8958,6 @@ function openModal(ev){
   var myActs=desc?myttActsOf(ev):{};
   var myIsPeriod=!!(ev.dateEnd && ev.dateEnd>ev.date);
   var myOpenCount=myIsPeriod? myttLoad().filter(function(p){ return p.evId===String(ev.id); }).length : myttCountForDate(ev.date);
-  var evStamp=evStampOf(ev);
   var myPicked={}; myttLoad().forEach(function(p){ myPicked[p.key]=true; });
   var descHTML="";
   if(desc){
@@ -8958,7 +8999,7 @@ function openModal(ev){
   }
   els.modal.innerHTML =
     '<button type="button" class="modal-backbar" id="modalBackBar">‹ タイムラインに戻る</button>'
-    + '<div class="modal-media'+(imgList.length?"":" noimg")+'">'+media+(imgList.length?'<button class="zoom-btn" type="button" data-lbopen="cur" aria-label="'+esc(ev.title)+' の画像を拡大表示">画像を拡大</button>':"")+(evStamp?'<span class="ev-stamp '+evStamp.cls+'"'+(evStamp.style?' style="'+evStamp.style+'"':"")+'>'+evStamp.text+'</span>':"")+'</div><div class="modal-in">'
+    + '<div class="modal-media'+(imgList.length?"":" noimg")+'">'+media+(imgList.length?'<button class="zoom-btn" type="button" data-lbopen="cur" aria-label="'+esc(ev.title)+' の画像を拡大表示">画像を拡大</button>':"")+stampsHTML(ev)+'</div><div class="modal-in">'
     + '<div class="close-row"><span class="cat-chip" style="background:'+catColor(ev.category)+'">'+catIcon(ev.category,13)+esc(ev.category||"イベント")+'</span>'
     + '<button class="close-btn" type="button" id="modalClose" aria-label="閉じる">✕</button></div>'
     + '<h2 id="modalTitle">'+esc(ev.title)+'</h2>'
@@ -9059,59 +9100,76 @@ function openModal(ev){
   });
   var mStampBox=document.getElementById("modalStampBox");
   if(mStampBox){
-    var curOv=stampOverrideOf(ev);
-    var autoSt=evStampAuto(ev);
-    mStampBox.innerHTML=adminStatsLineHTML(ev)+'<div style="margin-top:12px"><label for="modalStampSel" style="font-size:13px;font-weight:700">スタンプ（管理者だけが設定できます）</label>'
-      +'<select id="modalStampSel" style="display:block;width:100%;margin-top:6px;min-height:44px;font-size:15px">'
-      +'<option value="auto">自動表示のまま</option>'
-      +'<option value="rain">雨天中止</option>'
-      +'<option value="cancel">中止</option>'
-      +'<option value="postpone">延期</option>'
-      +'<option value="soldout">SOLD OUT</option>'
-      +'<option value="none">スタンプを消す（自動表示も消す）</option>'
-      +'</select>'
+    var curSpecs=stampSpecList(stampOverrideOf(ev)) || [];
+    var autoList=evStampAutoList(ev);
+    function stampSlotOptions(selVal){
+      var kinds=[["rain","雨天中止"],["cancel","中止"],["postpone","延期"],["venue","会場変更"],["time","時間変更"],["soldout","SOLD OUT"],["custom","自由入力（下の欄）"]];
+      return '<option value="">（なし）</option>'+kinds.map(function(k){ return '<option value="'+k[0]+'"'+(selVal===k[0]? " selected":"")+'>'+k[1]+'</option>'; }).join("");
+    }
+    function slotInit(i){
+      var sp=curSpecs[i];
+      if(!sp) return {kind:"", text:"", color:"red"};
+      var cu=stampCustomParse(sp);
+      if(cu) return {kind:"custom", text:cu.text, color:cu.color};
+      return {kind:sp, text:"", color:"red"};
+    }
+    var si1=slotInit(0), si2=slotInit(1);
+    var cuInit=si1.kind==="custom"? si1 : (si2.kind==="custom"? si2 : {text:"", color:"red"});
+    mStampBox.innerHTML=adminStatsLineHTML(ev)+'<div style="margin-top:12px"><label style="font-size:13px;font-weight:700">スタンプ（管理者だけが設定できます・2つまで）</label>'
+      +'<div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><select id="modalStampSel1" style="flex:1;min-width:150px;min-height:44px;font-size:15px"><option value="auto">自動表示のまま</option>'+stampSlotOptions(si1.kind)+'</select>'
+      +'<select id="modalStampSel2" style="flex:1;min-width:150px;min-height:44px;font-size:15px">'+stampSlotOptions(si2.kind)+'</select></div>'
       +'<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">'
-      +'<input id="modalStampCustomText" type="text" maxlength="10" placeholder="好きな文字（例：注目）" style="flex:1;min-width:140px;min-height:44px;font-size:15px;padding:0 10px">'
+      +'<input id="modalStampCustomText" type="text" maxlength="26" placeholder="自由入力の文字（例：会場変更 箕面→大阪）" value="'+esc(cuInit.text)+'" style="flex:1;min-width:160px;min-height:44px;font-size:15px;padding:0 10px">'
       +'<select id="modalStampCustomColor" style="min-height:44px;font-size:15px">'
-      +'<option value="red">赤</option><option value="orange">オレンジ</option><option value="blue">青</option><option value="green">緑</option><option value="purple">紫</option><option value="black">黒</option>'
-      +'</select>'
-      +'<button type="button" class="mini-btn" id="modalStampCustomBtn">この文字で付ける</button>'
-      +'</div>'
+      +["red|赤","orange|オレンジ","blue|青","green|緑","purple|紫","black|黒"].map(function(x){ var kv=x.split("|"); return '<option value="'+kv[0]+'"'+(cuInit.color===kv[0]? " selected":"")+'>'+kv[1]+'</option>'; }).join("")
+      +'</select></div>'
+      +'<div style="margin-top:10px"><button type="button" class="mini-btn" id="modalStampSendBtn">スタンプ設定を送る</button> <button type="button" class="mini-btn" id="modalStampNoneBtn">スタンプを消す</button></div>'
       +'<p class="tag-note" id="modalStampNote"></p></div>';
-    var selEl=document.getElementById("modalStampSel"), noteEl=document.getElementById("modalStampNote");
-    if(selEl) selEl.value=curOv? curOv : "auto";
+    var sel1=document.getElementById("modalStampSel1"), sel2=document.getElementById("modalStampSel2"), noteEl=document.getElementById("modalStampNote");
+    if(stampOverrideOf(ev)==null){ if(sel1) sel1.value="auto"; } else if(sel1){ sel1.value=si1.kind||""; }
     function stampNote(){
-      var ov2=stampOverrideOf(ev), eff=evStampOf(ev);
-      noteEl.textContent="自動判定： "+(autoSt? autoSt.text : "なし")
+      var ov2=stampOverrideOf(ev), eff=evStampsOf(ev);
+      noteEl.textContent="自動判定： "+(autoList.length? autoList.map(function(x){ return x.text; }).join("・") : "なし")
         +(ov2? "／設定中： "+stampOvLabel(ov2) : "")
-        +"／現在の表示： "+(eff? eff.text : "なし")
+        +"／現在の表示： "+(eff.length? eff.map(function(x){ return x.text; }).join("・") : "なし")
         +"。設定は受付へ送られ、全端末への反映は受付処理（通常30分以内）で完了します。この端末では今すぐ反映されます。";
     }
     stampNote();
-    var cuBtn=document.getElementById("modalStampCustomBtn");
-    if(cuBtn) cuBtn.addEventListener("click", async function(){
-      var tEl=document.getElementById("modalStampCustomText"), cEl=document.getElementById("modalStampCustomColor");
-      var txt=(tEl? tEl.value : "").trim().replace(/[<>&"']/g, "").slice(0,10);
-      if(!txt){ toast("文字を入れてください"); return; }
-      var val="custom:"+txt+":"+(cEl? cEl.value : "red");
-      cuBtn.disabled=true;
-      var okC=await stampSendSetting(ev, val);
-      cuBtn.disabled=false;
-      if(!okC){ toast("送信できませんでした。通信の状態を確認してください"); return; }
-      if(selEl) selEl.value="auto";
-      stampNote();
-      render();
-      toast("スタンプ「"+txt+"」を設定しました");
-    });
-    if(selEl) selEl.addEventListener("change", async function(){
-      var val=selEl.value;
-      selEl.disabled=true;
+    function slotVal(sel){
+      if(!sel) return "";
+      var v=sel.value;
+      if(v==="custom"){
+        var tEl=document.getElementById("modalStampCustomText"), cEl=document.getElementById("modalStampCustomColor");
+        var txt=(tEl? tEl.value : "").trim().replace(/[<>&"']/g, "").slice(0,26);
+        if(!txt) return "ERR";
+        return "custom:"+txt+":"+(cEl? cEl.value : "red");
+      }
+      return v;
+    }
+    async function sendStamp(val, doneMsg){
       var okS=await stampSendSetting(ev, val);
-      selEl.disabled=false;
-      if(!okS){ toast("送信できませんでした。通信の状態を確認してください"); selEl.value=stampOverrideOf(ev)||"auto"; return; }
-      stampNote();
-      render();
-      toast(val==="auto"? "スタンプ設定を自動表示に戻しました" : val==="none"? "スタンプを消す設定を送りました" : "スタンプを設定しました");
+      if(!okS){ toast("送信できませんでした。通信の状態を確認してください"); return; }
+      stampNote(); render(); toast(doneMsg);
+    }
+    var sendBtn=document.getElementById("modalStampSendBtn");
+    if(sendBtn) sendBtn.addEventListener("click", async function(){
+      var v1=slotVal(sel1), v2=slotVal(sel2);
+      if(v1==="ERR" || v2==="ERR"){ toast("自由入力の文字を入れてください"); return; }
+      var val;
+      if(v1==="auto" && !v2) val="auto";
+      else{
+        var parts=[v1, v2].filter(function(x){ return x && x!=="auto"; });
+        val=parts.length? parts.join("||") : "none";
+      }
+      sendBtn.disabled=true;
+      await sendStamp(val, val==="auto"? "スタンプ設定を自動表示に戻しました" : "スタンプを設定しました");
+      sendBtn.disabled=false;
+    });
+    var noneBtn=document.getElementById("modalStampNoneBtn");
+    if(noneBtn) noneBtn.addEventListener("click", async function(){
+      noneBtn.disabled=true;
+      await sendStamp("none", "スタンプを消す設定を送りました");
+      noneBtn.disabled=false;
     });
   }
   var galIdx=0;
