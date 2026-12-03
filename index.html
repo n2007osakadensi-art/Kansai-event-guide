@@ -1784,7 +1784,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v507';
+  window.__kgShell='v508';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -5375,6 +5375,54 @@ function stampOvLabel(ov){
   return STAMP_KINDS[ov]? STAMP_KINDS[ov].text : "";
 }
 var stampStarted=false;
+var LS_VIEWCNT="kg_viewcnt_v1";
+function kgViewCount(id){
+  if(id==null || id==="") return;
+  try{
+    var o=JSON.parse(localStorage.getItem(LS_VIEWCNT)||"{}");
+    var k=String(id); o[k]=(Number(o[k])||0)+1;
+    var keys=Object.keys(o);
+    if(keys.length>900){ keys.sort(function(a, b){ return (o[a]||0)-(o[b]||0); }); keys.slice(0, keys.length-900).forEach(function(k2){ delete o[k2]; }); }
+    localStorage.setItem(LS_VIEWCNT, JSON.stringify(o));
+    try{ window.dispatchEvent(new CustomEvent("kg:favorites-change",{detail:{key:LS_VIEWCNT}})); }catch(e){}
+  }catch(e){}
+}
+var adminStatsByEvent={};
+function loadAdminStats(){
+  try{
+    var cbName="__kgAdminStatsCb"+Date.now();
+    window[cbName]=function(data){
+      try{
+        var rows=(data && data.table && data.table.rows)||[];
+        rows.forEach(function(r){
+          var c=(r && r.c)||[];
+          function cv(j){ var cell=c[j]; return cell && cell.v!=null? String(cell.v) : ""; }
+          var id=cv(0); if(!id || id==="eventId") return;
+          adminStatsByEvent[id]={views:Number(cv(1))||0, viewers:Number(cv(2))||0, ttf:Number(cv(3))||0, want:Number(cv(4))||0, fav:Number(cv(5))||0};
+        });
+      }catch(e){}
+      try{ delete window[cbName]; }catch(e){}
+    };
+    var sc=document.createElement("script");
+    sc.src=sheetJsonpBase("集計管理")+"&callback="+cbName;
+    sc.onerror=function(){ try{ delete window[cbName]; }catch(e){} };
+    document.head.appendChild(sc);
+  }catch(e){}
+}
+function adminStatsLineHTML(ev){
+  var a=adminStatsByEvent[String(ev.id)];
+  if(!a) return "";
+  return '<div style="margin-top:12px;font-size:13px;line-height:1.7"><strong>利用状況（管理者のみ）</strong><br>閲覧 '+a.views+'回（'+a.viewers+'人）・TTフォロー '+a.ttf+'人・行きたい/気になる '+a.want+'人・お気に入り '+a.fav+'人</div>';
+}
+function adminStatsListHTML(){
+  var byId={}; allEvents.forEach(function(e2){ byId[String(e2.id)]=e2; });
+  var arr=Object.keys(adminStatsByEvent).map(function(id){ var ev=byId[id]; if(!ev) return null; return {ev:ev, a:adminStatsByEvent[id]}; }).filter(Boolean);
+  arr.sort(function(x, y){ return (y.a.views-x.a.views) || (y.a.ttf-x.a.ttf) || (y.a.want-x.a.want); });
+  if(!arr.length) return '<p class="pf-note">まだ集計データがありません。</p>';
+  return arr.slice(0, 50).map(function(x){
+    return '<button type="button" class="mytt-pf-row" data-pf-admin-ev="'+x.ev.id+'"><span>'+esc(fmtDate(x.ev.date))+' '+esc(x.ev.title)+'</span><span class="mpf-go">閲覧'+x.a.views+'・フォロー'+x.a.ttf+'・行きたい'+x.a.want+' ›</span></button>';
+  }).join("");
+}
 function loadStamps(){
   if(stampStarted) return; stampStarted=true;
   var cbName="__kgStampCb"+(++loadSeq);
@@ -8830,6 +8878,7 @@ function viewingChipsHTML(ev){
 function openModal(ev){
   currentEv=ev;
   learnFromEvent(ev, 1);
+  kgViewCount(ev.id);
   var isFav=favEvents.has(String(ev.id));
   var isWant=wantEvents.has(String(ev.id));
   var isInt=intEvents.has(String(ev.id));
@@ -8984,7 +9033,7 @@ function openModal(ev){
   if(mStampBox){
     var curOv=stampOverrideOf(ev);
     var autoSt=evStampAuto(ev);
-    mStampBox.innerHTML='<div style="margin-top:12px"><label for="modalStampSel" style="font-size:13px;font-weight:700">スタンプ（管理者だけが設定できます）</label>'
+    mStampBox.innerHTML=adminStatsLineHTML(ev)+'<div style="margin-top:12px"><label for="modalStampSel" style="font-size:13px;font-weight:700">スタンプ（管理者だけが設定できます）</label>'
       +'<select id="modalStampSel" style="display:block;width:100%;margin-top:6px;min-height:44px;font-size:15px">'
       +'<option value="auto">自動表示のまま</option>'
       +'<option value="rain">雨天中止</option>'
@@ -10543,11 +10592,13 @@ function renderPrefsView(){
     + '<p class="pf-note" style="margin:10px 0 8px">GPTなどのAIで自分で画像を作りたいとき用です。下のプロンプトには上の設定が「デザインの希望」として入っています。コピーしてAIに貼り、あとからスケジュールなどのテキストを渡してください。</p>'
     + '<button type="button" class="mytt-pf-row" data-pf-aiprompt="1"><span>画像生成用プロンプトをコピー</span><span class="mpf-go">コピー ›</span></button>'
     + '</div>'
+    + (tagLoggedIn()==="admin"? '<div class="pf-sec"><h3>利用状況（管理者のみ）</h3><p class="pf-note" style="margin:0 0 8px">全ユーザー（あなた自身も含みます）の合算です。集計は6時間ごとに更新されます。行をタップすると公演の詳細が開きます。</p><div>'+adminStatsListHTML()+'</div></div>' : '')
     + '<div class="pf-actions"><button type="button" class="btn-accent" id="pfRedo">'+(prefs.onboarded?"アンケートを最初からやり直す":"アンケートに答える")+'</button>'
     + '<button type="button" class="btn-ghost" id="pfReset">好みをリセット</button></div>'
     + '<p class="pf-note">タップするとその場で保存されます（この端末内のみ・外部送信なし）。</p>';
 }
 document.getElementById("prefsBody").addEventListener("click", function(e){
+  var pae=e.target.closest("[data-pf-admin-ev]"); if(pae){ var aev=allEvents.find(function(x){ return String(x.id)===pae.getAttribute("data-pf-admin-ev"); }); if(aev) openModal(aev); return; }
   var pai=e.target.closest("[data-pf-aiprompt]"); if(pai){ kgCopyText(kgAiTemplatePrompt(), "画像生成用プロンプトをコピーしました"); return; }
   var pfd3=e.target.closest("[data-pf-design]"); if(pfd3){ kgImgSetDesign(pfd3.getAttribute("data-pf-design")); var dr4=document.getElementById("pfImgDesignRow"); if(dr4) dr4.innerHTML=kgDesignChipsHTML("data-pf-design"); return; }
   if(kgImgOptFromEl(e.target)){ var sr5=document.getElementById("pfImgSetRow"); if(sr5) sr5.innerHTML=kgImgSettingsHTML("sched"); return; }
@@ -12595,6 +12646,7 @@ loadTags();
 loadTagNg();
 loadPopularity();
 loadStamps();
+loadAdminStats();
 loadProfileImages();
 /* プロフィールの自動反映（v92）: シートの artists / venues / readings タブを読み、
    同梱データへマージする。ガイドへ追加・修正してシート同期されれば、再pushなしで反映される。
