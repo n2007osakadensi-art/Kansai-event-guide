@@ -1784,7 +1784,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v504';
+  window.__kgShell='v505';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -17578,7 +17578,7 @@ function kgDesignChipsHTML(attr){
    アイコン／URL／QR／時点表記／版表記・見出し文字を端末に保存して全画像に効かせる */
 var KG_IMG_OPTKEY="kg_img_opts_v1";
 function kgImgOpts(){
-  var d={highlight:"all", font:"gothic", layout:"standard", bg:"theme", size:"tate", icon:true, url:true, qr:true, asof:true, ver:true, heading:""};
+  var d={highlight:"all", font:"gothic", layout:"standard", bg:"theme", size:"tate", icon:true, url:true, qr:true, asof:true, ver:true, heading:"", spcolor:"theme"};
   try{ var o=JSON.parse(localStorage.getItem(KG_IMG_OPTKEY)||"{}"); for(var k in d){ if(o[k]!==undefined) d[k]=o[k]; } }catch(e){}
   return d;
 }
@@ -17640,6 +17640,21 @@ function kgImgBgSpec(){
   }
   return null;
 }
+var KG_SP_COLORS={red:"#d43a2f", pink:"#e5488f", orange:"#f08c00", blue:"#3b6fe5", green:"#2e9e5b", purple:"#7b3fa0", gold:"#c9a227", black:"#111111"};
+function kgImgSpColor(ac){ var o=kgImgOpts(); return (o.spcolor && KG_SP_COLORS[o.spcolor]) || ac; }
+function kgImgApplyBg(P, BG, design){
+  if(!BG) return P;
+  var dark=(BG.ink==="#f2f3f5");
+  P.bg=BG.fill; P.head=BG.fill; P.foot=BG.fill; P.headInk=BG.ink; P.headSub=BG.sub; P.footInk=BG.ink; P.footSub=BG.sub;
+  if(BG.kind!=="grad"){ P.hero1=BG.fill; P.hero2=BG.fill; }
+  P.heroInk=BG.ink; P.heroSub=BG.sub;
+  if(design!=="blackboard"){
+    if(P.card) P.card= dark? "#26282f" : "#ffffff";
+    P.tileBg= dark? "rgba(255,255,255,.08)" : "rgba(20,20,30,.05)";
+    P.tileInk=BG.ink; P.tileSub=BG.sub;
+  }
+  return P;
+}
 function kgImgPaintBg(cx, W, H, P, BG){
   if(!BG){ cx.fillStyle=P.bg; cx.fillRect(0,0,W,H); return; }
   cx.fillStyle=BG.fill; cx.fillRect(0,0,W,H);
@@ -17652,6 +17667,7 @@ function kgImgSettingsHTML(kind){
   function onoff(attr, val){ return chip(attr, "1", val? "1":"0", "入れる")+chip(attr, "0", val? "1":"0", "入れない"); }
   var h='<div class="imgset"><div class="imgset-t">画像設定</div>';
   h+='<div class="sched-per"><span class="imgset-l">色付け</span>'+chip("data-imgopt-hl", "all", o.highlight, "すべて")+chip("data-imgopt-hl", "special", o.highlight, "特別な公演だけ")+chip("data-imgopt-hl", "none", o.highlight, "なし")+'</div>';
+  h+='<div class="sched-per"><span class="imgset-l">目立たせる色</span>'+chip("data-imgopt-sp", "theme", o.spcolor, "テーマ色")+chip("data-imgopt-sp", "red", o.spcolor, "赤")+chip("data-imgopt-sp", "pink", o.spcolor, "ピンク")+chip("data-imgopt-sp", "orange", o.spcolor, "オレンジ")+chip("data-imgopt-sp", "blue", o.spcolor, "青")+chip("data-imgopt-sp", "green", o.spcolor, "緑")+chip("data-imgopt-sp", "purple", o.spcolor, "紫")+chip("data-imgopt-sp", "gold", o.spcolor, "金")+chip("data-imgopt-sp", "black", o.spcolor, "黒")+'</div>';
   h+='<div class="sched-per"><span class="imgset-l">フォント</span>'+chip("data-imgopt-font", "gothic", o.font, "ゴシック")+chip("data-imgopt-font", "mincho", o.font, "明朝")+chip("data-imgopt-font", "round", o.font, "丸ゴシック")+chip("data-imgopt-font", "hand", o.font, "手描き")+'</div>';
   h+='<div class="sched-per"><span class="imgset-l">レイアウト</span>'+chip("data-imgopt-layout", "standard", o.layout, "標準")+chip("data-imgopt-layout", "compact", o.layout, "コンパクト")+'</div>';
   h+='<div class="sched-per"><span class="imgset-l">背景</span>'+[["theme","テーマ"],["white","白"],["black","黒"],["navy","紺"],["pink","ピンク"],["sky","水色"],["cream","クリーム"],["dots","ドット"],["stripes","ストライプ"],["check","チェック"],["grad","グラデ"],["spring","春"],["summer","夏"],["autumn","秋"],["winter","冬"],["xmas","クリスマス"],["newyear","お正月"],["halloween","ハロウィン"]].map(function(x){ return chip("data-imgopt-bg", x[0], o.bg, x[1]); }).join("")+'</div>';
@@ -17668,9 +17684,9 @@ function kgImgSettingsHTML(kind){
   return h;
 }
 function kgImgOptFromEl(t){
-  var el=t && t.closest && t.closest("[data-imgopt-hl],[data-imgopt-font],[data-imgopt-layout],[data-imgopt-bg],[data-imgopt-size],[data-imgopt-icon],[data-imgopt-url],[data-imgopt-qr],[data-imgopt-asof],[data-imgopt-ver]");
+  var el=t && t.closest && t.closest("[data-imgopt-hl],[data-imgopt-font],[data-imgopt-layout],[data-imgopt-bg],[data-imgopt-size],[data-imgopt-icon],[data-imgopt-url],[data-imgopt-qr],[data-imgopt-asof],[data-imgopt-ver],[data-imgopt-sp]");
   if(!el) return false;
-  var M=[["data-imgopt-hl","highlight",0],["data-imgopt-font","font",0],["data-imgopt-layout","layout",0],["data-imgopt-bg","bg",0],["data-imgopt-size","size",0],["data-imgopt-icon","icon",1],["data-imgopt-url","url",1],["data-imgopt-qr","qr",1],["data-imgopt-asof","asof",1],["data-imgopt-ver","ver",1]];
+  var M=[["data-imgopt-hl","highlight",0],["data-imgopt-font","font",0],["data-imgopt-layout","layout",0],["data-imgopt-bg","bg",0],["data-imgopt-size","size",0],["data-imgopt-icon","icon",1],["data-imgopt-url","url",1],["data-imgopt-qr","qr",1],["data-imgopt-asof","asof",1],["data-imgopt-ver","ver",1],["data-imgopt-sp","spcolor",0]];
   for(var i=0; i<M.length; i++){ var v=el.getAttribute(M[i][0]); if(v!=null){ kgImgSetOpt(M[i][1], M[i][2]? v==="1" : v); return true; } }
   return false;
 }
@@ -17819,6 +17835,7 @@ async function renderSchedCalendarImage(name, range, evs){
   var cat=artistCategoryOf(name), col=catColor(cat);
   var P=kgImgPalette("calendar", col);
   var BG=kgImgBgSpec(); if(BG){ P.ink=BG.ink; P.sub=BG.sub; P.line=BG.line; }
+  kgImgApplyBg(P, BG, kgImgDesign());
   var W=1080, pad=52, cols=7;
   var from=schedParseDs(range.from), to=schedParseDs(range.to);
   var start=new Date(from); start.setDate(start.getDate()-start.getDay());
@@ -17856,7 +17873,7 @@ async function renderSchedCalendarImage(name, range, evs){
     var maxT=cellH>=100? 2:1;
     todays.slice(0, maxT).forEach(function(ev, j){
       var sp=kgIsSpecialEvent(ev);
-      cx.fillStyle= IO.highlight==="none"? P.ink : (IO.highlight==="special" && !sp)? P.sub : col;
+      cx.fillStyle= IO.highlight==="none"? P.ink : (IO.highlight==="special" && !sp)? P.sub : (sp? kgImgSpColor(col) : col);
       cx.font="700 19px sans-serif";
       var ti=String(ev.title||""); if(IO.highlight==="special" && sp) ti="★"+ti; while(cx.measureText(ti).width>cellW-14 && ti.length>2) ti=ti.slice(0,-1);
       cx.fillText(ti, cxp+7, cyp+58+j*26);
@@ -17902,6 +17919,7 @@ async function renderSchedImage(){
   var LH=compact? 46:54, cat=artistCategoryOf(name), col=catColor(cat);
   var P=kgImgPalette(kgImgDesign(), col);
   var BG=kgImgBgSpec(); if(BG){ P.ink=BG.ink; P.sub=BG.sub; P.line=BG.line; }
+  kgImgApplyBg(P, BG, kgImgDesign());
   var isBoard=(kgImgDesign()==="blackboard");
   if(BG){
     var bgDark=(BG.ink==="#f2f3f5");
@@ -18013,7 +18031,7 @@ async function renderSchedImage(){
     var ev=r.ev, d=schedParseDs(ev.date), wdi=d.getDay();
     var tx=cardX+28;
     var band=(IO.highlight==="special" && r.special);
-    if(band){ cx.fillStyle=col; kgRR(cx, tx-14, y+2, cardRight-(tx-14), r.h-6, 18); cx.fill(); }
+    if(band){ cx.fillStyle=kgImgSpColor(col); kgRR(cx, tx-14, y+2, cardRight-(tx-14), r.h-6, 18); cx.fill(); }
     cx.fillStyle= band? "rgba(255,255,255,.25)" : P.tileBg; kgRR(cx, tx, y+4, 118, 124, 20); cx.fill();
     if(!P.card){ cx.strokeStyle=P.line; cx.lineWidth=2; if(isBoard) cx.setLineDash([9,7]); kgRR(cx, tx, y+4, 118, 124, 20); cx.stroke(); cx.setLineDash([]); }
     cx.fillStyle= band? "rgba(255,255,255,.85)" : P.tileSub; cx.font="700 20px sans-serif"; cx.textAlign="center";
@@ -18076,6 +18094,7 @@ async function renderSchedNoteImage(name, range, evs){
   if(IO.qr){ try{ qrOk=await kgLoadQrLib(); }catch(e){ qrOk=false; } }
   var W=1080, pad=84, PITCH=46;
   var cat=artistCategoryOf(name), col=catColor(cat);
+  var BG=kgImgBgSpec(); var SPC=kgImgSpColor(col);
   var cv=document.createElement("canvas");
   var cx=cv.getContext("2d");
   kgImgFontifyFam(cx, '"Klee One","Zen Kurenaido","Yomogi","Kaisei Decol",sans-serif');
@@ -18092,12 +18111,12 @@ async function renderSchedNoteImage(name, range, evs){
   }
   var H= fixedH || (headH + shown.length*rowH + (extra? 54:0) + footH);
   cv.width=W; cv.height=H;
-  cx.fillStyle="#fdfcf6"; cx.fillRect(0, 0, W, H);
-  cx.strokeStyle="rgba(140,165,200,.55)"; cx.lineWidth=2;
+  cx.fillStyle=BG? BG.fill : "#fdfcf6"; cx.fillRect(0, 0, W, H);
+  cx.strokeStyle=(BG && BG.ink==="#f2f3f5")? "rgba(255,255,255,.35)" : "rgba(140,165,200,.55)"; cx.lineWidth=2;
   for(var ly=headH-PITCH; ly<H-30; ly+=PITCH){ cx.beginPath(); cx.moveTo(0, ly); cx.lineTo(W, ly); cx.stroke(); }
-  cx.fillStyle="rgba(140,165,200,.5)";
+  cx.fillStyle=(BG && BG.ink==="#f2f3f5")? "rgba(255,255,255,.35)" : "rgba(140,165,200,.5)";
   for(var ly2=headH-PITCH; ly2<H-30; ly2+=PITCH){ for(var dx=pad+46; dx<W-pad; dx+=92){ cx.beginPath(); cx.arc(dx, ly2, 3, 0, Math.PI*2); cx.fill(); } }
-  var INK="#23272e", SUB="#5f6a76";
+  var INK=BG? BG.ink : "#23272e", SUB=BG? BG.sub : "#5f6a76";
   function handLine(text, x, baseY, font, color, rot){
     cx.save(); cx.translate(x, baseY); cx.rotate(rot||0); cx.font=font; cx.fillStyle=color; cx.fillText(text, 0, 0); cx.restore();
   }
@@ -18124,7 +18143,7 @@ async function renderSchedNoteImage(name, range, evs){
     while(cx.measureText(titleTx).width>maxT && rfs>29){ rfs-=3; cx.font="600 "+rfs+"px sans-serif"; }
     while(cx.measureText(titleTx).width>maxT && titleTx.length>2) titleTx=titleTx.slice(0,-1);
     handLine(dateTx, pad, y+44, "600 "+rfs+"px sans-serif", col, rot);
-    handLine(titleTx, pad+dw, y+44, "600 "+rfs+"px sans-serif", (IO.highlight!=="none" && kgIsSpecialEvent(ev))? col : INK, rot);
+    handLine(titleTx, pad+dw, y+44, "600 "+rfs+"px sans-serif", (IO.highlight!=="none" && kgIsSpecialEvent(ev))? SPC : INK, rot);
     var timeText=ev.timeLabel||((ev.startMin!=null)? (minToTime(ev.startMin)+((ev.endMin!=null)? "–"+minToTime(ev.endMin):"")) : "");
     var vn=stripVenueSuffix(ev.venue||"");
     var subTx=(timeText? timeText+"　":"")+(vn||"");
@@ -18160,6 +18179,7 @@ async function renderSchedMonthlyImage(name, range, evs){
   if(IO.qr){ try{ qrOk=await kgLoadQrLib(); }catch(e){ qrOk=false; } }
   var W=1080, pad=52;
   var cat=artistCategoryOf(name), col=catColor(cat);
+  var BG=kgImgBgSpec(); var SPC=kgImgSpColor(col); var MINK=BG? BG.ink : "#ffffff", MSUB=BG? BG.sub : "#9aa0ab";
   var cv=document.createElement("canvas");
   var cx=cv.getContext("2d");
   kgImgFontify(cx);
@@ -18177,15 +18197,15 @@ async function renderSchedMonthlyImage(name, range, evs){
   if(fixedH) rowH=Math.max(42, Math.floor((fixedH-headH-footH)/Math.max(rowsPerCol, 1)));
   var H= fixedH || (headH + rowsPerCol*rowH + footH);
   cv.width=W; cv.height=H;
-  cx.fillStyle="#0a0a0b"; cx.fillRect(0, 0, W, H);
+  cx.fillStyle=BG? BG.fill : "#0a0a0b"; cx.fillRect(0, 0, W, H);
   var rf=schedParseDs(range.from);
-  cx.fillStyle="#ffffff"; cx.font="900 190px sans-serif";
+  cx.fillStyle=MINK; cx.font="900 190px sans-serif";
   cx.fillText(String(rf.getMonth()+1), pad, 218);
   var mw=cx.measureText(String(rf.getMonth()+1)).width;
   cx.font="800 54px sans-serif";
   var nm2=name; while(cx.measureText(nm2).width>W-pad*2-mw-30 && nm2.length>2) nm2=nm2.slice(0,-1);
   cx.fillText(nm2, pad+mw+28, 118);
-  cx.font="700 40px sans-serif"; cx.fillStyle="#b9bdc7";
+  cx.font="700 40px sans-serif"; cx.fillStyle=BG? BG.sub : "#b9bdc7";
   cx.fillText("S C H E D U L E", pad+mw+30, 178);
   cx.font="700 30px sans-serif";
   cx.fillText(rf.getFullYear()+"."+("0"+(rf.getMonth()+1)).slice(-2), pad+mw+30, 224);
@@ -18193,10 +18213,10 @@ async function renderSchedMonthlyImage(name, range, evs){
   var colW=W/2-pad-14, x1=pad, x2=W/2+14;
   function cell(x, y, d){
     var wdi=d.getDay();
-    cx.fillStyle="#ffffff"; cx.font="800 44px sans-serif";
+    cx.fillStyle=MINK; cx.font="800 44px sans-serif";
     cx.fillText(String(d.getDate()), x, y+44);
     var nw=cx.measureText(String(d.getDate())).width;
-    cx.fillStyle= wdi===0? "#e5484d" : wdi===6? "#4f8ef7" : "#b9bdc7"; cx.font="700 23px sans-serif";
+    cx.fillStyle= wdi===0? "#e5484d" : wdi===6? "#4f8ef7" : (BG? BG.sub : "#b9bdc7"); cx.font="700 23px sans-serif";
     cx.fillText(wd[wdi], x+nw+7, y+44);
     var list=byDate[dsOf(d)]||[];
     var ex=x+98;
@@ -18206,11 +18226,11 @@ async function renderSchedMonthlyImage(name, range, evs){
       while(cx.measureText(t).width>colW-104 && t.length>2) t=t.slice(0,-1);
       if(t!==(ev.title||"")) t+="…";
       var spM=kgIsSpecialEvent(ev), txM=ex;
-      if(IO.highlight==="special" && spM){ cx.fillStyle=col; cx.font="700 24px sans-serif"; cx.fillText("★", ex, y+24); txM+=32; }
-      cx.fillStyle=(IO.highlight!=="none" && spM)? col : "#f2f3f5"; cx.fillText(t, txM, y+24);
+      if(IO.highlight==="special" && spM){ cx.fillStyle=SPC; cx.font="700 24px sans-serif"; cx.fillText("★", ex, y+24); txM+=32; }
+      cx.fillStyle=(IO.highlight!=="none" && spM)? SPC : (BG? BG.ink : "#f2f3f5"); cx.fillText(t, txM, y+24);
       var vn=stripVenueSuffix(ev.venue||"");
       if(vn){ cx.fillStyle="#e5484d"; cx.beginPath(); cx.arc(ex+5, y+50, 5, 0, Math.PI*2); cx.fill();
-        cx.fillStyle="#9aa0ab"; cx.font="400 21px sans-serif";
+        cx.fillStyle=MSUB; cx.font="400 21px sans-serif";
         while(cx.measureText(vn).width>colW-118 && vn.length>2) vn=vn.slice(0,-1);
         cx.fillText(vn, ex+16, y+57); }
     } else if(list.length>1){
@@ -18218,18 +18238,18 @@ async function renderSchedMonthlyImage(name, range, evs){
         var t2=ev2.title||""; cx.font="700 23px sans-serif";
         while(cx.measureText(t2).width>colW-104 && t2.length>2) t2=t2.slice(0,-1);
         if(t2!==(ev2.title||"")) t2+="…";
-        cx.fillStyle=(IO.highlight!=="none" && kgIsSpecialEvent(ev2))? col : "#f2f3f5"; cx.fillText(t2, ex, y+24+i*28);
+        cx.fillStyle=(IO.highlight!=="none" && kgIsSpecialEvent(ev2))? SPC : (BG? BG.ink : "#f2f3f5"); cx.fillText(t2, ex, y+24+i*28);
       });
-      if(list.length>2){ cx.fillStyle="#9aa0ab"; cx.font="400 20px sans-serif"; cx.fillText("ほか"+(list.length-2)+"件", ex, y+24+2*28); }
+      if(list.length>2){ cx.fillStyle=MSUB; cx.font="400 20px sans-serif"; cx.fillText("ほか"+(list.length-2)+"件", ex, y+24+2*28); }
     }
-    cx.fillStyle="rgba(255,255,255,.16)"; cx.fillRect(x, y+rowH-2, colW, 1);
+    cx.fillStyle=BG? BG.line : "rgba(255,255,255,.16)"; cx.fillRect(x, y+rowH-2, colW, 1);
   }
   days.forEach(function(d, i){
     var c=(i<rowsPerCol)? 0:1, r=(i<rowsPerCol)? i : i-rowsPerCol;
     cell(c? x2:x1, headH+r*rowH, d);
   });
-  cx.fillStyle="rgba(255,255,255,.16)"; cx.fillRect(W/2, headH, 1, rowsPerCol*rowH);
-  var P={line:"#33363d", sub:"#9aa0ab", ink:"#f2f3f5"};
+  cx.fillStyle=BG? BG.line : "rgba(255,255,255,.16)"; cx.fillRect(W/2, headH, 1, rowsPerCol*rowH);
+  var P={line:BG? BG.line : "#33363d", sub:MSUB, ink:BG? BG.ink : "#f2f3f5"};
   kgSchedFoot(cx, W, H, pad, P, name, IO, qrOk);
   cv.toBlob(function(b){
     schedImgState.blob=b;
@@ -18244,6 +18264,7 @@ async function renderSchedSimpleImage(name, range, evs){
   if(IO.qr){ try{ qrOk=await kgLoadQrLib(); }catch(e){ qrOk=false; } }
   var W=1080, pad=64;
   var cat=artistCategoryOf(name), col=catColor(cat);
+  var BG=kgImgBgSpec(); var SPC=kgImgSpColor(col);
   var cv=document.createElement("canvas");
   var cx=cv.getContext("2d");
   kgImgFontify(cx);
@@ -18253,12 +18274,12 @@ async function renderSchedSimpleImage(name, range, evs){
   function entryLines(ev){
     var lines=[];
     var d=schedParseDs(ev.date);
-    lines.push({t:(d.getMonth()+1)+"/"+d.getDate()+"（"+wd[d.getDay()]+"）", f:"800 31px sans-serif", c:"#14161a", pin:true});
+    lines.push({t:(d.getMonth()+1)+"/"+d.getDate()+"（"+wd[d.getDay()]+"）", f:"800 31px sans-serif", c:(BG? BG.ink : "#14161a"), pin:true});
     var spE2=kgIsSpecialEvent(ev) && IO.highlight!=="none";
     cx.font="800 30px sans-serif";
-    schedWrapLines(cx, ev.title||"", colW-6, 2).forEach(function(t){ lines.push({t:t, f:"800 30px sans-serif", c:(spE2? col : "#14161a")}); });
+    schedWrapLines(cx, ev.title||"", colW-6, 2).forEach(function(t){ lines.push({t:t, f:"800 30px sans-serif", c:(spE2? SPC : (BG? BG.ink : "#14161a"))}); });
     var vn=stripVenueSuffix(ev.venue||"");
-    if(vn){ cx.font="700 28px sans-serif"; schedWrapLines(cx, vn, colW-6, 2).forEach(function(t){ lines.push({t:t, f:"700 28px sans-serif", c:"#14161a"}); }); }
+    if(vn){ cx.font="700 28px sans-serif"; schedWrapLines(cx, vn, colW-6, 2).forEach(function(t){ lines.push({t:t, f:"700 28px sans-serif", c:(BG? BG.ink : "#14161a")}); }); }
     var timeText=ev.timeLabel||((ev.startMin!=null)? (minToTime(ev.startMin)+((ev.endMin!=null)? "–"+minToTime(ev.endMin):"")) : "");
     if(timeText) lines.push({t:timeText, f:"700 27px sans-serif", c:"#7b3fa0"});
     var free=false; try{ free=isFreeEvent(ev); }catch(e){}
@@ -18275,7 +18296,7 @@ async function renderSchedSimpleImage(name, range, evs){
   var fixedH= IO.size==="square"? 1080 : IO.size==="story"? 1920 : 0;
   if(fixedH) H=fixedH;
   cv.width=W; cv.height=H;
-  cx.fillStyle="#ffffff"; cx.fillRect(0, 0, W, H);
+  cx.fillStyle=BG? BG.fill : "#ffffff"; cx.fillRect(0, 0, W, H);
   var title=(IO.heading? IO.heading : name+" SCHEDULE");
   cx.fillStyle=col; cx.font="800 52px sans-serif"; cx.textAlign="center";
   while(cx.measureText(title).width>W-pad*2 && title.length>2) title=title.slice(0,-1);
@@ -18297,7 +18318,7 @@ async function renderSchedSimpleImage(name, range, evs){
   }
   drawCol(left, x1, headH);
   drawCol(right, x2, headH);
-  var P={line:"#e3e0d8", sub:"#5a6068", ink:"#14161a"};
+  var P={line:BG? BG.line : "#e3e0d8", sub:BG? BG.sub : "#5a6068", ink:BG? BG.ink : "#14161a"};
   kgSchedFoot(cx, W, H, pad, P, name, IO, qrOk);
   cv.toBlob(function(b){
     schedImgState.blob=b;
@@ -18312,6 +18333,7 @@ async function renderSchedFrameImage(name, range, evs){
   if(IO.qr){ try{ qrOk=await kgLoadQrLib(); }catch(e){ qrOk=false; } }
   var W=1080, pad=76;
   var cat=artistCategoryOf(name), col=catColor(cat);
+  var BG=kgImgBgSpec(); var SPC=kgImgSpColor(col);
   var cv=document.createElement("canvas");
   var cx=cv.getContext("2d");
   kgImgFontify(cx);
@@ -18331,8 +18353,7 @@ async function renderSchedFrameImage(name, range, evs){
   cv.width=W; cv.height=H;
   var seed=987654; function rnd(){ seed=(seed*1103515245+12345)%2147483648; return seed/2147483648; }
   if(xmas){
-    var g0=cx.createLinearGradient(0, 0, 0, H); g0.addColorStop(0, "#fdfdf8"); g0.addColorStop(1, "#e8efe8");
-    cx.fillStyle=g0; cx.fillRect(0, 0, W, H);
+    if(BG){ cx.fillStyle=BG.fill; cx.fillRect(0, 0, W, H); } else { var g0=cx.createLinearGradient(0, 0, 0, H); g0.addColorStop(0, "#fdfdf8"); g0.addColorStop(1, "#e8efe8"); cx.fillStyle=g0; cx.fillRect(0, 0, W, H); }
     cx.fillStyle="rgba(255,255,255,.7)";
     for(var sn=0; sn<70; sn++){ cx.beginPath(); cx.arc(rnd()*W, rnd()*H, 2+rnd()*3, 0, Math.PI*2); cx.fill(); }
     var greens=["#1e5c3a", "#2e7d4f", "#27663f"];
@@ -18348,7 +18369,7 @@ async function renderSchedFrameImage(name, range, evs){
     }
     cx.strokeStyle="#c9a227"; cx.lineWidth=3; cx.strokeRect(44, 44, W-88, H-88);
   } else {
-    cx.fillStyle="#fdfcf8"; cx.fillRect(0, 0, W, H);
+    cx.fillStyle=BG? BG.fill : "#fdfcf8"; cx.fillRect(0, 0, W, H);
     cx.strokeStyle=col; cx.lineWidth=6; cx.strokeRect(26, 26, W-52, H-52);
     cx.lineWidth=2; cx.strokeRect(42, 42, W-84, H-84);
   }
@@ -18361,19 +18382,19 @@ async function renderSchedFrameImage(name, range, evs){
   cx.lineJoin="round"; cx.strokeStyle=col; cx.lineWidth=13;
   cx.strokeText(title, W/2, 322);
   cx.fillStyle="#ffffff"; cx.fillText(title, W/2, 322);
-  cx.fillStyle="#5a6068"; cx.font="700 30px sans-serif";
+  cx.fillStyle=BG? BG.sub : "#5a6068"; cx.font="700 30px sans-serif";
   cx.fillText(md(range.from)+" 〜 "+md(range.to)+"　全"+evs.length+"件", W/2, 380);
   cx.textAlign="left";
   var y=headH;
   shown.forEach(function(ev){
     var d=schedParseDs(ev.date), wdi=d.getDay();
-    if(kgIsSpecialEvent(ev) && IO.highlight!=="none"){ cx.strokeStyle="#d43a2f"; cx.lineWidth=4; kgRR(cx, pad+6, y+8, W-pad*2-12, rowH-14, 12); cx.stroke(); }
+    if(kgIsSpecialEvent(ev) && IO.highlight!=="none"){ cx.strokeStyle=SPC; cx.lineWidth=4; kgRR(cx, pad+6, y+8, W-pad*2-12, rowH-14, 12); cx.stroke(); }
     var dx=pad+34;
-    cx.fillStyle= wdi===0? "#e5484d" : wdi===6? "#3b6fe5" : "#14161a"; cx.font="800 33px sans-serif";
+    cx.fillStyle= wdi===0? "#e5484d" : wdi===6? "#3b6fe5" : (BG? BG.ink : "#14161a"); cx.font="800 33px sans-serif";
     var dt=(d.getMonth()+1)+"月"+d.getDate()+"日（"+wd[wdi]+"）";
     cx.fillText(dt, dx, y+42);
     var dw=cx.measureText(dt).width;
-    cx.fillStyle="#14161a"; cx.font="800 33px sans-serif";
+    cx.fillStyle=BG? BG.ink : "#14161a"; cx.font="800 33px sans-serif";
     var t=ev.title||"";
     while(cx.measureText(t).width>W-dx-dw-70 && t.length>2) t=t.slice(0,-1);
     if(t!==(ev.title||"")) t+="…";
@@ -18381,13 +18402,13 @@ async function renderSchedFrameImage(name, range, evs){
     var timeText=ev.timeLabel||((ev.startMin!=null)? (minToTime(ev.startMin)+((ev.endMin!=null)? "–"+minToTime(ev.endMin):"")) : "");
     var vn=stripVenueSuffix(ev.venue||"");
     var sub=(timeText? timeText+"　":"")+(vn? "@ "+vn : "");
-    if(sub){ cx.fillStyle="#5a6068"; cx.font="400 27px sans-serif";
+    if(sub){ cx.fillStyle=BG? BG.sub : "#5a6068"; cx.font="400 27px sans-serif";
       while(cx.measureText(sub).width>W-dx-pad-40 && sub.length>2) sub=sub.slice(0,-1);
       cx.fillText(sub, dx, y+84); }
     y+=rowH;
   });
-  if(extra){ cx.fillStyle="#5a6068"; cx.font="700 27px sans-serif"; cx.fillText("ほか "+extra+" 件の予定があります", pad+34, y+36); y+=50; }
-  var P={line:"#d8ddd8", sub:"#5a6068", ink:"#14161a"};
+  if(extra){ cx.fillStyle=BG? BG.sub : "#5a6068"; cx.font="700 27px sans-serif"; cx.fillText("ほか "+extra+" 件の予定があります", pad+34, y+36); y+=50; }
+  var P={line:BG? BG.line : "#d8ddd8", sub:BG? BG.sub : "#5a6068", ink:BG? BG.ink : "#14161a"};
   kgSchedFoot(cx, W, H, pad, P, name, IO, qrOk);
   cv.toBlob(function(b){
     schedImgState.blob=b;
@@ -18402,6 +18423,7 @@ async function renderSchedMangaImage(name, range, evs){
   if(IO.qr){ try{ qrOk=await kgLoadQrLib(); }catch(e){ qrOk=false; } }
   var W=1080, pad=84;
   var fam=kgImgFontifyFam(null, "hand");
+  var BG=kgImgBgSpec();
   var cv=document.createElement("canvas");
   var cx=cv.getContext("2d");
   var wd=["日","月","火","水","木","金","土"];
@@ -18418,11 +18440,11 @@ async function renderSchedMangaImage(name, range, evs){
   if(extra) rowsH+=PITCH;
   var H= fixedH || (headLines*PITCH + rowsH + footLines*PITCH + 30);
   cv.width=W; cv.height=H;
-  cx.fillStyle="#fcfcfa"; cx.fillRect(0, 0, W, H);
-  var ink="#1d1d1f", sub="#45484e";
+  cx.fillStyle=BG? BG.fill : "#fcfcfa"; cx.fillRect(0, 0, W, H);
+  var ink=BG? BG.ink : "#1d1d1f", sub=BG? BG.sub : "#45484e";
   cx.save();
   cx.translate(W/2, H/2); cx.rotate(-0.028); cx.translate(-W/2, -H/2);
-  cx.fillStyle="rgba(90,95,105,.5)";
+  cx.fillStyle=(BG && BG.ink==="#f2f3f5")? "rgba(255,255,255,.4)" : "rgba(90,95,105,.5)";
   for(var ly=PITCH; ly<H+PITCH*2; ly+=PITCH) cx.fillRect(-60, ly, W+120, 2);
   function line(txt, lx, ly, size, color, weight){
     cx.fillStyle=color; cx.font=(weight||700)+" "+size+"px "+fam;
@@ -18501,8 +18523,8 @@ async function renderSchedBoldImage(name, range, evs){
   var rowsSum=shown.reduce(function(a, r){ return a+r.h; }, 0);
   var H= fixedH || (headH + rowsSum + (extra? 54:0) + footH);
   cv.width=W; cv.height=H;
-  cx.fillStyle="#ffffff"; cx.fillRect(0, 0, W, H);
-  var INK="#111111";
+  cx.fillStyle=BG? BG.fill : "#ffffff"; cx.fillRect(0, 0, W, H);
+  var BG=kgImgBgSpec(); var SPC=kgImgSpColor(BG? BG.ink : "#111111"); var INK=BG? BG.ink : "#111111";
   cx.fillStyle=INK; cx.font="900 118px sans-serif";
   cx.fillText(IO.heading? IO.heading : "SCHEDULE", pad, 148);
   var rf=schedParseDs(range.from);
@@ -18522,8 +18544,8 @@ async function renderSchedBoldImage(name, range, evs){
   shown.forEach(function(r){
     var ev=r.ev, d=schedParseDs(ev.date), wdi=d.getDay();
     var band=(IO.highlight==="special" && r.special);
-    if(band){ cx.fillStyle=INK; cx.fillRect(pad-16, y+8, W-pad*2+32, r.h-10); }
-    var tc= band? "#ffffff" : INK;
+    if(band){ cx.fillStyle=SPC; cx.fillRect(pad-16, y+8, W-pad*2+32, r.h-10); }
+    var tc= band? ((SPC===INK && BG)? BG.fill : "#ffffff") : INK;
     cx.fillStyle=tc; cx.font="900 84px sans-serif";
     cx.fillText(String(d.getDate()), pad+4, y+96);
     cx.font="700 27px sans-serif";
@@ -18540,7 +18562,7 @@ async function renderSchedBoldImage(name, range, evs){
     y+=r.h;
     cx.fillStyle=INK; cx.fillRect(pad, y-3, W-pad*2, 5);
   });
-  if(extra){ cx.fillStyle="#555555"; cx.font="700 28px sans-serif"; cx.fillText("ほか "+extra+" 件の予定があります", pad, y+40); }
+  if(extra){ cx.fillStyle=BG? BG.sub : "#555555"; cx.font="700 28px sans-serif"; cx.fillText("ほか "+extra+" 件の予定があります", pad, y+40); }
   cx.fillStyle=INK; cx.font="800 31px sans-serif"; cx.textAlign="center";
   cx.fillText("関西イベントガイド", W/2, H-96);
   if(IO.asof){ cx.fillStyle="#777777"; cx.font="400 24px sans-serif"; cx.fillText(kgAsOfText(), W/2, H-58); }
@@ -18625,6 +18647,7 @@ function planShareCanvas(design){
   var P=kgImgPalette(design, "#e5484d");
   var IO=kgImgOpts();
   var BG=kgImgBgSpec(); if(BG){ P.ink=BG.ink; P.sub=BG.sub; P.line=BG.line; }
+  kgImgApplyBg(P, BG, kgImgDesign());
   var W=1080, pad=52, headH=140, footH=64, dayH=62, rowH=(IO.layout==="compact")? 48:56, pickH=(IO.layout==="compact")? 38:44;
   var rows=[];
   groups.forEach(function(g){
@@ -18686,6 +18709,7 @@ function myttShareCanvas(design){
   var r=myttEntries(myttState.date); if(!r.picks.length) return null;
   var P=kgImgPalette(design, "#e5484d");
   var BG=kgImgBgSpec(); if(BG){ P.ink=BG.ink; P.sub=BG.sub; P.line=BG.line; }
+  kgImgApplyBg(P, BG, kgImgDesign());
   var titles=[]; r.picks.forEach(function(p){ if(titles.indexOf(p.evTitle)<0) titles.push(p.evTitle); });
   var W=1080, pad=52, rowH=(kgImgOpts().layout==="compact")? 56:66, headH=158, footH=76;
   var H=headH + r.entries.length*rowH + footH;
@@ -18841,14 +18865,15 @@ function kgProfileText(kind, name){
 function kgCopyProfile(kind, name){ kgCopyText(kgProfileText(kind, name), "テキストをコピーしました"); }
 function kgAiDesignWishes(){
   var o=kgImgOpts(), d=kgImgDesign();
-  var designLbl={standard:"清潔感のある標準デザイン", dark:"黒基調のダークでかっこいいデザイン", color:"アーティストのイメージカラーを効かせたカラフルなデザイン", blackboard:"黒板にチョークで書いたようなデザイン", calendar:"カレンダー形式（曜日ごとのマス目）で予定を配置したデザイン"}[d]||"標準デザイン";
-  var bgLbl={theme:"デザインに合った背景", white:"白い背景", black:"黒い背景", navy:"紺色の背景", pink:"ピンク色の背景", sky:"水色の背景", cream:"クリーム色の背景", dots:"ドット柄の背景", stripes:"ストライプ柄の背景", check:"チェック柄の背景", grad:"やさしいグラデーションの背景", spring:"春らしい桜色の背景", summer:"夏らしい爽やかな青の背景", autumn:"秋らしい紅葉色の背景", winter:"冬らしい雪色の背景", xmas:"クリスマスらしい赤と緑の背景", newyear:"お正月らしい金色の背景", halloween:"ハロウィンらしい紫と黒の背景"}[o.bg]||"白い背景";
+  var designLbl={standard:"清潔感のある標準デザイン", dark:"黒基調のダークでかっこいいデザイン", color:"アーティストのイメージカラーを効かせたカラフルなデザイン", blackboard:"黒板にチョークで書いたようなデザイン", calendar:"カレンダー形式（曜日ごとのマス目）で予定を配置したデザイン", note:"キャンパスノート風に罫線の上に手書き文字で書いたデザイン", monthly:"月間スケジュールを2列の日リストで並べた黒基調のデザイン", simple:"白背景に2列のテキストで並べたシンプルなデザイン", frame:"季節の飾り枠で囲んだデザイン", manga:"漫画のノートページのように白紙にグレーの罫線と黒い手書き文字のデザイン", bold:"大きなSCHEDULE見出しと太い罫線のモノクロポスターデザイン"}[d]||"標準デザイン";
+  var bgLbl={theme:"デザインに合った背景", white:"白い背景", black:"黒い背景", navy:"紺色の背景", pink:"ピンク色の背景", sky:"水色の背景", cream:"クリーム色の背景", dots:"生成り色の背景", stripes:"薄い青の背景", check:"薄い緑の背景", grad:"やさしいグラデーションの背景", spring:"春らしい桜色の背景", summer:"夏らしい爽やかな青の背景", autumn:"秋らしい紅葉色の背景", winter:"冬らしい雪色の背景", xmas:"クリスマスらしい赤と緑の背景", newyear:"お正月らしい金色の背景", halloween:"ハロウィンらしい紫と黒の背景"}[o.bg]||"白い背景";
   var fontLbl={gothic:"読みやすいゴシック体", mincho:"上品な明朝体", round:"やわらかい丸ゴシック体", hand:"手描き風の文字"}[o.font]||"ゴシック体";
   var lines=["【デザインの希望】（このアプリの画像設定をもとにしています）",
     "・全体: "+designLbl,
     "・背景: "+bgLbl,
     "・文字: "+fontLbl+"で、文字は大きく読みやすく",
     "・レイアウト: "+(o.layout==="compact"? "コンパクトに詰めて、情報を多く入れてください" : "余白をしっかり取って、ゆったり見やすくしてください")];
+  if(o.spcolor!=="theme") lines.push("・特別な公演を目立たせる色: "+({red:"赤", pink:"ピンク", orange:"オレンジ", blue:"青", green:"緑", purple:"紫", gold:"金", black:"黒"}[o.spcolor]||"赤"));
   lines.push("・画像の形: "+(o.size==="square"? "Instagramの投稿用スクエア（1:1）" : o.size==="story"? "Instagramのストーリー用（9:16の縦長）" : "縦長のポスター形式"));
   if(o.highlight==="all") lines.push("・特別な公演（ワンマン・生誕祭・周年など）は色を効かせて目立たせてください");
   if(o.highlight==="special") lines.push("・特別な公演（ワンマン・生誕祭・周年など）だけを目立たせ、それ以外は控えめにしてください");
