@@ -1784,7 +1784,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v508';
+  window.__kgShell='v509';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -16566,6 +16566,7 @@ function renderTlMe(){
     +'<button type="button" data-tlme="plan"'+(tlMePanel==="plan"?' class="on"':'')+'><strong>'+slots.length+'</strong><span>回しプラン</span></button>'
     +'<button type="button" data-tlme="lists"'+(tlMePanel==="lists"?' class="on"':'')+'><strong>'+myLists.length+'</strong><span>リスト</span></button>'
     +'<button type="button" data-tlme="ttf"'+(tlMePanel==="ttf"?' class="on"':'')+'><strong>'+tlMeTtfList().length+'</strong><span>TTフォロー</span></button>'
+    +'<button type="button" data-tlme="oshiimg"><strong>'+favPerfs.size+'</strong><span>推しの予定画像</span></button>'
     +'</div>'
     +(tlMePanel==="follow"? '<div class="tl-me-panel">'+tlMeFollowHTML()+'</div>' : '')
     +(tlMePanel==="plan"? '<div class="tl-me-panel"><div class="tl-me-panel-t">今日の回し'+(planPatterns.length>1 && activePattern()? '（'+esc(activePattern().name)+'）' : '')+'</div>'+(planRows? '<div class="tl-me-slots">'+planRows+'</div>' : '<p class="tl-me-empty">'+(planIds.size? '今日のプランはありません。' : '今日のプランはまだありません。イベントの詳細から「回しプラン」に入れられます。')+'</p>')+(slots.length? '<button type="button" class="tl-me-more" data-tlme-scope="plan">回しプランを全部見る（'+slots.length+'件）</button>' : '')+'</div>' : '')
@@ -17799,6 +17800,35 @@ function schedWrapLines(cx, text, maxW, maxLines){
   if(lines.length>maxLines){ lines=lines.slice(0, maxLines); lines[maxLines-1]=lines[maxLines-1].replace(/.$/, "…"); }
   return lines;
 }
+function schedEventsForOshi(range){
+  var t=todayStr();
+  var seen={}, out=[];
+  function add(ev){ if(ev && !seen[String(ev.id)]){ seen[String(ev.id)]=1; out.push(ev); } }
+  favPerfs.forEach(function(nm){
+    artistEvents(nm).forEach(add);
+    if(typeof memberEventsOf==="function"){ memberEventsOf(nm).forEach(function(x){ add(x.ev||x); }); }
+  });
+  return out.filter(function(ev){
+    var end=ev.dateEnd||ev.date;
+    return end>=range.from && ev.date<=range.to && end>=t;
+  }).sort(function(a, b){
+    if(a.date!==b.date) return a.date<b.date? -1:1;
+    var as=(a.startMin==null? 99999:a.startMin), bs=(b.startMin==null? 99999:b.startMin);
+    return as-bs;
+  });
+}
+function schedEventsForCurrent(name, range){ return schedImgState.oshi? schedEventsForOshi(range) : schedEventsFor(name, range); }
+function openOshiSchedImg(){
+  schedImgState={name:"推しのスケジュール", period:"month", blob:null, oshi:true};
+  var ov=document.getElementById("schedImgOverlay"); if(!ov) return;
+  document.getElementById("schedImgTitle").textContent="推しのスケジュール";
+  ov.classList.add("open");
+  var pn0=ov.querySelector(".psheet-panel"); if(pn0) pn0.scrollTop=0;
+  schedImgMarkChips();
+  var dr=document.getElementById("schedDesignRow"); if(dr) dr.innerHTML=kgDesignChipsHTML("data-sched-design");
+  var sr0=document.getElementById("schedSetRow"); if(sr0) sr0.innerHTML=kgImgSettingsHTML("sched");
+  renderSchedImage();
+}
 function openSchedImg(name){
   schedImgState={name:name, period:"week", blob:null};
   var ov=document.getElementById("schedImgOverlay"); if(!ov) return;
@@ -17942,7 +17972,7 @@ async function renderSchedCalendarImage(name, range, evs){
 }
 async function renderSchedImage(){
   var name=schedImgState.name, range=schedPeriodRange(schedImgState.period);
-  var evs=schedEventsFor(name, range);
+  var evs=schedEventsForCurrent(name, range);
   var status=document.getElementById("schedImgStatus"), prev=document.getElementById("schedImgPreview");
   schedImgState.blob=null;
   if(!evs.length){
@@ -18176,9 +18206,11 @@ async function renderSchedNoteImage(name, range, evs){
   }
   var title=(IO.heading? IO.heading : name+" のスケジュール");
   var tfs=62; cx.font="600 "+tfs+"px sans-serif";
-  while(cx.measureText(title).width>W-pad*2 && tfs>38){ tfs-=4; cx.font="600 "+tfs+"px sans-serif"; }
-  while(cx.measureText(title).width>W-pad*2 && title.length>2) title=title.slice(0,-1);
+  var tMaxW=W-pad*2-(IO.icon? 96:0);
+  while(cx.measureText(title).width>tMaxW && tfs>38){ tfs-=4; cx.font="600 "+tfs+"px sans-serif"; }
+  while(cx.measureText(title).width>tMaxW && title.length>2) title=title.slice(0,-1);
   handLine(title, pad, 118, "600 "+tfs+"px sans-serif", INK, -0.008);
+  if(IO.icon){ cx.save(); cx.translate(W-pad-42, 102); cx.rotate(0.06); cx.fillStyle="#ffffff"; cx.beginPath(); cx.arc(0, 0, 37, 0, Math.PI*2); cx.fill(); cx.fillStyle=col; cx.beginPath(); cx.arc(0, 0, 33, 0, Math.PI*2); cx.fill(); cx.fillStyle="#ffffff"; cx.font="600 34px sans-serif"; cx.textAlign="center"; cx.fillText(String(name).slice(0,1), 0, 12); cx.restore(); cx.textAlign="left"; }
   cx.save(); cx.strokeStyle=col; cx.lineWidth=5; cx.lineCap="round"; cx.globalAlpha=.85; cx.beginPath();
   cx.font="600 "+tfs+"px sans-serif";
   var tw=Math.min(cx.measureText(title).width, W-pad*2);
@@ -18252,6 +18284,7 @@ async function renderSchedMonthlyImage(name, range, evs){
   var H= fixedH || (headH + rowsPerCol*rowH + footH);
   cv.width=W; cv.height=H;
   cx.fillStyle=BG? BG.fill : "#0a0a0b"; cx.fillRect(0, 0, W, H);
+  if(IO.icon){ cx.fillStyle=col; cx.beginPath(); cx.arc(pad+36, 96, 34, 0, Math.PI*2); cx.fill(); cx.fillStyle="#ffffff"; cx.font="800 36px sans-serif"; cx.textAlign="center"; cx.fillText(String(name).slice(0,1), pad+36, 109); cx.textAlign="left"; }
   var rf=schedParseDs(range.from);
   cx.fillStyle=MINK; cx.font="900 190px sans-serif";
   cx.fillText(String(rf.getMonth()+1), pad, 218);
@@ -18351,6 +18384,7 @@ async function renderSchedSimpleImage(name, range, evs){
   if(fixedH) H=fixedH;
   cv.width=W; cv.height=H;
   cx.fillStyle=BG? BG.fill : "#ffffff"; cx.fillRect(0, 0, W, H);
+  if(IO.icon){ cx.fillStyle=col; cx.beginPath(); cx.arc(pad+34, 64, 30, 0, Math.PI*2); cx.fill(); cx.fillStyle="#ffffff"; cx.font="800 32px sans-serif"; cx.textAlign="center"; cx.fillText(String(name).slice(0,1), pad+34, 75); cx.textAlign="left"; }
   var title=(IO.heading? IO.heading : name+" SCHEDULE");
   cx.fillStyle=col; cx.font="800 52px sans-serif"; cx.textAlign="center";
   while(cx.measureText(title).width>W-pad*2 && title.length>2) title=title.slice(0,-1);
@@ -18427,9 +18461,11 @@ async function renderSchedFrameImage(name, range, evs){
     cx.strokeStyle=col; cx.lineWidth=6; cx.strokeRect(26, 26, W-52, H-52);
     cx.lineWidth=2; cx.strokeRect(42, 42, W-84, H-84);
   }
-  cx.fillStyle=col; kgRR(cx, W/2-55, 108, 110, 110, 28); cx.fill();
-  cx.fillStyle="#ffffff"; cx.font="800 56px sans-serif"; cx.textAlign="center";
-  cx.fillText(String(name).slice(0, 1), W/2, 182);
+  if(IO.icon){
+    cx.fillStyle=col; kgRR(cx, W/2-55, 108, 110, 110, 28); cx.fill();
+    cx.fillStyle="#ffffff"; cx.font="800 56px sans-serif"; cx.textAlign="center";
+    cx.fillText(String(name).slice(0, 1), W/2, 182);
+  }
   var title=(IO.heading? IO.heading : name);
   cx.font="900 82px sans-serif";
   while(cx.measureText(title).width>W-200 && title.length>2) title=title.slice(0,-1);
@@ -18510,7 +18546,8 @@ async function renderSchedMangaImage(name, range, evs){
   }
   var title=(IO.heading? IO.heading : name+" のスケジュール");
   line(title, pad, PITCH, 54, ink, 800);
-  line(md(range.from)+" 〜 "+md(range.to)+"　全"+evs.length+"件", pad, PITCH*2, 34, sub, 700);
+  line(md(range.from)+" - "+md(range.to)+"　全"+evs.length+"件", pad, PITCH*2, 34, sub, 700);
+  if(IO.icon){ cx.save(); cx.translate(W-pad-42, 104); cx.rotate(0.05); cx.strokeStyle=ink; cx.lineWidth=3; cx.beginPath(); cx.arc(0, 0, 31, 0, Math.PI*2); cx.stroke(); cx.fillStyle=ink; cx.font="600 30px "+fam; cx.textAlign="center"; cx.fillText(String(name).slice(0,1), 0, 11); cx.restore(); cx.textAlign="left"; }
   var y=PITCH*headLines;
   shown.forEach(function(ev){
     var d=schedParseDs(ev.date);
@@ -18593,6 +18630,7 @@ async function renderSchedBoldImage(name, range, evs){
   cx.font="800 40px sans-serif";
   var nm3=name; while(cx.measureText(nm3).width>px-110-pad && nm3.length>2) nm3=nm3.slice(0,-1);
   cx.fillText(nm3, pad, 240);
+  if(IO.icon){ cx.strokeStyle=INK; cx.lineWidth=4; cx.beginPath(); cx.arc(W-pad-32, 82, 30, 0, Math.PI*2); cx.stroke(); cx.fillStyle=INK; cx.font="900 30px sans-serif"; cx.textAlign="center"; cx.fillText(String(name).slice(0,1), W-pad-32, 93); cx.textAlign="left"; }
   cx.fillStyle=INK; cx.fillRect(pad, headH-6, W-pad*2, 6);
   var y=headH;
   shown.forEach(function(r){
@@ -18749,7 +18787,7 @@ async function renderSchedGraffitiImage(name, range, evs){
 }
 function schedText(){
   var name=schedImgState.name, range=schedPeriodRange(schedImgState.period);
-  var evs=schedEventsFor(name, range);
+  var evs=schedEventsForCurrent(name, range);
   var wd=["日","月","火","水","木","金","土"];
   function md(ds){ var d=schedParseDs(ds); return (d.getMonth()+1)+"/"+d.getDate()+"（"+wd[d.getDay()]+"）"; }
   var lines=[name+" のスケジュール（"+md(range.from)+"-"+md(range.to)+"）"];
@@ -19015,7 +19053,7 @@ function kgShowQr(title, url){
     }catch(e){ box.innerHTML='<p style="margin:0;color:#555">QRコードを表示できませんでした。下のURLを使ってください。</p>'; }
   });
 }
-function kgProfileUrl(kind, name){ return KG_ORIGIN+"#/"+kind+"/"+encodeURIComponent(name); }
+function kgProfileUrl(kind, name){ if(kind==="artist" && name==="推しのスケジュール") return KG_ORIGIN+"/"; return KG_ORIGIN+"#/"+kind+"/"+encodeURIComponent(name); }
 function kgProfileText(kind, name){
   var label=kind==="artist"? "出演者" : kind==="venue"? "会場" : "主催者";
   var lines=[name+"（"+label+"）の公演一覧｜関西イベントガイド", kgProfileUrl(kind, name)];
@@ -19329,6 +19367,7 @@ function refreshTlLogin(){
     if(v==="fav"){ tlMePanel=tlMePanel==="fav"? null : "fav"; renderTlMe(); return; }
     if(v==="plan"){ tlMePanel=tlMePanel==="plan"? null : "plan"; renderTlMe(); return; }
     if(v==="lists"){ tlMePanel=tlMePanel==="lists"? null : "lists"; renderTlMe(); return; }
+    if(v==="oshiimg"){ if(!favPerfs.size){ toast("推しを登録すると、その予定だけをまとめた画像が作れます"); return; } openOshiSchedImg(); return; }
     if(v==="ttf"){ tlMePanel=tlMePanel==="ttf"? null : "ttf"; renderTlMe(); return; }
     closeTimeline(); view=v; render(); window.scrollTo(0,0);
   });
