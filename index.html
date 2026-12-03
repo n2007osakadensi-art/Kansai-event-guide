@@ -1784,7 +1784,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v494';
+  window.__kgShell='v495';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -17562,7 +17562,7 @@ function kgImgPalette(design, accent){
   if(design==="minimal") return {bg:"#ffffff", head:"#ffffff", headInk:"#14161a", headSub:"#8a8f98", ink:"#14161a", sub:"#8a8f98", line:"#e8e8e8", foot:"#ffffff", footInk:"#14161a", footSub:"#8a8f98", bar:"#14161a", hero1:"#ffffff", hero2:"#ffffff", heroInk:"#14161a", heroSub:"#8a8f98", card:"#ffffff", tileBg:"#f5f5f5", tileInk:"#14161a", tileSub:"#14161a"};
   if(design==="blackboard") return {bg:"#33523f", head:"#26402f", headInk:"#ffffff", headSub:"#cfe0cf", ink:"#f5f5ec", sub:"#c3d2c0", line:"#587a64", foot:"#26402f", footInk:"#ffffff", footSub:"#9db8a2", bar:"#ffd94d", hero1:"#26402f", hero2:"#33523f", heroInk:"#ffffff", heroSub:"#cfe0cf", card:null, tileBg:"rgba(255,255,255,.05)", tileInk:"#f5f5ec", tileSub:"#ffd94d"};
   if(design==="calendar") return {bg:"#ffffff", head:"#f7f3ea", headInk:"#14161a", headSub:"#8a7f5c", ink:"#14161a", sub:"#5a6068", line:"#ddd6c2", foot:"#f7f3ea", footInk:"#14161a", footSub:"#8a7f5c", bar:"#d43a2f", hero1:"#f7f3ea", hero2:"#f7f3ea", heroInk:"#14161a", heroSub:"#8a7f5c", card:null, tileBg:"#f7f3ea", tileInk:"#14161a", tileSub:"#d43a2f"};
-  return {bg:"#ffffff", head:"#14161a", headInk:"#ffffff", headSub:"#c9ccd4", ink:"#14161a", sub:"#5a6068", line:"#e3e0d8", foot:"#14161a", footInk:"#ffffff", footSub:"#8a8f98", bar:ac, hero1:kgMix(ac, "#ffffff", .86), hero2:kgMix(ac, "#ffffff", .62), heroInk:"#14161a", heroSub:"#5a6068", card:"#ffffff", tileBg:kgMix(ac, "#ffffff", .90), tileInk:"#14161a", tileSub:ac};
+  return {bg:"#ffffff", head:"#14161a", headInk:"#ffffff", headSub:"#c9ccd4", ink:"#14161a", sub:"#5a6068", line:"#e3e0d8", foot:"#14161a", footInk:"#ffffff", footSub:"#8a8f98", bar:ac, hero1:"#14161a", hero2:"#1d1f24", heroInk:"#ffffff", heroSub:"#c9ccd4", card:"#ffffff", tileBg:kgMix(ac, "#ffffff", .90), tileInk:"#14161a", tileSub:ac};
 }
 function kgDesignChipsHTML(attr){
   var cur=kgImgDesign();
@@ -17889,6 +17889,14 @@ async function renderSchedImage(){
   var P=kgImgPalette(kgImgDesign(), col);
   var BG=kgImgBgSpec(); if(BG){ P.ink=BG.ink; P.sub=BG.sub; P.line=BG.line; }
   var isBoard=(kgImgDesign()==="blackboard");
+  if(BG){
+    var bgDark=(BG.ink==="#f2f3f5");
+    if(BG.kind==="grad"){ P.hero1=BG.c1; P.hero2=BG.c2; P.heroInk="#14161a"; P.heroSub="#5a6068"; }
+    else if(BG.pat){ P.hero1="rgba(0,0,0,0)"; P.hero2="rgba(0,0,0,0)"; P.heroInk="#14161a"; P.heroSub="#5a6068"; }
+    else { P.hero1=BG.fill; P.hero2=BG.fill; P.heroInk=BG.ink; P.heroSub=BG.sub; }
+    if(!isBoard) P.card= bgDark? "#26282f" : "#ffffff";
+    if(bgDark && !isBoard){ P.tileBg="rgba(255,255,255,.08)"; P.tileInk="#f2f3f5"; }
+  }
   var cardX=pad-18, cardW=W-cardX*2, contentX=cardX+202, cardRight=cardX+cardW-28;
   var wd=["日","月","火","水","木","金","土"];
   function md(ds){ var d=schedParseDs(ds); return (d.getMonth()+1)+"/"+d.getDate()+"（"+wd[d.getDay()]+")"; }
@@ -17903,7 +17911,7 @@ async function renderSchedImage(){
     if(multi && h<172) h=172;
     return {ev:ev, titleLines:titleLines, timeText:timeText, vn:vn, multi:multi, special:kgIsSpecialEvent(ev), h:h};
   });
-  var heroH=(IO.size==="square")? 340:440, footH=216;
+  var heroH=(IO.size==="square")? 340:440, footH=isBoard? 270:216;
   var cardTop=heroH-40, rowsTop=cardTop+30;
   var fixedH= IO.size==="square"? 1080 : IO.size==="story"? 1920 : 0;
   if(fixedH){
@@ -17926,16 +17934,12 @@ async function renderSchedImage(){
   }
   grad.addColorStop(0, P.hero1); grad.addColorStop(1, P.hero2);
   cx.fillStyle=grad; cx.fillRect(0, 0, W, heroH);
-  cx.save(); cx.globalAlpha=.10; cx.fillStyle=P.heroInk;
-  cx.beginPath(); cx.arc(W-110, 40, 200, 0, Math.PI*2); cx.fill();
-  cx.beginPath(); cx.arc(W-330, heroH-30, 100, 0, Math.PI*2); cx.fill();
-  cx.beginPath(); cx.arc(-50, heroH-90, 130, 0, Math.PI*2); cx.fill();
-  cx.restore();
   cx.fillStyle=P.heroInk; cx.font="700 23px sans-serif";
-  cx.fillText("S C H E D U L E", pad, 62);
-  cx.fillStyle=P.heroSub; cx.textAlign="right";
   var rf=schedParseDs(range.from);
-  cx.fillText(rf.getFullYear()+"."+("0"+(rf.getMonth()+1)).slice(-2), W-pad, 62);
+  if(isBoard){ cx.font="700 30px sans-serif"; cx.fillText((rf.getMonth()+1)+"月"+rf.getDate()+"日（"+wd[rf.getDay()]+"）", pad, 64); }
+  else cx.fillText("S C H E D U L E", pad, 62);
+  cx.fillStyle=P.heroSub; cx.textAlign="right";
+  if(!isBoard) cx.fillText(rf.getFullYear()+"."+("0"+(rf.getMonth()+1)).slice(-2), W-pad, 62);
   cx.textAlign="left";
   var nameX=pad, iconY=(IO.size==="square")? 84:100, iconS=(IO.size==="square")? 104:120;
   if(IO.icon){
@@ -17951,8 +17955,21 @@ async function renderSchedImage(){
   if(nm!==name) nm+="…";
   if(P.glow){ cx.save(); cx.shadowColor=P.glow; cx.shadowBlur=26; cx.fillText(nm, nameX, iconY+iconS*.62); cx.restore(); }
   else cx.fillText(nm, nameX, iconY+iconS*.62);
+  if(isBoard){
+    var nw2=cx.measureText(nm).width, bx=nameX+nw2+22;
+    cx.font="700 30px sans-serif";
+    var bw2=cx.measureText("日直").width+26;
+    if(bx+bw2<W-pad){
+      cx.save(); cx.strokeStyle="#ffd94d"; cx.lineWidth=3; cx.setLineDash([8,6]);
+      kgRR(cx, bx, iconY+iconS*.62-38, bw2, 48, 10); cx.stroke(); cx.setLineDash([]);
+      cx.fillStyle="#ffd94d"; cx.textAlign="center";
+      cx.fillText("日直", bx+bw2/2, iconY+iconS*.62-4);
+      cx.textAlign="left"; cx.restore();
+    }
+  }
   cx.fillStyle=P.heroSub; cx.font="700 27px sans-serif";
-  cx.fillText(IO.heading? IO.heading : (cat? cat+"／":"")+"スケジュール", nameX, iconY+iconS*.62+52);
+  var headTxt=(isBoard && !IO.heading)? "よてい" : (IO.heading? IO.heading : (cat? cat+"／":"")+"スケジュール");
+  cx.fillText(headTxt, nameX, iconY+iconS*.62+52);
   if(isBoard){
     cx.save(); cx.strokeStyle="#ffd94d"; cx.globalAlpha=.9; cx.lineWidth=4; cx.lineCap="round";
     cx.beginPath();
@@ -17967,7 +17984,8 @@ async function renderSchedImage(){
   }
   var py=heroH-58;
   cx.fillStyle=P.heroInk; cx.font="800 37px sans-serif";
-  cx.fillText(md(range.from)+" 〜 "+md(range.to), pad, py);
+  if(isBoard) cx.fillText("よてい： "+md(range.from)+" 〜 "+md(range.to), pad, py);
+  else cx.fillText(md(range.from)+" 〜 "+md(range.to), pad, py);
   var cntTxt="全"+evs.length+"件";
   cx.font="800 25px sans-serif";
   var cw2=cx.measureText(cntTxt).width+36;
@@ -18015,6 +18033,18 @@ async function renderSchedImage(){
     y+=54;
   }
   kgSchedFoot(cx, W, H, pad, P, name, IO, qrOk);
+  if(isBoard){
+    var trayY=H-262;
+    var tg=cx.createLinearGradient(0, trayY, 0, trayY+12); tg.addColorStop(0, "#a06a3c"); tg.addColorStop(1, "#7c4f2a");
+    cx.fillStyle=tg; cx.fillRect(pad, trayY, W-pad*2, 12);
+    cx.save(); cx.translate(W-470, trayY); cx.rotate(-.05);
+    cx.fillStyle="#3a3f47"; kgRR(cx, -48, -16, 96, 16, 5); cx.fill();
+    cx.fillStyle="#b08954"; kgRR(cx, -48, -34, 96, 20, 7); cx.fill();
+    cx.restore();
+    cx.save(); cx.translate(W-330, trayY-7); cx.rotate(.10); cx.fillStyle="#ffffff"; kgRR(cx, -30, -5, 60, 10, 5); cx.fill(); cx.restore();
+    cx.save(); cx.translate(W-252, trayY-7); cx.rotate(-.07); cx.fillStyle="#ffd94d"; kgRR(cx, -24, -5, 48, 10, 5); cx.fill(); cx.restore();
+    cx.save(); cx.translate(pad+44, trayY-7); cx.rotate(.2); cx.fillStyle="#ffffff"; kgRR(cx, -16, -5, 32, 10, 5); cx.fill(); cx.restore();
+  }
   if(isBoard){
     var wg=cx.createLinearGradient(0, 0, W, 0); wg.addColorStop(0, "#8a5a33"); wg.addColorStop(.5, "#a06a3c"); wg.addColorStop(1, "#7c4f2a");
     cx.fillStyle=wg;
