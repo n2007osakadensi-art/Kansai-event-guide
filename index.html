@@ -1187,6 +1187,15 @@
   .recap-ticket.top .recap-av{width:56px;height:56px;font-size:24px}
   .recap-ticket.top .recap-name{font-size:19px}
   .recap-ticket.top .recap-cnt{font-size:36px}
+  .log-sec{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:14px 0;background:var(--surface)}
+  .log-sec h4{margin:0 0 8px;font-size:15px}
+  .log-went{border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:999px;padding:8px 18px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+  .log-went.on{background:#2e7d32;border-color:#2e7d32;color:#fff}
+  .log-perf{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px dashed var(--line)}
+  .log-chip{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}
+  .log-chip.on{background:#d6336c;border-color:#d6336c;color:#fff;font-weight:700}
+  .log-chip.goods.on{background:#6a1b9a;border-color:#6a1b9a}
+  .log-row{display:block;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:0 0 8px;font:inherit;color:var(--ink);cursor:pointer}
 .imgset{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
   .imgset-t{font-weight:800;font-size:13.5px;margin-bottom:2px}
   .imgset-l{display:inline-block;min-width:76px;font-size:12.5px;color:var(--sub);font-weight:700}
@@ -1795,7 +1804,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v516';
+  window.__kgShell='v517';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2807,6 +2816,7 @@
 <div class="psheet" id="myttSheet" role="dialog" aria-modal="true" aria-label="マイタイムテーブル" style="z-index:160"><div class="psheet-panel" id="myttPanel"></div></div>
 <div class="psheet" id="mpSheet" role="dialog" aria-modal="true" aria-label="マイ回しプラン" style="z-index:155"><div class="psheet-panel" id="mpPanel"></div></div>
 <div class="psheet" id="recapSheet" role="dialog" aria-modal="true" aria-label="あなたの1年" style="z-index:156"><div class="psheet-panel" id="recapPanel"></div></div>
+<div class="psheet" id="logSheet" role="dialog" aria-modal="true" aria-label="行った記録" style="z-index:157"><div class="psheet-panel" id="logPanel"></div></div>
 <div class="psheet" id="ttfmSheet" role="dialog" aria-modal="true" aria-label="フォロー中のタイムテーブル管理" style="z-index:154"><div class="psheet-panel" id="ttfmPanel"></div></div>
 <div class="psheet" id="myttNoticeSheet" role="dialog" aria-modal="true" aria-label="マイタイムテーブルのお知らせ" style="z-index:175"><div class="psheet-panel" id="myttNoticePanel"></div></div>
 <div class="psheet" id="myttCalSheet" role="dialog" aria-modal="true" aria-label="カレンダーに追加" style="z-index:176"><div class="psheet-panel" id="myttCalPanel"></div></div>
@@ -8975,7 +8985,7 @@ function openModal(ev){
     + '<div class="memo-box"><div class="heat-title">メモ（自分だけが見えます）</div>'
     + '<textarea id="modalMemo" class="memo-input" rows="2" placeholder="行く理由・行かない理由など（例：仕事で行けない／推しの生誕と重なった）">'+esc(memoOf(ev.id))+'</textarea>'
     + '<div class="memo-row"><button type="button" class="mini-btn" id="modalMemoSave">メモを保存</button></div></div>'
-    + framesSectionHTML(ev)
+    + framesSectionHTML(ev) + logSectionHTML(ev)
     + '<div class="mini-acts-row">'
     + '<button class="mini-btn'+(isFav?" on":"")+'" type="button" id="modalFav">'+(isFav?"♥ お気に入り中":"♡ お気に入り")+'</button>'
     + '<button class="mini-btn" type="button" id="modalShare">共有</button>'
@@ -13092,6 +13102,87 @@ function framesListHTML(evid){
     return '<div class="frame-row"><span class="frame-main">'+esc(f.model||"（モデル名なし）")+(f.part? ' ・ '+esc(f.part) : '')+'</span>'+(f.memo? '<span class="frame-memo">'+esc(f.memo)+'</span>' : '<span class="frame-memo"></span>')+'<button type="button" class="frame-del" data-frame-del="'+esc(f.fid)+'" aria-label="この枠の記録を削除">✕</button></div>';
   }).join("");
 }
+/* ---------- 行った記録（v517）: 本人がチェックする観覧ノート ---------- */
+var LS_EVLOG="kg_eventlog_v1";
+function evLogLoad(){ try{ var o=JSON.parse(localStorage.getItem(LS_EVLOG)||"{}"); return (o && typeof o==="object")? o : {}; }catch(e){ return {}; } }
+function evLogSave(o){ try{ kgSafeSet(LS_EVLOG, JSON.stringify(o)); window.dispatchEvent(new CustomEvent("kg:favorites-change",{detail:{key:LS_EVLOG}})); }catch(e){} }
+function evLogOf(id){ var o=evLogLoad(); return o[id] || {w:0, seen:[], goods:[]}; }
+function evLogUpdate(id, fn){ var o=evLogLoad(); var cur=o[id] || {w:0, seen:[], goods:[]}; fn(cur); if(!cur.w && !(cur.seen||[]).length && !(cur.goods||[]).length) delete o[id]; else o[id]=cur; evLogSave(o); }
+function logSectionHTML(ev){
+  if(!ev || !ev.date || ev.date>todayStr()) return "";
+  var lg=evLogOf(ev.id);
+  var seen={}; (lg.seen||[]).forEach(function(n){ seen[n]=1; });
+  var goods={}; (lg.goods||[]).forEach(function(n){ goods[n]=1; });
+  var perfs=(ev.performers||[]).filter(Boolean);
+  var h='<div class="log-sec" id="logSection"><h4>行った記録</h4>';
+  h+='<button type="button" class="log-went'+(lg.w? " on":"")+'" data-log-went="'+ev.id+'">'+(lg.w? "✓ この公演に行った":"この公演に行った")+'</button>';
+  if(perfs.length){
+    h+='<p style="margin:10px 0 2px;font-size:13px;color:var(--muted)">見た出演者を押してください。見た人を押すと物販ボタンが出ます。</p>';
+    perfs.forEach(function(nm){
+      h+='<div class="log-perf"><button type="button" class="log-chip'+(seen[nm]? " on":"")+'" data-log-seen="'+ev.id+'" data-log-name="'+esc(nm)+'">'+esc(nm)+(seen[nm]? " を見た":"")+'</button>';
+      if(seen[nm]) h+='<button type="button" class="log-chip goods'+(goods[nm]? " on":"")+'" data-log-goods="'+ev.id+'" data-log-name="'+esc(nm)+'">物販'+(goods[nm]? " ✓":"")+'</button>';
+      h+='</div>';
+    });
+  } else {
+    h+='<p style="margin:10px 0 0;font-size:13px;color:var(--muted)">出演者の登録がない公演では、行ったかどうかだけ記録できます。</p>';
+  }
+  h+='<p style="margin:10px 0 0;font-size:12px;color:var(--muted)">記録は「特集」の「あなたの1年」の集計に使われます。端末と自分のアカウントの中だけに保存されます。</p></div>';
+  return h;
+}
+function logRerender(evId){
+  var box=document.getElementById("logSection"); if(!box) return;
+  var ev=allEvents.find(function(e){ return String(e.id)===String(evId); }); if(!ev) return;
+  var tmp=document.createElement("div"); tmp.innerHTML=logSectionHTML(ev);
+  if(tmp.firstChild) box.replaceWith(tmp.firstChild);
+}
+document.addEventListener("click", function(e){
+  var w=e.target.closest("[data-log-went]");
+  if(w){ var id=w.getAttribute("data-log-went"); evLogUpdate(id, function(cur){ cur.w=cur.w? 0:1; }); logRerender(id); return; }
+  var sn=e.target.closest("[data-log-seen]");
+  if(sn){ var id2=sn.getAttribute("data-log-seen"), nm=sn.getAttribute("data-log-name"); evLogUpdate(id2, function(cur){ cur.seen=cur.seen||[]; var i=cur.seen.indexOf(nm); if(i>=0){ cur.seen.splice(i,1); cur.goods=(cur.goods||[]).filter(function(g){ return g!==nm; }); } else { cur.seen.push(nm); cur.w=1; } }); logRerender(id2); return; }
+  var gd=e.target.closest("[data-log-goods]");
+  if(gd){ var id3=gd.getAttribute("data-log-goods"), nm3=gd.getAttribute("data-log-name"); evLogUpdate(id3, function(cur){ cur.goods=cur.goods||[]; var i=cur.goods.indexOf(nm3); if(i>=0) cur.goods.splice(i,1); else cur.goods.push(nm3); }); logRerender(id3); return; }
+});
+/* ---------- 行った記録ノート ---------- */
+function logNoteRows(){
+  var o=evLogLoad(), byId={}; allEvents.forEach(function(ev){ byId[ev.id]=ev; });
+  var rows=[];
+  Object.keys(o).forEach(function(id){ var ev=byId[id]; if(ev && o[id] && o[id].w) rows.push({ev:ev, log:o[id]}); });
+  rows.sort(function(a, b){ return a.ev.date<b.ev.date? 1 : (a.ev.date>b.ev.date? -1:0); });
+  return rows;
+}
+function renderLogNote(){
+  var panel=document.getElementById("logPanel"); if(!panel) return;
+  var rows=logNoteRows();
+  var h='<div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">行った記録</span><button type="button" class="ps-close" data-lognote-close aria-label="閉じる">✕</button></div>';
+  if(!rows.length){
+    h+='<p style="margin:14px 4px;color:var(--muted);font-size:14px;line-height:1.7">まだ記録がありません。終わった公演の詳細を開くと「行った記録」から、行った・見た・物販をチェックできます。</p>';
+  } else {
+    var lastMonth="";
+    rows.forEach(function(r){
+      var ym=r.ev.date.slice(0,7);
+      if(ym!==lastMonth){ lastMonth=ym; h+='<h4 style="margin:16px 4px 8px">'+esc(ym.replace("-", "年")+"月")+'</h4>'; }
+      var d=schedParseDs(r.ev.date);
+      h+='<button type="button" class="log-row" data-lognote-ev="'+r.ev.id+'"><strong>'+(d.getMonth()+1)+'/'+d.getDate()+'</strong> '+esc(r.ev.title||"")+'<br><span style="color:var(--muted);font-size:13px">'+esc(stripVenueSuffix(r.ev.venue||""))+'</span>';
+      if((r.log.seen||[]).length) h+='<br><span style="font-size:13px">見た: '+esc(r.log.seen.join("、"))+'</span>';
+      if((r.log.goods||[]).length) h+='<br><span style="font-size:13px;color:#6a1b9a">物販: '+esc(r.log.goods.join("、"))+'</span>';
+      h+='</button>';
+    });
+  }
+  panel.innerHTML=h;
+}
+function openLogNote(){ renderLogNote(); var sh=document.getElementById("logSheet"); if(sh){ sh.classList.add("open"); var p=document.getElementById("logPanel"); if(p) p.scrollTop=0; } }
+function closeLogNote(){ var sh=document.getElementById("logSheet"); if(sh) sh.classList.remove("open"); }
+(function(){
+  var panel=document.getElementById("logPanel");
+  if(panel) panel.addEventListener("click", function(e){
+    if(e.target.closest("[data-lognote-close]")){ closeLogNote(); return; }
+    var b=e.target.closest("[data-lognote-ev]");
+    if(b){ var ev=allEvents.find(function(x){ return String(x.id)===b.getAttribute("data-lognote-ev"); }); if(ev){ closeLogNote(); openModal(ev); } }
+  });
+  var sh=document.getElementById("logSheet");
+  if(sh) sh.addEventListener("click", function(e){ if(e.target===sh) closeLogNote(); });
+})();
 function framesSectionHTML(ev){
   if(String(ev.category||"")!=="撮影会" && String(ev.title||"").indexOf("撮影会")<0) return "";
   return '<div class="frames-box"><div class="heat-title">撮った枠（自分だけが見えます）</div>'
@@ -16585,6 +16676,7 @@ function renderTlMe(){
     +'<button type="button" data-tlme="lists"'+(tlMePanel==="lists"?' class="on"':'')+'><strong>'+myLists.length+'</strong><span>リスト</span></button>'
     +'<button type="button" data-tlme="ttf"'+(tlMePanel==="ttf"?' class="on"':'')+'><strong>'+tlMeTtfList().length+'</strong><span>TTフォロー</span></button>'
     +'<button type="button" data-tlme="oshiimg"><strong>'+favPerfs.size+'</strong><span>推しの予定画像</span></button>'
+    +'<button type="button" data-tlme="lognote"><strong>'+logNoteRows().length+'</strong><span>行った記録</span></button>'
     +'</div>'
     +(tlMePanel==="follow"? '<div class="tl-me-panel">'+tlMeFollowHTML()+'</div>' : '')
     +(tlMePanel==="plan"? '<div class="tl-me-panel"><div class="tl-me-panel-t">今日の回し'+(planPatterns.length>1 && activePattern()? '（'+esc(activePattern().name)+'）' : '')+'</div>'+(planRows? '<div class="tl-me-slots">'+planRows+'</div>' : '<p class="tl-me-empty">'+(planIds.size? '今日のプランはありません。' : '今日のプランはまだありません。イベントの詳細から「回しプラン」に入れられます。')+'</p>')+(slots.length? '<button type="button" class="tl-me-more" data-tlme-scope="plan">回しプランを全部見る（'+slots.length+'件）</button>' : '')+'</div>' : '')
@@ -19141,6 +19233,7 @@ function kgRecapCanvas(year){
     cx.fillStyle=gg; cx.font=kgFF(800, top? 96:76); cx.textAlign="center";
     cx.fillText(String(r.count), stubX+84, y+h/2+16);
     cx.fillStyle="#8a7f88"; cx.font=kgFF(700, 24); cx.fillText("公演", stubX+84, y+h/2+(top? 58:48));
+    if(r.goods){ cx.fillStyle="#6a1b9a"; cx.font=kgFF(700, 20); cx.fillText("物販"+r.goods+"回", stubX+84, y+h/2+(top? 84:70)); }
     cx.textAlign="left";
     y+=h+14;
   });
@@ -19406,6 +19499,14 @@ var RECAP_COLS=["#d6336c", "#6a1b9a", "#2471a3", "#00838f", "#b3541e", "#2e7d32"
 function recapColorOf(nm){ var sm=0; nm=String(nm||""); for(var i=0; i<nm.length; i++) sm+=nm.charCodeAt(i); return RECAP_COLS[sm%RECAP_COLS.length]; }
 function recapData(year){
   var byId={}; allEvents.forEach(function(ev){ byId[ev.id]=ev; });
+  var logs=evLogLoad(), seenC={}, goodsC={}, logActed={};
+  Object.keys(logs).forEach(function(id){ var ev=byId[id], lg=logs[id]; if(!ev || !lg || !lg.w) return; if(String(ev.date||"").slice(0,4)!==String(year)) return; logActed[ev.id]=ev; (lg.seen||[]).forEach(function(nm){ seenC[nm]=(seenC[nm]||0)+1; }); (lg.goods||[]).forEach(function(nm){ goodsC[nm]=(goodsC[nm]||0)+1; }); });
+  if(Object.keys(logActed).length){
+    var lrows=Object.keys(seenC).map(function(nm){ return {name:nm, count:seenC[nm], goods:goodsC[nm]||0}; });
+    lrows.sort(function(a, b){ return b.count-a.count || b.goods-a.goods || (a.name<b.name? -1:1); });
+    var lvenues={}; Object.keys(logActed).forEach(function(id){ var v=stripVenueSuffix(logActed[id].venue||""); if(v) lvenues[v]=1; });
+    return {rows:lrows, total:Object.keys(logActed).length, venues:Object.keys(lvenues).length, year:year, logged:true};
+  }
   var acted={};
   function mark(id){ var ev=byId[id]; if(ev && String(ev.date||"").slice(0,4)===String(year)) acted[ev.id]=ev; }
   wantEvents.forEach(mark); intEvents.forEach(mark); favEvents.forEach(mark); planIds.forEach(mark);
@@ -19422,7 +19523,7 @@ function recapData(year){
 }
 function recapText(){
   var rd=recapData(recapState.year), L=[recapState.year+"年、あなたが会いに行った人たち。", "いちばん多く選んだお目当ては？", ""];
-  rd.rows.slice(0, 10).forEach(function(r, i){ L.push((i+1)+". "+r.name+"（"+r.count+"公演）"); });
+  rd.rows.slice(0, 10).forEach(function(r, i){ L.push((i+1)+". "+r.name+"（"+r.count+"公演"+(r.goods? "・物販"+r.goods+"回":"")+"）"); });
   L.push("", "全"+rd.total+"公演 ・ "+rd.venues+"会場", "関西イベントガイド "+KG_ORIGIN+"/");
   return L.join("\n");
 }
@@ -19439,12 +19540,13 @@ function renderRecap(){
     h+='<p style="margin:10px 4px;color:var(--muted);font-size:14px;line-height:1.7">まだ集計できる記録がありません。推しを登録したり、公演に「行きたい」「気になる」を付けたり、回しプランやマイタイムテーブルに入れると、ここにランキングが出ます。</p>';
   } else {
     rd.rows.slice(0, 20).forEach(function(r, i){
-      h+='<div class="recap-ticket'+(i===0? " top":"")+'"><div class="recap-main"><span class="recap-rank">'+(i+1)+'.</span><span class="recap-av" style="background:'+recapColorOf(r.name)+'">'+esc(String(r.name).slice(0,1))+'</span><span class="recap-name">'+esc(r.name)+'</span></div><div class="recap-stub"><span class="recap-cnt">'+r.count+' <small>公演</small></span></div></div>';
+      h+='<div class="recap-ticket'+(i===0? " top":"")+'"><div class="recap-main"><span class="recap-rank">'+(i+1)+'.</span><span class="recap-av" style="background:'+recapColorOf(r.name)+'">'+esc(String(r.name).slice(0,1))+'</span><span style="min-width:0"><span class="recap-name">'+esc(r.name)+'</span>'+(r.goods? '<span style="display:block;font-size:12px;color:var(--muted)">物販 '+r.goods+'回</span>':"")+'</span></div><div class="recap-stub"><span class="recap-cnt">'+r.count+' <small>公演</small></span></div></div>';
     });
     h+='<p style="margin:12px 4px 4px;font-size:14px">全'+rd.total+'公演 ・ '+rd.venues+'会場</p>';
     h+='<div style="display:flex;gap:8px;margin:10px 4px"><button type="button" class="btn-accent" data-recap-share>画像で共有</button><button type="button" class="btn-ghost" data-recap-save>画像を保存</button></div>';
   }
-  h+='<p style="margin:12px 4px 20px;color:var(--muted);font-size:12px;line-height:1.7">集計の基準: その年に「行きたい・気になる・お気に入り・回しプラン・マイタイムテーブル」で選んだ公演を数え、推しが出演する公演はその人の公演として数えます。集計は端末の中だけで行い、外に送りません。</p>';
+  h+='<div style="margin:12px 4px"><button type="button" class="btn-ghost" data-recap-log>行った記録をつける・直す</button></div>';
+  h+='<p style="margin:12px 4px 20px;color:var(--muted);font-size:12px;line-height:1.7">'+(rd.logged? "集計の基準: 公演の詳細でチェックした「行った・見た・物販」の記録から集計しています。" : "集計の基準: その年に「行きたい・気になる・お気に入り・回しプラン・マイタイムテーブル」で選んだ公演を数え、推しが出演する公演はその人の公演として数えます。公演の詳細で「行った記録」をチェックすると、そちらの記録で集計します。")+'集計は端末の中だけで行い、外に送りません。</p>';
   panel.innerHTML=h;
 }
 function openRecap(){
@@ -19459,6 +19561,7 @@ function closeRecap(){ var sh=document.getElementById("recapSheet"); if(sh) sh.c
   if(panel) panel.addEventListener("click", function(e){
     if(e.target.closest("[data-recap-close]")){ closeRecap(); return; }
     var yb=e.target.closest("[data-recap-year]"); if(yb){ recapState.year=+yb.getAttribute("data-recap-year"); renderRecap(); return; }
+    if(e.target.closest("[data-recap-log]")){ closeRecap(); openLogNote(); return; }
     if(e.target.closest("[data-recap-save]")){ var cv=kgRecapCanvas(recapState.year); if(cv) cv.toBlob(function(b){ kgSaveImageBlob(b, "recap-"+recapState.year+".png"); }); return; }
     if(e.target.closest("[data-recap-share]")){ var cv2=kgRecapCanvas(recapState.year); if(cv2) cv2.toBlob(function(b){ kgShareImageBlob(b, "recap-"+recapState.year+".png"); }); return; }
   });
@@ -19800,6 +19903,7 @@ function refreshTlLogin(){
     if(v==="plan"){ tlMePanel=tlMePanel==="plan"? null : "plan"; renderTlMe(); return; }
     if(v==="lists"){ tlMePanel=tlMePanel==="lists"? null : "lists"; renderTlMe(); return; }
     if(v==="oshiimg"){ if(!favPerfs.size){ toast("推しを登録すると、その予定だけをまとめた画像が作れます"); return; } openOshiSchedImg(); return; }
+    if(v==="lognote"){ openLogNote(); return; }
     if(v==="ttf"){ tlMePanel=tlMePanel==="ttf"? null : "ttf"; renderTlMe(); return; }
     closeTimeline(); view=v; render(); window.scrollTo(0,0);
   });
