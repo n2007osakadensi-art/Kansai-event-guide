@@ -1814,7 +1814,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v526';
+  window.__kgShell='v527';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2827,6 +2827,33 @@
 <div class="psheet" id="mpSheet" role="dialog" aria-modal="true" aria-label="マイ回しプラン" style="z-index:155"><div class="psheet-panel" id="mpPanel"></div></div>
 <div class="psheet" id="recapSheet" role="dialog" aria-modal="true" aria-label="あなたの1年" style="z-index:156"><div class="psheet-panel" id="recapPanel"></div></div>
 <div class="psheet" id="logSheet" role="dialog" aria-modal="true" aria-label="推し活ノート" style="z-index:157"><div class="psheet-panel" id="logPanel"></div></div>
+<style>
+#dcPanel{padding:14px 14px 30px}
+.dc-head{display:flex;justify-content:space-between;align-items:center}
+.dc-head h3{margin:0;font-size:17px}
+.dc-x{border:none;background:transparent;font-size:20px;color:inherit;padding:4px 8px}
+.dc-daterow{display:flex;gap:6px;align-items:center;margin:10px 0 4px;flex-wrap:wrap}
+.dc-daterow button,.dc-bulk button{padding:7px 11px;border-radius:9px;border:1px solid rgba(128,128,128,.45);background:transparent;color:inherit;font-size:13px}
+.dc-daterow input[type=date]{padding:6px;border-radius:8px;border:1px solid rgba(128,128,128,.45);background:transparent;color:inherit;font-size:13px}
+.dc-date{font-size:13px;opacity:.8}
+.dc-sum{font-size:13.5px;font-weight:600;margin:6px 0}
+.dc-cats{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.dc-chip{padding:6px 9px;border-radius:999px;border:1px solid rgba(128,128,128,.45);background:transparent;color:inherit;font-size:12.5px}
+.dc-bulk{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.dc-row{display:flex;gap:8px;align-items:flex-start;padding:9px 8px;border-bottom:1px solid rgba(128,128,128,.25);cursor:pointer}
+.dc-row.on{background:rgba(64,140,255,.14)}
+.dc-box{width:22px;height:22px;border:2px solid rgba(128,128,128,.6);border-radius:6px;text-align:center;line-height:19px;flex:none;font-weight:700;font-size:13px}
+.dc-row.on .dc-box{background:#2f7cf6;color:#fff;border-color:#2f7cf6}
+.dc-time{flex:none;width:56px;font-weight:600;font-size:13px;padding-top:2px}
+.dc-row.cmp .dc-time{width:86px}
+.dc-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.dc-title{font-weight:600;font-size:14.5px}
+.dc-sub{font-size:12px;opacity:.75;margin-top:2px}
+.dc-open{flex:none;padding:6px 9px;border-radius:8px;border:1px solid rgba(128,128,128,.45);background:transparent;color:inherit;font-size:12.5px}
+.dc-ov{flex:none;color:#d33;font-size:11.5px;font-weight:700;padding-top:3px}
+.dc-empty{padding:18px 4px;opacity:.75}
+</style>
+<div class="psheet" id="dcSheet" role="dialog" aria-modal="true" aria-label="当日チェック" style="z-index:158"><div class="psheet-panel" id="dcPanel"></div></div>
 <div class="psheet" id="ttfmSheet" role="dialog" aria-modal="true" aria-label="フォロー中のタイムテーブル管理" style="z-index:154"><div class="psheet-panel" id="ttfmPanel"></div></div>
 <div class="psheet" id="myttNoticeSheet" role="dialog" aria-modal="true" aria-label="マイタイムテーブルのお知らせ" style="z-index:175"><div class="psheet-panel" id="myttNoticePanel"></div></div>
 <div class="psheet" id="myttCalSheet" role="dialog" aria-modal="true" aria-label="カレンダーに追加" style="z-index:176"><div class="psheet-panel" id="myttCalPanel"></div></div>
@@ -13300,6 +13327,118 @@ function closeLogNote(){ var sh=document.getElementById("logSheet"); if(sh) sh.c
   var sh=document.getElementById("logSheet");
   if(sh) sh.addEventListener("click", function(e){ if(e.target===sh) closeLogNote(); });
 })();
+/* ===== 当日チェック（管理者専用）: その日の公演をタップで選んで件数・比較 ===== */
+var LS_DAYCHECK="kg_daycheck_v1";
+var dcDate=todayStr(), dcMode="pick", dcWired=false;
+function dcLoad(){ try{ return JSON.parse(localStorage.getItem(LS_DAYCHECK)||"{}")||{}; }catch(e){ return {}; } }
+function dcSave(map){ try{ localStorage.setItem(LS_DAYCHECK, JSON.stringify(map)); }catch(e){} }
+function dcSelSet(){ var m=dcLoad(); var s={}; (m[dcDate]||[]).forEach(function(id){ s[String(id)]=1; }); return s; }
+function dcEventsOf(dateStr){
+  var seen={}, out=[];
+  allEvents.forEach(function(ev){
+    if(!ev || !ev.date) return;
+    if(!contentPass(ev,{ignoreEnded:true})) return;
+    if(!(ev.date<=dateStr && effectiveEnd(ev)>=dateStr)) return;
+    if(isLongRun(ev)){ var pd=perfDaysOf(ev); if(!(pd.length>=3 && pd.indexOf(dateStr)>=0)) return; }
+    var k=String(ev.id); if(seen[k]) return; seen[k]=1; out.push(ev);
+  });
+  out.sort(function(a,b){ var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin; if(as!==bs) return as-bs; return String(a.title||"").localeCompare(String(b.title||"")); });
+  return out;
+}
+function dcCatOf(ev){ return (ev.categories && ev.categories.length? ev.categories[0] : ev.category) || "その他"; }
+function dcToggle(id){
+  var m=dcLoad(); var a=m[dcDate]||[]; var k=String(id); var i=a.indexOf(k);
+  if(i>=0) a.splice(i,1); else a.push(k);
+  m[dcDate]=a; dcSave(m); renderDayCheck();
+}
+function dcBulk(kind){
+  var m=dcLoad(); var cur={}; (m[dcDate]||[]).forEach(function(id){ cur[String(id)]=1; });
+  dcEventsOf(dcDate).forEach(function(ev){ var k=String(ev.id);
+    if(kind==="all") cur[k]=1; else if(kind==="clear") delete cur[k];
+    else if(kind==="invert"){ if(cur[k]) delete cur[k]; else cur[k]=1; } });
+  m[dcDate]=Object.keys(cur); dcSave(m); renderDayCheck();
+}
+function dcCatToggle(cat){
+  var m=dcLoad(); var cur={}; (m[dcDate]||[]).forEach(function(id){ cur[String(id)]=1; });
+  var evs=dcEventsOf(dcDate).filter(function(ev){ return dcCatOf(ev)===cat; });
+  var allOn=evs.length>0 && evs.every(function(ev){ return cur[String(ev.id)]; });
+  evs.forEach(function(ev){ var k=String(ev.id); if(allOn) delete cur[k]; else cur[k]=1; });
+  m[dcDate]=Object.keys(cur); dcSave(m); renderDayCheck();
+}
+function dcOverlapIds(evs){
+  var ids={}; var arr=evs.filter(function(ev){ return ev.startMin!=null; });
+  for(var i=0;i<arr.length;i++) for(var j=i+1;j<arr.length;j++){
+    var a=arr[i], b=arr[j];
+    var ae=a.endMin!=null?a.endMin:a.startMin+60, be=b.endMin!=null?b.endMin:b.startMin+60;
+    if(a.startMin<be && b.startMin<ae){ ids[String(a.id)]=1; ids[String(b.id)]=1; }
+  }
+  return ids;
+}
+function renderDayCheck(){
+  var p=document.getElementById("dcPanel"); if(!p) return;
+  var st=p.scrollTop||0;
+  var evs=dcEventsOf(dcDate), sel=dcSelSet();
+  var selCount=evs.filter(function(ev){ return sel[String(ev.id)]; }).length;
+  var h="";
+  h+='<div class="dc-head"><h3>当日チェック（管理者）</h3><button type="button" class="dc-x" data-dc="close" aria-label="閉じる">×</button></div>';
+  h+='<div class="dc-daterow"><button type="button" data-dc="prev">‹ 前日</button><input type="date" id="dcDateIn" value="'+dcDate+'"><button type="button" data-dc="next">翌日 ›</button><button type="button" data-dc="today">今日</button></div>';
+  h+='<div class="dc-date">'+esc(fmtDateFull(dcDate))+'</div>';
+  h+='<div class="dc-sum">全 '+evs.length+' 件 ／ 選択 '+selCount+' 件 ／ 未選択 '+(evs.length-selCount)+' 件</div>';
+  if(dcMode==="pick"){
+    var cats={}; evs.forEach(function(ev){ var c=dcCatOf(ev); cats[c]=cats[c]||{all:0,sel:0}; cats[c].all++; if(sel[String(ev.id)]) cats[c].sel++; });
+    var names=Object.keys(cats);
+    if(names.length) h+='<div class="dc-cats">'+names.map(function(c){ return '<button type="button" class="dc-chip" data-dc="cat" data-cat="'+esc(c)+'">'+esc(c)+' '+cats[c].sel+'/'+cats[c].all+'</button>'; }).join("")+'</div>';
+    h+='<div class="dc-bulk"><button type="button" data-dc="all">全選択</button><button type="button" data-dc="clear">全解除</button><button type="button" data-dc="invert">反転</button><button type="button" class="dc-mode" data-dc="mode">選択した公演を比較 →</button></div>';
+    if(!evs.length) h+='<div class="dc-empty">この日のイベントはありません</div>';
+    h+=evs.map(function(ev){
+      var on=!!sel[String(ev.id)];
+      var t=ev.startMin!=null? minToTime(ev.startMin) : "時刻未定";
+      return '<div class="dc-row'+(on?" on":"")+'" data-dc="row" data-id="'+ev.id+'"><span class="dc-box">'+(on?"✓":"")+'</span><span class="dc-time">'+esc(t)+'</span><span class="dc-main"><span class="dc-title">'+esc(ev.title||"")+'</span><span class="dc-sub">'+esc(ev.venue||"")+' ・ '+esc(dcCatOf(ev))+(ev.price?' ・ '+esc(ev.price):"")+'</span></span><button type="button" class="dc-open" data-dc="open" data-id="'+ev.id+'">詳細</button></div>';
+    }).join("");
+  } else {
+    var chosen=evs.filter(function(ev){ return sel[String(ev.id)]; });
+    var ov=dcOverlapIds(chosen);
+    var vcats={}, venues={};
+    chosen.forEach(function(ev){ vcats[dcCatOf(ev)]=(vcats[dcCatOf(ev)]||0)+1; if(ev.venue) venues[ev.venue]=1; });
+    h+='<div class="dc-bulk"><button type="button" data-dc="mode">← 選択に戻る</button></div>';
+    h+='<div class="dc-sum">選択 '+chosen.length+' 件 ／ 会場 '+Object.keys(venues).length+' か所'+(Object.keys(vcats).length? ' ／ '+Object.keys(vcats).map(function(c){ return esc(c)+" "+vcats[c]+"件"; }).join("・") : "")+'</div>';
+    if(!chosen.length) h+='<div class="dc-empty">まだ選択されていません。選択画面でタップして選んでください</div>';
+    h+=chosen.map(function(ev){
+      var tr=ev.startMin!=null? (minToTime(ev.startMin)+(ev.endMin!=null? "–"+minToTime(ev.endMin) : "")) : "時刻未定";
+      return '<div class="dc-row cmp"><span class="dc-time">'+esc(tr)+'</span><span class="dc-main"><span class="dc-title">'+esc(ev.title||"")+'</span><span class="dc-sub">'+esc(ev.venue||"")+' ・ '+esc(dcCatOf(ev))+(ev.price?' ・ '+esc(ev.price):"")+'</span></span>'+(ov[String(ev.id)]?'<span class="dc-ov">時間が重なり</span>':"")+'</div>';
+    }).join("");
+  }
+  p.innerHTML=h;
+  p.scrollTop=st;
+}
+function dcWire(){
+  if(dcWired) return; dcWired=true;
+  var p=document.getElementById("dcPanel"); if(!p) return;
+  p.addEventListener("click", function(e){
+    var t=e.target && e.target.closest? e.target.closest("[data-dc]") : null; if(!t) return;
+    var act=t.getAttribute("data-dc");
+    if(act==="close") closeDayCheck();
+    else if(act==="prev"){ dcDate=addDays(dcDate,-1); renderDayCheck(); }
+    else if(act==="next"){ dcDate=addDays(dcDate,1); renderDayCheck(); }
+    else if(act==="today"){ dcDate=todayStr(); renderDayCheck(); }
+    else if(act==="mode"){ dcMode=(dcMode==="pick"?"compare":"pick"); renderDayCheck(); }
+    else if(act==="all"||act==="clear"||act==="invert") dcBulk(act);
+    else if(act==="cat") dcCatToggle(t.getAttribute("data-cat"));
+    else if(act==="row") dcToggle(t.getAttribute("data-id"));
+    else if(act==="open"){
+      var id=t.getAttribute("data-id"), ev=null;
+      allEvents.forEach(function(x){ if(String(x.id)===String(id)) ev=x; });
+      closeDayCheck(); if(ev) setTimeout(function(){ openModal(ev); }, 60);
+    }
+  });
+  p.addEventListener("change", function(e){
+    if(e.target && e.target.id==="dcDateIn" && e.target.value){ dcDate=e.target.value; renderDayCheck(); }
+  });
+  var sh=document.getElementById("dcSheet");
+  if(sh) sh.addEventListener("click", function(e){ if(e.target===sh) closeDayCheck(); });
+}
+function openDayCheck(){ dcWire(); dcDate=todayStr(); dcMode="pick"; renderDayCheck(); var sh=document.getElementById("dcSheet"); if(sh){ sh.classList.add("open"); var p=document.getElementById("dcPanel"); if(p) p.scrollTop=0; } }
+function closeDayCheck(){ var sh=document.getElementById("dcSheet"); if(sh) sh.classList.remove("open"); }
 function framesSectionHTML(ev){
   if(String(ev.category||"")!=="撮影会" && String(ev.title||"").indexOf("撮影会")<0) return "";
   return '<div class="frames-box"><div class="heat-title">撮った枠（自分だけが見えます）</div>'
@@ -14875,6 +15014,7 @@ function renderSettings(){
   h+='<div class="set-sec">データ</div>';
   h+=goRow("reload", "データを再読み込み", "最新のイベント情報を取り直します");
   if(kgAdminOn()) h+=togRow("shard", "月別JSONの先行読み（試験）", "11月・12月分を先に表示します。問題があればオフにしてください", shardModeOn());
+  if(kgAdminOn()) h+=goRow("daycheck", "当日チェック（管理者）", "その日のイベントをタップで選んで、件数の確認と比較ができます");
   h+='<div style="font-size:12.5px;color:var(--muted);line-height:1.6">バージョン '+(window.__kgShell||"")+'／イベント '+allEvents.length+'件</div>';
   h+='<div class="set-sec">案内</div>';
   h+=goRow("help", "使い方を開く", "機能ごとの説明と、サンプルアカウントの見本があります");
@@ -14893,6 +15033,8 @@ function settingsAction(act){
     var ab=document.getElementById("kg-account-open"); if(ab) ab.click();
   } else if(act==="prefs"){
     var pt=document.querySelector('.view-tab[data-view="prefs"]'); if(pt) pt.click();
+  } else if(act==="daycheck"){
+    openDayCheck();
   } else if(act==="reload"){
     var rb=document.getElementById("reloadBtn"); if(rb) rb.click(); else location.reload();
   } else if(act==="help"){
