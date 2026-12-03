@@ -1142,6 +1142,11 @@
   .ev-stamps .ev-stamp{position:static}
   .modal-media .ev-stamp{top:12px}
   .modal-media .ev-stamps{top:12px}
+  .ev-stamp.st-venue,.ev-stamp.st-time{font-size:12px;letter-spacing:.02em}
+  .card-change{margin:6px 0 0;font-size:13px;font-weight:700;color:#b02a2a;background:#fdf0f0;border-radius:6px;padding:4px 8px}
+  .change-notice{border:2px solid #c22f2f;background:#fdf3f3;border-radius:10px;padding:10px 14px;margin:10px 0}
+  .change-notice-t{font-weight:900;color:#c22f2f;font-size:15px;margin-bottom:4px}
+  .change-notice ul{margin:0;padding-left:18px;font-size:14px;line-height:1.6}
   .badge-now{position:absolute;left:8px;bottom:8px;z-index:3;background:var(--accent);color:#fff;font-size:12px;font-weight:800;border-radius:999px;padding:4px 10px}
   .badge-pending{position:absolute;left:8px;top:8px;z-index:3;background:#b8860b;color:#fff;font-size:12px;font-weight:800;border-radius:999px;padding:4px 10px}
   .pending-note{margin:10px 0 0;font-size:13px;line-height:1.6;font-weight:700;color:#8a6508;background:#fdf3d7;border:1px solid #e3c565;border-radius:10px;padding:10px 12px}
@@ -1809,7 +1814,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v522';
+  window.__kgShell='v523';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -4277,6 +4282,7 @@ function cardHTML(ev){
     + (nextPerf?'<p class="card-next">'+esc(nextPerf)+'</p>':"")
     + '<h3 class="card-title">'+esc(ev.title)+'</h3>'
     + (ev.venue?'<p class="card-venue">'+esc(ev.venue)+vsChipHTML(ev)+'</p>':"")
+    + changeLineHTML(ev)
     + '<div class="card-foot">'
     + (ev.category?'<span class="cat-chip" style="background:'+catColor(ev.category)+'">'+catIcon(ev.category,13)+esc(ev.category)+'</span>':"")
     + (pc?'<span class="badge-long" style="border-color:var(--gold);color:var(--gold)">'+PRICE_LABELS[pc]+'</span>':"")
@@ -5417,6 +5423,24 @@ function stampsHTML(ev){
   var l=evStampsOf(ev);
   if(!l.length) return "";
   return '<span class="ev-stamps">'+l.map(function(st){ return '<span class="ev-stamp '+st.cls+'"'+(st.style? ' style="'+st.style+'"':"")+'>'+st.text+'</span>'; }).join("")+'</span>';
+}
+function changeStampsOf(ev){
+  return evStampsOf(ev).filter(function(st){ return st.cls==="st-venue" || st.cls==="st-time"; }).map(function(st){
+    var label= st.cls==="st-venue"? "会場変更" : "時間変更";
+    var detail= st.text.indexOf(label)===0? st.text.slice(label.length).trim() : "";
+    if(!detail) detail= stampChangeDetail(ev, st.cls==="st-venue"? "venue" : "time");
+    return {label:label, detail:detail};
+  });
+}
+function changeLineHTML(ev){
+  var cs=changeStampsOf(ev); if(!cs.length) return "";
+  var parts=cs.map(function(c){ return (c.label==="会場変更"? "会場" : "時間")+(c.detail? " "+c.detail : "変更あり"); });
+  return '<p class="card-change">変更：'+esc(parts.join(" ・ "))+'</p>';
+}
+function changeNoticeHTML(ev){
+  var cs=changeStampsOf(ev); if(!cs.length) return "";
+  var lines=cs.map(function(c){ return '<li>'+esc(c.label)+(c.detail? "："+esc(c.detail.replace(/→/g, " → ")) : "（詳細は下の備考をご確認ください）")+'</li>'; }).join("");
+  return '<div class="change-notice"><div class="change-notice-t">変更のお知らせ</div><ul>'+lines+'</ul></div>';
 }
 function stampOvLabel(ov){
   if(!ov) return "";
@@ -9003,6 +9027,7 @@ function openModal(ev){
     + '<div class="close-row"><span class="cat-chip" style="background:'+catColor(ev.category)+'">'+catIcon(ev.category,13)+esc(ev.category||"イベント")+'</span>'
     + '<button class="close-btn" type="button" id="modalClose" aria-label="閉じる">✕</button></div>'
     + '<h2 id="modalTitle">'+esc(ev.title)+'</h2>'
+    + changeNoticeHTML(ev)
     + (ev._pending?'<p class="pending-note">反映待ち：あなたが送信した内容を、この端末だけに表示しています。確認のうえガイドへ反映されると、正式な掲載に切り替わります。</p>':"")
     + (relIsMinimal(ev) && !isEnded(ev)?'<p class="pending-note">次回開催の告知時点の情報です。時刻・出演者・料金などの詳細は後日発表されます。</p>':"")
     + '<dl class="detail">'
