@@ -1804,7 +1804,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v517';
+  window.__kgShell='v519';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2339,7 +2339,7 @@
     <div class="special-grid" id="specialsList">
       <button type="button" class="special-card" data-special="recap" data-kw="ふりかえり 振り返り 年間 お目当て ランキング わたし">
         <span class="special-band" style="background:#d6336c"></span>
-        <h3>あなたの2026年</h3>
+        <h3 id="recapCardTitle">あなたの2026年</h3>
         <p>今年、あなたが会いに行った人たち。行きたい・回しプラン・マイタイムテーブルなどの記録から、端末の中だけで集計します。</p>
         <span class="special-cnt" id="recapCnt"></span>
       </button>
@@ -13107,7 +13107,7 @@ var LS_EVLOG="kg_eventlog_v1";
 function evLogLoad(){ try{ var o=JSON.parse(localStorage.getItem(LS_EVLOG)||"{}"); return (o && typeof o==="object")? o : {}; }catch(e){ return {}; } }
 function evLogSave(o){ try{ kgSafeSet(LS_EVLOG, JSON.stringify(o)); window.dispatchEvent(new CustomEvent("kg:favorites-change",{detail:{key:LS_EVLOG}})); }catch(e){} }
 function evLogOf(id){ var o=evLogLoad(); return o[id] || {w:0, seen:[], goods:[]}; }
-function evLogUpdate(id, fn){ var o=evLogLoad(); var cur=o[id] || {w:0, seen:[], goods:[]}; fn(cur); if(!cur.w && !(cur.seen||[]).length && !(cur.goods||[]).length) delete o[id]; else o[id]=cur; evLogSave(o); }
+function evLogUpdate(id, fn){ var o=evLogLoad(); var cur=o[id] || {w:0, seen:[], goods:[]}; fn(cur); if(!cur.w && !(cur.seen||[]).length && !(cur.goods||[]).length && !Object.keys(cur.cheki||{}).some(function(k){ return cur.cheki[k]>0; })) delete o[id]; else o[id]=cur; evLogSave(o); }
 function logSectionHTML(ev){
   if(!ev || !ev.date || ev.date>todayStr()) return "";
   var lg=evLogOf(ev.id);
@@ -13121,6 +13121,7 @@ function logSectionHTML(ev){
     perfs.forEach(function(nm){
       h+='<div class="log-perf"><button type="button" class="log-chip'+(seen[nm]? " on":"")+'" data-log-seen="'+ev.id+'" data-log-name="'+esc(nm)+'">'+esc(nm)+(seen[nm]? " を見た":"")+'</button>';
       if(seen[nm]) h+='<button type="button" class="log-chip goods'+(goods[nm]? " on":"")+'" data-log-goods="'+ev.id+'" data-log-name="'+esc(nm)+'">物販'+(goods[nm]? " ✓":"")+'</button>';
+      if(seen[nm]){ var cn=(lg.cheki||{})[nm]||0; h+='<span style="margin-left:auto;font-size:13px;white-space:nowrap"><button type="button" class="log-chip" data-log-cheki="-1" data-log-ev="'+ev.id+'" data-log-name="'+esc(nm)+'">−</button> チェキ '+cn+'枚 <button type="button" class="log-chip" data-log-cheki="1" data-log-ev="'+ev.id+'" data-log-name="'+esc(nm)+'">＋</button></span>'; }
       h+='</div>';
     });
   } else {
@@ -13140,6 +13141,8 @@ document.addEventListener("click", function(e){
   if(w){ var id=w.getAttribute("data-log-went"); evLogUpdate(id, function(cur){ cur.w=cur.w? 0:1; }); logRerender(id); return; }
   var sn=e.target.closest("[data-log-seen]");
   if(sn){ var id2=sn.getAttribute("data-log-seen"), nm=sn.getAttribute("data-log-name"); evLogUpdate(id2, function(cur){ cur.seen=cur.seen||[]; var i=cur.seen.indexOf(nm); if(i>=0){ cur.seen.splice(i,1); cur.goods=(cur.goods||[]).filter(function(g){ return g!==nm; }); } else { cur.seen.push(nm); cur.w=1; } }); logRerender(id2); return; }
+  var ck=e.target.closest("[data-log-cheki]");
+  if(ck){ var idc=ck.getAttribute("data-log-ev"), nmc=ck.getAttribute("data-log-name"), dc=+ck.getAttribute("data-log-cheki"); evLogUpdate(idc, function(cur){ cur.cheki=cur.cheki||{}; cur.cheki[nmc]=Math.max(0, (cur.cheki[nmc]||0)+dc); if(!cur.cheki[nmc]) delete cur.cheki[nmc]; }); logRerender(idc); return; }
   var gd=e.target.closest("[data-log-goods]");
   if(gd){ var id3=gd.getAttribute("data-log-goods"), nm3=gd.getAttribute("data-log-name"); evLogUpdate(id3, function(cur){ cur.goods=cur.goods||[]; var i=cur.goods.indexOf(nm3); if(i>=0) cur.goods.splice(i,1); else cur.goods.push(nm3); }); logRerender(id3); return; }
 });
@@ -13155,6 +13158,7 @@ function renderLogNote(){
   var panel=document.getElementById("logPanel"); if(!panel) return;
   var rows=logNoteRows();
   var h='<div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">行った記録</span><button type="button" class="ps-close" data-lognote-close aria-label="閉じる">✕</button></div>';
+  if(rows.length){ var tCk=0, tFr=0; rows.forEach(function(r){ Object.keys(r.log.cheki||{}).forEach(function(n){ tCk+=r.log.cheki[n]||0; }); tFr+=framesForEvent(r.ev.id).length; }); h+='<p style="margin:10px 4px 0;font-size:14px">全'+rows.length+'公演'+(tCk? ' ・ チェキ '+tCk+'枚':"")+(tFr? ' ・ 撮った枠 '+tFr+'枠':"")+'</p>'; }
   if(!rows.length){
     h+='<p style="margin:14px 4px;color:var(--muted);font-size:14px;line-height:1.7">まだ記録がありません。終わった公演の詳細を開くと「行った記録」から、行った・見た・物販をチェックできます。</p>';
   } else {
@@ -13166,6 +13170,9 @@ function renderLogNote(){
       h+='<button type="button" class="log-row" data-lognote-ev="'+r.ev.id+'"><strong>'+(d.getMonth()+1)+'/'+d.getDate()+'</strong> '+esc(r.ev.title||"")+'<br><span style="color:var(--muted);font-size:13px">'+esc(stripVenueSuffix(r.ev.venue||""))+'</span>';
       if((r.log.seen||[]).length) h+='<br><span style="font-size:13px">見た: '+esc(r.log.seen.join("、"))+'</span>';
       if((r.log.goods||[]).length) h+='<br><span style="font-size:13px;color:#6a1b9a">物販: '+esc(r.log.goods.join("、"))+'</span>';
+      var ckP=[]; Object.keys(r.log.cheki||{}).forEach(function(n){ if(r.log.cheki[n]>0) ckP.push(n+" "+r.log.cheki[n]+"枚"); });
+      if(ckP.length) h+='<br><span style="font-size:13px">チェキ: '+esc(ckP.join("、"))+'</span>';
+      var frN=framesForEvent(r.ev.id); if(frN.length) h+='<br><span style="font-size:13px">撮った枠: '+frN.length+'枠</span>';
       h+='</button>';
     });
   }
@@ -16649,6 +16656,20 @@ function tlMeTtfHTML(){
     return '<button type="button" class="tl-me-slot" data-tlme-open="'+esc(String(ev.id))+'"><span class="tl-me-slot-t">'+esc(isToday? '今日' : fmtDate(ev.date))+'</span><span class="tl-me-slot-a">'+esc(ev.title)+'</span><span class="tl-me-slot-s">'+esc(st)+'</span></button>';
   }).join("")+'</div>';
 }
+function tlMeLogHTML(){
+  var rows=logNoteRows();
+  if(!rows.length) return '<p style="margin:6px 0;color:var(--muted);font-size:13px;line-height:1.7">まだ記録がありません。終わった公演の詳細で「行った・見た・物販・チェキ」をチェックすると、ここに溜まります。</p>';
+  var h=rows.slice(0, 10).map(function(r){
+    var d=schedParseDs(r.ev.date);
+    var line='<div style="padding:8px 0;border-top:1px dashed var(--line)"><strong>'+(d.getMonth()+1)+'/'+d.getDate()+'</strong> '+esc(r.ev.title||"");
+    if((r.log.seen||[]).length) line+='<br><span style="font-size:13px;color:var(--muted)">見た: '+esc(r.log.seen.join("、"))+'</span>';
+    var ckT=0; Object.keys(r.log.cheki||{}).forEach(function(n){ ckT+=r.log.cheki[n]||0; });
+    var frT=framesForEvent(r.ev.id).length;
+    if(ckT || frT) line+='<br><span style="font-size:13px;color:var(--muted)">'+(ckT? "チェキ "+ckT+"枚":"")+(ckT && frT? " ・ ":"")+(frT? "撮った枠 "+frT+"枠":"")+'</span>';
+    return line+'</div>';
+  }).join("");
+  return h+'<button type="button" class="btn-ghost" data-tlme="logopen" style="margin-top:10px">ノートを全画面で開く</button>';
+}
 function renderTlMe(){
   var el=tlEl("tlMe"); if(!el) return;
   var slots=buildPlanSlots(), t=todayStr();
@@ -16676,13 +16697,14 @@ function renderTlMe(){
     +'<button type="button" data-tlme="lists"'+(tlMePanel==="lists"?' class="on"':'')+'><strong>'+myLists.length+'</strong><span>リスト</span></button>'
     +'<button type="button" data-tlme="ttf"'+(tlMePanel==="ttf"?' class="on"':'')+'><strong>'+tlMeTtfList().length+'</strong><span>TTフォロー</span></button>'
     +'<button type="button" data-tlme="oshiimg"><strong>'+favPerfs.size+'</strong><span>推しの予定画像</span></button>'
-    +'<button type="button" data-tlme="lognote"><strong>'+logNoteRows().length+'</strong><span>行った記録</span></button>'
+    +'<button type="button" data-tlme="lognote"'+(tlMePanel==="lognote"?' class="on"':'')+'><strong>'+logNoteRows().length+'</strong><span>行った記録</span></button>'
     +'</div>'
     +(tlMePanel==="follow"? '<div class="tl-me-panel">'+tlMeFollowHTML()+'</div>' : '')
     +(tlMePanel==="plan"? '<div class="tl-me-panel"><div class="tl-me-panel-t">今日の回し'+(planPatterns.length>1 && activePattern()? '（'+esc(activePattern().name)+'）' : '')+'</div>'+(planRows? '<div class="tl-me-slots">'+planRows+'</div>' : '<p class="tl-me-empty">'+(planIds.size? '今日のプランはありません。' : '今日のプランはまだありません。イベントの詳細から「回しプラン」に入れられます。')+'</p>')+(slots.length? '<button type="button" class="tl-me-more" data-tlme-scope="plan">回しプランを全部見る（'+slots.length+'件）</button>' : '')+'</div>' : '')
     +(tlMePanel==="fav"? '<div class="tl-me-panel"><div class="tl-me-panel-t">お気に入りの管理</div>'+tlMeFavHTML()+'</div>' : '')
     +(tlMePanel==="lists"? '<div class="tl-me-panel"><div class="tl-me-panel-t">リスト（ブックマーク）</div>'+tlMeListsHTML()+'</div>' : '')
-    +(tlMePanel==="ttf"? '<div class="tl-me-panel"><div class="tl-me-panel-t">フォロー中のタイムテーブル</div>'+tlMeTtfHTML()+'</div>' : '');
+    +(tlMePanel==="ttf"? '<div class="tl-me-panel"><div class="tl-me-panel-t">フォロー中のタイムテーブル</div>'+tlMeTtfHTML()+'</div>' : '')
+    +(tlMePanel==="lognote"? '<div class="tl-me-panel"><div class="tl-me-panel-t">行った記録</div>'+tlMeLogHTML()+'</div>' : '');
 }
 /* 推しの一覧表示（v113）: チップの折り返しは組数が増えると圧迫するため、
    リストと同じ1行ずつの見せ方にする。次回出演が近い順に並べ、最初は8組、
@@ -19200,7 +19222,7 @@ async function renderSchedTicketImage(name, range, evs){
   });
 }
 function kgRecapCanvas(year){
-  var rd=recapData(year);
+  var rd=recapCurData(); var scM=recapState.scope==="month"; var ym2=recapYM();
   var W=1080, pad=56;
   var rows=rd.rows.slice(0, 5);
   var headH=330, footH=120;
@@ -19209,9 +19231,9 @@ function kgRecapCanvas(year){
   var cx=cv.getContext("2d");
   var gr=cx.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, "#fdf3f7"); gr.addColorStop(1, "#fbe7ef");
   cx.fillStyle=gr; cx.fillRect(0, 0, W, H);
-  cx.fillStyle="#b02a5e"; cx.font=kgFF(800, 30); cx.fillText("関西イベントガイド "+year, pad, 92);
+  cx.fillStyle="#b02a5e"; cx.font=kgFF(800, 30); cx.fillText("関西イベントガイド "+(scM? ym2.replace("-", ".") : year), pad, 92);
   cx.fillStyle="#26222a"; cx.font=kgFF(800, 66);
-  cx.fillText(year+"年、あなたが", pad, 176);
+  cx.fillText(scM? (ym2.slice(0,4)+"年"+(+ym2.slice(5))+"月、あなたが") : (year+"年、あなたが"), pad, 176);
   cx.fillText("会いたかった人たち。", pad, 256);
   cx.fillStyle="#d6336c"; cx.font=kgFF(700, 30); cx.fillText("いちばん多く選んだお目当ては？", pad, 304);
   var cols=["#d6336c", "#6a1b9a", "#2471a3", "#00838f", "#b3541e", "#2e7d32", "#c62828", "#5d4037"];
@@ -19233,12 +19255,12 @@ function kgRecapCanvas(year){
     cx.fillStyle=gg; cx.font=kgFF(800, top? 96:76); cx.textAlign="center";
     cx.fillText(String(r.count), stubX+84, y+h/2+16);
     cx.fillStyle="#8a7f88"; cx.font=kgFF(700, 24); cx.fillText("公演", stubX+84, y+h/2+(top? 58:48));
-    if(r.goods){ cx.fillStyle="#6a1b9a"; cx.font=kgFF(700, 20); cx.fillText("物販"+r.goods+"回", stubX+84, y+h/2+(top? 84:70)); }
+    if(r.goods || r.cheki){ cx.fillStyle="#6a1b9a"; cx.font=kgFF(700, 20); cx.fillText((r.goods? "物販"+r.goods+"回":"")+(r.goods && r.cheki? "・":"")+(r.cheki? "チェキ"+r.cheki+"枚":""), stubX+84, y+h/2+(top? 84:70)); }
     cx.textAlign="left";
     y+=h+14;
   });
   cx.fillStyle="#8a7f88"; cx.font=kgFF(700, 26);
-  cx.fillText("全"+rd.total+"公演 ・ "+rd.venues+"会場", pad, H-56);
+  cx.fillText("全"+rd.total+"公演 ・ "+rd.venues+"会場"+(rd.chekiTotal? " ・ チェキ "+rd.chekiTotal+"枚":"")+(rd.framesTotal? " ・ 枠 "+rd.framesTotal:""), pad, H-56);
   cx.fillStyle="#b02a5e"; cx.font=kgFF(800, 26); cx.textAlign="right";
   cx.fillText("関西イベントガイド", W-pad, H-56); cx.textAlign="left";
   return cv;
@@ -19455,6 +19477,7 @@ function openSpecial(key){
 function renderSpecials(){
   function cnt(key){ return allEvents.filter(function(ev){ return themeHit(ev, key) && !isEnded(ev); }).length; }
   var rcEl=document.getElementById("recapCnt"); if(rcEl){ var rd0=recapData(new Date().getFullYear()); rcEl.textContent= rd0.total? ("今年 "+rd0.total+"公演の記録から集計") : ""; }
+  var rcT=document.getElementById("recapCardTitle"); if(rcT) rcT.textContent="あなたの"+new Date().getFullYear()+"年";
   if(els.themeCntBday) els.themeCntBday.textContent="開催予定 "+cnt("bday")+"件";
   if(els.themeCntOneman) els.themeCntOneman.textContent="開催予定 "+cnt("oneman")+"件";
   if(els.themeCntAnniv) els.themeCntAnniv.textContent="開催予定 "+cnt("anniv")+"件";
@@ -19494,21 +19517,24 @@ function renderThemeChrome(){
   var bb=document.getElementById("themeBackBtn");
   if(bb) bb.addEventListener("click", function(){ view="specials"; render(); window.scrollTo({top:0, behavior:"smooth"}); });
 })();
-var recapState={year:null};
+var recapState={year:null, scope:"month"};
 var RECAP_COLS=["#d6336c", "#6a1b9a", "#2471a3", "#00838f", "#b3541e", "#2e7d32", "#c62828", "#5d4037"];
 function recapColorOf(nm){ var sm=0; nm=String(nm||""); for(var i=0; i<nm.length; i++) sm+=nm.charCodeAt(i); return RECAP_COLS[sm%RECAP_COLS.length]; }
-function recapData(year){
+function recapData(year, ym){
   var byId={}; allEvents.forEach(function(ev){ byId[ev.id]=ev; });
-  var logs=evLogLoad(), seenC={}, goodsC={}, logActed={};
-  Object.keys(logs).forEach(function(id){ var ev=byId[id], lg=logs[id]; if(!ev || !lg || !lg.w) return; if(String(ev.date||"").slice(0,4)!==String(year)) return; logActed[ev.id]=ev; (lg.seen||[]).forEach(function(nm){ seenC[nm]=(seenC[nm]||0)+1; }); (lg.goods||[]).forEach(function(nm){ goodsC[nm]=(goodsC[nm]||0)+1; }); });
+  var logs=evLogLoad(), seenC={}, goodsC={}, chekiC={}, logActed={};
+  var framesTot=0;
+  framesLoad().forEach(function(f){ var fd=f && f.evId? (byId[f.evId]||{}).date : (f? f.date : null); if(fd && String(fd).slice(0,4)===String(year) && (!ym || String(fd).slice(0,7)===ym)) framesTot++; });
+  Object.keys(logs).forEach(function(id){ var ev=byId[id], lg=logs[id]; if(!ev || !lg || !lg.w) return; if(String(ev.date||"").slice(0,4)!==String(year)) return; if(ym && String(ev.date||"").slice(0,7)!==ym) return; logActed[ev.id]=ev; (lg.seen||[]).forEach(function(nm){ seenC[nm]=(seenC[nm]||0)+1; }); (lg.goods||[]).forEach(function(nm){ goodsC[nm]=(goodsC[nm]||0)+1; }); Object.keys(lg.cheki||{}).forEach(function(nm){ if(lg.cheki[nm]>0) chekiC[nm]=(chekiC[nm]||0)+lg.cheki[nm]; }); });
   if(Object.keys(logActed).length){
-    var lrows=Object.keys(seenC).map(function(nm){ return {name:nm, count:seenC[nm], goods:goodsC[nm]||0}; });
+    var lrows=Object.keys(seenC).map(function(nm){ return {name:nm, count:seenC[nm], goods:goodsC[nm]||0, cheki:chekiC[nm]||0}; });
+    var chekiTot=0; Object.keys(chekiC).forEach(function(nm){ chekiTot+=chekiC[nm]; });
     lrows.sort(function(a, b){ return b.count-a.count || b.goods-a.goods || (a.name<b.name? -1:1); });
     var lvenues={}; Object.keys(logActed).forEach(function(id){ var v=stripVenueSuffix(logActed[id].venue||""); if(v) lvenues[v]=1; });
-    return {rows:lrows, total:Object.keys(logActed).length, venues:Object.keys(lvenues).length, year:year, logged:true};
+    return {rows:lrows, total:Object.keys(logActed).length, venues:Object.keys(lvenues).length, year:year, ym:ym||"", logged:true, chekiTotal:chekiTot, framesTotal:framesTot};
   }
   var acted={};
-  function mark(id){ var ev=byId[id]; if(ev && String(ev.date||"").slice(0,4)===String(year)) acted[ev.id]=ev; }
+  function mark(id){ var ev=byId[id]; if(ev && String(ev.date||"").slice(0,4)===String(year) && (!ym || String(ev.date||"").slice(0,7)===ym)) acted[ev.id]=ev; }
   wantEvents.forEach(mark); intEvents.forEach(mark); favEvents.forEach(mark); planIds.forEach(mark);
   var pickNames={};
   myttLoad().forEach(function(p){ mark(p.evId); if(p && p.name){ (pickNames[p.evId]=pickNames[p.evId]||{})[p.name]=1; } });
@@ -19519,30 +19545,35 @@ function recapData(year){
   var rows=Object.keys(counts).map(function(nm){ return {name:nm, count:counts[nm]}; });
   rows.sort(function(a, b){ return b.count-a.count || (a.name<b.name? -1:1); });
   var venues={}; Object.keys(acted).forEach(function(id){ var v=stripVenueSuffix(acted[id].venue||""); if(v) venues[v]=1; });
-  return {rows:rows, total:Object.keys(acted).length, venues:Object.keys(venues).length, year:year};
+  return {rows:rows, total:Object.keys(acted).length, venues:Object.keys(venues).length, year:year, ym:ym||"", chekiTotal:0, framesTotal:framesTot};
 }
+function recapYM(){ return todayStr().slice(0,7); }
+function recapCurData(){ return recapState.scope==="month"? recapData(recapState.year, recapYM()) : recapData(recapState.year); }
+function recapScopeTitle(year){ return recapState.scope==="month"? (year+"年"+(+recapYM().slice(5))+"月、あなたが会いに行った人たち。") : (year+"年、あなたが会いに行った人たち。"); }
 function recapText(){
-  var rd=recapData(recapState.year), L=[recapState.year+"年、あなたが会いに行った人たち。", "いちばん多く選んだお目当ては？", ""];
-  rd.rows.slice(0, 10).forEach(function(r, i){ L.push((i+1)+". "+r.name+"（"+r.count+"公演"+(r.goods? "・物販"+r.goods+"回":"")+"）"); });
+  var rd=recapCurData(), L=[recapScopeTitle(recapState.year), "いちばん多く選んだお目当ては？", ""];
+  rd.rows.slice(0, 10).forEach(function(r, i){ L.push((i+1)+". "+r.name+"（"+r.count+"公演"+(r.goods? "・物販"+r.goods+"回":"")+(r.cheki? "・チェキ"+r.cheki+"枚":"")+"）"); });
   L.push("", "全"+rd.total+"公演 ・ "+rd.venues+"会場", "関西イベントガイド "+KG_ORIGIN+"/");
   return L.join("\n");
 }
 function renderRecap(){
   var panel=document.getElementById("recapPanel"); if(!panel) return;
-  var year=recapState.year, rd=recapData(year);
+  var year=recapState.year, rd=recapCurData();
+  var scMonth=recapState.scope==="month", mNum=+recapYM().slice(5);
   var years=[year]; [year-1, year+1].forEach(function(y){ if(y!==year && recapData(y).total>0) years.push(y); });
   years.sort(function(a, b){ return b-a; });
-  var h='<div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">あなたの'+year+'年</span><button type="button" class="ps-close" data-recap-close aria-label="閉じる">✕</button></div>';
-  if(years.length>1){ h+='<div style="display:flex;gap:8px;padding:10px 4px 0">'; years.forEach(function(y){ h+='<button type="button" class="mytt-daybtn" data-recap-year="'+y+'"'+(y===year? ' style="font-weight:800;border-color:var(--accent,#d6336c)"':"")+'>'+y+'年</button>'; }); h+='</div>'; }
-  h+='<h3 style="margin:14px 4px 2px;font-size:20px">'+year+'年、あなたが会いに行った人たち。</h3>';
+  var h='<div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">'+(scMonth? ("あなたの"+mNum+"月") : ("あなたの"+year+"年"))+'</span><button type="button" class="ps-close" data-recap-close aria-label="閉じる">✕</button></div>';
+  h+='<div style="display:flex;gap:8px;padding:10px 4px 0"><button type="button" class="mytt-daybtn" data-recap-scope="month"'+(scMonth? ' style="font-weight:800;border-color:#d6336c"':"")+'>'+mNum+'月（今月）</button><button type="button" class="mytt-daybtn" data-recap-scope="year"'+(!scMonth? ' style="font-weight:800;border-color:#d6336c"':"")+'>'+year+'年（年間）</button></div>';
+  if(!scMonth && years.length>1){ h+='<div style="display:flex;gap:8px;padding:10px 4px 0">'; years.forEach(function(y){ h+='<button type="button" class="mytt-daybtn" data-recap-year="'+y+'"'+(y===year? ' style="font-weight:800;border-color:var(--accent,#d6336c)"':"")+'>'+y+'年</button>'; }); h+='</div>'; }
+  h+='<h3 style="margin:14px 4px 2px;font-size:20px">'+recapScopeTitle(year)+'</h3>';
   h+='<p style="margin:0 4px 12px;color:#d6336c;font-weight:700;font-size:14px">いちばん多く選んだお目当ては？</p>';
   if(!rd.rows.length){
     h+='<p style="margin:10px 4px;color:var(--muted);font-size:14px;line-height:1.7">まだ集計できる記録がありません。推しを登録したり、公演に「行きたい」「気になる」を付けたり、回しプランやマイタイムテーブルに入れると、ここにランキングが出ます。</p>';
   } else {
     rd.rows.slice(0, 20).forEach(function(r, i){
-      h+='<div class="recap-ticket'+(i===0? " top":"")+'"><div class="recap-main"><span class="recap-rank">'+(i+1)+'.</span><span class="recap-av" style="background:'+recapColorOf(r.name)+'">'+esc(String(r.name).slice(0,1))+'</span><span style="min-width:0"><span class="recap-name">'+esc(r.name)+'</span>'+(r.goods? '<span style="display:block;font-size:12px;color:var(--muted)">物販 '+r.goods+'回</span>':"")+'</span></div><div class="recap-stub"><span class="recap-cnt">'+r.count+' <small>公演</small></span></div></div>';
+      h+='<div class="recap-ticket'+(i===0? " top":"")+'"><div class="recap-main"><span class="recap-rank">'+(i+1)+'.</span><span class="recap-av" style="background:'+recapColorOf(r.name)+'">'+esc(String(r.name).slice(0,1))+'</span><span style="min-width:0"><span class="recap-name">'+esc(r.name)+'</span>'+((r.goods || r.cheki)? '<span style="display:block;font-size:12px;color:var(--muted)">'+(r.goods? "物販 "+r.goods+"回":"")+(r.goods && r.cheki? " ・ ":"")+(r.cheki? "チェキ "+r.cheki+"枚":"")+'</span>':"")+'</span></div><div class="recap-stub"><span class="recap-cnt">'+r.count+' <small>公演</small></span></div></div>';
     });
-    h+='<p style="margin:12px 4px 4px;font-size:14px">全'+rd.total+'公演 ・ '+rd.venues+'会場</p>';
+    h+='<p style="margin:12px 4px 4px;font-size:14px">全'+rd.total+'公演 ・ '+rd.venues+'会場'+(rd.chekiTotal? ' ・ チェキ '+rd.chekiTotal+'枚':"")+(rd.framesTotal? ' ・ 撮影会の枠 '+rd.framesTotal+'枠':"")+'</p>';
     h+='<div style="display:flex;gap:8px;margin:10px 4px"><button type="button" class="btn-accent" data-recap-share>画像で共有</button><button type="button" class="btn-ghost" data-recap-save>画像を保存</button></div>';
   }
   h+='<div style="margin:12px 4px"><button type="button" class="btn-ghost" data-recap-log>行った記録をつける・直す</button></div>';
@@ -19550,8 +19581,7 @@ function renderRecap(){
   panel.innerHTML=h;
 }
 function openRecap(){
-  var y=new Date().getFullYear();
-  recapState.year= recapData(y).rows.length? y : (recapData(y-1).rows.length? y-1 : y);
+  recapState.year=+recapYM().slice(0,4);
   renderRecap();
   var sh=document.getElementById("recapSheet"); if(sh){ sh.classList.add("open"); var p=document.getElementById("recapPanel"); if(p) p.scrollTop=0; }
 }
@@ -19562,6 +19592,7 @@ function closeRecap(){ var sh=document.getElementById("recapSheet"); if(sh) sh.c
     if(e.target.closest("[data-recap-close]")){ closeRecap(); return; }
     var yb=e.target.closest("[data-recap-year]"); if(yb){ recapState.year=+yb.getAttribute("data-recap-year"); renderRecap(); return; }
     if(e.target.closest("[data-recap-log]")){ closeRecap(); openLogNote(); return; }
+    var scb=e.target.closest("[data-recap-scope]"); if(scb){ recapState.scope=scb.getAttribute("data-recap-scope"); if(recapState.scope==="year" && !recapData(recapState.year).rows.length && recapData(recapState.year-1).rows.length) recapState.year-=1; renderRecap(); return; }
     if(e.target.closest("[data-recap-save]")){ var cv=kgRecapCanvas(recapState.year); if(cv) cv.toBlob(function(b){ kgSaveImageBlob(b, "recap-"+recapState.year+".png"); }); return; }
     if(e.target.closest("[data-recap-share]")){ var cv2=kgRecapCanvas(recapState.year); if(cv2) cv2.toBlob(function(b){ kgShareImageBlob(b, "recap-"+recapState.year+".png"); }); return; }
   });
@@ -19903,7 +19934,8 @@ function refreshTlLogin(){
     if(v==="plan"){ tlMePanel=tlMePanel==="plan"? null : "plan"; renderTlMe(); return; }
     if(v==="lists"){ tlMePanel=tlMePanel==="lists"? null : "lists"; renderTlMe(); return; }
     if(v==="oshiimg"){ if(!favPerfs.size){ toast("推しを登録すると、その予定だけをまとめた画像が作れます"); return; } openOshiSchedImg(); return; }
-    if(v==="lognote"){ openLogNote(); return; }
+    if(v==="lognote"){ tlMePanel=tlMePanel==="lognote"? null : "lognote"; renderTlMe(); return; }
+    if(v==="logopen"){ openLogNote(); return; }
     if(v==="ttf"){ tlMePanel=tlMePanel==="ttf"? null : "ttf"; renderTlMe(); return; }
     closeTimeline(); view=v; render(); window.scrollTo(0,0);
   });

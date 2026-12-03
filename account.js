@@ -780,7 +780,7 @@
     out.views=views;
     /* 行った記録（v517）: イベントごとに和集合（消さない） */
     var logs={};
-    [local.logs, cloud.logs].forEach(function(lm){ if(lm && typeof lm==='object'){ Object.keys(lm).forEach(function(k){ var v=lm[k]; if(!v || typeof v!=='object') return; if(!logs[k]) logs[k]={w:0, seen:[], goods:[]}; if(v.w) logs[k].w=1; logs[k].seen=udUnion(logs[k].seen, v.seen); logs[k].goods=udUnion(logs[k].goods, v.goods); }); } });
+    [local.logs, cloud.logs].forEach(function(lm){ if(lm && typeof lm==='object'){ Object.keys(lm).forEach(function(k){ var v=lm[k]; if(!v || typeof v!=='object') return; if(!logs[k]) logs[k]={w:0, seen:[], goods:[], cheki:{}}; if(v.w) logs[k].w=1; logs[k].seen=udUnion(logs[k].seen, v.seen); logs[k].goods=udUnion(logs[k].goods, v.goods); if(v.cheki && typeof v.cheki==='object'){ Object.keys(v.cheki).forEach(function(n){ var cv=Number(v.cheki[n])||0; if(cv>(logs[k].cheki[n]||0)) logs[k].cheki[n]=cv; }); } }); } });
     out.logs=logs;
     return out;
   }
