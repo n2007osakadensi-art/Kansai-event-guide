@@ -1784,7 +1784,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v482';
+  window.__kgShell='v483';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -17521,13 +17521,15 @@ function kgShareImageBlob(b, fname){
   kgSaveImageBlob(b, fname);
 }
 /* 保存・共有画像のデザイン（v480、Kota指示）: 標準／ダーク／カラーを全画像で共通化 */
-var KG_IMG_DESIGNS={standard:"標準", dark:"ダーク", color:"カラー"};
+var KG_IMG_DESIGNS={standard:"標準", dark:"ダーク", color:"カラー", blackboard:"黒板", calendar:"カレンダー"};
 function kgImgDesign(){ try{ var d=localStorage.getItem("kg_img_design_v1"); return KG_IMG_DESIGNS[d]? d:"standard"; }catch(e){ return "standard"; } }
 function kgImgSetDesign(d){ try{ localStorage.setItem("kg_img_design_v1", d); }catch(e){} }
 function kgImgPalette(design, accent){
   var ac=accent||"#e5484d";
   if(design==="dark") return {bg:"#14161a", head:"#000000", headInk:"#ffffff", headSub:"#c9ccd4", ink:"#f2f3f5", sub:"#a7adb8", line:"#33373f", foot:"#000000", footInk:"#ffffff", footSub:"#8a8f98", bar:ac};
   if(design==="color") return {bg:"#ffffff", head:ac, headInk:"#ffffff", headSub:"rgba(255,255,255,.85)", ink:"#14161a", sub:"#5a6068", line:"#e3e0d8", foot:ac, footInk:"#ffffff", footSub:"rgba(255,255,255,.85)", bar:ac};
+  if(design==="blackboard") return {bg:"#33523f", head:"#26402f", headInk:"#ffffff", headSub:"#cfe0cf", ink:"#f5f5ec", sub:"#c3d2c0", line:"#587a64", foot:"#26402f", footInk:"#ffffff", footSub:"#9db8a2", bar:"#ffd94d"};
+  if(design==="calendar") return {bg:"#ffffff", head:"#f7f3ea", headInk:"#14161a", headSub:"#8a7f5c", ink:"#14161a", sub:"#5a6068", line:"#ddd6c2", foot:"#f7f3ea", footInk:"#14161a", footSub:"#8a7f5c", bar:"#d43a2f"};
   return {bg:"#ffffff", head:"#14161a", headInk:"#ffffff", headSub:"#c9ccd4", ink:"#14161a", sub:"#5a6068", line:"#e3e0d8", foot:"#14161a", footInk:"#ffffff", footSub:"#8a8f98", bar:ac};
 }
 function kgDesignChipsHTML(attr){
@@ -17546,11 +17548,24 @@ function kgImgSetOpt(k, v){ var o=kgImgOpts(); o[k]=v; try{ localStorage.setItem
 function kgImgFontify(cx){
   try{
     var o=kgImgOpts(); if(o.font==="gothic") return;
-    var fam = o.font==="mincho"? '"Hiragino Mincho ProN","YuMincho",serif' : '"Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif';
+    var fam = o.font==="mincho"? '"Hiragino Mincho ProN","YuMincho",serif' : o.font==="hand"? '"Yomogi","Kaisei Decol","Hachi Maru Pop",sans-serif' : '"Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif';
     var d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(cx), "font");
     if(!d || !d.set) return;
     Object.defineProperty(cx, "font", { configurable:true, get: d.get? function(){ return d.get.call(cx); } : undefined, set: function(v){ d.set.call(cx, String(v).replace(/sans-serif/g, fam)); } });
   }catch(e){}
+}
+var kgFontsTried=false;
+function kgImgEnsureFonts(){
+  try{
+    if(!kgFontsTried){
+      kgFontsTried=true;
+      var l=document.createElement("link"); l.rel="stylesheet"; l.href="https://fonts.googleapis.com/css2?family=Yomogi&family=Kaisei+Decol:wght@700;800&display=swap"; document.head.appendChild(l);
+    }
+    if(document.fonts && document.fonts.load){
+      return Promise.all([document.fonts.load('700 30px "Yomogi"'), document.fonts.load('800 30px "Kaisei Decol"')]).catch(function(){});
+    }
+  }catch(e){}
+  return Promise.resolve();
 }
 function kgIsSpecialEvent(ev){
   if(!ev) return false;
@@ -17564,7 +17579,7 @@ function kgImgSettingsHTML(kind){
   function onoff(attr, val){ return chip(attr, "1", val? "1":"0", "入れる")+chip(attr, "0", val? "1":"0", "入れない"); }
   var h='<div class="imgset"><div class="imgset-t">画像設定</div>';
   h+='<div class="sched-per"><span class="imgset-l">色付け</span>'+chip("data-imgopt-hl", "all", o.highlight, "すべて")+chip("data-imgopt-hl", "special", o.highlight, "特別な公演だけ")+chip("data-imgopt-hl", "none", o.highlight, "なし")+'</div>';
-  h+='<div class="sched-per"><span class="imgset-l">フォント</span>'+chip("data-imgopt-font", "gothic", o.font, "ゴシック")+chip("data-imgopt-font", "mincho", o.font, "明朝")+chip("data-imgopt-font", "round", o.font, "丸ゴシック")+'</div>';
+  h+='<div class="sched-per"><span class="imgset-l">フォント</span>'+chip("data-imgopt-font", "gothic", o.font, "ゴシック")+chip("data-imgopt-font", "mincho", o.font, "明朝")+chip("data-imgopt-font", "round", o.font, "丸ゴシック")+chip("data-imgopt-font", "hand", o.font, "手描き")+'</div>';
   h+='<div class="sched-per"><span class="imgset-l">レイアウト</span>'+chip("data-imgopt-layout", "standard", o.layout, "標準")+chip("data-imgopt-layout", "compact", o.layout, "コンパクト")+'</div>';
   if(kind==="sched"){
     h+='<div class="sched-per"><span class="imgset-l">アイコン</span>'+onoff("data-imgopt-icon", o.icon)+'</div>';
@@ -17655,6 +17670,88 @@ function schedImgMarkChips(){
     b.classList.toggle("on", b.getAttribute("data-sched-period")===schedImgState.period);
   });
 }
+async function renderSchedCalendarImage(name, range, evs){
+  var status=document.getElementById("schedImgStatus"), prev=document.getElementById("schedImgPreview");
+  var IO=kgImgOpts();
+  var qrOk=false;
+  if(IO.qr){ try{ qrOk=await kgLoadQrLib(); }catch(e){ qrOk=false; } }
+  var cat=artistCategoryOf(name), col=catColor(cat);
+  var P=kgImgPalette("calendar", col);
+  var W=1080, pad=52, cols=7;
+  var from=schedParseDs(range.from), to=schedParseDs(range.to);
+  var start=new Date(from); start.setDate(start.getDate()-start.getDay());
+  var end=new Date(to); end.setDate(end.getDate()+(6-end.getDay()));
+  var days=[]; for(var d=new Date(start); d<=end; d.setDate(d.getDate()+1)) days.push(new Date(d));
+  var weeks=days.length/7;
+  var cellW=Math.floor((W-pad*2)/cols), cellH=(weeks<=1)? 168:118;
+  var headH=250, dowH=44, footH=200;
+  var H=headH+dowH+weeks*cellH+footH;
+  var cv=document.createElement("canvas"); cv.width=W; cv.height=H;
+  var cx=cv.getContext("2d"); kgImgFontify(cx);
+  function dsOf(d){ return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2); }
+  cx.fillStyle=P.bg; cx.fillRect(0,0,W,H);
+  cx.fillStyle=P.head; cx.fillRect(0,0,W,headH);
+  var nameX=pad;
+  if(IO.icon){
+    cx.fillStyle=col; cx.beginPath(); cx.arc(pad+56, 104, 56, 0, Math.PI*2); cx.fill();
+    cx.fillStyle="#ffffff"; cx.font="800 54px sans-serif"; cx.textAlign="center";
+    cx.fillText(String(name).slice(0,1), pad+56, 122);
+    cx.textAlign="left"; nameX=pad+140;
+  }
+  cx.fillStyle=P.headInk; cx.font="800 54px sans-serif";
+  var nm=name; while(cx.measureText(nm).width>W-pad-nameX && nm.length>2) nm=nm.slice(0,-2);
+  if(nm!==name) nm+="…";
+  cx.fillText(nm, nameX, 118);
+  cx.fillStyle=P.headSub; cx.font="700 30px sans-serif";
+  cx.fillText(IO.heading? IO.heading : (cat? cat+"／":"")+"スケジュール", nameX, 168);
+  cx.fillStyle=P.headInk; cx.font="800 38px sans-serif";
+  cx.fillText(from.getFullYear()+"年"+(from.getMonth()+1)+"月", pad, 226);
+  var wd=["日","月","火","水","木","金","土"];
+  for(var c=0; c<7; c++){
+    cx.fillStyle= c===0? "#d43a2f" : c===6? "#27407c" : P.sub;
+    cx.font="800 26px sans-serif"; cx.textAlign="center";
+    cx.fillText(wd[c], pad+cellW*c+cellW/2, headH+32);
+    cx.textAlign="left";
+  }
+  days.forEach(function(d, i){
+    var cxp=pad+cellW*(i%7), cyp=headH+dowH+cellH*Math.floor(i/7);
+    var ds=dsOf(d), inRange=(ds>=range.from && ds<=range.to);
+    cx.strokeStyle=P.line; cx.lineWidth=1; cx.strokeRect(cxp+.5, cyp+.5, cellW-1, cellH-1);
+    cx.fillStyle= !inRange? P.line : (d.getDay()===0? "#d43a2f" : d.getDay()===6? "#27407c" : P.ink);
+    cx.font="800 26px sans-serif"; cx.fillText(String(d.getDate()), cxp+8, cyp+30);
+    var todays=evs.filter(function(ev){ return ev.date<=ds && (ev.dateEnd||ev.date)>=ds; });
+    todays.slice(0, 2).forEach(function(ev, j){
+      var sp=kgIsSpecialEvent(ev);
+      cx.fillStyle= (IO.highlight==="special" && !sp)? P.sub : col;
+      cx.font="700 19px sans-serif";
+      var ti=String(ev.title||""); while(cx.measureText(ti).width>cellW-14 && ti.length>2) ti=ti.slice(0,-1);
+      cx.fillText(ti, cxp+7, cyp+58+j*26);
+    });
+    if(todays.length>2){ cx.fillStyle=P.sub; cx.font="700 18px sans-serif"; cx.fillText("ほか"+(todays.length-2)+"件", cxp+7, cyp+58+2*26); }
+  });
+  var fy=H-footH;
+  cx.fillStyle=P.foot; cx.fillRect(0, fy, W, footH);
+  cx.fillStyle=P.footSub; cx.font="700 27px sans-serif";
+  cx.fillText("詳しい情報・チケットは "+name+" のページへ", pad, fy+58);
+  if(IO.url){ cx.fillStyle=P.footInk; cx.font="700 25px sans-serif"; cx.fillText("n2007osakadensi-art.github.io/Kansai-event-guide/#/artist/"+name, pad, fy+102); }
+  cx.fillStyle=P.footSub; cx.font="700 24px sans-serif";
+  cx.fillText(IO.heading? IO.heading : "関西イベントガイド", pad, fy+152);
+  if(IO.asof){ cx.font="700 22px sans-serif"; cx.fillText(kgAsOfText(), pad, H-14); }
+  if(qrOk && IO.qr){
+    try{
+      var qr=qrcode(0, "M"); qr.addData(kgProfileUrl("artist", name)); qr.make();
+      var n=qr.getModuleCount(), box=160, cell=box/n, ox=W-pad-box, oy=fy+20;
+      cx.fillStyle="#ffffff"; cx.fillRect(ox-8, oy-8, box+16, box+16);
+      cx.fillStyle="#000000";
+      for(var r2=0; r2<n; r2++) for(var c2=0; c2<n; c2++){ if(qr.isDark(r2, c2)) cx.fillRect(ox+c2*cell, oy+r2*cell, Math.ceil(cell), Math.ceil(cell)); }
+    }catch(e){}
+  }
+  cv.toBlob(function(b){
+    schedImgState.blob=b;
+    if(b && prev){ prev.src=URL.createObjectURL(b); prev.style.display=""; }
+    if(status){ var wd2=["日","月","火","水","木","金","土"]; function md(ds){ var dd=schedParseDs(ds); return (dd.getMonth()+1)+"/"+dd.getDate()+"（"+wd2[dd.getDay()]+"）"; } status.textContent=evs.length+"件の予定をまとめました（"+md(range.from)+"〜"+md(range.to)+"）"; }
+  });
+}
 async function renderSchedImage(){
   var name=schedImgState.name, range=schedPeriodRange(schedImgState.period);
   var evs=schedEventsFor(name, range);
@@ -17666,6 +17763,8 @@ async function renderSchedImage(){
     return;
   }
   if(status) status.textContent="画像を作っています…";
+  try{ await kgImgEnsureFonts(); }catch(e){}
+  if(kgImgDesign()==="calendar"){ return renderSchedCalendarImage(name, range, evs); }
   var qrOk=false;
   if(kgImgOpts().qr){ try{ qrOk=await kgLoadQrLib(); }catch(e){ qrOk=false; } }
   var W=1080, pad=64, maxShow=12;
@@ -17785,6 +17884,7 @@ function openImgShare(title, fname, renderFn){
   document.getElementById("imgDesignRow").innerHTML=kgDesignChipsHTML("data-img-design");
   var isr=document.getElementById("imgSetRow"); if(isr) isr.innerHTML=kgImgSettingsHTML("img");
   ov.classList.add("open");
+  kgImgEnsureFonts().then(function(){ if(imgShareState.render) renderImgShare(); });
   renderImgShare();
 }
 function renderImgShare(){
