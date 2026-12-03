@@ -78,7 +78,7 @@
     field('告知文を貼り付け', '<textarea id="ke-paste" placeholder="フライヤーや告知の文章を貼ると、日付・時刻・URLなどを各欄へ振り分けます"></textarea>') +
     '<p><button id="ke-paste-btn" type="button">各欄へ取り込む</button></p>' +
     sec('画像') +
-    field('画像URL（1行に1つ、最大8件。並び順＝表示順。公式フライヤーの原寸URL）', '<textarea id="ke-images"></textarea>') +
+    field('画像URL（1行に1つ、最大30件。並び順＝表示順。公式フライヤーの原寸URL）', '<textarea id="ke-images"></textarea>') +
     '<div id="ke-img-preview"></div>' +
     sec('タイトル') +
     field('タイトル（必須）※公式名そのまま', '<input id="ke-title" type="text" maxlength="200">') +
@@ -430,7 +430,7 @@
   var imgPrevTimer = null;
   function imgPreview() {
     var box = $('ke-img-preview'); if (!box) return;
-    var urls = lines('ke-images').slice(0, 8);
+    var urls = lines('ke-images').slice(0, 30);
     if (!urls.length) { box.innerHTML = ''; return; }
     box.innerHTML = urls.map(function (u, i) {
       return '<figure><img src="' + escA(u) + '" alt="" loading="lazy"><figcaption>' + (i === 0 ? '1枚目（メイン）' : (i + 1) + '枚目') + '</figcaption></figure>';
@@ -806,7 +806,7 @@
       descriptionUnchanged: ($('ke-kind').value === 'edit' && loadedEventId !== '' && !ttTouched && !noteTouched),
       organizerName: $('ke-organizer').value.trim(), organizerWeb: $('ke-orgweb').value.trim(), organizerX: $('ke-orgx').value.trim(), organizerInstagram: $('ke-orgig').value.trim(),
       linkWeb: $('ke-linkweb').value.trim(), linkTicket: $('ke-ticket').value.trim(), linkX: $('ke-linkx').value.trim(), linkInstagram: $('ke-linkig').value.trim(),
-      importImageUrls: lines('ke-images').slice(0, 8),
+      importImageUrls: lines('ke-images').slice(0, 30),
       collabCafe: $('ke-collab').checked, detailsClosed: $('ke-closed').checked,
       sourceType: $('ke-source').value, photoNote: $('ke-photonote').value.trim(), notes: $('ke-notes').value.trim(),
       submitter: submitter,
