@@ -1784,7 +1784,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v501';
+  window.__kgShell='v502';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -17612,7 +17612,7 @@ function kgImgEnsureFonts(){
 function kgIsSpecialEvent(ev){
   if(!ev) return false;
   var hay=String(ev.title||"")+" "+((ev.tags||[]).join(" "));
-  return /ワンマン|ONE ?MAN|生誕|周年|卒業|ラスト|解散|凱旋|ファイナル/.test(hay);
+  return /ワンマン|ONE[\s\-]?MAN|単独|生誕|バースデー|BIRTHDAY|周年|アニバーサリー|ANNIVERSARY|卒業|ラスト|解散|凱旋|ファイナル/i.test(hay);
 }
 function kgImgBgSpec(){
   var b=kgImgOpts().bg;
@@ -17855,9 +17855,9 @@ async function renderSchedCalendarImage(name, range, evs){
     var maxT=cellH>=100? 2:1;
     todays.slice(0, maxT).forEach(function(ev, j){
       var sp=kgIsSpecialEvent(ev);
-      cx.fillStyle= (IO.highlight==="special" && !sp)? P.sub : col;
+      cx.fillStyle= IO.highlight==="none"? P.ink : (IO.highlight==="special" && !sp)? P.sub : col;
       cx.font="700 19px sans-serif";
-      var ti=String(ev.title||""); while(cx.measureText(ti).width>cellW-14 && ti.length>2) ti=ti.slice(0,-1);
+      var ti=String(ev.title||""); if(IO.highlight==="special" && sp) ti="★"+ti; while(cx.measureText(ti).width>cellW-14 && ti.length>2) ti=ti.slice(0,-1);
       cx.fillText(ti, cxp+7, cyp+58+j*26);
     });
     if(todays.length>maxT){ cx.fillStyle=P.sub; cx.font="700 18px sans-serif"; cx.fillText("ほか"+(todays.length-maxT)+"件", cxp+7, cyp+58+maxT*26); }
@@ -18010,25 +18010,27 @@ async function renderSchedImage(){
   rows.forEach(function(r, idx){
     var ev=r.ev, d=schedParseDs(ev.date), wdi=d.getDay();
     var tx=cardX+28;
-    cx.fillStyle=P.tileBg; kgRR(cx, tx, y+4, 118, 124, 20); cx.fill();
+    var band=(IO.highlight==="special" && r.special);
+    if(band){ cx.fillStyle=col; kgRR(cx, tx-14, y+2, cardRight-(tx-14), r.h-6, 18); cx.fill(); }
+    cx.fillStyle= band? "rgba(255,255,255,.25)" : P.tileBg; kgRR(cx, tx, y+4, 118, 124, 20); cx.fill();
     if(!P.card){ cx.strokeStyle=P.line; cx.lineWidth=2; if(isBoard) cx.setLineDash([9,7]); kgRR(cx, tx, y+4, 118, 124, 20); cx.stroke(); cx.setLineDash([]); }
-    cx.fillStyle=P.tileSub; cx.font="700 20px sans-serif"; cx.textAlign="center";
+    cx.fillStyle= band? "rgba(255,255,255,.85)" : P.tileSub; cx.font="700 20px sans-serif"; cx.textAlign="center";
     cx.fillText((d.getMonth()+1)+"月", tx+59, y+32);
-    cx.fillStyle=P.tileInk; cx.font="900 54px sans-serif";
+    cx.fillStyle= band? "#ffffff" : P.tileInk; cx.font="900 54px sans-serif";
     if(P.glow){ cx.save(); cx.shadowColor=P.glow; cx.shadowBlur=14; cx.fillText(String(d.getDate()), tx+59, y+88); cx.restore(); }
     else cx.fillText(String(d.getDate()), tx+59, y+88);
-    cx.fillStyle= wdi===0? "#e5484d" : wdi===6? "#3b6fe5" : P.tileSub; cx.font="700 20px sans-serif";
+    cx.fillStyle= band? "#ffffff" : (wdi===0? "#e5484d" : wdi===6? "#3b6fe5" : P.tileSub); cx.font="700 20px sans-serif";
     cx.fillText(wd[wdi], tx+59, y+116);
     cx.textAlign="left";
-    if(r.multi){ cx.fillStyle=P.sub; cx.font="700 21px sans-serif"; var d1=schedParseDs(ev.dateEnd); cx.fillText("〜"+(d1.getMonth()+1)+"/"+d1.getDate(), tx, y+152); }
+    if(r.multi){ cx.fillStyle= band? "rgba(255,255,255,.85)" : P.sub; cx.font="700 21px sans-serif"; var d1=schedParseDs(ev.dateEnd); cx.fillText("〜"+(d1.getMonth()+1)+"/"+d1.getDate(), tx, y+152); }
     var showBar = IO.highlight==="all" || (IO.highlight==="special" && r.special);
     if(showBar){ cx.fillStyle=col; cx.fillRect(contentX-20, y+(compact? 20:24)+4, 6, r.titleLines.length*LH-8); }
-    cx.fillStyle=P.ink; cx.font="800 40px sans-serif";
+    cx.fillStyle= band? "#ffffff" : P.ink; cx.font="800 40px sans-serif";
     var ty=y+(compact? 20:24)+40;
     r.titleLines.forEach(function(ln, i){ cx.fillText(ln, contentX, ty+i*LH); });
     var my=ty+(r.titleLines.length-1)*LH;
-    if(r.timeText){ my+=46; cx.fillStyle=P.ink; cx.font="700 30px sans-serif"; cx.fillText(r.timeText, contentX, my); }
-    if(r.vn){ my+=42; cx.fillStyle=P.sub; cx.font="400 29px sans-serif"; var vnx=r.vn; while(cx.measureText(vnx).width>cardRight-contentX && vnx.length>2) vnx=vnx.slice(0,-1); if(vnx!==r.vn) vnx+="…"; cx.fillText(vnx, contentX, my); }
+    if(r.timeText){ my+=46; cx.fillStyle= band? "#ffffff" : P.ink; cx.font="700 30px sans-serif"; cx.fillText(r.timeText, contentX, my); }
+    if(r.vn){ my+=42; cx.fillStyle= band? "rgba(255,255,255,.85)" : P.sub; cx.font="400 29px sans-serif"; var vnx=r.vn; while(cx.measureText(vnx).width>cardRight-contentX && vnx.length>2) vnx=vnx.slice(0,-1); if(vnx!==r.vn) vnx+="…"; cx.fillText(vnx, contentX, my); }
     y+=r.h;
     if(idx<rows.length-1 || extra){
       if(isBoard){ cx.save(); cx.strokeStyle=P.line; cx.lineWidth=2; cx.setLineDash([10,8]); cx.beginPath(); cx.moveTo(contentX, y-1); cx.lineTo(cardRight, y-1); cx.stroke(); cx.restore(); }
@@ -18120,7 +18122,7 @@ async function renderSchedNoteImage(name, range, evs){
     while(cx.measureText(titleTx).width>maxT && rfs>29){ rfs-=3; cx.font="600 "+rfs+"px sans-serif"; }
     while(cx.measureText(titleTx).width>maxT && titleTx.length>2) titleTx=titleTx.slice(0,-1);
     handLine(dateTx, pad, y+44, "600 "+rfs+"px sans-serif", col, rot);
-    handLine(titleTx, pad+dw, y+44, "600 "+rfs+"px sans-serif", INK, rot);
+    handLine(titleTx, pad+dw, y+44, "600 "+rfs+"px sans-serif", (IO.highlight!=="none" && kgIsSpecialEvent(ev))? col : INK, rot);
     var timeText=ev.timeLabel||((ev.startMin!=null)? (minToTime(ev.startMin)+((ev.endMin!=null)? "–"+minToTime(ev.endMin):"")) : "");
     var vn=stripVenueSuffix(ev.venue||"");
     var subTx=(timeText? timeText+"　":"")+(vn||"");
@@ -18201,7 +18203,9 @@ async function renderSchedMonthlyImage(name, range, evs){
       cx.font="700 24px sans-serif";
       while(cx.measureText(t).width>colW-104 && t.length>2) t=t.slice(0,-1);
       if(t!==(ev.title||"")) t+="…";
-      cx.fillStyle="#f2f3f5"; cx.fillText(t, ex, y+24);
+      var spM=kgIsSpecialEvent(ev), txM=ex;
+      if(IO.highlight==="special" && spM){ cx.fillStyle=col; cx.font="700 24px sans-serif"; cx.fillText("★", ex, y+24); txM+=32; }
+      cx.fillStyle=(IO.highlight!=="none" && spM)? col : "#f2f3f5"; cx.fillText(t, txM, y+24);
       var vn=stripVenueSuffix(ev.venue||"");
       if(vn){ cx.fillStyle="#e5484d"; cx.beginPath(); cx.arc(ex+5, y+50, 5, 0, Math.PI*2); cx.fill();
         cx.fillStyle="#9aa0ab"; cx.font="400 21px sans-serif";
@@ -18212,7 +18216,7 @@ async function renderSchedMonthlyImage(name, range, evs){
         var t2=ev2.title||""; cx.font="700 23px sans-serif";
         while(cx.measureText(t2).width>colW-104 && t2.length>2) t2=t2.slice(0,-1);
         if(t2!==(ev2.title||"")) t2+="…";
-        cx.fillStyle="#f2f3f5"; cx.fillText(t2, ex, y+24+i*28);
+        cx.fillStyle=(IO.highlight!=="none" && kgIsSpecialEvent(ev2))? col : "#f2f3f5"; cx.fillText(t2, ex, y+24+i*28);
       });
       if(list.length>2){ cx.fillStyle="#9aa0ab"; cx.font="400 20px sans-serif"; cx.fillText("ほか"+(list.length-2)+"件", ex, y+24+2*28); }
     }
@@ -18248,15 +18252,16 @@ async function renderSchedSimpleImage(name, range, evs){
     var lines=[];
     var d=schedParseDs(ev.date);
     lines.push({t:(d.getMonth()+1)+"/"+d.getDate()+"（"+wd[d.getDay()]+"）", f:"800 31px sans-serif", c:"#14161a", pin:true});
+    var spE2=kgIsSpecialEvent(ev) && IO.highlight!=="none";
     cx.font="800 30px sans-serif";
-    schedWrapLines(cx, ev.title||"", colW-6, 2).forEach(function(t){ lines.push({t:t, f:"800 30px sans-serif", c:"#14161a"}); });
+    schedWrapLines(cx, ev.title||"", colW-6, 2).forEach(function(t){ lines.push({t:t, f:"800 30px sans-serif", c:(spE2? col : "#14161a")}); });
     var vn=stripVenueSuffix(ev.venue||"");
     if(vn){ cx.font="700 28px sans-serif"; schedWrapLines(cx, vn, colW-6, 2).forEach(function(t){ lines.push({t:t, f:"700 28px sans-serif", c:"#14161a"}); }); }
     var timeText=ev.timeLabel||((ev.startMin!=null)? (minToTime(ev.startMin)+((ev.endMin!=null)? "–"+minToTime(ev.endMin):"")) : "");
     if(timeText) lines.push({t:timeText, f:"700 27px sans-serif", c:"#7b3fa0"});
     var free=false; try{ free=isFreeEvent(ev); }catch(e){}
     if(free) lines.push({t:"FREE LIVE", f:"800 27px sans-serif", c:"#f08c00"});
-    else if(ev.price) lines.push({t:String(ev.price), f:"800 27px sans-serif", c:"#d43a2f"});
+    else if(ev.price){ cx.font="800 27px sans-serif"; schedWrapLines(cx, String(ev.price), colW-6, 2).forEach(function(t){ lines.push({t:t, f:"800 27px sans-serif", c:"#d43a2f"}); }); }
     return lines;
   }
   var entries=evs.map(entryLines);
@@ -18313,7 +18318,7 @@ async function renderSchedFrameImage(name, range, evs){
   var rf=schedParseDs(range.from);
   var xmas=(rf.getMonth()===11 || rf.getMonth()===0);
   var shown=evs.slice(0, 14), extra=evs.length-shown.length;
-  var headH=470, footH=150, rowH=104;
+  var headH=470, footH=205, rowH=104;
   var fixedH= IO.size==="square"? 1080 : IO.size==="story"? 1920 : 0;
   if(fixedH){
     var avail=fixedH-footH-headH-10, kept=[], acc=0;
@@ -18360,7 +18365,7 @@ async function renderSchedFrameImage(name, range, evs){
   var y=headH;
   shown.forEach(function(ev){
     var d=schedParseDs(ev.date), wdi=d.getDay();
-    if(kgIsSpecialEvent(ev)){ cx.strokeStyle="#d43a2f"; cx.lineWidth=4; kgRR(cx, pad+6, y+8, W-pad*2-12, rowH-14, 12); cx.stroke(); }
+    if(kgIsSpecialEvent(ev) && IO.highlight!=="none"){ cx.strokeStyle="#d43a2f"; cx.lineWidth=4; kgRR(cx, pad+6, y+8, W-pad*2-12, rowH-14, 12); cx.stroke(); }
     var dx=pad+34;
     cx.fillStyle= wdi===0? "#e5484d" : wdi===6? "#3b6fe5" : "#14161a"; cx.font="800 33px sans-serif";
     var dt=(d.getMonth()+1)+"月"+d.getDate()+"日（"+wd[wdi]+"）";
@@ -18431,7 +18436,7 @@ async function renderSchedMangaImage(name, range, evs){
   var y=PITCH*headLines;
   shown.forEach(function(ev){
     var d=schedParseDs(ev.date);
-    var head=(d.getMonth()+1)+"月"+d.getDate()+"日（"+wd[d.getDay()]+"）"+(ev.title||"");
+    var head=(d.getMonth()+1)+"月"+d.getDate()+"日（"+wd[d.getDay()]+"）"+((IO.highlight!=="none" && kgIsSpecialEvent(ev))? "★":"")+(ev.title||"");
     line(head, pad, y+PITCH, 40, ink, 700);
     var timeText=ev.timeLabel||((ev.startMin!=null)? (minToTime(ev.startMin)+((ev.endMin!=null)? "–"+minToTime(ev.endMin):"")) : "");
     var vn=stripVenueSuffix(ev.venue||"");
