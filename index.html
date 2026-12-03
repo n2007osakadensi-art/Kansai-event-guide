@@ -1778,7 +1778,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v479';
+  window.__kgShell='v480';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2355,6 +2355,7 @@
       <button class="btn-ghost" id="shioriBtn" type="button">しおり用テキストを作る</button>
       <button class="btn-ghost" id="planRouteBtn" type="button">回せる現場を探す</button>
       <button class="btn-ghost" id="mpOpenBtn" type="button">マイ回しプランで見る</button>
+      <button class="btn-ghost" id="planImgBtn" type="button">画像で共有</button>
     </div>
     <div id="planPatterns" class="plan-patterns"></div>
     <div id="planPick" class="plan-pick"></div>
@@ -2813,12 +2814,25 @@
       <button type="button" class="mytt-vchip" data-sched-period="month">今月</button>
       <button type="button" class="mytt-vchip" data-sched-period="nextmonth">来月</button>
     </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px" id="schedDesignRow"></div>
     <p id="schedImgStatus" style="font-size:13px;color:var(--muted);margin:0 0 10px"></p>
     <div style="text-align:center"><img id="schedImgPreview" alt="スケジュール画像のプレビュー" style="max-width:100%;border-radius:12px;border:1px solid var(--border);display:none"></div>
     <p style="font-size:13px;margin:12px 0">画像には、このアーティストのページのURLとQRコードが入ります。SNSへの投稿に使えます。</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button type="button" class="modal-fav" id="schedImgShare">共有する</button>
       <button type="button" class="modal-fav" id="schedImgSave">画像を保存</button>
+    </div>
+  </div>
+</div></div>
+<div class="psheet" id="imgShareOverlay" role="dialog" aria-modal="true" aria-label="画像で共有" style="z-index:170"><div class="psheet-panel" style="top:auto">
+  <div class="ps-closebar"><span style="font-weight:700;padding:8px 4px" id="imgShareTitle">画像で共有</span><button type="button" class="ps-close" id="imgShareClose" aria-label="閉じる">✕</button></div>
+  <div style="padding:6px 18px 22px">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px" id="imgDesignRow"></div>
+    <p id="imgShareStatus" style="font-size:13px;color:var(--muted);margin:0 0 10px"></p>
+    <div style="text-align:center"><img id="imgSharePreview" alt="共有画像のプレビュー" style="max-width:100%;border-radius:12px;border:1px solid var(--border);display:none"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button type="button" class="modal-fav" id="imgShareGo">共有する</button>
+      <button type="button" class="modal-fav" id="imgShareSave">画像を保存</button>
     </div>
   </div>
 </div></div>
@@ -14377,45 +14391,7 @@ function myttIcsDownload(){
   setTimeout(function(){ try{ URL.revokeObjectURL(a.href); a.remove(); }catch(e){} }, 600);
 }
 function myttShareImage(){
-  var r=myttEntries(myttState.date); if(!r.picks.length) return;
-  var titles=[]; r.picks.forEach(function(p){ if(titles.indexOf(p.evTitle)<0) titles.push(p.evTitle); });
-  var W=1080, pad=52, rowH=66, headH=158, footH=76;
-  var H=headH + r.entries.length*rowH + footH;
-  var cv=document.createElement("canvas"); cv.width=W; cv.height=H;
-  var cx=cv.getContext("2d");
-  cx.fillStyle="#ffffff"; cx.fillRect(0,0,W,H);
-  cx.fillStyle="#14161a"; cx.font="900 46px sans-serif"; cx.fillText("マイタイムテーブル", pad, 72);
-  cx.font="700 29px sans-serif"; cx.fillStyle="#5a5e66";
-  var head2=fmtDate(myttState.date)+"　"+titles.join("／");
-  while(cx.measureText(head2).width>W-pad*2 && head2.length>4) head2=head2.slice(0,-2);
-  if(head2!==fmtDate(myttState.date)+"　"+titles.join("／")) head2=head2+"…";
-  cx.fillText(head2, pad, 122);
-  r.entries.forEach(function(en,i){
-    var y=headH+i*rowH;
-    cx.fillStyle=myttColorFor("st:"+en.stage); cx.fillRect(pad, y+12, 12, rowH-24);
-    cx.fillStyle="#14161a"; cx.font="800 29px sans-serif";
-    cx.fillText(myttFmt(en.s)+"-"+myttFmt(en.e), pad+30, y+42);
-    var nm=en.label+(en.kind==="tokuten"?"（特典会・物販）":"");
-    cx.font="800 31px sans-serif";
-    var maxW=W-pad-30-252-190;
-    while(cx.measureText(nm).width>maxW && nm.length>4) nm=nm.slice(0,-2);
-    if(nm!==en.label && en.kind!=="tokuten") nm=nm+"…";
-    cx.fillText(nm, pad+282, y+42);
-    cx.fillStyle=myttColorFor("st:"+en.stage); cx.font="800 24px sans-serif";
-    var st=en.stage; while(cx.measureText(st).width>180 && st.length>3) st=st.slice(0,-2);
-    cx.fillText(st, W-pad-cx.measureText(st).width, y+42);
-    cx.fillStyle="#e3e0d8"; cx.fillRect(pad, y+rowH-1, W-pad*2, 1);
-  });
-  cx.fillStyle="#8a8f98"; cx.font="700 24px sans-serif";
-  cx.fillText("#マイタイムテーブル　関西イベントガイド", pad, H-30);
-  if(cv.toBlob) cv.toBlob(function(b){
-    if(!b) return;
-    var fname="mytimetable-"+myttState.date+".png";
-    var f=null; try{ f=new File([b], fname, {type:"image/png"}); }catch(e){}
-    if(f && navigator.canShare && navigator.canShare({files:[f]}) && navigator.share){ navigator.share({files:[f]}).catch(function(){}); return; }
-    var a=document.createElement("a"); a.href=URL.createObjectURL(b); a.download=fname; document.body.appendChild(a); a.click();
-    setTimeout(function(){ try{ URL.revokeObjectURL(a.href); a.remove(); }catch(e){} }, 600);
-  });
+  openImgShare("マイタイムテーブルを画像で共有", "mytimetable-"+myttState.date+".png", myttShareCanvas);
 }
 function myttShareWeight(s){
   var url="https://n2007osakadensi-art.github.io/Kansai-event-guide/";
@@ -17477,8 +17453,41 @@ function kgCopyFallback(t){
   try{ var ta=document.createElement("textarea"); ta.value=t; ta.style.position="fixed"; ta.style.opacity="0"; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta); }catch(e){}
 }
 function kgShareText(text){
-  if(navigator.share){ navigator.share({text:text}).catch(function(){}); }
-  else kgCopyText(text, "共有文をコピーしました");
+  if(navigator.share){ try{ var pr=navigator.share({text:text}); if(pr && pr.catch) pr.catch(function(err){ if(!err || err.name!=="AbortError") kgCopyText(text, "共有文をコピーしました"); }); return; }catch(e){} }
+  kgCopyText(text, "共有文をコピーしました");
+}
+/* 画像の共有・保存（v480）: ファイル共有が使えない環境では保存に落とすが、
+   その保存も端末によっては無反応になるため、必ず案内のトーストを出す */
+function kgSaveImageBlob(b, fname){
+  if(!b){ toast("画像がまだできていません"); return; }
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(b); a.download=fname;
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ try{ URL.revokeObjectURL(a.href); a.remove(); }catch(e){} }, 600);
+  toast("保存を開始しました（できない場合は画像を長押しして保存）");
+}
+function kgShareImageBlob(b, fname){
+  if(!b){ toast("画像がまだできていません"); return; }
+  var f=null; try{ f=new File([b], fname, {type:"image/png"}); }catch(e){}
+  if(f && navigator.canShare && navigator.share){
+    var ok=false; try{ ok=navigator.canShare({files:[f]}); }catch(e){}
+    if(ok){ try{ var pr=navigator.share({files:[f]}); if(pr && pr.catch) pr.catch(function(){}); return; }catch(e){} }
+  }
+  kgSaveImageBlob(b, fname);
+}
+/* 保存・共有画像のデザイン（v480、Kota指示）: 標準／ダーク／カラーを全画像で共通化 */
+var KG_IMG_DESIGNS={standard:"標準", dark:"ダーク", color:"カラー"};
+function kgImgDesign(){ try{ var d=localStorage.getItem("kg_img_design_v1"); return KG_IMG_DESIGNS[d]? d:"standard"; }catch(e){ return "standard"; } }
+function kgImgSetDesign(d){ try{ localStorage.setItem("kg_img_design_v1", d); }catch(e){} }
+function kgImgPalette(design, accent){
+  var ac=accent||"#e5484d";
+  if(design==="dark") return {bg:"#14161a", head:"#000000", headInk:"#ffffff", headSub:"#c9ccd4", ink:"#f2f3f5", sub:"#a7adb8", line:"#33373f", foot:"#000000", footInk:"#ffffff", footSub:"#8a8f98", bar:ac};
+  if(design==="color") return {bg:"#ffffff", head:ac, headInk:"#ffffff", headSub:"rgba(255,255,255,.85)", ink:"#14161a", sub:"#5a6068", line:"#e3e0d8", foot:ac, footInk:"#ffffff", footSub:"rgba(255,255,255,.85)", bar:ac};
+  return {bg:"#ffffff", head:"#14161a", headInk:"#ffffff", headSub:"#c9ccd4", ink:"#14161a", sub:"#5a6068", line:"#e3e0d8", foot:"#14161a", footInk:"#ffffff", footSub:"#8a8f98", bar:ac};
+}
+function kgDesignChipsHTML(attr){
+  var cur=kgImgDesign();
+  return Object.keys(KG_IMG_DESIGNS).map(function(k){ return '<button type="button" class="mytt-vchip'+(cur===k?" on":"")+'" '+attr+'="'+k+'">'+KG_IMG_DESIGNS[k]+'</button>'; }).join("");
 }
 /* ---------- アーティストのスケジュール画像（v414、Kota指示） ----------
    演者が自分の予定（今週／今週末／今月／来月）を1枚の画像にまとめ、
@@ -17530,6 +17539,7 @@ function openSchedImg(name){
   document.getElementById("schedImgTitle").textContent=name+" のスケジュール";
   ov.classList.add("open");
   schedImgMarkChips();
+  var dr=document.getElementById("schedDesignRow"); if(dr) dr.innerHTML=kgDesignChipsHTML("data-sched-design");
   renderSchedImage();
 }
 function schedImgMarkChips(){
@@ -17558,25 +17568,27 @@ async function renderSchedImage(){
     cx.font="800 37px sans-serif";
     var titleLines=schedWrapLines(cx, ev.title||"", W-pad*2-330, 2);
     var timeText=ev.timeLabel||((ev.startMin!=null)? (minToTime(ev.startMin)+((ev.endMin!=null)? "–"+minToTime(ev.endMin):"")) : "");
-    return {ev:ev, titleLines:titleLines, timeText:timeText, h: 30 + titleLines.length*48 + 36 + 40};
+    var tfs=29; cx.font="700 "+tfs+"px sans-serif"; while(timeText && cx.measureText(timeText).width>288 && tfs>19){ tfs-=2; cx.font="700 "+tfs+"px sans-serif"; }
+    return {ev:ev, titleLines:titleLines, timeText:timeText, tfs:tfs, h: 30 + titleLines.length*48 + 36 + 40};
   });
   var headH=330, footH=220;
   var H=headH + rows.reduce(function(a,r){ return a+r.h; }, 0) + (extra? 56:0) + footH;
   cv.width=W; cv.height=H;
-  cx.fillStyle="#ffffff"; cx.fillRect(0,0,W,H);
-  cx.fillStyle="#14161a"; cx.fillRect(0,0,W,headH);
+  cx.fillStyle=P.bg; cx.fillRect(0,0,W,H);
+  cx.fillStyle=P.head; cx.fillRect(0,0,W,headH);
   var cat=artistCategoryOf(name), col=catColor(cat);
+  var P=kgImgPalette(kgImgDesign(), col);
   cx.fillStyle=col; cx.beginPath(); cx.arc(pad+72, 128, 72, 0, Math.PI*2); cx.fill();
   cx.fillStyle="#ffffff"; cx.font="800 68px sans-serif"; cx.textAlign="center";
   cx.fillText(String(name).slice(0,1), pad+72, 152);
   cx.textAlign="left";
-  cx.font="800 62px sans-serif";
+  cx.fillStyle=P.headInk; cx.font="800 62px sans-serif";
   var nm=name; while(cx.measureText(nm).width>W-pad*2-176 && nm.length>2) nm=nm.slice(0,-2);
   if(nm!==name) nm+="…";
   cx.fillText(nm, pad+176, 148);
-  cx.fillStyle="#c9ccd4"; cx.font="700 31px sans-serif";
+  cx.fillStyle=P.headSub; cx.font="700 31px sans-serif";
   cx.fillText((cat? cat+"／":"")+"スケジュール", pad+176, 205);
-  cx.fillStyle="#ffffff"; cx.font="800 40px sans-serif";
+  cx.fillStyle=P.headInk; cx.font="800 40px sans-serif";
   var wd=["日","月","火","水","木","金","土"];
   function md(ds){ var d=schedParseDs(ds); return (d.getMonth()+1)+"/"+d.getDate()+"（"+wd[d.getDay()]+"）"; }
   cx.fillText(md(range.from)+" 〜 "+md(range.to), pad, 292);
@@ -17585,34 +17597,34 @@ async function renderSchedImage(){
     var ev=r.ev;
     cx.fillStyle=col; cx.fillRect(pad, y+16, 10, r.h-32);
     var dl=md(ev.date)+((ev.dateEnd && ev.dateEnd>ev.date)? "〜"+md(ev.dateEnd):"");
-    cx.fillStyle="#14161a"; cx.font="800 34px sans-serif";
+    cx.fillStyle=P.ink; cx.font="800 34px sans-serif";
     while(cx.measureText(dl).width>300 && dl.length>2) dl=dl.slice(0,-2);
     cx.fillText(dl, pad+30, y+52);
-    if(r.timeText){ cx.fillStyle="#5a6068"; cx.font="700 29px sans-serif"; cx.fillText(r.timeText, pad+30, y+92); }
-    cx.fillStyle="#14161a"; cx.font="800 37px sans-serif";
+    if(r.timeText){ cx.fillStyle=P.sub; cx.font="700 "+(r.tfs||29)+"px sans-serif"; cx.fillText(r.timeText, pad+30, y+92); }
+    cx.fillStyle=P.ink; cx.font="800 37px sans-serif";
     r.titleLines.forEach(function(ln, i){ cx.fillText(ln, pad+330, y+52+i*48); });
-    cx.fillStyle="#5a6068"; cx.font="400 29px sans-serif";
+    cx.fillStyle=P.sub; cx.font="400 29px sans-serif";
     var vn=stripVenueSuffix(ev.venue||"");
     while(cx.measureText(vn).width>W-pad*2-330 && vn.length>2) vn=vn.slice(0,-2);
     if(vn!==stripVenueSuffix(ev.venue||"")) vn+="…";
     cx.fillText(vn, pad+330, y+52+(r.titleLines.length-1)*48+42);
     y+=r.h;
-    cx.fillStyle="#e3e0d8"; cx.fillRect(pad, y-6, W-pad*2, 1);
+    cx.fillStyle=P.line; cx.fillRect(pad, y-6, W-pad*2, 1);
   });
   if(extra){
-    cx.fillStyle="#5a6068"; cx.font="700 30px sans-serif";
+    cx.fillStyle=P.sub; cx.font="700 30px sans-serif";
     cx.fillText("ほか "+extra+" 件の予定があります", pad, y+40);
     y+=56;
   }
-  cx.fillStyle="#14161a"; cx.fillRect(0, H-footH, W, footH);
-  cx.fillStyle="#c9ccd4"; cx.font="700 29px sans-serif";
+  cx.fillStyle=P.foot; cx.fillRect(0, H-footH, W, footH);
+  cx.fillStyle=P.footSub; cx.font="700 29px sans-serif";
   cx.fillText("詳しい情報・チケットは "+name+" のページへ", pad, H-footH+62);
   var urlText="n2007osakadensi-art.github.io/Kansai-event-guide/#/artist/"+name;
   var fs=27; cx.font="700 "+fs+"px sans-serif";
   while(cx.measureText(urlText).width>W-pad*2-210 && fs>17){ fs-=2; cx.font="700 "+fs+"px sans-serif"; }
-  cx.fillStyle="#ffffff";
+  cx.fillStyle=P.footInk;
   cx.fillText(urlText, pad, H-footH+112);
-  cx.fillStyle="#8a8f98"; cx.font="700 26px sans-serif";
+  cx.fillStyle=P.footSub; cx.font="700 26px sans-serif";
   cx.fillText("関西イベントガイド", pad, H-footH+168);
   if(qrOk){
     try{
@@ -17629,22 +17641,8 @@ async function renderSchedImage(){
     if(status) status.textContent=evs.length+"件の予定をまとめました（"+md(range.from)+"〜"+md(range.to)+"）";
   });
 }
-function schedImgShare(){
-  var b=schedImgState.blob;
-  if(!b){ toast("画像がまだできていません"); return; }
-  var fname="schedule-"+schedImgState.period+".png";
-  var f=null; try{ f=new File([b], fname, {type:"image/png"}); }catch(e){}
-  if(f && navigator.canShare && navigator.canShare({files:[f]}) && navigator.share){ navigator.share({files:[f]}).catch(function(){}); return; }
-  schedImgSave();
-}
-function schedImgSave(){
-  var b=schedImgState.blob;
-  if(!b){ toast("画像がまだできていません"); return; }
-  var a=document.createElement("a");
-  a.href=URL.createObjectURL(b); a.download="schedule-"+schedImgState.period+".png";
-  document.body.appendChild(a); a.click();
-  setTimeout(function(){ try{ URL.revokeObjectURL(a.href); a.remove(); }catch(e){} }, 600);
-}
+function schedImgShare(){ kgShareImageBlob(schedImgState.blob, "schedule-"+schedImgState.period+".png"); }
+function schedImgSave(){ kgSaveImageBlob(schedImgState.blob, "schedule-"+schedImgState.period+".png"); }
 (function(){
   var c=document.getElementById("schedImgClose");
   if(c) c.addEventListener("click", function(){ var ov=document.getElementById("schedImgOverlay"); if(ov) ov.classList.remove("open"); });
@@ -17653,8 +17651,135 @@ function schedImgSave(){
   document.querySelectorAll("[data-sched-period]").forEach(function(b){
     b.addEventListener("click", function(){ schedImgState.period=b.getAttribute("data-sched-period"); schedImgMarkChips(); renderSchedImage(); });
   });
+  if(ov) ov.addEventListener("click", function(e){ var db=e.target.closest && e.target.closest("[data-sched-design]"); if(db){ kgImgSetDesign(db.getAttribute("data-sched-design")); var dr2=document.getElementById("schedDesignRow"); if(dr2) dr2.innerHTML=kgDesignChipsHTML("data-sched-design"); renderSchedImage(); } });
   var sh=document.getElementById("schedImgShare"); if(sh) sh.addEventListener("click", schedImgShare);
   var sv=document.getElementById("schedImgSave"); if(sv) sv.addEventListener("click", schedImgSave);
+})();
+/* ---------- 回しプラン／マイTTの画像共有（v480、Kota指示） ----------
+   アーティストのスケジュール画像と同じ流儀で、プレビュー＋デザイン切替＋
+   共有／保存ができる共通シートを使う。この2つの画像にはURL・QRは入れない */
+var imgShareState={blob:null, fname:"image.png", render:null};
+function openImgShare(title, fname, renderFn){
+  imgShareState={blob:null, fname:fname, render:renderFn};
+  var ov=document.getElementById("imgShareOverlay"); if(!ov) return;
+  document.getElementById("imgShareTitle").textContent=title;
+  document.getElementById("imgDesignRow").innerHTML=kgDesignChipsHTML("data-img-design");
+  ov.classList.add("open");
+  renderImgShare();
+}
+function renderImgShare(){
+  var status=document.getElementById("imgShareStatus"), prev=document.getElementById("imgSharePreview");
+  imgShareState.blob=null;
+  if(status) status.textContent="画像を作っています…";
+  var cv=null;
+  try{ cv=imgShareState.render(kgImgDesign()); }catch(e){ cv=null; }
+  if(!cv){ if(status) status.textContent="表示できる内容がありません。"; if(prev) prev.style.display="none"; return; }
+  cv.toBlob(function(b){
+    imgShareState.blob=b;
+    if(b && prev){ prev.src=URL.createObjectURL(b); prev.style.display=""; }
+    if(status) status.textContent="デザインは上のボタンで変えられます。";
+  });
+}
+function planShareCanvas(design){
+  var groups=groupSlots(buildPlanSlots()).slice(0, 14);
+  if(!groups.length) return null;
+  var P=kgImgPalette(design, "#e5484d");
+  var W=1080, pad=52, headH=140, footH=64, dayH=62, rowH=56, pickH=44;
+  var rows=[];
+  groups.forEach(function(g){
+    rows.push({t:"day", date:g.date});
+    g.items.forEach(function(s){
+      rows.push({t:"slot", s:s});
+      planPicksOf(s.id, s.date).forEach(function(p){ rows.push({t:"pick", p:p}); });
+    });
+  });
+  var H=headH+footH+rows.reduce(function(a, r){ return a+(r.t==="day"? dayH : r.t==="pick"? pickH : rowH); }, 0);
+  var cv=document.createElement("canvas"); cv.width=W; cv.height=H;
+  var cx=cv.getContext("2d");
+  cx.fillStyle=P.bg; cx.fillRect(0,0,W,H);
+  cx.fillStyle=P.head; cx.fillRect(0,0,W,headH);
+  cx.fillStyle=P.headInk; cx.font="900 46px sans-serif"; cx.fillText("回しプラン", pad, 70);
+  cx.fillStyle=P.headSub; cx.font="700 28px sans-serif";
+  cx.fillText(fmtDate(groups[0].date)+" 〜 "+fmtDate(groups[groups.length-1].date)+"（"+groups.length+"日分）", pad, 116);
+  var y=headH+6;
+  rows.forEach(function(r){
+    if(r.t==="day"){
+      cx.fillStyle=P.bar; cx.fillRect(pad, y+14, 8, dayH-28);
+      cx.fillStyle=P.ink; cx.font="800 32px sans-serif"; cx.fillText(fmtDate(r.date), pad+26, y+44);
+      y+=dayH;
+    } else if(r.t==="slot"){
+      var s2=r.s;
+      var tm=s2.time||((s2.startMin!=null)? myttFmt(s2.startMin):"");
+      cx.fillStyle=P.ink; cx.font="800 28px sans-serif"; cx.fillText(tm, pad+26, y+40);
+      var ti=String(s2.act||s2.title||"");
+      cx.font="800 30px sans-serif";
+      var maxW=W-pad-26-230-250;
+      while(cx.measureText(ti).width>maxW && ti.length>4) ti=ti.slice(0,-2);
+      cx.fillText(ti, pad+256, y+40);
+      cx.fillStyle=P.sub; cx.font="700 25px sans-serif";
+      var vn=String(s2.venue||""); while(cx.measureText(vn).width>230 && vn.length>3) vn=vn.slice(0,-2);
+      cx.fillText(vn, W-pad-cx.measureText(vn).width, y+40);
+      cx.fillStyle=P.line; cx.fillRect(pad, y+rowH-2, W-pad*2, 1);
+      y+=rowH;
+    } else {
+      var p=r.p;
+      cx.fillStyle=P.sub; cx.font="700 25px sans-serif";
+      var pl="🎫 "+myttFmt(p.s)+"-"+myttFmt(p.e)+" "+(p.name||"");
+      while(cx.measureText(pl).width>W-pad*2-26 && pl.length>4) pl=pl.slice(0,-2);
+      cx.fillText(pl, pad+52, y+32);
+      y+=pickH;
+    }
+  });
+  cx.fillStyle=P.sub; cx.font="700 24px sans-serif";
+  cx.fillText("関西イベントガイド", pad, H-24);
+  return cv;
+}
+function myttShareCanvas(design){
+  var r=myttEntries(myttState.date); if(!r.picks.length) return null;
+  var P=kgImgPalette(design, "#e5484d");
+  var titles=[]; r.picks.forEach(function(p){ if(titles.indexOf(p.evTitle)<0) titles.push(p.evTitle); });
+  var W=1080, pad=52, rowH=66, headH=158, footH=76;
+  var H=headH + r.entries.length*rowH + footH;
+  var cv=document.createElement("canvas"); cv.width=W; cv.height=H;
+  var cx=cv.getContext("2d");
+  cx.fillStyle=P.bg; cx.fillRect(0,0,W,H);
+  cx.fillStyle=P.head; cx.fillRect(0,0,W,headH);
+  cx.fillStyle=P.headInk; cx.font="900 46px sans-serif"; cx.fillText("マイタイムテーブル", pad, 72);
+  cx.font="700 29px sans-serif"; cx.fillStyle=P.headSub;
+  var head2=fmtDate(myttState.date)+"　"+titles.join("／");
+  while(cx.measureText(head2).width>W-pad*2 && head2.length>4) head2=head2.slice(0,-2);
+  cx.fillText(head2, pad, 122);
+  r.entries.forEach(function(en, i){
+    var y=headH+i*rowH;
+    cx.fillStyle=myttColorFor("st:"+en.stage); cx.fillRect(pad, y+12, 12, rowH-24);
+    cx.fillStyle=P.ink; cx.font="800 29px sans-serif";
+    cx.fillText(myttFmt(en.s)+"-"+myttFmt(en.e), pad+30, y+42);
+    var nm=en.label+(en.kind==="tokuten"?"（特典会・物販）":"");
+    cx.font="800 31px sans-serif";
+    var maxW=W-pad-30-252-190;
+    while(cx.measureText(nm).width>maxW && nm.length>4) nm=nm.slice(0,-2);
+    cx.fillText(nm, pad+282, y+42);
+    cx.fillStyle=myttColorFor("st:"+en.stage); cx.font="800 24px sans-serif";
+    var st=en.stage; while(cx.measureText(st).width>180 && st.length>3) st=st.slice(0,-2);
+    cx.fillText(st, W-pad-cx.measureText(st).width, y+42);
+    cx.fillStyle=P.line; cx.fillRect(pad, y+rowH-1, W-pad*2, 1);
+  });
+  cx.fillStyle=P.sub; cx.font="700 24px sans-serif";
+  cx.fillText("#マイタイムテーブル　関西イベントガイド", pad, H-30);
+  return cv;
+}
+(function(){
+  var c=document.getElementById("imgShareClose");
+  if(c) c.addEventListener("click", function(){ var ov=document.getElementById("imgShareOverlay"); if(ov) ov.classList.remove("open"); });
+  var ov=document.getElementById("imgShareOverlay");
+  if(ov) ov.addEventListener("click", function(e){
+    if(e.target===ov){ ov.classList.remove("open"); return; }
+    var db=e.target.closest && e.target.closest("[data-img-design]");
+    if(db){ kgImgSetDesign(db.getAttribute("data-img-design")); document.getElementById("imgDesignRow").innerHTML=kgDesignChipsHTML("data-img-design"); renderImgShare(); }
+  });
+  var go=document.getElementById("imgShareGo"); if(go) go.addEventListener("click", function(){ kgShareImageBlob(imgShareState.blob, imgShareState.fname); });
+  var sv=document.getElementById("imgShareSave"); if(sv) sv.addEventListener("click", function(){ kgSaveImageBlob(imgShareState.blob, imgShareState.fname); });
+  var pb=document.getElementById("planImgBtn"); if(pb) pb.addEventListener("click", function(){ openImgShare("回しプランを画像で共有", "mawari-plan.png", planShareCanvas); });
 })();
 /* ---------- 特集ページ（v419、Kota指示） ----------
    特集が増えてタブに並ぶと邪魔になるため、タブは「特集」1つに集約し、
