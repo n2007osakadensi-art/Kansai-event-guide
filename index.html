@@ -1784,7 +1784,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v487';
+  window.__kgShell='v488';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -10534,11 +10534,16 @@ function renderPrefsView(){
     + '<button type="button" data-pf-pushtest="1">テスト通知を送る</button>'
     + '</div><p class="pf-sv-note" id="pfPushStatus">'+pushStatusText()+'</p>'
     + '<p class="pf-sv-note">届くのは、印をつけた公演の開演リマインドと、朝のまとめ（その日の印の公演）です。中止・変更の速報は含みません。材料として、この端末の印の公演（60日先まで・最大80件）と通知の設定だけが基盤に送られます。</p></div>'
+    + '<div class="pf-sec"><h3>画像の共有</h3>'
+    + '<p class="pf-note" style="margin:0 0 8px">GPTなどのAIで自分で画像を作りたいとき用です。下のプロンプトには、いま画像に設定しているデザイン・背景・フォントなどの細かな希望が入っています（設定は各画像の共有画面で変えられます）。コピーしてAIに貼り、あとからスケジュールなどのテキストを渡してください。</p>'
+    + '<button type="button" class="mytt-pf-row" data-pf-aiprompt="1"><span>画像生成用プロンプトをコピー</span><span class="mpf-go">コピー ›</span></button>'
+    + '</div>'
     + '<div class="pf-actions"><button type="button" class="btn-accent" id="pfRedo">'+(prefs.onboarded?"アンケートを最初からやり直す":"アンケートに答える")+'</button>'
     + '<button type="button" class="btn-ghost" id="pfReset">好みをリセット</button></div>'
     + '<p class="pf-note">タップするとその場で保存されます（この端末内のみ・外部送信なし）。</p>';
 }
 document.getElementById("prefsBody").addEventListener("click", function(e){
+  var pai=e.target.closest("[data-pf-aiprompt]"); if(pai){ kgCopyText(kgAiTemplatePrompt(), "画像生成用プロンプトをコピーしました"); return; }
   var mt=e.target.closest("[data-pf-mytt]"); if(mt){ var md=mt.getAttribute("data-pf-mytt"); if(md) openMytt(md); else openMytt(); return; }
   var pfr=e.target.closest("[data-pf-frame]"); if(pfr){ var fev=allEvents.find(function(x){ return String(x.id)===pfr.getAttribute("data-pf-frame"); }); if(fev) openModal(fev); return; }
   var pfd=e.target.closest("[data-pf-frame-del]"); if(pfd){ framesSave(framesLoad().filter(function(f){ return f.fid!==pfd.getAttribute("data-pf-frame-del"); })); renderPrefsView(); return; }
@@ -18185,8 +18190,27 @@ function kgProfileText(kind, name){
   return lines.join("\n");
 }
 function kgCopyProfile(kind, name){ kgCopyText(kgProfileText(kind, name), "テキストをコピーしました"); }
+function kgAiDesignWishes(){
+  var o=kgImgOpts(), d=kgImgDesign();
+  var designLbl={standard:"清潔感のある標準デザイン", dark:"黒基調のダークでかっこいいデザイン", color:"アーティストのイメージカラーを効かせたカラフルなデザイン", blackboard:"黒板にチョークで書いたようなデザイン", calendar:"カレンダー形式（曜日ごとのマス目）で予定を配置したデザイン"}[d]||"標準デザイン";
+  var bgLbl={theme:"デザインに合った背景", white:"白い背景", black:"黒い背景", navy:"紺色の背景", pink:"ピンク色の背景", sky:"水色の背景", cream:"クリーム色の背景", dots:"ドット柄の背景", stripes:"ストライプ柄の背景", check:"チェック柄の背景", grad:"やさしいグラデーションの背景", spring:"春らしい桜色の背景", summer:"夏らしい爽やかな青の背景", autumn:"秋らしい紅葉色の背景", winter:"冬らしい雪色の背景", xmas:"クリスマスらしい赤と緑の背景", newyear:"お正月らしい金色の背景", halloween:"ハロウィンらしい紫と黒の背景"}[o.bg]||"白い背景";
+  var fontLbl={gothic:"読みやすいゴシック体", mincho:"上品な明朝体", round:"やわらかい丸ゴシック体", hand:"手描き風の文字"}[o.font]||"ゴシック体";
+  var lines=["【デザインの希望】（このアプリの画像設定をもとにしています）",
+    "・全体: "+designLbl,
+    "・背景: "+bgLbl,
+    "・文字: "+fontLbl+"で、文字は大きく読みやすく",
+    "・レイアウト: "+(o.layout==="compact"? "コンパクトに詰めて、情報を多く入れてください" : "余白をしっかり取って、ゆったり見やすくしてください")];
+  if(o.highlight==="all") lines.push("・特別な公演（ワンマン・生誕祭・周年など）は色を効かせて目立たせてください");
+  if(o.highlight==="special") lines.push("・特別な公演（ワンマン・生誕祭・周年など）だけを目立たせ、それ以外は控えめにしてください");
+  if(o.heading) lines.push("・見出しに「"+o.heading+"」と入れてください");
+  lines.push("・日付ごとに整理して、公演名・時刻・会場が見分けやすいようにしてください");
+  return lines.join("\n");
+}
 function kgAiPrompt(body, subject){
-  return "以下の"+subject+"をもとに、SNS投稿用の画像を1枚作ってください。\n・日付、時刻、公演名、会場名は正確にそのまま使ってください（変えないでください）\n・デザインや色使いは自由です。文字は読みやすく大きくしてください\n・書かれていない情報は足さないでください\n\n"+body;
+  return "以下の"+subject+"をもとに、SNS投稿用の画像を1枚作ってください。\n・日付、時刻、公演名、会場名は正確にそのまま使ってください（変えないでください）\n・書かれていない情報は足さないでください\n\n"+kgAiDesignWishes()+"\n\n【本文】\n"+body;
+}
+function kgAiTemplatePrompt(){
+  return "SNS投稿用の画像を1枚作るための指示文です。あとから渡すスケジュールや予定のテキストをもとに作ってください。\n・日付、時刻、公演名、会場名は正確にそのまま使ってください（変えないでください）\n・書かれていない情報は足さないでください\n\n"+kgAiDesignWishes()+"\n\n【本文】\n（ここにスケジュールや予定のテキストを貼ってください）";
 }
 function kgShareProfile(kind, name){
   var label=kind==="artist"? "出演者" : kind==="venue"? "会場" : "主催者";
