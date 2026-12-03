@@ -1784,7 +1784,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v496';
+  window.__kgShell='v497';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -17540,7 +17540,7 @@ function kgShareImageBlob(b, fname){
   kgSaveImageBlob(b, fname);
 }
 /* 保存・共有画像のデザイン（v480、Kota指示）: 標準／ダーク／カラーを全画像で共通化 */
-var KG_IMG_DESIGNS={standard:"標準", dark:"ダーク", color:"カラー", blackboard:"黒板", calendar:"カレンダー", neon:"ネオン", retro:"レトロ", pop:"ポップ", wa:"和風", minimal:"ミニマル"};
+var KG_IMG_DESIGNS={standard:"標準", dark:"ダーク", color:"カラー", blackboard:"黒板", calendar:"カレンダー", neon:"ネオン", retro:"レトロ", pop:"ポップ", wa:"和風", minimal:"ミニマル", note:"ノート"};
 function kgImgDesign(){ try{ var d=localStorage.getItem("kg_img_design_v1"); return KG_IMG_DESIGNS[d]? d:"standard"; }catch(e){ return "standard"; } }
 function kgImgSetDesign(d){ try{ localStorage.setItem("kg_img_design_v1", d); }catch(e){} }
 function kgMix(h1, h2, t){
@@ -17555,6 +17555,7 @@ function kgImgPalette(design, accent){
   var ac=accent||"#e5484d";
   if(design==="dark") return {bg:"#14161a", head:"#000000", headInk:"#ffffff", headSub:"#c9ccd4", ink:"#f2f3f5", sub:"#a7adb8", line:"#33373f", foot:"#000000", footInk:"#ffffff", footSub:"#8a8f98", bar:ac, hero1:"#1d1f24", hero2:"#101114", heroInk:"#ffffff", heroSub:"#a7adb8", card:"#1e2126", tileBg:"rgba(255,255,255,.07)", tileInk:"#ffffff", tileSub:ac};
   if(design==="color") return {bg:"#ffffff", head:ac, headInk:"#ffffff", headSub:"rgba(255,255,255,.85)", ink:"#14161a", sub:"#5a6068", line:"#e3e0d8", foot:ac, footInk:"#ffffff", footSub:"rgba(255,255,255,.85)", bar:ac, hero1:ac, hero2:kgShade(ac, .68), heroInk:"#ffffff", heroSub:"rgba(255,255,255,.85)", card:"#ffffff", tileBg:kgMix(ac, "#ffffff", .90), tileInk:"#14161a", tileSub:ac};
+  if(design==="note") return {bg:"#fdfcf6", head:"#fdfcf6", headInk:"#23272e", headSub:"#5f6a76", ink:"#23272e", sub:"#5f6a76", line:"#d5dce6", foot:"#fdfcf6", footInk:"#23272e", footSub:"#5f6a76", bar:ac, hero1:"#fdfcf6", hero2:"#fdfcf6", heroInk:"#23272e", heroSub:"#5f6a76", card:"#ffffff", tileBg:"#eef2f8", tileInk:"#23272e", tileSub:ac};
   if(design==="neon") return {bg:"#0a0a16", head:"#0a0a16", headInk:"#ffffff", headSub:"#b9b3e0", ink:"#f2f0ff", sub:"#9a94c8", line:"#2c2c4a", foot:"#0a0a16", footInk:"#ffffff", footSub:"#8a84b8", bar:ac, hero1:"#141433", hero2:"#1f0f2e", heroInk:"#ffffff", heroSub:"#b9b3e0", card:"#12121f", tileBg:"rgba(255,255,255,.06)", tileInk:"#ffffff", tileSub:ac, glow:ac};
   if(design==="retro") return {bg:"#f3e9d2", head:"#efe0bd", headInk:"#2b2620", headSub:"#7a6a4d", ink:"#2b2620", sub:"#7a6a4d", line:"#d8c49a", foot:"#efe0bd", footInk:"#2b2620", footSub:"#7a6a4d", bar:"#c73e2e", hero1:"#f7efdb", hero2:"#efe0bd", heroInk:"#2b2620", heroSub:"#7a6a4d", card:"#fffaf0", tileBg:"#f3e9d2", tileInk:"#2b2620", tileSub:"#c73e2e"};
   if(design==="pop") return {bg:"#ffffff", head:"#ffd83d", headInk:"#14161a", headSub:"#5a4a12", ink:"#14161a", sub:"#5a6068", line:"#ffe9a8", foot:"#ffd83d", footInk:"#14161a", footSub:"#5a4a12", bar:"#ff5d8f", hero1:"#ffd83d", hero2:"#ffb52e", heroInk:"#14161a", heroSub:"#5a4a12", card:"#ffffff", tileBg:"#ff5d8f", tileInk:"#ffffff", tileSub:"#ffffff"};
@@ -17577,13 +17578,18 @@ function kgImgOpts(){
   return d;
 }
 function kgImgSetOpt(k, v){ var o=kgImgOpts(); o[k]=v; try{ localStorage.setItem(KG_IMG_OPTKEY, JSON.stringify(o)); }catch(e){} }
+function kgImgFontifyFam(cx, fam){
+  try{
+    var d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(cx), "font");
+    if(!d || !d.set) return;
+    Object.defineProperty(cx, "font", { configurable:true, get: d.get? function(){ return d.get.call(cx); } : undefined, set: function(v){ d.set.call(cx, String(v).replace(/sans-serif/g, fam)); } });
+  }catch(e){}
+}
 function kgImgFontify(cx){
   try{
     var o=kgImgOpts(); if(o.font==="gothic") return;
     var fam = o.font==="mincho"? '"Hiragino Mincho ProN","YuMincho",serif' : o.font==="hand"? '"Klee One","Zen Kurenaido","Yomogi","Kaisei Decol","Hachi Maru Pop",sans-serif' : '"Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif';
-    var d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(cx), "font");
-    if(!d || !d.set) return;
-    Object.defineProperty(cx, "font", { configurable:true, get: d.get? function(){ return d.get.call(cx); } : undefined, set: function(v){ d.set.call(cx, String(v).replace(/sans-serif/g, fam)); } });
+    kgImgFontifyFam(cx, fam);
   }catch(e){}
 }
 var kgFontsTried=false;
@@ -17875,6 +17881,7 @@ async function renderSchedImage(){
   if(status) status.textContent="画像を作っています…";
   try{ await kgImgEnsureFonts(); }catch(e){}
   if(kgImgDesign()==="calendar"){ return renderSchedCalendarImage(name, range, evs); }
+  if(kgImgDesign()==="note"){ return renderSchedNoteImage(name, range, evs); }
   var qrOk=false;
   if(kgImgOpts().qr){ try{ qrOk=await kgLoadQrLib(); }catch(e){ qrOk=false; } }
   var W=1080, pad=76;
@@ -18047,6 +18054,90 @@ async function renderSchedImage(){
     cx.fillStyle=wg;
     cx.fillRect(0, 0, W, 26); cx.fillRect(0, H-26, W, 26); cx.fillRect(0, 0, 26, H); cx.fillRect(W-26, 0, 26, H);
     cx.strokeStyle="rgba(255,255,255,.55)"; cx.lineWidth=2; cx.strokeRect(31, 31, W-62, H-62);
+  }
+  cv.toBlob(function(b){
+    schedImgState.blob=b;
+    if(b && prev){ prev.src=URL.createObjectURL(b); prev.style.display=""; }
+    if(status) status.textContent=evs.length+"件の予定をまとめました（"+md(range.from)+"〜"+md(range.to)+"）";
+  });
+}
+async function renderSchedNoteImage(name, range, evs){
+  var status=document.getElementById("schedImgStatus"), prev=document.getElementById("schedImgPreview");
+  var IO=kgImgOpts();
+  var qrOk=false;
+  if(IO.qr){ try{ qrOk=await kgLoadQrLib(); }catch(e){ qrOk=false; } }
+  var W=1080, pad=84, PITCH=46;
+  var cat=artistCategoryOf(name), col=catColor(cat);
+  var cv=document.createElement("canvas");
+  var cx=cv.getContext("2d");
+  kgImgFontifyFam(cx, '"Klee One","Zen Kurenaido","Yomogi","Kaisei Decol",sans-serif');
+  var wd=["日","月","火","水","木","金","土"];
+  function md(ds){ var d=schedParseDs(ds); return (d.getMonth()+1)+"/"+d.getDate()+"（"+wd[d.getDay()]+"）"; }
+  var maxShow=(IO.size==="story")? 16:12;
+  var shown=evs.slice(0, maxShow), extra=evs.length-shown.length;
+  var headH=216, footH=176, rowH=PITCH*2;
+  var fixedH= IO.size==="square"? 1080 : IO.size==="story"? 1920 : 0;
+  if(fixedH){
+    var avail=fixedH-footH-headH-20, kept=[], acc=0;
+    for(var ri=0; ri<shown.length; ri++){ if(kept.length && acc+rowH>avail) break; acc+=rowH; kept.push(shown[ri]); }
+    extra += shown.length-kept.length; shown=kept;
+  }
+  var H= fixedH || (headH + shown.length*rowH + (extra? 54:0) + footH);
+  cv.width=W; cv.height=H;
+  cx.fillStyle="#fdfcf6"; cx.fillRect(0, 0, W, H);
+  cx.strokeStyle="rgba(140,165,200,.55)"; cx.lineWidth=2;
+  for(var ly=headH-PITCH; ly<H-30; ly+=PITCH){ cx.beginPath(); cx.moveTo(0, ly); cx.lineTo(W, ly); cx.stroke(); }
+  cx.fillStyle="rgba(140,165,200,.5)";
+  for(var ly2=headH-PITCH; ly2<H-30; ly2+=PITCH){ for(var dx=pad+46; dx<W-pad; dx+=92){ cx.beginPath(); cx.arc(dx, ly2, 3, 0, Math.PI*2); cx.fill(); } }
+  var INK="#23272e", SUB="#5f6a76";
+  function handLine(text, x, baseY, font, color, rot){
+    cx.save(); cx.translate(x, baseY); cx.rotate(rot||0); cx.font=font; cx.fillStyle=color; cx.fillText(text, 0, 0); cx.restore();
+  }
+  var title=(IO.heading? IO.heading : name+" のスケジュール");
+  var tfs=62; cx.font="600 "+tfs+"px sans-serif";
+  while(cx.measureText(title).width>W-pad*2 && tfs>38){ tfs-=4; cx.font="600 "+tfs+"px sans-serif"; }
+  while(cx.measureText(title).width>W-pad*2 && title.length>2) title=title.slice(0,-1);
+  handLine(title, pad, 118, "600 "+tfs+"px sans-serif", INK, -0.008);
+  cx.save(); cx.strokeStyle=col; cx.lineWidth=5; cx.lineCap="round"; cx.globalAlpha=.85; cx.beginPath();
+  cx.font="600 "+tfs+"px sans-serif";
+  var tw=Math.min(cx.measureText(title).width, W-pad*2);
+  for(var sx=0; sx<=tw; sx+=9){ var sy=140+Math.sin(sx/15)*4; if(sx===0) cx.moveTo(pad+sx, sy); else cx.lineTo(pad+sx, sy); }
+  cx.stroke(); cx.restore();
+  handLine(md(range.from)+" 〜 "+md(range.to)+"　全"+evs.length+"件", pad, 192, "600 30px sans-serif", SUB, 0.006);
+  var y=headH;
+  shown.forEach(function(ev, idx){
+    var d=schedParseDs(ev.date);
+    var rot=(idx%2===0)? -0.005 : 0.005;
+    var dateTx=(d.getMonth()+1)+"/"+d.getDate()+"（"+wd[d.getDay()]+"）";
+    var titleTx=ev.title||"";
+    var rfs=41; cx.font="600 "+rfs+"px sans-serif";
+    var dw=cx.measureText(dateTx+" ").width;
+    var maxT=W-pad*2-dw;
+    while(cx.measureText(titleTx).width>maxT && rfs>29){ rfs-=3; cx.font="600 "+rfs+"px sans-serif"; }
+    while(cx.measureText(titleTx).width>maxT && titleTx.length>2) titleTx=titleTx.slice(0,-1);
+    handLine(dateTx, pad, y+44, "600 "+rfs+"px sans-serif", col, rot);
+    handLine(titleTx, pad+dw, y+44, "600 "+rfs+"px sans-serif", INK, rot);
+    var timeText=ev.timeLabel||((ev.startMin!=null)? (minToTime(ev.startMin)+((ev.endMin!=null)? "–"+minToTime(ev.endMin):"")) : "");
+    var vn=stripVenueSuffix(ev.venue||"");
+    var subTx=(timeText? timeText+"　":"")+(vn||"");
+    if(ev.dateEnd && ev.dateEnd>ev.date){ var d1=schedParseDs(ev.dateEnd); subTx+="（〜"+(d1.getMonth()+1)+"/"+d1.getDate()+"）"; }
+    if(subTx) handLine(subTx, pad+10, y+90, "400 30px sans-serif", SUB, -rot);
+    y+=rowH;
+  });
+  if(extra){ handLine("ほか "+extra+" 件の予定があります", pad, y+44, "600 30px sans-serif", SUB, 0.004); y+=54; }
+  var fy=H-footH+56;
+  handLine("関西イベントガイド", pad, fy+40, "600 30px sans-serif", INK, -0.006);
+  if(IO.url) handLine("n2007osakadensi-art.github.io/Kansai-event-guide/#/artist/"+name, pad, fy+82, "400 21px sans-serif", SUB, 0.004);
+  if(IO.asof){ cx.save(); cx.textAlign="right"; cx.font="400 21px sans-serif"; cx.fillStyle=SUB; cx.fillText(kgAsOfText(), W-pad-((qrOk && IO.qr)? 190:0), fy+40); cx.restore(); }
+  if(qrOk && IO.qr){
+    try{
+      var qr=qrcode(0, "M"); qr.addData(kgProfileUrl("artist", name)); qr.make();
+      var n=qr.getModuleCount(), box=132, cell=box/n, ox=W-pad-150, oy=H-footH+22;
+      cx.save(); cx.translate(ox+box/2, oy+box/2); cx.rotate(-0.03); cx.fillStyle="#ffffff"; kgRR(cx, -box/2-12, -box/2-12, box+24, box+24, 14); cx.fill();
+      cx.fillStyle="#000000";
+      for(var r2=0; r2<n; r2++) for(var c2=0; c2<n; c2++){ if(qr.isDark(r2, c2)) cx.fillRect(-box/2+c2*cell, -box/2+r2*cell, Math.ceil(cell), Math.ceil(cell)); }
+      cx.restore();
+    }catch(e){}
   }
   cv.toBlob(function(b){
     schedImgState.blob=b;
