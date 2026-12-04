@@ -1852,7 +1852,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v569';
+  window.__kgShell='v570';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -3997,6 +3997,17 @@ function minPaidAmount(ev){
   return paid.length? Math.min.apply(null,paid) : null;
 }
 function isFreeClass(ev){ return isStrictFree(ev); }
+function tagsText(ev){ return tagsOf(ev).map(function(t){ return t.tag||""; }).join(" "); }
+/* 事前申込の握手会・チェキ会（Kota原則 2026-12-04: カテゴリでなく絞り込みで拾う）。
+   タグに事前申込系があればそれを正とし、無ければタイトル・説明の申込/抽選の
+   手がかりで判定する。当日参加型は対象にしない */
+function preApplyTheme(ev, word){
+  var hay=(ev.title||"")+" "+tagsText(ev);
+  if(hay.indexOf(word)<0) return false;
+  if(/事前申込/.test(hay)) return true;
+  var d=ev.description? String(ev.description).slice(0,400) : "";
+  return /事前申込|事前申し込み|抽選/.test(hay+" "+d);
+}
 function themeMatch(ev, theme){
   var cats=evCategories(ev);
   if(theme==="無料のみ") return isStrictFree(ev);
@@ -4007,10 +4018,13 @@ function themeMatch(ev, theme){
   if(theme==="リリースイベント") return /リリースイベント|リリイベ/.test(ev.title||"");
   if(theme==="インストアライブ") return /インストア/.test(ev.title||"");
   if(theme==="ユニドル") return /ユニドル|UNIDOL/i.test((ev.title||"")+" "+(ev.performers||""));
+  if(theme==="公開収録") return /公開収録/.test((ev.title||"")+" "+tagsText(ev));
+  if(theme==="事前申込の握手会") return preApplyTheme(ev, "握手会");
+  if(theme==="事前申込のチェキ会") return preApplyTheme(ev, "チェキ会");
   if(theme==="クリスマス") return isXmasEvent(ev);
   return false;
 }
-var THEMES=["無料のみ","ドリンク代のみ","一部無料","学祭","文化祭","ユニドル","リリースイベント","インストアライブ","クリスマス"];
+var THEMES=["無料のみ","ドリンク代のみ","一部無料","学祭","文化祭","ユニドル","リリースイベント","インストアライブ","公開収録","事前申込の握手会","事前申込のチェキ会","クリスマス"];
 
 /* ---------- クリスマス特集（2026-11-18 追加） ----------
    特集ページは専用データを持たず、掲載イベントからその場で集める。
