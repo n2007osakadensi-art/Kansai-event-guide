@@ -1825,7 +1825,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v543';
+  window.__kgShell='v544';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -18145,6 +18145,12 @@ function kgIsSpecialEvent(ev){
   var hay=String(ev.title||"")+" "+((ev.tags||[]).join(" "));
   return /ワンマン|ONE[\s\-]?MAN|単独|生誕|バースデー|BIRTHDAY|周年|アニバーサリー|ANNIVERSARY|卒業|ラスト|解散|凱旋|ファイナル/i.test(hay);
 }
+function kgImgSp(ev){
+  /* 特別な公演の手動指定（v544、Kota指示「自動選択がおかしいので自分で選択できるように」）。
+     画像シートの公演リストで★を切り替えると spOver に記録され、自動判定より優先する */
+  try{ var ov=schedImgState && schedImgState.spOver; if(ov && ev && ov[String(ev.id)]!==undefined) return !!ov[String(ev.id)]; }catch(e){}
+  return kgIsSpecialEvent(ev);
+}
 function kgImgBgSpec(){
   /* 背景は「色」「柄」「季節」の3項目の組み合わせ（v531、Kota指示で分割）。
      すべて既定（テーマ/なし/なし）のときだけ null を返し、デザイン本来のパレットを使う */
@@ -18410,10 +18416,10 @@ function renderSchedEvList(evs){
   var box=document.getElementById("schedEvList"); if(!box) return;
   if(!evs || evs.length<2){ box.innerHTML=""; return; }
   var excl=schedImgState.excl||{};
-  var h='<div style="font-weight:700;font-size:13px;margin:10px 0 4px">画像に入れる公演</div>';
+  var h='<div style="font-weight:700;font-size:13px;margin:10px 0 4px">画像に入れる公演（★=特別な公演として目立たせる）</div>';
   evs.forEach(function(ev){
     var off=!!excl[String(ev.id)];
-    h+='<div class="sched-evrow"><span class="sched-evdate">'+esc(fmtDate(ev.date))+'</span><span class="sched-evtitle">'+esc(ev.title||"")+'</span><button type="button" class="mytt-vchip'+(off? "" : " on")+'" data-sched-ev="'+esc(String(ev.id))+'">'+(off? "入れない":"入れる")+'</button></div>';
+    h+='<div class="sched-evrow"><span class="sched-evdate">'+esc(fmtDate(ev.date))+'</span><span class="sched-evtitle">'+esc(ev.title||"")+'</span><button type="button" class="mytt-vchip'+(kgImgSp(ev)? " on" : "")+'" data-sched-sp="'+esc(String(ev.id))+'" data-sp-auto="'+(kgIsSpecialEvent(ev)? "1":"0")+'">★</button><button type="button" class="mytt-vchip'+(off? "" : " on")+'" data-sched-ev="'+esc(String(ev.id))+'">'+(off? "入れない":"入れる")+'</button></div>';
   });
   box.innerHTML=h;
 }
@@ -18548,7 +18554,7 @@ async function renderSchedCalendarImage(name, range, evs){
     var todays=evs.filter(function(ev){ return ev.date<=ds && (ev.dateEnd||ev.date)>=ds; });
     var maxT=cellH>=100? 2:1;
     todays.slice(0, maxT).forEach(function(ev, j){
-      var sp=kgIsSpecialEvent(ev);
+      var sp=kgImgSp(ev);
       cx.fillStyle= IO.highlight==="none"? P.ink : (IO.highlight==="special" && !sp)? P.sub : (sp || IO.highlight==="all")? kgImgSpColor(col) : col;
       cx.font=kgFF(700,19);
       var ti=String(ev.title||""); if(IO.highlight!=="none" && sp) ti="★"+ti; {var __el18548=ti; while(cx.measureText(ti).width>cellW-14 && ti.length>2) ti=ti.slice(0,-1); if(ti!==__el18548) ti+="…";}
@@ -18638,7 +18644,7 @@ async function renderSchedImage(){
     if(h<142) h=142;
     if(multi && h<172) h=172;
     var olb=(schedImgState.oshi? oshiLabelOf(ev):""); if(olb) h+=36;
-    return {ev:ev, titleLines:titleLines, timeText:timeText, vn:vn, priceTx:priceTx, multi:multi, special:kgIsSpecialEvent(ev), h:h, olb:olb};
+    return {ev:ev, titleLines:titleLines, timeText:timeText, vn:vn, priceTx:priceTx, multi:multi, special:kgImgSp(ev), h:h, olb:olb};
   });
   var heroH=(IO.size==="square")? 340:440, footH=isBoard? 270:216;
   var cardTop=heroH-40, rowsTop=cardTop+30;
@@ -18834,14 +18840,14 @@ async function renderSchedNoteImage(name, range, evs){
     var d=schedParseDs(ev.date);
     var rot=(idx%2===0)? -0.005 : 0.005;
     var dateTx=(d.getMonth()+1)+"/"+d.getDate()+"（"+wd[d.getDay()]+"）";
-    var titleTx=((IO.highlight!=="none" && kgIsSpecialEvent(ev))? "★":"")+(ev.title||"");
+    var titleTx=((IO.highlight!=="none" && kgImgSp(ev))? "★":"")+(ev.title||"");
     var rfs=41; cx.font="600 "+rfs+"px sans-serif";
     var dw=cx.measureText(dateTx+" ").width;
     var maxT=W-pad*2-dw;
     while(cx.measureText(titleTx).width>maxT && rfs>29){ rfs-=3; cx.font="600 "+rfs+"px sans-serif"; }
     {var __el18834=titleTx; while(cx.measureText(titleTx).width>maxT && titleTx.length>2) titleTx=titleTx.slice(0,-1); if(titleTx!==__el18834) titleTx+="…";}
     handLine(dateTx, pad, y+44, "600 "+rfs+"px sans-serif", col, rot);
-    handLine(titleTx, pad+dw, y+44, "600 "+rfs+"px sans-serif", (IO.highlight==="special" && !kgIsSpecialEvent(ev))? SUB : ((IO.highlight!=="none" && (kgIsSpecialEvent(ev) || IO.highlight==="all"))? SPC : INK), rot);
+    handLine(titleTx, pad+dw, y+44, "600 "+rfs+"px sans-serif", (IO.highlight==="special" && !kgImgSp(ev))? SUB : ((IO.highlight!=="none" && (kgImgSp(ev) || IO.highlight==="all"))? SPC : INK), rot);
     var timeText= kgImgTimeText(ev, name);
     var vn= IO.showVenue===false? "" : stripVenueSuffix(ev.venue||"");
     var subTx=[timeText, vn, (IO.showPrice!==false && ev.price)? String(ev.price) : ""].filter(Boolean).join("　");
@@ -18926,7 +18932,7 @@ async function renderSchedMonthlyImage(name, range, evs){
       cx.font=kgFF(700,24);
       while(cx.measureText(t).width>colW-104 && t.length>2) t=t.slice(0,-1);
       if(t!==((schedImgState.oshi && oshiLabelOf(ev))? oshiLabelOf(ev)+"｜":"")+tRawM) t+="…";
-      var spM=kgIsSpecialEvent(ev), txM=ex;
+      var spM=kgImgSp(ev), txM=ex;
       if(IO.highlight!=="none" && spM){ cx.fillStyle=SPC; cx.font=kgFF(700,24); cx.fillText("★", ex, y+24); txM+=32; }
       cx.fillStyle=(IO.highlight!=="none" && (spM || IO.highlight==="all"))? SPC : ((IO.highlight==="special" && !spM)? MSUB : (BG? BG.ink : "#f2f3f5")); cx.fillText(t, txM, y+24);
       var vn=stripVenueSuffix(ev.venue||"");
@@ -18946,7 +18952,7 @@ async function renderSchedMonthlyImage(name, range, evs){
         var t2raw=ev2.title||""; var t2=((schedImgState.oshi && oshiLabelOf(ev2))? oshiLabelOf(ev2)+"｜":"")+t2raw; cx.font=kgFF(700,23);
         while(cx.measureText(t2).width>colW-104 && t2.length>2) t2=t2.slice(0,-1);
         if(t2!==((schedImgState.oshi && oshiLabelOf(ev2))? oshiLabelOf(ev2)+"｜":"")+t2raw) t2+="…";
-        cx.fillStyle=(IO.highlight!=="none" && (kgIsSpecialEvent(ev2) || IO.highlight==="all"))? SPC : ((IO.highlight==="special")? MSUB : (BG? BG.ink : "#f2f3f5")); cx.fillText(t2, ex, y+24+i*28);
+        cx.fillStyle=(IO.highlight!=="none" && (kgImgSp(ev2) || IO.highlight==="all"))? SPC : ((IO.highlight==="special")? MSUB : (BG? BG.ink : "#f2f3f5")); cx.fillText(t2, ex, y+24+i*28);
       });
       if(list.length>2){ cx.fillStyle=MSUB; cx.font=kgFF(400,20); cx.fillText("ほか"+(list.length-2)+"件", ex, y+24+2*28); }
     }
@@ -18985,7 +18991,7 @@ async function renderSchedSimpleImage(name, range, evs){
     var d=schedParseDs(ev.date);
     lines.push({t:(d.getMonth()+1)+"/"+d.getDate()+"（"+wd[d.getDay()]+"）", f:kgFF(800,31), c:(BG? BG.ink : "#14161a"), pin:true});
     var olbS=(schedImgState.oshi? oshiLabelOf(ev):""); if(olbS) lines.push({t:olbS, f:kgFF(700,25), c:col});
-    var spE2=kgIsSpecialEvent(ev) && IO.highlight!=="none";
+    var spE2=kgImgSp(ev) && IO.highlight!=="none";
     cx.font=kgFF(800,30);
     schedWrapLines(cx, ev.title||"", colW-6, 2).forEach(function(t){ lines.push({t:t, f:kgFF(800,30), c:((spE2 || IO.highlight==="all")? SPC : ((IO.highlight==="special")? (BG? BG.sub : "#8a8f98") : (BG? BG.ink : "#14161a")))}); });
     var vn= IO.showVenue===false? "" : stripVenueSuffix(ev.venue||"");
@@ -19107,13 +19113,13 @@ async function renderSchedFrameImage(name, range, evs){
   var y=headH;
   shown.forEach(function(ev){
     var d=schedParseDs(ev.date), wdi=d.getDay();
-    if(kgIsSpecialEvent(ev) && IO.highlight!=="none"){ cx.strokeStyle=SPC; cx.lineWidth=4; kgRR(cx, pad+6, y+8, W-pad*2-12, rowH-14, 12); cx.stroke(); }
+    if(kgImgSp(ev) && IO.highlight!=="none"){ cx.strokeStyle=SPC; cx.lineWidth=4; kgRR(cx, pad+6, y+8, W-pad*2-12, rowH-14, 12); cx.stroke(); }
     var dx=pad+34;
     cx.fillStyle= wdi===0? "#e5484d" : wdi===6? "#3b6fe5" : (BG? BG.ink : "#14161a"); cx.font=kgFF(800,33);
     var dt=(d.getMonth()+1)+"月"+d.getDate()+"日（"+wd[wdi]+"）";
     cx.fillText(dt, dx, y+42);
     var dw=cx.measureText(dt).width;
-    cx.fillStyle=(IO.highlight==="special" && !kgIsSpecialEvent(ev))? (BG? BG.sub : "#5a6068") : ((IO.highlight==="all" && !kgIsSpecialEvent(ev))? SPC : (BG? BG.ink : "#14161a")); cx.font=kgFF(800,33);
+    cx.fillStyle=(IO.highlight==="special" && !kgImgSp(ev))? (BG? BG.sub : "#5a6068") : ((IO.highlight==="all" && !kgImgSp(ev))? SPC : (BG? BG.ink : "#14161a")); cx.font=kgFF(800,33);
     var t=ev.title||"";
     while(cx.measureText(t).width>W-dx-dw-70 && t.length>2) t=t.slice(0,-1);
     if(t!==(ev.title||"")) t+="…";
@@ -19181,8 +19187,8 @@ async function renderSchedMangaImage(name, range, evs){
   var y=PITCH*headLines;
   shown.forEach(function(ev){
     var d=schedParseDs(ev.date);
-    var head=(d.getMonth()+1)+"月"+d.getDate()+"日（"+wd[d.getDay()]+"）"+((IO.highlight!=="none" && kgIsSpecialEvent(ev))? "★":"")+(ev.title||"");
-    line(head, pad, y+PITCH, 40, (IO.highlight==="special" && !kgIsSpecialEvent(ev))? sub : ((IO.highlight==="all" && !kgIsSpecialEvent(ev))? kgImgSpColor(catColor(artistCategoryOf(name))) : ink), 700);
+    var head=(d.getMonth()+1)+"月"+d.getDate()+"日（"+wd[d.getDay()]+"）"+((IO.highlight!=="none" && kgImgSp(ev))? "★":"")+(ev.title||"");
+    line(head, pad, y+PITCH, 40, (IO.highlight==="special" && !kgImgSp(ev))? sub : ((IO.highlight==="all" && !kgImgSp(ev))? kgImgSpColor(catColor(artistCategoryOf(name))) : ink), 700);
     var timeText= kgImgTimeText(ev, name);
     var vn= IO.showVenue===false? "" : stripVenueSuffix(ev.venue||"");
     var sub2=[timeText, vn, (IO.showPrice!==false && ev.price)? String(ev.price) : ""].filter(Boolean).join("　");
@@ -19234,7 +19240,7 @@ async function renderSchedBoldImage(name, range, evs){
     var price=(IO.showPrice!==false && ev.price)? String(ev.price) : "";
     var olbB=(schedImgState.oshi? oshiLabelOf(ev):"");
     var h=44 + tl.length*50 + (olbB? 44:0) + (timeText? 44:0) + (vn? 44:0) + (price? 44:0) + 30;
-    return {ev:ev, tl:tl, timeText:timeText, vn:vn, price:price, h:h, special:kgIsSpecialEvent(ev), olbB:olbB};
+    return {ev:ev, tl:tl, timeText:timeText, vn:vn, price:price, h:h, special:kgImgSp(ev), olbB:olbB};
   });
   var shown=rows.slice(0, 14), extra=rows.length-shown.length;
   var headH=348, footH=190;
@@ -19332,7 +19338,7 @@ async function renderSchedGraffitiImage(name, range, evs){
     var vn= IO.showVenue===false? "" : stripVenueSuffix(ev.venue||"");
     var sub=[timeText, vn, (IO.showPrice!==false && ev.price)? String(ev.price) : ""].filter(Boolean).join("　");
     var h=40 + tl.length*48 + (sub? 40:0) + 30;
-    return {ev:ev, tl:tl, sub:sub, h:h, special:kgIsSpecialEvent(ev)};
+    return {ev:ev, tl:tl, sub:sub, h:h, special:kgImgSp(ev)};
   });
   var shown=rows.slice(0, 12), extra=rows.length-shown.length;
   var headH=330, footH=210;
@@ -19465,8 +19471,8 @@ async function renderSchedVcalImage(name, range, evs){
     cx.fillStyle= dow===0? "#d43a2f" : dow===6? "#3b6fe5" : SUB; cx.font=kgFF(700, 24); cx.fillText("（"+wd[dow]+"）", pad+58, y+rowH/2+9);
     var tx=pad+150;
     if(list.length){
-      var e1=list[0], sp1=kgIsSpecialEvent(e1) && IO.highlight!=="none";
-      cx.fillStyle=sp1? SPC : ((IO.highlight==="special" && !kgIsSpecialEvent(e1))? SUB : ((IO.highlight==="all")? SPC : INK)); cx.font=kgFF(700, 29);
+      var e1=list[0], sp1=kgImgSp(e1) && IO.highlight!=="none";
+      cx.fillStyle=sp1? SPC : ((IO.highlight==="special" && !kgImgSp(e1))? SUB : ((IO.highlight==="all")? SPC : INK)); cx.font=kgFF(700, 29);
       var t1=(sp1? "★":"")+((schedImgState.oshi && oshiLabelOf(e1))? "【"+oshiLabelOf(e1)+"】":"")+(e1.title||""); {var __el19454=t1; while(cx.measureText(t1).width>W-tx-pad && t1.length>2) t1=t1.slice(0,-1); if(t1!==__el19454) t1+="…";}
       cx.fillText(t1, tx, y+30);
       cx.fillStyle=SUB; cx.font=kgFF(400, 23);
@@ -19568,7 +19574,7 @@ async function renderSchedInfoImage(name, range, evs){
     var slots= oshi? {perf:null, goods:null} : kgArtistSlots(ev, name);
     var olb= oshi? oshiLabelOf(ev) : "";
     var h=20 + tl.length*47 + (olb? 36:0) + (vn? 38:0) + (timeText? 38:0) + (slots.perf? 46:0) + (slots.goods? 46:0) + pr.length*38 + 24;
-    return {ev:ev, tl:tl, timeText:timeText, vn:vn, pr:pr, slots:slots, olb:olb, special:kgIsSpecialEvent(ev), h:h};
+    return {ev:ev, tl:tl, timeText:timeText, vn:vn, pr:pr, slots:slots, olb:olb, special:kgImgSp(ev), h:h};
   });
   var shown=rows.slice(0, 14), extra=rows.length-shown.length;
   var fixedH= IO.size==="square"? 1080 : IO.size==="story"? 1920 : 0;
@@ -19680,7 +19686,7 @@ async function renderSchedTicketImage(name, range, evs){
   cx.fillStyle=SUB; cx.font=kgFF(700, 26); cx.fillText(md(range.from)+" - "+md(range.to)+"　全"+evs.length+"件", pad, 196);
   var y=headH;
   rows.forEach(function(r){
-    var ev=r.ev, d=schedParseDs(ev.date), sp=kgIsSpecialEvent(ev);
+    var ev=r.ev, d=schedParseDs(ev.date), sp=kgImgSp(ev);
     var stubX=kgTicketStub(cx, pad, y, W-pad*2, r.h, col, BGFILL);
     var tx=pad+14+24;
     cx.fillStyle=(IO.highlight!=="none" && (sp || IO.highlight==="all"))? SPC : ((IO.highlight==="special" && !sp)? SUB : INK); cx.font=kgFF(800, 34);
@@ -19728,7 +19734,7 @@ async function renderSchedSnsImage(name, range, evs){
     cx.font=kgFF(800, 33);
     var tt=schedWrapLines(cx, String(ev.title||""), textW).slice(0, 2);
     var tvp=[]; var ttx=kgImgTimeText(ev, name); if(ttx) tvp.push(ttx); if(IO.showVenue!==false){ var tvv=stripVenueSuffix(ev.venue||""); if(tvv) tvp.push(tvv); } if(IO.showPrice!==false && ev.price) tvp.push(String(ev.price)); var tv=tvp.join(" ");
-    var sp=kgIsSpecialEvent(ev);
+    var sp=kgImgSp(ev);
     var lb=schedImgState.oshi? oshiLabelOf(ev):"";
     var meta=lb || ((IO.highlight!=="none" && sp)? "★ 特別な公演":"");
     return {tt:tt, tv:tv, meta:meta};
@@ -19756,7 +19762,7 @@ async function renderSchedSnsImage(name, range, evs){
   cx.strokeStyle=LINE; cx.lineWidth=2; cx.beginPath(); cx.moveTo(0, headH); cx.lineTo(W, headH); cx.stroke();
   var y=headH;
   rows.forEach(function(r){
-    var ev=r.ev, sp=kgIsSpecialEvent(ev);
+    var ev=r.ev, sp=kgImgSp(ev);
     var cy=y+26;
     if(IO.icon){ cx.fillStyle=col; cx.beginPath(); cx.arc(pad+26, cy+17, 26, 0, Math.PI*2); cx.fill(); cx.fillStyle="#ffffff"; cx.font=kgFF(800, 24); cx.textAlign="center"; cx.save(); cx.textBaseline="middle"; cx.fillText(String(name).slice(0,1), pad+26, cy+18); cx.restore(); cx.textAlign="left"; }
     cx.fillStyle=(IO.highlight!=="none" && (sp || IO.highlight==="all"))? SPC : ((IO.highlight==="special" && !sp)? SUB : INK); cx.font=kgFF(700, 27);
@@ -19853,7 +19859,7 @@ function schedImgSave(){ kgSaveImageBlob(schedImgState.blob, "schedule-"+schedIm
   document.querySelectorAll("[data-sched-period]").forEach(function(b){
     b.addEventListener("click", function(){ schedImgState.period=b.getAttribute("data-sched-period"); schedImgMarkChips(); renderSchedImage(); });
   });
-  if(ov) ov.addEventListener("click", function(e){ var db=e.target.closest && e.target.closest("[data-sched-design]"); if(db){ kgImgSetDesign(db.getAttribute("data-sched-design")); var dr2=document.getElementById("schedDesignRow"); if(dr2) dr2.innerHTML=kgDesignChipsHTML("data-sched-design"); renderSchedImage(); return; } var eb=e.target.closest && e.target.closest("[data-sched-ev]"); if(eb){ var eid=eb.getAttribute("data-sched-ev"); schedImgState.excl=schedImgState.excl||{}; if(schedImgState.excl[eid]) delete schedImgState.excl[eid]; else schedImgState.excl[eid]=1; renderSchedImage(); return; } if(kgImgOptFromEl(e.target)){ var sr3=document.getElementById("schedSetRow"); if(sr3) sr3.innerHTML=kgImgSettingsHTML("sched", schedImgState.oshi? "oshi":"artist"); renderSchedImage(); } });
+  if(ov) ov.addEventListener("click", function(e){ var db=e.target.closest && e.target.closest("[data-sched-design]"); if(db){ kgImgSetDesign(db.getAttribute("data-sched-design")); var dr2=document.getElementById("schedDesignRow"); if(dr2) dr2.innerHTML=kgDesignChipsHTML("data-sched-design"); renderSchedImage(); return; } var sb=e.target.closest && e.target.closest("[data-sched-sp]"); if(sb){ var sid=sb.getAttribute("data-sched-sp"); schedImgState.spOver=schedImgState.spOver||{}; var curS=(schedImgState.spOver[sid]!==undefined)? schedImgState.spOver[sid] : (sb.getAttribute("data-sp-auto")==="1"); schedImgState.spOver[sid]=!curS; renderSchedImage(); return; } var eb=e.target.closest && e.target.closest("[data-sched-ev]"); if(eb){ var eid=eb.getAttribute("data-sched-ev"); schedImgState.excl=schedImgState.excl||{}; if(schedImgState.excl[eid]) delete schedImgState.excl[eid]; else schedImgState.excl[eid]=1; renderSchedImage(); return; } if(kgImgOptFromEl(e.target)){ var sr3=document.getElementById("schedSetRow"); if(sr3) sr3.innerHTML=kgImgSettingsHTML("sched", schedImgState.oshi? "oshi":"artist"); renderSchedImage(); } });
   if(ov) ov.addEventListener("change", function(e){ var hi=e.target.closest && e.target.closest("[data-imgopt-heading]"); if(hi){ kgImgSetOpt("heading", hi.value); renderSchedImage(); return; } var ci=e.target.closest && e.target.closest("[data-imgopt-bgcode],[data-imgopt-spcode]"); if(ci){ var nc=kgImgNormCode(ci.value); if(nc){ if(ci.hasAttribute("data-imgopt-bgcode")){ kgImgSetOpt("bgCode", nc); kgImgSetOpt("bgcolor", "custom"); } else { kgImgSetOpt("spCode", nc); kgImgSetOpt("spcolor", "custom"); } var sr4=document.getElementById("schedSetRow"); if(sr4) sr4.innerHTML=kgImgSettingsHTML("sched", schedImgState.oshi? "oshi":"artist"); renderSchedImage(); } } });
   var sh=document.getElementById("schedImgShare"); if(sh) sh.addEventListener("click", schedImgShare);
   var sv=document.getElementById("schedImgSave"); if(sv) sv.addEventListener("click", schedImgSave);
@@ -19923,7 +19929,7 @@ function planShareCanvas(design){
     } else if(r.t==="slot"){
       var s2=r.s;
       if(IO.highlight!=="none" && s2.ev){
-        var bc = (IO.highlight!=="none" && kgIsSpecialEvent(s2.ev))? kgImgSpColor(catColor(s2.ev.category||"")) : (IO.highlight==="special" && !kgIsSpecialEvent(s2.ev))? "#cfc9ba" : catColor(s2.ev.category||"");
+        var bc = (IO.highlight!=="none" && kgImgSp(s2.ev))? kgImgSpColor(catColor(s2.ev.category||"")) : (IO.highlight==="special" && !kgImgSp(s2.ev))? "#cfc9ba" : catColor(s2.ev.category||"");
         cx.fillStyle=bc; cx.fillRect(pad+2, y+10, 7, rowH-20);
       }
       var tm=s2.time||((s2.startMin!=null)? myttFmt(s2.startMin):"");
