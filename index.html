@@ -1096,6 +1096,7 @@
   .view-opt-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
   .view-opt-chip{border:1.5px solid var(--accent);color:var(--accent);border-radius:999px;padding:4px 10px;font-size:12.5px;font-weight:800}
   .lb-web{background:var(--accent);color:#fff}
+  .lb-event{background:#0f766e;color:#fff}
   .lb-ticket{background:var(--gold);color:#fff}
   .lb-x{background:#111;color:#fff}
   .lb-ig{background:#7a2d5e;color:#fff}
@@ -1855,7 +1856,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v578';
+  window.__kgShell='v579';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -3516,6 +3517,11 @@ function parseGvizObject(json){
      2026-11-30 に追加。列が無いタブ／旧データでは空リスト） */
   var venuesIdx=null;
   Object.keys(idx).forEach(function(k){ if(k.toLowerCase()==="venues") venuesIdx=idx[k]; });
+  /* イベント詳細ページURL列（シート列 linkEventPage・ヘッダー名で取得。
+     events_details の末尾列として 2026-12-04 に追加。公式サイト（linkWeb）
+     とは別項目。列が無いタブ／旧データでは空） */
+  var lepIdx=null;
+  Object.keys(idx).forEach(function(k){ if(k.toLowerCase()==="linkeventpage") lepIdx=idx[k]; });
   /* 複数チケットリンク列（シート列 ticketLinks・ヘッダー名で取得。JSON配列
      （URL文字列 or {url,label}）または改行・カンマ区切り。列が無い間は空） */
   var tkIdx=null;
@@ -3550,6 +3556,7 @@ function parseGvizObject(json){
     ev.relatedIds = relIdx==null ? [] : parseRelatedIds(rawCellValue(c[relIdx]));
     ev.notes = notesIdx==null ? "" : String(rawCellValue(c[notesIdx])||"").trim();
     ev.venuesList = venuesIdx==null ? [] : parseVenuesCell(rawCellValue(c[venuesIdx]));
+    ev.linkEventPage = lepIdx==null ? "" : String(rawCellValue(c[lepIdx])||"").trim();
     ev.ticketLinks = tkIdx==null ? [] : parseTicketLinksCell(rawCellValue(c[tkIdx]));
     ev.viewingOptions = voIdx==null ? [] : parseViewingOptionsCell(rawCellValue(c[voIdx]));
     ["liveViewing","delayedViewing","paidStreaming","freeStreaming"].forEach(function(k){ if(voFlagIdx[k]!=null && parseSheetBool(rawCellValue(c[voFlagIdx[k]]))===true && ev.viewingOptions.indexOf(k)<0) ev.viewingOptions.push(k); });
@@ -9208,6 +9215,7 @@ function openModal(ev){
   var pc=priceClassOf(ev);
   var links="";
   if(ev.linkWeb) links+='<a class="link-btn lb-web" href="'+esc(ev.linkWeb)+'" target="_blank" rel="noopener">公式サイト</a>';
+  if(ev.linkEventPage) links+='<a class="link-btn lb-event" href="'+esc(ev.linkEventPage)+'" target="_blank" rel="noopener">イベント詳細ページ</a>';
   var tlinks=ticketLinksOf(ev);
   tlinks.forEach(function(t){ links+='<a class="link-btn lb-ticket" href="'+esc(t.url)+'" target="_blank" rel="noopener">'+(tlinks.length>1 ? 'チケット（'+esc(t.label)+'）' : 'チケット')+'</a>'; });
   if(ev.linkX) links+='<a class="link-btn lb-x" href="'+esc(ev.linkX)+'" target="_blank" rel="noopener">X</a>';
@@ -12260,7 +12268,7 @@ function slimSnapshotWrite(events){
         var slim=[];
         events.forEach(function(ev){
           if(!ev || ev.id==null || isEnded(ev)) return;
-          slim.push({id:ev.id, title:ev.title||"", date:ev.date||"", dateEnd:ev.dateEnd||"", timeLabel:ev.timeLabel||"", startMin:(ev.startMin==null?null:ev.startMin), endMin:(ev.endMin==null?null:ev.endMin), venue:ev.venue||"", sheetVs:ev.sheetVs||"", area:ev.area||"", prefecture:ev.prefecture||"", category:ev.category||"", categories:(Array.isArray(ev.categories)?ev.categories.slice():ev.categories||""), subCategories:(Array.isArray(ev.subCategories)?ev.subCategories.slice():[]), price:ev.price||"", performers:ev.performers||"", description:"", linkWeb:ev.linkWeb||"", linkTicket:ev.linkTicket||"", linkX:ev.linkX||"", linkInstagram:ev.linkInstagram||"", organizerName:ev.organizerName||"", imageUrl:ev.imageUrl||"", isFree:!!ev.isFree, priceClass:ev.priceClass||"", notes:ev.notes||"", relatedIds:(Array.isArray(ev.relatedIds)?ev.relatedIds.slice():[]), ticketLinks:(Array.isArray(ev.ticketLinks)?ev.ticketLinks.slice():[]), viewingOptions:(Array.isArray(ev.viewingOptions)?ev.viewingOptions.slice():[]), performersNone:!!ev.performersNone, collabCafe:!!ev.collabCafe, _views:(ev._views==null?null:ev._views), _impressions:(ev._impressions==null?null:ev._impressions)});
+          slim.push({id:ev.id, title:ev.title||"", date:ev.date||"", dateEnd:ev.dateEnd||"", timeLabel:ev.timeLabel||"", startMin:(ev.startMin==null?null:ev.startMin), endMin:(ev.endMin==null?null:ev.endMin), venue:ev.venue||"", sheetVs:ev.sheetVs||"", area:ev.area||"", prefecture:ev.prefecture||"", category:ev.category||"", categories:(Array.isArray(ev.categories)?ev.categories.slice():ev.categories||""), subCategories:(Array.isArray(ev.subCategories)?ev.subCategories.slice():[]), price:ev.price||"", performers:ev.performers||"", description:"", linkWeb:ev.linkWeb||"", linkTicket:ev.linkTicket||"", linkX:ev.linkX||"", linkInstagram:ev.linkInstagram||"", linkEventPage:ev.linkEventPage||"", organizerName:ev.organizerName||"", imageUrl:ev.imageUrl||"", isFree:!!ev.isFree, priceClass:ev.priceClass||"", notes:ev.notes||"", relatedIds:(Array.isArray(ev.relatedIds)?ev.relatedIds.slice():[]), ticketLinks:(Array.isArray(ev.ticketLinks)?ev.ticketLinks.slice():[]), viewingOptions:(Array.isArray(ev.viewingOptions)?ev.viewingOptions.slice():[]), performersNone:!!ev.performersNone, collabCafe:!!ev.collabCafe, _views:(ev._views==null?null:ev._views), _impressions:(ev._impressions==null?null:ev._impressions)});
         });
         if(slim.length<500) return;
         localStorage.setItem(SLIM_LS_KEY, JSON.stringify({savedAt:Date.now(), events:slim}));
@@ -13210,6 +13218,7 @@ function mergeDetails(events, detEvents){
     for(var k in ev) out[k]=ev[k];
     out.performers=d.performers||""; out.description=d.description||"";
     out.linkWeb=d.linkWeb||""; out.linkTicket=d.linkTicket||""; out.linkX=d.linkX||""; out.linkInstagram=d.linkInstagram||"";
+    out.linkEventPage=d.linkEventPage||"";
     out.organizerName=d.organizerName||"";
     out.notes=d.notes||"";
     out.venuesList=d.venuesList||[];
