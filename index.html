@@ -210,6 +210,11 @@
   .ph-cat{display:flex;align-items:center;justify-content:center;gap:8px}
   .fav-note{font-size:12px;color:var(--heart);font-weight:700}
   .heat-note{font-size:12px;color:var(--accent);font-weight:700}
+.ev-extras{margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--surface2)}
+.ev-extras-t{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px}
+.ev-extra-row{display:flex;gap:8px;font-size:13px;padding:2px 0}
+.ev-extra-kind{flex:0 0 auto;font-weight:700;color:var(--gold)}
+
   .heat-box{margin:18px 0 2px}
   .heat-title{font-size:13px;font-weight:800;color:var(--muted);margin:0 0 8px}
   .heat-row{display:flex;gap:6px}
@@ -1847,7 +1852,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v568';
+  window.__kgShell='v569';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -3117,6 +3122,10 @@
   <div class="fgroup">
     <h3>料金（複数選択可）</h3>
     <div class="fopts" id="priceOpts"></div>
+    <div class="fopts" style="margin-top:8px">
+      <button type="button" class="fopt" id="noExtrasBtn" aria-pressed="false">付随費用がある公演を除く</button>
+    </div>
+    <p class="fnotes">入園料・入場チケット・有料優先エリア・撮影パスなど、料金とは別に書かれている付随費用がある公演を除きます。詳細では付随費用の内訳を表示します。</p>
     <p class="fnotes">料金区分は登録時の設定（無料フラグ・料金3区分）を正とし、設定がないものだけ料金テキストから判定します。判定できないものはどの区分にも含まれません。</p>
   </div>
   <div class="fgroup">
@@ -3891,6 +3900,46 @@ function isStrictFree(ev){
   return textPriceClassOf(ev)==="free";
 }
 function isDrinkOnly(ev){ return priceClassOf(ev)==="drink"; }
+/* 付随費用（Kota決定 2026-12-04）: 分類は増やさず「一部有料」のまま。
+   料金テキストと備考に書かれた付随費用（入園料・入場チケット・有料優先
+   エリア・撮影パス）を読み取り、詳細の内訳表示と絞り込みに使う */
+var EXTRA_KINDS=[
+ {kind:"entry", label:"入場チケット", short:"入場チケット別", re:/入場チケット|入場券|入園チケット|入園券|入場パス/},
+ {kind:"admission", label:"入園料・入場料", short:"入園料別", re:/入園料|入場料|入館料/},
+ {kind:"priority", label:"有料優先エリア", short:"優先エリア有料", re:/優先エリア|優先観覧|優先入場|有料優先/},
+ {kind:"photo", label:"撮影パス", short:"撮影パス別", re:/撮影パス|撮影チケット|カメラパス|撮影料/}
+];
+function evExtras(ev){
+  if(!ev) return [];
+  if("_extras" in ev) return ev._extras;
+  var out=[], seen={};
+  var src=[ev.price||"", ev.notes||""].join("\n");
+  src.split(/[\n／/;；]+/).forEach(function(seg){
+    var t=seg.trim(); if(!t) return;
+    for(var i=0;i<EXTRA_KINDS.length;i++){
+      var k=EXTRA_KINDS[i];
+      if(k.re.test(t)){
+        var key=k.kind+"|"+t;
+        if(!seen[key]){ seen[key]=1; out.push({kind:k.kind, label:k.label, short:k.short, text:t.slice(0,60)}); }
+        break;
+      }
+    }
+  });
+  ev._extras=out; return out;
+}
+function evHasPaidExtras(ev){
+  return evExtras(ev).some(function(x){
+    var m=/(\d[\d,]*)\s*円|¥\s*(\d[\d,]*)/.exec(x.text);
+    if(m) return parseInt(String(m[1]||m[2]).replace(/,/g,""),10)>0;
+    return !/無料/.test(x.text);
+  });
+}
+function extrasHTML(ev){
+  var ex=evExtras(ev); if(!ex.length) return "";
+  return '<div class="ev-extras"><div class="ev-extras-t">別途かかる費用（付随費用）</div>'+ex.map(function(x){
+    return '<div class="ev-extra-row"><span class="ev-extra-kind">'+esc(x.label)+'</span><span>'+esc(x.text)+'</span></div>';
+  }).join("")+'</div>';
+}
 /* 市町村レイヤー（v174）：スペース版 muniData.ts の MUNI_INFO を移植。
    人口・世帯数・公式サイトは会場DBの項目ではなく検証済み静的データセット。
    解決順はスペース版と同じ（住所→会場キーの市町村サフィックス） */
@@ -4231,6 +4280,7 @@ var selCats=new Set(), selVenueGenres=new Set(), maxPrice=null;
 var xmasSub="all";
 var imgOnly=false, ticketOnly=false, ongoingOnly=false, cancelOnly=false;
 var webOnly=false, xOnly=false, igOnly=false, descOnly=false, favOnly=false, oshiOnly=false, wantOnly=false, intOnly=false;
+var noExtras=false;
 var calCursor=null, calSel="", calScope="all", calAnchor="";
 var dirQuery="", detailCtx=null, detailReturn=null, teamFilter="すべて";
 var detailCal={ym:null, day:null};
@@ -4238,7 +4288,7 @@ var dirCatFilter="すべて", dirEventsOnly=false;
 var venueGenres=new Set(), venueGenreSubs=new Set(), venueGenreGroups=new Set(), venueGenreClosed={}, venueSugDismissed="";
 try{ showEnded = localStorage.getItem("kg_trial_show_ended")==="1"; }catch(e){}
 var els={};
-["updatedAt","totalCount","controls","loadingState","errorState","errorDetail","grid","emptyState","emptyTitle","emptyText","resultLine","catChips","searchInput","clearSearch","oshiBar","oshiList","oshiEmpty","favCnt","oshiCnt","listMain","planView","planBody","planEmpty","overlay","modal","toast","suggest","filterPanel","filterBadge","showEndedChk","sortSel","prefOpts","areaOpts","areaSearch","priceOpts","themeOpts","venueOpts","venueSearch","dateFrom","dateTo","hideLongBtn","endedBtn","calView","calGrid","calTitle","calNote","calDayList","calScopeAll","calScopeMine","calScopeMix","calScopeFollow","calLegend","dirView","dirSearch","dirCount","dirList","dirEmpty","detailView","detailBody","dirFilters","venueSuggest","dirVenueNote","moreWrap","moreBtn","moreInfo","activeFilters","loadHint","topBtn","perfOpts","perfSearch","dowOpts","timeOpts","durOpts","organizerOpts","organizerSearch","imgOnlyBtn","ticketOnlyBtn","ongoingOnlyBtn","cancelOnlyBtn","filterBackdrop","filterScroll","filterCloseBtn","filterResultCount","catOpts","vgenreOpts","maxPriceOpts","webOnlyBtn","xOnlyBtn","igOnlyBtn","descOnlyBtn","favOnlyBtn","wantOnlyBtn","intOnlyBtn","oshiOnlyBtn","seasonHero","seasonStats","seasonSubs","specialsView","specialsList","specialsSearch","specialsEmpty","themeHero","themeTitle","themeDesc","themeStats","seasonCnt","themeCntBday","themeCntOneman","themeCntAnniv","xmasCnt","xmasBanner","xmasBannerText","xmasHero","xmasStats","xmasSubs","expoCnt","expoBanner","expoBannerText","expoHero","expoStats","prefsView","prefsCta","genreSuggest","recoShelf","recoGrid","routeView","routeBody","routeFitBtn","routeBack","rfGpsBtn","rfOriginSel","rfMaxSel","rfCatSel","rfFreeChk","rfOriginInfo","listsBar","listsCnt","lpBackdrop","lpSheet","lpTitle","lpBody","lpClose","tlScope","rankShelf","rankList","followShelf","followList","pickupShelf","pickupList","tlSort","searchRow","searchHint","ttfShelf","ttfList"].forEach(function(id){ els[id]=document.getElementById(id); });
+["updatedAt","totalCount","controls","loadingState","errorState","errorDetail","grid","emptyState","emptyTitle","emptyText","resultLine","catChips","searchInput","clearSearch","oshiBar","oshiList","oshiEmpty","favCnt","oshiCnt","listMain","planView","planBody","planEmpty","overlay","modal","toast","suggest","filterPanel","filterBadge","showEndedChk","sortSel","prefOpts","areaOpts","areaSearch","priceOpts","themeOpts","venueOpts","venueSearch","dateFrom","dateTo","hideLongBtn","endedBtn","calView","calGrid","calTitle","calNote","calDayList","calScopeAll","calScopeMine","calScopeMix","calScopeFollow","calLegend","dirView","dirSearch","dirCount","dirList","dirEmpty","detailView","detailBody","dirFilters","venueSuggest","dirVenueNote","moreWrap","moreBtn","moreInfo","activeFilters","loadHint","topBtn","perfOpts","perfSearch","dowOpts","timeOpts","durOpts","organizerOpts","organizerSearch","imgOnlyBtn","ticketOnlyBtn","ongoingOnlyBtn","cancelOnlyBtn","filterBackdrop","filterScroll","filterCloseBtn","filterResultCount","catOpts","vgenreOpts","maxPriceOpts","noExtrasBtn","webOnlyBtn","xOnlyBtn","igOnlyBtn","descOnlyBtn","favOnlyBtn","wantOnlyBtn","intOnlyBtn","oshiOnlyBtn","seasonHero","seasonStats","seasonSubs","specialsView","specialsList","specialsSearch","specialsEmpty","themeHero","themeTitle","themeDesc","themeStats","seasonCnt","themeCntBday","themeCntOneman","themeCntAnniv","xmasCnt","xmasBanner","xmasBannerText","xmasHero","xmasStats","xmasSubs","expoCnt","expoBanner","expoBannerText","expoHero","expoStats","prefsView","prefsCta","genreSuggest","recoShelf","recoGrid","routeView","routeBody","routeFitBtn","routeBack","rfGpsBtn","rfOriginSel","rfMaxSel","rfCatSel","rfFreeChk","rfOriginInfo","listsBar","listsCnt","lpBackdrop","lpSheet","lpTitle","lpBody","lpClose","tlScope","rankShelf","rankList","followShelf","followList","pickupShelf","pickupList","tlSort","searchRow","searchHint","ttfShelf","ttfList"].forEach(function(id){ els[id]=document.getElementById(id); });
 
 var toastTimer=null;
 function toast(msg){
@@ -4371,6 +4421,7 @@ function cardHTML(ev){
   var nextPerf=perfNextText(ev);
   var stateBadge = ended ? '<span class="badge-ended">終了</span>' : (ongoing && ev.dateEnd ? '<span class="badge-now">開催中</span>' : (ongoing ? '<span class="badge-now">本日開催</span>' : ""));
   var pc=priceClassOf(ev);
+  var exL=evExtras(ev);
   return '<article class="card'+(oshi?" has-oshi":"")+'" data-id="'+esc(ev.id)+'" tabindex="0" role="button" aria-label="'+esc(ev.title)+' の詳細を開く">'
     + '<div class="card-media">'+media
     + (ev.imageUrl?'<button class="zoom-btn" type="button" data-zoom="'+esc(ev.id)+'" aria-label="'+esc(ev.title)+' の画像を拡大表示">拡大</button>':"")
@@ -4388,6 +4439,7 @@ function cardHTML(ev){
     + '<div class="card-foot">'
     + (ev.category?'<span class="cat-chip" style="background:'+catColor(ev.category)+'">'+catIcon(ev.category,13)+esc(ev.category)+'</span>':"")
     + (pc?'<span class="badge-long" style="border-color:var(--gold);color:var(--gold)">'+PRICE_LABELS[pc]+'</span>':"")
+    + (exL.length?'<span class="badge-long">'+esc(exL[0].short)+'</span>':"")
     + (longRun?'<span class="badge-long">長期開催</span>':"")
     + (view==="expo" && expoGroupOf(ev)==="Dc" ? '<span class="badge-long" style="border-color:#e03a31;color:#e03a31">ミャクミャク参加</span>' : "")
     + guideBadgeFor(ev)
@@ -5717,6 +5769,7 @@ function contentPass(ev, opts){
   if(selCats.size){ var cok=false; evCategories(ev).forEach(function(c){ if(selCats.has(c)) cok=true; }); if(!cok) return false; }
   if(selVenueGenres.size){ var vpr=venueProfileFor(ev.venue); if(!vpr) return false; if(!selVenueGenres.has(venueGenreParts(vpr).form)) return false; }
   if(maxPrice!=null){ var mp=minPaidAmount(ev); if(mp==null || mp>maxPrice) return false; }
+  if(noExtras && evHasPaidExtras(ev)) return false;
   if(imgOnly && !ev.imageUrl) return false;
   if(ticketOnly && !ev.linkTicket) return false;
   if(ongoingOnly && !isOngoing(ev)) return false;
@@ -5956,6 +6009,7 @@ function activeFilterCount(){
   n+=selDows.size+selTimeBands.size+selDurations.size+selOrganizers.size;
   n+=selCats.size+selVenueGenres.size;
   if(maxPrice!=null) n++;
+  if(noExtras) n++;
   if(hideLong) n++;
   if(imgOnly) n++;
   if(ticketOnly) n++;
@@ -6088,6 +6142,8 @@ function renderFilterOpts(){
   els.cancelOnlyBtn.textContent="中止・変更のみ"+(cancelOnly?"（ON）":"");
   els.ticketOnlyBtn.setAttribute("aria-pressed", ticketOnly?"true":"false");
   els.ticketOnlyBtn.textContent="チケットリンクありのみ"+(ticketOnly?"（ON）":"");
+  els.noExtrasBtn.setAttribute("aria-pressed", noExtras?"true":"false");
+  els.noExtrasBtn.textContent="付随費用がある公演を除く"+(noExtras?"（ON）":"");
   els.webOnlyBtn.setAttribute("aria-pressed", webOnly?"true":"false");
   els.webOnlyBtn.textContent="公式サイトありのみ"+(webOnly?"（ON）":"");
   els.xOnlyBtn.setAttribute("aria-pressed", xOnly?"true":"false");
@@ -6550,7 +6606,7 @@ function calClearConditions(){
   periodPreset="all"; dateFrom=""; dateTo=""; if(els.dateFrom) els.dateFrom.value=""; if(els.dateTo) els.dateTo.value="";
   selPrefs.clear(); selAreas.clear(); selPrices.clear(); selThemes.clear(); selVenues.clear(); selPerfs.clear(); if(els.venueSearch) els.venueSearch.value=""; if(els.perfSearch) els.perfSearch.value=""; hideLong=false;
   selDows.clear(); selTimeBands.clear(); selDurations.clear(); selOrganizers.clear(); if(els.organizerSearch) els.organizerSearch.value=""; imgOnly=false; ticketOnly=false; ongoingOnly=false; cancelOnly=false;
-  selCats.clear(); selVenueGenres.clear(); maxPrice=null; webOnly=false; xOnly=false; igOnly=false; descOnly=false; favOnly=false; wantOnly=false; intOnly=false; oshiOnly=false;
+  selCats.clear(); selVenueGenres.clear(); maxPrice=null; webOnly=false; xOnly=false; igOnly=false; descOnly=false; favOnly=false; wantOnly=false; intOnly=false; oshiOnly=false; noExtras=false;
   render();
 }
 
@@ -7702,6 +7758,7 @@ function renderActiveFilters(){
   selCats.forEach(function(v){ chips.push({key:"catm:"+v, label:"カテゴリ："+v}); });
   selVenueGenres.forEach(function(v){ chips.push({key:"vgenre:"+v, label:"会場ジャンル："+v}); });
   if(maxPrice!=null) chips.push({key:"maxprice", label:"料金上限："+maxPrice.toLocaleString()+"円以下"});
+  if(noExtras) chips.push({key:"noextras", label:"付随費用がある公演を除く"});
   if(hideLong) chips.push({key:"hideLong", label:"長期開催を隠す"});
   if(ongoingOnly) chips.push({key:"ongoingOnly", label:"開催中のみ"});
   if(cancelOnly) chips.push({key:"cancelOnly", label:"中止・変更のみ"});
@@ -9138,7 +9195,7 @@ function openModal(ev){
     + ((ev.venuesList && ev.venuesList.length>=2)?'<dt>会場</dt><dd class="venue-multi">'+ev.venuesList.map(function(v){ return '<button type="button" class="venue-link" data-venue-open="'+esc(v)+'">'+esc(v)+'</button>'; }).join("")+vsChipHTML(ev)+'</dd>':(ev.venue?'<dt>会場</dt><dd><button type="button" class="venue-link" data-venue-open="'+esc(ev.venue)+'">'+esc(ev.venue)+'</button>'+vsChipHTML(ev)+'</dd>':""))
     + (place?'<dt>エリア</dt><dd>'+esc(place)+'</dd>':"")
     + '<dt>カテゴリ</dt><dd>'+esc(evCategories(ev).join("、")||"—")+'</dd>'
-    + (ev.price||pc?'<dt>料金</dt><dd>'+esc(ev.price||"")+(pc?(ev.price?" ":"")+'<span class="badge-long">'+PRICE_LABELS[pc]+'</span>':"")+'</dd>':"")
+    + (ev.price||pc?'<dt>料金</dt><dd>'+esc(ev.price||"")+(pc?(ev.price?" ":"")+'<span class="badge-long">'+PRICE_LABELS[pc]+'</span>':"")+'</dd>':"")+extrasHTML(ev)
     + (ev.organizerName?'<dt>主催</dt><dd><button type="button" class="venue-link" data-org-open="'+esc(ev.organizerName)+'">'+esc(ev.organizerName)+'</button></dd>':"")
     + '</dl>'
     + (links? '<h3 style="margin:20px 0 8px;font-size:15px">チケット・公式リンク</h3><div class="link-row" style="margin-top:0">'+links+'</div>':"")
@@ -15567,7 +15624,7 @@ document.getElementById("clearFilterBtn").addEventListener("click", function(){
   periodPreset="all"; dateFrom=""; dateTo=""; els.dateFrom.value=""; els.dateTo.value="";
   selPrefs.clear(); selAreas.clear(); selPrices.clear(); selThemes.clear(); selVenues.clear(); selPerfs.clear(); els.venueSearch.value=""; els.perfSearch.value=""; hideLong=false;
   selDows.clear(); selTimeBands.clear(); selDurations.clear(); selOrganizers.clear(); els.organizerSearch.value=""; imgOnly=false; ticketOnly=false; ongoingOnly=false; cancelOnly=false;
-  selCats.clear(); selVenueGenres.clear(); maxPrice=null; webOnly=false; xOnly=false; igOnly=false; descOnly=false; favOnly=false; wantOnly=false; intOnly=false; oshiOnly=false; render();
+  selCats.clear(); selVenueGenres.clear(); maxPrice=null; webOnly=false; xOnly=false; igOnly=false; descOnly=false; favOnly=false; wantOnly=false; intOnly=false; oshiOnly=false; noExtras=false; render();
 });
 document.getElementById("periodOpts").addEventListener("click", function(e){
   var b=e.target.closest("[data-period]"); if(!b) return;
@@ -15619,6 +15676,7 @@ els.ongoingOnlyBtn.addEventListener("click", function(){ ongoingOnly=!ongoingOnl
 els.imgOnlyBtn.addEventListener("click", function(){ imgOnly=!imgOnly; render(); });
 els.cancelOnlyBtn.addEventListener("click", function(){ cancelOnly=!cancelOnly; render(); });
 els.ticketOnlyBtn.addEventListener("click", function(){ ticketOnly=!ticketOnly; render(); });
+els.noExtrasBtn.addEventListener("click", function(){ noExtras=!noExtras; render(); });
 els.webOnlyBtn.addEventListener("click", function(){ webOnly=!webOnly; render(); });
 els.xOnlyBtn.addEventListener("click", function(){ xOnly=!xOnly; render(); });
 els.igOnlyBtn.addEventListener("click", function(){ igOnly=!igOnly; render(); });
@@ -15825,7 +15883,7 @@ els.activeFilters.addEventListener("click", function(e){
     activeCat="すべて"; periodPreset="all"; dateFrom=""; dateTo=""; els.dateFrom.value=""; els.dateTo.value="";
     selPrefs.clear(); selAreas.clear(); selPrices.clear(); selThemes.clear(); selVenues.clear(); selPerfs.clear(); hideLong=false;
     selDows.clear(); selTimeBands.clear(); selDurations.clear(); selOrganizers.clear(); imgOnly=false; ticketOnly=false; ongoingOnly=false; cancelOnly=false;
-    selCats.clear(); selVenueGenres.clear(); maxPrice=null; webOnly=false; xOnly=false; igOnly=false; descOnly=false; favOnly=false; wantOnly=false; intOnly=false; oshiOnly=false;
+    selCats.clear(); selVenueGenres.clear(); maxPrice=null; webOnly=false; xOnly=false; igOnly=false; descOnly=false; favOnly=false; wantOnly=false; intOnly=false; oshiOnly=false; noExtras=false;
   } else if(key==="exact"){ exactTarget=null; query=""; els.searchInput.value=""; els.clearSearch.style.display="none"; }
   else if(key==="cat"){ activeCat="すべて"; }
   else if(key==="period"){ periodPreset="all"; }
@@ -15836,6 +15894,7 @@ els.activeFilters.addEventListener("click", function(e){
   else if(key==="imgOnly"){ imgOnly=false; }
   else if(key==="ticketOnly"){ ticketOnly=false; }
   else if(key==="maxprice"){ maxPrice=null; }
+  else if(key==="noextras"){ noExtras=false; }
   else if(key==="webOnly"){ webOnly=false; }
   else if(key==="xOnly"){ xOnly=false; }
   else if(key==="igOnly"){ igOnly=false; }
