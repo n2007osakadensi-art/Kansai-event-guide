@@ -1025,6 +1025,8 @@
   .sched-evdate{font-size:12.5px;color:var(--muted);white-space:nowrap}
   .sched-evtitle{flex:1;font-size:13.5px;min-width:0}
   .set-sec{font-weight:800;font-size:13px;color:var(--muted);margin:18px 0 8px}
+  .set-flash{animation:kgSetFlash 1.9s ease}
+  @keyframes kgSetFlash{0%{background:#ffe9a8}100%{background:transparent}}
   .set-row{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);background:none;border-radius:10px;padding:12px;font-size:14.5px;font-weight:700;color:var(--ink);cursor:pointer;margin-bottom:8px}
   .set-row .set-sub{display:block;font-size:12px;color:var(--muted);font-weight:400;margin-top:2px;line-height:1.5}
   .set-row .set-state{flex:none;margin-left:auto;font-size:12px;font-weight:800;border-radius:999px;padding:3px 10px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
@@ -1825,7 +1827,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v550';
+  window.__kgShell='v551';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2866,6 +2868,7 @@
 </style>
 <div class="psheet" id="dcSheet" role="dialog" aria-modal="true" aria-label="当日チェック" style="z-index:158"><div class="psheet-panel" id="dcPanel"></div></div>
 <div class="psheet" id="tlMeMenuSheet" role="dialog" aria-modal="true" aria-label="マイページメニューの編集" style="z-index:159"><div class="psheet-panel" id="tlMeMenuPanel"></div></div>
+<div class="psheet" id="navEditSheet" role="dialog" aria-modal="true" aria-label="ナビゲーションの編集" style="z-index:162"><div class="psheet-panel" id="navEditPanel"></div></div>
 <div class="psheet" id="ttfmSheet" role="dialog" aria-modal="true" aria-label="フォロー中のタイムテーブル管理" style="z-index:154"><div class="psheet-panel" id="ttfmPanel"></div></div>
 <div class="psheet" id="myttNoticeSheet" role="dialog" aria-modal="true" aria-label="マイタイムテーブルのお知らせ" style="z-index:175"><div class="psheet-panel" id="myttNoticePanel"></div></div>
 <div class="psheet" id="myttCalSheet" role="dialog" aria-modal="true" aria-label="カレンダーに追加" style="z-index:176"><div class="psheet-panel" id="myttCalPanel"></div></div>
@@ -13318,6 +13321,7 @@ function renderLogNote(){
   var panel=document.getElementById("logPanel"); if(!panel) return;
   var rows=logNoteRows();
   var h='<div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">推し活ノート</span><button type="button" class="ps-close" data-lognote-close aria-label="閉じる">✕</button></div>';
+  h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 4px 0"><button type="button" class="mytt-vchip" data-lognote-tool="mytt">マイタイムテーブル</button><button type="button" class="mytt-vchip" data-lognote-tool="plan">回しプラン</button><button type="button" class="mytt-vchip" data-lognote-tool="frames">撮影会の枠</button></div>';
   if(rows.length){ var tCk=0, tFr=0; rows.forEach(function(r){ Object.keys(r.log.cheki||{}).forEach(function(n){ tCk+=r.log.cheki[n]||0; }); tFr+=framesForEvent(r.ev.id).length; }); h+='<p style="margin:10px 4px 0;font-size:14px">全'+rows.length+'公演'+(tCk? ' ・ チェキ '+tCk+'枚':"")+(tFr? ' ・ 撮った枠 '+tFr+'枠':"")+'</p>'; }
   if(!rows.length){
     h+='<p style="margin:14px 4px;color:var(--muted);font-size:14px;line-height:1.7">まだ記録がありません。終わった公演の詳細を開くと「推し活ノート」から、行った・見た・物販・チェキをチェックできます。</p>';
@@ -15040,6 +15044,7 @@ function renderSettings(){
   h+='<div class="set-sec">表示</div>';
   h+=togRow("reco", "あなたへのおすすめを表示", "トップページの初期表示のときだけ出ます", !prefs.recoOff);
   h+=togRow("feat", "特集バナーを表示", "オフでも上のタブから特集は開けます", !prefs.featOff);
+  h+=goRow("navedit", "ナビゲーションの編集", "トップ・イベント・設定は固定。その他のタブの並び替えと表示・非表示");
   h+=togRow("ended", "終了したイベントも表示", "一覧に終了済みのイベントも含めます", !!showEnded);
   h+='<div class="set-sec">スクリーンセーバ・流れる文字</div>';
   var tkCur=prefs.tickerMode||"mix";
@@ -15088,6 +15093,8 @@ function settingsAction(act){
     openDayCheck();
   } else if(act==="reload"){
     var rb=document.getElementById("reloadBtn"); if(rb) rb.click(); else location.reload();
+  } else if(act==="navedit"){
+    openNavEditor();
   } else if(act==="imghub"){
     openImgHub();
   } else if(act==="help"){
@@ -18891,6 +18898,43 @@ function openImgHub(){
   sh.classList.add("open"); p.scrollTop=0;
 }
 function closeImgHub(){ var sh=document.getElementById("imgHubSheet"); if(sh) sh.classList.remove("open"); }
+/* ---------- ナビゲーションのカスタマイズ（v551、Kota指示） ----------
+   トップ・イベント・設定は固定。その他のタブは並び替え・表示/非表示を設定で変更できる */
+var NAV_FIXED={home:1, all:1};
+var NAV_TABS=[["specials","特集"],["calendar","カレンダー"],["artists","アーティスト"],["venues","会場DB"],["fav","お気に入り"],["oshi","推しが出る"],["lists","リスト"],["plan","回しプラン"],["prefs","好み"]];
+function navCfgLoad(){
+  var d={order:NAV_TABS.map(function(x){ return x[0]; }), hidden:[]};
+  try{ var c=JSON.parse(localStorage.getItem("kg_nav_cfg_v1")||"null");
+    if(c && Array.isArray(c.order)){ var o=c.order.filter(function(k){ return NAV_TABS.some(function(x){ return x[0]===k; }); }); NAV_TABS.forEach(function(x){ if(o.indexOf(x[0])<0) o.push(x[0]); }); d.order=o; d.hidden=(c.hidden||[]).filter(function(k){ return NAV_TABS.some(function(x){ return x[0]===k; }); }); }
+  }catch(e){}
+  return d;
+}
+function navCfgSave(c){ try{ localStorage.setItem("kg_nav_cfg_v1", JSON.stringify(c)); }catch(e){} }
+function kgNavApply(){
+  var cfg=navCfgLoad();
+  var bar=document.querySelector(".view-tabs"); if(!bar) return;
+  var tabs={};
+  bar.querySelectorAll(".view-tab").forEach(function(t){ tabs[t.getAttribute("data-view")]=t; });
+  ["home", "all"].concat(cfg.order).forEach(function(k){ var t=tabs[k]; if(t) bar.appendChild(t); });
+  Object.keys(tabs).forEach(function(k){ if(NAV_FIXED[k]) return; tabs[k].style.display= cfg.hidden.indexOf(k)>=0? "none" : ""; });
+  var active=bar.querySelector('.view-tab[aria-selected="true"]');
+  if(active && active.style.display==="none" && tabs["home"]) tabs["home"].click();
+}
+function openNavEditor(){ renderNavEditor(); var sh=document.getElementById("navEditSheet"); if(sh) sh.classList.add("open"); }
+function closeNavEditor(){ var sh=document.getElementById("navEditSheet"); if(sh) sh.classList.remove("open"); }
+function renderNavEditor(){
+  var p=document.getElementById("navEditPanel"); if(!p) return;
+  var cfg=navCfgLoad();
+  var h='<div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">ナビゲーションの編集</span><button type="button" class="ps-close" data-navclose="1" aria-label="閉じる">✕</button></div><div style="padding:6px 18px 22px"><p style="font-size:13px;color:var(--muted);margin:0 0 6px">トップ・イベント・設定は固定です。その他のタブは並び替えと表示・非表示ができます。</p>';
+  cfg.order.forEach(function(k, i){
+    var lb=""; NAV_TABS.forEach(function(x){ if(x[0]===k) lb=x[1]; });
+    var hid=cfg.hidden.indexOf(k)>=0;
+    h+='<div class="tlmm-row"><span class="tlmm-name">'+lb+'</span><button type="button" class="tlmm-btn" data-navmove="'+k+':-1"'+(i===0? " disabled":"")+'>↑</button><button type="button" class="tlmm-btn" data-navmove="'+k+':1"'+(i===cfg.order.length-1? " disabled":"")+'>↓</button><button type="button" class="tlmm-btn'+(hid? "" : " on")+'" data-navtog="'+k+'">'+(hid? "非表示" : "表示中")+'</button></div>';
+  });
+  h+='</div>';
+  p.innerHTML=h;
+}
+try{ kgNavApply(); }catch(e){}
 document.addEventListener("click", function(e){
   var rb=e.target && e.target.closest && e.target.closest("[data-resume-open]");
   if(rb){ var ls=document.getElementById("logSheet"); if(ls) ls.classList.remove("open"); openResumeShare(); return; }
@@ -18900,6 +18944,18 @@ document.addEventListener("click", function(e){
     else if(ak2==="clear"){ imgShareState.attachImg=null; kgImgAttachRowSync(); renderImgShare(); }
     else if(ak2==="paste"){ if(navigator.clipboard && navigator.clipboard.read){ navigator.clipboard.read().then(function(items){ for(var ii2=0; ii2<items.length; ii2++){ var ty2=(items[ii2].types||[]).find(function(x){ return x.indexOf("image/")===0; }); if(ty2){ items[ii2].getType(ty2).then(function(bl){ kgImgLoadAttach(bl); }); return; } } }).catch(function(){}); } }
     return; }
+  var lt=e.target && e.target.closest && e.target.closest("[data-lognote-tool]");
+  if(lt){ var lk=lt.getAttribute("data-lognote-tool"); var ls2=document.getElementById("logSheet"); if(ls2) ls2.classList.remove("open");
+    if(lk==="mytt") openMytt(todayStr());
+    else if(lk==="plan"){ var pt2=document.querySelector('.view-tab[data-view="plan"]'); if(pt2) pt2.click(); }
+    else if(lk==="frames"){ var pt3=document.querySelector('.view-tab[data-view="prefs"]'); if(pt3) pt3.click(); setTimeout(function(){ var secs=document.querySelectorAll(".pf-sec"); for(var si=0; si<secs.length; si++){ var h3=secs[si].querySelector("h3"); if(h3 && h3.textContent.indexOf("撮影した枠")===0){ secs[si].scrollIntoView({block:"start"}); secs[si].classList.add("set-flash"); (function(el){ setTimeout(function(){ el.classList.remove("set-flash"); }, 2000); })(secs[si]); break; } } }, 350); }
+    return; }
+  var ncl=e.target && e.target.closest && e.target.closest("[data-navclose]");
+  if(ncl){ closeNavEditor(); return; }
+  var ntg=e.target && e.target.closest && e.target.closest("[data-navtog]");
+  if(ntg){ var cfgA=navCfgLoad(); var kA=ntg.getAttribute("data-navtog"); var ixA=cfgA.hidden.indexOf(kA); if(ixA>=0) cfgA.hidden.splice(ixA, 1); else cfgA.hidden.push(kA); navCfgSave(cfgA); kgNavApply(); renderNavEditor(); return; }
+  var nmv=e.target && e.target.closest && e.target.closest("[data-navmove]");
+  if(nmv){ var prA=nmv.getAttribute("data-navmove").split(":"); var cfgB=navCfgLoad(); var iB=cfgB.order.indexOf(prA[0]); var jB=iB+ +prA[1]; if(iB>=0 && jB>=0 && jB<cfgB.order.length){ var tmpB=cfgB.order[iB]; cfgB.order[iB]=cfgB.order[jB]; cfgB.order[jB]=tmpB; navCfgSave(cfgB); kgNavApply(); renderNavEditor(); } return; }
   var hb=e.target && e.target.closest && e.target.closest("[data-hub]");
   if(!hb) return;
   var k=hb.getAttribute("data-hub");
