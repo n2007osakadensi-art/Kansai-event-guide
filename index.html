@@ -1856,7 +1856,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v584';
+  window.__kgShell='v585';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -9369,6 +9369,22 @@ function openModal(ev){
       +'<p class="tag-note" id="modalStampNote"></p></div>';
     var sel1=document.getElementById("modalStampSel1"), sel2=document.getElementById("modalStampSel2"), noteEl=document.getElementById("modalStampNote");
     if(stampOverrideOf(ev)==null){ if(sel1) sel1.value="auto"; } else if(sel1){ sel1.value=si1.kind||""; }
+    /* 自由入力の文字が入っているのに、どちらの枠も「自由入力」になっていないと
+       文字だけが黙って捨てられていた（v585、Kota指摘）。入力した時点で空いている
+       枠を自動で自由入力に切り替え、送信時にも同じ救済を行う。両枠とも他の種別で
+       埋まっている場合は、黙って捨てず理由をトーストで知らせる。 */
+    function stampEnsureCustomSlot(){
+      var tEl=document.getElementById("modalStampCustomText");
+      var txt=tEl? String(tEl.value||"").trim() : "";
+      if(!txt) return true;
+      if(sel1 && sel1.value==="custom") return true;
+      if(sel2 && sel2.value==="custom") return true;
+      if(sel1 && (sel1.value==="auto" || sel1.value==="")){ sel1.value="custom"; return true; }
+      if(sel2 && sel2.value===""){ sel2.value="custom"; return true; }
+      return false;
+    }
+    var stampCustomTextEl=document.getElementById("modalStampCustomText");
+    if(stampCustomTextEl) stampCustomTextEl.addEventListener("input", function(){ stampEnsureCustomSlot(); });
     function stampNote(){
       var ov2=stampOverrideOf(ev), eff=evStampsOf(ev);
       noteEl.textContent="自動判定： "+(autoList.length? autoList.map(function(x){ return x.text; }).join("・") : "なし")
@@ -9395,6 +9411,7 @@ function openModal(ev){
     }
     var sendBtn=document.getElementById("modalStampSendBtn");
     if(sendBtn) sendBtn.addEventListener("click", async function(){
+      if(!stampEnsureCustomSlot()){ toast("自由入力の文字を使うには、どちらかの枠を空けてください"); return; }
       var v1=slotVal(sel1), v2=slotVal(sel2);
       if(v1==="ERR" || v2==="ERR"){ toast("自由入力の文字を入れてください"); return; }
       var val;
