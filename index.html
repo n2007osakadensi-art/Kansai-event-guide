@@ -1825,7 +1825,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v545';
+  window.__kgShell='v546';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -13741,12 +13741,29 @@ function myttRenderNextBar(){
   if(t){ var tx=document.getElementById("myttBarText"); if(tx) tx.innerHTML=myttNextHTML(info); }
 }
 function myttFmt(min){ if(min==null) return ""; return Math.floor(min/60)+":"+("0"+(min%60)).slice(-2); }
+function myttStripDatePrefix(n){
+  /* 名前の先頭に付いた日付表記を取り除く（Kota指示「マイタイムテーブルで名前に日付が残る」の対策）。
+     日付+曜日括弧の直後、または日付+空白のときだけ外す。「1月1日生まれ」のような名前は外さない */
+  var s=String(n||"").trim(), prev;
+  do{ prev=s;
+    s=s.replace(/^【\s*\d{1,2}月\d{1,2}日[^】]*】\s*/, "");
+    s=s.replace(/^\[\s*\d{1,2}[\/／]\d{1,2}\s*\]\s*/, "");
+    s=s.replace(/^\d{4}年\d{1,2}月\d{1,2}日(?:（[日月火水木金土]）|\([日月火水木金土]\))\s*/, "");
+    s=s.replace(/^\d{1,2}月\d{1,2}日(?:（[日月火水木金土]）|\([日月火水木金土]\))\s*/, "");
+    s=s.replace(/^\d{1,2}[\/／]\d{1,2}(?:（[日月火水木金土]）|\([日月火水木金土]\))\s*/, "");
+    s=s.replace(/^\d{4}年\d{1,2}月\d{1,2}日\s+/, "");
+    s=s.replace(/^\d{1,2}月\d{1,2}日\s+/, "");
+    s=s.replace(/^\d{1,2}[\/／]\d{1,2}\s+/, "");
+    s=s.trim();
+  } while(s && s!==prev);
+  return s||String(n||"").trim();
+}
 function myttParseActText(tx){
   var m=String(tx||"").match(/^(.*?)[（(]([^（）()]*(?:特典会|物販)[^（）()]*)[）)]\s*$/);
-  if(!m) return {name:String(tx||"").trim(), tkText:"", tkLabel:"", ts:null, te:null};
+  if(!m) return {name:myttStripDatePrefix(tx), tkText:"", tkLabel:"", ts:null, te:null};
   var inner=m[2].trim(); var ts=rfTimesOf(inner);
   var label=inner.replace(/\d{1,2}[:：]\d{2}\s*[-〜~–]\s*\d{1,2}[:：]\d{2}/,"").trim();
-  return {name:m[1].trim(), tkText:inner, tkLabel:label||"特典会", ts:(ts.length?ts[0]:null), te:(ts.length>1?ts[1]:null)};
+  return {name:myttStripDatePrefix(m[1]), tkText:inner, tkLabel:label||"特典会", ts:(ts.length?ts[0]:null), te:(ts.length>1?ts[1]:null)};
 }
 function myttIsDateHead(n){ n=String(n||"").trim(); return /^\d{4}年\d{1,2}月\d{1,2}日/.test(n) || /^\d{1,2}月\d{1,2}日/.test(n) || /^\d{1,2}\/\d{1,2}/.test(n); }
 function myttActsOf(ev){
@@ -13850,7 +13867,7 @@ function myttEntries(date){
   picks.sort(function(a,b){ return a.s-b.s; });
   var entries=[];
   picks.forEach(function(p){
-    entries.push({s:p.s, e:p.e, label:p.name, stage:p.stage, evTitle:p.evTitle, evId:p.evId, kind:"live", key:p.key, tkLabel:""});
+    entries.push({s:p.s, e:p.e, label:myttStripDatePrefix(p.name), stage:p.stage, evTitle:p.evTitle, evId:p.evId, kind:"live", key:p.key, tkLabel:""});
     if(p.tk){
       /* 特典会・物販：記載があればその時間、無ければ出演終了から60分を
          基本として扱う（v328、Kota指示）。参加時間の短縮指定（tkMin）が
@@ -13859,7 +13876,7 @@ function myttEntries(date){
       if(p.ts!=null){ ts=p.ts; te=(p.te!=null?p.te:p.ts+60); lbl=p.tkLabel; }
       else { ts=p.e; te=p.e+60; lbl="物販・特典会（目安）"; }
       if(p.tkMin && te>ts+p.tkMin) te=ts+p.tkMin;
-      entries.push({s:ts, e:te, label:p.name, stage:p.stage, evTitle:p.evTitle, evId:p.evId, kind:"tokuten", key:p.key, tkLabel:lbl});
+      entries.push({s:ts, e:te, label:myttStripDatePrefix(p.name), stage:p.stage, evTitle:p.evTitle, evId:p.evId, kind:"tokuten", key:p.key, tkLabel:lbl});
     }
   });
   entries.sort(function(a,b){ return a.s-b.s || a.e-b.e; });
@@ -19949,7 +19966,7 @@ function planShareCanvas(design){
     } else {
       var p=r.p;
       cx.fillStyle=P.sub; cx.font=kgFF(700,25);
-      var pl="🎫 "+myttFmt(p.s)+"-"+myttFmt(p.e)+" "+(p.name||"");
+      var pl="🎫 "+myttFmt(p.s)+"-"+myttFmt(p.e)+" "+myttStripDatePrefix(p.name||"");
       while(cx.measureText(pl).width>W-pad*2-26 && pl.length>4) pl=pl.slice(0,-2);
       cx.fillText(pl, pad+52, y+32);
       y+=pickH;
