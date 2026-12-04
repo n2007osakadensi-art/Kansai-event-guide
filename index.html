@@ -1852,7 +1852,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v575';
+  window.__kgShell='v576';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2882,7 +2882,7 @@
     <input id="glossSearch" type="search" placeholder="用語を検索（例：推し、チェキ、回し）" aria-label="用語を検索" style="width:100%;box-sizing:border-box;padding:10px;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)">
     <p id="glossCount" style="margin:6px 0;font-size:13px;color:var(--muted)"></p>
     <div id="glossBody"><p style="color:var(--muted)">読み込み中…</p></div>
-    <p style="margin:16px 0;font-size:12.5px;color:var(--muted)">出典：アイドル戦国時代（Seesaa Wiki）「ドルヲタ用語」から引用しています。</p>
+    <p style="margin:16px 0;font-size:12.5px;color:var(--muted)">出典：アイドル戦国時代（Seesaa Wiki）「ドルヲタ用語」から引用しています。<br><a href="static/glossary.html" target="_blank" rel="noopener" style="color:var(--accent)">ウェブ版の用語集（全229語）を開く ›</a></p>
   </div></div>
 </div>
 <div class="page-overlay" id="sampleOverlay" role="dialog" aria-modal="true" aria-label="サンプルアカウント">
@@ -9825,16 +9825,33 @@ function glossDetailHTML(txt){
     return esc(ln)+'<br>';
   }).join("");
 }
+var GLOSS_ART={"MIX":"static/mix.html","コール":"static/call.html","ヲタ芸":"static/wotagei.html"};
+var GLOSS_ROWS=[["あ","あいうえお"],["か","かきくけこ"],["さ","さしすせそ"],["た","たちつてと"],["な","なにぬねの"],["は","はひふへほ"],["ま","まみむめも"],["や","や　ゆ　よ"],["ら","らりるれろ"],["わ","わ　　ヲ"]];
+function glossIndexHTML(data){
+  var secs={}; data.forEach(function(t){ secs[t[1]]=1; });
+  var h='<div style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 6px"><div style="font-size:12.5px;color:var(--muted);margin-bottom:6px">五十音（ある文字だけタップできます）</div>';
+  GLOSS_ROWS.forEach(function(r){
+    h+='<div style="display:flex;align-items:center;gap:4px;margin:3px 0"><span style="width:2.4em;font-size:13px;color:var(--muted)">'+r[0]+'行</span>';
+    r[1].split("").forEach(function(ch){
+      if(ch==="　"){ h+='<span style="width:34px"></span>'; }
+      else if(secs[ch]){ h+='<button type="button" data-gloss-jump="gloss-sec-'+ch+'" style="width:34px;height:34px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:15px;cursor:pointer;padding:0">'+ch+'</button>'; }
+      else { h+='<span style="width:34px;text-align:center;color:var(--muted);opacity:.45;font-size:15px">'+ch+'</span>'; }
+    });
+    h+='</div>';
+  });
+  return h+'</div>';
+}
 function renderGlossary(q){
   var b=document.getElementById("glossBody"); if(!b) return;
   var data=window.KG_GLOSSARY||[]; q=(q||"").trim();
   var h="", n=0, curRow="", curSec="";
+  if(!q) h+=glossIndexHTML(data);
   data.forEach(function(t){
     if(q && (t[2]+t[3]+t[4]+(t[5]||"")).indexOf(q)<0) return;
     n++;
     if(t[0]!==curRow){ curRow=t[0]; curSec=""; h+='<h3 style="margin:18px 0 4px">'+esc(t[0])+'行</h3>'; }
-    if(t[1]!==curSec){ curSec=t[1]; h+='<h4 style="margin:10px 0 2px;color:var(--muted);font-size:14px">'+esc(t[1])+'</h4>'; }
-    h+='<div style="border-top:1px solid var(--line);padding:8px 0"><div style="font-weight:700;font-size:15px">'+esc(t[2])+(t[3]?'<span style="color:var(--muted);font-weight:400;font-size:13px"> （'+esc(t[3])+'）</span>':"")+'</div><p style="margin:2px 0;font-size:14px;line-height:1.7">'+esc(t[4]).replace(/\n/g,"<br>")+'</p>'+(t[5]?'<details style="margin:4px 0"><summary style="font-size:13.5px;cursor:pointer">詳しい解説を開く</summary><div style="font-size:13.5px;line-height:1.7;margin-top:6px">'+glossDetailHTML(t[5])+'</div></details>':"")+'</div>';
+    if(t[1]!==curSec){ curSec=t[1]; h+='<h4 id="gloss-sec-'+esc(t[1])+'" style="margin:10px 0 2px;color:var(--muted);font-size:14px;scroll-margin-top:8px">'+esc(t[1])+'</h4>'; }
+    h+='<div style="border-top:1px solid var(--line);padding:8px 0"><div style="font-weight:700;font-size:15px">'+esc(t[2])+(t[3]?'<span style="color:var(--muted);font-weight:400;font-size:13px"> （'+esc(t[3])+'）</span>':"")+'</div><p style="margin:2px 0;font-size:14px;line-height:1.7">'+esc(t[4]).replace(/\n/g,"<br>")+'</p>'+(t[5]?'<details style="margin:4px 0"><summary style="font-size:13.5px;cursor:pointer">詳しい解説を開く</summary><div style="font-size:13.5px;line-height:1.7;margin-top:6px">'+glossDetailHTML(t[5])+'</div></details>'+(GLOSS_ART[t[2]]?'<p style="margin:2px 0 4px"><a href="'+GLOSS_ART[t[2]]+'" target="_blank" rel="noopener" style="color:var(--accent);font-size:13.5px">詳しい解説ページを開く ›</a></p>':""):"")+'</div>';
   });
   b.innerHTML=h||'<p style="color:var(--muted)">見つかりませんでした。</p>';
   var c=document.getElementById("glossCount"); if(c) c.textContent=q?(n+"語"):(data.length+"語");
@@ -9843,6 +9860,7 @@ window.openGlossary=openGlossary; window.closeGlossary=closeGlossary; window.ren
 document.querySelectorAll("[data-open-glossary]").forEach(function(b){ b.addEventListener("click", openGlossary); });
 document.querySelectorAll("[data-close-glossary]").forEach(function(b){ b.addEventListener("click", closeGlossary); });
 (function(){ var gi=document.getElementById("glossSearch"); if(gi) gi.addEventListener("input", function(){ if(glossLoaded) renderGlossary(gi.value); }); })();
+(function(){ var gb=document.getElementById("glossBody"); if(gb) gb.addEventListener("click", function(e){ var b=e.target.closest("[data-gloss-jump]"); if(!b) return; var t=document.getElementById(b.getAttribute("data-gloss-jump")); if(t) t.scrollIntoView({block:"start", behavior:"smooth"}); }); })();
 /* 使い方ページとサンプルアカウント見本（v268）。見本は読み取り専用で、
    見る人の端末データ・同期には一切触れない（localStorageへ書かない） */
 (function(){
