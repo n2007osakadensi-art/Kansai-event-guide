@@ -1852,7 +1852,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v571';
+  window.__kgShell='v572';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2554,6 +2554,7 @@
       <p>関西イベントガイドは、大阪・京都・兵庫・滋賀・奈良・和歌山で開かれるイベントをまとめた案内サイトです。大きな会場の公演から、商店街やショッピングモールの小さな無料ライブまで、関西の「見に行けるイベント」をジャンルを問わず集めています。</p>
       <p>見るだけなら、登録も料金もいりません。気になるイベントに印を付けて、自分だけの予定表のように使えます。</p>
       <button type="button" class="big-btn" data-open-sample>サンプルアカウントを見る（こんな感じで使えます）</button>
+      <button type="button" class="big-btn" data-open-glossary>ドルヲタ用語集（現場の言葉229語）</button>
     </div>
     <div class="help-sec"><h3>このサイトの強み</h3>
       <ul>
@@ -2868,6 +2869,16 @@
       <p style="margin:10px 0"><a class="contact-btn" href="https://docs.google.com/forms/d/e/1FAIpQLSdtDfeYaOzT9zeOT2knIVMUPOHG2yjSD_ATrekJbIuadvtwhg/viewform" target="_blank" rel="noopener noreferrer">載っていないイベントを教える（掲載・修正依頼フォーム）</a></p>
       <button type="button" class="big-btn" data-open-sample>サンプルアカウントを見る（こんな感じで使えます）</button>
     </div>
+  </div></div>
+</div>
+<div class="page-overlay" id="glossaryOverlay" role="dialog" aria-modal="true" aria-label="ドルヲタ用語集">
+  <div class="page-top"><h2>ドルヲタ用語集</h2><button class="page-close" type="button" data-close-glossary>閉じる</button></div>
+  <div class="page-scroll"><div class="page-inner">
+    <p style="margin:4px 0 8px;font-size:14px;line-height:1.7">アイドル現場（ライブやイベント）で使われる言葉229語を、五十音順にまとめました。</p>
+    <input id="glossSearch" type="search" placeholder="用語を検索（例：推し、チェキ、回し）" aria-label="用語を検索" style="width:100%;box-sizing:border-box;padding:10px;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)">
+    <p id="glossCount" style="margin:6px 0;font-size:13px;color:var(--muted)"></p>
+    <div id="glossBody"><p style="color:var(--muted)">読み込み中…</p></div>
+    <p style="margin:16px 0;font-size:12.5px;color:var(--muted)">出典：アイドル戦国時代（Seesaa Wiki）「ドルヲタ用語」から引用しています。</p>
   </div></div>
 </div>
 <div class="page-overlay" id="sampleOverlay" role="dialog" aria-modal="true" aria-label="サンプルアカウント">
@@ -9788,6 +9799,37 @@ document.getElementById("lbNext").addEventListener("click", function(){ lbGo(1);
     lbZoomAt(p.x, p.y, lbScale*f, false);
   }, {passive:false});
   lbImg.addEventListener("dragstart", function(e){ e.preventDefault(); });
+/* ドルヲタ用語集（v572）: データは glossary.js を開くときに読み込む（本体を重くしない） */
+var glossLoaded=false, glossLoading=false;
+function openGlossary(){
+  var ov=document.getElementById("glossaryOverlay"); if(!ov) return;
+  ov.classList.add("open");
+  if(glossLoaded){ return; }
+  if(glossLoading){ return; }
+  glossLoading=true;
+  var sc=document.createElement("script"); sc.src="glossary.js"; sc.charset="utf-8";
+  sc.onload=function(){ glossLoading=false; glossLoaded=true; renderGlossary(""); };
+  sc.onerror=function(){ glossLoading=false; var b=document.getElementById("glossBody"); if(b) b.innerHTML='<p style="color:var(--muted)">読み込めませんでした。通信状態を確認して、もう一度開いてください。</p>'; };
+  document.head.appendChild(sc);
+}
+function closeGlossary(){ var ov=document.getElementById("glossaryOverlay"); if(ov) ov.classList.remove("open"); }
+function renderGlossary(q){
+  var b=document.getElementById("glossBody"); if(!b) return;
+  var data=window.KG_GLOSSARY||[]; q=(q||"").trim();
+  var h="", n=0, curRow="", curSec="";
+  data.forEach(function(t){
+    if(q && (t[2]+t[3]+t[4]).indexOf(q)<0) return;
+    n++;
+    if(t[0]!==curRow){ curRow=t[0]; curSec=""; h+='<h3 style="margin:18px 0 4px">'+esc(t[0])+'行</h3>'; }
+    if(t[1]!==curSec){ curSec=t[1]; h+='<h4 style="margin:10px 0 2px;color:var(--muted);font-size:14px">'+esc(t[1])+'</h4>'; }
+    h+='<div style="border-top:1px solid var(--line);padding:8px 0"><div style="font-weight:700;font-size:15px">'+esc(t[2])+(t[3]?'<span style="color:var(--muted);font-weight:400;font-size:13px"> （'+esc(t[3])+'）</span>':"")+'</div><p style="margin:2px 0;font-size:14px;line-height:1.7">'+esc(t[4]).replace(/\n/g,"<br>")+'</p></div>';
+  });
+  b.innerHTML=h||'<p style="color:var(--muted)">見つかりませんでした。</p>';
+  var c=document.getElementById("glossCount"); if(c) c.textContent=q?(n+"語"):(data.length+"語");
+}
+document.querySelectorAll("[data-open-glossary]").forEach(function(b){ b.addEventListener("click", openGlossary); });
+document.querySelectorAll("[data-close-glossary]").forEach(function(b){ b.addEventListener("click", closeGlossary); });
+(function(){ var gi=document.getElementById("glossSearch"); if(gi) gi.addEventListener("input", function(){ if(glossLoaded) renderGlossary(gi.value); }); })();
 /* 使い方ページとサンプルアカウント見本（v268）。見本は読み取り専用で、
    見る人の端末データ・同期には一切触れない（localStorageへ書かない） */
 (function(){
@@ -15184,7 +15226,7 @@ function myttCopy(){
    prefs、終了表示チェック、ログイン/同期ボタン、再読み込みボタン）で、ここは
    その入口と、よく使う表示切り替えの直通にする */
 var kgSetPrevView=null, kgSetReturn=false, kgSetWatchTimer=null, kgSetWatchTicks=0;
-function kgSetArmReturn(){ kgSetReturn=true; kgSetWatchTicks=0; if(kgSetWatchTimer) return; kgSetWatchTimer=setInterval(function(){ kgSetWatchTicks++; if(kgSetWatchTicks>450){ clearInterval(kgSetWatchTimer); kgSetWatchTimer=null; kgSetReturn=false; return; } var sh=document.getElementById("setSheet"); if(sh && sh.classList.contains("open")) return; if(els.overlay && els.overlay.classList.contains("open")) return; if(typeof tlState!=="undefined" && tlState.open) return; var ids=["navEditSheet","bnavEditSheet","imgHubSheet","dcSheet","myttSheet","helpOverlay"]; var any=false; for(var i=0;i<ids.length;i++){ var el=document.getElementById(ids[i]); if(el && el.classList.contains("open")){ any=true; break; } } if(!any && kgSetReturn){ kgSetReturn=false; clearInterval(kgSetWatchTimer); kgSetWatchTimer=null; openSettings(); } }, 400); }
+function kgSetArmReturn(){ kgSetReturn=true; kgSetWatchTicks=0; if(kgSetWatchTimer) return; kgSetWatchTimer=setInterval(function(){ kgSetWatchTicks++; if(kgSetWatchTicks>450){ clearInterval(kgSetWatchTimer); kgSetWatchTimer=null; kgSetReturn=false; return; } var sh=document.getElementById("setSheet"); if(sh && sh.classList.contains("open")) return; if(els.overlay && els.overlay.classList.contains("open")) return; if(typeof tlState!=="undefined" && tlState.open) return; var ids=["navEditSheet","bnavEditSheet","imgHubSheet","dcSheet","myttSheet","helpOverlay","glossaryOverlay"]; var any=false; for(var i=0;i<ids.length;i++){ var el=document.getElementById(ids[i]); if(el && el.classList.contains("open")){ any=true; break; } } if(!any && kgSetReturn){ kgSetReturn=false; clearInterval(kgSetWatchTimer); kgSetWatchTimer=null; openSettings(); } }, 400); }
 function openSettings(){
   kgSetPrevView=view;
   var sh=document.getElementById("setSheet"); if(sh) sh.classList.add("open");
@@ -15251,6 +15293,7 @@ function renderSettings(){
   h+='<div class="set-sec">案内</div>';
   h+=goRow("help", "使い方を開く", "機能ごとの説明と、サンプルアカウントの見本があります");
   h+=goRow("imghub", "画像スタジオ", "スケジュール・マイTT・回しプラン・ふりかえり・履歴書の画像作成と保存はここから");
+  h+=goRow("glossary", "ドルヲタ用語集", "推し・現場・回しなど、現場で使われる言葉229語の意味を五十音順に確認できます");
   h+='</div>';
   panel.innerHTML=h;
 }
@@ -15275,10 +15318,12 @@ function settingsAction(act){
     openNavEditor();
   } else if(act==="imghub"){
     openImgHub();
+  } else if(act==="glossary"){
+    openGlossary();
   } else if(act==="help"){
     var hb=document.querySelector("[data-open-help]"); if(hb) hb.click();
   }
-  if(["navedit","bnavedit","imghub","daycheck","myttset","mytt","help"].indexOf(act)>=0) kgSetArmReturn();
+  if(["navedit","bnavedit","imghub","daycheck","myttset","mytt","help","glossary"].indexOf(act)>=0) kgSetArmReturn();
 }
 var ttNowTimer=null;
 function refreshTtNow(){
