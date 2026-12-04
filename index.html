@@ -1856,7 +1856,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v581';
+  window.__kgShell='v582';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -19237,12 +19237,12 @@ function closeImgHub(){ var sh=document.getElementById("imgHubSheet"); if(sh) sh
 「画像として保存」ではなく「ジェネレーターで作って、保存が画像」という位置づけ。
 入力は端末に自動保存（kg_rireki_v1） */
 function rirekiLoad(){
-var d={name:"", type:"", periods:[{label:"", entries:[{group:"", name:"", level:0}]}]};
+var d={name:"", type:"", periods:[{label:"", entries:[{group:"", name:"", level:0, tags:[]}]}]};
 try{ var c=JSON.parse(localStorage.getItem("kg_rireki_v1")||"null");
 if(c && Array.isArray(c.periods)){
 d.name=String(c.name||""); d.type=String(c.type||"");
-d.periods=c.periods.map(function(p){ return {label:String((p&&p.label)||""), entries:(Array.isArray(p&&p.entries)? p.entries:[]).map(function(en){ return {group:String((en&&en.group)||""), name:String((en&&en.name)||""), level:(en&&en.level)?1:0};})};});
-if(!d.periods.length) d.periods=[{label:"", entries:[{group:"", name:"", level:0}]}];
+d.periods=c.periods.map(function(p){ return {label:String((p&&p.label)||""), entries:(Array.isArray(p&&p.entries)? p.entries:[]).map(function(en){ return {group:String((en&&en.group)||""), name:String((en&&en.name)||""), level:(en&&en.level)?1:0, tags:(en&&Array.isArray(en.tags))? en.tags.filter(function(t){ return typeof t==="string" && t; }).slice(0, 8) : []};})};});
+if(!d.periods.length) d.periods=[{label:"", entries:[{group:"", name:"", level:0, tags:[]}]}];
 }
 }catch(e){}
 return d;
@@ -19258,10 +19258,13 @@ return {name:d.name||"", type:d.type||"", periods:ps};
 }
 function rirekiLayout(d){
 var v=rirekiView(d);
-var rows=0; v.periods.forEach(function(p){ rows+=Math.max(1, p.entries.length);});
-var tableH= v.periods.length? 64+rows*92: 0;
-var H=40+56+118+112+30+tableH+(v.type? 30+148:0)+86+46;
-return {v:v, rows:rows, tableH:tableH, H:H};
+var rows=0; v.periods.forEach(function(p){ rows+=Math.max(1, p.entries.length); });
+var tableH= v.periods.length? 64+(rows+1)*92 : 0;
+var tagCount={}; v.periods.forEach(function(p){ p.entries.forEach(function(en){ (en.tags||[]).forEach(function(t){ tagCount[t]=(tagCount[t]||0)+1; }); }); });
+var chips=Object.keys(tagCount).sort(function(a, b){ return tagCount[b]-tagCount[a]; }).slice(0, 5);
+var typeH= v.type? 148+(chips.length? 54:0) : 0;
+var H=40+56+118+112+30+tableH+(v.type? 30+typeH:0)+86+46;
+return {v:v, rows:rows, tableH:tableH, H:H, chips:chips, typeH:typeH};
 }
 function rirekiFF(w, px){ return w+" "+px+"px \"Hiragino Mincho ProN\",\"Shippori Mincho B1\",\"YuMincho\",serif";}
 function rirekiCanvas(design){
@@ -19327,7 +19330,8 @@ if(ei>0){ cx.strokeStyle=INK; cx.lineWidth=1.2; cx.beginPath(); cx.moveTo(x0+col
 });
 yy+=bh;
 });
-cx.strokeStyle=INK; cx.lineWidth=3; cx.strokeRect(x0, ty, cw, headH+L.rows*rowH);
+cx.fillStyle=INK; cx.font=rirekiFF(400, 30); cx.textAlign="center"; cx.fillText("以上", x0+colW+(cw-colW)/2, yy+58); cx.textAlign="left"; yy+=rowH;
+cx.strokeStyle=INK; cx.lineWidth=3; cx.strokeRect(x0, ty, cw, headH+(L.rows+1)*rowH);
 cx.lineWidth=2; cx.beginPath(); cx.moveTo(x0+colW, ty); cx.lineTo(x0+colW, yy); cx.stroke();
 cx.beginPath(); cx.moveTo(x0, ty+headH); cx.lineTo(x0+cw, ty+headH); cx.stroke();
 var py=ty+headH;
@@ -19335,12 +19339,13 @@ v.periods.forEach(function(p, pi){ if(pi>0){ cx.beginPath(); cx.moveTo(x0, py); 
 y=yy+30;
 }
 if(v.type){
-cx.strokeStyle=INK; cx.lineWidth=2.5; cx.strokeRect(x0, y, cw, 148);
+cx.strokeStyle=INK; cx.lineWidth=2.5; cx.strokeRect(x0, y, cw, L.typeH);
 cx.fillStyle=SUB; cx.font=rirekiFF(400, 27); cx.textAlign="center"; cx.fillText("推しタイプ", x0+cw/2, y+46);
 cx.fillStyle=INK; cx.font=rirekiFF(700, 43);
 var tpS="「"+v.type+"」"; while(cx.measureText(tpS).width>cw-60 && tpS.length>4) tpS=tpS.slice(0, -1);
 cx.fillText(tpS, x0+cw/2, y+106); cx.textAlign="left";
-y+=148;
+if(L.chips.length){ cx.font=rirekiFF(700, 24); var cwid=L.chips.map(function(t){ return cx.measureText(t).width+26; }); var tot=cwid.reduce(function(a, b){ return a+b; }, 0)+10*(L.chips.length-1); var cxx=x0+(cw-tot)/2; L.chips.forEach(function(t, i){ cx.fillStyle=ACC; if(cx.roundRect){ cx.beginPath(); cx.roundRect(cxx, y+L.typeH-46, cwid[i], 38, 19); cx.fill(); } else cx.fillRect(cxx, y+L.typeH-46, cwid[i], 38); cx.fillStyle="#ffffff"; cx.textAlign="center"; cx.fillText(t, cxx+cwid[i]/2, y+L.typeH-46+27); cxx+=cwid[i]+10; }); cx.textAlign="left"; }
+y+=L.typeH;
 }
 cx.fillStyle=ACC; cx.font=rirekiFF(700, 27); cx.fillText("#推し履歴書", x0, H-74);
 cx.fillStyle=SUB; cx.font=rirekiFF(400, 24); cx.textAlign="right"; cx.fillText("関西イベントガイド", x0+cw, H-74); cx.textAlign="left";
@@ -19350,7 +19355,7 @@ function rirekiText(){
 var v=rirekiView(rirekiLoad());
 var L=[""];
 if(v.name) L.push("氏名: "+v.name);
-v.periods.forEach(function(p){ var es=p.entries.map(function(en){ return (en.group? en.group+" ": "")+en.name+(en.level? "（超推し）": "（推し）");}); L.push((p.label||"時期未設定")+": "+es.join("、"));});
+v.periods.forEach(function(p){ var es=p.entries.map(function(en){ return (en.group? en.group+" ": "")+en.name+(en.level? "（超推し）": "（推し）")+((en.tags&&en.tags.length)? "［"+en.tags.join("・")+"］" : "");}); L.push((p.label||"時期未設定")+": "+es.join("、"));});
 if(v.type) L.push("推しタイプ: 「"+v.type+"」");
 return {plain:L.join("\n"), subject:"推し履歴書"};
 }
@@ -19361,15 +19366,20 @@ function rirekiInputStyle(){ return "padding:7px 9px;border:1px solid var(--bord
 function renderRirekiEditor(){
 var p=document.getElementById("rirekiPanel"); if(!p) return;
 var d=rirekiLoad();
+var presets=["小学生","中学生","高校生","大学生","社会人","10代","20代","30代"];
 var h='<div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">推し履歴書ジェネレーター</span><button type="button" class="ps-close" data-rireki-close="1" aria-label="閉じる">✕</button></div><div style="padding:6px 18px 22px">';
-h+='<p style="font-size:13px;color:var(--muted);margin:0 0 10px">時期ごとの推しを書くと、履歴書風の画像が作れます。入力は自動でこの端末に保存されます。</p>';
+h+='<p style="font-size:13px;color:var(--muted);margin:0 0 10px">時期ごとの推しを書くと、履歴書風の画像が作れます。ガイドのアーティスト・メンバーから探して追加もできます。入力は自動でこの端末に保存されます。</p>';
 h+='<div style="font-weight:700;font-size:13px;margin:8px 0 4px">氏名</div><input type="text" data-rireki-name="1" maxlength="30" placeholder="例：ともや" value="'+esc(d.name)+'" style="width:100%;box-sizing:border-box;'+rirekiInputStyle()+'">';
 h+='<div style="font-weight:700;font-size:13px;margin:12px 0 4px">推しタイプ</div><input type="text" data-rireki-type="1" maxlength="40" placeholder="例：色々な推しを愛する人" value="'+esc(d.type)+'" style="width:100%;box-sizing:border-box;'+rirekiInputStyle()+'">';
+h+='<div style="margin-top:8px"><button type="button" class="mytt-vchip" data-rireki-analyze="1">推しタイプを自動で分析</button> <span style="font-size:12px;color:var(--muted)">書いた推しの顔ぶれ・属性・超推しから提案します</span></div>';
 d.periods.forEach(function(per, pi){
 h+='<div style="margin-top:16px;padding:10px;border:1px solid var(--border);border-radius:10px">';
 h+='<div style="display:flex;gap:6px;align-items:center"><span style="font-size:12px;white-space:nowrap">時期</span><input type="text" data-rireki-plabel="'+pi+'" maxlength="20" placeholder="例：高校生／18〜22歳" value="'+esc(per.label)+'" style="flex:1;min-width:0;'+rirekiInputStyle()+'"><button type="button" class="mytt-vchip" data-rireki-delperiod="'+pi+'">時期を削除</button></div>';
+h+='<div style="margin-top:6px;display:flex;gap:4px;flex-wrap:wrap">'+presets.map(function(pr){ return '<button type="button" class="mytt-vchip" data-rireki-preset="'+pi+':'+pr+'">'+pr+'</button>'; }).join("")+'</div>';
+h+='<div style="margin-top:10px"><input type="text" data-rireki-search="'+pi+'" placeholder="ガイドから探す（アーティスト・メンバー名）" style="width:100%;box-sizing:border-box;'+rirekiInputStyle()+'"><div id="rirekiSearchResults-'+pi+'"></div></div>';
 per.entries.forEach(function(en, ei){
-h+='<div style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="text" data-rireki-group="'+pi+':'+ei+'" maxlength="30" placeholder="グループ名" value="'+esc(en.group)+'" style="flex:1;min-width:0;'+rirekiInputStyle()+'"><input type="text" data-rireki-ename="'+pi+':'+ei+'" maxlength="30" placeholder="推しの名前" value="'+esc(en.name)+'" style="flex:1;min-width:0;'+rirekiInputStyle()+'"><button type="button" class="mytt-vchip'+(en.level? " on": "")+'" data-rireki-level="'+pi+':'+ei+'">'+(en.level? "超推し": "推し")+'</button><button type="button" class="mytt-vchip" data-rireki-delentry="'+pi+':'+ei+'" aria-label="削除">✕</button></div>';
+h+='<div style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="text" data-rireki-group="'+pi+':'+ei+'" maxlength="30" placeholder="グループ名" value="'+esc(en.group)+'" style="flex:1;min-width:0;'+rirekiInputStyle()+'"><input type="text" data-rireki-ename="'+pi+':'+ei+'" maxlength="30" placeholder="推しの名前" value="'+esc(en.name)+'" style="flex:1;min-width:0;'+rirekiInputStyle()+'"><button type="button" class="mytt-vchip'+(en.level? " on" : "")+'" data-rireki-level="'+pi+':'+ei+'">'+(en.level? "超推し" : "推し")+'</button><button type="button" class="mytt-vchip" data-rireki-delentry="'+pi+':'+ei+'" aria-label="削除">✕</button></div>';
+h+='<div style="margin-top:4px"><input type="text" data-rireki-tags="'+pi+':'+ei+'" maxlength="60" placeholder="属性タグ（スペース区切り）例：笑顔 歌うま" value="'+esc((en.tags||[]).join(" "))+'" style="width:100%;box-sizing:border-box;'+rirekiInputStyle()+'"></div>';
 });
 h+='<div style="margin-top:8px"><button type="button" class="mytt-vchip" data-rireki-addentry="'+pi+'">＋ 推しを追加</button></div>';
 h+='</div>';
@@ -19378,6 +19388,37 @@ h+='<div style="margin-top:12px"><button type="button" class="mytt-vchip" data-r
 h+='<div style="margin-top:16px"><button type="button" class="modal-fav" data-rireki-make="1">画像を作る</button></div>';
 h+='</div>';
 p.innerHTML=h;
+}
+var rirekiLastMatches=[];
+function rirekiSearchResultsHTML(pi, q){
+q=(q||"").trim(); if(!q) return "";
+if(typeof artistProfiles==="undefined" || !artistProfiles || !Object.keys(artistProfiles).length){ try{ loadProfiles(); }catch(e){} return '<p style="font-size:13px;color:var(--muted);margin:6px 0">アーティスト情報を読み込み中です。少し待ってから入力し直してください。</p>'; }
+rirekiLastMatches=[];
+function hit(s){ return !!s && (s.indexOf(q)>=0 || (typeof normSearch==="function" && normSearch(s).indexOf(normSearch(q))>=0)); }
+var out=[];
+Object.keys(artistProfiles).forEach(function(an){
+if(rirekiLastMatches.length<10 && hit(an)){ var ix=rirekiLastMatches.push({pi:pi, group:"", name:an})-1; out.push('<div class="tlmm-row"><span class="tlmm-name">'+esc(an)+'</span><button type="button" class="tlmm-btn" data-rireki-pick="'+pi+':'+ix+'">追加</button></div>'); }
+groupMembers(an).forEach(function(mn){ if(rirekiLastMatches.length>=10) return; if(hit(mn)){ var ix2=rirekiLastMatches.push({pi:pi, group:an, name:mn})-1; out.push('<div class="tlmm-row"><span class="tlmm-name">'+esc(mn)+'（'+esc(an)+'）</span><button type="button" class="tlmm-btn" data-rireki-pick="'+pi+':'+ix2+'">追加</button></div>'); } });
+});
+return out.length? out.join("") : '<p style="font-size:13px;color:var(--muted);margin:6px 0">見つかりませんでした。下の欄への手入力でも追加できます。</p>';
+}
+function rirekiAnalyze(){
+var v=rirekiView(rirekiLoad());
+var es=[]; v.periods.forEach(function(p){ p.entries.forEach(function(en){ es.push(en); }); });
+if(!es.length) return "";
+var groups={}; es.forEach(function(en){ var g=en.group||en.name; if(g) groups[g]=1; });
+var gkeys=Object.keys(groups);
+if(gkeys.length===1) return gkeys[0]+"一筋の人";
+var tags={}; es.forEach(function(en){ (en.tags||[]).forEach(function(t){ tags[t]=(tags[t]||0)+1; }); });
+var topTag="", topN=0; Object.keys(tags).forEach(function(t){ if(tags[t]>topN){ topN=tags[t]; topTag=t; } });
+if(topTag && topN>=2) return topTag+"な推しがちの人";
+var cho=es.filter(function(en){ return en.level; });
+if(cho.length) return "本命は"+(cho[0].name||cho[0].group)+"の人";
+if(gkeys.length>=5) return "色々な推しを愛する人";
+var cats={}; es.forEach(function(en){ var c=""; try{ c=artistCategoryOf(en.group||en.name)||""; }catch(e){} if(c) cats[c]=(cats[c]||0)+1; });
+var topCat="", topCN=0; Object.keys(cats).forEach(function(c){ if(cats[c]>topCN){ topCN=cats[c]; topCat=c; } });
+if(topCat && topCN*2>=es.length) return topCat+"を愛する人";
+return "推し活を楽しむ人";
 }
 function openRirekiShare(){
 openImgShare("推し履歴書", "oshi-rireki.png", rirekiCanvas, rirekiText);
@@ -19388,28 +19429,32 @@ var sh2=document.getElementById("imgSetHead"); if(sh2) sh2.style.display="none";
 imgShareState.fixed=true;
 }
 document.addEventListener("click", function(e){
-var t=e.target && e.target.closest && e.target.closest("[data-rireki-close],[data-rireki-addperiod],[data-rireki-delperiod],[data-rireki-addentry],[data-rireki-delentry],[data-rireki-level],[data-rireki-make]");
+var t=e.target && e.target.closest && e.target.closest("[data-rireki-close],[data-rireki-addperiod],[data-rireki-delperiod],[data-rireki-addentry],[data-rireki-delentry],[data-rireki-level],[data-rireki-make],[data-rireki-pick],[data-rireki-preset],[data-rireki-analyze]");
 if(!t) return;
 if(t.hasAttribute("data-rireki-close")){ closeRirekiEditor(); return;}
 if(t.hasAttribute("data-rireki-make")){ openRirekiShare(); return;}
+if(t.hasAttribute("data-rireki-analyze")){ var ph=rirekiAnalyze(); if(!ph){ toast("先に推しを1人以上書いてください"); return; } var dd=rirekiLoad(); dd.type=ph; rirekiSave(dd); var tin=document.querySelector("[data-rireki-type]"); if(tin) tin.value=ph; toast("推しタイプを分析しました："+ph); return; }
+if(t.hasAttribute("data-rireki-preset")){ var pv=t.getAttribute("data-rireki-preset").split(":"); var pd=rirekiLoad(); if(pd.periods[+pv[0]]){ pd.periods[+pv[0]].label=pv[1]; rirekiSave(pd); var lin=document.querySelector('[data-rireki-plabel="'+pv[0]+'"]'); if(lin) lin.value=pv[1]; } return; }
+if(t.hasAttribute("data-rireki-pick")){ var pk=t.getAttribute("data-rireki-pick").split(":"); var m=rirekiLastMatches[+pk[1]]; if(m && m.pi===+pk[0]){ var pd2=rirekiLoad(); if(pd2.periods[+pk[0]]){ pd2.periods[+pk[0]].entries.push({group:m.group, name:m.name, level:0, tags:[]}); rirekiSave(pd2); renderRirekiEditor(); } } return; }
 var d=rirekiLoad();
-if(t.hasAttribute("data-rireki-addperiod")){ d.periods.push({label:"", entries:[{group:"", name:"", level:0}]});}
-else if(t.hasAttribute("data-rireki-delperiod")){ d.periods.splice(+t.getAttribute("data-rireki-delperiod"), 1); if(!d.periods.length) d.periods.push({label:"", entries:[{group:"", name:"", level:0}]});}
-else if(t.hasAttribute("data-rireki-addentry")){ var pi=+t.getAttribute("data-rireki-addentry"); if(d.periods[pi]) d.periods[pi].entries.push({group:"", name:"", level:0});}
+if(t.hasAttribute("data-rireki-addperiod")){ d.periods.push({label:"", entries:[{group:"", name:"", level:0, tags:[]}]});}
+else if(t.hasAttribute("data-rireki-delperiod")){ d.periods.splice(+t.getAttribute("data-rireki-delperiod"), 1); if(!d.periods.length) d.periods.push({label:"", entries:[{group:"", name:"", level:0, tags:[]}]});}
+else if(t.hasAttribute("data-rireki-addentry")){ var pi=+t.getAttribute("data-rireki-addentry"); if(d.periods[pi]) d.periods[pi].entries.push({group:"", name:"", level:0, tags:[]});}
 else if(t.hasAttribute("data-rireki-delentry")){ var pr=t.getAttribute("data-rireki-delentry").split(":"); var pp=d.periods[+pr[0]]; if(pp) pp.entries.splice(+pr[1], 1);}
 else if(t.hasAttribute("data-rireki-level")){ var pr2=t.getAttribute("data-rireki-level").split(":"); var pp2=d.periods[+pr2[0]]; if(pp2 && pp2.entries[+pr2[1]]) pp2.entries[+pr2[1]].level= pp2.entries[+pr2[1]].level? 0: 1;}
 else return;
 rirekiSave(d); renderRirekiEditor();
 });
 document.addEventListener("input", function(e){
-var t=e.target; if(!t ||!t.getAttribute) return;
-var isName=t.hasAttribute("data-rireki-name"), isType=t.hasAttribute("data-rireki-type"), isLabel=t.hasAttribute("data-rireki-plabel"), isGroup=t.hasAttribute("data-rireki-group"), isEntry=t.hasAttribute("data-rireki-ename");
-if(!isName &&!isType &&!isLabel &&!isGroup &&!isEntry) return;
+var t=e.target; if(!t || !t.getAttribute) return;
+if(t.hasAttribute("data-rireki-search")){ var spi=+t.getAttribute("data-rireki-search"); var srd=document.getElementById("rirekiSearchResults-"+spi); if(srd) srd.innerHTML=rirekiSearchResultsHTML(spi, t.value); return; }
+var isName=t.hasAttribute("data-rireki-name"), isType=t.hasAttribute("data-rireki-type"), isLabel=t.hasAttribute("data-rireki-plabel"), isGroup=t.hasAttribute("data-rireki-group"), isEntry=t.hasAttribute("data-rireki-ename"), isTags=t.hasAttribute("data-rireki-tags");
+if(!isName && !isType && !isLabel && !isGroup && !isEntry && !isTags) return;
 var d=rirekiLoad();
 if(isName) d.name=t.value;
 else if(isType) d.type=t.value;
-else if(isLabel){ var p=d.periods[+t.getAttribute("data-rireki-plabel")]; if(p) p.label=t.value;}
-else { var pr=t.getAttribute(isGroup? "data-rireki-group": "data-rireki-ename").split(":"); var pp=d.periods[+pr[0]]; if(pp && pp.entries[+pr[1]]){ if(isGroup) pp.entries[+pr[1]].group=t.value; else pp.entries[+pr[1]].name=t.value;}}
+else if(isLabel){ var p=d.periods[+t.getAttribute("data-rireki-plabel")]; if(p) p.label=t.value; }
+else { var pr=t.getAttribute(isGroup? "data-rireki-group" : isEntry? "data-rireki-ename" : "data-rireki-tags").split(":"); var pp=d.periods[+pr[0]]; if(pp && pp.entries[+pr[1]]){ if(isGroup) pp.entries[+pr[1]].group=t.value; else if(isEntry) pp.entries[+pr[1]].name=t.value; else pp.entries[+pr[1]].tags=t.value.split(/[\s　]+/).filter(function(x){ return x; }).slice(0, 8); } }
 rirekiSave(d);
 });
 
