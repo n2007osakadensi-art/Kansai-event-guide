@@ -1837,7 +1837,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v560';
+  window.__kgShell='v561';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -18295,13 +18295,17 @@ function kgImgApplyBg(P, BG, design){
   }
   return P;
 }
+function kgImgBgAttachOn(){ try{ return !!(schedImgState.attachImg && kgImgOpts().attachPos==="bg"); }catch(e){ return false; } }
+function kgImgDrawBgAttach(cx, W, H, overlay){ kgDrawCover(cx, schedImgState.attachImg, 0, 0, W, H); cx.save(); cx.globalAlpha=.8; cx.fillStyle=overlay; cx.fillRect(0,0,W,H); cx.restore(); }
 function kgImgPaintBg(cx, W, H, P, BG){
+  if(kgImgBgAttachOn()){ kgImgDrawBgAttach(cx, W, H, BG? (BG.fill||BG.c1||P.bg) : P.bg); kgImgDecor(cx, W, H, BG); return; }
   if(!BG){ cx.fillStyle=P.bg; cx.fillRect(0,0,W,H); return; }
   cx.fillStyle=BG.fill; cx.fillRect(0,0,W,H);
   if(BG.kind==="grad"){ var g=cx.createLinearGradient(0,0,0,H); g.addColorStop(0, BG.c1); g.addColorStop(1, BG.c2); cx.fillStyle=g; cx.fillRect(0,0,W,H); }
   kgImgDecor(cx, W, H, BG);
 }
 function kgImgFillBase(cx, W, H, BG, fallback){
+  if(kgImgBgAttachOn()){ kgImgDrawBgAttach(cx, W, H, BG? (BG.fill||BG.c1||fallback) : fallback); return; }
   if(BG && BG.kind==="grad"){ var g=cx.createLinearGradient(0,0,0,H); g.addColorStop(0, BG.c1); g.addColorStop(1, BG.c2); cx.fillStyle=g; }
   else cx.fillStyle= BG? BG.fill : fallback;
   cx.fillRect(0, 0, W, H);
@@ -18351,7 +18355,7 @@ function kgImgSettingsText(){
   L.push("サイズ: "+kgImgLab([["tate","縦長"],["square","正方形"],["story","ストーリー"]], o.size));
   L.push("表示する情報: 時刻"+(o.showTime!==false?"ON":"OFF")+" / 会場"+(o.showVenue!==false?"ON":"OFF")+" / 料金"+(o.showPrice!==false?"ON":"OFF"));
   L.push("SNSブロック: "+(o.snsShow?"ON":"OFF")+"（QR "+(o.snsQr?"ON":"OFF")+" / 名前・ID "+(o.snsId?"ON":"OFF")+" / アカウント "+kgImgLab([["group","グループ"],["member","メンバー"],["both","両方"]], o.snsWho)+" / 色分け "+kgImgLab([["link","目立たせ色と連動"],["artist","アーティスト色"],["mono","単色"]], o.snsColor)+"）");
-  L.push("合わせた画像の位置: "+kgImgLab([["top","上部"],["footer","下部"],["none","合わせない"]], o.attachPos));
+  L.push("合わせた画像の位置: "+kgImgLab([["top","上部"],["footer","下部"],["none","合わせない"],["bg","背景"]], o.attachPos));
   L.push("時間の表示: "+(o.timeMode==="slot"? "出番" : o.timeMode==="both"? "両方（開場・開演＋出番）" : "開場・開演"));
   L.push("名前・表示する推し: "+(o.nameMode==="none"? "名前を出さない" : (o.nameMode==="sel"? "選んだ推しだけ表示（"+(o.nameSel||[]).join("・")+"）" : "自動")));
   L.push("アイコン: "+(o.icon?"ON":"OFF")+" / URL: "+(o.url?"ON":"OFF")+" / QR: "+(o.qr?"ON":"OFF"));
@@ -18432,7 +18436,7 @@ function kgImgSettingsHTML(kind, ctx){
     h+='<div class="sched-per"><span class="imgset-l">SNS名・ID</span>'+onoff("data-imgopt-snsid", o.snsId)+'</div>';
     h+='<div class="sched-per"><span class="imgset-l">アカウント</span>'+chip("data-imgopt-snswho", "group", o.snsWho, "グループ")+' '+chip("data-imgopt-snswho", "member", o.snsWho, "メンバー")+' '+chip("data-imgopt-snswho", "both", o.snsWho, "両方")+'</div>';
     h+='<div class="sched-per"><span class="imgset-l">SNSの色分け</span>'+chip("data-imgopt-snscolor", "link", o.snsColor, "目立たせ色と連動")+' '+chip("data-imgopt-snscolor", "artist", o.snsColor, "アーティスト色")+' '+chip("data-imgopt-snscolor", "mono", o.snsColor, "単色")+'</div>';
-    h+='<div class="sched-per"><span class="imgset-l">合わせた画像の位置</span>'+chip("data-imgopt-attachpos", "top", o.attachPos, "上部")+' '+chip("data-imgopt-attachpos", "footer", o.attachPos, "下部")+' '+chip("data-imgopt-attachpos", "none", o.attachPos, "合わせない")+'</div>';
+    h+='<div class="sched-per"><span class="imgset-l">合わせた画像の位置</span>'+chip("data-imgopt-attachpos", "top", o.attachPos, "上部")+' '+chip("data-imgopt-attachpos", "footer", o.attachPos, "下部")+' '+chip("data-imgopt-attachpos", "none", o.attachPos, "合わせない")+' '+chip("data-imgopt-attachpos", "bg", o.attachPos, "背景")+'</div>';
   }
   if(kind!=="sched") h+='<div class="sched-per"><button type="button" class="chipbtn" data-imgset-copy="1">設定をコピー</button> <button type="button" class="chipbtn" data-imgset-prompt="1">設定をプロンプトにする</button></div>';
   h+='</div>';
@@ -18843,7 +18847,7 @@ async function kgSchedComposeBlob(srcBlob){
   try{
     var IO=kgImgOpts();
     var entries=IO.snsShow? kgSnsEntries() : [];
-    var att=(schedImgState.attachImg && IO.attachPos!=="none")? schedImgState.attachImg : null;
+    var att=(schedImgState.attachImg && (IO.attachPos==="top"||IO.attachPos==="footer"))? schedImgState.attachImg : null;
     if(!entries.length && !att) return;
     if(entries.length && IO.snsQr){ try{ await kgLoadQrLib(); }catch(e){} }
     var url=URL.createObjectURL(srcBlob);
@@ -18878,7 +18882,7 @@ function renderSchedExtra(){
       gorder.forEach(function(an){ if(shownC>=12) return; h+='<div style="font-weight:700;font-size:12.5px;margin:8px 0 3px">'+esc(an)+':</div><div style="display:flex;flex-wrap:wrap;gap:6px">'; groups[an].forEach(function(e){ if(shownC>=12) return; shownC++; var on=!!curK[e.key]; h+='<button type="button" class="mytt-vchip'+(on? " on":"")+'" data-sns-entry="'+esc(e.key)+'">'+esc((e.owner? e.owner+"（メンバー）" : "グループ全体")+"・"+e.label)+'</button>'; }); h+='</div>'; });
     }
   }
-  h+='<div style="font-weight:700;font-size:13px;margin:12px 0 4px">画像を合わせる（フライヤーなど）</div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button type="button" class="mytt-vchip" data-attach="file">ファイルから選ぶ</button><button type="button" class="mytt-vchip" data-attach="paste">貼り付け</button>'+(schedImgState.attachImg? '<span style="font-size:12px">'+esc(schedImgState.attachName||"画像")+' を読み込み済み</span><button type="button" class="mytt-vchip" data-attach="palette">この画像の色を取り込む</button><button type="button" class="mytt-vchip" data-attach="clear">外す</button>' : '<span style="font-size:12px;color:#888">画像のコピー＆ペーストでも貼れます</span>')+'</div>';
+  h+='<div style="font-weight:700;font-size:13px;margin:12px 0 4px">画像を合わせる（フライヤーなど）</div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button type="button" class="mytt-vchip" data-attach="file">ファイルから選ぶ</button><button type="button" class="mytt-vchip" data-attach="paste">貼り付け</button>'+(schedImgState.attachImg? '<span style="font-size:12px">'+esc(schedImgState.attachName||"画像")+' を読み込み済み</span><button type="button" class="mytt-vchip" data-attach="palette">この画像の色を取り込む</button><button type="button" class="mytt-vchip" data-attach="bg">背景にする／戻す</button><button type="button" class="mytt-vchip" data-attach="clear">外す</button>' : '<span style="font-size:12px;color:#888">画像のコピー＆ペーストでも貼れます。貼った画像は、背景・色の取り込み・フライヤーのメイン画像に使えます</span>')+'</div>';
   box.innerHTML=h;
 }
 function kgSchedSetAttach(img, name){ schedImgState.attachImg=img||null; schedImgState.attachName=name||""; renderSchedExtra(); renderSchedImage(); }
@@ -19614,7 +19618,7 @@ async function renderSchedFrameImage(name, range, evs){
   cv.width=W; cv.height=H;
   var seed=987654; function rnd(){ seed=(seed*1103515245+12345)%2147483648; return seed/2147483648; }
   if(xmas){
-    if(BG){ kgImgFillBase(cx, W, H, BG, "#fdfdf8"); } else { var g0=cx.createLinearGradient(0, 0, 0, H); g0.addColorStop(0, "#fdfdf8"); g0.addColorStop(1, "#e8efe8"); cx.fillStyle=g0; cx.fillRect(0, 0, W, H); } kgImgDecor(cx, W, H, BG);
+    if(BG){ kgImgFillBase(cx, W, H, BG, "#fdfdf8"); } else if(kgImgBgAttachOn()){ kgImgDrawBgAttach(cx, W, H, "#fdfdf8"); } else { var g0=cx.createLinearGradient(0, 0, 0, H); g0.addColorStop(0, "#fdfdf8"); g0.addColorStop(1, "#e8efe8"); cx.fillStyle=g0; cx.fillRect(0, 0, W, H); } kgImgDecor(cx, W, H, BG);
     cx.fillStyle="rgba(255,255,255,.7)";
     for(var sn=0; sn<70; sn++){ cx.beginPath(); cx.arc(rnd()*W, rnd()*H, 2+rnd()*3, 0, Math.PI*2); cx.fill(); }
     var greens=["#1e5c3a", "#2e7d4f", "#27663f"];
@@ -20495,7 +20499,7 @@ function schedImgSave(){ kgSaveImageBlob(schedImgState.blob, "schedule-"+schedIm
   document.querySelectorAll("[data-sched-period]").forEach(function(b){
     b.addEventListener("click", function(){ schedImgState.period=b.getAttribute("data-sched-period"); schedImgMarkChips(); renderSchedImage(); });
   });
-  if(ov) ov.addEventListener("click", function(e){ var db=e.target.closest && e.target.closest("[data-sched-design]"); if(db){ kgImgSetDesign(db.getAttribute("data-sched-design")); var dr2=document.getElementById("schedDesignRow"); if(dr2) dr2.innerHTML=kgDesignChipsHTML("data-sched-design"); renderSchedImage(); return; } var sb=e.target.closest && e.target.closest("[data-sched-sp]"); if(sb){ var sid=sb.getAttribute("data-sched-sp"); schedImgState.spOver=schedImgState.spOver||{}; var curS=(schedImgState.spOver[sid]!==undefined)? schedImgState.spOver[sid] : (sb.getAttribute("data-sp-auto")==="1"); schedImgState.spOver[sid]=!curS; renderSchedImage(); return; } var se2=e.target.closest && e.target.closest("[data-sns-entry]"); if(se2){ var ek=se2.getAttribute("data-sns-entry"); if(!schedImgState.snsSel){ var curE=kgSnsEntries(); var ns={}; curE.forEach(function(x){ ns[x.key]=true; }); schedImgState.snsSel=ns; } schedImgState.snsSel[ek]=!schedImgState.snsSel[ek]; renderSchedExtra(); renderSchedImage(); return; } var mb2=e.target.closest && e.target.closest("[data-sched-member]"); if(mb2){ var mn2=mb2.getAttribute("data-sched-member"); if(!schedImgState.snsMembers){ schedImgState.snsMembers={}; kgSnsMemberNames().forEach(function(x){ schedImgState.snsMembers[x]=true; }); } schedImgState.snsMembers[mn2]=!schedImgState.snsMembers[mn2]; renderSchedExtra(); renderSchedImage(); return; } var at=e.target.closest && e.target.closest("[data-attach]"); if(at){ var ak=at.getAttribute("data-attach"); if(ak==="file"){ var fi=document.getElementById("schedAttachFile"); if(fi) fi.click(); } else if(ak==="clear"){ kgSchedSetAttach(null, ""); } else if(ak==="palette"){ var pp2=kgPaletteFromImage(schedImgState.attachImg); if(pp2){ kgImgSetOpt("bgcolor", "custom"); kgImgSetOpt("bgCode", pp2.bg); kgImgSetOpt("spcolor", "custom"); kgImgSetOpt("spCode", pp2.acc); var sr4=document.getElementById("schedSetRow"); if(sr4) sr4.innerHTML=kgImgSettingsHTML("sched", schedImgState.oshi? "oshi":"artist"); renderSchedImage(); } } else if(ak==="paste"){ if(navigator.clipboard && navigator.clipboard.read){ navigator.clipboard.read().then(function(items){ for(var ii=0; ii<items.length; ii++){ var ty=(items[ii].types||[]).find(function(x){ return x.indexOf("image/")===0; }); if(ty){ items[ii].getType(ty).then(function(bl){ kgSchedLoadAttachFile(bl); }); return; } } }).catch(function(){}); } } return; } var eb=e.target.closest && e.target.closest("[data-sched-ev]"); if(eb){ var eid=eb.getAttribute("data-sched-ev"); schedImgState.excl=schedImgState.excl||{}; if(schedImgState.excl[eid]) delete schedImgState.excl[eid]; else schedImgState.excl[eid]=1; renderSchedImage(); return; } if(kgImgOptFromEl(e.target)){ var sr3=document.getElementById("schedSetRow"); if(sr3) sr3.innerHTML=kgImgSettingsHTML("sched", schedImgState.oshi? "oshi":"artist"); var dr5=document.getElementById("schedDesignRow"); if(dr5) dr5.innerHTML=kgDesignChipsHTML("data-sched-design"); renderSchedImage(); } });
+  if(ov) ov.addEventListener("click", function(e){ var db=e.target.closest && e.target.closest("[data-sched-design]"); if(db){ kgImgSetDesign(db.getAttribute("data-sched-design")); var dr2=document.getElementById("schedDesignRow"); if(dr2) dr2.innerHTML=kgDesignChipsHTML("data-sched-design"); renderSchedImage(); return; } var sb=e.target.closest && e.target.closest("[data-sched-sp]"); if(sb){ var sid=sb.getAttribute("data-sched-sp"); schedImgState.spOver=schedImgState.spOver||{}; var curS=(schedImgState.spOver[sid]!==undefined)? schedImgState.spOver[sid] : (sb.getAttribute("data-sp-auto")==="1"); schedImgState.spOver[sid]=!curS; renderSchedImage(); return; } var se2=e.target.closest && e.target.closest("[data-sns-entry]"); if(se2){ var ek=se2.getAttribute("data-sns-entry"); if(!schedImgState.snsSel){ var curE=kgSnsEntries(); var ns={}; curE.forEach(function(x){ ns[x.key]=true; }); schedImgState.snsSel=ns; } schedImgState.snsSel[ek]=!schedImgState.snsSel[ek]; renderSchedExtra(); renderSchedImage(); return; } var mb2=e.target.closest && e.target.closest("[data-sched-member]"); if(mb2){ var mn2=mb2.getAttribute("data-sched-member"); if(!schedImgState.snsMembers){ schedImgState.snsMembers={}; kgSnsMemberNames().forEach(function(x){ schedImgState.snsMembers[x]=true; }); } schedImgState.snsMembers[mn2]=!schedImgState.snsMembers[mn2]; renderSchedExtra(); renderSchedImage(); return; } var at=e.target.closest && e.target.closest("[data-attach]"); if(at){ var ak=at.getAttribute("data-attach"); if(ak==="file"){ var fi=document.getElementById("schedAttachFile"); if(fi) fi.click(); } else if(ak==="clear"){ kgSchedSetAttach(null, ""); } else if(ak==="palette"){ var pp2=kgPaletteFromImage(schedImgState.attachImg); if(pp2){ kgImgSetOpt("bgcolor", "custom"); kgImgSetOpt("bgCode", pp2.bg); kgImgSetOpt("spcolor", "custom"); kgImgSetOpt("spCode", pp2.acc); var sr4=document.getElementById("schedSetRow"); if(sr4) sr4.innerHTML=kgImgSettingsHTML("sched", schedImgState.oshi? "oshi":"artist"); renderSchedImage(); } } else if(ak==="bg"){ kgImgSetOpt("attachPos", kgImgOpts().attachPos==="bg"? "top":"bg"); renderSchedImage(); } else if(ak==="paste"){ if(navigator.clipboard && navigator.clipboard.read){ navigator.clipboard.read().then(function(items){ for(var ii=0; ii<items.length; ii++){ var ty=(items[ii].types||[]).find(function(x){ return x.indexOf("image/")===0; }); if(ty){ items[ii].getType(ty).then(function(bl){ kgSchedLoadAttachFile(bl); }); return; } } }).catch(function(){}); } } return; } var eb=e.target.closest && e.target.closest("[data-sched-ev]"); if(eb){ var eid=eb.getAttribute("data-sched-ev"); schedImgState.excl=schedImgState.excl||{}; if(schedImgState.excl[eid]) delete schedImgState.excl[eid]; else schedImgState.excl[eid]=1; renderSchedImage(); return; } if(kgImgOptFromEl(e.target)){ var sr3=document.getElementById("schedSetRow"); if(sr3) sr3.innerHTML=kgImgSettingsHTML("sched", schedImgState.oshi? "oshi":"artist"); var dr5=document.getElementById("schedDesignRow"); if(dr5) dr5.innerHTML=kgDesignChipsHTML("data-sched-design"); renderSchedImage(); } });
   if(ov) ov.addEventListener("change", function(e){ var hi=e.target.closest && e.target.closest("[data-imgopt-heading]"); if(hi){ kgImgSetOpt("heading", hi.value); renderSchedImage(); return; } var ci=e.target.closest && e.target.closest("[data-imgopt-bgcode],[data-imgopt-spcode]"); if(ci){ var nc=kgImgNormCode(ci.value); if(nc){ if(ci.hasAttribute("data-imgopt-bgcode")){ kgImgSetOpt("bgCode", nc); kgImgSetOpt("bgcolor", "custom"); } else { kgImgSetOpt("spCode", nc); kgImgSetOpt("spcolor", "custom"); } var sr4=document.getElementById("schedSetRow"); if(sr4) sr4.innerHTML=kgImgSettingsHTML("sched", schedImgState.oshi? "oshi":"artist"); renderSchedImage(); } } });
   var af=document.getElementById("schedAttachFile"); if(af) af.addEventListener("change", function(){ if(af.files && af.files[0]) kgSchedLoadAttachFile(af.files[0]); af.value=""; });
   document.addEventListener("paste", function(e){ var fl=(e.clipboardData && e.clipboardData.files) || []; if(!fl.length) return; var ov3=document.getElementById("schedImgOverlay"); if(ov3 && ov3.classList.contains("open")){ kgSchedLoadAttachFile(fl[0]); return; } var io3=document.getElementById("imgShareOverlay"); if(io3 && io3.classList.contains("open") && imgShareState.attach) kgImgLoadAttach(fl[0]); });
