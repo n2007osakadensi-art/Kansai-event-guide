@@ -1852,7 +1852,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v570';
+  window.__kgShell='v571';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -3636,6 +3636,19 @@ function descRowParts(row){
   return {time:"", label:"", text:String(row), stage:""};
 }
 function descRowTimeText(row){ var p=descRowParts(row); return {time:p.time, text:(p.label&&p.text)?(p.label+" "+p.text):(p.text||p.label)}; }
+/* date-only row check for the detail timetable (Kota 2026-12-04; my-TT side solved in v479) */
+function ttIsDateOnlyRow(pp, tx){
+  function isD(x){
+    x=String(x||"").trim();
+    var m=/^【([^】]+)】$/.exec(x); var inner=m? m[1] : x;
+    return /^(\d{4}年)?\d{1,2}月\d{1,2}日(（[月火水木金土日]）|\([月火水木金土日]\))?$/.test(inner)
+        || /^(\d{4}[-/])?\d{1,2}[-/]\d{1,2}(（[月火水木金土日]）|\([月火水木金土日]\))?$/.test(inner);
+  }
+  if(pp.label) return false;
+  if(!pp.text && isD(pp.time)) return true;
+  if(!pp.time && isD(tx)) return true;
+  return false;
+}
 /* ロングラン公演（v384）: タイムテーブルの行に日付（YYYY-MM-DD）が入っている
    イベントでは、公演日とその日の出演者を行から取り出せる。詳細画面の
    公演カレンダーと、カードの「次の公演」表示が使う。販売可否は持たない
@@ -9161,7 +9174,7 @@ function openModal(ev){
   if(desc){
     var nowInfo=ttNowSlots(ev);
     descHTML='<div class="tt-now-line'+(nowInfo.list.length?" on":"")+'" id="ttNowLine">'+(nowInfo.list.length?esc(ttNowLineText(nowInfo)):"")+'</div>'
-      + '<div class="tt">'+desc.rows.map(function(r, ri){ var pp=descRowParts(r); var tx=(pp.label&&pp.text)?(pp.label+" "+pp.text):(pp.text||pp.label); if(!pp.time && !pp.label && /^【[^】]+】$/.test(tx)){ var svk=stageVenueKey(ev, tx.slice(1,-1)); if(svk) return '<button type="button" class="tt-row tt-head tt-head-link" data-venue-open="'+esc(svk)+'" data-tt-row="'+ri+'"><span>'+esc(tx)+'</span><span class="tt-head-go">会場DB ›</span></button>'; return '<div class="tt-row tt-head" data-tt-row="'+ri+'"><span>'+esc(tx)+'</span></div>'; } var ma=myActs[ri]; var mpk=ma&&myPicked[ma.key]; return '<div class="tt-row'+(nowInfo.rows[ri]?" now":"")+(mpk?" picked":"")+'" data-tt-row="'+ri+'"><span class="tt-time">'+esc(pp.time||"")+'</span><span>'+esc(tx)+'<span class="tt-now-badge">出演中</span></span>'+(ma?'<button type="button" class="tt-add'+(mpk?" on":"")+'" data-mytt-add="'+ri+'">'+(mpk?"✓ マイTT":"＋ マイTT")+'</button>':"")+'</div>'; }).join("")+'</div>'
+      + '<div class="tt">'+desc.rows.map(function(r, ri){ var pp=descRowParts(r); var tx=(pp.label&&pp.text)?(pp.label+" "+pp.text):(pp.text||pp.label); if(ttIsDateOnlyRow(pp, tx)) return ""; if(!pp.time && !pp.label && /^【[^】]+】$/.test(tx)){ var svk=stageVenueKey(ev, tx.slice(1,-1)); if(svk) return '<button type="button" class="tt-row tt-head tt-head-link" data-venue-open="'+esc(svk)+'" data-tt-row="'+ri+'"><span>'+esc(tx)+'</span><span class="tt-head-go">会場DB ›</span></button>'; return '<div class="tt-row tt-head" data-tt-row="'+ri+'"><span>'+esc(tx)+'</span></div>'; } var ma=myActs[ri]; var mpk=ma&&myPicked[ma.key]; return '<div class="tt-row'+(nowInfo.rows[ri]?" now":"")+(mpk?" picked":"")+'" data-tt-row="'+ri+'"><span class="tt-time">'+esc(pp.time||"")+'</span><span>'+esc(tx)+'<span class="tt-now-badge">出演中</span></span>'+(ma?'<button type="button" class="tt-add'+(mpk?" on":"")+'" data-mytt-add="'+ri+'">'+(mpk?"✓ マイTT":"＋ マイTT")+'</button>':"")+'</div>'; }).join("")+'</div>'
       + (desc.note?'<div class="tt-note">'+esc(desc.note)+'</div>':"")
       + (Object.keys(myActs).length?'<button type="button" class="mytt-open-btn" data-mytt-open="'+esc(ev.date||"")+'">マイタイムテーブル（'+myOpenCount+'件の選択）</button>':"")
       + '<button type="button" class="ttf-btn'+(ttfHas(ev.id)?" on":"")+'" data-ttf-toggle="'+esc(String(ev.id))+'">'+(ttfHas(ev.id)?"✓ タイムテーブルをフォロー中":"このタイムテーブルをフォロー")+'</button>'
