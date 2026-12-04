@@ -1847,7 +1847,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v567';
+  window.__kgShell='v568';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -15099,7 +15099,10 @@ function myttCopy(){
    一括で扱えるようにする集約画面。設定の実体は既存の仕組み（検索の設定パネル、
    prefs、終了表示チェック、ログイン/同期ボタン、再読み込みボタン）で、ここは
    その入口と、よく使う表示切り替えの直通にする */
+var kgSetPrevView=null, kgSetReturn=false, kgSetWatchTimer=null, kgSetWatchTicks=0;
+function kgSetArmReturn(){ kgSetReturn=true; kgSetWatchTicks=0; if(kgSetWatchTimer) return; kgSetWatchTimer=setInterval(function(){ kgSetWatchTicks++; if(kgSetWatchTicks>450){ clearInterval(kgSetWatchTimer); kgSetWatchTimer=null; kgSetReturn=false; return; } var sh=document.getElementById("setSheet"); if(sh && sh.classList.contains("open")) return; if(els.overlay && els.overlay.classList.contains("open")) return; if(typeof tlState!=="undefined" && tlState.open) return; var ids=["navEditSheet","bnavEditSheet","imgHubSheet","dcSheet","myttSheet","helpOverlay"]; var any=false; for(var i=0;i<ids.length;i++){ var el=document.getElementById(ids[i]); if(el && el.classList.contains("open")){ any=true; break; } } if(!any && kgSetReturn){ kgSetReturn=false; clearInterval(kgSetWatchTimer); kgSetWatchTimer=null; openSettings(); } }, 400); }
 function openSettings(){
+  kgSetPrevView=view;
   var sh=document.getElementById("setSheet"); if(sh) sh.classList.add("open");
   document.body.style.overflow="hidden";
   renderSettings();
@@ -15116,7 +15119,7 @@ function renderSettings(){
   function goRow(act, main, sub){
     return '<button type="button" class="set-row" data-set-act="'+act+'"><span>'+esc(main)+(sub?'<span class="set-sub">'+esc(sub)+'</span>':"")+'</span><span class="set-go">›</span></button>';
   }
-  var h='<div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">設定</span><button type="button" class="ps-close" data-set-close aria-label="閉じる">✕</button></div>';
+  var h='<div class="ps-closebar"><button type="button" class="ps-close" data-set-back aria-label="前のページに戻る" style="width:auto;min-width:64px;height:36px;border-radius:999px;font-size:13px;font-weight:700;padding:0 12px">← 戻る</button><span style="font-weight:700;padding:8px 4px">設定</span><button type="button" class="ps-close" data-set-close aria-label="閉じる">✕</button></div>';
   h+='<div style="padding:4px 16px 20px">';
   h+='<div class="set-sec">起動</div>';
   var svCur=prefs.startView||"list"; if(svCur==="feed") svCur="timeline"; if(svCur==="home") svCur="list";
@@ -15191,6 +15194,7 @@ function settingsAction(act){
   } else if(act==="help"){
     var hb=document.querySelector("[data-open-help]"); if(hb) hb.click();
   }
+  if(["navedit","bnavedit","imghub","daycheck","myttset","mytt","help"].indexOf(act)>=0) kgSetArmReturn();
 }
 var ttNowTimer=null;
 function refreshTtNow(){
@@ -17791,6 +17795,7 @@ function closeProfSheet(){
   sh.addEventListener("click", function(e){ if(e.target===sh) closeSettings(); });
   var panel=document.getElementById("setPanel"); if(!panel) return;
   panel.addEventListener("click", function(e){
+    if(e.target.closest("[data-set-back]")){ closeSettings(); if(kgSetPrevView && kgSetPrevView!==view){ var bt=document.querySelector('.view-tab[data-view="'+kgSetPrevView+'"]'); if(bt) bt.click(); } return; }
     if(e.target.closest("[data-set-close]")){ closeSettings(); return; }
     var svw2=e.target.closest("[data-set-startview]");
     if(svw2){ prefs.startView=svw2.getAttribute("data-set-startview"); savePrefs(); renderSettings(); return; }
