@@ -1827,7 +1827,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v554';
+  window.__kgShell='v555';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -18671,6 +18671,15 @@ function kgApplyPrompt(text){
   for(var n=0;n<cols.length;n++){ if(cols[n][0].test(t)){ kgImgSetOpt("spcolor", cols[n][1]); applied.push("目立たせる色:"+cols[n][2]); break; } }
   return applied;
 }
+function kgQrModules(cx, url, x, y, size){
+  try{
+    var qr=qrcode(0, "M"); qr.addData(url); qr.make();
+    var n=qr.getModuleCount(), cell=size/n;
+    cx.fillStyle="#000000";
+    for(var r=0;r<n;r++) for(var c=0;c<n;c++){ if(qr.isDark(r, c)) cx.fillRect(x+c*cell, y+r*cell, Math.ceil(cell), Math.ceil(cell)); }
+    return true;
+  }catch(e){ return false; }
+}
 function kgSnsHandle(kind, url){
   url=String(url||""); var m=null;
   if(kind==="x"){ m=/x\.com\/([^\/\?#]+)/i.exec(url)||/twitter\.com\/([^\/\?#]+)/i.exec(url); return m? "@"+m[1] : ""; }
@@ -18725,7 +18734,7 @@ function kgSnsBandDraw(cx, y0, W, met, entries, IO, P, BG){
     var sx=(W-rowCount*met.bw)/2+c*met.bw, sy=y0+15+r*met.rh, tx=sx;
     if(IO.snsQr){
       cx.fillStyle="#ffffff"; cx.fillRect(sx, sy, 100, 100);
-      try{ var qc=document.createElement("canvas"); var qi=new QRCode(qc, {text:en.url, width:92, height:92, correctLevel:QRCode.CorrectLevel.M}); var qcv=(qi&&qi._elCanvas)||qc; cx.drawImage(qcv, sx+4, sy+4, 92, 92); }catch(e){}
+      kgQrModules(cx, en.url, sx+4, sy+4, 92);
       tx=sx+112;
     }
     if(IO.snsId){
@@ -19654,10 +19663,8 @@ async function renderSchedMangaImage(name, range, evs){
   if(qrOk){
     try{
       var qurl=kgProfileUrl("artist", name);
-      var qc=document.createElement("canvas"); var qinst=new QRCode(qc, {text:qurl, width:150, height:150, correctLevel:QRCode.CorrectLevel.M});
-      var qcv=(qinst && qinst._elCanvas) || qc;
       cx.fillStyle="#ffffff"; cx.fillRect(W-pad-168, H-196, 168, 168);
-      cx.drawImage(qcv, W-pad-159, H-187, 150, 150);
+      kgQrModules(cx, qurl, W-pad-159, H-187, 150);
     }catch(e){}
   }
   cv=kgImgFitCanvas(cv); cv.toBlob(function(b){
@@ -19756,9 +19763,8 @@ async function renderSchedBoldImage(name, range, evs){
   if(qrOk){
     try{
       var qurl=kgProfileUrl("artist", name);
-      var qc=document.createElement("canvas"); var qinst=new QRCode(qc, {text:qurl, width:132, height:132, correctLevel:QRCode.CorrectLevel.M});
-      var qcv=(qinst && qinst._elCanvas) || qc;
-      cx.drawImage(qcv, W-pad-132, H-160, 132, 132);
+      cx.fillStyle="#ffffff"; cx.fillRect(W-pad-140, H-168, 148, 148);
+      kgQrModules(cx, qurl, W-pad-132, H-160, 132);
     }catch(e){}
   }
   cv=kgImgFitCanvas(cv); cv.toBlob(function(b){
@@ -19870,11 +19876,9 @@ async function renderSchedGraffitiImage(name, range, evs){
   if(qrOk){
     try{
       var qurl=kgProfileUrl("artist", name);
-      var qc=document.createElement("canvas"); var qinst=new QRCode(qc, {text:qurl, width:128, height:128, correctLevel:QRCode.CorrectLevel.M});
-      var qcv=(qinst && qinst._elCanvas) || qc;
       cx.save(); cx.translate(W-pad-64, H-150); cx.rotate(-0.03);
       cx.fillStyle="#ffffff"; cx.fillRect(-76, -76, 152, 152);
-      cx.drawImage(qcv, -64, -64, 128, 128);
+      kgQrModules(cx, qurl, -64, -64, 128);
       cx.restore();
     }catch(e){}
   }
