@@ -1400,6 +1400,15 @@
   .reco-shelf{margin:0 0 20px}
   .rank-shelf{margin:0 0 20px}
   .rank-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+  .fy-row{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--card,#fff);border:1px solid var(--line,#e3e0d8);border-radius:12px;padding:10px 12px;cursor:pointer}
+  .fy-date{flex:0 0 54px;text-align:center;border-right:1px solid var(--line,#e3e0d8);padding-right:10px}
+  .fy-md{display:block;font-size:17px;font-weight:900;line-height:1.15}
+  .fy-wd{display:block;font-size:12px;color:var(--muted)}
+  .fy-wd.sat{color:#3b6fe5}.fy-wd.sun{color:#d43a2f}
+  .fy-main{flex:1;min-width:0}
+  .fy-title{font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fy-badges{font-size:11px;font-weight:700;color:var(--accent);margin-left:6px}
+  .fy-sub{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
   .rank-row{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px 10px;cursor:pointer;text-align:left}
   .rank-no{font-size:17px;font-weight:900;color:var(--muted);min-width:22px;text-align:center}
   .rank-no.pickup-pin{font-size:13px}
@@ -1827,7 +1836,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v558';
+  window.__kgShell='v559';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2189,6 +2198,10 @@
         <button type="button" class="btn-accent" data-oshi-quick="img">スケジュール画像を作る</button>
         <button type="button" class="btn-ghost" data-oshi-quick="view">推しが出る公演を見る</button>
       </div>
+    </section>
+    <section class="rank-shelf hidden" id="forYouShelf" aria-label="近日のあなた向け公演">
+      <h2 class="reco-title">近日のあなた向け公演<span>推し・お気に入り・印を付けた公演を、日付順に並べています</span></h2>
+      <div class="rank-list" id="forYouList"></div>
     </section>
     <section class="rank-shelf hidden" id="ttfShelf" aria-label="フォロー中のタイムテーブル">
       <h2 class="reco-title">フォロー中のタイムテーブル<span>今日の分は、出演中と次の出番も表示します</span></h2>
@@ -10886,6 +10899,8 @@ function rankRowHTML(ev, no, why){
 }
 
 document.addEventListener("click", function(e){
+  var fb=e.target && e.target.closest && e.target.closest("[data-fy-ev]");
+  if(fb){ var fev=allEvents.find(function(x){ return String(x.id)===fb.getAttribute("data-fy-ev"); }); if(fev) openModal(fev); return; }
   var b=e.target && e.target.closest && e.target.closest("[data-oshi-quick]"); if(!b) return;
   var k=b.getAttribute("data-oshi-quick");
   if(k==="img"){ if(!favPerfs.size){ toast("推しを登録すると、その予定だけをまとめた画像が作れます"); return; } openOshiSchedImg(); }
@@ -10926,6 +10941,26 @@ function renderHomeExtras(){
       allEvents.forEach(function(ev){ if(ev.date>=td2 && !isEnded(ev) && hasOshi(ev)){ if(!nx || ev.date<nx.date || (ev.date===nx.date && (ev.startMin||99999)<(nx.startMin||99999))) nx=ev; } });
       var ot=document.getElementById("oshiQuickText");
       if(ot) ot.textContent=(todayN? ("今日の推し公演 "+todayN+"件") : "今日の推し公演はありません")+(nx? ("／次は "+fmtDate(nx.date)+"「"+(nx.title||"")+"」") : "");
+    }
+  }
+  var fyS=document.getElementById("forYouShelf"), fyL=document.getElementById("forYouList");
+  if(fyS && fyL){
+    var fyItems=[];
+    if(isHome && !searching){
+      var td3=todayStr();
+      fyItems=allEvents.filter(function(ev){ return ev.date>=td3 && !isEnded(ev) && myCalKinds(ev).length>0; }).sort(function(a,b){ if(a.date!==b.date) return a.date<b.date? -1:1; var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin; return as-bs; }).slice(0, 10);
+    }
+    fyS.classList.toggle("hidden", !fyItems.length);
+    if(fyItems.length){
+      var KINDL={fav:"お気に入り", want:"行きたい", int:"印", oshi:"推し", plan:"回しプラン", follow:"フォロー中"};
+      var WDS="日月火水木金土";
+      fyL.innerHTML=fyItems.map(function(ev){
+        var d=new Date(ev.date+"T00:00:00"), wd=d.getDay();
+        var ks=myCalKinds(ev).map(function(k){ return KINDL[k]||k; });
+        if(ks.indexOf("推し")>=0){ var on2=oshiIn(ev).slice(0,2); if(on2.length) ks=["★"+on2.join("・")].concat(ks.filter(function(x){ return x!=="推し"; })); }
+        var sub=(ev.timeLabel||"")+(ev.venue? ("　"+stripVenueSuffix(ev.venue)) : "");
+        return '<button type="button" class="fy-row" data-fy-ev="' + esc(String(ev.id)) + '"><span class="fy-date"><span class="fy-md">' + (d.getMonth()+1) + '/' + d.getDate() + '</span><span class="fy-wd ' + (wd===0 ? 'sun' : wd===6 ? 'sat' : '') + '">' + WDS[wd] + '曜</span></span><span class="fy-main"><span class="fy-title">' + esc(ev.title||'') + '<span class="fy-badges">' + esc(ks.join('・')) + '</span></span><span class="fy-sub">' + esc(sub) + '</span></span></button>';
+      }).join("");
     }
   }
   if(els.genreSuggest){
