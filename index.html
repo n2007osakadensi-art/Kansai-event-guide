@@ -1852,7 +1852,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v572';
+  window.__kgShell='v573';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -9813,16 +9813,23 @@ function openGlossary(){
   document.head.appendChild(sc);
 }
 function closeGlossary(){ var ov=document.getElementById("glossaryOverlay"); if(ov) ov.classList.remove("open"); }
+function glossDetailHTML(txt){
+  return String(txt).split("\n").map(function(ln){
+    if(ln.indexOf("## ")===0) return '<div style="font-weight:700;font-size:15px;margin:12px 0 2px">'+esc(ln.slice(3))+'</div>';
+    if(ln.indexOf("■")===0) return '<div style="font-weight:700;margin:8px 0 0">'+esc(ln.slice(1))+'</div>';
+    return esc(ln)+'<br>';
+  }).join("");
+}
 function renderGlossary(q){
   var b=document.getElementById("glossBody"); if(!b) return;
   var data=window.KG_GLOSSARY||[]; q=(q||"").trim();
   var h="", n=0, curRow="", curSec="";
   data.forEach(function(t){
-    if(q && (t[2]+t[3]+t[4]).indexOf(q)<0) return;
+    if(q && (t[2]+t[3]+t[4]+(t[5]||"")).indexOf(q)<0) return;
     n++;
     if(t[0]!==curRow){ curRow=t[0]; curSec=""; h+='<h3 style="margin:18px 0 4px">'+esc(t[0])+'行</h3>'; }
     if(t[1]!==curSec){ curSec=t[1]; h+='<h4 style="margin:10px 0 2px;color:var(--muted);font-size:14px">'+esc(t[1])+'</h4>'; }
-    h+='<div style="border-top:1px solid var(--line);padding:8px 0"><div style="font-weight:700;font-size:15px">'+esc(t[2])+(t[3]?'<span style="color:var(--muted);font-weight:400;font-size:13px"> （'+esc(t[3])+'）</span>':"")+'</div><p style="margin:2px 0;font-size:14px;line-height:1.7">'+esc(t[4]).replace(/\n/g,"<br>")+'</p></div>';
+    h+='<div style="border-top:1px solid var(--line);padding:8px 0"><div style="font-weight:700;font-size:15px">'+esc(t[2])+(t[3]?'<span style="color:var(--muted);font-weight:400;font-size:13px"> （'+esc(t[3])+'）</span>':"")+'</div><p style="margin:2px 0;font-size:14px;line-height:1.7">'+esc(t[4]).replace(/\n/g,"<br>")+'</p>'+(t[5]?'<details style="margin:4px 0"><summary style="font-size:13.5px;cursor:pointer">詳しい解説を開く</summary><div style="font-size:13.5px;line-height:1.7;margin-top:6px">'+glossDetailHTML(t[5])+'</div></details>':"")+'</div>';
   });
   b.innerHTML=h||'<p style="color:var(--muted)">見つかりませんでした。</p>';
   var c=document.getElementById("glossCount"); if(c) c.textContent=q?(n+"語"):(data.length+"語");
