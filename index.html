@@ -1827,7 +1827,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v557';
+  window.__kgShell='v558';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2175,6 +2175,7 @@
     <div class="oshi-bar" id="oshiBar">
       <h2>あなたの推し（タップでその推しだけ表示／✕で解除）</h2>
       <div class="oshi-list" id="oshiList"></div>
+      <div id="oshiImgRow" style="margin-top:8px"><button type="button" class="btn-accent" data-oshi-quick="img">推しのスケジュール画像を作る</button></div>
       <p id="oshiEmpty">まだ推しが登録されていません。イベントの詳細を開いて、出演者名をタップすると推しに登録できます。</p>
     </div>
     <div class="prefs-cta" id="prefsCta">
@@ -2182,6 +2183,13 @@
       <button type="button" id="prefsCtaBtn">アンケートに答える</button>
     </div>
     <div class="genre-suggest hidden" id="genreSuggest"></div>
+    <section class="reco-shelf hidden" id="oshiQuick" aria-label="推しのスケジュール">
+      <h2 class="reco-title">推しのスケジュール<span id="oshiQuickText"></span></h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn-accent" data-oshi-quick="img">スケジュール画像を作る</button>
+        <button type="button" class="btn-ghost" data-oshi-quick="view">推しが出る公演を見る</button>
+      </div>
+    </section>
     <section class="rank-shelf hidden" id="ttfShelf" aria-label="フォロー中のタイムテーブル">
       <h2 class="reco-title">フォロー中のタイムテーブル<span>今日の分は、出演中と次の出番も表示します</span></h2>
       <div class="rank-list" id="ttfList"></div>
@@ -7581,6 +7589,7 @@ function renderOshiBar(){
   els.oshiEmpty.hidden = list.length>0;
   /* タグの名前部分をタップすると、その推しだけの出演イベントに絞る（v104）。
      もう一度タップで全員表示に戻る。✕は従来どおり解除 */
+  var oir=document.getElementById("oshiImgRow"); if(oir) oir.style.display=list.length? "" : "none";
   els.oshiList.innerHTML = list.map(function(p){
     var on = oshiFocus===p;
     return '<span class="oshi-tag'+(on?" on":"")+'"><button type="button" class="oshi-name" data-oshi-focus="'+esc(p)+'" aria-pressed="'+on+'">★ '+esc(p)+'</button><button type="button" data-unoshi="'+esc(p)+'" aria-label="'+esc(p)+' を推しから外す">✕</button></span>';
@@ -10261,7 +10270,7 @@ function loadPrefs(){
       p.tickerMode=["mix","mine","hot","fresh"].indexOf(o.tickerMode)>=0? o.tickerMode : "mix"; p.svNews=o.svNews!==false; p.svJihou=o.svJihou!==false;
       p.pushOn=o.pushOn===true; p.pushTarget=["all","go","plan"].indexOf(o.pushTarget)>=0? o.pushTarget : "all"; p.pushLead=[30,60,120,720].indexOf(o.pushLead)>=0? o.pushLead : 60; p.pushDigest=o.pushDigest===true; p.pushDigestHour=[6,7,8,9].indexOf(o.pushDigestHour)>=0? o.pushDigestHour : 8;
       /* 最初のページ（v66）: "list"（通常のイベント一覧）／"feed"（タイムラインを自動で開く）。既定は通常 */
-      p.startView = ["feed","timeline","calendar","plan","mytt","all","home"].indexOf(o.startView)>=0 ? o.startView : "list";
+      p.startView = ["feed","timeline","calendar","plan","mytt","all","home","oshi"].indexOf(o.startView)>=0 ? o.startView : "list";
       /* フォロー中の並び（v83）: "date"（開催日順）／"new"（新着順）。読み込み側の許可リストに入れないと再読み込みで消える（v87で修正） */
       p.tlFollowSort = o.tlFollowSort==="new" ? "new" : "date";
       /* マイTTの設定（v451で許可リスト入り。入れないと再読み込み・同期のたびに消える） */
@@ -10876,6 +10885,12 @@ function rankRowHTML(ev, no, why){
     + '</div></div>';
 }
 
+document.addEventListener("click", function(e){
+  var b=e.target && e.target.closest && e.target.closest("[data-oshi-quick]"); if(!b) return;
+  var k=b.getAttribute("data-oshi-quick");
+  if(k==="img"){ if(!favPerfs.size){ toast("推しを登録すると、その予定だけをまとめた画像が作れます"); return; } openOshiSchedImg(); }
+  else if(k==="view"){ var t=document.querySelector('.view-tab[data-view="oshi"]'); if(t) t.click(); }
+});
 function renderHomeExtras(){
   /* 検索中は検索結果だけを表示する（Kota指示 2026-11-23）：
      キーワードが入っている間は おすすめ棚・ジャンル提案・アンケートCTA を出さない */
@@ -10898,6 +10913,19 @@ function renderHomeExtras(){
         if(ct) ct.textContent="好きなジャンルやアーティストを選ぶと、おすすめの精度が上がります。";
         if(cb) cb.textContent="アンケートに答える";
       }
+    }
+  }
+  var oq=document.getElementById("oshiQuick");
+  if(oq){
+    var showOq = isHome && !searching && favPerfs.size>0;
+    oq.classList.toggle("hidden", !showOq);
+    if(showOq){
+      var td2=todayStr();
+      var todayN=allEvents.filter(function(ev){ return ev.date===td2 && hasOshi(ev); }).length;
+      var nx=null;
+      allEvents.forEach(function(ev){ if(ev.date>=td2 && !isEnded(ev) && hasOshi(ev)){ if(!nx || ev.date<nx.date || (ev.date===nx.date && (ev.startMin||99999)<(nx.startMin||99999))) nx=ev; } });
+      var ot=document.getElementById("oshiQuickText");
+      if(ot) ot.textContent=(todayN? ("今日の推し公演 "+todayN+"件") : "今日の推し公演はありません")+(nx? ("／次は "+fmtDate(nx.date)+"「"+(nx.title||"")+"」") : "");
     }
   }
   if(els.genreSuggest){
@@ -11744,7 +11772,7 @@ function maybeApplyStartView(){
     if(els.overlay && els.overlay.classList.contains("open")) return;
     if(k==="timeline"){ if(typeof tlState==="undefined" || !tlState.open) openTimeline(); }
     else if(k==="mytt"){ openMytt(); }
-    else if(k==="calendar"||k==="plan"||k==="all"){
+    else if(k==="calendar"||k==="plan"||k==="all"||k==="oshi"){
       var t=document.querySelector('.view-tab[data-view="'+k+'"]'); if(t) t.click();
       if(k==="plan"){ setTimeout(function(){ var pd=document.querySelector('.plan-day[data-plan-date="'+todayStr()+'"]'); if(pd) pd.scrollIntoView({block:"start"}); }, 150); }
     }
@@ -15031,7 +15059,7 @@ function renderSettings(){
   h+='<div style="padding:4px 16px 20px">';
   h+='<div class="set-sec">起動</div>';
   var svCur=prefs.startView||"list"; if(svCur==="feed") svCur="timeline"; if(svCur==="home") svCur="list";
-  [["list","トップ（通常）","いつもの最初の画面で開きます"],["all","イベント","イベント一覧で開きます"],["timeline","タイムライン","タイムラインで開きます"],["calendar","カレンダー","カレンダーで開きます"],["plan","回しプラン","回しプランで開きます"],["mytt","マイタイムテーブル","マイタイムテーブルで開きます"]].forEach(function(o){
+  [["list","トップ（通常）","いつもの最初の画面で開きます"],["all","イベント","イベント一覧で開きます"],["oshi","推しが出る","推しが出る公演で開きます"],["timeline","タイムライン","タイムラインで開きます"],["calendar","カレンダー","カレンダーで開きます"],["plan","回しプラン","回しプランで開きます"],["mytt","マイタイムテーブル","マイタイムテーブルで開きます"]].forEach(function(o){
     h+='<button type="button" class="set-row" data-set-startview="'+o[0]+'"><span>'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+(svCur===o[0]?'<span class="set-state on">選択中</span>':"")+'</button>';
   });
   h+='<div class="set-sec">マイタイムテーブル</div>';
