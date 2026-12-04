@@ -30,7 +30,7 @@
   }
   *{box-sizing:border-box}
   html{-webkit-text-size-adjust:100%;overflow-x:clip;scrollbar-gutter:stable}
-  body{margin:0;overflow-x:clip;padding-bottom:calc(58px + env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif;line-height:1.55}
+  body{margin:0;overflow-x:clip;padding-bottom:calc(90px + env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif;line-height:1.55}
   button,input{font:inherit}
   button{min-height:40px;cursor:pointer}
   a{color:inherit}
@@ -1360,10 +1360,11 @@
   .more-btn:active{background:var(--accent);color:#fff}
   .more-info{font-size:13px;color:var(--muted);margin:10px 0 0}
   .top-btn{position:fixed;right:14px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:80;width:50px;height:50px;min-height:50px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font-size:19px;font-weight:800;box-shadow:0 4px 14px rgba(0,0,0,.3);display:none;align-items:center;justify-content:center;padding:0}
-  .bnav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:1180px;z-index:60;display:flex;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -4px 18px rgba(0,0,0,.07)}
-  .bnav button{flex:1 1 0;border:0;background:transparent;color:var(--muted);font-size:11px;font-weight:700;padding:7px 2px 8px;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;font-family:inherit}
+  .bnav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));width:auto;max-width:min(94vw,720px);z-index:60;display:flex;gap:2px;background:color-mix(in srgb, var(--surface) 82%, transparent);-webkit-backdrop-filter:blur(16px) saturate(1.5);backdrop-filter:blur(16px) saturate(1.5);border:1px solid var(--line);border-radius:24px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.18);overflow-x:auto;scrollbar-width:none}
+  .bnav::-webkit-scrollbar{display:none}
+  .bnav button{flex:0 0 auto;border:0;background:transparent;color:var(--muted);font-size:11px;font-weight:700;padding:6px 9px 7px;min-height:52px;min-width:54px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;font-family:inherit}
   .bnav button svg{width:21px;height:21px;display:block}
-  .bnav button.on{color:var(--accent)}
+  .bnav button.on{color:var(--accent);background:color-mix(in srgb, var(--accent) 15%, transparent)}
   .top-btn.show{display:flex}
   #loadHint{font-size:13px}
   .site-footer{margin-top:40px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px 18px;box-shadow:var(--shadow)}
@@ -1837,7 +1838,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v565';
+  window.__kgShell='v566';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -19090,14 +19091,17 @@ function kgBnavApply(){
   var btns={};
   bar.querySelectorAll("button[data-bnav]").forEach(function(b){ btns[b.getAttribute("data-bnav")]=b; });
   ["home"].concat(cfg.order).concat(["help", "settings"]).forEach(function(k){ var b=btns[k]; if(b) bar.appendChild(b); });
-  Object.keys(btns).forEach(function(k){ if(k==="home"||k==="help"||k==="settings") return; btns[k].style.display= cfg.hidden.indexOf(k)>=0? "none" : ""; });
+  var maxMid=7; try{ if(window.matchMedia && window.matchMedia("(max-width: 720px)").matches) maxMid=3; }catch(e){}
+  var shownMid=0;
+  cfg.order.forEach(function(k){ var b=btns[k]; if(!b) return; if(cfg.hidden.indexOf(k)>=0){ b.style.display="none"; return; } shownMid++; b.style.display= shownMid>maxMid? "none" : ""; });
+  Object.keys(btns).forEach(function(k){ if(k==="home"||k==="help"||k==="settings") btns[k].style.display=""; });
 }
 function openBnavEditor(){ renderBnavEditor(); var s=document.getElementById("bnavEditSheet"); if(s) s.classList.add("open"); }
 function closeBnavEditor(){ var s=document.getElementById("bnavEditSheet"); if(s) s.classList.remove("open"); }
 function renderBnavEditor(){
   var p=document.getElementById("bnavEditPanel"); if(!p) return;
   var cfg=bnavCfgLoad();
-  var h='<div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">下部ナビの編集</span><button type="button" class="ps-close" data-bnavclose="1" aria-label="閉じる">✕</button></div><div style="padding:6px 18px 22px"><p style="font-size:13px;color:var(--muted);margin:0 0 6px">トップ・使い方・設定は固定です。真ん中のボタンは置き換え（表示・非表示）と並び替えができます。全部出すと8個、絞ると6個くらいがスマホでは見やすいです。</p>';
+  var h='<div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">下部ナビの編集</span><button type="button" class="ps-close" data-bnavclose="1" aria-label="閉じる">✕</button></div><div style="padding:6px 18px 22px"><p style="font-size:13px;color:var(--muted);margin:0 0 6px">トップ・使い方・設定は固定です。真ん中のボタンは置き換え（表示・非表示）と並び替えができます。表示できるのはスマホで6個まで、PCで10個までで、並び順の前のものから表示されます。</p>';
   cfg.order.forEach(function(k, i){
     var lb=""; BNAV_ITEMS.forEach(function(x){ if(x[0]===k) lb=x[1]; });
     var hid=cfg.hidden.indexOf(k)>=0;
@@ -19107,6 +19111,7 @@ function renderBnavEditor(){
   p.innerHTML=h;
 }
 try{ kgBnavApply(); }catch(e){}
+try{ window.addEventListener("resize", function(){ clearTimeout(window.__kgBnavRz); window.__kgBnavRz=setTimeout(function(){ try{ kgBnavApply(); }catch(e){} }, 200); }); }catch(e){}
 document.addEventListener("click", function(e){
   var rb=e.target && e.target.closest && e.target.closest("[data-resume-open]");
   if(rb){ var ls=document.getElementById("logSheet"); if(ls) ls.classList.remove("open"); openResumeShare(); return; }
