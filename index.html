@@ -1856,7 +1856,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v582';
+  window.__kgShell='v583';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2981,6 +2981,7 @@
 </div></div>
 <div class="psheet" id="imgHubSheet" role="dialog" aria-modal="true" aria-label="画像スタジオ" style="z-index:165"><div class="psheet-panel" id="imgHubPanel"></div></div>
 <div class="psheet" id="rirekiSheet" role="dialog" aria-modal="true" aria-label="推し履歴書ジェネレーター" style="z-index:168"><div class="psheet-panel" id="rirekiPanel"></div></div>
+<div class="psheet" id="profSheet" role="dialog" aria-modal="true" aria-label="プロフィール帳ジェネレーター" style="z-index:168"><div class="psheet-panel" id="profPanel"></div></div>
 <div class="psheet" id="imgShareOverlay" role="dialog" aria-modal="true" aria-label="画像で共有" style="z-index:170"><div class="psheet-panel" style="top:auto">
   <div class="ps-closebar"><span style="font-weight:700;padding:8px 4px" id="imgShareTitle">画像で共有</span><button type="button" class="ps-close" id="imgShareClose" aria-label="閉じる">✕</button></div>
   <div style="padding:6px 18px 22px">
@@ -2988,14 +2989,14 @@
     <div id="imgSetHead" style="font-weight:700;font-size:13px;margin:4px 0 2px">画像設定</div>
     <div id="imgSetRow"></div>
     <div id="imgAttachRow" style="display:none;margin:8px 0;padding:10px;border:1px solid var(--border);border-radius:10px">
-      <div style="font-weight:700;font-size:13px;margin-bottom:6px">履歴書の写真と名前</div>
+      <div id="imgAttachLabel" style="font-weight:700;font-size:13px;margin-bottom:6px">履歴書の写真と名前</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
         <button type="button" class="mytt-vchip" data-iattach="file">写真を選ぶ</button>
         <button type="button" class="mytt-vchip" data-iattach="paste">貼り付け</button>
         <span id="imgAttachName" style="font-size:12px;color:var(--muted)">写真なし（推しの頭文字を表示）</span>
         <button type="button" class="mytt-vchip" data-iattach="clear" id="imgAttachClear" style="display:none">外す</button>
       </div>
-      <div style="margin-top:8px;display:flex;gap:6px;align-items:center"><span style="font-size:12px">氏名</span><input type="text" id="imgResumeName" maxlength="20" placeholder="履歴書に載せる名前" style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:8px"></div>
+      <div id="imgAttachNameRow" style="margin-top:8px;display:flex;gap:6px;align-items:center"><span style="font-size:12px">氏名</span><input type="text" id="imgResumeName" maxlength="20" placeholder="履歴書に載せる名前" style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:8px"></div>
     </div>
     <input type="file" id="imgAttachFile" accept="image/*" style="display:none">
     <p id="imgShareStatus" style="font-size:13px;color:var(--muted);margin:0 0 10px"></p>
@@ -19204,6 +19205,7 @@ function openResumeShare(){
 }
 function kgImgAttachRowSync(){
   var row=document.getElementById("imgAttachRow"); if(row) row.style.display=(imgShareState.attach? "" : "none");
+  if(!imgShareState.profMode){ var __lb=document.getElementById("imgAttachLabel"); if(__lb) __lb.textContent="履歴書の写真と名前"; var __nr=document.getElementById("imgAttachNameRow"); if(__nr) __nr.style.display=""; }
   var nm=document.getElementById("imgResumeName"); if(nm && document.activeElement!==nm) nm.value=resumeName();
   var an=document.getElementById("imgAttachName"); if(an) an.textContent=imgShareState.attachImg? (imgShareState.attachName||"画像")+" を読み込み済み" : "写真なし（推しの頭文字を表示）";
   var cl=document.getElementById("imgAttachClear"); if(cl) cl.style.display=imgShareState.attachImg? "" : "none";
@@ -19228,6 +19230,7 @@ function openImgHub(){
     + btn("recap", "ふりかえり画像", "あなたの1年・今月を1枚に")
     + btn("resume", "推し活履歴書", "推し活ノートの記録を履歴書風の1枚に")
     + btn("rireki", "推し履歴書ジェネレーター", "時期ごとの推しを編集して、履歴書風の画像に")
+    + btn("profbook", "プロフィール帳ジェネレーター", "自分のプロフィール帳を作って画像で公開")
     +'</div>';
   sh.classList.add("open"); p.scrollTop=0;
 }
@@ -19458,6 +19461,194 @@ else { var pr=t.getAttribute(isGroup? "data-rireki-group" : isEntry? "data-rirek
 rirekiSave(d);
 });
 
+
+/* ---------- プロフィール帳ジェネレーター（v583、Kota指示 2026-12-05） ----------
+アイドル本人などが自分のプロフィール帳を作って公開するためのジェネレーター。
+推し履歴書と同じく「ジェネレーターで作って、保存が画像」。写真は共有シートの
+写真欄から付けられ、SNSはQRコード付きで載せられる。入力は端末保存（kg_profile_v1） */
+var PROF_COLORS=[["pink","ピンク","#f06a9b"],["red","赤","#e5484d"],["orange","オレンジ","#f08a2d"],["yellow","黄色","#d9a400"],["green","緑","#3d9970"],["sky","水色","#3d9bd6"],["blue","青","#3b6fe5"],["purple","紫","#8b5cf6"],["white","白","#d9d9de"],["black","黒","#26262b"]];
+var PROF_FIELDS=[["name","名前","例：山田花"],["nickname","ニックネーム",""],["group","所属グループ",""],["birthday","誕生日","例：4月12日"],["blood","血液型","例：A型"],["from","出身地","例：大阪府"],["height","身長","例：158cm"],["hobby","趣味",""],["skill","特技",""],["charm","チャームポイント",""],["food","好きな食べ物",""],["favcolor","好きな色",""],["motto","座右の銘",""]];
+var PROF_TABLE=[["birthday","誕生日"],["blood","血液型"],["from","出身地"],["height","身長"],["hobby","趣味"],["skill","特技"],["charm","チャームポイント"],["food","好きな食べ物"],["favcolor","好きな色"],["motto","座右の銘"]];
+function profLoad(){
+var d={colorKey:"pink", message:"", x:"", ig:"", tt:""};
+PROF_FIELDS.forEach(function(f){ d[f[0]]="";});
+try{ var c=JSON.parse(localStorage.getItem("kg_profile_v1")||"null");
+if(c){ PROF_FIELDS.forEach(function(f){ d[f[0]]=String(c[f[0]]||"");}); d.colorKey=String(c.colorKey||"pink"); d.message=String(c.message||""); d.x=String(c.x||""); d.ig=String(c.ig||""); d.tt=String(c.tt||"");}
+}catch(e){}
+return d;
+}
+function profSave(d){ try{ localStorage.setItem("kg_profile_v1", JSON.stringify(d));}catch(e){}}
+function profColorOf(d){ for(var i=0;i<PROF_COLORS.length;i++){ if(PROF_COLORS[i][0]===d.colorKey) return PROF_COLORS[i];} return PROF_COLORS[0];}
+function profSnsList(d){
+var out=[];
+function id(v){ return String(v||"").trim().replace(/^@/, "").replace(/^https?:\/\/(www\.)?(x\.com|twitter\.com|instagram\.com|tiktok\.com)\/@?/i, "").replace(/\/$/, "");}
+if(id(d.x)) out.push({label:"X", id:"@"+id(d.x), url:"https://x.com/"+id(d.x)});
+if(id(d.ig)) out.push({label:"Instagram", id:"@"+id(d.ig), url:"https://instagram.com/"+id(d.ig)});
+if(id(d.tt)) out.push({label:"TikTok", id:"@"+id(d.tt), url:"https://www.tiktok.com/@"+id(d.tt)});
+return out;
+}
+function profLayout(d){
+var rows=[]; PROF_TABLE.forEach(function(f){ var v=String(d[f[0]]||"").trim(); if(v) rows.push({label:f[1], value:v});});
+var msg=String(d.message||"").trim();
+var msgLines= msg? Math.min(3, Math.max(1, Math.ceil(msg.length/22))): 0;
+var sns=profSnsList(d);
+var H=96+118+360+28+rows.length*76+(msg? 26+56+msgLines*48:0)+(sns.length? 26+190:0)+86+46+40;
+var filled= rows.length>0 ||!!msg ||!!String(d.name||"").trim() ||!!String(d.group||"").trim() ||!!String(d.nickname||"").trim();
+return {rows:rows, msg:msg, msgLines:msgLines, sns:sns, H:H, filled:filled};
+}
+function profWrapLines(cx, text, maxW, maxLines){
+var lines=[], cur="";
+for(var i=0;i<text.length;i++){ var ch=text[i];
+if(ch==="\n"){ lines.push(cur); cur=""; if(lines.length>=maxLines) return lines; continue;}
+if(cur && cx.measureText(cur+ch).width>maxW){ lines.push(cur); cur=ch; if(lines.length>=maxLines) return lines;}
+else cur+=ch;
+}
+if(cur) lines.push(cur);
+return lines.slice(0, maxLines);
+}
+function profCanvas(design){
+var d=profLoad(); var L=profLayout(d);
+if(!L.filled) return null;
+var col=profColorOf(d), ACC=col[2];
+var W=1080, H=L.H;
+var INK="#33302e", SUB="#8a7f78", PAPER="#fffdfb";
+var cv=document.createElement("canvas"); cv.width=W; cv.height=H;
+var cx=cv.getContext("2d");
+cx.fillStyle="#f7f1ea"; cx.fillRect(0, 0, W, H);
+cx.save(); cx.globalAlpha=.10; cx.fillStyle=ACC; cx.fillRect(0, 0, W, H); cx.restore();
+cx.fillStyle=ACC;
+var rowI=0;
+for(var dy=18; dy<H; dy+=38, rowI++){ for(var dx=18+(rowI%2? 19:0); dx<W; dx+=38){ cx.save(); cx.globalAlpha=.28; cx.beginPath(); cx.arc(dx, dy, 3.2, 0, Math.PI*2); cx.fill(); cx.restore();}}
+cx.fillStyle="#463f3c"; cx.fillRect(58, 60, W-80, H-80);
+cx.fillStyle=PAPER; cx.fillRect(40, 40, W-80, H-80);
+cx.strokeStyle=INK; cx.lineWidth=3.5; cx.strokeRect(40, 40, W-80, H-80);
+var x0=94, cw=W-188, y=96;
+cx.fillStyle=INK; cx.font=rirekiFF(800, 80);
+var title="プロフィール帳", tw=620, chw=cx.measureText("プ").width, step=(tw-chw)/(title.length-1);
+for(var ti=0; ti<title.length; ti++){ cx.fillText(title[ti], x0+ti*step, y+72);}
+var now=new Date();
+cx.font=rirekiFF(400, 28); cx.textAlign="right"; cx.fillStyle=SUB;
+cx.fillText(now.getFullYear()+"年"+(now.getMonth()+1)+"月"+now.getDate()+"日 現在", x0+cw, y+68);
+cx.textAlign="left";
+cx.fillStyle=ACC; cx.fillRect(x0, y+96, cw, 4);
+y+=118;
+var phX=x0, phY=y, phW=300, phH=360;
+cx.strokeStyle=ACC; cx.lineWidth=5; cx.strokeRect(phX, phY, phW, phH);
+var att=imgShareState.attachImg;
+if(att && att.width){ kgDrawCover(cx, att, phX+4, phY+4, phW-8, phH-8);}
+else { cx.save(); cx.globalAlpha=.14; cx.fillStyle=ACC; cx.fillRect(phX+4, phY+4, phW-8, phH-8); cx.restore();
+cx.fillStyle=ACC; cx.beginPath(); cx.arc(phX+phW/2, phY+150, 56, 0, Math.PI*2); cx.fill();
+cx.fillStyle="#ffffff"; cx.font=rirekiFF(800, 52); cx.textAlign="center"; cx.fillText((d.name||"？").slice(0, 1), phX+phW/2, phY+170);
+cx.fillStyle=SUB; cx.font=kgFF(400, 24); cx.fillText("写真", phX+phW/2, phY+250); cx.textAlign="left";}
+var rx=phX+phW+30, rw=x0+cw-rx, ry=phY;
+if(d.group){ cx.fillStyle=SUB; cx.font=kgFF(700, 30); var gS=d.group; while(cx.measureText(gS).width>rw && gS.length>2) gS=gS.slice(0, -1); cx.fillText(gS, rx, ry+38);}
+cx.fillStyle=INK; cx.font=rirekiFF(700, 62);
+var nS=d.name||"名前"; if(!d.name) cx.fillStyle=SUB;
+while(cx.measureText(nS).width>rw && nS.length>2) nS=nS.slice(0, -1);
+cx.fillText(nS, rx, ry+118);
+if(d.nickname){ cx.fillStyle=SUB; cx.font=kgFF(400, 26); cx.fillText("ニックネーム", rx, ry+176); cx.fillStyle=INK; cx.font=kgFF(700, 36); var nk=d.nickname; while(cx.measureText(nk).width>rw && nk.length>2) nk=nk.slice(0, -1); cx.fillText(nk, rx, ry+220);}
+cx.fillStyle=ACC; cx.beginPath(); cx.arc(rx+16, ry+282, 16, 0, Math.PI*2); cx.fill();
+cx.strokeStyle="#c9c2bb"; cx.lineWidth=1.5; cx.beginPath(); cx.arc(rx+16, ry+282, 16, 0, Math.PI*2); cx.stroke();
+cx.fillStyle=INK; cx.font=kgFF(700, 30); cx.fillText("担当カラー："+col[1], rx+44, ry+293);
+y+=360+28;
+if(L.rows.length){
+var labW=240, rowH=76, ty=y;
+L.rows.forEach(function(r, i){
+var ey=ty+i*rowH;
+cx.save(); cx.globalAlpha=.15; cx.fillStyle=ACC; cx.fillRect(x0, ey, labW, rowH); cx.restore();
+cx.fillStyle=INK; cx.font=rirekiFF(700, 29); cx.textAlign="center"; cx.fillText(r.label, x0+labW/2, ey+48); cx.textAlign="left";
+cx.font=kgFF(400, 33); var vS=r.value; while(cx.measureText(vS).width>cw-labW-36 && vS.length>2) vS=vS.slice(0, -1); cx.fillText(vS, x0+labW+24, ey+49);
+if(i>0){ cx.strokeStyle="#d8d2cb"; cx.lineWidth=1.2; cx.beginPath(); cx.moveTo(x0, ey); cx.lineTo(x0+cw, ey); cx.stroke();}
+});
+cx.strokeStyle=INK; cx.lineWidth=2.5; cx.strokeRect(x0, ty, cw, L.rows.length*rowH);
+cx.lineWidth=1.6; cx.beginPath(); cx.moveTo(x0+labW, ty); cx.lineTo(x0+labW, ty+L.rows.length*rowH); cx.stroke();
+y=ty+L.rows.length*rowH;
+}
+if(L.msg){
+y+=26;
+var boxH=56+L.msgLines*48;
+cx.strokeStyle=ACC; cx.lineWidth=2.5; if(cx.roundRect){ cx.beginPath(); cx.roundRect(x0, y, cw, boxH, 14); cx.stroke();} else cx.strokeRect(x0, y, cw, boxH);
+cx.fillStyle=ACC; cx.font=rirekiFF(700, 26); cx.fillText("ひとこと", x0+24, y+38);
+cx.fillStyle=INK; cx.font=kgFF(400, 32);
+var lines=profWrapLines(cx, L.msg, cw-48, L.msgLines);
+lines.forEach(function(ln, i){ cx.fillText(ln, x0+24, y+56+30+i*48);});
+y+=boxH;
+}
+if(L.sns.length){
+y+=26;
+cx.fillStyle=INK; cx.font=rirekiFF(700, 29); cx.fillText("SNS", x0, y+34);
+cx.font=kgFF(400, 30);
+L.sns.forEach(function(s, i){ cx.fillStyle=SUB; cx.fillText(s.label, x0, y+82+i*46); cx.fillStyle=INK; cx.fillText(s.id, x0+190, y+82+i*46);});
+var qx=x0+cw-176, qy=y;
+cx.fillStyle="#ffffff"; cx.fillRect(qx, qy, 176, 176);
+cx.strokeStyle=INK; cx.lineWidth=2; cx.strokeRect(qx, qy, 176, 176);
+kgQrModules(cx, L.sns[0].url, qx+11, qy+11, 154);
+y+=190;
+}
+cx.fillStyle=ACC; cx.font=rirekiFF(700, 27); cx.fillText("#プロフィール帳", x0, H-74);
+cx.fillStyle=SUB; cx.font=rirekiFF(400, 24); cx.textAlign="right"; cx.fillText("関西イベントガイド", x0+cw, H-74); cx.textAlign="left";
+return cv;
+}
+function profText(){
+var d=profLoad(); var L=profLayout(d);
+var out=[""];
+if(d.group) out.push("所属: "+d.group);
+if(d.name) out.push("名前: "+d.name);
+if(d.nickname) out.push("ニックネーム: "+d.nickname);
+out.push("担当カラー: "+profColorOf(d)[1]);
+L.rows.forEach(function(r){ out.push(r.label+": "+r.value);});
+if(L.msg) out.push("ひとこと: "+L.msg);
+L.sns.forEach(function(s){ out.push(s.label+": "+s.id+" "+s.url);});
+return {plain:out.join("\n"), subject:"プロフィール帳"};
+}
+function openProfEditor(){ try{ kgLoadQrLib();}catch(e){} renderProfEditor(); var sh=document.getElementById("profSheet"); if(sh) sh.classList.add("open");}
+function closeProfEditor(){ var sh=document.getElementById("profSheet"); if(sh) sh.classList.remove("open");}
+window.openProfEditor=openProfEditor;
+function renderProfEditor(){
+var p=document.getElementById("profPanel"); if(!p) return;
+var d=profLoad();
+var h='<div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">プロフィール帳ジェネレーター</span><button type="button" class="ps-close" data-prof-close="1" aria-label="閉じる">✕</button></div><div style="padding:6px 18px 22px">';
+h+='<p style="font-size:13px;color:var(--muted);margin:0 0 10px">自分のプロフィール帳を作って、画像で公開できます。写真は次の画面で付けられます。入力は自動でこの端末に保存されます。</p>';
+h+='<div style="font-weight:700;font-size:13px;margin:8px 0 4px">担当カラー</div><div style="display:flex;gap:6px;flex-wrap:wrap">'+PROF_COLORS.map(function(c){ return '<button type="button" class="mytt-vchip'+(d.colorKey===c[0]? " on": "")+'" data-prof-color="'+c[0]+'"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:'+c[2]+';border:1px solid #c9c2bb;vertical-align:-1px;margin-right:4px"></span>'+c[1]+'</button>';}).join("")+'</div>';
+PROF_FIELDS.forEach(function(f){
+h+='<div style="font-weight:700;font-size:13px;margin:12px 0 4px">'+f[1]+'</div><input type="text" data-prof-field="'+f[0]+'" maxlength="60" placeholder="'+f[2]+'" value="'+esc(d[f[0]])+'" style="width:100%;box-sizing:border-box;'+rirekiInputStyle()+'">';
+});
+h+='<div style="font-weight:700;font-size:13px;margin:12px 0 4px">ひとこと</div><textarea data-prof-field="message" rows="3" maxlength="120" placeholder="応援してくれる人へのメッセージなど" style="width:100%;box-sizing:border-box;'+rirekiInputStyle()+'">'+esc(d.message)+'</textarea>';
+h+='<div style="font-weight:700;font-size:13px;margin:12px 0 4px">SNS（IDだけでOK）</div>';
+[["x","X"],["ig","Instagram"],["tt","TikTok"]].forEach(function(s){
+h+='<div style="display:flex;gap:6px;align-items:center;margin-top:6px"><span style="font-size:12px;width:76px">'+s[1]+'</span><input type="text" data-prof-field="'+s[0]+'" maxlength="60" placeholder="@なしのID" value="'+esc(d[s[0]])+'" style="flex:1;min-width:0;'+rirekiInputStyle()+'"></div>';
+});
+h+='<p style="font-size:12px;color:var(--muted);margin:8px 0 0">最初のSNSはQRコードでも載ります（X優先）。</p>';
+h+='<div style="margin-top:16px"><button type="button" class="modal-fav" data-prof-make="1">画像を作る（写真も付けられます）</button></div>';
+h+='</div>';
+p.innerHTML=h;
+}
+function openProfShare(){
+openImgShare("プロフィール帳", "profile-book.png", profCanvas, profText);
+imgShareState.attach=true; imgShareState.profMode=true; kgImgAttachRowSync();
+var lb=document.getElementById("imgAttachLabel"); if(lb) lb.textContent="プロフィール帳の写真";
+var nr=document.getElementById("imgAttachNameRow"); if(nr) nr.style.display="none";
+var dr=document.getElementById("imgDesignRow"); if(dr) dr.style.display="none";
+var sr=document.getElementById("imgSetRow"); if(sr) sr.style.display="none";
+var sh2=document.getElementById("imgSetHead"); if(sh2) sh2.style.display="none";
+imgShareState.fixed=true;
+}
+document.addEventListener("click", function(e){
+var t=e.target && e.target.closest && e.target.closest("[data-prof-close],[data-prof-make],[data-prof-color]");
+if(!t) return;
+if(t.hasAttribute("data-prof-close")){ closeProfEditor(); return;}
+if(t.hasAttribute("data-prof-make")){ openProfShare(); return;}
+if(t.hasAttribute("data-prof-color")){ var d=profLoad(); d.colorKey=t.getAttribute("data-prof-color"); profSave(d); renderProfEditor();}
+});
+document.addEventListener("input", function(e){
+var t=e.target; if(!t ||!t.getAttribute ||!t.hasAttribute("data-prof-field")) return;
+var d=profLoad(); var k=t.getAttribute("data-prof-field");
+if(k==="message") d.message=t.value;
+else if(k==="x" || k==="ig" || k==="tt") d[k]=t.value;
+else { for(var i=0;i<PROF_FIELDS.length;i++){ if(PROF_FIELDS[i][0]===k){ d[k]=t.value; break;}}}
+profSave(d);
+});
+
 /* ---------- ナビゲーションのカスタマイズ（v551、Kota指示） ----------
    トップ・イベント・設定は固定。その他のタブは並び替え・表示/非表示を設定で変更できる */
 var NAV_FIXED={home:1, all:1};
@@ -19623,6 +19814,7 @@ document.addEventListener("click", function(e){
   else if(k==="recap") openRecap();
   else if(k==="resume") openResumeShare();
   else if(k==="rireki") openRirekiEditor();
+  else if(k==="profbook") openProfEditor();
 });
 async function renderSchedImage(){
   var name=schedImgState.name, range=schedPeriodRange(schedImgState.period);
