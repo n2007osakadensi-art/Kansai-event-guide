@@ -1870,7 +1870,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v602';
+  window.__kgShell='v603';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2939,8 +2939,18 @@
 .dc-open{flex:none;padding:6px 9px;border-radius:8px;border:1px solid rgba(128,128,128,.45);background:transparent;color:inherit;font-size:12.5px}
 .dc-ov{flex:none;color:#d33;font-size:11.5px;font-weight:700;padding-top:3px}
 .dc-empty{padding:18px 4px;opacity:.75}
+#chgPanel{padding:14px 14px 30px}
+.chg-head{display:flex;justify-content:space-between;align-items:center}
+.chg-head h3{margin:0;font-size:17px}
+.chg-note{font-size:12.5px;opacity:.75;line-height:1.6;margin:6px 0}
+.chg-item{border-top:1px solid rgba(128,128,128,.25);padding:8px 0}
+.chg-top{display:flex;gap:8px;align-items:center;font-size:12px;opacity:.8}
+.chg-kind{font-weight:700;border:1px solid rgba(128,128,128,.45);border-radius:999px;padding:1px 8px}
+.chg-title{font-size:14px;font-weight:600;margin-top:2px}
+.chg-meta{font-size:12px;opacity:.75;margin-top:2px;word-break:break-all}
 </style>
 <div class="psheet" id="dcSheet" role="dialog" aria-modal="true" aria-label="当日チェック" style="z-index:158"><div class="psheet-panel" id="dcPanel"></div></div>
+<div class="psheet" id="chgSheet" role="dialog" aria-modal="true" aria-label="更新履歴" style="z-index:158"><div class="psheet-panel" id="chgPanel"></div></div>
 <div class="psheet" id="tlMeMenuSheet" role="dialog" aria-modal="true" aria-label="マイページメニューの編集" style="z-index:159"><div class="psheet-panel" id="tlMeMenuPanel"></div></div>
 <div class="psheet" id="navEditSheet" role="dialog" aria-modal="true" aria-label="ナビゲーションの編集" style="z-index:162"><div class="psheet-panel" id="navEditPanel"></div></div>
 <div class="psheet" id="bnavEditSheet" role="dialog" aria-modal="true" aria-label="下部ナビの編集" style="z-index:162"><div class="psheet-panel" id="bnavEditPanel"></div></div>
@@ -14206,6 +14216,66 @@ function dcWire(){
 }
 function openDayCheck(){ dcWire(); dcDate=todayStr(); dcMode="pick"; renderDayCheck(); var sh=document.getElementById("dcSheet"); if(sh){ sh.classList.add("open"); var p=document.getElementById("dcPanel"); if(p) p.scrollTop=0; } }
 function closeDayCheck(){ var sh=document.getElementById("dcSheet"); if(sh) sh.classList.remove("open"); }
+/* 更新履歴（管理者のみ・v603、Kota指示 2026-12-06）: シートの「更新履歴」タブを読み、
+   第三者（外部AI・編集フォーム・取り込みスクリプト）の更新を管理者だけが確認できる。
+   記録は取り込み側が更新のたびに書き込む（Apps Script の logChange_ 等） */
+var chgRows=null, chgLoading=false;
+function loadChangeLog(force){
+  if(chgLoading) return;
+  if(chgRows && !force){ renderChangeLog(); return; }
+  chgLoading=true; renderChangeLog();
+  var cbName="__kgChgCb"+(++loadSeq);
+  var settled=false;
+  var script=document.createElement("script");
+  var timer=setTimeout(function(){ finish(); }, 30000);
+  function finish(){ if(settled) return; settled=true; chgLoading=false; clearTimeout(timer); try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); renderChangeLog(); }
+  window[cbName]=function(resp){
+    try{
+      var rows=(resp && resp.table && resp.table.rows)||[];
+      var out=[];
+      rows.forEach(function(r){
+        if(!r || !r.c) return;
+        function cv(i){ var c=r.c[i]; if(!c) return ""; if(c.v!=null) return c.v; return ""; }
+        var when=String(cv(0)||"").trim();
+        if(!when || when==="日時") return;
+        out.push({ when:when, route:String(cv(1)||"").trim(), actor:String(cv(2)||"").trim(), kind:String(cv(3)||"").trim(), id:String(cv(4)||"").trim(), title:String(cv(5)||"").trim(), note:String(cv(6)||"").trim() });
+      });
+      chgRows=out;
+    }catch(e){}
+    finish();
+  };
+  script.onerror=function(){ finish(); };
+  script.async=true;
+  script.src=sheetJsonpBase("更新履歴")+cbName+"&_="+Date.now();
+  document.head.appendChild(script);
+}
+function chgEsc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function renderChangeLog(){
+  var p=document.getElementById("chgPanel"); if(!p) return;
+  var h='<div class="chg-head"><h3>更新履歴（管理者のみ）</h3><button type="button" class="dc-x" data-chg="close" aria-label="閉じる">×</button></div>';
+  h+='<p class="chg-note">外部AI・編集フォーム・スクリプトなど、第三者の更新記録です。新しい順に最大100件。</p>';
+  h+='<div style="margin:6px 0 10px"><button type="button" class="mini-btn" data-chg="reload">再読み込み</button></div>';
+  if(chgLoading) h+='<p class="chg-note">読み込み中…</p>';
+  else if(!chgRows || !chgRows.length) h+='<p class="chg-note">まだ記録がありません。</p>';
+  else {
+    var list=chgRows.slice(-100).reverse();
+    list.forEach(function(r){
+      h+='<div class="chg-item"><div class="chg-top"><span class="chg-kind">'+chgEsc(r.kind||"更新")+'</span><span>'+chgEsc(r.when)+'</span></div>'
+        +'<div class="chg-title">'+chgEsc(r.title||"（タイトルなし）")+'</div>'
+        +'<div class="chg-meta">'+chgEsc(r.route)+(r.actor? "／"+chgEsc(r.actor):"")+(r.note? "／"+chgEsc(r.note):"")+'</div></div>';
+    });
+  }
+  p.innerHTML=h;
+}
+function openChangeLog(){ if(!kgAdminOn()) return; renderChangeLog(); var sh=document.getElementById("chgSheet"); if(sh){ sh.classList.add("open"); var p=document.getElementById("chgPanel"); if(p) p.scrollTop=0; } loadChangeLog(true); }
+function closeChangeLog(){ var sh=document.getElementById("chgSheet"); if(sh) sh.classList.remove("open"); }
+document.addEventListener("click", function(e){
+  var t=(e.target && e.target.closest) ? e.target.closest("[data-chg]") : null;
+  if(!t) return;
+  var act=t.getAttribute("data-chg");
+  if(act==="close") closeChangeLog();
+  else if(act==="reload") loadChangeLog(true);
+});
 function framesSectionHTML(ev){
   if(String(ev.category||"")!=="撮影会" && String(ev.title||"").indexOf("撮影会")<0) return "";
   return '<div class="frames-box"><div class="heat-title">撮った枠（自分だけが見えます）</div>'
@@ -15745,7 +15815,7 @@ function myttCopy(){
    prefs、終了表示チェック、ログイン/同期ボタン、再読み込みボタン）で、ここは
    その入口と、よく使う表示切り替えの直通にする */
 var kgSetPrevView=null, kgSetReturn=false, kgSetWatchTimer=null, kgSetWatchTicks=0;
-function kgSetArmReturn(){ kgSetReturn=true; kgSetWatchTicks=0; if(kgSetWatchTimer) return; kgSetWatchTimer=setInterval(function(){ kgSetWatchTicks++; if(kgSetWatchTicks>450){ clearInterval(kgSetWatchTimer); kgSetWatchTimer=null; kgSetReturn=false; return; } var sh=document.getElementById("setSheet"); if(sh && sh.classList.contains("open")) return; if(els.overlay && els.overlay.classList.contains("open")) return; if(typeof tlState!=="undefined" && tlState.open) return; var ids=["navEditSheet","bnavEditSheet","imgHubSheet","dcSheet","myttSheet","helpOverlay","glossaryOverlay"]; var any=false; for(var i=0;i<ids.length;i++){ var el=document.getElementById(ids[i]); if(el && el.classList.contains("open")){ any=true; break; } } if(!any && kgSetReturn){ kgSetReturn=false; clearInterval(kgSetWatchTimer); kgSetWatchTimer=null; openSettings(); } }, 400); }
+function kgSetArmReturn(){ kgSetReturn=true; kgSetWatchTicks=0; if(kgSetWatchTimer) return; kgSetWatchTimer=setInterval(function(){ kgSetWatchTicks++; if(kgSetWatchTicks>450){ clearInterval(kgSetWatchTimer); kgSetWatchTimer=null; kgSetReturn=false; return; } var sh=document.getElementById("setSheet"); if(sh && sh.classList.contains("open")) return; if(els.overlay && els.overlay.classList.contains("open")) return; if(typeof tlState!=="undefined" && tlState.open) return; var ids=["navEditSheet","bnavEditSheet","imgHubSheet","dcSheet","chgSheet","myttSheet","helpOverlay","glossaryOverlay"]; var any=false; for(var i=0;i<ids.length;i++){ var el=document.getElementById(ids[i]); if(el && el.classList.contains("open")){ any=true; break; } } if(!any && kgSetReturn){ kgSetReturn=false; clearInterval(kgSetWatchTimer); kgSetWatchTimer=null; openSettings(); } }, 400); }
 function openSettings(){
   kgSetPrevView=view;
   var sh=document.getElementById("setSheet"); if(sh) sh.classList.add("open");
@@ -15808,6 +15878,7 @@ function renderSettings(){
   h+=goRow("reload", "データを再読み込み", "最新のイベント情報を取り直します");
   if(kgAdminOn()) h+=togRow("shard", "月別JSONの先行読み（試験）", "11月・12月分を先に表示します。問題があればオフにしてください", shardModeOn());
   if(kgAdminOn()) h+=goRow("daycheck", "当日チェック（管理者）", "その日のイベントをタップで選んで、件数の確認と比較ができます");
+  if(kgAdminOn()) h+=goRow("chglog", "更新履歴（管理者）", "外部AIやフォームなど、第三者の更新がいつ・誰で・何件あったかを確認できます");
   h+='<div style="font-size:12.5px;color:var(--muted);line-height:1.6">バージョン '+(window.__kgShell||"")+'／イベント '+allEvents.length+'件</div>';
   h+='<div class="set-sec">案内</div>';
   h+=goRow("help", "使い方を開く", "機能ごとの説明と、サンプルアカウントの見本があります");
@@ -15830,6 +15901,8 @@ function settingsAction(act){
     var pt=document.querySelector('.view-tab[data-view="prefs"]'); if(pt) pt.click();
   } else if(act==="daycheck"){
     openDayCheck();
+  } else if(act==="chglog"){
+    openChangeLog();
   } else if(act==="reload"){
     var rb=document.getElementById("reloadBtn"); if(rb) rb.click(); else location.reload();
   } else if(act==="bnavedit"){ closeSettings(); openBnavEditor();
@@ -15842,7 +15915,7 @@ function settingsAction(act){
   } else if(act==="help"){
     var hb=document.querySelector("[data-open-help]"); if(hb) hb.click();
   }
-  if(["navedit","bnavedit","imghub","daycheck","myttset","mytt","help","glossary"].indexOf(act)>=0) kgSetArmReturn();
+  if(["navedit","bnavedit","imghub","daycheck","chglog","myttset","mytt","help","glossary"].indexOf(act)>=0) kgSetArmReturn();
 }
 var ttNowTimer=null;
 function refreshTtNow(){
