@@ -1866,7 +1866,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v598';
+  window.__kgShell='v599';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -9534,8 +9534,8 @@ function openModal(ev){
       +["red|赤","orange|オレンジ","blue|青","green|緑","purple|紫","black|黒"].map(function(x){ var kv=x.split("|"); return '<option value="'+kv[0]+'"'+(cuInit.color===kv[0]? " selected":"")+'>'+kv[1]+'</option>'; }).join("")
       +'</select></div>'
       +'<p class="tag-note" style="margin-top:4px">自由入力の文字は、種別で「自由入力」を選んだ枠に使われます。位置・大きさ・透け具合・傾きはスタンプごとに別々に決められます。</p>'
-      +(sImgList.length? '<div style="margin-top:10px"><div style="font-size:13px;font-weight:700">見本（スタンプはドラッグで動かせます）</div><div id="modalStampPreview" style="position:relative;margin-top:6px;border-radius:10px;overflow:hidden;background:#333"><img id="modalStampPrevImg" alt="" style="width:100%;display:block"></div></div>' : '')
-      +'<div style="margin-top:10px"><button type="button" class="mini-btn" id="modalStampSendBtn">スタンプ設定を送る</button> <button type="button" class="mini-btn" id="modalStampNoneBtn">スタンプを消す</button></div>'
+      +(sImgList.length? '<div style="margin-top:10px"><div style="font-size:13px;font-weight:700">見本（ここで調整して「スタンプ設定を送る」で反映）</div>'+(sImgList.length>=2? '<div id="modalStampPrevTabs" style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">'+sImgList.map(function(_, i){ return '<button type="button" class="mini-btn" data-pvimg="'+i+'">画像'+(i+1)+'</button>'; }).join("")+'</div>' : '')+'<div id="modalStampPreview" style="position:relative;margin-top:6px;border-radius:10px;overflow:hidden;background:#333"><img id="modalStampPrevImg" alt="" style="width:100%;display:block"></div></div>' : '')
+      +'<div style="margin-top:10px"><button type="button" class="mini-btn" id="modalStampSendBtn">スタンプ設定を送る</button> <button type="button" class="mini-btn" id="modalStampResetBtn">配置をリセット</button> <button type="button" class="mini-btn" id="modalStampNoneBtn">スタンプを消す</button></div>'
       +'<div id="modalStampCurRow" style="margin-top:10px"></div>'
       +'<p class="tag-note" id="modalStampNote"></p></div>';
     var sel1=document.getElementById("modalStampSel1"), sel2=document.getElementById("modalStampSel2"), noteEl=document.getElementById("modalStampNote");
@@ -9627,9 +9627,11 @@ function openModal(ev){
       if(imgEl && imgEl.value) sp+="@"+imgEl.value;
       return sp+stampDecoToken(readDeco(n));
     }
+    var pvImgSel=null, pvFollowSlot=1;
     function prevImgIdx(){
-      var i1=document.getElementById("modalStampImg1");
-      var ix=(i1 && i1.value)? parseInt(i1.value,10)-1 : 0;
+      if(pvImgSel!=null && pvImgSel>=0 && pvImgSel<sImgList.length) return pvImgSel;
+      var iEl=document.getElementById("modalStampImg"+pvFollowSlot);
+      var ix=(iEl && iEl.value)? parseInt(iEl.value,10)-1 : 0;
       if(ix<0 || ix>=sImgList.length) ix=0;
       return ix;
     }
@@ -9652,16 +9654,40 @@ function openModal(ev){
         pv.insertAdjacentHTML("beforeend", stampsRenderViews(views, null, false));
         pv.querySelectorAll(".ev-stamp").forEach(function(s){ s.style.pointerEvents="auto"; s.style.cursor="move"; s.style.touchAction="none"; });
       }
+      var tabs=document.getElementById("modalStampPrevTabs");
+      if(tabs) tabs.querySelectorAll("[data-pvimg]").forEach(function(b){
+        var on=(+b.getAttribute("data-pvimg")===ix);
+        b.style.fontWeight=on? "800" : "";
+        b.style.background=on? "var(--accent)" : "";
+        b.style.color=on? "#fff" : "";
+      });
     }
     [1,2].forEach(function(n){
       ["Sel","Color","Img","Pos"].forEach(function(w){
         var el=document.getElementById("modalStamp"+w+n);
-        if(el) el.addEventListener("change", prevRender);
+        if(el) el.addEventListener("change", function(){ pvFollowSlot=n; pvImgSel=null; prevRender(); });
       });
       ["Size","Op","Rot"].forEach(function(w){
         var el=document.getElementById("modalStamp"+w+n);
-        if(el) el.addEventListener("input", function(){ slotLabelSync(n); prevRender(); });
+        if(el) el.addEventListener("input", function(){ pvFollowSlot=n; pvImgSel=null; slotLabelSync(n); prevRender(); });
       });
+    });
+    var pvTabsEl=document.getElementById("modalStampPrevTabs");
+    if(pvTabsEl) pvTabsEl.querySelectorAll("[data-pvimg]").forEach(function(b){
+      b.addEventListener("click", function(){ pvImgSel=+b.getAttribute("data-pvimg"); prevRender(); });
+    });
+    var resetBtn=document.getElementById("modalStampResetBtn");
+    if(resetBtn) resetBtn.addEventListener("click", function(){
+      [1,2].forEach(function(n){
+        slotFree[n]=null;
+        var p=document.getElementById("modalStampPos"+n); if(p) p.value="tr";
+        var s=document.getElementById("modalStampSize"+n); if(s) s.value="100";
+        var o=document.getElementById("modalStampOp"+n); if(o) o.value="100";
+        var r=document.getElementById("modalStampRot"+n); if(r) r.value="-8";
+        slotLabelSync(n);
+      });
+      prevRender();
+      toast("位置・大きさ・透け具合・傾きを元に戻しました（送るボタンで確定します）");
     });
     if(stampCustomTextEl) stampCustomTextEl.addEventListener("input", prevRender);
     var pvEl=document.getElementById("modalStampPreview");
