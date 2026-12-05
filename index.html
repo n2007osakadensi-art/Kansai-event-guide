@@ -1151,7 +1151,10 @@
   .suggest button .sk{flex:none;font-size:11px;font-weight:800;color:#fff;border-radius:999px;padding:2px 8px}
   .search-wrap{position:relative;flex:1;display:flex}
   .badge-ended{position:absolute;left:8px;bottom:8px;z-index:3;background:rgba(30,30,30,.85);color:#fff;font-size:12px;font-weight:800;border-radius:999px;padding:4px 10px}
-  .ev-stamp{position:absolute;top:36px;right:10px;z-index:4;transform:rotate(-8deg);font-weight:900;letter-spacing:.1em;padding:3px 10px;border:3px double currentColor;border-radius:6px;background:rgba(255,255,255,.85);color:#c22f2f;pointer-events:none;font-size:15px;line-height:1.3;box-shadow:0 1px 4px rgba(0,0,0,.18)}
+  .ev-stamp{position:absolute;top:36px;right:10px;z-index:4;transform:rotate(-8deg);font-weight:900;letter-spacing:.1em;padding:3px 10px;border:3px double currentColor;border-radius:6px;background:rgba(255,255,255,.85);color:#c22f2f;pointer-events:none;font-size:15px;line-height:1.3;box-shadow:0 1px 4px rgba(0,0,0,.18);white-space:nowrap}
+  .ev-stamp.st-f12{font-size:12px}
+  .ev-stamp.st-f10{font-size:10.5px}
+  .ev-stamp.st-f9{font-size:9.5px}
   .ev-stamp.st-postpone{color:#cf7410}
   .ev-stamp.st-soldout{color:#27407c;font-size:12px;letter-spacing:.06em}
   .ev-stamp.st-custom{font-size:13px;letter-spacing:.04em}
@@ -1160,7 +1163,7 @@
   .ev-stamps{position:absolute;top:36px;right:10px;z-index:4;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
   .ev-stamps .ev-stamp{position:static}
   .modal-media .ev-stamp{top:12px}
-  .modal-media .ev-stamps{top:12px}
+  .modal-media .ev-stamps:not(.pos-c):not(.pos-br):not(.pos-bl){top:12px}
   .ev-stamp.st-venue,.ev-stamp.st-time{font-size:12px;letter-spacing:.02em}
   .ev-stamps.pos-tl{left:10px;right:auto;align-items:flex-start}
   .ev-stamps.pos-br{top:auto;bottom:12px}
@@ -1171,7 +1174,7 @@
   .ev-stamps.op-70 .ev-stamp{opacity:.7}
   .ev-stamps.op-50 .ev-stamp{opacity:.5}
   .ev-stamps.op-30 .ev-stamp{opacity:.3}
-  .gal-slide .ev-stamps{top:12px}
+  .gal-slide .ev-stamps:not(.pos-c):not(.pos-br):not(.pos-bl){top:12px}
   .card-change{margin:6px 0 0;font-size:13px;font-weight:700;color:#b02a2a;background:#fdf0f0;border-radius:6px;padding:4px 8px}
   .change-notice{border:2px solid #c22f2f;background:#fdf3f3;border-radius:10px;padding:10px 14px;margin:10px 0}
   .change-notice-t{font-weight:900;color:#c22f2f;font-size:15px;margin-bottom:4px}
@@ -1866,7 +1869,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v599';
+  window.__kgShell='v600';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -5647,11 +5650,11 @@ function stampSpecList(ov){
 function stampSpecView(sp){
   var view=null;
   var cu=stampCustomParse(sp);
-  if(cu) view={text:esc(cu.text), cls:"st-custom", style:"color:"+STAMP_COLORS[cu.color]};
+  if(cu) view={text:esc(cu.text), cls:"st-custom", style:"color:"+STAMP_COLORS[cu.color], len:cu.text.length};
   else {
     var kc=stampKindColor(sp);
-    if(kc){ var kd=STAMP_KINDS[kc.kind]; view={text:kd.text, cls:kd.cls, style:"color:"+STAMP_COLORS[kc.color]}; }
-    else { var d=STAMP_KINDS[stampSpecBase(sp)]; if(d) view={text:d.text, cls:d.cls}; }
+    if(kc){ var kd=STAMP_KINDS[kc.kind]; view={text:kd.text, cls:kd.cls, style:"color:"+STAMP_COLORS[kc.color], len:kd.text.length}; }
+    else { var d=STAMP_KINDS[stampSpecBase(sp)]; if(d) view={text:d.text, cls:d.cls, len:d.text.length}; }
   }
   if(view) view.deco=stampSpecDeco(sp);
   return view;
@@ -5756,7 +5759,9 @@ function stampsRenderViews(l, pl, noSize){
         if(k && k!==1) tf+=" scale("+k+")";
       }
       parts.push("transform:"+tf);
-      return '<span class="ev-stamp '+st.cls+'"'+(st.slot? ' data-slot="'+st.slot+'"' : "")+' style="'+parts.join(";")+'">'+st.text+'</span>';
+      var tlen=(st.len!=null? st.len : String(st.text||"").length);
+      var lc=(tlen>20)? " st-f9" : (tlen>15)? " st-f10" : (tlen>10)? " st-f12" : "";
+      return '<span class="ev-stamp '+st.cls+lc+'"'+(st.slot? ' data-slot="'+st.slot+'"' : "")+' style="'+parts.join(";")+'">'+st.text+'</span>';
     }).join("");
     return '<span class="'+cls+'"'+sty+'>'+inner+'</span>';
   }).join("");
