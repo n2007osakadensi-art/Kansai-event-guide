@@ -1856,7 +1856,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v585';
+  window.__kgShell='v586';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -13537,7 +13537,8 @@ var LS_EVLOG="kg_eventlog_v1";
 function evLogLoad(){ try{ var o=JSON.parse(localStorage.getItem(LS_EVLOG)||"{}"); return (o && typeof o==="object")? o : {}; }catch(e){ return {}; } }
 function evLogSave(o){ try{ kgSafeSet(LS_EVLOG, JSON.stringify(o)); window.dispatchEvent(new CustomEvent("kg:favorites-change",{detail:{key:LS_EVLOG}})); }catch(e){} }
 function evLogOf(id){ var o=evLogLoad(); return o[id] || {w:0, seen:[], goods:[]}; }
-function evLogUpdate(id, fn){ var o=evLogLoad(); var cur=o[id] || {w:0, seen:[], goods:[]}; fn(cur); if(!cur.w && !(cur.seen||[]).length && !(cur.goods||[]).length && !Object.keys(cur.cheki||{}).some(function(k){ return cur.cheki[k]>0; })) delete o[id]; else o[id]=cur; evLogSave(o); }
+function evLogEmpty(lg){ return !lg || (!lg.w && !(lg.seen||[]).length && !(lg.goods||[]).length && !Object.keys(lg.cheki||{}).some(function(k){ return lg.cheki[k]>0; })); }
+function evLogUpdate(id, fn){ var o=evLogLoad(); var cur=o[id] || {w:0, seen:[], goods:[]}; fn(cur); cur.u=Date.now(); if(evLogEmpty(cur)){ /* 取り消しは「空の記録＋時刻」で残す（v586）。消してしまうとアカウント同期の和集合マージで復活してしまうため、取り消し自体を同期で伝える */ o[id]={w:0, seen:[], goods:[], cheki:{}, u:cur.u}; } else o[id]=cur; var cut=Date.now()-180*24*60*60*1000; Object.keys(o).forEach(function(k){ if(evLogEmpty(o[k]) && (Number(o[k].u)||0) && Number(o[k].u)<cut) delete o[k]; }); evLogSave(o); }
 function logSectionHTML(ev){
   if(!ev || !ev.date || ev.date>todayStr()) return "";
   var lg=evLogOf(ev.id);
@@ -13545,7 +13546,8 @@ function logSectionHTML(ev){
   var goods={}; (lg.goods||[]).forEach(function(n){ goods[n]=1; });
   var perfs=splitPerfs(ev.performers||"");
   var h='<div class="log-sec" id="logSection"><h4>推し活ノート</h4>';
-  h+='<button type="button" class="log-went'+(lg.w? " on":"")+'" data-log-went="'+ev.id+'">'+(lg.w? "✓ この公演に行った":"この公演に行った")+'</button>';
+  h+='<button type="button" class="log-went'+(lg.w? " on":"")+'" data-log-went="'+ev.id+'">'+(lg.w? "✓ この公演に行った（押すと取り消し）":"この公演に行った")+'</button>';
+  if(!evLogEmpty(lg)) h+='<div style="margin-top:8px"><button type="button" class="log-chip" data-log-clear="'+ev.id+'">この公演の記録を全部取り消す</button></div>';
   if(perfs.length){
     h+='<p style="margin:10px 0 2px;font-size:13px;color:var(--muted)">見た出演者を押してください。見た人を押すと物販ボタンが出ます。</p>';
     perfs.forEach(function(nm){
@@ -13569,6 +13571,8 @@ function logRerender(evId){
 document.addEventListener("click", function(e){
   var w=e.target.closest("[data-log-went]");
   if(w){ var id=w.getAttribute("data-log-went"); evLogUpdate(id, function(cur){ cur.w=cur.w? 0:1; }); logRerender(id); return; }
+  var lc=e.target.closest("[data-log-clear]");
+  if(lc){ var idc2=lc.getAttribute("data-log-clear"); evLogUpdate(idc2, function(cur){ cur.w=0; cur.seen=[]; cur.goods=[]; cur.cheki={}; }); logRerender(idc2); toast("この公演の記録を取り消しました"); return; }
   var sn=e.target.closest("[data-log-seen]");
   if(sn){ var id2=sn.getAttribute("data-log-seen"), nm=sn.getAttribute("data-log-name"); evLogUpdate(id2, function(cur){ cur.seen=cur.seen||[]; var i=cur.seen.indexOf(nm); if(i>=0){ cur.seen.splice(i,1); cur.goods=(cur.goods||[]).filter(function(g){ return g!==nm; }); } else { cur.seen.push(nm); cur.w=1; } }); logRerender(id2); return; }
   var ck=e.target.closest("[data-log-cheki]");

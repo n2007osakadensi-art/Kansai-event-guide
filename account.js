@@ -778,9 +778,25 @@
     var views={};
     [local.views, cloud.views].forEach(function(vm){ if(vm && typeof vm==='object'){ Object.keys(vm).forEach(function(k){ var v=Number(vm[k])||0; if(v>0 && (!views[k] || v>views[k])) views[k]=v; }); } });
     out.views=views;
-    /* 行った記録（v517）: イベントごとに和集合（消さない） */
+    /* 行った記録（v517、取り消し対応 v586）: u（最終更新時刻）がある記録は新しい方を
+       採用し、取り消し（空の記録）も同期で伝わるようにする。u が無い旧記録同士は
+       従来どおり和集合（消さない）。取り消しの空記録は180日たったら掃除する */
     var logs={};
-    [local.logs, cloud.logs].forEach(function(lm){ if(lm && typeof lm==='object'){ Object.keys(lm).forEach(function(k){ var v=lm[k]; if(!v || typeof v!=='object') return; if(!logs[k]) logs[k]={w:0, seen:[], goods:[], cheki:{}}; if(v.w) logs[k].w=1; logs[k].seen=udUnion(logs[k].seen, v.seen); logs[k].goods=udUnion(logs[k].goods, v.goods); if(v.cheki && typeof v.cheki==='object'){ Object.keys(v.cheki).forEach(function(n){ var cv=Number(v.cheki[n])||0; if(cv>(logs[k].cheki[n]||0)) logs[k].cheki[n]=cv; }); } }); } });
+    var logIds={};
+    [local.logs, cloud.logs].forEach(function(lm){ if(lm && typeof lm==='object'){ Object.keys(lm).forEach(function(k){ logIds[k]=1; }); } });
+    Object.keys(logIds).forEach(function(k){
+      var ea=local.logs? local.logs[k] : null, eb=cloud.logs? cloud.logs[k] : null;
+      if(ea && (!eb || typeof eb!=='object')){ logs[k]=udClone(ea); return; }
+      if(eb && (!ea || typeof ea!=='object')){ logs[k]=udClone(eb); return; }
+      if(!ea || !eb) return;
+      var au=Number(ea.u)||0, bu=Number(eb.u)||0;
+      if(au || bu){ logs[k]=udClone(au>=bu? ea : eb); return; }
+      var m={w:0, seen:[], goods:[], cheki:{}};
+      [ea, eb].forEach(function(v){ if(v.w) m.w=1; m.seen=udUnion(m.seen, v.seen); m.goods=udUnion(m.goods, v.goods); if(v.cheki && typeof v.cheki==='object'){ Object.keys(v.cheki).forEach(function(n){ var cv=Number(v.cheki[n])||0; if(cv>(m.cheki[n]||0)) m.cheki[n]=cv; }); } });
+      logs[k]=m;
+    });
+    var logCutoff=Date.now()-180*24*60*60*1000;
+    Object.keys(logs).forEach(function(k){ var v=logs[k]; if(v && !v.w && !(v.seen||[]).length && !(v.goods||[]).length && !Object.keys(v.cheki||{}).some(function(n){ return v.cheki[n]>0; }) && (Number(v.u)||0) && Number(v.u)<logCutoff) delete logs[k]; });
     out.logs=logs;
     return out;
   }
