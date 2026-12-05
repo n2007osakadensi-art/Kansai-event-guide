@@ -288,6 +288,8 @@
   function wipeLocalUserData(){
     try{
       Object.keys(UD_KEYS).forEach(function(k){ localStorage.removeItem(UD_KEYS[k]); });
+      Object.keys(LOCALCFG_KEYS).forEach(function(k){ localStorage.removeItem(LOCALCFG_KEYS[k]); });
+      localStorage.removeItem(LOCALCFG_META);
       localStorage.removeItem(bridge.keys.event); localStorage.removeItem(bridge.keys.artist);
       localStorage.removeItem('kg_member_session_v2'); localStorage.removeItem('kg_member_selected_v2');
       localStorage.removeItem('kg_member_code_v1'); localStorage.removeItem('kg_member_selected_v1');
@@ -608,7 +610,7 @@
   $('kg-sync-read').onclick=function(){ manualRead(); };
   $('kg-signout').onclick=function(){ if(!user)return; if(queueRead(user.id).length){text('未同期の変更があります。まず同期してからログアウトしてください。');return;} $('kg-signout-confirm').hidden=false; };
   $('kg-signout-no').onclick=function(){ $('kg-signout-confirm').hidden=true; };
-  $('kg-signout-yes').onclick=async function(){ if(!user)return; $('kg-signout-confirm').hidden=true; try { await client.signOut(client.auth); } catch(e) { text('ログアウトできませんでした。'); return; } localStorage.removeItem(currentMarker); wipeLocalUserData(); setTimeout(function(){ location.reload(); }, 400); };
+  $('kg-signout-yes').onclick=async function(){ if(!user)return; $('kg-signout-confirm').hidden=true; if(!syncSuspended()){ var okFlush=await udPushNow(true); if(!okFlush){ text('最後の変更をクラウドへ送れなかったため、ログアウトを中止しました。通信状態を確認して、もう一度お試しください。'); return; } } try { await client.signOut(client.auth); } catch(e) { text('ログアウトできませんでした。'); return; } localStorage.removeItem(currentMarker); wipeLocalUserData(); setTimeout(function(){ location.reload(); }, 400); };
   window.addEventListener('kg:favorites-change',function(e){
     udPushNow();
     if(member && memberReady && !(user && initialized)) { scheduleMemberPush(); return; }
@@ -646,6 +648,53 @@
      取り込みは原則「統合」（和集合）で、端末のデータを勝手に消さない。
      反映は localStorage へ書いて1回だけ再読込 */
   var UD_KEYS={want:'kg_trial_want_events_v1',interest:'kg_trial_interest_events_v1',lists:'kg_trial_lists_v1',follows:'kg_trial_follows_v1',prefs:'kg_trial_prefs_v1',profiles:'kg_filter_profiles_v1',learned:'kg_trial_learn_v1',showEnded:'kg_trial_show_ended',plans:'kg_trial_plans_v1',plan:'kg_trial_plan_v1',cals:'kg_trial_calendars_v1',words:'kg_trial_saved_words_v1',heat:'kg_trial_heat_v1',memos:'kg_trial_memos_v1',siglog:'kg_trial_siglog_v1',ssettings:'kg_search_settings_v1',aliases:'kg_my_aliases_v1',snippets:'kg_snippets_v1',mytt:'kg_mytt_v1',myttpins:'kg_mytt_pins_v1',ttf:'kg_ttf_v1',views:'kg_viewcnt_v1',logs:'kg_eventlog_v1'};
+
+  /* 端末ローカル設定のクラウド控え（v588、Kota指摘「ログアウトするとドックなどの設定が戻る」）:
+     ドック・上部タブ・画像デザイン・マイTTの表示状態など、従来は同期対象外だった
+     設定も userdata に含め、ログアウト→再ログインや端末変更で復元できるようにする。
+     キーごとに {v:保存文字列そのまま（無ければ null）, at:変更時刻} を持ち、新しい方を勝ちとする。
+     変更検知はハッシュ比較で、控えメタ（kg_localcfg_meta_v1）に残す。
+     初回検知は「値がある→今」「値が無い→0」で、消去直後の復元で空が勝たないようにする */
+  var LOCALCFG_KEYS={bnav:'kg_bnav_cfg_v1', nav:'kg_nav_cfg_v1', imgdesign:'kg_img_design_v1', myttevorder:'kg_mytt_evorder_v1', myttvenuepins:'kg_mytt_venuepins_v1', myttuihide:'kg_mytt_uihide_v1', tlshowpast:'kg_tl_past_v1'};
+  var LOCALCFG_META='kg_localcfg_meta_v1';
+  function localcfgHash(s){ if(s==null) return 'null'; var h=0; for(var i=0;i<s.length;i++){ h=((h*31)+s.charCodeAt(i))>>>0; } return 'h'+h+':'+s.length; }
+  function localcfgMetaLoad(){ try{ var m=JSON.parse(localStorage.getItem(LOCALCFG_META)||'null'); return (m && typeof m==='object')? m : {}; }catch(e){ return {}; } }
+  function localcfgMetaSave(m){ try{ localStorage.setItem(LOCALCFG_META, JSON.stringify(m)); }catch(e){} }
+  function localcfgRead(){
+    var meta=localcfgMetaLoad(), out={}, changed=false;
+    Object.keys(LOCALCFG_KEYS).forEach(function(k){
+      var raw=null; try{ raw=localStorage.getItem(LOCALCFG_KEYS[k]); }catch(e){}
+      var h=localcfgHash(raw), m=meta[k];
+      if(!m){ m={h:h, at:(raw==null? 0 : Date.now())}; meta[k]=m; changed=true; }
+      else if(m.h!==h){ m={h:h, at:Date.now()}; meta[k]=m; changed=true; }
+      out[k]={v:raw, at:m.at||0};
+    });
+    if(changed) localcfgMetaSave(meta);
+    return out;
+  }
+  function udMergeLocalcfg(lc, cc){
+    var out={}, keys={};
+    if(lc) Object.keys(lc).forEach(function(k){ keys[k]=1; });
+    if(cc) Object.keys(cc).forEach(function(k){ keys[k]=1; });
+    Object.keys(keys).forEach(function(k){
+      var a=lc? lc[k] : null, b=cc? cc[k] : null;
+      if(!a){ out[k]=udClone(b); return; }
+      if(!b){ out[k]=udClone(a); return; }
+      out[k]=udClone((Number(b.at)||0)>(Number(a.at)||0)? b : a);
+    });
+    return out;
+  }
+  function localcfgWrite(lcfg){
+    if(!lcfg || typeof lcfg!=='object') return;
+    var meta=localcfgMetaLoad();
+    Object.keys(LOCALCFG_KEYS).forEach(function(k){
+      var e=lcfg[k]; if(!e) return;
+      var v=(e.v==null? null : String(e.v));
+      try{ if(v==null) localStorage.removeItem(LOCALCFG_KEYS[k]); else localStorage.setItem(LOCALCFG_KEYS[k], v); }catch(err){}
+      meta[k]={h:localcfgHash(v), at:Number(e.at)||0};
+    });
+    localcfgMetaSave(meta);
+  }
   function udArr(v){ return Array.isArray(v)? v : []; }
   function udParse(k, fb){ try{ var v=localStorage.getItem(k); return v==null? fb : JSON.parse(v); }catch(e){ return fb; } }
   function udReadLocal(){
@@ -671,7 +720,8 @@
       myttpins:udArr(udParse(UD_KEYS.myttpins,[])),
       ttf:udArr(udParse(UD_KEYS.ttf,[])),
       views:udParse(UD_KEYS.views,{}),
-      logs:udParse(UD_KEYS.logs,{})
+      logs:udParse(UD_KEYS.logs,{}),
+      localcfg:localcfgRead()
     };
   }
   function udSig(){ try{ return JSON.stringify(udReadLocal()); }catch(e){ return ''; } }
@@ -798,6 +848,7 @@
     var logCutoff=Date.now()-180*24*60*60*1000;
     Object.keys(logs).forEach(function(k){ var v=logs[k]; if(v && !v.w && !(v.seen||[]).length && !(v.goods||[]).length && !Object.keys(v.cheki||{}).some(function(n){ return v.cheki[n]>0; }) && (Number(v.u)||0) && Number(v.u)<logCutoff) delete logs[k]; });
     out.logs=logs;
+    out.localcfg=udMergeLocalcfg(local.localcfg, cloud.localcfg);
     return out;
   }
   function udWriteLocal(d){
@@ -828,6 +879,7 @@
       if(Array.isArray(d.ttf)) safeSet(UD_KEYS.ttf, JSON.stringify(d.ttf));
       if(d.views && typeof d.views==='object') safeSet(UD_KEYS.views, JSON.stringify(d.views));
       if(d.logs && typeof d.logs==='object') safeSet(UD_KEYS.logs, JSON.stringify(d.logs));
+      if(d.localcfg) localcfgWrite(d.localcfg);
     }catch(e){}
   }
   var udBusy=false, udLastSig='';
@@ -1024,9 +1076,10 @@
   };
   $('kg-code-logout').onclick=function(){ if(!member)return; $('kg-code-logout-confirm').hidden=false; };
   $('kg-code-logout-no').onclick=function(){ $('kg-code-logout-confirm').hidden=true; };
-  $('kg-code-logout-yes').onclick=function(){
+  $('kg-code-logout-yes').onclick=async function(){
     $('kg-code-logout-confirm').hidden=true;
     if(!member)return;
+    if(!syncSuspended()){ var okFlushM=await udPushNow(true); if(!okFlushM){ text('最後の変更をクラウドへ送れなかったため、ログアウトを中止しました。通信状態を確認して、もう一度お試しください。'); return; } }
     localStorage.removeItem('kg_member_session_v2'); localStorage.removeItem('kg_member_selected_v2'); localStorage.removeItem('kg_member_code_v1'); localStorage.removeItem('kg_member_selected_v1');
     try{ sessionStorage.removeItem('kg_ud_reloaded'); }catch(_){}
     member=null; memberReady=false; pendingMemberCloud=null; renderMember(); renderState();
