@@ -655,7 +655,7 @@
      キーごとに {v:保存文字列そのまま（無ければ null）, at:変更時刻} を持ち、新しい方を勝ちとする。
      変更検知はハッシュ比較で、控えメタ（kg_localcfg_meta_v1）に残す。
      初回検知は「値がある→今」「値が無い→0」で、消去直後の復元で空が勝たないようにする */
-  var LOCALCFG_KEYS={bnav:'kg_bnav_cfg_v1', nav:'kg_nav_cfg_v1', imgdesign:'kg_img_design_v1', myttevorder:'kg_mytt_evorder_v1', myttvenuepins:'kg_mytt_venuepins_v1', myttuihide:'kg_mytt_uihide_v1', tlshowpast:'kg_tl_past_v1'};
+  var LOCALCFG_KEYS={bnav:'kg_bnav_cfg_v1', nav:'kg_nav_cfg_v1', imgdesign:'kg_img_design_v1', myttevorder:'kg_mytt_evorder_v1', myttvenuepins:'kg_mytt_venuepins_v1', myttuihide:'kg_mytt_uihide_v1', tlshowpast:'kg_tl_past_v1', syncoff:'kg_sync_auto_off_v1', profbook:'kg_profile_v1', rireki:'kg_rireki_v1', resumename:'kg_resume_name_v1', stampovr:'kg_stamp_ovr_v1'};
   var LOCALCFG_META='kg_localcfg_meta_v1';
   function localcfgHash(s){ if(s==null) return 'null'; var h=0; for(var i=0;i<s.length;i++){ h=((h*31)+s.charCodeAt(i))>>>0; } return 'h'+h+':'+s.length; }
   function localcfgMetaLoad(){ try{ var m=JSON.parse(localStorage.getItem(LOCALCFG_META)||'null'); return (m && typeof m==='object')? m : {}; }catch(e){ return {}; } }
