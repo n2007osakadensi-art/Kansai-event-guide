@@ -1,0 +1,3640 @@
+# チェック対象 会場リスト（check-venues）
+
+- 作成：2026-11-26（全面作り直し v2）
+- 母集団：関西イベントガイドの会場プロフィール全件（bootstrap-2026-11-26-0149 時点で3,548件）。旧版は登録簿由来の462件だけが母集団で実在の主要な箱が抜けていたため、ガイド本体の会場DBを母集団に作り直した。
+- 補強情報：登録簿（`~/workspace/event_registry/future_research_prep.md`）のチェック経路・頻度を会場名・別名で照合してマージした。登録簿にしか無い会場は含めていない（母集団はガイドのプロフィールのみ）。
+- 分類方法：プロフィールのジャンル・種別を主とし、音楽系の小箱は参照イベントのカテゴリ構成比（アイドル系が6割以上かつ定員300名以下など）と定員で細分した。出典から種別を判断できない会場は推測で決めず「種別未分類」に残した。歌う魚・真心場など一部は登録簿の記述に基づき手作業で分類を上書きした。
+- 参照イベント数：ガイドのイベントがその会場を参照している件数。各区分内は参照イベント数の多い順。
+- 対象総数：3506件（別枠：対象外 42件を巻末に分離）
+
+## 区分別件数
+
+| 区分 | 件数 |
+|---|---|
+| ライブハウス（バンド・対バンが多い箱） | 361 |
+| シンガー・弾き語り系の小箱・カフェライブ | 33 |
+| ライブバー | 73 |
+| アイドル系の小箱・劇場 | 33 |
+| DJ・クラブ | 6 |
+| ダンスイベント会場・スタジオ系 | 24 |
+| ホール・劇場 | 168 |
+| モール・商業施設 | 332 |
+| 市民会館・地域施設 | 624 |
+| 美術館・博物館 | 66 |
+| 寺社・公園・広場 | 462 |
+| 競技場・展示場・その他 | 394 |
+| 種別未分類 | 930 |
+| 対象外（閉館等） | 42 |
+
+## 必須確認先（毎回のチェックで必ず見る）
+
+1. **ヨドバシカメラ マルチメディア梅田** — チェック先：公式X @yodobashi_umed、FaveZone公式 https://favezone.jimdofree.com/ 、店舗ページ https://www.yodobashi.com/ec/store/0081/ 、ニュース一覧 https://www.yodobashi.com/ec/news/list/?store=0081&kind=0002 ／頻度：毎週必須＋新譜発売週は夜チェック／備考：総合カレンダーは無く店舗ニュースも全件ではない。4ステージ（地下2階ヨドバシホール／1F阪急側イベントスペース／2F LINKS広場／リンクス梅田地下1階リンクスプラザ）を分けて確認。FaveZoneにはBIG STEP・河原町オーパ・ミント神戸のイベントも出るが登録は開催施設側
+2. **湊町リバープレイス** — チェック先：公式イベント一覧 https://www.oud.co.jp/riverplace/info/ 、プラザ別一覧 https://www.oud.co.jp/riverplace/info/info-plaza/ 、公式トップ https://www.oud.co.jp/riverplace/ ／頻度：毎週必須／備考：公式一覧は網羅していない（押忍フェス開催日・フリマ等が載らないことを確認済み）。本命は押忍フェス経路（合同会社押忍 公式X @office_M_J_T_／osu-llc.com／note.com/osu_fes）と#ソーダマジック経路。プラザ1（地下2階）・プラザ2（1階）・プラザ3（2階）。なんばHatchは別会場として公式スケジュールを確認
+3. **インテックス大阪** — チェック先：イベントカレンダー https://www.intex-osaka.com/ ／備考：1〜6号館。一般参加可のイベントのみ対象
+4. **南港ATC** — チェック先：イベント情報 https://www.atc-co.com/ ／備考：ATCホール・ITMホール・シーサイドステージ・ピロティ広場・ATCギャラリー・Green eco plaza
+5. **天保山マーケットプレース** — チェック先：イベント情報 https://www.kaiyukan.com/thm/ ／備考：天保山エリア公式のイベント情報も併用
+6. **平城宮跡歴史公園** — チェック先：イベント情報 https://www.heijo-park.jp/ ／備考：国営・県営両エリア
+7. **大阪市コミュニティ協会** — チェック先：施設一覧 https://www.osakacommunity.jp/facilities/ ＋各施設ページ／頻度：月次（施設群は四半期）／備考：区民センター・区民ホール・会館の33施設。各施設は個別プロフィールとして下の各区分にも掲載
+
+## ライブハウス（バンド・対バンが多い箱）（361件）
+
+- **日本橋ポルックスシアター（大阪市浪速区）** — チェック先：公式サイト http://pollux-theater.com/、登録簿：https://pollux-theater.com/schedule、公式スケジュール https://pollux-theater.com/schedule／頻度：月次／備考：公式スケジュールはWebで読める（日付・タイトル・フライヤー）。貸館公演はTIGET等の主催者ページで補う（参照イベント60件）
+- **京橋セブンデイズ（大阪市都島区）** — チェック先：公式サイト https://kyobashi7days.wixsite.com/live、登録簿：https://tiget.net/users/666463、登録簿：https://tiget.net/users/1230991、公式ライブスケジュール https://kyobashi7days.wixsite.com/live／頻度：毎夜チェック＋金曜週末＋月末／備考：公式ページに転記ミスが散見されるため出演者側の一次確認を併用。翌月・翌々月分が先行掲載されるが詳細は変わるため直前に再確認（参照イベント44件）
+- **アメリカ村 DROP（大阪市中央区）** — チェック先：公式サイト https://clubdrop.jp/、公式X https://twitter.com/clubdrop、公式Instagram https://www.instagram.com/drop_osaka/、登録簿：@drop_osaka、登録簿：@clubdrop／頻度：月次（参照イベント43件）
+- **梅田 BANGBOO（大阪市北区）** — チェック先：公式サイト https://bangboo.jp/、公式X https://twitter.com/BANGBOO、公式Instagram https://www.instagram.com/umeda_bangboo/、登録簿：@umeda_bangboo、登録簿：@BANGBOO／頻度：月次（参照イベント39件）
+- **心斎橋CLAPPER（大阪市中央区）** — チェック先：公式サイト https://www.clapper.jp/／頻度：月次（参照イベント38件）
+- **americamura FANJ twice（大阪市中央区）** — チェック先：公式サイト http://www.fanj-twice.com/／頻度：月次／備考：公式スケジュールで確認（参照イベント36件）
+- **someno kyoto（京都市中京区）** — チェック先：公式サイト https://www.someno.kyoto/／頻度：月次（参照イベント35件）
+- **ESAKA MUSE（吹田市・江坂）** — チェック先：公式サイト http://muse-live.com/esaka/、登録簿：http://muse-live.com/、登録簿：http://osaka.muse-live.com/／頻度：月次＋金曜（参照イベント34件）
+- **amHALL（大阪市北区）** — チェック先：公式サイト https://www.amhall.jp/、公式X https://x.com/amhall_official、登録簿：@amhall_official／頻度：月次（参照イベント34件）
+- **南堀江knave（大阪市西区）** — チェック先：公式サイト https://www.knave.co.jp/／頻度：月次（参照イベント33件）
+- **心斎橋BRONZE（大阪市中央区）** — チェック先：公式サイト http://osakabronze.com/、公式X https://x.com/osakabronze、公式Instagram https://www.instagram.com/osakabronze／頻度：月次／備考：公式の月別スケジュールページ（schedulemonth.php?month=YYYYMM）で確認（参照イベント32件）
+- **KYOTO MUSE（京都市下京区）** — チェック先：公式サイト http://muse-live.com/kyoto/、公式X https://x.com/kyotomuse、登録簿：http://muse-live.com/、登録簿：http://osaka.muse-live.com/／頻度：月次＋金曜（参照イベント31件）
+- **なんばHatch（大阪市浪速区）** — チェック先：公式サイト https://www.oud.co.jp/riverplace/（参照イベント27件）
+- **チキンジョージ（神戸市中央区）** — チェック先：公式サイト https://www.chicken-george.co.jp/／頻度：月次（参照イベント27件）
+- **OSAKA MUSE（大阪市北区）** — チェック先：公式サイト http://osaka.muse-live.com/、公式X https://x.com/osakamuse、登録簿：http://muse-live.com/／頻度：月次＋金曜（参照イベント26件）
+- **Zepp Namba（大阪市浪速区）** — チェック先：公式サイト https://www.zepp.co.jp/hall/namba/／頻度：月次（参照イベント26件）
+- **Yogibo HOLY MOUNTAIN（大阪市浪速区）** — チェック先：公式サイト https://selebro.co.jp/holymountain/、登録簿：https://selebro.co.jp/holymountain/（運営セレブロの公式ページ／頻度：月次（参照イベント25件）
+- **Live House ANIMA（大阪市中央区）** — チェック先：公式サイト https://liveanima.jp/、公式X https://x.com/Anima_osaka、登録簿：@Anima_osaka／頻度：月次（参照イベント24件）
+- **梅田クラブクアトロ（大阪市北区）** — チェック先：公式サイト https://www.club-quattro.com/umeda/／頻度：月次（参照イベント24件）
+- **磔磔（京都市下京区）** — チェック先：公式サイト https://takutaku.jp/（参照イベント24件）
+- **BIGCAT（大阪市中央区）** — チェック先：公式サイト https://bigcat-live.com/／頻度：月次（参照イベント23件）
+- **心斎橋Pangea（大阪市中央区）** — チェック先：公式サイト http://livepangea.com/、公式X @Pangea_osaka、公式Instagram https://www.instagram.com/livehousepangea、登録簿：@livehousepangea、登録簿：@Pangea_osaka／頻度：月次（参照イベント23件）
+- **梅田 Zeela（大阪市北区）** — チェック先：公式サイト https://osaka-zeela.jp/、公式X https://x.com/Umeda_Zeela、公式Instagram https://www.instagram.com/umeda_zeela/、登録簿：@umeda_zeela、登録簿：@Umeda_Zeela／頻度：月次（参照イベント23件）
+- **神戸VARIT.（神戸市中央区）** — チェック先：公式サイト https://varit.jp/／頻度：月次／備考：公式の月別スケジュールページ（/schedule-m/）で確認（参照イベント23件）
+- **Live Spot RAG（京都市中京区）** — チェック先：公式サイト https://www.ragnet.co.jp/livespot/／頻度：月次（参照イベント22件）
+- **Music Club JANUS（大阪市中央区）** — チェック先：公式サイト https://janusosaka.com/、公式X https://x.com/JANUS_OSAKA、公式Instagram https://www.instagram.com/janusosaka/、登録簿：@janusosaka、登録簿：@JANUS_OSAKA／頻度：月次（参照イベント22件）
+- **Zepp Osaka Bayside（大阪市此花区）** — チェック先：公式サイト https://www.zepp.co.jp/hall/osakabayside/／頻度：月次（参照イベント22件）
+- **心斎橋SUNHALL（大阪市中央区）** — チェック先：公式サイト https://sunhall.jp/（参照イベント22件）
+- **Billboard Live Osaka（大阪市北区）** — チェック先：公式サイト https://www.billboard-live.com/osaka／頻度：月次（参照イベント21件）
+- **GORILLA HALL OSAKA（大阪市住之江区）** — チェック先：公式サイト https://gorillahall.jp/／頻度：月次（参照イベント21件）
+- **Music Zoo KOBE 太陽と虎（神戸市中央区）** — チェック先：公式サイト https://taitora.com/、公式X https://x.com/taitora_kobe、公式Instagram https://www.instagram.com/taitora_kobe/、LiveScopra（公式フライヤー転載）／頻度：月次／備考：公式フライヤーの転載（LiveScopra）とe+の会場別一覧が経路（参照イベント20件）
+- **BananaHall（大阪市北区）** — チェック先：公式サイト https://www.banana-hall.com/、公式X https://x.com/bananahall_osk、公式Instagram https://www.instagram.com/bananahall_osk/、登録簿：@bananahall_osk／頻度：月次（参照イベント19件）
+- **Live House Rumio（大阪市北区）** — チェック先：公式サイト https://rumio.jp/、公式X https://x.com/Rumio_osaka、登録簿：@Rumio_osaka／頻度：月次（参照イベント19件）
+- **Second Rooms（向日市）** — チェック先：公式サイト https://www.ilfmusic.com/secondrooms.html／頻度：月次（参照イベント19件）
+- **Yogibo META VALLEY（大阪市浪速区）** — チェック先：公式サイト https://selebro.co.jp/metavalley/、登録簿：https://selebro.co.jp/metavalley/（同上／頻度：月次（参照イベント19件）
+- **阿倍野ROCKTOWN（大阪市阿倍野区）** — チェック先：公式サイト https://rocktown.jp/／頻度：月次（参照イベント19件）
+- **北堀江club vijon（大阪市西区）** — チェック先：公式サイト https://vijon.jp/、公式X https://x.com/clubvijon、登録簿：@clubvijon／頻度：月次（参照イベント18件）
+- **Live&kitchen（大阪市中央区）** — チェック先：公式サイト https://utausakana.com/、公式X https://x.com/utausakana0901、登録簿：@utausakana0901／頻度：月次（参照イベント16件）
+- **日本橋UPs（大阪市浪速区）** — チェック先：公式サイト https://www.ups-n.com/／頻度：月次／備考：公式スケジュールページなし。お笑いは漫才さん（FANY転載）経由、アイドル系は出演者側告知とチケットサイト会場検索で拾う（参照イベント15件）
+- **梅田 LIVE SPACE ODYSSEY（大阪市北区）** — チェック先：登録簿：https://umeda-odyssey.com/event/／頻度：月次＋金曜（参照イベント15件）
+- **KYOTO MOJO（京都市下京区）** — チェック先：公式サイト https://kyoto-mojo.com/／頻度：月次／備考：公式スケジュールで確認（参照イベント13件）
+- **LIVE SPACE CONPASS（大阪市中央区）** — チェック先：公式サイト https://www.conpass.jp/、公式X https://x.com/conpass1、登録簿：@conpass1／頻度：月次（参照イベント13件）
+- **ロフトプラスワン ＷＥＳＴ** — チェック先：公式サイト https://www.loft-prj.co.jp/west/、公式X https://x.com/PLUSONEWEST、公式Instagram https://www.instagram.com/loftplusonewest、登録簿：@PLUSONEWEST、登録簿：@loftplusonewest／頻度：月次（参照イベント11件）
+- **京都CLUB METRO（京都市左京区）** — チェック先：公式サイト https://www.metro.ne.jp/、公式X https://x.com/metro_kyoto、公式Instagram https://www.instagram.com/metro_kyoto/、登録簿：@metro_kyoto／頻度：月次（参照イベント10件）
+- **心斎橋AtlantiQs（大阪市中央区）** — チェック先：公式サイト https://atlantiqs.com/／頻度：月次（参照イベント10件）
+- **梅田Shangri-La（大阪市北区）** — チェック先：公式サイト https://www.shan-gri-la.jp/、公式X https://twitter.com/umeda_ShangriLa（参照イベント10件）
+- **神戸CASH BOX（神戸市中央区）** — チェック先：登録簿：https://www.cashbox.jp/（備考：神戸CASH、登録簿：https://www.cashbox.jp/／頻度：月次＋金曜（参照イベント10件）
+- **KYOTO FANJ（京都市中京区）** — チェック先：公式サイト http://kyoto-fanj.com/（参照イベント9件）
+- **ドナリー（大阪市西成区）** — チェック先：公式Instagram https://www.instagram.com/nishinari_donna_lee/、登録簿：@nishinari_donna_lee（参照イベント9件）
+- **神戸煉瓦倉庫 K-wave（神戸市中央区）** — チェック先：公式サイト https://www.kobe-kwave.jp/／頻度：月次（参照イベント9件）
+- **LIVE SQUARE 2nd LINE（大阪市福島区）** — チェック先：公式サイト http://www.arm-live.com/2nd/（参照イベント8件）
+- **THE LIVE HOUSE soma** — チェック先：公式サイト http://www.will-music.net/soma/／頻度：月次（参照イベント8件）
+- **神戸Harbor Studio（神戸市中央区）** — チェック先：公式サイト http://harbor-studio.net/、公式X https://x.com/kobe_harbor、公式Instagram https://www.instagram.com/harbor_studio_kobe（参照イベント8件）
+- **Ageha Base（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント7件）
+- **FANTAZiSTA（大阪市中央区）** — チェック先：公式サイト https://www.fantazista-def.com/／頻度：月次（参照イベント7件）
+- **HOP THEATRE（姫路市）** — チェック先：公式サイト https://hoptheatre.jp/（参照イベント7件）
+- **PANHEAD GROOVE** — チェック先：公式サイト http://bigtwin-diner.com/PANHEAD-GROOVE/（参照イベント7件）
+- **天満天神繁昌亭（大阪市北区）** — チェック先：登録簿：https://www.hanjotei.jp/performances/（参照イベント7件）
+- **滋賀U★STONE** — チェック先：公式サイト http://www.ustone.space/／頻度：月次（参照イベント7件）
+- **Club Mercury（大阪市中央区）** — チェック先：公式サイト https://club-mercury.net/、公式X https://x.com/club_MERCURY、登録簿：@club_MERCURY／頻度：月次（参照イベント6件）
+- **LIVEHOUSE JUZA（大阪市中央区）** — チェック先：公式サイト https://juza.shopinfo.jp/／頻度：月次（参照イベント6件）
+- **Soap opera classics -Umeda-（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント6件）
+- **アンディ・イズミヤショッピングセンター泉北（堺市中区）** — チェック先：登録簿：https://h2o-scdev.co.jp/SC/senboku/index.html／頻度：月次（参照イベント6件）
+- **京都府中丹文化会館（京都府）** — チェック先：登録簿：https://www.chutan.or.jp/／頻度：月次（参照イベント6件）
+- **堺東Goith（堺市堺区）** — チェック先：公式サイト https://goith.jp/、公式X @sakai_Goith、登録簿：@sakai_Goith／頻度：月次（参照イベント6件）
+- **寺田町Fireloop（大阪市天王寺区）** — チェック先：登録簿：https://fireloop.net/schedule_past.shtml／頻度：月次（参照イベント6件）
+- **心斎橋soma** — チェック先：登録簿：http://www.will-music.net/soma/（コンソール追加は見送り：第2弾・プロフィール分で追加した「THE／頻度：月次＋金曜（参照イベント6件）
+- **舞鶴赤れんがパーク（舞鶴市）** — チェック先：公式サイト https://akarenga-park.com/／頻度：月次（参照イベント6件）
+- **SuMiKa（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント5件）
+- **中津StepHALL（大阪市北区）** — チェック先：公式スケジュール https://stephall.com/live-schedule/、公式サイト https://stephall.com/、公式X @StepHALL2nd、公式Instagram @stephallexminoyahall／頻度：月次（基本）／備考：**月間スケジュール全件掲載の指定会場**（Kota指定、2026-12-05）。当月分は全件列挙し、翌月以降も告知済みの範囲で全件登録する。カテゴリは基本「音楽」（Kota指定、2026-12-05。この会場でアイドル公演は滅多にないため）。ただし主催・出演者の公式表記で明らかに別カテゴリと分かる場合のみ例外（例：スパンキープロダクションのお笑いプロデュースライブ「ブレブレ！」は「お笑い」）。迷う場合は変更せず要確認に残す。2026-12-05に2026年12月〜2027年2月の告知済み30件を列挙し27件を新規登録（ids 11412〜11438）（参照イベント32件）
+- **京橋Arc（大阪市都島区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント5件）
+- **堺Tick-Tuck（堺市堺区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）／備考：公式は2019年で更新停止。出演バンド公式サイト（ryzm.jp系）とEggsのアーティストページが経路（参照イベント5件）
+- **梅田Lateral（大阪市北区）** — チェック先：登録簿：https://lateral-osaka.com/（スケジュールページ例：https://lateral-osaka.com/schedule/2026-12-28-20877/／頻度：月次＋金曜（参照イベント5件）
+- **湊町VOLCANO（大阪市浪速区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント5件）
+- **祇園JTN** — チェック先：登録簿：https://www.gion-jtn.jp/／頻度：月次（参照イベント5件）
+- **神戸ハーバーランド スペースシアター（神戸市）** — チェック先：公式サイト https://kobeharborland.com/space-theater/（参照イベント5件）
+- **176BOX（豊中市）** — チェック先：登録簿：https://www.instagram.com/176box_beegrow/（@176box_beegrow、登録簿：@176box_beegrow／頻度：月次＋金曜（参照イベント4件）
+- **COOL JAPAN PARK OSAKA TTホール（大阪市中央区）** — チェック先：登録簿：https://feed-api.yoshimoto.co.jp/fany/theater/v1?theater=<劇場slug>&venue=01&date_from=YYYYMMDD&date_to=YYYYMMDD`（参照イベント4件）
+- **LIVE HOUSE GATTACA（京都市右京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント4件）
+- **Live House nano（京都市中京区）** — チェック先：公式サイト https://livehouse-nano.com/、公式Instagram https://www.instagram.com/livehouse_nano、登録簿：https://www.inanonomiya.net/、登録簿：@inanonomiyanoichi／頻度：月次（参照イベント4件）
+- **NOON+Cafe（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント4件）
+- **PLUSWIN HALL ビレボア（大阪市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント4件）
+- **あまがさきキューズモール（尼崎市）** — チェック先：登録簿：https://qs-mall.jp/amagasaki/event/（EVENT・POPUP一覧。キューズ寄席等のステージイベントもここに出る／頻度：月次（参照イベント4件）
+- **イオン加古川店（加古川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント4件）
+- **クリエイティブセンター大阪（大阪市住之江区・北加賀屋）** — チェック先：公式サイト http://www.namura.cc/（参照イベント4件）
+- **京都ARCDEUX** — チェック先：公式サイト http://arcdeux.net/／頻度：月次（参照イベント4件）
+- **京都コンサートホール（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント4件）
+- **堀江Goldee（大阪市西区）** — チェック先：公式サイト http://iloops.jp/goldee/（参照イベント4件）
+- **奈良ネバーランド** — チェック先：公式サイト http://nara-neverland.com/、公式X https://x.com/奈良NEVERLAND、公式Instagram https://www.instagram.com/naraneverland、登録簿：https://livepocket.jp/event/search?venue=%E5%A5%88%E8%89%AFNEVERLAND／頻度：月次（参照イベント4件）
+- **尼崎Scope（尼崎市）** — チェック先：公式サイト https://www.ama-scope.com/／頻度：月次（参照イベント4件）
+- **心斎橋BIGCAT（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント4件）
+- **新開地アートひろば** — チェック先：登録簿：https://s-ah.jp/（イベントページ、登録簿：https://s-ah.jp/events/16395/／頻度：月次（参照イベント4件）
+- **BERONICA（大阪市城東区・京橋）** — チェック先：登録簿：https://beronica.jp/（トップページで確認。抽出テキストにスケジュール一覧は見えず／頻度：月次＋金曜（参照イベント3件）
+- **BLUJEU SALON HALL（堺市西区）** — チェック先：登録簿：https://www.blujeusalonhall.com/／頻度：月次（参照イベント3件）
+- **JR加古川駅南広場（加古川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **KING COBRA（大阪市中央区）** — チェック先：公式サイト http://king-cobra.net/（参照イベント3件）
+- **Music Live & Cafe Bar Pick（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **SOCORE FACTORY（大阪市中央区）** — チェック先：公式サイト https://socorefactory.com/（参照イベント3件）。【2026-12-04朝チェック注記】ガイド内の同会場イベントは5件のみで、公式スケジュール（socorefactory.com/2026/）の12月分が系統的に欠落している。12/04 DENSHI TOPIA は同日登録済み（id 10862）。12/05 BASE、12/06 SUPER FRYING DACHA RAMPO／ナインティーズは突然に、12/07 CLUB EVIL DANCE NIGHT、12/08 モンゴール☆天山＆シーサー＆KSG、12/09 JAMBLEGEEK、12/10 FINALLY、12/11 HORIE SQUAD 5 アバヨ presents、12/12 RIPPERS 10TH ANNIVERSARY PARTY、12/13 KAJA & JAMMIN' は一次データ確認済みで登録待ち（詳細は hidden_files/morning-2026-12-04/results.md「SOCORE FACTORYの系統的欠落」参照）。【自治体要確認】ガイドの会場プロフィールは「大阪市中央区」だが、公式住所は大阪市西区南堀江2-13-26（RA.co プロモーターページおよび公式サイトで確認）。改名はKotaの指示が必要なため、登録は既存キーに合わせ、訂正は要確認として持ち越し。
+- **TRIANGLE OSAKA（大阪市中央区）** — チェック先：登録簿：https://www.triangleosaka.info/（参照イベント3件）
+- **ライブハウス para-dice（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **京都 都雅都雅** — チェック先：公式サイト http://togatoga.jp/（参照イベント3件）
+- **堺ファンダンゴ（堺市堺区）** — チェック先：登録簿：https://www.fandango-go.com/jp/jindex.htm、登録簿：https://twitter.com/fandango_sakai（参照イベント3件）
+- **大阪日本橋STAR BOX（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **奈良NEVERLAND（奈良市）** — チェック先：登録簿：https://livepocket.jp/event/search?venue=%E5%A5%88%E8%89%AFNEVERLAND／頻度：月次（参照イベント3件）
+- **川西能勢口駅前南デッキ** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **服部緑地野外音楽堂（豊中市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **木之本スティックホール（長浜市）** — チェック先：登録簿：https://event.nagahama1.jp/／頻度：週次（参照イベント3件）
+- **梅田ODYSSEY（大阪市北区）** — チェック先：公式サイト https://umeda-odyssey.com/（参照イベント3件）
+- **神戸PADOMA（神戸市中央区）** — チェック先：登録簿：https://padoma.jp/live/（LIVE／頻度：月次＋金曜（参照イベント3件）
+- **芦屋市立公民館 ルナ・ホール（芦屋市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **雲州堂（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **106S House（長浜市）** — チェック先：公式サイト https://106s.info/（参照イベント2件）
+- **AHSO（宝塚市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **Art Beat Cafe NAKANOSHIMA（大阪市福島区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **BIGJACK（大阪市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **CAT HALL（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **CLUB GATE** — チェック先：公式サイト https://club-gate.com/、公式X https://x.com/clubgate、公式Instagram https://www.instagram.com/wakayamaclubgate（参照イベント2件）
+- **COOL JAPAN PARK OSAKA WWホール（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **Creative Center OSAKA（大阪市住之江区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **EVENT HALL COCOZA（彦根市）** — チェック先：公式サイト https://cocozahall.com/（参照イベント2件）
+- **HMV&BOOKS NAMBA（大阪市中央区）** — チェック先：公式サイト https://www.hmv.co.jp/store/BSB/、HMV店舗イベント一覧（hmv.co.jp/st/event/ の店舗別一覧がリリイベ告知の正本。店舗トップだけでは出ない）／頻度：毎週／備考：【2026-12-04追記】Lumi7's のリリイベ（11/4・12/8分）は店舗イベント一覧でのみ確認できた（参照イベント2件）
+- **JUSO CLOCK HANDS（大阪市淀川区・十三）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **KOBE QUILT（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **KYOTO SUBMARINE（京都市）** — チェック先：公式サイト https://submarine.kyoto.jp/（参照イベント2件）
+- **LAUGH&PEACE ART GALLERY OSAKA（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **LIVEHOUSE DEALT（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **LIVEHOUSE Tick-Tuck（堺市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）／備考：公式は2019年で更新停止。出演バンド公式サイト（ryzm.jp系）とEggsのアーティストページが経路（参照イベント2件）
+- **NODADAYZ（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **PLUSWIN HALL OSAKA（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **Part 1：なんばMILULARI Delight（大阪市浪速区）／Part 2：ROCKTOWN（大阪市阿倍野区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **ROCKTOWN（大阪市阿倍野区）** — チェック先：登録簿：https://rocktown.jp/／頻度：月次（参照イベント2件）
+- **TAKADAMA BASE（高槻市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **WAAAPS WEST（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **hills パン工場（大阪市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **musicspace TELLUS（尼崎市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **one D（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **あべのハルカス 2階ウエルカムガレリア（大阪市阿倍野区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **かなでーる（池田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **からほりさろん（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **なんばOJスペース** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **イベントスペース 北堀江 Goldee（大阪市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **カラオケレインボーなんさん通り** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **スイスホテル南海大阪（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **タグボート大正（大阪市大正区）** — チェック先：公式サイト https://tugboat-taisho.jp/（参照イベント2件）
+- **ベラビスタ膳所** — チェック先：公式サイト https://bellavista-zeze.com/（参照イベント2件）
+- **ライブハウス姫（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **リングソウル（神戸市中央区）** — チェック先：公式X https://x.com/ringsoul1999、登録簿：https://meripro.themedia.jp/、登録簿：@KOBE21309562、登録簿：@meriken_fridayfight／頻度：毎週（参照イベント2件）
+- **リーガロイヤルホテル大阪 光琳の間** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **京都駅 お土産小路前（京都市下京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **南堀江STOVE ROOM（大阪市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **和音堂（京都市右京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **大阪ミナミエリア14会場（なんば・心斎橋・長堀橋ほか）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **姫路Beta** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **守山市民ホール（守山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **心斎橋BIG STEP 大階段（大阪市中央区）** — チェック先：登録簿：https://favezone.jimdofree.com/（参照イベント2件）
+- **新神楽** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **日本橋ジャニスホール（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **曽根 ARETHA** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **梅田ALWAYS** — チェック先：公式サイト http://www.always-live.info/（参照イベント2件）
+- **森のくまさん（野洲市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **滋賀BARI-HARI（野洲市）** — チェック先：公式サイト https://ks-house7.moo.jp/home.html（参照イベント2件）
+- **片男波公園（和歌山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **神戸 月世界** — チェック先：公式サイト https://gessekai.net/（参照イベント2件）
+- **神戸情報文化ビル CULMENI-カルメニ-** — チェック先：公式サイト http://www.culmeni.jp/、公式X https://x.com/culmeni、公式Instagram https://www.instagram.com/culmeni/（参照イベント2件）
+- **豊中LIP2nd** — チェック先：公式サイト http://www.lip2nd.com/（参照イベント2件）
+- **難波Mele（大阪市浪速区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **音小屋（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **黒門カルチャーファクトリー（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **ACORDE（寝屋川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **AMAGASAKI バース（尼崎市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ArtGarage C-Lump&UP（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **BAMBI（大阪市中央区）** — チェック先：登録簿：https://bambitious.jp/（参照イベント1件）
+- **BIC STAR LIVE HALL（大阪市生野区）** — チェック先：公式サイト https://www.bic-trading.com/（参照イベント1件）
+- **CARA GALLERY（大阪）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **CLUB MOVE** — チェック先：公式サイト https://x.com/clubmoveshiga（参照イベント1件）
+- **CREATIVE BASE ANONYM（京都市左京区）** — チェック先：公式サイト https://creative-base.anonym.kyoto/（参照イベント1件）
+- **Delicatessen Polaris（神戸市東灘区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **FANJ twice／アメリカ村DROP／アメリカ村BEYOND／ナンバーゲート／AtlantiQs／panhead groove ほか（大阪市中央区・アメリカ村周辺）** — チェック先：公式サイト http://www.fanj-twice.com/／頻度：月次／備考：公式カレンダーと公演詳細ページで確認（参照イベント1件）
+- **Fireloop** — チェック先：公式サイト http://fireloop.net/、登録簿：https://fireloop.net/schedule_past.shtml／頻度：月次（参照イベント1件）
+- **GHOST OSAKA（大阪市中央区）** — チェック先：公式サイト https://www.ghostosaka.com/（参照イベント1件）
+- **KOBE BLUEPORT（神戸市中央区）** — チェック先：公式サイト http://www.blue-port.jp/（参照イベント1件）
+- **LIVE HOUSE OSAKA BRONZE** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）／頻度：月次／備考：公式の月別スケジュールページ（schedulemonth.php?month=YYYYMM）で確認（参照イベント1件）
+- **LIVE SPACE MOMENTS（和歌山市）** — チェック先：公式サイト https://moments-wakayama.tumblr.com/about（参照イベント1件）
+- **Live Space Vi-code** — チェック先：公式サイト http://www.vi-code.com/、公式X https://x.com/vi_code、公式Instagram https://www.instagram.com/live_space_vi_code（参照イベント1件）
+- **Live house Kiruna** — チェック先：公式サイト http://www.kiruna.xyz/（参照イベント1件）
+- **LiveHouseチャクラ（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **Livehouse STARBOX（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **MAHARAJA ANNEX（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **METRO（京都）** — チェック先：登録簿：https://www.metro.ne.jp/、登録簿：@metro_kyoto／頻度：月次（参照イベント1件）
+- **NAMBA HATCH（大阪市浪速区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **OKAERI。（豊中市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **OSAKA FOOD LAB（大阪市北区中津1-1-36）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **SPACE LFAN（京都市東山区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **STAZIA 東心斎橋のアイドルコンカフェ** — チェック先：公式サイト https://twitter.com/stazia_osaka、公式X https://x.com/stazia_osaka、公式Instagram https://www.instagram.com/stazia_osaka（参照イベント1件）
+- **Shall We Dance Cafe（大阪市北区兎我野町4-9）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **TH-R HALL** — チェック先：公式サイト https://thrhall.jp/（参照イベント1件）
+- **TONE8.0（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **TRIANGLE** — チェック先：公式サイト https://www.triangleosaka.info/、公式X https://x.com/triangle_osaka、公式Instagram https://www.instagram.com/triangle_osaka（参照イベント1件）
+- **UMEDA am HALL（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **UrBANGUILD（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **YOLO BASE** — チェック先：公式サイト https://yolo-base.com/ja/、公式X https://x.com/yolobase_osaka、公式Instagram https://www.instagram.com/yolobase（参照イベント1件）
+- **iiie（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **うめきたROOTS（大阪市北区中津）** — チェック先：公式サイト https://bangboo.jp/（参照イベント1件）
+- **アトリエS-pace（大阪市・京阪野江）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **アトリエみのむし（京都市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **アポロ・ルシアス あべのＡステージ** — チェック先：公式サイト https://www.apollo-lucias.jp/event/（参照イベント1件）
+- **アミュスタ！KOBE（神戸市東灘区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **アークデュウ** — チェック先：公式サイト http://arcdeux.net/、公式X https://x.com/arcdeux、公式Instagram https://www.instagram.com/arcdeux（参照イベント1件）
+- **イサオビル（大阪市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ミーティングスペースAP大阪梅田東（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **モンタージュ（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ライブスペース ビリーゼン（姫路市）** — チェック先：公式Instagram https://www.instagram.com/live_space_beliezen（参照イベント1件）
+- **ライブハウスArc** — チェック先：公式サイト http://www.arc-light.info/、公式X https://x.com/LiveHouse_Arc、公式Instagram https://www.instagram.com/livehouse_arc（参照イベント1件）
+- **ローズガーデン（KITANO THE MAGNET）（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **世界観（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **中津Step（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **中津高架下（大阪市北区中津。具体的な施設名は要確認）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京橋アーク（大阪市都島区）** — チェック先：公式サイト http://www.arc-light.info/、公式Instagram https://www.instagram.com/live_house_arc/（参照イベント1件）
+- **京都 ROKA（京都市中京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都Pop!Pizza（京都市上京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪アットビジネスセンター 大阪PREMIUM新大阪（大阪市淀川区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **心斎橋 ショベル** — チェック先：公式サイト http://bigtwin-diner.com/SHOVEL/、公式X https://x.com/Bigtwin_SHOVEL、公式Instagram https://www.instagram.com/bigtwin_diner_shovel/（参照イベント1件）
+- **心斎橋ANIMA／心斎橋BRONZE／新神楽（大阪市中央区）（3会場サーキット）** — チェック先：公式サイト https://liveanima.jp/、公式X https://x.com/Anima_osaka、登録簿：@Anima_osaka／頻度：月次／備考：公式の月別スケジュールページ（schedulemonth.php?month=YYYYMM）で確認（参照イベント1件）
+- **日本橋STAR BOX（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **梅田BLOCK（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **百年長屋** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸BLUEPORT** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸D×Q（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸クラブ月世界（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸新聞松方ホール** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **関西ノート（神戸市長田区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **音まかす** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **音屋 AFTER BEAT（京都市中京区）** — チェック先：X公式 @afterbeat_kyoto（https://x.com/afterbeat_kyoto）＋公式サイト https://afterbeat-site.kyoto-afterbeat.workers.dev/（Kota指示 2026-12-03：今後はこのアカウントの告知も拾う。ツイキャス配信購入ページあり＝配信併売の会場公演は対象、配信のみは対象外）（参照イベント1件）
+- **音楽倉庫 OTO RAKU SOUKO（泉佐野市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **5th-Street フィフスストリート** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **ART HOUSE** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **Acoustic Cabin 隠れ谷** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **B.B.S. Event Dining** — チェック先：公式サイト https://bbs-eventdining.com/（参照イベント0件）
+- **BARGuild（大阪市）** — チェック先：公式サイト https://barguild.com/（参照イベント0件）
+- **Bagus** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **Bar 2nd** — チェック先：公式サイト https://bar2nd-nara.jimdofree.com/（参照イベント0件）
+- **Bar Tone8.0** — チェック先：公式サイト https://tone8-basement.com/（参照イベント0件）
+- **Basin Street** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **Billy the Live** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **CAFE HUNDRED TIMES** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **Cafe & Bar Music House ねいろ** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **Cafe&Rest 白い絵本** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **Cassie's キャシーズ** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **Desa finado** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **FOLK SONGS & TEPPAN BAR 虹夢弦** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **GARDENBASE CHILL** — チェック先：公式サイト https://bangboo.jp/（参照イベント0件）
+- **HOUSE bibi** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **High Quality Live Spot MUSIC 1** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **JALAN-JALAN** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **Jazz Bar Goodman** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **KOBE 16bit** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **K’s Blue** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **LIVE CAFE BAR 117-55** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **LIVE HOUSE OLD TIME** — チェック先：公式サイト http://www.first-take.co.jp/oldtime/main.cgi、公式X https://x.com/livehouseoldtim、公式Instagram https://www.instagram.com/livehouseoldtime/（参照イベント0件）
+- **LIVE and DINING Happy Laura** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **LIVEHOUSE KANDYLION** — チェック先：公式サイト http://www.kandylion.com/（参照イベント0件）
+- **LURU HALL** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **LiVE Buzz KYOTO** — チェック先：公式サイト https://www.kyototrust.com（参照イベント0件）
+- **Loop A 阪神高速ミナミ交流プラザ** — チェック先：公式サイト http://loop-a.jp/、公式X https://x.com/liveeffect2021（参照イベント0件）
+- **MOERADO** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **MUSIC SALON UKIYO** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **Mrs.Dolphin ミセスドルフィン** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **OPAギャラリー** — チェック先：公式サイト http://opagallery.net/index.html、公式X https://x.com/opagallery、公式Instagram https://www.instagram.com/opagallery（参照イベント0件）
+- **PLUSWIN HALL 南堀江** — チェック先：公式サイト https://www.pluswin.net/osaka、公式X https://x.com/アカウント名（参照イベント0件）
+- **Pub James Blues Land** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **RANDC** — チェック先：公式サイト https://randc-pro.com/、公式X https://x.com/randc_inc、公式Instagram https://www.instagram.com/randc_inc、登録簿：https://www.gco.co.jp/、登録簿：@grandcube_osaka（参照イベント0件）
+- **RHEB GATE** — チェック先：公式サイト https://hccweb1.bai.ne.jp/rhebgate/、公式X https://x.com/RHEBGATE、公式Instagram https://www.instagram.com/rhebgate（参照イベント0件）
+- **RJ&BMES** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **SHELTER** — チェック先：公式サイト https://wakayama-shelter.com/、公式X https://x.com/loft_shelter、公式Instagram https://www.instagram.com/shimokitazawa_shelter（参照イベント0件）
+- **SPACE★HOUSE** — チェック先：公式サイト https://space-house0707.com/（参照イベント0件）
+- **STUDIO PARTITA（大阪市）** — チェック先：公式サイト https://www.namura.cc/（参照イベント0件）
+- **SWingVille** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **Sound TOY BOX** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **Sound hall 音穴** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **St. Louis** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **TUGBOAT TAISHO** — チェック先：公式サイト https://tugboat-taisho.jp/、公式X https://x.com/Tugboat_Taisho、公式Instagram https://www.instagram.com/tugboat_taisho/（参照イベント0件）
+- **VOXX（大阪市）** — チェック先：公式サイト https://live-voxx.com/（参照イベント0件）
+- **Vanda melilie** — チェック先：公式サイト https://www.livenaravandamelilie.com/（参照イベント0件）
+- **WAKAYAMA BASE** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **Wメリケン波止場** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **ZERO×KITCHEN** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **Zabi’s Bar ザビズバー** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **environment 0g [ zero-gauge ]** — チェック先：公式サイト https://nuthings.wordpress.com/（参照イベント0件）
+- **izumcho cafe** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **jazz inn take-5** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **museum cafe Vintage** — チェック先：公式サイト https://www.vintage-live.com/（参照イベント0件）
+- **octaveKyoto** — チェック先：公式サイト https://octavekyoto.com/（参照イベント0件）
+- **the cave KOBE** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **umeda TRAD** — チェック先：公式サイト https://umeda-trad.com/index.html（参照イベント0件）
+- **アイドルテラス** — チェック先：公式サイト https://livebar-story.jimdofree.com/（参照イベント0件）
+- **アコースティックバー オンチューン** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **アメリカ村 BEYOND／アメリカ村DROP（大阪市中央区）（一次ソース間で会場表記が矛盾・要確認）** — チェック先：公式サイト https://beyond-osaka.jp/、公式X https://twitter.com/BEYOND_OSAKA、公式Instagram https://www.instagram.com/beyond_bot/／頻度：月次／備考：公式カレンダーと公演詳細ページで確認（参照イベント0件）
+- **アルゴセブン** — チェック先：公式サイト http://www.algo7.jp、公式X https://x.com/ALGO7_osaka、公式Instagram https://www.instagram.com/algo7_osaka（参照イベント0件）
+- **アルテミス** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **エミュリボン** — チェック先：公式サイト https://live-cafe-bar.aimyouribbon.com/（参照イベント0件）
+- **エンターテイメントスペース BLOCK** — チェック先：公式サイト https://www.tokyo-dancelife.com/studio/kansai/osaka/block.html（参照イベント0件）
+- **オドラボスペース** — チェック先：公式サイト https://space.odolabo.com/（参照イベント0件）
+- **オーシャンブールバード** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **オープンマイクスペース＆バー Ｄ４５** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **オールドタイム** — チェック先：公式サイト http://www.first-take.co.jp/oldtime/main.cgi、公式X https://x.com/w_oldtime（参照イベント0件）
+- **カフェ萬屋宗兵衛** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **サラスバディ** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **サントリーバーヘンリー** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **ダブルキングカフェ** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **ナッシュビルウエスト** — チェック先：公式サイト http://www.nashville-west.net/top.htm（参照イベント0件）
+- **バンケットハウス** — チェック先：公式サイト https://com-rock-city.com/osaka-djeventrental-recommendation/（参照イベント0件）
+- **ビバリーヒルズ** — チェック先：公式サイト https://flower6.jp/、公式X https://x.com/nara_beverly、公式Instagram https://www.instagram.com/narabeverlyhills/（参照イベント0件）
+- **フォーク酒場 ガロ** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **ベルーム** — チェック先：公式サイト http://www.belle-net.co.jp/belle-room.html（参照イベント0件）
+- **ミッドナイト・サン** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **ミュージック倶楽部 バックステージ** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **ライブcafeキャロル** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **ライブハウス&レストラン ポチ** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **ライブホール 音太小屋** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **ライブ＆カフェ TWIN REVERB** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **伊丹ALWAYS** — チェック先：公式サイト https://www.alwaysitami.com/（参照イベント0件）
+- **伊丹STAGE** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **伊丹Tomorrow** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **元町ALWAYS** — チェック先：公式サイト http://always-motomachi.live/（参照イベント0件）
+- **十三ファンダンゴ（大阪市淀川区）** — チェック先：公式サイト http://www.fandango-go.com/（参照イベント0件）
+- **名村造船所跡地 parti** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **塚本エレバティ** — チェック先：e+会場ページ https://eplus.jp/sf/venue/5320160／備考：会場発のスケジュールは存在しない。出演バンド公式スケジュールとTIGETの会場名検索が唯一の実務経路（参照イベント0件）
+- **大阪 BEYOND** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）／頻度：月次／備考：公式カレンダーと公演詳細ページで確認（参照イベント0件）
+- **大阪 アメリカ村CLAPPER** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **大阪 戦国大統領** — チェック先：公式サイト http://sengokudaitouryou.com/（参照イベント0件）
+- **天満RAW TRACKS** — チェック先：公式サイト http://www.rawtracks.jp/（参照イベント0件）
+- **尼崎BLANTON** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **尼崎Live Spot Arrow** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **尼崎Mcuatro** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **川の駅はちけんや（大阪市中央区）** — チェック先：公式サイト https://8ken-ya.osaka/、登録簿：https://8ken-ya.osaka/event/、登録簿：https://episode-t21.jp/event/、登録簿：https://culture.institutfrancais.jp/（参照イベント0件）
+- **心斎橋FANJ** — チェック先：公式サイト http://www.s-fanj.com/（参照イベント0件）
+- **恋意帰屋Live** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **桜川neighborhood whole** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **梅田Shangri-La／Zepp Namba（表記競合・要確認）** — チェック先：公式サイト https://www.shan-gri-la.jp/、公式X https://twitter.com/umeda_ShangriLa（参照イベント0件）
+- **梅田ハードレイン** — チェック先：公式サイト http://hardrain-web.net/（参照イベント0件）
+- **横堤ガレージ** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **神戸 ホンキートンク** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **神戸108** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **神戸ALWAYS** — チェック先：公式サイト http://always-kobe.net/（参照イベント0件）
+- **神戸APPLAUSE** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **神戸CHICKEN GEORGE** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **神戸CREOLE** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **神戸Event Space Nagisanbo** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **神戸STAR CLUB** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **神戸Top Ten Club** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **神戸グレートブルー** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **神戸六甲アイランドfeel** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **芝川ビル モダンテラス（大阪市中央区）** — チェック先：公式サイト https://shibakawa-bld.net/terrace/（参照イベント0件）
+- **芦屋Left Alone** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **藤井寺 JAMJAM** — チェック先：公式サイト https://fujiiderajamjam.jimdofree.com/（参照イベント0件）
+- **豊岡DAYLIGHT** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **辛口本格カレー＆ライブ酒場 本町ポップ** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **難波ベアーズ** — チェック先：公式サイト https://namba-bears.main.jp/（参照イベント0件）
+- **音楽天国 京都河原町店（京都市）** — チェック先：公式サイト https://www.ongakutengoku.com/studiolist/kyotokawaramachi/（参照イベント0件）
+- **音楽酒場PUFF** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **ａｃｏｕｓｔｉｃ 弦** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+
+## シンガー・弾き語り系の小箱・カフェライブ（33件）
+
+- **cafe Room+** — チェック先：公式サイト https://cafe-room.com/／頻度：月次（参照イベント5件）
+- **QUAD BASE（姫路市）** — チェック先：公式Instagram https://www.instagram.com/quad.base/（参照イベント4件）
+- **歌う魚（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）／備考：心斎橋のシンガーソングライター系ライブ＆キッチン（Live&kitchen 歌う魚）（参照イベント4件）
+- **ufotable Cafe Osaka / マチ★アソビCAFE大阪（大阪市浪速区）** — チェック先：公式サイト https://www.ufotable.co.jp/cafe/（参照イベント3件）
+- **Cafe&Bal Magis JO-TERRACE店** — チェック先：公式Instagram https://www.instagram.com/magis_jo_terrace_osaka/（参照イベント2件）
+- **Chugai Grace Cafe 大阪店（大阪市中央区）** — チェック先：公式サイト https://chugai-grace-cafe.jp/（参照イベント2件）
+- **Studio&Café Make** — チェック先：公式サイト https://www5f.biglobe.ne.jp/~make/（参照イベント2件）
+- **なかちよ（茨木市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **伏見ライオンカフェ（京都市伏見区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **伽琉駝門カフェ（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **GREEN HOUSE Wald（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **MOGURA CAFE（兵庫県伊丹市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **MORGEN cafe and gallery ＋（豊中市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **POP iD CAFE&BAR season3** — チェック先：公式サイト http://popid.jp/（参照イベント1件）
+- **PeaceCafe（大阪市浪速区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **SPINIT COFFEE（大阪市城東区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ZUTTO COFFEE（吹田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **anywhere café OSAKA（大阪市住之江区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **cafe pop-inn（香芝市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **gorey cafe** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **un / une（大阪市阿倍野区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **くつろぎカフェ ろくさろん（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **オアシスドッグカフェ（淡路市）** — チェック先：公式サイト https://www.awajishimahighwayoasis.com/（参照イベント1件）
+- **ミュージック&ブックカフェギャラリー Quiet Holiday（姫路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ライヴ喫茶 亀（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **双園（京都市右京区）** — チェック先：公式サイト http://musiccafesoen.com/（参照イベント1件）
+- **大阪 do with cafe（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **森カフェ フレッシュピックル（加古川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **Brooklyn Parlor OSAKA** — チェック先：公式サイト https://brooklynparlor.co.jp/osaka/、公式X https://twitter.com/Brooklyn_Osaka（参照イベント0件）
+- **CAFE INDEPENDANTS** — チェック先：公式サイト http://www.cafe-independants.com/（参照イベント0件）
+- **MEMEME（メメメ）** — チェック先：公式サイト https://x.com/MEMEME_bar、公式X https://x.com/MEMEME_bar（参照イベント0件）
+- **ライブ＆カフェ madrigal** — チェック先：公式サイト https://twitter.com/Live_madrigal（参照イベント0件）
+- **喫茶FRONT** — チェック先：公式サイト http://www.otonamode.net/（参照イベント0件）
+
+## ライブバー（73件）
+
+- **お笑いLIVE BAR 楽屋A（大阪）** — チェック先：公式サイト https://gakuya-a.com/、公式X https://twitter.com/gakuyasode、公式Instagram https://www.instagram.com/gakuyasode/、登録簿：@gakuyasode／頻度：月次＋金曜（参照イベント35件）
+- **舞台袖（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント24件）
+- **真心場（大阪市中央区・心斎橋）** — チェック先：公式サイト https://www.mahorobalive.com/、公式サイト https://mahorobalive.com/／頻度：月次／備考：LIVE&BAR 真心場（心斎橋）（参照イベント16件）
+- **Music Bar HOKAGE（大阪市中央区）** — チェック先：公式サイト https://musicbarhokage.net/／頻度：月次（参照イベント14件）
+- **ソルナシエンテ（大阪市西成区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント13件）／備考：お笑い公演は主催側のTIGET告知が実質の確認経路（2026-12-04週末調査で「ひるね」「大喜利定例総会」の2シリーズをTIGETから発見・登録。TIGETの会場名検索を月次で回す）
+- **Live Bar BK（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント12件）
+- **お笑い＆バー １ＵＰ（京都市東山区）** — チェック先：登録簿：https://twitter.com/Bar_1upKyoto／頻度：月次（参照イベント10件）
+- **Garth Music Live & Bar（大阪市中央区）** — チェック先：公式サイト https://garth-bar.com/（参照イベント9件）
+- **Bright Moon（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント7件）
+- **キイロイエイ（大阪市浪速区）** — チェック先：登録簿：http://kiroiei.com/／頻度：月次（参照イベント7件）
+- **LIVE&BAR 真心場 -MAHOROBA-（大阪市中央区）** — チェック先：登録簿：https://www.mahorobalive.com/（コンソール追加は見送り：第1弾の「真心場」対象、公式サイト https://mahorobalive.com/／頻度：月次＋金曜／備考：LIVE&BAR 真心場（心斎橋）（参照イベント5件）
+- **Sound Bar Freja（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント5件）
+- **Live House 都雅都雅（京都市下京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント4件）
+- **ベルウッド（豊中市）** — チェック先：公式サイト https://bellwood-jp.com/（参照イベント3件）
+- **マジックバー French Drop** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **AZUL TERRACE** — チェック先：公式サイト https://azul-umeda.com/（参照イベント2件）
+- **COFFEE HOUSE 拾得（京都市上京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **FootRock&BEERS（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **Mizu no Oto（水ノ音・大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **Music Bar CODA** — チェック先：公式サイト https://bangboo.jp/（参照イベント2件）
+- **Music Bar SINKAGURA（大阪市中央区）** — チェック先：公式サイト https://sinkagura.tumblr.com/（参照イベント2件）
+- **kokorisu（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **ムジカジャポニカ（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **BAR THE UNION（岸和田市）** — チェック先：公式Instagram https://www.instagram.com/bar_the_union（参照イベント1件）
+- **COOKPARK** — チェック先：公式サイト https://cookpark.owst.jp/（参照イベント1件）
+- **Cafe & …（豊中市・豊中駅エリア、店名は要確認）** — チェック先：登録簿：https://cafe-room.com/／頻度：月次（参照イベント1件）
+- **Cellar Bar KENT（大阪市中央区）** — チェック先：公式サイト https://cellarbarkent.nomaki.jp/（参照イベント1件）
+- **LIVE & BAR バンダメリリー（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **LIVE BAR TAKE FIVE OSAKA（吹田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **LIVE HOUSE HOKAGE ほか複数会場** — チェック先：公式サイト https://musicbarhokage.net/／頻度：月次（参照イベント1件）
+- **Live Bar FANDANGO** — チェック先：公式サイト https://www.fandango-japan.com/（参照イベント1件）
+- **Live Bar Story（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **Live Bar WOOD STOCK（長岡京市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **Livebarケセラ（吹田市）** — チェック先：公式サイト https://livebar-kesera.com/（参照イベント1件）
+- **Mariana CAFE（大阪）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **Nara Tezukayama LiveSpot naueru（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **Soto（京都市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **cafe&bar Legato（大阪市中央区）** — チェック先：公式Instagram https://www.instagram.com/legatolinda/（参照イベント1件）
+- **ひみつのぽっぽっぽ堂（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **んとこ（大阪市中央区）** — チェック先：公式Instagram https://www.instagram.com/parkaholic2015/（参照イベント1件）
+- **クラムカフェ（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **テンシンランラン（大阪市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ハウリンバー（大阪市西淀川区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ハプナカフェ（大阪市鶴見区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ライブ&サロン 夜想（京都市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ライブスポット テンション（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **友安製作所Cafe＆Bar阿倍野・店舗前駐車場（大阪市阿倍野区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪 真心場** — チェック先：公式サイト https://mahorobalive.com/／備考：LIVE&BAR 真心場（心斎橋）（参照イベント1件）
+- **惑星みかん（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **水ノ音（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸三宮ハッピージャック（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **結音茶舗（大阪市中央区・谷町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **陰陽 ネガポジ（京都市右京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **難波 music bar S.O.Ra.（大阪市浪速区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **Acorstic Live&Bar Story** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **Acoustic Live Bar Music Lover’s** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **Cafe & Live Bar NeoGarataku** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **FabCafe Kyoto（京都市下京区）** — チェック先：公式サイト https://fabcafe.com/jp/kyoto/（参照イベント0件）
+- **Funk Bar Zip** — チェック先：公式サイト http://zippy1.net/（参照イベント0件）
+- **Live&Bar TONGA** — チェック先：公式サイト https://x.com/live_bar_tonga、公式Instagram https://www.instagram.com/live_bar_tonga/（参照イベント0件）
+- **Music Bar ABBEYROAD** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **Music Bar Presence** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **Music&SoundLive BarBK** — チェック先：公式サイト https://x.com/amusementbk、公式X https://x.com/LiveBarBK、公式Instagram https://www.instagram.com/live_bar_bk/（参照イベント0件）
+- **Otis Blue** — チェック先：公式サイト https://otis-blue.jimdofree.com/（参照イベント0件）
+- **episode（大阪市北区）** — チェック先：公式サイト https://episode-t21.jp/、公式Instagram https://www.instagram.com/episode_t21/、登録簿：https://8ken-ya.osaka/event/、登録簿：https://episode-t21.jp/event/、登録簿：https://culture.institutfrancais.jp/（参照イベント0件）
+- **livebar B-flat** — チェック先：公式サイト http://bflat.in/（参照イベント0件）
+- **ニシナリPEAC** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **フラットフラミンゴ** — チェック先：公式サイト https://flat-flamingo.bar/（参照イベント0件）
+- **北新地CRC** — チェック先：公式サイト https://com-rock-city.com/（参照イベント0件）
+- **大和高田jam stock** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **弾き語りLIVE BAR MK2** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **理科BAR** — チェック先：公式サイト https://r.gnavi.co.jp/a0hj683g0000/（参照イベント0件）
+- **神戸Music Bar Ellies** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+
+## アイドル系の小箱・劇場（33件）
+
+- **アメリカ村 BEYOND（大阪市中央区）** — チェック先：公式サイト https://beyond-osaka.jp/、公式X https://twitter.com/BEYOND_OSAKA、公式Instagram https://www.instagram.com/beyond_bot/／頻度：月次／備考：公式カレンダーと公演詳細ページで確認（参照イベント40件）
+- **TAKARA OSAKA（大阪市天王寺区）** — チェック先：公式サイト https://takara-live.com/osaka/／頻度：月次（参照イベント39件）
+- **心斎橋 VARON（大阪市中央区）** — チェック先：公式サイト http://osaka-varon.jp/、公式X https://twitter.com/LIVEHOUSE_VARON、登録簿：@LIVEHOUSE_VARON／頻度：月次（参照イベント35件）
+- **SOUNDNOTE OSAKA（大阪市浪速区・日本橋）** — チェック先：公式サイト https://soundnote.osaka.jp/、公式X https://x.com/SOUNDNOTE_OSAKA、登録簿：@SOUNDNOTE_OSAKA、登録簿：@AiTai_MUSEN、公式X @SOUNDNOTE_OSAKA、TIGET主催者ページ https://tiget.net/users/551971／頻度：月次／備考：公式スケジュールはWebで読めない。公式XとTIGET主催者ページ（Fairy-Tales大阪と同一主催）が一次経路。常連のTimeTreeも併用（参照イベント27件）
+- **NUMBER GATE（大阪市中央区）** — チェック先：公式サイト http://www.numbergate.site/／頻度：月次（参照イベント25件）
+- **OSAKA RUIDO（大阪市中央区）** — チェック先：公式サイト http://www.ruido.org/osaka/、公式X https://twitter.com/osakaruido、登録簿：@osakaruido／頻度：月次（参照イベント25件）
+- **NMB48劇場（大阪市浪速区）** — チェック先：公式サイト https://www.nmb48.com/theater/（参照イベント20件）
+- **MUSE BOX（大阪市）** — チェック先：公式サイト https://twitter.com/musebox_osaka、登録簿：@musebox_osaka／頻度：月次（参照イベント17件）
+- **ナンバーゲート（大阪市中央区）** — チェック先：登録簿：http://www.numbergate.site/／頻度：月次（参照イベント15件）
+- **心斎橋KuRaGe** — チェック先：公式サイト https://livehouse-kurage.com/／頻度：月次（参照イベント15件）
+- **仮面女子シアター（大阪市中央区）** — チェック先：公式サイト https://kamen-joshi.com/theater/、登録簿：https://livepocket.jp/p/myzz0、LivePocket販売元ページ https://livepocket.jp/p/myzz0／頻度：月末／備考：LivePocketの販売元「株式会社クリーブラッツ大阪」のページと会場名検索が経路（参照イベント14件）
+- **PLUSWIN HALL VILLEBOA（大阪市西区）** — チェック先：公式サイト https://www.pluswin-hall.com/blank-1-1、登録簿：https://www.pluswin-hall.com/／頻度：月次（参照イベント13件）
+- **Fairy-Tales大阪（大阪市浪速区・日本橋）** — チェック先：公式サイト https://fairy-tales.osaka.jp/、公式X @fairytalesosaka、公式X @fairytalesosaka、TIGET主催者ページ https://tiget.net/users/551971／頻度：月次／備考：公式スケジュールはWebで読めない。公式XとTIGET主催者ページ（SOUNDNOTE OSAKAと同一主催）が一次経路（参照イベント12件）
+- **大阪CDCBOX（大阪市）** — チェック先：公式サイト https://cdc-box.com/、公式X https://x.com/CDC_BOX、公式Instagram https://www.instagram.com/cdc_box、登録簿：@CDC_BOX、登録簿：@cdc_box／頻度：月次（参照イベント10件）
+- **WAXX（大阪市中央区・長堀橋）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント9件）
+- **アイドル飯店** — チェック先：公式サイト https://twitter.com/idolhanten、公式X https://x.com/idolhanten、公式Instagram https://www.instagram.com/idolhanten、登録簿：@idol_hanten、登録簿：@idolhanten、登録簿：https://lit.link/idolhanten、登録簿：https://timetr.ee/p/idolhanten2022（イベント情報＆営業予定の告知ハブ。JS必須でテキスト取得不可のため、公式X @idolhanten／頻度：毎夜チェック＋金曜週末／備考：変なホテル大阪 なんば1F。キャストのシフト告知・バー営業告知はイベントではない（公演・オフ会・トーク・撮影会のみ対象）（参照イベント9件）
+- **A-kukan（東大阪市）** — チェック先：公式サイト https://sakura-ent.com/、登録簿：https://kobe-kirakukan.jp/performances/、登録簿：https://kobe-kirakukan.jp/ticket/（参照イベント8件）
+- **フェアリーテイルズ大阪（大阪市浪速区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント8件）
+- **心斎橋Bigtwin Diner SHOVEL（大阪市中央区）** — チェック先：公式サイト https://www.bigtwin-diner.com/／頻度：月次（参照イベント8件）
+- **246 LIVE HOUSE GABU（大阪市淀川区）** — チェック先：公式サイト https://widewindows.com/gabu/／頻度：月次（参照イベント7件）
+- **西九条 BRAND NEW（大阪市此花区）** — チェック先：公式サイト http://www.brandnew-osaka.com/／頻度：月次（参照イベント7件）
+- **なにわGROWUP（大阪市中央区）** — チェック先：公式サイト https://naniwa-gu.com/／頻度：月次（参照イベント6件）
+- **CIRCUS OSAKA（大阪市中央区）** — チェック先：登録簿：https://circus-osaka.com/（公式X、登録簿：@circus_osaka／頻度：月次＋金曜（参照イベント5件）
+- **ROKA KYOTO（京都市中京区）** — チェック先：登録簿：https://kyoto-roka.com/／頻度：月次＋金曜（参照イベント5件）
+- **なんばミルラリ** — チェック先：公式サイト https://www.milulari.com/（参照イベント5件）
+- **aiDolce（神戸市中央区・三宮）** — チェック先：登録簿：https://aidolce.com/（レンタルカフェ／イベントスペース。カレンダー式スケジュールはなく／頻度：月次＋金曜（参照イベント4件）
+- **クラブ マーキュリー（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント4件）
+- **長堀橋WAXX（大阪）** — チェック先：公式サイト https://www.waxx-osaka.com/、公式X https://x.com/WAXX_OSAKA（参照イベント4件）
+- **PLUSWIN HALL 大阪（大阪市西区）** — チェック先：公式サイト https://www.pluswin.net/osaka、公式X https://x.com/mh_klovers（参照イベント3件）
+- **インテックス大阪 5号館（大阪市住之江区）** — チェック先：イベントカレンダー https://www.intex-osaka.com/／備考：★必須確認先。1〜6号館。一般参加可のイベントのみ対象（参照イベント3件）
+- **サウンドノート大阪** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **難波メレ** — チェック先：公式サイト https://namba-mele.com/、公式X https://x.com/NAMBA_Mele、公式Instagram https://www.instagram.com/nambamele/（参照イベント3件）
+- **LIVEHOUSE SOUNDNOTE OSAKA（大阪市浪速区）** — チェック先：公式サイト https://twitter.com/SOUNDNOTE_OSAKA、公式X @SOUNDNOTE_OSAKA、TIGET主催者ページ https://tiget.net/users/551971／頻度：月次／備考：公式スケジュールはWebで読めない。公式XとTIGET主催者ページ（Fairy-Tales大阪と同一主催）が一次経路。常連のTimeTreeも併用（参照イベント1件）
+
+## DJ・クラブ（6件）
+
+- **GOAT（和歌山市）** — チェック先：登録簿：https://5-skit.com/susami/（参照イベント4件）
+- **club JOULE** — チェック先：公式サイト https://club-joule.com/、公式Instagram https://www.instagram.com/clubjoule_official/、登録簿：@clubjoule_official／頻度：月次（参照イベント4件）
+- **Madam Woo Osaka（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **Marco Nostalgy（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **PICCADILLY PREMIUM OSAKA（大阪市北区）** — チェック先：公式サイト http://clubpiccadilly.jp/（参照イベント1件）
+- **クラブバニー梅田（大阪市北区）** — チェック先：公式Instagram https://www.instagram.com/bunnyumeda/（参照イベント1件）
+
+## ダンスイベント会場・スタジオ系（24件）
+
+- **SPACE A-Sh（大阪市北区）** — チェック先：公式サイト https://www.space-ash.com/、登録簿：https://www.dancedelight.net、登録簿：http://repoll-fx.com、登録簿：https://alljapansuperkids.com、登録簿：https://dancealivejapan.com、登録簿：https://high-dan.com、登録簿：https://www.usa-j.jp、登録簿：@unidol_kansai、登録簿：@the_throne_dance／頻度：月次＋金曜（参照イベント15件）
+- **梅田芸術劇場 メインホール（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント6件）
+- **SPACE14（大阪市中央区）** — チェック先：登録簿：https://japanbellydance.com/event、登録簿：https://cujfes.agekke-sp.co.jp/／頻度：月次（参照イベント4件）
+- **スタジオ ラクーナ（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **京都METRO（京都市中京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **神戸ポートオアシス（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **246スタジオWEST（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **STREET DANCE SCHOOL BOOM（茨木市）** — チェック先：公式サイト http://danceschool-boom.com/、公式Instagram https://www.instagram.com/streetdanceschoolboom（参照イベント2件）
+- **B-TRIBE チョコレートホール本校（京都市南区）** — チェック先：公式サイト https://www.b-tribe.co.jp/（参照イベント1件）
+- **BASS ON TOP アカペラスタジオ天王寺（大阪市天王寺区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **CHOCONA DANCE STUDIO（島本町）と推定されるが未確認** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **CLstudio（兵庫県伊丹市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **Dance Studio OwL（神戸市兵庫区）** — チェック先：公式サイト https://sites.google.com/view/studio-owl031、公式Instagram https://www.instagram.com/studio.owl_031/（参照イベント1件）
+- **EN Creative Studio（尼崎市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **KARAKURIスタジオ（大阪市浪速区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **LAB3 吹田（吹田市）** — チェック先：公式サイト https://www.studio-lab3.com/suita/map/、公式Instagram https://www.instagram.com/lab3_suita/（参照イベント1件）
+- **STUDIO FLOW（尼崎市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **スタジオフォック** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ダンスホール紅花（彦根市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **島村楽器イオンモール大日店スタジオ（守口市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **未来ワークスタジオ（大阪市・京阪野江）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **スタジオ246 KYOTO** — チェック先：公式サイト https://soundstudio246.com/kyoto/（参照イベント0件）
+- **スタジオ246WEST** — チェック先：公式サイト https://widewindows.com/246west/（参照イベント0件）
+- **スタジオACT** — チェック先：公式サイト http://act-21.net/（参照イベント0件）
+
+## ホール・劇場（168件）
+
+- **よしもと漫才劇場（大阪市中央区）** — チェック先：公式サイト https://manzaigekijyo.yoshimoto.co.jp/、登録簿：https://feed-api.yoshimoto.co.jp/fany/theater/v1?theater=<劇場slug>&venue=01&date_from=YYYYMMDD&date_to=YYYYMMDD`、登録簿：https://dotonbori.yoshimoto.co.jp/／頻度：週次（参照イベント159件）
+- **なんばグランド花月（大阪市中央区）** — チェック先：公式サイト https://ngk.yoshimoto.co.jp/、公式X https://x.com/namba_g_kagetsu、公式Instagram https://www.instagram.com/nambagrandkagetsu/、登録簿：https://feed-api.yoshimoto.co.jp/fany/theater/v1?theater=<劇場slug>&venue=01&date_from=YYYYMMDD&date_to=YYYYMMDD`、登録簿：https://dotonbori.yoshimoto.co.jp/／頻度：週次（参照イベント118件）
+- **森ノ宮よしもと漫才劇場（大阪市中央区）** — チェック先：公式サイト https://morinomiya-manzaigekijyo.yoshimoto.co.jp/、公式X https://twitter.com/morinomiya_mngk、公式Instagram https://www.instagram.com/morinomiya_mngk/、登録簿：https://feed-api.yoshimoto.co.jp/fany/theater/v1?theater=<劇場slug>&venue=01&date_from=YYYYMMDD&date_to=YYYYMMDD`、登録簿：https://dotonbori.yoshimoto.co.jp/／頻度：週次（参照イベント92件）
+- **よしもと道頓堀シアター（大阪市中央区）** — チェック先：登録簿：https://dotonbori.yoshimoto.co.jp/／頻度：週次（参照イベント77件）
+- **COOL JAPAN PARK OSAKA（大阪市）** — チェック先：公式サイト https://cjpo.jp/／頻度：月次（参照イベント43件）
+- **フェスティバルホール（大阪市北区）** — チェック先：公式サイト https://www.festivalhall.jp/／頻度：月次（参照イベント38件）
+- **南座（京都市東山区）** — チェック先：公式サイト https://www.shochiku.co.jp/play/theater/minamiza/（参照イベント38件）
+- **梅田芸術劇場（大阪市）** — チェック先：公式サイト https://www.umegei.com/（参照イベント35件）
+- **ロームシアター京都（京都市左京区）** — チェック先：公式サイト https://rohmtheatrekyoto.jp/（参照イベント33件）
+- **新歌舞伎座（大阪市天王寺区）** — チェック先：公式サイト https://www.shinkabukiza.co.jp/（参照イベント32件）
+- **心斎橋角座（大阪市中央区）** — チェック先：公式サイト https://www.shochikugeino.co.jp/kadoza/、登録簿：https://www.shochikugeino.co.jp/kadoza_category/shinsaibashi/、登録簿：@happi_channel、登録簿：@happichannel／頻度：月次（参照イベント29件）
+- **サンケイホールブリーゼ（大阪市北区）** — チェック先：公式サイト https://www.sankeihallbreeze.com/／頻度：月次（参照イベント28件）
+- **神戸国際会館 こくさいホール（神戸市中央区）** — チェック先：公式サイト https://www.kih.co.jp/kokusaihall/／頻度：月次（参照イベント27件）
+- **フェニーチェ堺（堺市堺区）** — チェック先：公式サイト https://www.fenice-sacay.jp/／頻度：月次（参照イベント23件）
+- **ザ・シンフォニーホール（大阪市北区）** — チェック先：公式サイト https://www.symphonyhall.jp/、公式X https://x.com/thesymphonyhall、登録簿：@thesymphonyhall／頻度：月次（参照イベント21件）
+- **京都劇場（京都市下京区）** — チェック先：公式サイト https://www.kyoto-gekijo.com/／頻度：月次（参照イベント21件）
+- **森ノ宮ピロティホール（大阪市中央区）** — チェック先：公式サイト https://www.piloti-hall.jp/／頻度：月次（参照イベント19件）
+- **オリックス劇場（大阪市西区）** — チェック先：公式サイト https://www.orixtheater.jp/／頻度：月次（参照イベント18件）
+- **ABCホール（大阪市福島区）** — チェック先：公式サイト https://www.asahi.co.jp/abchall/（参照イベント17件）
+- **大阪城ホール（大阪市中央区）** — チェック先：公式サイト https://www.osaka-johall.com/、公式X https://x.com/osakajohall、登録簿：@osakajohall、登録簿：https://www.wakayama-johall.jp/／頻度：月次（参照イベント17件）
+- **国立文楽劇場（大阪市）** — チェック先：登録簿：https://www.ntj.jac.go.jp/schedule/bunraku/（参照イベント16件）
+- **SkyシアターMBS（大阪市北区）** — チェック先：公式サイト https://stm-mle.jp/／頻度：月次（参照イベント15件）
+- **南海浪切ホール（岸和田市）** — チェック先：公式サイト https://namikiri.jp/／頻度：月次（参照イベント15件）
+- **なら100年会館（奈良市）** — チェック先：公式サイト https://www.nara100.com/、公式X https://twitter.com/nara100nen、登録簿：@nara100nen／頻度：月次（参照イベント14件）
+- **神戸文化ホール（神戸市中央区）** — チェック先：公式サイト https://www.kobe-bunka.jp/（参照イベント14件）
+- **ウイングフィールド** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント13件）
+- **TMD hall（大阪市）** — チェック先：公式サイト https://tmdhall.jp/／頻度：月次（参照イベント12件）
+- **アクリエひめじ（姫路市）** — チェック先：公式サイト https://www.himeji-ccc.jp/、公式X https://twitter.com/Arcrea_HIMEJI、公式Instagram https://www.instagram.com/arcrea_himeji/、登録簿：@Arcrea_HIMEJI、登録簿：@arcrea_himeji／頻度：月次（参照イベント12件）
+- **NHK大阪ホール（大阪市中央区）** — チェック先：公式サイト https://www.nhk-osakahall.jp/／頻度：月次（参照イベント11件）
+- **ライブシアター なんば白鯨** — チェック先：公式サイト http://hakugei.net/／頻度：月次（参照イベント11件）
+- **GRAFFY HALL（大阪市）** — チェック先：公式サイト https://graffy.jp/、登録簿：https://frontline.themedia.jp/、登録簿：https://www.instagram.com/frontline2008/、登録簿：@frontline2008／頻度：週次（参照イベント10件）
+- **世界館（大阪市）** — チェック先：公式サイト https://www.theater-sekaikan.com/（参照イベント10件）
+- **大阪府立国際会議場（大阪市北区）** — チェック先：公式サイト https://www.gco.co.jp/、公式X https://x.com/grandcube_osaka、公式Instagram https://www.instagram.com/grandcube_osaka/、登録簿：@grandcube_osaka／頻度：月次（参照イベント10件）
+- **近鉄アート館（大阪府）** — チェック先：公式サイト http://www.kintetsuartkan.jp/（参照イベント10件）
+- **THEATRE E9 KYOTO（京都市）** — チェック先：登録簿：https://theatre-e9.or.jp/、登録簿：https://askyoto.or.jp/e9/（参照イベント8件）
+- **扇町ミュージアムキューブ CUBE02（大阪市北区南扇町6-26）** — チェック先：公式サイト https://omcube.jp/、公式X https://twitter.com/om_cube（参照イベント8件）
+- **東京建物 Brillia HALL 箕面** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント7件）
+- **YES THEATER（大阪市浪速区）** — チェック先：公式サイト http://yes-theater.com/、公式X https://x.com/YESTHEATER1、公式Instagram https://www.instagram.com/yes_theater（参照イベント6件）
+- **京都・紫明会館（登録有形文化財）** — チェック先：公式サイト https://www.reallink.or.jp/about/rental/／頻度：月次（参照イベント6件）
+- **宝塚大劇場（宝塚市）** — チェック先：登録簿：https://kageki.hankyu.co.jp/（宝塚歌劇公式。公演別の日程ページで確認、登録簿：https://kageki.hankyu.co.jp/revue/2026/elisabeth/schedule_takarazuka.html／頻度：月次（参照イベント6件）
+- **神戸三宮シアター・エートー（神戸市中央区）** — チェック先：登録簿：http://www.a-to-kobe.jp/／頻度：月次（参照イベント6件）
+- **神戸新開地・喜楽館（神戸市兵庫区）** — チェック先：公式サイト https://kobe-kirakukan.jp/、登録簿：https://kobe-kirakukan.jp/performances/、登録簿：https://kobe-kirakukan.jp/ticket/（参照イベント6件）
+- **香芝市ふたかみ文化センター（香芝市）** — チェック先：公式サイト https://kashiba-mirai.com/about_futakami、登録簿：https://kashiba-mirai.com/、登録簿：@kashibamirai（参照イベント6件）
+- **EVANS CASTLE HALL（奈良県）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント5件）
+- **アザレアホール（御所市）** — チェック先：公式サイト https://azaleahall-gose.jp/／頻度：月次（参照イベント5件）
+- **インディペンデントシアター2nd（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント5件）
+- **ギア専用劇場（ART COMPLEX 1928）** — チェック先：公式サイト https://www.gear.ac/／頻度：月次（参照イベント5件）
+- **住友生命いずみホール（大阪市中央区）** — チェック先：公式サイト https://www.izumihall.jp/／頻度：月次（参照イベント5件）
+- **松下IMPホール（大阪市中央区）** — チェック先：公式サイト https://www.kanden-kaijyou.jp/event_hole/imp/／頻度：月次（参照イベント5件）
+- **エル・おおさか（大阪市中央区）** — チェック先：公式サイト https://www.l-osaka.or.jp/／頻度：月次（参照イベント4件）
+- **動楽亭（大阪）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント4件）
+- **大和高田さざんかホール（大和高田市）** — チェック先：公式サイト https://www.city.yamatotakada.nara.jp/sazankahall/（参照イベント4件）
+- **DREAM SQUARE HALL（吹田市・江坂）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **さかい利晶の杜（堺市堺区）** — チェック先：公式サイト https://www.sakai-rishonomori.com/（参照イベント3件）
+- **わかさの舞台（京都市下京区）** — チェック先：登録簿：https://www.wakasa.jp/np/wakasa-co/（参照イベント3件）
+- **ザ･フェニックスホール** — チェック先：公式サイト https://phoenixhall.jp/、公式X https://x.com/PhoenixHall_O（参照イベント3件）
+- **シアターセブン（大阪市淀川区）** — チェック先：公式サイト https://www.theater-seven.com/（参照イベント3件）
+- **ドルチェ・アーティストサロン大阪（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **京都コンサートホール 大ホール（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **大阪四季劇場（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **大阪城野外音楽堂** — チェック先：登録簿：https://www.osakacastlepark.jp/（参照イベント3件）
+- **大阪市立西区民センター（大阪市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **梅田呉服座（大阪市北区）** — チェック先：公式サイト https://gofukuza.com/umeda（参照イベント3件）
+- **池田呉服座（池田市）** — チェック先：公式サイト https://gofukuza.com/ikeda（参照イベント3件）
+- **西宮市プレラホール（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **ATC南港サンセットホール（大阪市住之江区）** — チェック先：登録簿：https://rihopiano.wixsite.com/rihopiano、イベント情報 https://www.atc-co.com/／頻度：月次／備考：★必須確認先（南港ATC）。ATCホール・ITMホール・シーサイドステージ・ピロティ広場・ATCギャラリー・Green eco plaza（参照イベント2件）
+- **AiiA 2.5 Theater Kobe** — チェック先：公式サイト https://aiia-theater.com/、公式X https://x.com/aiia_theater、公式Instagram https://www.instagram.com/aiia_theater_kobe（参照イベント2件）
+- **HEP HALL（大阪）** — チェック先：公式サイト https://hephall.jp/（参照イベント2件）
+- **KBSホール（京都市上京区）** — チェック先：公式サイト http://www.kbs-c.co.jp/kbs_h/、公式X https://x.com/kbskyoto_web（参照イベント2件）
+- **インディペンデントシアター1st（大阪市・日本橋）** — チェック先：登録簿：https://independent-theatre.jp/（参照イベント2件）
+- **テレビ大阪本社1階ホール** — チェック先：公式サイト https://www.tv-osaka.co.jp/、公式X https://x.com/tvosendenbu1、公式Instagram https://www.instagram.com/_tv.osaka/（参照イベント2件）
+- **テンポハーバーシアター（大阪市港区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **ドルチェ･アートホール Osaka** — チェック先：公式サイト https://www.dolce.co.jp/salon/dolce_art_hall_osaka/（参照イベント2件）
+- **ライブシアターなんば紅鶴（大阪市中央区）** — チェック先：公式サイト http://benitsuru.net/（参照イベント2件）
+- **ワッハ上方（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **京都コンサートホール 小ホール** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **京都府立けいはんなホール（精華町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **京都教育文化センター（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **先斗町歌舞練場（京都市中京区）** — チェック先：公式サイト https://www.kamogawa-odori.com/（参照イベント2件）
+- **大淀町文化会館（大淀町）** — チェック先：公式サイト https://www.town.oyodo.lg.jp/（参照イベント2件）
+- **大阪城音楽堂（大阪市中央区）** — チェック先：公式サイト https://www.osakacastlepark.jp/ongakudo/、登録簿：https://www.osakacastlepark.jp/（参照イベント2件）
+- **姫路キャスパホール（姫路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **宇陀市文化会館（宇陀市）** — チェック先：公式サイト https://www.city.uda.lg.jp/soshiki/44/、公式Instagram https://www.instagram.com/kagirohi_hall/、登録簿：https://www.city.uda.lg.jp/soshiki/44/1046.html／頻度：月次（参照イベント2件）
+- **新世界ZAZA（大阪市）** — チェック先：公式サイト https://www.vitalartbox.com/zaza/、登録簿：https://www.shochikugeino.co.jp/kadoza_category/shinsaibashi/、登録簿：@happi_channel、登録簿：@happichannel／頻度：月次（参照イベント2件）
+- **旧アソンブレホール（淡路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **旧河澄家（東大阪市）** — チェック先：公式サイト https://kyu-kawazumike.jp/（参照イベント2件）
+- **服部緑地（都市緑化植物園）（豊中市）** — チェック先：公式サイト https://hattori-ryokuchi.com/guide/concerthall/、登録簿：https://www.pref.osaka.lg.jp/o130140/koen/link/event.html、登録簿：https://hattori-ryokuchi.com/／頻度：月次（参照イベント2件）
+- **此花千鳥亭（大阪市此花区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **祇園呉服座（京都市東山区）** — チェック先：公式サイト https://gofukuza.com/gion（参照イベント2件）
+- **神戸市産業振興センター ハーバーホール（神戸市中央区）** — チェック先：公式サイト https://kobe-ipc.or.jp/facility/hall（参照イベント2件）
+- **神戸朝日ホール（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **紫明会館（京都）** — チェック先：登録簿：https://www.reallink.or.jp/about/rental/／頻度：月次（参照イベント2件）
+- **華舞台 星天座** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **葛城市新庄文化会館（葛城市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **豊郷小学校旧校舎群（豊郷町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **風見鶏の館（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **高槻城公園芸術文化劇場 南館（高槻市）** — チェック先：公式サイト https://www.takatsuki-bsj.jp/tat/（参照イベント2件）
+- **鴻池新田会所（東大阪市）** — チェック先：公式サイト https://konoike-kaisho.jp/（参照イベント2件）
+- **ArtTheater dB KOBE（神戸市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **M studio** — チェック先：登録簿：@bainanzatwi、登録簿：@suzunariza（参照イベント1件）
+- **RHYコンサートサロン 大阪梅田（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **SHOWAグループ市民会館 小ホール（兵庫県）** — チェック先：公式サイト https://www.kakogawa-shimin.jp/（参照イベント1件）
+- **TEMPO HARBOR THEATER（大阪）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **T・Bホール（大阪市中央区）** — チェック先：公式サイト https://www.takarabelmont.co.jp/main/tbh/（参照イベント1件）
+- **YOSHUホール（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **がんこ座** — チェック先：公式サイト https://gankoza.jp/、登録簿：@bainanzatwi、登録簿：@suzunariza（参照イベント1件）
+- **すみのえ舞昆ホール（大阪市住之江区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **やまと座** — チェック先：公式サイト http://www.yamatoza.com（参照イベント1件）
+- **アソンブレホール（淡路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **イオンシネマ加古川（兵庫県・映画館会場）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **イオンシネマ茨木（映画館会場）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **クレアホール・ふせ（東大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **コウキ商事株式会社・本社ホール（天理市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **シルキーホール（八尾市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **スタジオ阿波橋（京都市伏見区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **スモールシアターKIKI（大阪市・千林）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ツギハギ荘（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ナレッジシアター（グランフロント大阪北館４階）** — チェック先：公式サイト http://kc-i.jp/facilities/theater/（参照イベント1件）
+- **ヒューリックホール京都（京都市）** — チェック先：公式サイト https://hulic-hall-kyoto.com/（参照イベント1件）
+- **ライティホール（東大阪市）** — チェック先：公式サイト https://www.lighty-hall.com/（参照イベント1件）
+- **七福座** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **中筋地域交流センター（高砂市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **元町映画館（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **兵庫県立淡路文化会館（淡路市）** — チェック先：公式サイト https://www.awaji-bunkakaikan.jp/（参照イベント1件）
+- **千成座** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **南港サンセットホール（大阪市住之江区）** — チェック先：登録簿：https://rihopiano.wixsite.com/rihopiano／頻度：月次（参照イベント1件）
+- **四貫島演芸場** — チェック先：登録簿：@bainanzatwi、登録簿：@suzunariza（参照イベント1件）
+- **堂島リバーフォーラム（大阪）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **天照劇場** — チェック先：登録簿：@bainanzatwi、登録簿：@suzunariza（参照イベント1件）
+- **太子町立万葉ホール（太子町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **宝塚シネ・ピピア（宝塚市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **寝屋川アルカスホール（寝屋川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **布施PEベース（東大阪市・布施）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **慶雲館（長浜市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **旧グッゲンハイム邸（神戸市垂水区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **旧三井家下鴨別邸（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **旧朝倉家住宅（丹波市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **旧杉山家住宅（富田林市）** — チェック先：公式サイト https://jinaimachi.net/（参照イベント1件）
+- **林田大庄屋旧三木家住宅（姫路市）** — チェック先：公式サイト https://npo-shinpoohayashida.net（参照イベント1件）
+- **波切ホール（岸和田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **浪速クラブ** — チェック先：公式サイト https://naniwaclub.jp/（参照イベント1件）
+- **瓢箪山劇場（東大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **田並劇場（串本町）** — チェック先：公式サイト https://tanami.jp/（参照イベント1件）
+- **田原本青垣生涯学習センター（田原本町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸ラピスホール（神戸市兵庫区）** — チェック先：公式サイト https://lapis-hall.jp/（参照イベント1件）
+- **神戸芸術センター（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **聖天通劇場（大阪市福島区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **西成結劇場** — チェック先：登録簿：@bainanzatwi、登録簿：@suzunariza（参照イベント1件）
+- **西神中央ホール（神戸市）** — チェック先：公式サイト https://seishin-hall.jp/（参照イベント1件）
+- **西脇市市民交流施設オリナス（西脇市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **豊岡市出石 永楽館（豊岡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **重要文化財旧杉山家住宅（富田林市）** — チェック先：公式サイト https://jinaimachi.net/（参照イベント1件）
+- **関西日仏学館（京都市左京区）** — チェック先：公式サイト https://institutfrancais.jp/kansai/、登録簿：https://8ken-ya.osaka/event/、登録簿：https://episode-t21.jp/event/、登録簿：https://culture.institutfrancais.jp/、登録簿：https://www.institutfrancais.jp/kansai/／頻度：月次（参照イベント1件）
+- **関西複数映画館（TOHOシネマズ梅田、大阪ステーションシティシネマ、109シネマズ箕面、MOVIX京都、TOHOシネマズ二条、kino cinema神戸国際ほか）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **難波御堂筋ホール** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **音楽文化堂ホール（和歌山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **FunxFam劇場** — チェック先：公式サイト https://www.marinacity.com/marinacity/、公式X https://x.com/FunxFam_official、公式Instagram https://www.instagram.com/funxfam_official/（参照イベント0件）
+- **うめきたSHIPホール** — チェック先：公式サイト https://www.gfo-ad.jp/event.html（参照イベント0件）
+- **りんくう野外文化音楽堂** — チェック先：公式サイト https://osaka-chorus-mice.chorusmice.com/（参照イベント0件）
+- **シロトピア記念公園 野外音楽堂（姫路市）** — チェック先：公式サイト https://www.city.himeji.lg.jp/kanko/0000004650.html（参照イベント0件）
+- **スターシャワーの森音楽堂 スピカホール（佐用町）** — チェック先：公式サイト https://www.town.sayo.lg.jp/cms-sypher/www/info/detail.jsp?id=996（参照イベント0件）
+- **京都タワーホテル（京都市）** — チェック先：公式サイト https://www.kyoto-towerhotel.jp/facility/（参照イベント0件）
+- **円山公園音楽堂（京都市）** — チェック先：公式サイト https://kyoto-artbox.jp/facilities/1134/（参照イベント0件）
+- **千里朝日Ａ＆Ｈホール** — チェック先：公式サイト http://www.senri-ah.com/、登録簿：https://www.dancedelight.net、登録簿：http://repoll-fx.com、登録簿：https://alljapansuperkids.com、登録簿：https://dancealivejapan.com、登録簿：https://high-dan.com、登録簿：https://www.usa-j.jp、登録簿：@unidol_kansai、登録簿：@the_throne_dance／頻度：月次＋金曜（参照イベント0件）
+- **大阪市淀屋橋駅周辺ホール（会場名要確認）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **宮川町歌舞練場（京都市東山区）** — チェック先：公式サイト https://www.miyagawacho.jp/kaburenjo/（参照イベント0件）
+- **扇町ミュジアムキューブ（大阪市）** — チェック先：公式サイト https://omcube.jp/（参照イベント0件）
+- **朝日生命ホール** — チェック先：公式サイト https://www.sunskyroom.jp/（参照イベント0件）
+
+## モール・商業施設（332件）
+
+- **ヨドバシカメラ マルチメディア梅田（大阪市北区）** — チェック先：公式サイト https://www.yodobashi.com/ec/store/0081/、公式X https://x.com/yodobashi_umed、登録簿：https://favezone.jimdofree.com/、登録簿：@hankyu_event、公式X @yodobashi_umed、FaveZone公式 https://favezone.jimdofree.com/、ニュース一覧 https://www.yodobashi.com/ec/news/list/?store=0081&kind=0002／頻度：毎週／備考：★必須確認先。総合カレンダーは無く店舗ニュースも全件ではない。4ステージ（地下2階ヨドバシホール／1F阪急側イベントスペース／2F LINKS広場／リンクス梅田地下1階リンクスプラザ）を分けて確認。FaveZoneにはBIG STEP・河原町オーパ・ミント神戸のイベントも出るが登録は開催施設側（参照イベント52件）
+- **グランフロント大阪（大阪市北区）** — チェック先：公式サイト https://www.grandfront-osaka.jp/、公式Instagram https://www.instagram.com/grand.front.osaka/／頻度：月次（参照イベント34件）
+- **大阪南港ATC（大阪市住之江区）** — チェック先：公式サイト https://www.atc-co.com/、公式X https://x.com/atc_hall、公式Instagram https://www.instagram.com/atc_hall、イベント情報 https://www.atc-co.com/／備考：★必須確認先（南港ATC）。ATCホール・ITMホール・シーサイドステージ・ピロティ広場・ATCギャラリー・Green eco plaza（参照イベント30件）
+- **イオンモール橿原（橿原市）** — チェック先：公式サイト https://kashihara-aeonmall.com/（参照イベント27件）
+- **あべのキューズモール** — チェック先：公式サイト https://qs-mall.jp/abeno/、公式X https://x.com/qs_mall、登録簿：@hankyu_event／頻度：毎週（参照イベント23件）
+- **イオンモール和歌山（和歌山市）** — チェック先：公式サイト https://wakayama-aeonmall.com/、登録簿：@hankyu_event／頻度：毎週（参照イベント18件）
+- **イオンモール堺北花田（堺市北区）** — チェック先：公式サイト https://sakaikitahanada.aeonmall.jp/（参照イベント17件）
+- **もりのみやキューズモールBASE（大阪市中央区）** — チェック先：公式サイト https://qs-mall.jp/morinomiya/（参照イベント16件）
+- **イオンモール大日（守口市）** — チェック先：公式サイト https://www.aeon.jp/sc/dainichi/、登録簿：@hankyu_event／頻度：毎週（参照イベント15件）
+- **イオンモール堺鉄砲町** — チェック先：公式サイト https://sakaiteppocho.aeonmall.jp/、公式X https://x.com/aeon_japan（参照イベント14件）
+- **タワーレコード梅田NU茶屋町店（大阪市北区）** — チェック先：公式サイト https://tower.jp/store/UmedaNUChayamachi、タワーレコード店舗イベント一覧（tower.jp/store/event/ の店舗別ページがリリイベ告知の正本）／頻度：毎週／備考：【2026-12-04追記】Lumi7's 10/29分は店舗イベント個別ページでのみ確認できた（参照イベント13件）【2026-12-05追記】2026-11-19の不正アクセス以降、tower.jp 全体がメンテナンス停止中（2026-12-05時点も HTTP 503、再開日未発表）。店舗イベント一覧の経路は巡回時に死活自体を確認し、停止中は出演者／レーベル公式の告知と店舗公式X（現行ハンドルは「梅田NU茶屋町」エントリの @TOWER_UmedaNUch、2026-12-05に取得経路で404となり要再確認）で当たる【2026-12-05追記】Kota提示の中核6店舗（橿原・明石・京都・神戸・なんばパークス・梅田NU茶屋町）の1つ
+- **湊町リバープレイス（大阪市浪速区）** — チェック先：公式サイト https://www.oud.co.jp/riverplace/、公式X https://x.com/akamaru_fmo、公式Instagram https://www.instagram.com/akamaru_fmo、登録簿：https://luminatwinklarity.amebaownd.com/、登録簿：https://www.oud.co.jp/riverplace/info/info-plaza/（載らない回があるため補助経路、公式イベント一覧 https://www.oud.co.jp/riverplace/info/、プラザ別一覧 https://www.oud.co.jp/riverplace/info/info-plaza/／頻度：毎週必須／備考：★必須確認先。公式一覧は網羅していない（押忍フェス開催日・フリマ等が載らないことを確認済み）。本命は押忍フェス経路（合同会社押忍 公式X @office_M_J_T_／osu-llc.com／note.com/osu_fes）と#ソーダマジック経路。プラザ1（地下2階）・プラザ2（1階）・プラザ3（2階）。なんばHatchは別会場として確認（参照イベント13件）
+- **イオンモール草津（草津市）** — チェック先：公式サイト https://kusatsu.aeonmall.jp/（参照イベント12件）
+- **ららぽーとEXPOCITY（吹田市）** — チェック先：公式サイト https://mitsui-shopping-park.com/lalaport/expocity/、登録簿：@hankyu_event／頻度：毎週（参照イベント11件）
+- **セブンパーク天美（松原市）** — チェック先：公式サイト https://amami.sevenpark.jp/、公式X https://twitter.com/sevenpark_amami、公式Instagram https://www.instagram.com/seven_park_amami/、登録簿：@seven_park_amami／頻度：毎週／備考：【2026-12-04更新】施設公式だけの巡回では拾えない掲載漏れ27件が判明し頻度を月次→毎週へ引き上げ。施設公式Instagramの週間スケジュール投稿が催事の正本になる週がある。館内テナントの店舗イベントは施設公式に出ないため、TOWER RECORDS mini セブンパーク天美店の店舗イベント一覧と、島村楽器セブンパーク天美店の公式（HOTLINE／OPEN MIC CLUB／店舗コンサート）を別経路として必ず併せて当たる。リリイベはレーベル公式（ユニバーサル／ハロプロ／Sony Music／avex等）でも裏取りする（参照イベント11件）
+- **阪急うめだ本店** — チェック先：公式サイト https://www.hankyu-dept.co.jp/honten/、公式X https://x.com/hankyu_event、公式Instagram https://www.instagram.com/hankyu_umeda_honten、登録簿：@hankyu_event／頻度：毎週（参照イベント11件）
+- **あべのハルカス近鉄本店** — チェック先：公式サイト https://abenoharukas.d-kintetsu.co.jp/、公式X https://x.com/harukas\_kintetsu、公式Instagram https://www.instagram.com/harukas\_kintetsu/／頻度：月次（参照イベント10件）
+- **ららぽーと堺** — チェック先：公式サイト https://mitsui-shopping-park.com/lalaport/sakai/、登録簿：https://www.hmv.co.jp/store/SKI/、登録簿：https://x.com/HMV_lalapoSakai、登録簿：@HMV_lalapoSakai／頻度：毎週（参照イベント10件）
+- **みのおキューズモール（箕面市）** — チェック先：公式サイト https://qs-mall.jp/minoh/、登録簿：https://qs-mall.com/minoh/／頻度：月次（参照イベント9件）
+- **ららぽーと甲子園（兵庫県西宮市）** — チェック先：公式サイト https://mitsui-shopping-park.com/lalaport/koshien/、公式Instagram https://www.instagram.com/lalaport_koshien/（参照イベント9件）
+- **イオンモール京都桂川（京都市南区）** — チェック先：公式サイト https://kyotokatsuragawa.aeonmall.jp/、公式X https://x.com/M_kyotokatsura（参照イベント9件）
+- **イオンモール神戸北（神戸市北区）** — チェック先：公式サイト https://kobekita.aeonmall.jp/、公式Instagram https://www.instagram.com/aeonmall_kobekita/（参照イベント9件）
+- **グランフロント大阪・グラングリーン大阪各所（大阪市北区）** — チェック先：公式サイト https://www.grandfront-osaka.jp/、公式Instagram https://www.instagram.com/grand.front.osaka/／頻度：月次（参照イベント9件）
+- **ゼスト御池（京都市中京区）** — チェック先：公式サイト https://www.zestoike.com/／頻度：月次（参照イベント9件）
+- **京都ポルタ（京都市下京区）** — チェック先：公式サイト https://www.porta.co.jp/／頻度：月次（参照イベント9件）
+- **アゼリア大正（大阪市大正区）** — チェック先：公式サイト https://oud.co.jp/azalea、公式X https://x.com/azeliataisho、公式Instagram https://www.instagram.com/azeliataisho、登録簿：https://lit.link/moveonprowrestling、登録簿：https://moveonpro.base.shop/、登録簿：@MoveOn_pw（参照イベント8件）
+- **イオンモールりんくう泉南** — チェック先：公式サイト https://rinkusennan-aeonmall.com/（参照イベント8件）
+- **イオンモール鶴見緑地** — チェック先：公式サイト https://tsurumiryokuchi-aeonmall.com/、公式X https://x.com/AM_tsurumi、公式Instagram https://www.instagram.com/aeonmall_tsurumiryokuchi、登録簿：https://www.tsurumi-ryokuchi.jp/、登録簿：@turumi_ryokuchi、登録簿：https://suisyun.jp/tsurumi/（参照イベント8件）
+- **阪急西宮ガーデンズ（西宮市）** — チェック先：公式サイト https://nishinomiya-gardens.com/、公式Instagram https://www.instagram.com/nishinomiya_gardens、GARDENS LIVE専用X https://x.com/gardens_live、施設X https://x.com/gardens_info、HMV阪急西宮ガーデンズ店舗イベントページ／頻度：毎週（2026-12-05 Kota指摘で4件の掲載漏れが発覚し引き上げ。告知はレーベル・出演者・主催側とHMV店舗ページに出ることが多く、施設公式だけでは構造的に漏れる＝再発防止 型7。参照イベント8件）
+- **須磨パティオ（神戸市）** — チェック先：公式サイト https://www.patio.gr.jp/／頻度：月次（参照イベント8件）
+- **KITTE大阪（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント7件）
+- **イオンモール四條畷** — チェック先：公式サイト https://shijonawate-aeonmall.com/（参照イベント7件）
+- **ドン・キホーテ梅田本店（大阪市北区）** — チェック先：公式サイト https://twitter.com/DONKI_STREET／頻度：月次（参照イベント7件）
+- **ルクア大阪（大阪市北区）** — チェック先：登録簿：@hankyu_event／頻度：毎週（参照イベント7件）
+- **WHATAWON（岸和田市）** — チェック先：公式サイト https://www.whatawon.co.jp/、公式Instagram https://www.instagram.com/whatawon_official/、登録簿：@whatawon_official、登録簿：@whatawon_music、登録簿：https://whatawon.co.jp/press/、登録簿：https://whatawon.co.jp/2024eventcalendar/／頻度：月次（参照イベント6件）
+- **アリオ八尾（八尾市）** — チェック先：公式サイト https://yao.ario.jp/、公式X https://x.com/ario_yao、公式Instagram https://www.instagram.com/ario_yao、登録簿：@ario_yao／頻度：月次（参照イベント6件）
+- **イオンタウン松原（松原市）** — チェック先：公式サイト https://www.aeontown.co.jp/matsubara/（参照イベント6件）
+- **イオンモールKYOTO（京都市南区）** — チェック先：公式サイト https://kyoto-aeonmall.com/、登録簿：https://www.someno.kyoto/、登録簿：https://kyoto-roka.com/／頻度：月次（参照イベント6件）
+- **イオンモール伊丹（兵庫県伊丹市）** — チェック先：公式サイト https://itami-aeonmall.com/、登録簿：http://www.a-beat-pro.com、登録簿：http://itami-kankou.com/news/48.html、登録簿：http://itami-kankou.com/news/1054.html、登録簿：http://itami-kankou.com/date/2017/05、登録簿：http://itami-kankou.com/date/2018/01、登録簿：https://www.kobe-np.co.jp/news/odekake-plus/news/detail.shtml?url=news%2Fodekake-plus%2Fnews%2Fpickup%2F201702%2F9934157／頻度：月末（参照イベント6件）
+- **イオンモール大和郡山（奈良県大和郡山市）** — チェック先：公式サイト https://yamatokoriyama-aeonmall.com/、公式Instagram https://www.instagram.com/aeonmall_yamatokoriyama/（参照イベント6件）
+- **イオンモール神戸南 1Fみなとコート（神戸市兵庫区）** — チェック先：公式サイト https://kobeminami-aeonmall.com/、公式X https://x.com/AMkobeminami、公式Instagram https://www.instagram.com/aeonmall_kobeminami（参照イベント6件）
+- **岸和田カンカンベイサイドモール（岸和田市）** — チェック先：公式サイト https://k-cancan.jp/（参照イベント6件）
+- **TSUTAYA EBISUBASHI（大阪市中央区）** — チェック先：登録簿：@hankyu_event／頻度：毎週（参照イベント5件）
+- **なんばパークス（大阪市浪速区）** — チェック先：公式サイト http://www.nambaparks.com/、登録簿：@hankyu_event／頻度：毎週（参照イベント5件）
+- **ららぽーと門真** — チェック先：公式サイト https://mitsui-shopping-park.com/lalaport/kadoma/、公式X https://x.com/lalafan_kadoma、公式Instagram https://www.instagram.com/lalaport_kadoma（参照イベント5件）
+- **イオンモール北大路（京都市北区）** — チェック先：公式サイト https://kitaoji.aeonmall.com/（参照イベント5件）
+- **イオンモール高の原（木津川市）** — チェック先：公式サイト https://www.aeon.jp/sc/takanohara/（参照イベント5件）
+- **宝塚阪急（宝塚市）** — チェック先：公式サイト https://www.hankyu-dept.co.jp/takarazuka/／頻度：週次（参照イベント5件）
+- **神戸ファッションプラザ サン広場（六甲アイランド）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント5件）
+- **HEP FIVE（大阪市北区）** — チェック先：登録簿：@hankyu_event／頻度：毎週（参照イベント4件）
+- **あまがさき（尼崎市）** — チェック先：公式サイト https://qs-mall.jp/amagasaki/、登録簿：https://qs-mall.jp/amagasaki/event/（EVENT・POPUP一覧。キューズ寄席等のステージイベントもここに出る／頻度：月次（参照イベント4件）
+- **アリオ八尾1F光町スクエア** — チェック先：登録簿：https://yao.ario.jp/、登録簿：@ario_yao（参照イベント4件）
+- **イオンタウン（姫路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント4件）
+- **ピエリ守山 1Fピエリコート・屋外イベントスペース（守山市）** — チェック先：公式サイト https://pieri.sc/、公式X https://x.com/pieri_moriyama、公式Instagram https://www.instagram.com/pieri.moriyama、登録簿：https://www.pieri.sc/event/（1Fピエリコート・屋外イベントスペースのステージ／頻度：月次（参照イベント4件）
+- **ミント神戸** — チェック先：公式サイト https://mint-kobe.jp、登録簿：https://favezone.jimdofree.com/（参照イベント4件）
+- **ルクア サウス（大阪市北区）** — チェック先：公式サイト https://www.lucua.jp/special/south-open/、公式X https://x.com/lucuasouth、公式Instagram https://www.instagram.com/lucua_south2026（参照イベント4件）
+- **心斎橋PARCO（大阪市中央区心斎橋筋1-8-3）** — チェック先：公式サイト https://shinsaibashi.parco.jp/、公式Instagram https://www.instagram.com/parco_shinsaibashi_official/、登録簿：https://japanbellydance.com/event、登録簿：https://cujfes.agekke-sp.co.jp/／頻度：月次（参照イベント4件）
+- **神戸ハーバーランドumie（神戸市中央区）** — チェック先：公式サイト https://umie.jp/、公式Instagram https://www.instagram.com/kobe_harborland_umie（参照イベント4件）
+- **近鉄百貨店橿原店** — チェック先：公式サイト https://www.d-kintetsu.co.jp/store/kashihara/、公式Instagram https://www.instagram.com/kintetsu_kashihara（参照イベント4件）
+- **ALFFO RECORDS** — チェック先：公式サイト https://alfforecords.net/、公式X https://twitter.com/AlffoRecords、公式Instagram https://www.instagram.com/alfforecords/（参照イベント3件）
+- **THE★JOJO WORLD OSAKA（大阪市北区）** — チェック先：公式サイト https://bandainamco-am.co.jp/official_shop/jojo/osaka/、公式X https://x.com/JOJOWORLD_OSAKA（参照イベント3件）
+- **あべのハルカス（大阪市阿倍野区）** — チェック先：公式サイト https://abenoharukas.d-kintetsu.co.jp/、公式X https://x.com/harukas\_kintetsu、公式Instagram https://www.instagram.com/harukas\_kintetsu/、登録簿：@harukas／頻度：月次（参照イベント3件）
+- **なんばCITY（大阪市中央区）** — チェック先：公式サイト https://namba-city.com/（参照イベント3件）
+- **アル・プラザ野洲** — チェック先：公式サイト https://www.heiwado.jp/shop/shiga/yasu、公式X https://x.com/HEIWADO_PR、公式Instagram https://www.instagram.com/heiwado_official（参照イベント3件）
+- **イズミヤショッピングセンター六地蔵（京都市伏見区）** — チェック先：公式サイト https://h2o-shogyokaihatsu.co.jp/shoplist/izumiya-rokujizo.html、公式X https://x.com/h2oscd/、公式Instagram https://www.instagram.com/h2oscd/（参照イベント3件）
+- **エコール・いずみ アムゼ広場／和泉シティプラザ（和泉市）** — チェック先：公式サイト https://www.ecoll-izumi.com/（参照イベント3件）
+- **エビスタ西宮（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **ピオレ姫路（姫路市）** — チェック先：登録簿：https://piole.jp/himeji/（JR西日本都市開発の運営ページ。イベント・ポップアップ情報／頻度：月次（参照イベント3件）
+- **三井アウトレットパーク マリンピア神戸（神戸市垂水区）** — チェック先：公式サイト https://mitsui-shopping-park.com/mop/kobe/（参照イベント3件）
+- **上本町ハイハイタウン（大阪市天王寺区）** — チェック先：公式サイト http://www.hihitown.com/、登録簿：@shi_en_（参照イベント3件）
+- **今福ファミリータウン（大阪市城東区）** — チェック先：公式サイト https://sugitagroup.wixsite.com/website、登録簿：https://sunmusic-gp.co.jp/talent/hayama_mizuki/、登録簿：@yuuki_seguchi（参照イベント3件）
+- **天王寺ミオ（大阪市天王寺区）** — チェック先：公式サイト https://www.tennoji-mio.co.jp/、公式X https://twitter.com/ssd_ten／頻度：月次（参照イベント3件）
+- **BIGSTEP（大阪市中央区・アメリカ村）** — チェック先：公式サイト http://big-step.co.jp/、公式X https://x.com/bigstepweb、公式Instagram https://www.instagram.com/shinsaibashibigstep、登録簿：https://favezone.jimdofree.com/（参照イベント2件）
+- **LAGO大津（大津市）** — チェック先：公式サイト https://taneya.jp/lago/（参照イベント2件）
+- **TSUTAYA リノアス八尾店（八尾市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **あべのHoop** — チェック先：公式サイト https://www.d-kintetsu.co.jp/hoop/、公式X https://x.com/TOWER_AbenoHoop、公式Instagram https://www.instagram.com/tower_abenohoop、登録簿：https://abenoharukas.d-kintetsu.co.jp/（参照イベント2件）【2026-12-05追記】タワーレコードあべのHoop店の店舗イベントは tower.jp 店舗イベント一覧には載らない（2026-11-22時点の一覧キャッシュで0件）ため、店舗公式X／Instagramが唯一の店舗経路。施設イベントと店舗イベントを混同しない
+- **うめきたグリーンプレイス** — チェック先：公式サイト https://www.umekita-greenplace.com/、公式Instagram https://www.instagram.com/umekitagreenplace/（参照イベント2件）
+- **ららぽーと和泉（和泉市）** — チェック先：公式サイト https://mitsui-shopping-park.com/lalaport/izumi/、公式Instagram https://www.instagram.com/lalaport_izumi/（参照イベント2件）
+- **アクタ西宮（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **アクティブ・スクウェア・大東（大東市）** — チェック先：公式サイト https://as-daito.com/（参照イベント2件）
+- **アステ川西** — チェック先：公式サイト https://www.astekawanishi.com/（参照イベント2件）
+- **アリオ鳳（堺市）** — チェック先：公式サイト https://otori.ario.jp/（参照イベント2件）
+- **アル・プラザ醍醐（京都市伏見区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **イオンモール京都五条（京都市右京区）** — チェック先：公式サイト https://kyotogojyo-aeonmall.com/（参照イベント2件）
+- **イオンモール姫路リバーシティー（姫路市）** — チェック先：公式サイト https://www.aeon.jp/sc/himeji-rivercity/（参照イベント2件）
+- **イオンモール茨木（茨木市）** — チェック先：公式サイト https://www.aeon.jp/sc/ibaraki/、公式X https://x.com/ac_ibaraki（参照イベント2件）
+- **イズミヤショッピングセンター平野** — チェック先：公式サイト https://h2o-sc-dev.co.jp/sc/hirano/、公式Instagram https://www.instagram.com/izunyan_izumiya/（参照イベント2件）
+- **イズミヤショッピングセンター神戸玉津（神戸市西区）** — チェック先：公式サイト https://h2o-scdev.co.jp/SC/kobetamatsu/index.html（参照イベント2件）
+- **サンシャインワーフ神戸** — チェック先：公式サイト http://www.sunshine-wharf.com/（参照イベント2件）
+- **タワーレコードミニ アリオ八尾店（八尾市）** — チェック先：店舗公式X https://x.com/TOWER_ArYao（2026-12-05追加：とぅーし リリイベ告知で実働を確認）／頻度：毎週／備考：【2026-12-05追記】従来は経路なしだったが、施設（アリオ八尾）公式イベントページ＋店舗公式X＋出演者公式の3経路で当たる。tower.jp 停止中（2026-11-19〜）は店舗イベント一覧が使えない（参照イベント2件）
+- **トナリエ大和高田 1Fイベントスペース（大和高田市・奈良）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **ハウジングピア福知山（福知山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **ビバシティ彦根（彦根市）** — チェック先：公式サイト https://www.vivacity.co.jp/、公式X https://x.com/vivattchee（参照イベント2件）
+- **ブランチ大津京（大津市）** — チェック先：登録簿：https://www.branch-sc.com/kobe/shop/eventnews.jsp、登録簿：https://www.e-frespo.com/maikozaka/shop/eventnews.jsp、登録簿：https://www.dr-sc.com/stepgarden/、登録簿：https://www.dr-sc.com/shioashiya/news/index.html、登録簿：https://www.branch-sc.com/otsukyo/shop/eventnews.jsp、登録簿：https://www.e-frespo.com/ako/、登録簿：https://www.e-frespo.com/fukuchiyama/／頻度：金曜（参照イベント2件）
+- **ヨドバシ梅田 B2Fヨドバシホール（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **京都高島屋S.C.（京都市下京区）** — チェック先：公式サイト http://www.takashimaya.co.jp/kyoto、公式X https://x.com/takashimaya_kt、公式Instagram https://www.instagram.com/takashimaya.kyoto、登録簿：https://www.kmsrecords.co.jp/stars/top.html、登録簿：https://www.kumiko-stars.com/、登録簿：@yun_07222525、登録簿：@stars_kyk／頻度：月次＋金曜（参照イベント2件）
+- **京阪シティモール（大阪市中央区）** — チェック先：公式サイト https://www.citymall.jp/／頻度：月次（参照イベント2件）
+- **京阪百貨店守口店 8階大催事場** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **京阪百貨店守口店 地階（守口市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **大阪ベイタワー（大阪市港区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **天保山マーケットプレース** — チェック先：公式サイト https://www.kaiyukan.com/thv/marketplace/、公式X https://x.com/tempozan_mp1990、公式Instagram https://www.instagram.com/kaiyukan_japan、登録簿：https://www.kaiyukan.com/thm/、登録簿：https://www.kaiyukan.com/about/news/archives_2026.html、イベント情報 https://www.kaiyukan.com/thm/／備考：★必須確認先。天保山エリア公式のイベント情報も併用（参照イベント2件）
+- **島村楽器クラシック グランフロント大阪店（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **御影クラッセ** — チェック先：公式サイト https://mikage-classe.com/／頻度：月次（参照イベント2件）
+- **近鉄百貨店奈良店（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **BBプラザ 2階（神戸市灘区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **HMV三宮オーパ（神戸市）** — チェック先：公式サイト https://www.hmv.co.jp/store/（参照イベント1件）
+- **Hoop 1Fオープンエアプラザ（大阪市阿倍野区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **KOFURE草津店（草津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **Oh!Me大津テラス 4F 特設会場（大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **S BRICK（洲本市）** — チェック先：公式サイト https://sumoto-brick.jp/（参照イベント1件）
+- **TOWER RECORDS mini セブンパーク天美店（松原市）** — チェック先：タワーレコード店舗イベント一覧（店舗別ページ）＋出演者／レーベル公式／頻度：毎週／備考：【2026-12-05追記】従来は経路なし。イベントは施設会場（セブンパーク天美 天美セブンパークステージ等）名義で登録されることが多い。tower.jp は2026-11-19の不正アクセス以降停止中のため、停止中は出演者／レーベル公式の告知で当たる（参照イベント1件）
+- **くずはモール** — チェック先：公式サイト https://kuzuha-mall.com（参照イベント1件）
+- **せんちゅうパル北広場ステージ（豊中市）** — チェック先：公式サイト https://www.senrichu-pal.com/、公式X https://x.com/gachanomori（参照イベント1件）
+- **つかしん ひがしまち3Fダッコ横（尼崎市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **みせるばやお（八尾市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **りんくうプレミアム・アウトレット（泉佐野市）** — チェック先：公式サイト https://www.premiumoutlets.co.jp/reserve/form、公式X https://x.com/PREMIUMOUTLETS、公式Instagram https://www.instagram.com/rinkuopremiumoutlets（参照イベント1件）
+- **アクロスモール泉北** — チェック先：公式サイト https://acrossmall.com/senboku/（参照イベント1件）
+- **アドバンスねやがわ（寝屋川市）** — チェック先：公式サイト https://www.advance-neyagawa.jp/（参照イベント1件）
+- **アリオ加古川（加古川市）** — チェック先：公式サイト https://kakogawa.ario.jp/、公式X https://twitter.com/ariokakogawa、登録簿：https://abc-housing.asahi.co.jp/kinki/park/kakogawa.html（ABCハウジング公式の各公園ページ。月次イベント情報を掲載／頻度：月次（参照イベント1件）
+- **アル・プラザ草津（草津市）** — チェック先：公式サイト https://shoplist.heiwado.jp/detail/110/（参照イベント1件）
+- **イオンモール久御山 1F憩いの広場（久世郡久御山町・京都）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **イオンモール伊丹昆陽（伊丹市）** — チェック先：公式サイト https://www.aeon.jp/sc/itamikoya/、公式X https://x.com/aeon_japan、公式Instagram https://www.instagram.com/aeon_japan、登録簿：https://abc-housing.asahi.co.jp/kinki/park/itami.html（ABCハウジング公式の各公園ページ。月次イベント情報を掲載／頻度：月次（参照イベント1件）
+- **イオンモール加西北条** — チェック先：公式サイト https://kasaihojo-aeonmall.com/（参照イベント1件）
+- **イオンモール奈良登美ヶ丘（生駒市）** — チェック先：登録簿：https://abc-housing.asahi.co.jp/kinki/park/tomigaoka.html（ABCハウジング公式の各公園ページ。月次イベント情報を掲載／頻度：月次（参照イベント1件）
+- **イオン京都洛南ショッピングセンター** — チェック先：公式サイト https://kyotorakunandsc.aeonmall.com/（参照イベント1件）
+- **イオン加古川店 セントラルコート（加古川市）** — チェック先：公式サイト https://kakogawa-sc.com/（参照イベント1件）
+- **イオン社店（加東市・兵庫）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **イオン藤井寺ショッピングセンター** — チェック先：公式サイト https://fujiidera-shoppingcenter.com/（参照イベント1件）
+- **イズミヤSC西神戸 1Fステージ（神戸市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **イズミヤショッピングセンター八幡（八幡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **イズミヤショッピングセンター和歌山（和歌山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ウェリントン（京都市伏見区）** — チェック先：公式サイト http://www.wellington-antique.com/、公式Instagram https://www.instagram.com/wellington_doors（参照イベント1件）
+- **エイスクエア草津 場内各所（草津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **エコール・マミ 南館1F ふるさと広場（雨天時北館セントラルコート）（北葛城郡広陵町・奈良）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **エコール・リラ** — チェック先：公式サイト https://www.ecoll-lilas.com/（参照イベント1件）
+- **オスカードリーム2階特設会場（大阪市）** — チェック先：公式サイト http://www.oskerdream.com/、公式X https://x.com/osker_dream、公式Instagram https://www.instagram.com/oskerdream_official/（参照イベント1件）
+- **カインズ彦根店 駐車場（彦根市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ガーデンモール木津川** — チェック先：公式サイト http://gardenmall-kizugawa.com/、登録簿：https://sunmusic-gp.co.jp/talent/hayama_mizuki/、登録簿：@yuuki_seguchi（参照イベント1件）
+- **グラングリーン大阪（大阪市北区）** — チェック先：登録簿：https://vsvs.jp/（グラングリーン大阪「VS.」公式。トップページに展示・イベント一覧（参照イベント1件）
+- **グンゼタウンセンターつかしん にしまちテラス（兵庫県尼崎市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **グンゼタウンセンターつかしん カリヨンガーデン（尼崎市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **コミュニティーフードホール大阪日本橋（大阪市浪速区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **コムサン南堀江（大阪市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ジャガータウン立体駐車場屋上（守口市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ジョルノ専門店街** — チェック先：公式サイト https://giorno-sakaihigashi.com/（参照イベント1件）
+- **タワーレコード京都店（京都市）** — チェック先：公式サイト https://tower.jp/store/kinki/Kyoto、タワーレコード店舗イベント一覧（tower.jp/store/event/ の店舗別ページ）／頻度：毎週（参照イベント1件）【2026-12-05追記】tower.jp は2026-11-19の不正アクセス以降停止中（再開日未発表）。停止中は店舗公式X https://x.com/TOWER_Kyoto と出演者／レーベル公式で当たる。なお河原町OPA開催の FaveZone 等、京都店主催でも会場は施設側になる公演がある【2026-12-05追記】Kota提示の中核6店舗（橿原・明石・京都・神戸・なんばパークス・梅田NU茶屋町）の1つ
+- **タワーレコード神戸店（神戸市）** — チェック先：公式サイト https://tower.jp/store/kinki/Kobe、タワーレコード店舗イベント一覧（tower.jp/store/event/ の店舗別ページ。ミント神戸開催分もここに出る）／頻度：毎週（参照イベント1件）【2026-12-05追記】tower.jp は2026-11-19の不正アクセス以降停止中（再開日未発表）。停止中は店舗公式X https://x.com/TOWER_Kobe と出演者／レーベル公式で当たる。須磨パティオ開催分（BANGERS等）のように会場が外部施設になる公演もある【2026-12-05追記】Kota提示の中核6店舗（橿原・明石・京都・神戸・なんばパークス・梅田NU茶屋町）の1つ
+- **チカ守山** — チェック先：公式サイト https://bangboo.jp/、公式Instagram https://www.instagram.com/chika_moriyama.shidax（参照イベント1件）
+- **ディアモール大阪（大阪市北区）** — チェック先：公式サイト https://www.diamor.jp/（参照イベント1件）
+- **ディスクユニオン大阪店** — チェック先：公式サイト https://diskunion.net/shop/osaka（参照イベント1件）
+- **トモルテ田原本（田原本町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ニッケパークタウン 1F センタープラザ（加古川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ヒラキ岩岡店 第一駐車場（神戸市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ビバシティ平和堂（ビバシティ彦根）（彦根市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **フェリエ南草津（草津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **フォレオ大津一里山 1Fサウスコート（大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **フォレオ大津一里山 1F南出入口外（大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **フォレオ大津一里山 B1Fセンターコート・1F中央入口外（大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **フレスポ東大阪** — チェック先：公式サイト https://www.e-frespo.com/h-osaka/（参照イベント1件）
+- **フレンテ西宮 1階 西正面広場（兵庫県西宮市池田町11-1、JR西宮駅前）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ブランチ神戸学園都市（神戸市垂水区）** — チェック先：公式サイト https://www.branch-sc.com/kobe/、登録簿：https://www.branch-sc.com/kobe/shop/eventnews.jsp、登録簿：https://www.e-frespo.com/maikozaka/shop/eventnews.jsp、登録簿：https://www.dr-sc.com/stepgarden/、登録簿：https://www.dr-sc.com/shioashiya/news/index.html、登録簿：https://www.branch-sc.com/otsukyo/shop/eventnews.jsp、登録簿：https://www.e-frespo.com/ako/、登録簿：https://www.e-frespo.com/fukuchiyama/／頻度：金曜（参照イベント1件）
+- **ブルメール舞多聞（神戸市垂水区）** — チェック先：公式サイト https://b-maitamon.jp/（参照イベント1件）
+- **プレラにしのみや（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ホワイティうめだ（大阪市北区）** — チェック先：公式サイト https://whity.osaka-chikagai.jp/（参照イベント1件）
+- **ボークス ホビースクエア京都2F** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ミ・ナーラ 4Fイベントスペース／1F屋外正面玄関前（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ミ・ナーラ 4F特設会場（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ミーナ京都 B1〜3F（京都市中京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **リーベル王寺** — チェック先：公式サイト http://liebell-oji.com/、登録簿：https://www.town.oji.nara.jp/（参照イベント1件）
+- **三井アウトレットパーク滋賀竜王 南モール1F センターコート（蒲生郡竜王町）** — チェック先：公式サイト https://mitsui-shopping-park.com/mop/shiga/、公式X https://x.com/mitsui_op、公式Instagram https://www.instagram.com/mop_shigaryuo（参照イベント1件）
+- **三井アウトレットパーク滋賀竜王（竜王町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都ファミリー（京都市右京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都河原町ガーデン** — チェック先：公式サイト https://www.kyoto-kawaramachigarden.com/、公式X https://x.com/kawaramachigdn、公式Instagram https://www.instagram.com/kyoto_kawaramachi_garden（参照イベント1件）
+- **京阪モール（大阪市都島区）** — チェック先：公式サイト https://keihan-mall.jp/（参照イベント1件）
+- **大阪ATC シーサイドステージエリア** — チェック先：イベント情報 https://www.atc-co.com/／備考：★必須確認先（南港ATC）。ATCホール・ITMホール・シーサイドステージ・ピロティ広場・ATCギャラリー・Green eco plaza（参照イベント1件）
+- **天王寺（大阪・会場名要確認）** — チェック先：公式サイト http://tower.jp/、公式X https://x.com/TWR_AbenoHoop、公式Instagram https://www.instagram.com/tower_abenohoop、登録簿：https://www.tennoji-mio.co.jp/、登録簿：https://www.jb-portal.com/／頻度：月次（参照イベント1件）
+- **平和書店ビバシティ彦根店（ビバシティ彦根2F）（彦根市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **河原町オーパ** — チェック先：公式サイト https://www.opa-club.com/kawaramachi/、登録簿：https://favezone.jimdofree.com/、登録簿：@hankyu_event／頻度：毎週（参照イベント1件）
+- **洛北阪急スクエア（京都市左京区）** — チェック先：公式サイト https://hankyu-square.jp/（参照イベント1件）
+- **淡路島CRAFT CIRCUS（淡路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **無印良品 ビバシティ彦根 MUJI BOOKS売り場（彦根市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **王子公園ハイム（神戸市灘区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸三田プレミアム・アウトレット（神戸市）** — チェック先：公式サイト https://www.premiumoutlets.co.jp/kobesanda/（参照イベント1件）
+- **神戸北野ノスタ** — チェック先：公式サイト https://kobekitano-nosta.jp/、公式X https://x.com/kobekitanonosta、公式Instagram https://www.instagram.com/kobekitanonosta/（参照イベント1件）
+- **神戸新聞ハウジングセンター姫路会場（姫路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **紀伊國屋書店 天王寺ミオ店（本館9F）（大阪市天王寺区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **近鉄百貨店和歌山店（和歌山市）** — チェック先：公式サイト https://www.d-kintetsu.co.jp/wakayama/（参照イベント1件）
+- **阪急三番街** — チェック先：公式サイト https://www.h-sanbangai.com/（参照イベント1件）
+- **BRANCH松井山手（京田辺市）** — チェック先：公式サイト https://www.branch-sc.com/matsuiyamate（参照イベント0件）
+- **BiVi土山（加古郡播磨町）** — チェック先：公式サイト https://www.e-bivi.com/tsuchiyama/（参照イベント0件）
+- **Bivi二条** — チェック先：公式サイト https://e-bivi.com/nijo/、公式X https://x.com/toho_cinemas、公式Instagram https://www.instagram.com/tohocinemas_official（参照イベント0件）
+- **DOTON PLAZA** — チェック先：公式サイト http://www.dotonplaza.com/（参照イベント0件）
+- **FULALI KYOBASHI** — チェック先：公式サイト https://fulalikyobashi.aeonmall.com/、公式Instagram https://www.instagram.com/fulali_kyobashi/（参照イベント0件）
+- **GRAND GREEN OSAKA** — チェック先：公式サイト https://canopy.orix.co.jp/grandgreenosaka/（参照イベント0件）
+- **HMVららぽーと堺（堺市美原区）** — チェック先：公式サイト https://www.hmv.co.jp/store/SKI/、公式X https://x.com/HMV_lalapoSakai、登録簿：@HMV_lalapoSakai、店舗ページ https://www.hmv.co.jp/store/SKI/、公式X @HMV_lalapoSakai／頻度：毎週／備考：施設「ららぽーと堺」とは別のチェック対象として扱う（参照イベント0件）
+- **JEUGIA三条本店** — チェック先：公式サイト https://jeugia.co.jp/（参照イベント0件）
+- **LABI1なんば** — チェック先：公式X https://x.com/labi1_namba（参照イベント0件）
+- **Like an Edison大阪店** — チェック先：公式サイト https://la-edison.com/、公式X https://x.com/L_a_Edison、公式Instagram https://www.instagram.com/like_an_edison（参照イベント0件）
+- **MOMOテラス** — チェック先：公式サイト https://www.momo-terrace.com/（参照イベント0件）
+- **OCAT** — チェック先：公式サイト https://ocat.co.jp/（参照イベント0件）
+- **ORC200** — チェック先：公式サイト https://baytower.jp/、公式X https://x.com/osakabaytower、公式Instagram https://www.instagram.com/osaka_baytower（参照イベント0件）
+- **ROKKO i PARK** — チェック先：公式サイト https://g-plaza.jp/（参照イベント0件）
+- **TOWER RECORDS mini もりのみやキューズモール店** — チェック先：公式サイト https://tower.jp/store/kinki/MorinomiyaQuesmallbase（参照イベント0件）
+- **TWIN21** — チェック先：公式サイト https://www.jmf-reit.co.jp/portfolio/office_031.html（参照イベント0件）
+- **WAY ガーデンパーク和歌山** — チェック先：公式サイト https://www.o-entertainment.co.jp/gardenpark/、公式X https://x.com/GBO_wakagard（参照イベント0件）
+- **ama do（アマドゥ）** — チェック先：公式サイト http://ama-do.com/（参照イベント0件）
+- **littleHEARTS.大阪店** — チェック先：公式サイト https://shop.littlehearts.jp/（参照イベント0件）
+- **namcoオークワパビリオンシティ田辺店（パビリオンシティ田辺）（田辺市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **いこらも〜る泉佐野** — チェック先：公式サイト http://www.icora.jp/（参照イベント0件）
+- **いずみおおつCITY** — チェック先：公式サイト http://www.izumiotsu-city.com/（参照イベント0件）
+- **おおとりウイングス** — チェック先：公式サイト https://wingssc.co.jp/、公式Instagram https://www.instagram.com/ootori_wings/、登録簿：https://wingssc.co.jp/event/、登録簿：@ootori_wings、公式イベントページ https://wingssc.co.jp/event/、公式Instagram @ootori_wings／頻度：月次／備考：休眠会場の再開検知対象。2025〜2026年は音楽系イベントの開催実績なし（2026-11-18確認）（参照イベント0件）
+- **そよら海老江** — チェック先：公式サイト https://www.aeonretail.jp/soyora/ebie/（参照イベント0件）
+- **なんばEKIKAN** — チェック先：公式サイト http://ekikan.com（参照イベント0件）
+- **なノにわ（大阪市中央区）** — チェック先：公式サイト https://naniwanomiya.jp/（参照イベント0件）
+- **りんくうプレジャータウン シークル** — チェック先：公式サイト https://www.seacle.jp/、公式X https://x.com/cplarinkuseacle（参照イベント0件）
+- **アクア21** — チェック先：公式サイト http://www.aquaj21.com/（参照イベント0件）
+- **アスピア明石（明石市）** — チェック先：公式サイト https://www.aspia-akashi.com/、公式Instagram https://www.instagram.com/aspia_akashi/（参照イベント0件）
+- **アニメイト 大阪日本橋店** — チェック先：公式サイト https://www.animate.co.jp/shop/oasanihonbashi/（参照イベント0件）
+- **アピアさかせがわ** — チェック先：公式サイト https://www.apia1-2.com/apia-hall/、公式X https://x.com/apia_sakasegawa、公式Instagram https://www.instagram.com/apiasakasegawa/（参照イベント0件）
+- **アリオ八尾 1Fレッドコート（八尾市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **アリオ加古川 1Fビッグビジョンコート（加古川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **アル・プラザ亀岡（亀岡市）** — チェック先：公式サイト https://shoplist.heiwado.jp/detail/104/（参照イベント0件）
+- **アル・プラザ城陽** — チェック先：公式サイト https://www.heiwado.jp/shop/kyoto、公式X https://x.com/OP\_heiwado、公式Instagram https://www.instagram.com/alplaza\_joyo/（参照イベント0件）
+- **アル・プラザ宇治東（宇治市）** — チェック先：公式サイト https://shoplist.heiwado.jp/detail/109/（参照イベント0件）
+- **アル・プラザ水口（甲賀市）** — チェック先：公式サイト https://shoplist.heiwado.jp/detail/012/（参照イベント0件）
+- **アル・プラザ茨木（茨木市）** — チェック先：公式サイト https://shoplist.heiwado.jp/detail/129/（参照イベント0件）
+- **アル・プラザ長浜（長浜市）** — チェック先：公式サイト https://shoplist.heiwado.jp/detail/115/（参照イベント0件）
+- **イオンスタイル東大阪** — チェック先：公式サイト https://www.aeon.com/store/イオン/イオンスタイル東大阪/（参照イベント0件）
+- **イオンスタイル海老江（大阪市）** — チェック先：公式サイト https://www.aeon.com/store/%E3%82%A4%E3%82%AA%E3%83%B3/%E3%82%A4%E3%82%AA%E3%83%B3%E3%82%B9%E3%82%BF%E3%82%A4%E3%83%AB%E6%B5%B7%E8%80%81%E6%B1%9F/（参照イベント0件）
+- **イオンタウン加古川** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **イオンフードスタイル豊中庄内店（イオンタウン豊中庄内）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **イオンモールならファミリー** — チェック先：公式サイト https://narafa.jp/、公式X https://x.com/cplanarafamily、公式Instagram https://www.instagram.com/narafamily（参照イベント0件）
+- **イオンモールイオンタウン姫路（姫路市）** — チェック先：公式サイト https://www.aeontown.co.jp/himeji/、公式X https://x.com/KALDI\_DAILY、公式Instagram https://www.instagram.com/kaldifukuro/（参照イベント0件）
+- **イオンモールイオン古川橋駅前店** — チェック先：公式サイト https://www.aeon.com/store/%E3%82%A4%E3%83%BC%E3%82%B3%E3%83%AC/%E3%82%A4%E3%83%BC%E3%82%B3%E3%83%AC%E5%BA%97%E8%88%BA%E9%81%A9%E5%8C%96/aeonstyle-furukawabashiekimae/、公式Instagram https://www.instagram.com/aeon_westjapan/（参照イベント0件）
+- **イオンモール姫路大津** — チェック先：公式サイト https://himejiotsu-aeonmall.com/（参照イベント0件）
+- **イオンモール日根野** — チェック先：公式サイト https://www.aeon.jp/sc/hineno/（参照イベント0件）
+- **イオン明石ショッピングセンター（明石市）** — チェック先：公式サイト https://www.aeon.jp/sc/akashi/index.html（参照イベント0件）
+- **イオン近江八幡ショッピングセンター** — チェック先：公式サイト https://www.aeon.jp/sc/oumihachiman/（参照イベント0件）
+- **イズミヤSC阪和堺** — チェック先：公式サイト https://h2o-shogyodevelop.co.jp/sc-list/sc-hanwasakai.html（参照イベント0件）
+- **イズミヤショッピングセンター 昆陽** — チェック先：公式サイト https://h2o-scdev.co.jp/SC/koya/（参照イベント0件）
+- **イズミヤショッピングセンター広陵（広陵町）** — チェック先：公式サイト https://h2o-scdev.co.jp/SC/koryo/index.html（参照イベント0件）
+- **イズミヤショッピングセンター松原** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **イズミヤショッピングセンター淡路** — チェック先：公式サイト https://h2o-scdev.co.jp/SC/awaji/index.html、公式Instagram https://www.instagram.com/izunyan_izumiya（参照イベント0件）
+- **イズミヤショッピングセンター西神戸** — チェック先：公式サイト https://h2o-shogyokaihatsu.co.jp/sc/nishikobe/（参照イベント0件）
+- **イズミヤ神戸** — チェック先：公式サイト https://h2o-shogyodevelop.co.jp/sc/sc/kobe-tamatsu/（参照イベント0件）
+- **イズミヤＳＣ泉北** — チェック先：公式サイト https://h2o-sc-dev.co.jp/senboku/、登録簿：https://sunmusic-gp.co.jp/talent/hayama_mizuki/、登録簿：@yuuki_seguchi（参照イベント0件）
+- **イトーヨーカドー明石店** — チェック先：公式サイト https://stores.itoyokado.co.jp/217、公式X https://x.com/Lets_Go_Yokado、公式Instagram https://www.instagram.com/itoyokado_official/（参照イベント0件）
+- **イトーヨーカドー甲子園店** — チェック先：公式サイト https://www.itoyokado.co.jp/shop/227/（参照イベント0件）
+- **エディオン 京都四条河原町店** — チェック先：公式サイト https://kyoto.edion.com/、公式X https://x.com/gasha_E_kyoto（参照イベント0件）
+- **エディオンJR尼崎駅** — チェック先：公式サイト https://my.edion.jp/pc/shop/detail.php?id=12595、公式X https://x.com/gasha_e_amgsk（参照イベント0件）
+- **エディオンなんば本店** — チェック先：公式サイト https://namba.edion.com/（参照イベント0件）
+- **オークワパビリオンシティ田辺店（田辺市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **キララ九条** — チェック先：公式サイト https://kirarakujo.com/（参照イベント0件）
+- **クレフィ三宮（神戸市）** — チェック先：公式サイト https://www.clefy.jp/（参照イベント0件）
+- **グリーンモール別府** — チェック先：公式サイト https://kakogawa.ario.jp/（参照イベント0件）
+- **コロワ甲子園（西宮市）** — チェック先：公式サイト https://www.corowa.jp/（参照イベント0件）
+- **サザンモール六甲B612** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **サザンモール六甲プラス** — チェック先：公式サイト https://www.southern-mall.com/plus/、公式Instagram https://www.instagram.com/southernmall_rokko_plus/（参照イベント0件）
+- **サンピアショッピングセンター** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **サンワシティ西大寺** — チェック先：公式サイト http://www.sanwajutaku.co.jp/（参照イベント0件）
+- **シダックスよしもとannex** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **ジョーシン日本橋** — チェック先：公式サイト https://shop.joshin.co.jp/shopdetail.php?cd=1783（参照イベント0件）
+- **ステップガーデン藤原台（神戸市北区）** — チェック先：公式サイト https://www.dr-sc.com/stepgarden/、登録簿：https://www.branch-sc.com/kobe/shop/eventnews.jsp、登録簿：https://www.e-frespo.com/maikozaka/shop/eventnews.jsp、登録簿：https://www.dr-sc.com/shioashiya/news/index.html、登録簿：https://www.branch-sc.com/otsukyo/shop/eventnews.jsp、登録簿：https://www.e-frespo.com/ako/、登録簿：https://www.e-frespo.com/fukuchiyama/／頻度：金曜（参照イベント0件）
+- **セリオ（神戸市）** — チェック先：公式サイト http://www.serio-kobe.com/（参照イベント0件）
+- **センチュリーガーデンフレスポ（三田市）** — チェック先：公式サイト https://d-space.daiwahousegroup.jp/facility/detail?id=132（参照イベント0件）
+- **ソニーストア 大阪** — チェック先：公式サイト https://www.sony.jp/store/retail/osaka/、公式X https://x.com/sony_jpn、公式Instagram https://www.instagram.com/sonystore_japan（参照イベント0件）
+- **ソフマップなんば店ザウルス1** — チェック先：公式サイト https://www.sofmap.com/tenpo/contents/?id=shops&sid=namba、公式X https://x.com/bicoutlet_nanba（参照イベント0件）
+- **ソリオ宝塚** — チェック先：公式サイト http://www.sorio.jp/、公式X https://x.com/sorio_takarazuka、公式Instagram https://www.instagram.com/sorio_takarazuka/（参照イベント0件）
+- **タワーレコードなんばパークス店（大阪市浪速区）** — チェック先：公式サイト https://namba.parks-osaka.com/shop/f0108.html、店舗公式X https://x.com/TOWER_Namba／頻度：月次／備考：【2026-12-05追記】旧・難波店の後継店舗。2026-11-22 lecca サイン会の告知がタワーレコード店舗イベント一覧にあった（サイン会のみの公演も掲載対象：Kota決定2026-12-05、登録済み）。tower.jp 停止中は店舗公式Xと出演者公式で当たる（参照イベント0件）【2026-12-05追記】Kota提示の中核6店舗（橿原・明石・京都・神戸・なんばパークス・梅田NU茶屋町）の1つ
+- **タワーレコード明石店** — チェック先：公式サイト https://tower.jp/store/kinki/Akashi、店舗公式X https://x.com/TOWER_Akashi、公式Instagram https://www.instagram.com/tower_akashi／頻度：毎週／備考：アスピア明石 南館2F。店内に特設ステージがあり、インストアイベントを実施している（実施例：2026-06-07 Masaco『礎～あかし色の空～』リリースイベント＝ミニライブ＆特典会、店内特設ステージ、登録済み。2025-08-17にもMasacoのインストアイベント（アスピア明石1Fアトリウムコート）あり）。外部会場イベント（コロワ甲子園等）の対象店舗・受取店になることもある。【2026-12-05追記】Kota提示（2026-12-05）の中核6店舗（橿原・明石・京都・神戸・なんばパークス・梅田NU茶屋町）の1つ。先の棚卸しで「実施実績未確認・月次の死活確認のみ」としたが、Kotaの指摘を受けて通常のチェック対象へ格上げ（実績も確認済み）。tower.jp は2026-11-19の不正アクセス以降停止中のため、停止中は店舗公式X／Instagramと出演者／レーベル公式で当たる
+- **タワーレコード橿原店（橿原市）** — チェック先：公式サイト https://tower.jp/store/kinki/Kashihara、店舗公式X https://x.com/TOWER_Kashihara、公式Instagram https://www.instagram.com/tower_kashihara、イオンモール橿原公式イベントページ／頻度：毎週／備考：イオンモール橿原3F。店舗イベントはモール共用スペース（1Fサンシャインコート等）で開催されることが多い（実施例：2026-01-24 ベリーグッドマン リリースイベント、2026-01-25 SPiN スペシャルミニライブ＆特典会、いずれも1Fサンシャインコート、登録済み。2027-01-05〜11には同モール1F FRENCH Bleu前で衣装展示も開催）。【2026-12-05追記】Kota提示（2026-12-05）の中核6店舗（橿原・明石・京都・神戸・なんばパークス・梅田NU茶屋町）の1つ。先の棚卸しではエントリ自体が無く対象外だったが、Kotaの指摘を受けて新規に追加。tower.jp は2026-11-19の不正アクセス以降停止中のため、停止中は店舗公式X／Instagram、施設公式イベントページ、出演者／レーベル公式で当たる
+- **ダイエー泉佐野店（泉佐野市）** — チェック先：公式サイト https://shop.daiei.co.jp/shop/ShopPageTop.do?shopid=0868、公式X https://x.com/daiei_official、公式Instagram https://www.instagram.com/daiei_instaclub/、登録簿：https://www.cf-izumisano.or.jp/izuminomori/／頻度：月次（参照イベント0件）
+- **テラッソ姫路** — チェック先：公式サイト https://terasso.jp/（参照イベント0件）
+- **ディスクピア日本橋** — チェック先：公式サイト https://store.joshin.co.jp/detail/1901/（参照イベント0件）
+- **デュオこうべ** — チェック先：公式サイト https://www.duokobe.com/、公式Instagram https://www.instagram.com/duokobe（参照イベント0件）
+- **トナリエ栂・美木多** — チェック先：公式サイト https://tonarie.jp/togamikita/（参照イベント0件）
+- **ドン・キホーテ道頓堀店** — チェック先：公式サイト https://www.donki.com/store/shop_detail.php?shop_id=110（参照イベント0件）
+- **ナンバヒップス（namBa HIPS）** — チェック先：公式サイト https://osaka-info.jp/spot/namba-hips/（参照イベント0件）
+- **ニトリモール東大阪（東大阪市）** — チェック先：公式サイト https://www.nitorimall.jp/higashiosaka/（参照イベント0件）
+- **ニトリモール枚方（枚方市）** — チェック先：公式サイト https://www.nitorimall.jp/（参照イベント0件）
+- **ハービスPLAZA ENT** — チェック先：公式サイト https://www.herbis.jp/（参照イベント0件）
+- **パンジョ** — チェック先：公式サイト https://www.panjo.co.jp/（参照イベント0件）
+- **ビックエコー桜橋** — チェック先：公式サイト https://big-echo.jp/（参照イベント0件）
+- **ピオレ明石** — チェック先：公式サイト https://piole.jp/akashi/、公式Instagram https://www.instagram.com/techichi_pioleakashi（参照イベント0件）
+- **フレスポしんかな** — チェック先：公式サイト https://www.e-frespo.com/shinkana/（参照イベント0件）
+- **フレスポ福知山（福知山市）** — チェック先：公式サイト https://www.e-frespo.com/fukuchiyama/、登録簿：https://www.branch-sc.com/kobe/shop/eventnews.jsp、登録簿：https://www.e-frespo.com/maikozaka/shop/eventnews.jsp、登録簿：https://www.dr-sc.com/stepgarden/、登録簿：https://www.dr-sc.com/shioashiya/news/index.html、登録簿：https://www.branch-sc.com/otsukyo/shop/eventnews.jsp、登録簿：https://www.e-frespo.com/ako/／頻度：金曜（参照イベント0件）
+- **フレスポ舞子坂（神戸市垂水区）** — チェック先：公式サイト https://www.e-frespo.com/maikozaka/、登録簿：https://www.branch-sc.com/kobe/shop/eventnews.jsp、登録簿：https://www.e-frespo.com/maikozaka/shop/eventnews.jsp、登録簿：https://www.dr-sc.com/stepgarden/、登録簿：https://www.dr-sc.com/shioashiya/news/index.html、登録簿：https://www.branch-sc.com/otsukyo/shop/eventnews.jsp、登録簿：https://www.e-frespo.com/ako/、登録簿：https://www.e-frespo.com/fukuchiyama/／頻度：金曜（参照イベント0件）
+- **フレスポ赤穂（赤穂市）** — チェック先：公式サイト https://www.e-frespo.com/ako/、登録簿：https://www.branch-sc.com/kobe/shop/eventnews.jsp、登録簿：https://www.e-frespo.com/maikozaka/shop/eventnews.jsp、登録簿：https://www.dr-sc.com/stepgarden/、登録簿：https://www.dr-sc.com/shioashiya/news/index.html、登録簿：https://www.branch-sc.com/otsukyo/shop/eventnews.jsp、登録簿：https://www.e-frespo.com/fukuchiyama/／頻度：金曜（参照イベント0件）
+- **フレスポ長田** — チェック先：公式サイト https://www.e-frespo.com/nagata/（参照イベント0件）
+- **フレンドタウン交野** — チェック先：公式サイト http://friendtown-katano.heiwado.info/、登録簿：https://merucias.work/gensen2/（LIVE情報、登録簿：https://timetr.ee/p/gensen_official（JS必須のためテキスト取得不可・告知投稿と突合、登録簿：https://lit.link/gensen0629。定例出演：フレンドタウン交野（月例ライブ、登録簿：@GENxSEN4、登録簿：@gensen（参照イベント0件）
+- **ブリーゼブリーゼ** — チェック先：公式サイト https://www.breeze-breeze.jp/（参照イベント0件）
+- **プレンティ西神中央** — チェック先：公式サイト https://bangboo.jp/、公式X https://x.com/PLENTY\_seishin、公式Instagram https://www.instagram.com/plenty\_seishinchuo（参照イベント0件）
+- **ベアーズ** — チェック先：公式X https://x.com/bearsmall_jp、公式Instagram https://www.instagram.com/bears_mall（参照イベント0件）
+- **ベルヒル北野田** — チェック先：公式サイト https://bellhill.jp/（参照イベント0件）
+- **ベルファ都島** — チェック先：公式サイト https://www.mf-shogyo.co.jp/sc/sc_map.html（参照イベント0件）
+- **ポップタウン住道オペラパーク** — チェック先：公式サイト https://pop-town.net/index.html（参照イベント0件）
+- **ミヤコ瓢箪山店** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **メッサオークワ ガーデンパーク和歌山店（和歌山市）** — チェック先：公式サイト https://www.okuwa.net/store/wakayama/343.html（参照イベント0件）
+- **モリーブ（アル・プラザ守山）ハニーズ前特設会場（守山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **ヤマハ心斎橋** — チェック先：公式サイト https://www.miki.co.jp/ongaku/shinsaibashi/（参照イベント0件）
+- **ユニバーサル・シティウォーク大阪** — チェック先：公式サイト https://ucw.jp/（参照イベント0件）
+- **ライフガーデン潮芦屋（芦屋市）** — チェック先：公式サイト https://www.dr-sc.com/shioashiya/、登録簿：https://www.branch-sc.com/kobe/shop/eventnews.jsp、登録簿：https://www.e-frespo.com/maikozaka/shop/eventnews.jsp、登録簿：https://www.dr-sc.com/stepgarden/、登録簿：https://www.dr-sc.com/shioashiya/news/index.html、登録簿：https://www.branch-sc.com/otsukyo/shop/eventnews.jsp、登録簿：https://www.e-frespo.com/ako/、登録簿：https://www.e-frespo.com/fukuchiyama/／頻度：金曜（参照イベント0件）
+- **三宮オーパ** — チェック先：公式サイト https://www.hmv.co.jp/store/SAN/（参照イベント0件）
+- **三木楽器開成館サロン** — チェック先：公式サイト https://piano.miki.co.jp/、公式Instagram https://www.instagram.com/mikigakki_kaiseikan（参照イベント0件）
+- **中之島 LOVE CENTRAL（大阪市北区）** — チェック先：公式サイト https://love-central.jp/、公式Instagram https://www.instagram.com/lovecentral_official/（参照イベント0件）
+- **京橋コムズガーデン** — チェック先：公式サイト https://www.osaka-subway.co.jp/coms/、公式X https://x.com/...、公式Instagram https://www.instagram.com/...（参照イベント0件）
+- **京都アバンティ（京都市）** — チェック先：公式サイト https://kyoto-avanti.com/（参照イベント0件）
+- **京都ヨドバシ（京都市）** — チェック先：公式サイト https://www.yodobashi-kyoto.com/、公式X https://x.com/YodobashiKyoto、登録簿：@hankyu_event／頻度：毎週（参照イベント0件）
+- **六甲アイランドリバーモール** — チェック先：公式サイト https://www.feel-kobe.jp/facilities/0000000140/（参照イベント0件）
+- **北千里dios** — チェック先：公式サイト http://www.dios-kitasenri.co.jp/（参照イベント0件）
+- **千里阪急（豊中市）** — チェック先：公式サイト https://www.hankyu-dept.co.jp/senri/index.html（参照イベント0件）
+- **南港ポートタウンショッピングセンター** — チェック先：公式サイト http://www.nanko-ptsc.jp/（参照イベント0件）
+- **和歌山ミオ（和歌山市）** — チェック先：公式サイト https://www.wakayama-mio.co.jp/（参照イベント0件）
+- **塚口さんさんタウン** — チェック先：公式サイト http://www.sunsuntown.com（参照イベント0件）
+- **奈良→ミ・ナーラ** — チェック先：公式サイト https://www.mina-ra.com/、公式X https://x.com/minara_2018、公式Instagram https://www.instagram.com/minara_2018（参照イベント0件）
+- **尼崎つかしん** — チェック先：公式サイト https://www.tsukashin.com/（参照イベント0件）
+- **島村楽器 グランフロント大阪店** — チェック先：公式サイト https://www.shimamura.co.jp/shop/osaka-classic/（参照イベント0件）
+- **新風館（京都市）** — チェック先：公式サイト https://shinpuhkan.jp/（参照イベント0件）
+- **枚方 蔦屋書店** — チェック先：公式サイト https://store.tsite.jp/hirakata/、公式X https://x.com/hirakata_stby、公式Instagram https://www.instagram.com/hirakata_tsutayabooks/（参照イベント0件）
+- **枚方T-SITE（枚方市）** — チェック先：公式サイト https://store.tsite.jp/hirakata/（参照イベント0件）
+- **枚方ビオルネ岡本町公園特設リング（枚方市）** — チェック先：公式サイト https://www.vie-orner.com/、公式X https://x.com/vie_orner、公式Instagram https://www.instagram.com/vie_orner（参照イベント0件）
+- **桂南** — チェック先：公式サイト https://www.daiei.co.jp/（参照イベント0件）
+- **梅田NU茶屋町** — チェック先：公式サイト https://tower.jp/store/kinki/UmedaNUChayamachi、公式X https://x.com/TOWER_UmedaNUch、公式Instagram https://www.instagram.com/tower_umedanuchayamachi（参照イベント0件）
+- **津久野** — チェック先：公式サイト https://www.itoyokado.co.jp/store/242/index.html、公式X https://x.com/Lets_go_Yokado、公式Instagram https://www.instagram.com/itoyokado_official（参照イベント0件）
+- **浜大津アーカス** — チェック先：公式サイト http://www.a-qus.com/（参照イベント0件）
+- **神戸マツダイベントスクエア ジェームス山ユーカーランド** — チェック先：公式サイト https://www.kobemazda.co.jp/shop/jamesyama/（参照イベント0件）
+- **神戸阪急本館2階グランパティオ** — チェック先：公式サイト https://www.hankyu-dept.co.jp/kobe/（参照イベント0件）
+- **船場センタービル** — チェック先：公式サイト https://www.semba-center.com/、公式Instagram https://www.instagram.com/semba.center.building（参照イベント0件）
+- **近江八幡サウスモール（近江八幡市）** — チェック先：公式サイト https://www.daiwalease.co.jp/office/office_area/kinki（参照イベント0件）
+- **近鉄百貨店上本町店（大阪市天王寺区）** — チェック先：公式サイト https://www.d-kintetsu.co.jp/store/uehonmachi/、公式X https://x.com/life_uehonmachi、公式Instagram https://www.instagram.com/life_uehonmachi（参照イベント0件）
+- **難波（大阪市中央区）** — チェック先：公式サイト http://www.shinseido.co.jp/（参照イベント0件）
+- **高槻阪急スクエア** — チェック先：公式サイト https://tower.jp/store/kinki/TakatsukiHankyuSquare（参照イベント0件）
+- **鳳** — チェック先：公式サイト https://otori.ario.jp/、公式X https://twitter.com/ario_otori、公式Instagram https://www.instagram.com/ario.otori/（参照イベント0件）
+
+## 市民会館・地域施設（624件）
+
+- **兵庫県立芸術文化センター（西宮市）** — チェック先：公式サイト https://www.gcenter-hyogo.jp/／頻度：月次（参照イベント48件）
+- **大槻能楽堂** — チェック先：公式サイト http://www.noh-kyogen.com/、登録簿：https://noh-kyogen.com/schedule/、登録簿：https://noh-kyogen.com/independent2/（参照イベント16件）
+- **ひこね市文化プラザ（彦根市）** — チェック先：公式サイト https://www.bunpla.jp/／頻度：月次（参照イベント13件）
+- **奈良県橿原文化会館（橿原市）** — チェック先：公式サイト https://kashibun.jp/／頻度：月次（参照イベント13件）
+- **栗東芸術文化会館 さきら（栗東市）** — チェック先：公式サイト https://www.sakira-ritto.net/／頻度：月末（参照イベント13件）
+- **豊中市立文化芸術センター** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント13件）
+- **ベガ・ホール** — チェック先：公式サイト https://takarazuka-c.jp/vegahall/、公式X https://x.com/tvmc_official、登録簿：https://takarazuka-c.jp/／頻度：月次（参照イベント12件）
+- **東リ いたみホール（伊丹市）** — チェック先：公式サイト https://itami-cs.or.jp/itamihall/（参照イベント12件）
+- **宝塚市立文化芸術センター（宝塚市）** — チェック先：公式サイト https://takarazuka-arts-center.jp/／頻度：月次（参照イベント11件）
+- **東大阪市文化創造館（東大阪市）** — チェック先：登録簿：https://palettedancestudio.wixsite.com/dance-stduo-palette、登録簿：@dance_studio_palette／頻度：年次（参照イベント11件）
+- **メイシアター（吹田市）** — チェック先：公式サイト https://maytheater.jp/（参照イベント10件）
+- **和歌山城ホール（和歌山市）** — チェック先：公式サイト https://www.wakayama-johall.jp/／頻度：月次（参照イベント10件）
+- **枚方市総合文化芸術センター（枚方市）** — チェック先：公式サイト https://hirakata-arts.jp/、公式X https://x.com/hirakata_arts（参照イベント10件）
+- **池田市民文化会館（池田市）** — チェック先：公式サイト https://azaleanet.or.jp/（参照イベント9件）
+- **近江八幡市文化会館（近江八幡市）** — チェック先：公式サイト https://omi8man-ch.jp/／頻度：月次（参照イベント9件）
+- **八尾市文化会館プリズムホール** — チェック先：公式サイト http://prismhall.jp/、公式Instagram https://www.instagram.com/yaoprismhall_osaka、登録簿：@yaoprismhall_osaka／頻度：月次（参照イベント8件）
+- **KOKO PLAZA（大阪市東淀川区）** — チェック先：公式サイト https://kokoplaza.net/、登録簿：https://www.dancedelight.net、登録簿：http://repoll-fx.com、登録簿：https://alljapansuperkids.com、登録簿：https://dancealivejapan.com、登録簿：https://high-dan.com、登録簿：https://www.usa-j.jp、登録簿：@unidol_kansai、登録簿：@the_throne_dance／頻度：月次＋金曜（参照イベント7件）
+- **パープルホール（藤井寺市）** — チェック先：公式サイト http://www.city-fujiidera-kosha.or.jp/、登録簿：https://www.dancedelight.net、登録簿：http://repoll-fx.com、登録簿：https://alljapansuperkids.com、登録簿：https://dancealivejapan.com、登録簿：https://high-dan.com、登録簿：https://www.usa-j.jp、登録簿：@unidol_kansai、登録簿：@the_throne_dance／頻度：月次＋金曜（参照イベント7件）
+- **多可町文化会館 ベルディーホール（多可町）** — チェック先：公式サイト https://verde.takacho.net/、登録簿：https://verde.takacho.net/performance/／頻度：月次（参照イベント7件）
+- **長浜文化芸術会館 大ホール（長浜市・滋賀）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント7件）
+- **ソリオホール（宝塚市）** — チェック先：公式サイト https://takarazuka-c.jp/／頻度：月次（参照イベント6件）
+- **丹波篠山市立田園交響ホール（丹波篠山市）** — チェック先：公式サイト https://www.city.tambasasayama.lg.jp/denen/／頻度：月末（参照イベント6件）
+- **文化パルク城陽（城陽市）** — チェック先：登録簿：http://www.bunkaparcjoyo.net/／頻度：月次（参照イベント6件）
+- **東成区民センター** — チェック先：公式サイト https://higashinari-cc.jp/、公式X https://x.com/higashinariku（参照イベント6件）
+- **海南nobinos（海南市）** — チェック先：公式サイト https://kainan-nobinos.jp/、登録簿：https://gobo-shibun.jp/、登録簿：https://www.shingu-bunka.jp/／頻度：月次（参照イベント6件）
+- **滋賀県立文化産業交流会館（米原市）** — チェック先：公式サイト https://www.s-bunsan.jp/、公式X https://x.com/Bunsan_Maibara、登録簿：@Bunsan_Maibara／頻度：月次（参照イベント6件）
+- **熊取町文化ホール（キテーネホール）（熊取町）** — チェック先：公式サイト https://www.town.kumatori.lg.jp/soshiki/shogaigakushu/gyomu/shisetsu/kominkan/shisetsu_riyoannai/15137.html／頻度：月次（参照イベント6件）
+- **豊岡市民プラザ（豊岡市）** — チェック先：公式サイト https://shimin-plaza.city.toyooka.lg.jp/、登録簿：https://www.tajima.or.jp/（参照イベント6件）
+- **ハーティーセンター秦荘（愛荘町）** — チェック先：公式サイト https://www.heartycenter.jp／頻度：月次（参照イベント5件）
+- **ライフピアいちじま大ホール（丹波市）** — チェック先：公式サイト https://next-zero.jp/lifepia-ichijima/、登録簿：https://next-zero.jp/lifepia-ichijima/event/／頻度：月次（参照イベント5件）
+- **和歌山県民文化会館 大ホール（和歌山市）** — チェック先：公式サイト http://www.wacaf.or.jp/culturehall/（参照イベント5件）
+- **和泉シティプラザ（和泉市）** — チェック先：公式サイト https://www.izumicityplaza.or.jp/（参照イベント5件）
+- **守山市民ホール 大ホール（守山市・滋賀）** — チェック先：公式サイト http://moriyamabuntai.com/wp/（参照イベント5件）
+- **新宮市文化複合施設 丹鶴ホール（新宮市）** — チェック先：公式サイト https://www.shingu-bunka.jp/（参照イベント5件）
+- **東豊ベース（山添村）** — チェック先：登録簿：https://higashitoyo.com/／頻度：月次（参照イベント5件）
+- **相生市文化会館 なぎさホール（相生市）** — チェック先：公式サイト https://www.nagisa-aioi-hyogo.com/／頻度：月次（参照イベント5件）
+- **茨木市文化・子育て複合施設 おにクル（茨木市）** — チェック先：公式サイト https://www.onikuru.jp/（参照イベント5件）
+- **高槻城公園芸術文化劇場 トリシマホール（高槻市）** — チェック先：登録簿：https://www.takatsuki-bsj.jp/tat（南館トリシマホール。公演・イベント一覧あり／頻度：月次（参照イベント5件）
+- **たけまるホール（生駒市）** — チェック先：公式サイト https://ikomashisg-takemaru.jp/（参照イベント4件）
+- **ラブリーホール（河内長野市）** — チェック先：公式サイト https://lovelyhall.com/（参照イベント4件）
+- **京都市呉竹文化センター（京都市伏見区）** — チェック先：登録簿：https://www.b-tribe.co.jp/／頻度：月次＋金曜（参照イベント4件）
+- **大阪市立阿倍野区民センター（大阪市阿倍野区）** — チェック先：公式サイト https://abeno-cc.net/（参照イベント4件）
+- **宝塚文化創造館（宝塚市）** — チェック先：公式サイト https://takarazuka-c.jp/bsk/、登録簿：https://takarazuka-c.jp/／頻度：月次（参照イベント4件）
+- **御坊市民文化会館（御坊市）** — チェック先：公式サイト https://gobo-shibun.jp/、登録簿：@gobo_boon、登録簿：https://www.shingu-bunka.jp/／頻度：月次（参照イベント4件）
+- **生野区民センター（大阪市生野区）** — チェック先：登録簿：https://ameblo.jp/lucha-kabuki/、登録簿：@kanjyuro_osaka、登録簿：@kanjyuro_matsuyama（参照イベント4件）
+- **箕面市立メイプルホール 大ホール（箕面市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント4件）
+- **芦屋市民センター ルナ・ホール（芦屋市）** — チェック先：公式サイト https://www.city.ashiya.lg.jp/kouminkan/shimin_center.html（参照イベント4件）
+- **赤穂市文化会館 ハーモニーホール** — チェック先：公式サイト http://www.ako-harmony.jp/（参照イベント4件）
+- **門真市民文化会館ルミエールホール（門真市）** — チェック先：公式サイト https://npotoybox.jp/lumi/、登録簿：https://kadomado.jp/（参照イベント4件）
+- **DMG MORI やまと郡山城ホール（大和郡山市）** — チェック先：公式サイト https://www.ykjohall.jp/（参照イベント3件）
+- **J:COM中央区民センター（大阪市中央区）** — チェック先：公式サイト https://www.osakacommunity.jp/chuo-center/（参照イベント3件）
+- **アプラたかいし（高石市）** — チェック先：公式サイト https://www.appla-hall.jp/（参照イベント3件）
+- **ガリバーホール（高島市）** — チェック先：公式サイト https://www.city.takashima.lg.jp/（参照イベント3件）
+- **クレオ大阪東（大阪市城東区）** — チェック先：公式サイト https://www.creo-osaka.or.jp/east/／頻度：月次（参照イベント3件）
+- **テクスピア大阪 大ホール（泉大津市）** — チェック先：公式サイト http://www.texpiaosaka.co.jp/（参照イベント3件）
+- **ピピアめふ（宝塚市）** — チェック先：公式サイト https://takarazuka-koueki.com/pipia/、登録簿：https://takarazuka-koueki.com／頻度：月次（参照イベント3件）
+- **フラワータウン市民センター（三田市・兵庫）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **三郷町文化センター（三郷町）** — チェック先：公式サイト https://www.sango-bunka-nara.jp/／頻度：月次（参照イベント3件）
+- **京都市右京ふれあい文化会館** — チェック先：登録簿：https://www.kyoto-ongeibun.jp/ukyo/（セキュリティ脆弱性対策で掲載を縮小中・復旧作業中との告知あり／頻度：月次（参照イベント3件）
+- **同志社大学 今出川キャンパス** — チェック先：公式サイト https://www.doshisha.ac.jp/、公式X https://x.com/DoshishaUniv_PR、公式Instagram https://www.instagram.com/doshishauniv_pr/、登録簿：@DoshishaUniv_PR、登録簿：@doshishauniv_pr（参照イベント3件）
+- **同志社女子大学 今出川キャンパス（京都市上京区）** — チェック先：登録簿：https://www.dwc.doshisha.ac.jp/／頻度：月次（参照イベント3件）
+- **堺市役所前広場（Minaさかい）** — チェック先：公式サイト https://bangboo.jp/（参照イベント3件）
+- **堺市立ビッグバン（堺市南区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **大津市民会館（大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **大阪市中央公会堂（大阪市北区）** — チェック先：登録簿：https://osaka-chuokokaido.com/（貸館のため公演スケジュール一覧はなく／頻度：月次（参照イベント3件）
+- **大阪市立北区民センター（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **天理市民会館やまのべホール（天理市）** — チェック先：登録簿：https://www.city.tenri.nara.jp/kakuka/kurasibunkabu/shiminkaikan/yamanobe/eventinfo.html（市民会館（やまのべホール／頻度：月次（参照イベント3件）
+- **宇治市文化センター 大ホール（宇治市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **寝屋川市立市民会館（寝屋川市）** — チェック先：公式サイト https://www.neyagawa-kaikan.jp/／頻度：月次（参照イベント3件）
+- **川西文化会館コスモスホール（川西町）** — チェック先：公式サイト https://www.town.nara-kawanishi.lg.jp/0000000113.html／頻度：月次（参照イベント3件）
+- **日野町町民会館わたむきホール虹（日野町）** — チェック先：公式サイト https://www.rmc.ne.jp/watamukihall/／頻度：月次（参照イベント3件）
+- **明石市民会館 大ホール（アワーズホール）** — チェック先：公式サイト https://akashi.hall-info.jp/（参照イベント3件）
+- **星の里いわふね（交野市）** — チェック先：公式サイト https://www.k-hoshinosato.jp/／頻度：月次（参照イベント3件）
+- **東近江市立八日市文化芸術会館（東近江市）** — チェック先：公式サイト https://higashiomi-j.com/yokaichi-bungei/、登録簿：@yokaichi_bungei／頻度：月次（参照イベント3件）
+- **永守重信市民会館（向日市）** — チェック先：公式サイト https://www.city.muko.kyoto.jp/site/kaikan/／頻度：月次（参照イベント3件）
+- **淨るりシアター（能勢町）** — チェック先：公式サイト https://www.jyoruri.jp/／頻度：月次（参照イベント3件）
+- **草津市立草津（草津市）** — チェック先：公式サイト https://www.city.kusatsu.shiga.jp/bunka/bunkageijyutsu/crea_amica/index.html／頻度：月次（参照イベント3件）
+- **西宮市民会館 アミティ・ベイコムホール（西宮市）** — チェック先：公式サイト https://nishi-bunka.or.jp/amity/（参照イベント3件）
+- **西淀川区民ホール（大阪市）** — チェック先：公式サイト https://www.osakacommunity.jp/nishiyodogawa-hall/（参照イベント3件）
+- **豊能町立ユーベルホール（豊能町）** — チェック先：公式サイト https://www.town.toyono.osaka.jp/jubel-hall/、登録簿：https://www.town.toyono.osaka.jp/jubel-hall/schedule/page003656.html／頻度：月次（参照イベント3件）
+- **貝塚市民文化会館（貝塚市）** — チェック先：登録簿：https://cosmostheater.or.jp/（別名コスモスシアター。イベントページ、登録簿：https://cosmostheater.or.jp/mc-events/4481/?mc_id=230／頻度：月次（参照イベント3件）
+- **金剛能楽堂** — チェック先：公式サイト http://www.kongou-net.com/、登録簿：https://kongou-net.com/、登録簿：https://www.nohkyogen.jp/kensyo/event/kansai.html（参照イベント3件）
+- **関西大学 千里山キャンパス（吹田市）** — チェック先：公式サイト https://www.kansai-u.ac.jp/ja/about/campus/（参照イベント3件）
+- **LICはびきの（羽曳野市）** — チェック先：公式サイト https://www.lic-habikino.jp/（参照イベント2件）
+- **あましんアルカイックホール・オクト** — チェック先：公式サイト http://www.archaic.or.jp/（参照イベント2件）
+- **さらら仁川（宝塚市）** — チェック先：公式サイト https://takarazuka-koueki.com/salala/、登録簿：https://takarazuka-koueki.com／頻度：月次（参照イベント2件）
+- **すばるホール** — チェック先：公式サイト http://subaruhall.org/、公式X https://x.com/subaruhall（参照イベント2件）
+- **たつの市産業振興センター（たつの市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **ひと・まち交流館 京都（京都市下京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **ガレリアかめおか（亀岡市）** — チェック先：登録簿：https://www.galleria.or.jp/／頻度：月次（参照イベント2件）
+- **クレオ大阪中央** — チェック先：公式サイト https://creo-osaka.or.jp/chuou/（参照イベント2件）
+- **ドーンセンター ホール（大阪府立男女共同参画・青少年センター）（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **三木市文化会館 大ホール** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **上牧町文化センター（上牧町）** — チェック先：公式サイト https://www.town.kanmaki.nara.jp/shisetsuosagasu/hall/index.html／頻度：月次（参照イベント2件）
+- **京都大学 共西11教室（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **京都大学 吉田キャンパス（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **京都工芸繊維大学 松ヶ崎キャンパス（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **京都市東部文化会館（京都市山科区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **京都観世会館** — チェック先：公式サイト http://www.kyoto-kanze.jp/、公式X https://twitter.com/kyotokanze（参照イベント2件）
+- **兵庫医科大学（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **兵庫大学（加古川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **兵庫県立西宮高等学校（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **加古川総合文化センター（加古川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **加西市民会館（加西市）** — チェック先：公式サイト https://www.kasai-shimin.jp/／頻度：月次（参照イベント2件）
+- **北コミュニティセンターISTAはばたき（生駒市）** — チェック先：公式サイト https://ikomashisg-habataki.jp/（参照イベント2件）
+- **吹田市文化会館（吹田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **吹田市立内本町コミュニティセンター（吹田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **吹田市立豊一市民センター（吹田市）** — チェック先：公式サイト https://www.suitacc-klp.jp/pick/index.html（参照イベント2件）
+- **和歌山大学（和歌山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **和歌山工業高等専門学校（御坊市・和歌山）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **堺市役所（堺市堺区）** — チェック先：公式サイト https://www.city.sakai.lg.jp/（参照イベント2件）
+- **大阪市中央公会堂 大集会室（大阪市北区）** — チェック先：公式サイト https://osaka-chuokokaido.jp/、登録簿：https://osaka-chuokokaido.com/（貸館のため公演スケジュール一覧はなく／頻度：月次（参照イベント2件）
+- **大阪市此花区民一休ホール（大阪市此花区）** — チェック先：公式サイト https://www.osakacommunity.jp/konohana-hall/（参照イベント2件）
+- **大阪市立中央会館（大阪市中央区）** — チェック先：公式サイト http://www.city.osaka.lg.jp/shimin/page/0000016597.html（参照イベント2件）
+- **大阪市立住吉区民センター（大阪市住吉区）** — チェック先：公式サイト https://www.osakacommunity.jp/sumiyoshi-center/（参照イベント2件）
+- **大阪市立天王寺区民センター（大阪市天王寺区）** — チェック先：公式サイト http://www.city.osaka.lg.jp/shimin/page/0000016597.html（参照イベント2件）
+- **大阪市立平野区民センター（大阪市平野区）** — チェック先：公式サイト http://www.city.osaka.lg.jp/shimin/page/0000016597.html（参照イベント2件）
+- **大阪市立旭区民センター（大阪市旭区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **大阪市立東住吉会館（大阪市東住吉区）** — チェック先：公式サイト http://www.city.osaka.lg.jp/shimin/page/0000016597.html（参照イベント2件）
+- **大阪市立東淀川区民会館（大阪市東淀川区）** — チェック先：公式サイト http://www.city.osaka.lg.jp/shimin/page/0000016597.html（参照イベント2件）
+- **大阪市立港区民センター（大阪市港区）** — チェック先：公式サイト http://www.city.osaka.lg.jp/shimin/page/0000016597.html（参照イベント2件）
+- **大阪市立都島区民センター（大阪市都島区）** — チェック先：公式サイト http://www.city.osaka.lg.jp/shimin/page/0000016597.html（参照イベント2件）
+- **大阪狭山市文化会館 SAYAKAホール（大阪狭山市）** — チェック先：公式サイト https://www.osakasayama-bunka.jp/（参照イベント2件）
+- **大阪祭典なにわ区民ホール（大阪市浪速区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **奈良教育大学（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **姫路大学（姫路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **宝塚市立国際・文化センター（宝塚市）** — チェック先：公式サイト https://www.tifa.be/、登録簿：https://www.tifa-takarazuka.org/／頻度：月次（参照イベント2件）
+- **小野市うるおい交流館エクラ** — チェック先：公式サイト http://www.eclat-hall.com/（参照イベント2件）
+- **山本能楽堂** — チェック先：公式サイト http://www.noh-theater.com/、登録簿：https://noh-theater.com/schedule.php（参照イベント2件）
+- **帝塚山大学（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **松原市文化会館（松原市）** — チェック先：公式サイト https://matsubara-byh.jp/bunka/（参照イベント2件）
+- **武庫川女子大学 中央キャンパス（西宮市）** — チェック先：公式サイト https://www.mukogawa-u.ac.jp/（参照イベント2件）
+- **泉南市立文化ホール（泉南市）** — チェック先：公式サイト https://sennanbunka.com/／頻度：月次（参照イベント2件）
+- **泉南市立新家公民館（大阪府泉南市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **洲本市文化体育館（洲本市）** — チェック先：公式サイト https://www.city.sumoto.lg.jp/site/buntai/／頻度：月次（参照イベント2件）
+- **浅井文化ホール（長浜市）** — チェック先：公式サイト https://nagahama-bunspo-hall.com/azai-bunkahall/、登録簿：https://event.nagahama1.jp/／頻度：週次（参照イベント2件）
+- **淡路市立しづかホール** — チェック先：公式サイト http://shizukahall.com/、登録簿：https://www.city.sumoto.lg.jp/site/buntai/（参照イベント2件）
+- **神戸市長田区文化センター別館 ピフレホール** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **神戸電子専門学校** — チェック先：公式サイト https://www.kobedenshi.ac.jp/、公式X https://x.com/kobedenshi、公式Instagram https://www.instagram.com/kobedenshi（参照イベント2件）
+- **福島区民センター（大阪市福島区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）／備考：チケットサイトでは「NORBDENCE福島区民センター」表記で出る（運営ブランド名。2026-12-04に⚾ばばトーーク12/6分をLivePocketから発見・登録）
+- **立命館大学 大阪いばらきキャンパス** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **老寿やすらぎ千代田公民館（河内長野市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **舞鶴市総合文化会館（舞鶴市）** — チェック先：公式サイト https://www.city.maizuru.kyoto.jp/0000008170.html、登録簿：https://www.mai-bunka.jp/bunka／頻度：月次（参照イベント2件）
+- **茨木市市民総合センター センターホール** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **藤井組 大正会館（大正区コミュニティセンター）（大阪市大正区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **長岡京市立中央公民館（長岡京市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **門真市民プラザ（門真市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **関西国際大学 尼崎キャンパス（尼崎市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **関西学院大学 西宮聖和キャンパス（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **高取町リベルテホール（高取町）** — チェック先：公式サイト https://www.town.takatori.nara.jp/contents_detail.php?co=kak&frmId=111（参照イベント2件）
+- **ESPエンタテインメント大阪** — チェック先：公式サイト https://www.esp.ac.jp/osaka/ ＋公式観覧申込ページ https://www.esp.ac.jp/osaka/event/liveweek_viewing/（STUDENT LIVE の月次公演一覧はこのページが正本。2026-12-04 ジャンル横断スイープで13件の未掲載が判明し登録済み。頻度：月次）
+- **FUJIIDERA PURPLE HALL（藤井寺市立市民総合会館）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **kokoka京都市国際交流会館（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **あいこうか市民ホール（甲賀市）** — チェック先：公式サイト https://www.city.koka.lg.jp/（参照イベント1件）
+- **あかし市民広場（パピオスあかし2F）（明石市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **いかるがホール小ホール（斑鳩町・奈良）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **いなみ文化の森（稲美町）** — チェック先：公式サイト https://inami-sci-seinenbu.com/inami-illumination2026/（参照イベント1件）
+- **かつらぎ総合文化会館（かつらぎ町）** — チェック先：公式サイト https://www.town.katsuragi.wakayama.jp/（参照イベント1件）
+- **かみかわ移住定住サポートセンター（神河町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **こべっこランド（神戸市兵庫区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **さよう文化情報センター おりひめ文化ホール（佐用町）** — チェック先：公式サイト https://www.town.sayo.lg.jp/cms-sypher/www/section/detail.jsp?id=3148（参照イベント1件）
+- **さよう文化情報センター（佐用町）** — チェック先：公式サイト https://www.town.sayo.lg.jp/（参照イベント1件）
+- **たかいし市民文化会館（高石市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **たつの市総合文化会館 赤とんぼ文化ホール（たつの市）** — チェック先：公式サイト https://www.city.tatsuno.lg.jp/（参照イベント1件）
+- **たつの市総合文化会館（たつの市）** — チェック先：公式サイト https://www.tatsuno-cityhall.jp/abh/hall.html、登録簿：https://www.tatsuno-cityhall.jp/／頻度：月次（参照イベント1件）
+- **はぐくみセンター（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **イズミヤ ゆいテラス 河内長野（河内長野市）** — チェック先：公式サイト https://workwaku2-kawachinagano.com/（参照イベント1件）
+- **イーグレひめじ** — チェック先：公式サイト http://www1.winknet.ne.jp/~egret-（参照イベント1件）
+- **エブノ泉の森ホール** — チェック先：公式サイト http://www.izuminomori.or.jp/、登録簿：https://www.cf-izumisano.or.jp/izuminomori/／頻度：月次（参照イベント1件）
+- **コラボセンターショコラ（豊中市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **サプリ村野（枚方市村野西町5-1）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ファインプラザ大阪（堺市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **レイクアルスタープラザ・カワサキ（泉佐野市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **三和荘（福知山市三和町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **三木山総合公園・三木市文化会館ほか（三木市）** — チェック先：公式サイト https://miki-sports.jp/mikiyama/（参照イベント1件）
+- **三木市多世代交流施設 HITOTOKIMIKI（三木市）** — チェック先：公式Instagram https://www.instagram.com/hitotokimiki/（参照イベント1件）
+- **三田市総合文化センター 郷の音ホール（三田市）** — チェック先：公式サイト https://sanda-bunka.jp/（参照イベント1件）
+- **上富田文化会館（上富田町）** — チェック先：公式サイト https://www.town.kamitonda.lg.jp/bunka/index.html（参照イベント1件）
+- **上牧町中央公民館（上牧町）** — チェック先：公式サイト https://www.town.kanmaki.nara.jp/（参照イベント1件）
+- **上田安子服飾専門学校 本校（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **上郡町生涯学習支援センター（上郡町）** — チェック先：公式サイト https://www.town.kamigori.hyogo.jp/soshiki/kyoikusomuka/shisetsuosagasu/961.html（参照イベント1件）
+- **中地区公民館（彦根市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **丹波の森公苑ホール（丹波市）** — チェック先：公式サイト https://tamba-mori-park.com/／頻度：月次（参照イベント1件）
+- **丹波市立春日文化ホール（丹波市）** — チェック先：公式サイト https://www.city.tamba.lg.jp/soshiki/bunkasupotsuka/ibentoboshu/1/3302.html（参照イベント1件）
+- **丹波篠山市民センター（丹波篠山市）** — チェック先：公式サイト https://www.city.tambasasayama.lg.jp/soshikikarasagasu/somuka/gyoseijoho/4/5469.html（参照イベント1件）
+- **久御山町立御牧小学校（久御山町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **亀岡市立亀岡中学校（亀岡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京丹後市久美浜公会堂（京丹後市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都光華大学・短期大学（京都市右京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都国際交流会館 和風別館** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都大学 百周年時計台記念館（京都市左京区）** — チェック先：公式サイト https://www.kyoto-u.ac.jp/ja/about/facilities/campus/clocktower（参照イベント1件）
+- **京都女子大学（京都市東山区）** — チェック先：公式サイト https://www.kyoto-wu.ac.jp/（参照イベント1件）
+- **京都市北文化会館 創造活動室（京都市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都市役所本庁舎（京都市中京区）** — チェック先：公式サイト https://www.city.kyoto.lg.jp/（参照イベント1件）
+- **京都市西文化会館ウエスティ（京都市西京区）** — チェック先：公式サイト https://www.kyoto-ongeibun.jp/westy/（参照イベント1件）
+- **京都府丹後文化会館（京丹後市）** — チェック先：公式サイト http://www.tangobunkakaikan.jp/、登録簿：https://tangobunkakaikan.jp/／頻度：月次（参照イベント1件）
+- **京都府立大学 下鴨キャンパス（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都教育大学（京都市伏見区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都文教大学・短期大学 宇治キャンパス（宇治市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都橘大学（京都市山科区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都産業大学（京都市北区）** — チェック先：公式サイト https://www.kyoto-su.ac.jp/（参照イベント1件）
+- **京都芸術大学（京都市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **伊丹市立産業振興センター（伊丹市）** — チェック先：公式サイト https://www.meditam.org/（参照イベント1件）
+- **佛教大学 紫野キャンパス（京都市北区）** — チェック先：公式サイト https://www.bukkyo-u.ac.jp/（参照イベント1件）
+- **八幡市文化センター（八幡市）** — チェック先：公式サイト https://www.yawata-bunka.jp/center/／頻度：月次（参照イベント1件）
+- **兵庫県立大学 姫路工学キャンパス（姫路市）** — チェック先：公式サイト https://www.u-hyogo.ac.jp/（参照イベント1件）
+- **兵庫県立大学 神戸商科キャンパス（神戸市西区）** — チェック先：公式サイト https://www.u-hyogo.ac.jp/（参照イベント1件）
+- **兵庫県立農林水産技術総合センター（加西市）** — チェック先：公式サイト https://hyogo-nourinsuisangc.jp/（参照イベント1件）
+- **兵庫県立農業大学校（加西市）** — チェック先：公式サイト https://noudai.hyogo-nourinsuisangc.jp/（参照イベント1件）
+- **加古川市民会館（加古川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **千里金蘭大学 佐藤記念講堂（吹田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **南紀の台ホール（上富田町）** — チェック先：公式サイト https://www.yottette.jp/nankinodai2025/（参照イベント1件）
+- **印南町防災福祉センター（印南町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **向日市観光交流センター まちてらすMUKO 屋外駐車場（向日市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **和束小学校（和束町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **和歌の浦アート・キューブ（和歌山市）** — チェック先：公式サイト https://wakanoura-artcube.com/（参照イベント1件）
+- **和歌山リハビリテーション専門職大学（和歌山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **四季の森生涯学習センター（丹波篠山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **国際交流基金関西国際センター（田尻町）** — チェック先：公式サイト https://www.jpf.go.jp/j/kansai/（参照イベント1件）
+- **堺市役所・市役所前市民交流広場（Minaさかい）及び周辺（堺市堺区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **堺市立中文化会館（ソフィア・堺）（堺市中区）** — チェック先：公式サイト https://www.sofia-sakai.jp/（参照イベント1件）
+- **堺市立北図書館・北区役所（堺市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **堺市立西文化会館 ウエスティ（堺市西区）** — チェック先：公式サイト http://www.westy-ogbc.jp/（参照イベント1件）
+- **大東市立文化ホール（サーティホール）（大東市）** — チェック先：公式サイト http://www.daito-30.jp/（参照イベント1件）
+- **大東市立生涯学習センターアクロス 4F** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大江能楽堂** — チェック先：公式サイト http://www.asahi-net.or.jp/~tn4m-ooe/（参照イベント1件）
+- **大津市伝統芸能会館** — チェック先：公式サイト https://otsu-dengei.jp/（参照イベント1件）
+- **大谷大学 本部キャンパス（京都市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大谷大学（京都市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪スクールオブミュージック専門学校 LS-1** — チェック先：公式サイト https://www.osm.ac.jp/、公式X https://x.com/osm_...（参照イベント1件）
+- **大阪人間科学大学 庄屋学舎（大阪府摂津市庄屋1-12-13）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪保健医療大学 2号館（大阪市北区天満1丁目17番3号）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪公立大学 中百舌鳥キャンパス（堺市中区）** — チェック先：公式サイト https://www.omu.ac.jp/（参照イベント1件）
+- **大阪公立大学 杉本キャンパス（大阪市住吉区）** — チェック先：公式サイト https://www.omu.ac.jp/（参照イベント1件）
+- **大阪大学 豊中キャンパス（豊中市）** — チェック先：公式サイト https://www.osaka-u.ac.jp/（参照イベント1件）
+- **大阪大谷大学（富田林市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪女学院大学（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪工業大学 大宮キャンパス（大阪市旭区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪工業大学 梅田キャンパス（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪市立中央図書館（大阪市西区）** — チェック先：公式サイト https://www.oml.city.osaka.lg.jp/（参照イベント1件）
+- **大阪市立西成区民センター（大阪市西成区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪市立鶴見区民センター（大阪市鶴見区）** — チェック先：公式サイト http://www.city.osaka.lg.jp/shimin/page/0000016597.html（参照イベント1件）
+- **大阪教育大学 柏原キャンパス（柏原市）** — チェック先：公式サイト https://osaka-kyoiku.ac.jp/（参照イベント1件）
+- **大阪歯科大学 楠葉学舎（枚方市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪産業大学（大東市）** — チェック先：公式サイト https://www.osaka-sandai.ac.jp/（参照イベント1件）
+- **大阪経済大学 大隅キャンパス（大阪市東淀川区）** — チェック先：公式サイト https://www.osaka-ue.ac.jp/（参照イベント1件）
+- **大阪行岡医療大学（茨木市総持寺1丁目1-41）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪青山大学 箕面キャンパス（箕面市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪音楽大学 ザ・カレッジ・オペラハウス（豊中市）** — チェック先：公式「演奏会情報一覧」 https://www.daion.ac.jp/concert-news/（ミレニアムホール分も同じ一覧が正本。2026-12-04 ジャンル横断スイープで同大学の学生公演27件の未掲載が判明し登録済み。頻度：月次）
+- **天理大学 杣之内キャンパス（天理市・奈良）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **天理大学附属天理図書館（天理市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **天美我堂公民館（松原市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **太地町公民館（太地町）** — チェック先：公式サイト https://www.town.taiji.wakayama.jp/／頻度：月次（参照イベント1件）
+- **奈良大学（奈良市）** — チェック先：公式サイト https://www.nara-u.ac.jp/（参照イベント1件）
+- **姫路ハーベスト医療福祉専門学校（姫路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **姫路市市民会館（姫路市）** — チェック先：公式サイト https://himeji-machishin.jp/toshi/commu/shiminnkaikann/／備考：業界年鑑では2027年3月末閉館予定とされるが、市の公式閉館発表は未確認（参照イベント1件）
+- **姫路市立香寺公民館（姫路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **宇陀市菟田野産業振興センター（宇陀市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **守口文化センター（守口市）** — チェック先：公式サイト https://moriguchi-bunkacenter.com/（参照イベント1件）
+- **宝塚市立中央公民館（宝塚市）** — チェック先：公式サイト https://www.takarazuka-kominkan.jp（参照イベント1件）
+- **宮原コミュニティセンター（有田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **尼崎市立大庄北生涯学習プラザ（尼崎市）** — チェック先：公式サイト https://www.city.amagasaki.hyogo.jp/kurashi/siminsanka/011osyo/1016254.html（参照イベント1件）
+- **山城総合文化センター（木津川市）** — チェック先：公式サイト https://www.nem-shiteikanri.jp/shisetsu/aspia/／頻度：月次（参照イベント1件）
+- **岸和田製鋼マドカホール（岸和田市立文化会館）（岸和田市）** — チェック先：公式サイト https://www.city.kishiwada.lg.jp/page/10-madoka.html（参照イベント1件）
+- **峰山総合福祉センター（京丹後市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **島本町立第二中学校（島本町）** — チェック先：公式サイト https://shimamoto-sports.com/marathon.html（参照イベント1件）
+- **川西市みつなかホール（川西市）** — チェック先：公式サイト https://www.city.kawanishi.hyogo.jp/shisetsu/1002909/mitsunaka/（参照イベント1件）
+- **市川町文化センター ひまわりホール（市川町）** — チェック先：公式サイト https://iculture-town-ichikawa.jp/（参照イベント1件）
+- **成徳小学校・大和公園（神戸市灘区備後町1-3-1）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **摂南大学 寝屋川キャンパス（寝屋川市）** — チェック先：公式サイト https://www.setsunan.ac.jp/（参照イベント1件）
+- **摂南大学 枚方キャンパス（枚方市）** — チェック先：公式サイト https://www.setsunan.ac.jp/（参照イベント1件）
+- **摂津市民文化ホール（摂津市）** — チェック先：公式サイト https://settsu-bunka-h.com/／頻度：月次（参照イベント1件）
+- **播磨町北部子育て支援センター（播磨町）** — チェック先：公式サイト https://www.town.harima.lg.jp/（参照イベント1件）
+- **放送芸術学院専門学校（大阪）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **新宮市中央児童館（新宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **旧柳生中学校（奈良市柳生）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **旧高尾小学校（南山城村）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **春日公民館（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **曽爾村地域総合センター（曽爾村）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **有田市民会館（有田市）** — チェック先：公式サイト https://www.city.arida.lg.jp/shisetsu/bunkashakaikyoiku/1001505.html、登録簿：@aridacivichall／頻度：月次（参照イベント1件）
+- **朝来市保健センター（朝来市）** — チェック先：公式サイト https://www.city.asago.hyogo.jp/（参照イベント1件）
+- **東大阪市立市民多目的センター（東大阪市）** — チェック先：公式サイト https://tamoku.npotoybox.jp/（参照イベント1件）
+- **東大阪市立（東大阪市）** — チェック先：公式サイト https://bangboo.jp/（参照イベント1件）
+- **東淀川区役所・区民ホール（大阪市東淀川区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **東灘区文化センター うはらホール（神戸市東灘区）** — チェック先：公式サイト https://www.kobe-bunka.jp/facilities/higashinada/（参照イベント1件）
+- **桃山学院大学 和泉キャンパス（和泉市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **池田市立緑丘小学校（池田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **河合町立公民館（河合町）** — チェック先：公式サイト https://www.town.kawai.nara.jp/（参照イベント1件）
+- **泉大津市立総合体育館＋条南小学校（泉大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **流通科学大学（神戸市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **浪速区民センター** — チェック先：公式サイト https://www.osakacommunity.jp/naniwa/sisetu.html、公式X https://x.com/naniwakuyakusyo（参照イベント1件）
+- **海南市民交流センター（海南市）** — チェック先：公式サイト https://www.city.kainan.lg.jp/shiseijoho/shiyakusho/sisetusyosai/kouryuusennta/koryucenter.html／頻度：月次（参照イベント1件）
+- **淡海湖西生涯学習センター（高島市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **湖北文化ホール（長浜市）** — チェック先：公式サイト https://nagahama-bunspo-hall.com/facilities/、登録簿：https://event.nagahama1.jp/／頻度：週次（参照イベント1件）
+- **湖南市市民産業交流促進施設 ここぴあ（湖南市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **湖南市石部文化ホール（湖南市）** — チェック先：公式サイト https://www.city.shiga-konan.lg.jp/soshiki/kyoiku_iinkai/syougaigakusyu/bunkahall/shisetugaiyou/40154.html（参照イベント1件）
+- **田原小学校グラウンド（福崎町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **甲南大学 岡本キャンパス（神戸市東灘区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **甲南女子大学（神戸市東灘区）** — チェック先：公式サイト https://www.konan-wu.ac.jp/（参照イベント1件）
+- **碧水ホール（甲賀市）** — チェック先：公式サイト https://www.city.koka.lg.jp/（参照イベント1件）
+- **神戸国際大学（神戸市東灘区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸大学 六甲台第1キャンパス（神戸市灘区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸学院大学 ポートアイランド第1キャンパス（神戸市中央区）** — チェック先：公式サイト https://www.kobegakuin.ac.jp/（参照イベント1件）
+- **神戸学院大学 有瀬キャンパス（神戸市西区）** — チェック先：公式サイト https://www.kobegakuin.ac.jp/（参照イベント1件）
+- **神戸市外国語大学（神戸市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸市立灘区民ホール（神戸市灘区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸市立灘図書館（神戸市灘区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **福崎町エルデホール（福崎町）** — チェック先：公式サイト https://www.town.fukusaki.hyogo.jp/erude/（参照イベント1件）
+- **福知山駅北口公園・市民交流プラザふくちやま3Fギャラリー（福知山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **稲美町いきがい創造センター（稲美町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **立命館大学 びわこ・くさつキャンパス** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **立命館大学衣笠キャンパス（京都市北区）** — チェック先：公式サイト https://kinugasa.ritsumei.ac.jp/（参照イベント1件）
+- **笠置いこいの館（笠置町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **箕面市立文化芸能劇場（箕面市）** — チェック先：公式サイト https://minoh-geino.jp/、登録簿：https://minoh-geino.jp/schedule/／頻度：月次（参照イベント1件）
+- **米田西小学校（高砂市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **粉河ふるさとセンター（紀の川市）** — チェック先：公式サイト https://www.city.kinokawa.lg.jp/044/01/s-kokawa.html／頻度：月次（参照イベント1件）
+- **綾部市里山交流研修センター（綾部市）** — チェック先：公式サイト https://ayabesatoyama.net/（参照イベント1件）
+- **羽衣公民館（パンセ羽衣）（高石市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **聖ヨハネ学園（高槻市）** — チェック先：公式サイト https://yohane-g.jp/（参照イベント1件）
+- **育和小学校（大阪市東住吉区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **芦屋市民センター（芦屋市）** — チェック先：公式サイト https://www.city.ashiya.lg.jp/（参照イベント1件）
+- **花園大学（京都市中京区）** — チェック先：公式サイト https://www.hanazono.ac.jp/（参照イベント1件）
+- **若草公民館（奈良市）** — チェック先：公式サイト https://manabunara.jp（参照イベント1件）
+- **茨木市立生涯学習センターきらめき（茨木市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **西区役所・ウェスティ（堺市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **西宮市山口ホール（西宮市）** — チェック先：公式サイト https://yamaguchi-hall.com/（参照イベント1件）
+- **西宮市役所（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **西成永信防災会館（大阪市西成区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **豊岡市立港西小学校跡（豊岡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **赤大路コミュニティセンター（高槻市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **赤松地区公民館（上郡町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **近畿大学 東大阪キャンパス（東大阪市）** — チェック先：公式サイト https://www.kindai.ac.jp/（参照イベント1件）
+- **追手門学院大学 茨木総持寺キャンパス（茨木市）** — チェック先：公式サイト https://www.otemon.ac.jp/（参照イベント1件）
+- **追手門学院大手前中・高等学校（大阪市中央区）** — チェック先：公式サイト https://www.otemon-js.ed.jp/（参照イベント1件）
+- **郡家すこやかテラス（高槻市）** — チェック先：公式サイト https://www.city.takatsuki.osaka.jp/site/koreisha-ikiiki/5772.html（参照イベント1件）
+- **野添コミュニティセンター（播磨町）** — チェック先：公式サイト https://www.nozoekomisen.info/（参照イベント1件）
+- **長岡第六小学校〜勝竜寺城公園ほか（長岡京市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **関西医科大学 枚方キャンパス（枚方市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **関西国際大学 神戸山手キャンパス（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **関西外国語大学 中宮キャンパス（枚方市）** — チェック先：公式サイト https://www.kansaigaidai.jp/（参照イベント1件）
+- **関西学院大学 西宮上ケ原キャンパス（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **阪南大学（松原市）** — チェック先：公式サイト https://www.hannan-u.ac.jp/（参照イベント1件）
+- **阪南市立文化センター（サラダホール）（阪南市）** — チェック先：公式サイト https://www.sarada-hall.com/（参照イベント1件）
+- **阿倍野市民学習センター（大阪市阿倍野区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **陵南公民館（加古川市）** — チェック先：公式サイト https://www.city.kakogawa.lg.jp/（参照イベント1件）
+- **雪が丘学園** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **須磨区文化センター（神戸市須磨区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **高島市民会館** — チェック先：公式サイト http://www.city.takashima.lg.jp/www/contents/1150451536108/index.html（参照イベント1件）
+- **高槻市立今城塚公民館** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **高槻市立生涯学習センター（高槻市）** — チェック先：公式サイト https://www.city.takatsuki.osaka.jp/（参照イベント1件）
+- **高石市役所（高石市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **高石市立中央公民館（高石市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **高砂市文化会館 じょうとんばホール（高砂市）** — チェック先：公式サイト http://www.takasago-klp.com/（参照イベント1件）
+- **高砂市文化会館（高砂市）** — チェック先：公式サイト https://www.takasago-klp.com/（参照イベント1件）
+- **高野山大学 高野山キャンパス（高野町・和歌山）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **龍谷大学 深草キャンパス（京都市伏見区）** — チェック先：公式サイト https://www.ryukoku.ac.jp/（参照イベント1件）
+- **龍谷大学 瀬田キャンパス（大津市）** — チェック先：公式サイト https://www.ryukoku.ac.jp/（参照イベント1件）
+- **I・Tビル（綾部市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **KANDAI Me RISE（大阪市北区）** — チェック先：公式サイト https://www.kansai-u.ac.jp/umeda/about/（参照イベント0件）
+- **あいの土山文化ホール（甲賀市）** — チェック先：公式サイト https://www.city.koka.lg.jp/2215.htm（参照イベント0件）
+- **あやテラス・ホール（綾部市）** — チェック先：公式サイト https://www.city.ayabe.lg.jp/0000004183.html（参照イベント0件）
+- **かしはら万葉ホール（橿原市）** — チェック先：公式サイト https://www.city.kashihara.nara.jp/kanko_bunka_sports/bunkahall/index.html／頻度：月次（参照イベント0件）
+- **きびドーム（有田川町）** — チェック先：公式サイト https://www.town.aridagawa.lg.jp/top/kakuka/kibi/5/4/3/556.html（参照イベント0件）
+- **くろちく百千足館 能舞台** — チェック先：公式サイト https://www.kurochiku.co.jp/mukadeya/enkai.php、公式X https://twitter.com/mukadeya_honten（参照イベント0件）
+- **こうべまちづくり会館** — チェック先：公式サイト https://kobe-machisen.jp/（参照イベント0件）
+- **こもれびホール（黒滝村）** — チェック先：公式サイト https://www.vill.kurotaki.nara.jp/kanko/%E9%BB%92%E6%BB%9D%E3%83%BB%E6%96%87%E5%8C%96%E3%81%A8%E3%82%B9%E3%83%9D%E3%83%BC%E3%83%88%E3%81%AE%E6%A3%AE/（参照イベント0件）
+- **すさみ町総合センター（すさみ町）** — チェック先：公式サイト https://www.town.susami.lg.jp/kyoikubunka/02/2015110300061.html（参照イベント0件）
+- **たつの市総合文化会館 アクアホール（たつの市）** — チェック先：公式サイト https://www.tatsuno-cityhall.jp/aqua/（参照イベント0件）
+- **びわ文化学習センター（長浜市）** — チェック先：公式サイト https://nagahama-bunspo-hall.com/facilities/（参照イベント0件）
+- **べっちんさん100年ホール（海南市）** — チェック先：公式サイト https://nakayama100hall.jp/（参照イベント0件）
+- **まなびあむ（舞鶴市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **みなべ町南部公民館（みなべ町）** — チェック先：公式サイト https://www.town.minabe.lg.jp/tyousei/08/2013090900127.html（参照イベント0件）
+- **みなべ町生涯学習センター（みなべ町）** — チェック先：公式サイト https://www.town.minabe.lg.jp/tyousei/08/2013090900127.html（参照イベント0件）
+- **みやづ歴史の館（宮津市）** — チェック先：公式サイト https://miyazu-jissen.com/rekishi.html／頻度：四半期（参照イベント0件）
+- **やまびこホール（生駒市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **アミティ丹後（京丹後市）** — チェック先：公式サイト https://amitytango.jp/pages/venue-rental（参照イベント0件）
+- **イズミヤショッピングセンター学園前** — チェック先：公式サイト https://h2o-shogyodevelopment.co.jp/shoplist/gakuenmae/（参照イベント0件）
+- **ウィングス京都（京都市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **グリンティ和束（和束町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **サンホール（岩出市）** — チェック先：公式サイト https://www.city.iwade.lg.jp/soshiki/3/2591.html（参照イベント0件）
+- **トーク安堵カルチャーセンター（安堵町）** — チェック先：公式サイト https://www.town.ando.nara.jp/0000000090.html（参照イベント0件）
+- **ノバティホール（河内長野市）** — チェック先：公式サイト https://www.city.kawachinagano.lg.jp/map/novatyhall.html（参照イベント0件）
+- **ノビアホール（養父市）** — チェック先：公式サイト https://www.city.yabu.hyogo.jp/kurashi_tetsuzuki/shisetsu/kominkan_hall/index.html（参照イベント0件）
+- **ハピネスふくちやま（福知山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **パピオスあかし（明石市）** — チェック先：公式サイト https://papios.jp/、登録簿：https://akashi-hiroba.jp/（参照イベント0件）
+- **ベルディーホール** — チェック先：公式サイト https://www.town.taka.lg.jp/verde/about/、登録簿：https://verde.takacho.net/performance/／頻度：月次（参照イベント0件）
+- **一宮市民協働センター いちのぴあ（宍粟市）** — チェック先：公式サイト https://www.city.shiso.lg.jp/soshiki/chikusashiminkyoku/ichinomiyashiminkyoku/ichinomiyasyogaigakushujimusho/i_infomation/10613.html（参照イベント0件）
+- **三宅町交流まちづくりセンターMiiMo（三宅町）** — チェック先：公式サイト https://www.miimo.jp/（参照イベント0件）
+- **三宅町文化ホール（三宅町）** — チェック先：公式サイト https://www.town.miyake.lg.jp/soshiki/1/1222.html（参照イベント0件）
+- **上田観正会能楽堂** — チェック先：公式サイト https://yukikasada.com/uedanohgakudo.html（参照イベント0件）
+- **下市観光文化センター（下市町）** — チェック先：公式サイト https://www.town.shimoichi.lg.jp/0000000215.html（参照イベント0件）
+- **与謝野町中央公民館（与謝野町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **与謝野町立生涯学習センター知遊館（与謝野町）** — チェック先：公式サイト https://www.town.yosano.lg.jp/facility-info/social-educational-facilities/public-hall/408/（参照イベント0件）
+- **串本町文化センター（串本町）** — チェック先：公式サイト http://www.wacaf.or.jp/search/kushimoto-bunka.php／頻度：四半期（参照イベント0件）
+- **丹後地域公民館（京丹後市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **久御山町ふれあい交流館ゆうホール（久御山町）** — チェック先：公式サイト http://www.town.kumiyama.lg.jp/0000000318.html（参照イベント0件）
+- **久美浜地域公民館（京丹後市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **九度山町ふるさとセンター（九度山町）** — チェック先：公式サイト https://www.town.kudoyama.lg.jp/soumu/furusato-center/（参照イベント0件）
+- **亀岡市交流会館（亀岡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **亀岡市市民ホール（亀岡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **五條市立中央公民館（五條市）** — チェック先：公式サイト https://www.city.gojo.lg.jp/soshiki/gakusyuu/2/2/2422.html（参照イベント0件）
+- **五條市立西吉野コミュニティセンター（五條市）** — チェック先：公式サイト https://www.city.gojo.lg.jp/soshiki/nishiyoshino/2/1580.html（参照イベント0件）
+- **井手町自然休養村管理センター（井手町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **交野市立青年の家（交野市）** — チェック先：公式サイト https://www.city.katano.osaka.jp/guide-docs/2011082900018/（参照イベント0件）
+- **京丹波町中央公民館（京丹波町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **京田辺市コミュニティホール（京田辺市）** — チェック先：公式サイト https://www.city.kyotanabe.lg.jp/0000008544.html（参照イベント0件）
+- **京田辺市商工会館（京田辺市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **京田辺市社会福祉センター（京田辺市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **京田辺市立中央公民館（京田辺市）** — チェック先：公式サイト https://www.city.kyotanabe.lg.jp/0000014486.html（参照イベント0件）
+- **京都市北文化会館（京都市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **京都市醍醐交流会館（京都市）** — チェック先：公式サイト https://www.daigo-koryu.jp/（参照イベント0件）
+- **京都府長岡京記念文化会館（長岡京市）** — チェック先：公式サイト https://www.nagaokakyo-hall.jp/／頻度：月次（参照イベント0件）
+- **京都芸術センター（京都市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **伊丹駐屯地（伊丹市）** — チェック先：公式サイト https://www.mod.go.jp/gsdf/mae/itami/、公式X https://x.com/JGSDF_ITAMI_PR、公式Instagram https://www.instagram.com/camp_itami/、登録簿：@JGSDF_ITAMI_PR、登録簿：@camp_itami／頻度：月次（参照イベント0件）
+- **伊吹薬草の里文化センター（米原市）** — チェック先：公式サイト https://joyibuki.info/／頻度：月次（参照イベント0件）
+- **伊根町コミュニティセンターほっと館（伊根町）** — チェック先：公式サイト https://www.town.ine.kyoto.jp/soshiki/kyoikuiinkai/2/1/338.html（参照イベント0件）
+- **保津ヶ丘文化センター（亀岡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **保津文化センター（亀岡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **八幡市生涯学習センター（八幡市）** — チェック先：公式サイト https://www.city.yawata.kyoto.jp/0000000705.html（参照イベント0件）
+- **兵庫県立尼崎青少年創造劇場 ピッコロシアター（尼崎市）** — チェック先：公式サイト https://piccolo-theater.jp/（参照イベント0件）
+- **加悦地域公民館（与謝野町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **加東市やしろ国際学習塾（加東市）** — チェック先：公式サイト https://www.city.kato.lg.jp/kakukanogoannai/kyouikushinkoubu/shogaigakushuka/7449.html／頻度：月次（参照イベント0件）
+- **加東市地域交流センター（加東市）** — チェック先：公式サイト https://www.city.kato.lg.jp/kakukanogoannai/kyouikushinkoubu/shogaigakushuka/7449.html（参照イベント0件）
+- **加東市東条文化会館 コスミックホール（加東市）** — チェック先：公式サイト https://cosmic-hall.org/／頻度：月次（参照イベント0件）
+- **北山村村民会館（北山村）** — チェック先：公式サイト https://www.vill.kitayama.wakayama.jp/kurashi/map/（参照イベント0件）
+- **千僧駐屯地（伊丹市）** — チェック先：公式サイト https://www.mod.go.jp/gsdf/mae/3d/、公式X https://x.com/JGSDF_MA_3D、公式Instagram https://www.instagram.com/gsdf3d/、登録簿：https://www.mod.go.jp/gsdf/mae/3d/3band/、登録簿：@JGSDF_MA_3D、登録簿：@gsdf3d／頻度：月次（参照イベント0件）
+- **南あわじ市文化体育館 元気の森ホール（南あわじ市）** — チェック先：公式サイト https://www.city.minamiawaji.hyogo.jp/soshiki/taiiku/taiikukan.html（参照イベント0件）
+- **南コミュニティセンターせせらぎ（生駒市）** — チェック先：公式サイト https://ikomashisg-seseragi.jp/（参照イベント0件）
+- **南丹市八木市民センター（南丹市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **南丹市国際交流会館（南丹市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **南丹市園部文化会館（アスエルそのべ）（南丹市）** — チェック先：公式サイト https://www.city.nantan.kyoto.jp/www/life/112/014/000/index_85191.html（参照イベント0件）
+- **南丹市日吉生涯学習センター（南丹市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **南丹市美山文化ホール（南丹市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **南光文化センター（佐用町）** — チェック先：公式サイト https://www.town.sayo.lg.jp/cms-sypher/www/section/detail.jsp?id=88（参照イベント0件）
+- **南山城村文化会館 やまなみホール（南山城村）** — チェック先：公式サイト https://www.vill.minamiyamashiro.lg.jp/0000001096.html／頻度：四半期（参照イベント0件）
+- **印南町公民館（印南町）** — チェック先：公式サイト https://www.town.wakayama-inami.lg.jp/0000000296.html（参照イベント0件）
+- **古座川町中央公民館（古座川町）** — チェック先：公式サイト https://www.town.kozagawa.lg.jp/yakunitatu/sub003.html（参照イベント0件）
+- **吉富ノ庄（旧吉富小学校）** — チェック先：公式サイト https://bangboo.jp/、公式X https://x.com/zimosshugigi、公式Instagram https://www.instagram.com/zimosshu/（参照イベント0件）
+- **吉野町中央公民館（吉野町）** — チェック先：公式サイト https://www.town.yoshino.nara.jp/soshiki/shogaigakushu/yoshinochonogaiyo/54.html（参照イベント0件）
+- **同志社女子大学 京田辺キャンパス** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **向日市中央公民館（向日市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **吹田市立千里丘市民センター（吹田市）** — チェック先：公式サイト https://www.city.suita.osaka.jp/kurashi/1018566/1006844/1006912.html（参照イベント0件）
+- **吹田市立千里市民センター（吹田市）** — チェック先：公式サイト https://www.city.suita.osaka.jp/kurashi/1018566/1006844/1006913.html（参照イベント0件）
+- **吹田市立山田ふれあい文化センター（吹田市）** — チェック先：公式サイト https://www.city.suita.osaka.jp/kurashi/1018566/1006844/1006919.html（参照イベント0件）
+- **吹田市立岸部市民センター（吹田市）** — チェック先：公式サイト https://www.suitacc-klp.jp/pick/index.html（参照イベント0件）
+- **和束町体験交流センター（和束町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **和田山ジュピターホール（朝来市）** — チェック先：公式サイト https://www.city.asago.hyogo.jp/soshiki/11/1072.html（参照イベント0件）
+- **和知ふれあいセンター（京丹波町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **四条リージョンセンター** — チェック先：公式サイト https://yamanami-plaza.net/、公式X https://x.com/nagase_koho、公式Instagram https://www.instagram.com/higashiosaka_official/（参照イベント0件）
+- **四條畷市立市民総合センター（四條畷市）** — チェック先：公式サイト https://www.city.shijonawate.lg.jp/page/40-1613.html（参照イベント0件）
+- **城南会館（舞鶴市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **城崎国際アートセンター（豊岡市）** — チェック先：公式サイト https://kiac.jp/／頻度：月次（参照イベント0件）
+- **堺市立東文化会館（堺市東区）** — チェック先：公式サイト https://www.sakai-higashibunka.jp/（参照イベント0件）
+- **堺市立栂文化会館（堺市南区）** — チェック先：公式サイト https://www.sakai-bunshin.com/facility/togabunka/（参照イベント0件）
+- **堺市立美原文化会館（アルテベル）（堺市美原区）** — チェック先：公式サイト https://mihara-bunka.jp/（参照イベント0件）
+- **堺能楽会館** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **多世代交流ふれあいセンター（長岡京市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **多賀町中央公民館（多賀町）** — チェック先：公式サイト https://www.town.taga.lg.jp/soshiki/shogaigakushu/1/3/142.html／頻度：四半期（参照イベント0件）
+- **夜久野ふれあいプラザ（福知山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **大和高田市コスモスプラザ** — チェック先：公式サイト https://www.city.yamatotakada.nara.jp/cosmosplaza/index.html（参照イベント0件）
+- **大宮地域公民館（京丹後市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **大山崎ふるさとセンター（大山崎町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **大山崎町立中央公民館（大山崎町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **大江町総合会館（福知山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **大津市北部地域文化センター（大津市）** — チェック先：公式サイト https://www.city.otsu.lg.jp/soshiki/070/2469/g/1387848221011.html（参照イベント0件）
+- **大津市和邇文化センター（大津市）** — チェック先：公式サイト https://www.city.otsu.lg.jp/sc/c/ca/w/index.html（参照イベント0件）
+- **大津市生涯学習センター（大津市）** — チェック先：公式サイト https://www.city.otsu.lg.jp/sc/l/c/index.html（参照イベント0件）
+- **大浦会館（舞鶴市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **大淀コミュニティーセンター** — チェック先：公式サイト https://www.osakacommunity.jp/oyodo-center/（参照イベント0件）
+- **大阪スクールオブミュージック高等専修学校** — チェック先：公式サイト https://www.osm.ed.jp/、公式X https://x.com/osm_da、公式Instagram https://www.instagram.com/osm_high/（参照イベント0件）
+- **大阪大正区民ホール** — チェック先：公式サイト https://www.city.osaka.lg.jp/taisho/page/0000382297.html（参照イベント0件）
+- **大阪市立住之江会館（大阪市住之江区）** — チェック先：公式サイト http://www.city.osaka.lg.jp/shimin/page/0000016597.html（参照イベント0件）
+- **大阪市立住之江区民ホール（大阪市住之江区）** — チェック先：公式サイト http://www.city.osaka.lg.jp/shimin/page/0000016597.html（参照イベント0件）
+- **大阪市立城東区民センター（大阪市城東区）** — チェック先：公式サイト http://www.city.osaka.lg.jp/shimin/page/0000016597.html（参照イベント0件）
+- **大阪市立平野区民ホール（大阪市平野区）** — チェック先：公式サイト http://www.city.osaka.lg.jp/shimin/page/0000016597.html（参照イベント0件）
+- **大阪市立此花区民ホール（大阪市此花区）** — チェック先：公式サイト http://www.city.osaka.lg.jp/shimin/page/0000016597.html（参照イベント0件）
+- **大阪市立港近隣センター（大阪市港区）** — チェック先：公式サイト http://www.city.osaka.lg.jp/shimin/page/0000016597.html（参照イベント0件）
+- **大阪市立西淀川区民会館（大阪市西淀川区）** — チェック先：公式サイト http://www.city.osaka.lg.jp/shimin/page/0000016597.html（参照イベント0件）
+- **大阪電気通信大学 寝屋川キャンパス（寝屋川市）** — チェック先：公式サイト https://www.osakac.ac.jp/institution/campus/neyagawa/（参照イベント0件）
+- **天理市文化センター（天理市）** — チェック先：公式サイト https://www.city.tenri.nara.jp/kakuka/kurasibunkabu/bunkacenter/bunkasenta/1390957962378.html（参照イベント0件）
+- **奈良市ならまちセンター（奈良市）** — チェック先：公式サイト https://naramachi-center.jp/（参照イベント0件）
+- **奈良市北部会館市民文化ホール（奈良市）** — チェック先：公式サイト https://www.narashi-shakyo.com/hokubu-hall/（参照イベント0件）
+- **奈良市西部会館市民ホール 学園前ホール（奈良市）** — チェック先：公式サイト https://www.city.nara.lg.jp/site/bunka/list774-2607.html（参照イベント0件）
+- **奈良市都祁交流センター（奈良市）** — チェック先：公式サイト https://www.city.nara.lg.jp/soshiki/29/3515.html（参照イベント0件）
+- **奈良市音声館（奈良市）** — チェック先：公式サイト https://onjokan.city.nara.nara.jp/、登録簿：https://tmae.takatori.info/／頻度：隔月（参照イベント0件）
+- **奈良春日野国際フォーラム 甍 能楽ホール** — チェック先：公式サイト https://www.pref.nara.lg.jp/i-ra-ka/riyou/sisetsu/noh/index.html（参照イベント0件）
+- **奈良県文化会館（奈良市）** — チェック先：公式サイト https://www.pref.nara.lg.jp/n042/22928.html（参照イベント0件）
+- **宇治市文化会館（宇治市）** — チェック先：公式サイト https://www.ujishibunkakaikan.jp/（参照イベント0件）
+- **宇治田原町総合文化センター（宇治田原町）** — チェック先：公式サイト https://www.town.ujitawara.kyoto.jp/soshiki/shakaikyoikuka/bunka_sports/2/2/636.html（参照イベント0件）
+- **守山市民交流センター（守山市）** — チェック先：公式サイト https://www.city.moriyama.lg.jp/machikankyobousai/chiikicommu/1002161/1002172/index.html（参照イベント0件）
+- **宮津会館（宮津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **宮津市福祉・教育総合プラザ（宮津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **寝屋川市立地域交流センター（アルカスホール）** — チェック先：公式サイト http://www.arukas-hall.jp/（参照イベント0件）
+- **山中能舞台** — チェック先：公式サイト https://yamanaka-nohbutai.com/（参照イベント0件）
+- **山吹ふれあいセンター（井手町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **山城勤労者福祉会館（井手町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **山崎文化会館（宍粟市）** — チェック先：公式サイト http://www.yamabun.org/（参照イベント0件）
+- **山村開発センターみずほ（京丹波町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **山添村ふるさとセンター（山添村）** — チェック先：公式サイト https://www.vill.yamazoe.nara.jp/life/shisetsu/hurusato（参照イベント0件）
+- **岬町文化センター（岬町）** — チェック先：公式サイト https://www.town.misaki.osaka.jp/soshiki/kyouiku_iinkai/shogai/shogai/799.html（参照イベント0件）
+- **峰山地域公民館（京丹後市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **島本町ふれあいセンター（島本町）** — チェック先：公式サイト https://www.town.shimamoto.lg.jp/life/1/3/10/（参照イベント0件）
+- **川上総合センターやまぶきホール（川上村）** — チェック先：公式サイト https://www.vill.kawakami.nara.jp/life/hall/（参照イベント0件）
+- **川西市キセラホール（川西市）** — チェック先：公式サイト http://kisela-kp.jp/（参照イベント0件）
+- **市民交流プラザふくちやま（福知山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **平群町総合文化センター（平群町）** — チェック先：公式サイト https://www.town.heguri.nara.jp/site/kouminkan/／頻度：月次（参照イベント0件）
+- **広川町民会館（広川町）** — チェック先：公式サイト https://www.town.hirogawa.wakayama.jp/kyouiku/tyuuoukouminnkann/（参照イベント0件）
+- **広川町立広文化会館（広川町）** — チェック先：公式サイト https://www.town.hirogawa.wakayama.jp/website/kikou.html（参照イベント0件）
+- **広陵中央公民館（広陵町）** — チェック先：公式サイト https://www.town.koryo.nara.jp/0000000785.html（参照イベント0件）
+- **弥栄地域公民館（京丹後市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **忠岡町文化会館（忠岡町）** — チェック先：公式サイト https://www.town.tadaoka.osaka.jp/soshiki/kyoiku/2_3/index.html／頻度：月次（参照イベント0件）
+- **愛荘町立愛知川公民館（愛荘町）** — チェック先：公式サイト https://www.town.aisho.shiga.jp/soshiki/mirai/6/7/894.html（参照イベント0件）
+- **打田生涯学習センター（紀の川市）** — チェック先：公式サイト https://www.city.kinokawa.lg.jp/044/01/s-utida.html（参照イベント0件）
+- **播磨町中央公民館（播磨町）** — チェック先：公式サイト https://www.harimacho-kouminkan.com/（参照イベント0件）
+- **文芸セミナリヨ（近江八幡市）** — チェック先：公式サイト https://bungei.or.jp/／頻度：月次（参照イベント0件）
+- **新温泉町文化体育館 夢ホール（新温泉町）** — チェック先：公式サイト https://www.town.shinonsen.hyogo.jp/page/?mode=detail&page_id=4fb8a9da0a575ab490f1ada77901cb32（参照イベント0件）
+- **新町文化センター（福知山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **日高川交流センター（日高川町）** — チェック先：公式サイト https://www.town.hidakagawa.lg.jp/kyouiku/kouryu-center/／頻度：月次（参照イベント0件）
+- **日高町中央公民館（日高町）** — チェック先：公式サイト http://www.town.wakayama-hidaka.lg.jp/guide-docs/2014090800332/（参照イベント0件）
+- **日高町文化会館（日高町）** — チェック先：公式サイト http://www.town.wakayama-hidaka.lg.jp/guide-docs/2014080500105/（参照イベント0件）
+- **明日香村立中央公民館（明日香村）** — チェック先：公式サイト https://www.asukamura.jp/kurashi_syogaigakusyu_kominkan.html（参照イベント0件）
+- **明石市立市民会館（明石市）** — チェック先：公式サイト https://akashi.hall-info.jp/akashi/、登録簿：@akashihall（参照イベント0件）
+- **明石市立西部市民会館（明石市）** — チェック先：公式サイト https://akashi.hall-info.jp/seibu/（参照イベント0件）
+- **有田川町地域交流センター（有田川町）** — チェック先：公式サイト https://www.town.aridagawa.lg.jp/top/kakuka/10/735.html（参照イベント0件）
+- **有田川町金屋文化保健センター（有田川町）** — チェック先：公式サイト https://www.town.aridagawa.lg.jp/top/kakuka/kibi/5/4/3/551.html（参照イベント0件）
+- **有田市文化福祉センター（有田市）** — チェック先：公式サイト https://www.city.arida.lg.jp/kurashi/sportsbunka/bunka/1002005/index.html（参照イベント0件）
+- **有馬能楽堂** — チェック先：公式サイト https://sandaya-honten.co.jp/tag/noh-stage/（参照イベント0件）
+- **朝来市あさご・ささゆりホール（朝来市）** — チェック先：公式サイト https://www.city.asago.hyogo.jp/soshiki/2/1083.html（参照イベント0件）
+- **朝陽会館** — チェック先：公式サイト http://choyokaikan.com/（参照イベント0件）
+- **木津川市中央交流会館（木津川市）** — チェック先：公式サイト https://www.city.kizugawa.lg.jp/0000001530.html（参照イベント0件）
+- **木津川市加茂文化センター（あじさいホール）（木津川市）** — チェック先：公式サイト https://www.nem-shiteikanri.jp/shisetsu/ajisai/（参照イベント0件）
+- **木津川市東部交流会館（木津川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **木津川市西部交流会館（木津川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **杉江能楽堂** — チェック先：公式サイト https://www.sugienoh.com/（参照イベント0件）
+- **東吉野村住民ホール（東吉野村）** — チェック先：公式サイト https://vill.higashiyoshino.nara.jp/life/%e4%bd%8f%e6%b0%91%e3%83%9b%e3%83%bc%e3%83%ab/（参照イベント0件）
+- **東近江市てんびんの里文化学習センター（東近江市）** — チェック先：公式サイト https://higashiomi-j.com/tenbinnosato/（参照イベント0件）
+- **東近江市やわらぎホール（東近江市）** — チェック先：公式サイト https://www.city.higashiomi.shiga.jp/shisetsu/1004266/1004275.html（参照イベント0件）
+- **東部文化センター（亀岡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **桜井市まほろばセンター（桜井市）** — チェック先：公式サイト https://mahorobacenter.city.sakurai.lg.jp/（参照イベント0件）
+- **桜井市立中央公民館（桜井市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **槻市立桃園小学校** — チェック先：公式サイト https://www.takatsuki-osk.ed.jp/toen/、公式X https://x.com/takatsukitamasi（参照イベント0件）
+- **橋本市教育文化会館（橋本市）** — チェック先：公式サイト https://www.city.hashimoto.lg.jp/guide/kyoikuiinkai/chuokominkan/kyouikubunkakaikan/1359685119551.html（参照イベント0件）
+- **池浦町公民館** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **河内長野市立市民交流センター（河内長野市）** — チェック先：公式サイト https://www.city.kawachinagano.lg.jp/site/kiccs/（参照イベント0件）
+- **河村能舞台** — チェック先：公式サイト http://www.omosiro-noh-taiken.kyoto.jp/（参照イベント0件）
+- **泉佐野市立文化会館（泉佐野市）** — チェック先：公式サイト https://www.cf-izumisano.or.jp/izuminomori/／頻度：月次（参照イベント0件）
+- **洲本市五色文化ホール（洲本市）** — チェック先：公式サイト https://www.city.sumoto.lg.jp/soshiki/30/1023.html（参照イベント0件）
+- **淡路人形浄瑠璃館（南あわじ市）** — チェック先：公式サイト https://awajiningyoza.com/／頻度：四半期（参照イベント0件）
+- **淡路市立サンシャインホール（淡路市）** — チェック先：公式サイト https://sunshinehall.jp/（参照イベント0件）
+- **湖南市市民学習交流センター（湖南市）** — チェック先：公式サイト https://www.city.shiga-konan.lg.jp/soshiki/sogo_seisaku/chiiki_sosei/3/matidukuri/11317.html（参照イベント0件）
+- **湖南市甲西文化ホール（湖南市）** — チェック先：公式サイト https://www.city.shiga-konan.lg.jp/soshiki/kyoiku_iinkai/syougaigakusyu/bunkahall/shisetugaiyou/40153.html（参照イベント0件）
+- **湯浅えき蔵（湯浅町）** — チェック先：公式サイト https://www.town.yuasa.wakayama.jp/site/kyoiku/1340.html（参照イベント0件）
+- **滋賀県立芸術劇場 びわ湖ホール** — チェック先：公式サイト http://www.biwako-hall.or.jp/、公式X https://x.com/biwakohall、公式Instagram https://www.instagram.com/biwakohall（参照イベント0件）
+- **熊取交流センター 煉瓦館（熊取町）** — チェック先：公式サイト https://www.town.kumatori.lg.jp/bunka_sports/shisetsu/rengakan/index.html（参照イベント0件）
+- **猪名川町文化体育館 イナホール** — チェック先：公式サイト http://www.town.inagawa.lg.jp/shisetsu/taiiku/1450159662354.html、公式X https://x.com/inahall_inagawa、公式Instagram https://www.instagram.com/inahall_inagawa（参照イベント0件）
+- **王寺町やわらぎ会館（王寺町）** — チェック先：公式サイト https://www.town.oji.nara.jp/kakuka/kyoikuiinkai/bunkakoryuka/oji_yawaragi/index.html、登録簿：https://tmae.takatori.info/／頻度：隔月（参照イベント0件）
+- **王寺町文化福祉センター（王寺町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **生野マインホール（朝来市）** — チェック先：公式サイト https://www.city.asago.hyogo.jp/soshiki/11/1425.html（参照イベント0件）
+- **生駒市コミュニティセンター（生駒市）** — チェック先：公式サイト https://www.city.ikoma.lg.jp/0000002219.html（参照イベント0件）
+- **生駒市図書会館（生駒市）** — チェック先：公式サイト https://ikomashisg-library.jp/（参照イベント0件）
+- **田尻町立公民館（田尻町）** — チェック先：公式サイト https://www.town.tajiri.osaka.jp/kakukanojoho/kyoikuiinkai/shougaigakushuuka/4/1/kouminkanhakonnasisetu/690.html（参照イベント0件）
+- **田辺市文化交流センター たなべる（田辺市）** — チェック先：公式サイト https://www.city.tanabe.lg.jp/soshiki/kyoikuiinkai/6/2_1/308.html（参照イベント0件）
+- **由良町中央公民館（由良町）** — チェック先：公式サイト http://www.town.yura.lg.jp/guide-docs/2014011700420/（参照イベント0件）
+- **甲南情報交流センター（甲賀市）** — チェック先：公式サイト https://www.city.koka.lg.jp/2216.htm（参照イベント0件）
+- **甲良町公民館（甲良町）** — チェック先：公式サイト https://www.kouratown.jp/shisetsuwosagasu/kyouikukanren/1387278274341.html／頻度：四半期（参照イベント0件）
+- **白浜会館（白浜町）** — チェック先：公式サイト https://www.town.shirahama.wakayama.jp/soshiki/kanko/koen/shisetsu/1454378782621.html（参照イベント0件）
+- **白浜町中央公民館（白浜町）** — チェック先：公式サイト https://www.town.shirahama.wakayama.jp/soshiki/kyoiku/hikigawakominkan/1450341354606.html（参照イベント0件）
+- **神戸市立中央区文化センター（神戸市中央区）** — チェック先：公式サイト https://www.kobe-bunka.jp/（参照イベント0件）
+- **神戸市立兵庫区文化センター（神戸市兵庫区）** — チェック先：公式サイト https://www.kobe-bunka.jp/（参照イベント0件）
+- **神戸市立北区文化センター すずらんホール（神戸市北区）** — チェック先：公式サイト https://www.kobe-bunka.jp/（参照イベント0件）
+- **神戸市立北神区文化センター ありまホール（神戸市北区）** — チェック先：公式サイト https://www.kobe-bunka.jp/（参照イベント0件）
+- **神戸市立成徳小学校** — チェック先：公式サイト http://www2.kobe-c.ed.jp/std-es/（参照イベント0件）
+- **神戸市立灘区文化センター（神戸市灘区）** — チェック先：公式サイト https://www.kobe-bunka.jp/（参照イベント0件）
+- **神河町中央公民館 グリンデルホール（神河町）** — チェック先：公式サイト https://www.town.kamikawa.hyogo.jp/（参照イベント0件）
+- **福知山市中央公民館（福知山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **福知山市厚生会館（福知山市）** — チェック先：公式サイト https://www.city.fukuchiyama.lg.jp/soshiki/7/2023.html（参照イベント0件）
+- **福知山市民ホール（福知山市）** — チェック先：公式サイト https://www.city.fukuchiyama.lg.jp/map/happiness.html（参照イベント0件）
+- **稲美町立文化会館 コスモホール（稲美町）** — チェック先：公式サイト https://www.town.hyogo-inami.lg.jp/0000004135.html（参照イベント0件）
+- **竜王町公民館（竜王町）** — チェック先：公式サイト https://www.kouminkan.town.ryuoh.shiga.jp/gaiyou.html、登録簿：https://www.kouminkan.town.ryuoh.shiga.jp/event.html／頻度：月次（参照イベント0件）
+- **笠置会館（笠置町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **笠置町産業振興会館（笠置町）** — チェック先：公式サイト https://www.town.kasagi.lg.jp/contents_detail.php?frmId=193（参照イベント0件）
+- **米原市民交流プラザ ルッチプラザ（米原市）** — チェック先：公式サイト https://www.city.maibara.lg.jp/soshiki/kyoiku/plaza/index.html（参照イベント0件）
+- **精華町コミュニティーホール（精華町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **精華町交流ホール（精華町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **紀美野町中央公民館（紀美野町）** — チェック先：公式サイト https://www.town.kimino.wakayama.jp/gyosei/chosha_kakukaannai/92.html（参照イベント0件）
+- **紀美野町文化センター（紀美野町）** — チェック先：公式サイト http://kimino-culture-c.holy.jp/／頻度：月次（参照イベント0件）
+- **網野地域公民館（京丹後市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **綾部市中央公民館（綾部市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **総合センター桃山会館（紀の川市）** — チェック先：公式サイト https://www.city.kinokawa.lg.jp/044/01/momoyama-kaikan.html（参照イベント0件）
+- **美浜町中央公民館（美浜町）** — チェック先：公式サイト http://www.town.wakayama-mihama.lg.jp/guide-docs/2014011800151/（参照イベント0件）
+- **能楽堂 嘉祥閣** — チェック先：公式サイト https://www.kashokaku.jp/（参照イベント0件）
+- **舞鶴市中公民館（舞鶴市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **舞鶴市加佐公民館（舞鶴市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **舞鶴市南公民館（舞鶴市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **舞鶴市西公民館（舞鶴市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **芸術会館美楽来（生駒市）** — チェック先：公式サイト https://ikomashisg-miraku.jp/、登録簿：https://ikomashisg-takemaru.jp/（参照イベント0件）
+- **草津市立草津アミカホール（草津市）** — チェック先：公式サイト https://kusatsu-art.center/amicahall/access（参照イベント0件）
+- **萬祥殿能舞台** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **虎姫文化ホール（長浜市）** — チェック先：公式サイト https://nagahama-bunspo-hall.com/torahime-bunkahall/（参照イベント0件）
+- **西宮市フレンテホール（西宮市）** — チェック先：公式サイト https://frentehall.jp/（参照イベント0件）
+- **西宮能楽堂** — チェック先：公式サイト https://nishinomiya-noh.jp/（参照イベント0件）
+- **西浅井文化ホール（長浜市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **西脇市立音楽ホール アピカホール（西脇市）** — チェック先：公式サイト https://www.nishiwaki-cs.or.jp/apikahall/／頻度：月次（参照イベント0件）
+- **豊郷町文化ホール（豊郷町）** — チェック先：公式サイト https://www.town.toyosato.shiga.jp/0000000038.html／頻度：四半期（参照イベント0件）
+- **貴志川生涯学習センター（紀の川市）** — チェック先：公式サイト https://www.city.kinokawa.lg.jp/044/01/（参照イベント0件）
+- **那賀総合センター（紀の川市）** — チェック先：公式サイト https://www.city.kinokawa.lg.jp/044/01/naga-sougou.html（参照イベント0件）
+- **野田川わーくぱる（与謝野町）** — チェック先：公式サイト https://www.town.yosano.lg.jp/facility-info/other-facilities/408445/（参照イベント0件）
+- **長岡京市中央生涯学習センター（長岡京市）** — チェック先：公式サイト https://www.nud.jp/bambio/1ban/center（参照イベント0件）
+- **長岡京市産業文化センター（長岡京市）** — チェック先：公式サイト https://www.city.nagaokakyo.lg.jp/0000001317.html（参照イベント0件）
+- **長田区文化センター別館 ピフレホール（神戸市長田区）** — チェック先：公式サイト https://www.kobe-bunka.jp/facilities/pfle/（参照イベント0件）
+- **門真市立文化創造図書館 KADOMADO（門真市）** — チェック先：公式サイト https://kadomado.jp/（参照イベント0件）
+- **関西福祉大学** — チェック先：公式サイト https://www.kusw.ac.jp/、公式X https://x.com/KUSW_official、公式Instagram https://www.instagram.com/kusw_official（参照イベント0件）
+- **養父市立おおやホール（養父市）** — チェック先：公式サイト https://www.city.yabu.hyogo.jp/soshiki/shiminseikatsu/oya/1_1/2627.html（参照イベント0件）
+- **養父市立ビバホール（養父市）** — チェック先：公式サイト https://www.city.yabu.hyogo.jp/kurashi_tetsuzuki/shisetsu/kominkan_hall/index.html（参照イベント0件）
+- **養父市立八鹿文化会館（養父市）** — チェック先：公式サイト https://www.city.yabu.hyogo.jp/bunka/shisetuannai/information.html（参照イベント0件）
+- **香美町立村岡区中央公民館（香美町）** — チェック先：公式サイト https://www.town.mikata-kami.lg.jp/soshiki/shogaigakushu/9/5140.html（参照イベント0件）
+- **香美町立香住区中央公民館（香美町）** — チェック先：公式サイト https://www.town.mikata-kami.lg.jp/soshiki/shogaigakushu/21/1/1666.html（参照イベント0件）
+- **香里能楽堂** — チェック先：公式サイト https://www.osaka-museum.com/spot/search/?id=1085（参照イベント0件）
+- **馬路文化センター（亀岡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **高宮地域文化センター（彦根市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **高島市朽木公民館（高島市）** — チェック先：公式サイト https://www.city.takashima.lg.jp/soshiki/kyoikusomubu/kutsukikouminkan/639.html（参照イベント0件）
+- **高島市藤樹の里文化芸術会館（高島市）** — チェック先：公式サイト https://www.city.takashima.lg.jp/soshiki/bunkasports/takashimashiminkaikan/1_1/3/10288.html（参照イベント0件）
+- **高野町中央公民館（高野町）** — チェック先：公式サイト https://www.town.koya.wakayama.jp/town/shisetsu/32115.html（参照イベント0件）
+- **鹿ノ台ふれあいホール（生駒市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+
+## 美術館・博物館（66件）
+
+- **京都国立博物館 平成知新館** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント9件）
+- **京都文化博物館（京都市中京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント6件）
+- **滋賀県立琵琶湖博物館（草津市）** — チェック先：登録簿：https://www.biwahaku.jp/／頻度：月次（参照イベント6件）
+- **京の食文化ミュージアム あじわい館（京都市下京区）** — チェック先：登録簿：https://www.kyo-ajiwaikan.com/event/／頻度：月次（参照イベント4件）
+- **咲くやこの花館（大阪市鶴見区）** — チェック先：公式サイト https://www.sakuyakonohana.jp/、公式Instagram @sakuyakonohanakan、登録簿：@sakuyakonohanakan（参照イベント4件）
+- **大阪市立美術館** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント4件）
+- **奈良国立博物館（奈良公園内）（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント4件）
+- **奈良県立万葉文化館（明日香村）** — チェック先：登録簿：https://www.pref.nara.lg.jp/manyo/／頻度：月次（参照イベント4件）
+- **和歌山市立博物館（和歌山市）** — チェック先：公式サイト https://www.city.wakayama.wakayama.jp/_res/projects/default_project/_page_/001/066/642/1219-1.pdf（参照イベント3件）
+- **大阪中之島美術館** — チェック先：公式サイト https://nakka-art.jp/（参照イベント3件）
+- **ROKKO森の音ミュージアム・六甲高山植物園（神戸市灘区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **あべのハルカス美術館（大阪市阿倍野区）** — チェック先：公式サイト https://www.aham.jp/（参照イベント2件）
+- **シマノ自転車博物館（堺市堺区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **丹波市立植野記念美術館（丹波市）** — チェック先：公式サイト https://www.city.tamba.lg.jp/soshiki/shakaikyoikubunkazaika/gyomuannai/5/1/index.html（参照イベント2件）
+- **京都国際マンガミュージアム（京都市中京区）** — チェック先：公式サイト https://www.kyotomm.jp/（参照イベント2件）
+- **京都鉄道博物館（京都市下京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **兵庫県立人と自然の博物館（三田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **国立国際美術館（大阪市北区）** — チェック先：公式サイト https://www.nmao.go.jp/（参照イベント2件）
+- **島本町立歴史文化資料館（島本町）** — チェック先：公式サイト https://www.town.shimamoto.lg.jp/site/rekishi-bunka/（参照イベント2件）
+- **彦根城博物館（彦根市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **橿原市昆虫館（橿原市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **田尻歴史館（田尻町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **田辺市立美術館（田辺市）** — チェック先：公式サイト https://www.city.tanabe.lg.jp/soshiki/kyoikuiinkai/bijutu/13/index.html（参照イベント2件）
+- **芦屋市立美術博物館（芦屋市）** — チェック先：公式サイト https://ashiya-museum.jp/（参照イベント2件）
+- **西陣織会館（京都市上京区）** — チェック先：公式サイト https://nishijin.or.jp/（参照イベント2件）
+- **BP オーガニックスペース南船場（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ハグミュージアム（大阪市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **バンドー神戸青少年科学館（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **三木市立堀光美術館（三木市）** — チェック先：公式サイト https://www.city.miki.lg.jp/site/horimitsubijyutsukan/63532.html（参照イベント1件）
+- **丹波市立柏原歴史民俗資料館・柏原藩陣屋跡（丹波市）** — チェック先：公式サイト https://www.city.tamba.lg.jp/（参照イベント1件）
+- **亀の瀬地すべり歴史資料室（柏原市）** — チェック先：公式サイト https://kamenose-infratourism.jp/（参照イベント1件）
+- **信太の森ふるさと館（和泉市）** — チェック先：公式サイト https://satomachi-izumi.com/（参照イベント1件）
+- **兵庫県立人と自然の博物館 団体駐車場（三田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **史跡草津宿本陣（草津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **和歌山県立近代美術館 2階展示室（和歌山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **城陽市歴史民俗資料館（城陽市）** — チェック先：公式サイト https://www.city.joyo.kyoto.jp/category/8-3-2-0-0-0-0-0-0-0.html（参照イベント1件）
+- **大江町和紙伝承館（福知山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪市立自然史博物館（長居公園）（大阪市東住吉区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **天川村役場・村立資料館駐車場（洞川会場）（吉野郡天川村・奈良）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **太地町立くじらの博物館（太地町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **奈良市美術館（ミ・ナーラ5F）（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **奈良県立民俗博物館（大和郡山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **安藤家** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **安野光雅館（京丹後市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **宝塚市立手塚治虫記念館（宝塚市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **尼崎市立歴史博物館（尼崎市）** — チェック先：公式サイト https://www.archives.city.amagasaki.hyogo.jp/museum/（参照イベント1件）
+- **播磨町郷土資料館（播磨町）** — チェック先：公式サイト https://www.town.harima.lg.jp/kyodoshiryokan/（参照イベント1件）
+- **日本の鬼の交流博物館（福知山市）** — チェック先：公式サイト https://www.city.fukuchiyama.lg.jp/onihaku/、登録簿：https://kameoka-kiri.jp/、登録簿：https://shingu-machidukuri.life/、登録簿：https://robo-messe.jp/osaka/、登録簿：https://ameblo.jp/sarubiamarche、登録簿：https://osaka-nigiwai.com/、登録簿：@tsumugu_marche_plus、登録簿：@wasshoi1123／頻度：年次（参照イベント1件）
+- **日本・モンゴル民族博物館（但東町）（豊岡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **有田市郷土資料館（有田市）** — チェック先：公式サイト https://www.city.arida.lg.jp/shisetsu/bunkashakaikyoiku/1001521.html（参照イベント1件）
+- **東大阪市民美術センター（東大阪市）** — チェック先：公式サイト https://hos-higashiosaka-art.com/（参照イベント1件）
+- **松花堂庭園・美術館（八幡市）** — チェック先：公式サイト https://shokado-garden-art-museum.jp/（参照イベント1件）
+- **横尾忠則現代美術館（神戸市灘区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **橋の科学館（神戸市垂水区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **永守コレクションギャラリー（向日市）** — チェック先：公式サイト https://nagamori-gallery.org/（参照イベント1件）
+- **田辺聖子文学館（東大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸ゆかりの美術館（神戸市東灘区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸北野美術館（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **篠山チルドレンズミュージアム（丹波篠山市）** — チェック先：公式サイト https://www.chirumyu.jp/（参照イベント1件）
+- **西宮市立郷土資料館（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **野洲市歴史民俗博物館（野洲市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **鉄炮鍛冶屋敷（堺市堺区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **長浜曳山博物館（長浜市）** — チェック先：公式サイト https://nagahama-hikiyama.or.jp/（参照イベント1件）
+- **飛鳥資料館（明日香村）** — チェック先：公式サイト https://www.nabunken.go.jp/asuka/kikaku/post-46.html（参照イベント1件）
+- **彦根城博物館能舞台** — チェック先：公式サイト http://hikone-castle-museum.jp/floor/panorama/pc.html（参照イベント0件）
+- **稲むらの火の館（広川町）** — チェック先：公式サイト https://www.town.hirogawa.wakayama.jp/inamuranohi/（参照イベント0件）
+
+## 寺社・公園・広場（462件）
+
+- **万博記念公園（吹田市）** — チェック先：公式サイト https://www.expo70-park.jp/（参照イベント63件）
+- **平城宮跡歴史公園（奈良市）** — チェック先：公式サイト https://www.heijo-park.jp/、公式Instagram https://www.instagram.com/heijo_koen、イベント情報 https://www.heijo-park.jp/／備考：★必須確認先。国営・県営両エリア（参照イベント25件）
+- **天理駅前広場コフフン** — チェック先：公式サイト https://cofufun.com/、公式X https://x.com/cofufun、登録簿：@cofufun（参照イベント24件）
+- **大阪城公園（大阪市中央区）** — チェック先：公式サイト https://www.osakacastlepark.jp/／頻度：月次（参照イベント23件）
+- **名谷駅前広場（神戸市須磨区）** — チェック先：公式サイト https://patio.gr.jp/（参照イベント19件）
+- **花博記念公園鶴見緑地（大阪市鶴見区）** — チェック先：公式サイト https://www.tsurumi-ryokuchi.jp/、公式X https://x.com/turumi_ryokuchi、公式Instagram https://www.instagram.com/tsurumiryokuchi/、登録簿：@turumi_ryokuchi／備考：【2026-12-04追記】つるコス（鶴見緑地コスプレDay）の年度日程は会場公式Instagramのフライヤーが正本で、公式サイト・Xだけでは拾えず年度全10日分が未掲載だった。年度・季節単位の定期イベントは公式Instagramまで必ず当たる（参照イベント16件）
+- **メリケンパーク（神戸市中央区）** — チェック先：公式サイト https://www.feel-kobe.jp/facilities/0000000140/（参照イベント14件）
+- **天王寺公園（大阪市立美術館）** — チェック先：公式サイト https://www.tennoji-park.jp/、登録簿：https://www.tennoji-park.jp/event/、登録簿：@tenshiba_official／頻度：週次（参照イベント13件）
+- **兵庫県立明石公園（明石市）** — チェック先：公式サイト https://www.hyogo-park.or.jp/akashi/、登録簿：https://lohas-meets.jp/（参照イベント12件）
+- **姫路駅北にぎわい交流広場（姫路市）** — チェック先：公式サイト https://twitter.com/nigiwaikouryu（参照イベント11件）
+- **安満遺跡公園** — チェック先：公式サイト https://www.seki-ama.org/、登録簿：https://itami-roller.jp/（参照イベント11件）
+- **プレンティ広場（神戸市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント10件）
+- **大仙公園（堺市堺区）** — チェック先：公式サイト https://www.sakai-lm.or.jp/daisen-niwa/（参照イベント10件）
+- **梅小路公園（京都市下京区）** — チェック先：公式サイト http://www.kyoto-ga.jp/umekouji/（参照イベント10件）
+- **長居公園（大阪市東住吉区）** — チェック先：公式サイト https://nagaipark.com/、公式X https://x.com/nagai_park、公式Instagram https://www.instagram.com/nagai_park、登録簿：@nagai_park（参照イベント10件）
+- **しあわせの村（神戸市北区）** — チェック先：公式サイト https://shiawasenomura.org/（参照イベント8件）
+- **京都府立植物園（京都市左京区）** — チェック先：公式サイト https://www.kyotobotanicalgardens.jp/（参照イベント8件）
+- **大阪ステーションシティ（大阪市北区）** — チェック先：公式サイト https://osakastationcity.com/（参照イベント8件）
+- **春日大社（奈良市）** — チェック先：公式サイト https://www.kasugataisha.or.jp/、公式X https://x.com/KASUGASHRINE、公式Instagram https://www.instagram.com/kasugataisha.official/、登録簿：https://kameoka-kiri.jp/、登録簿：https://shingu-machidukuri.life/、登録簿：https://robo-messe.jp/osaka/、登録簿：https://ameblo.jp/sarubiamarche、登録簿：https://osaka-nigiwai.com/、登録簿：@tsumugu_marche_plus、登録簿：@wasshoi1123／頻度：年次（参照イベント8件）
+- **メトロこうべ中央広場「metro+」（神戸市中央区）** — チェック先：公式サイト https://metrokobe.jp/、登録簿：https://www.metro.ne.jp/、登録簿：@metro_kyoto／頻度：月次（参照イベント7件）
+- **京都駅ビル 1F駅前広場（京都市下京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント7件）
+- **扇町公園** — チェック先：公式サイト https://www.nas-club.co.jp/ogimachi-pool/index.html、公式X https://x.com/ogimachi_park、公式Instagram https://www.instagram.com/ogimachi_park（参照イベント7件）
+- **西宮神社** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント7件）
+- **けいはんな記念公園（京都府相楽郡精華町）** — チェック先：登録簿：https://keihanna-park.net/／頻度：月次（参照イベント6件）
+- **下鴨神社 糺の森（京都市左京区）** — チェック先：公式サイト https://www.shimogamo-jinja.or.jp/（参照イベント6件）
+- **北野天満宮（京都市上京区）** — チェック先：公式サイト https://kitanotenmangu.or.jp/、登録簿：https://www.toji.or.jp/、登録簿：https://koubou-ichi.jp/、登録簿：https://www.kitanotenmangu.or.jp/／頻度：年次（参照イベント6件）
+- **国営明石海峡公園（淡路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント6件）
+- **岡崎公園（平安神宮前、京都市左京区）** — チェック先：公式サイト https://okazaki-kanko.jp/okazaki-park（参照イベント6件）
+- **滋賀農業公園ブルーメの丘（日野町・滋賀）** — チェック先：公式サイト http://www.blume-no-oka.jp/（参照イベント6件）
+- **西江寺（箕面市）** — チェック先：登録簿：https://minoh-saikouji.com/／頻度：月次（参照イベント6件）
+- **てんしば／てんしばi:na（大阪市天王寺区）** — チェック先：公式サイト https://www.tennoji-park.jp/、登録簿：https://www.tennoji-park.jp/event/、登録簿：@tenshiba_official／頻度：週次（参照イベント5件）
+- **三宮プラッツ** — チェック先：公式サイト https://platz-kobe.com/（参照イベント5件）
+- **世界遺産5社寺（奈良市）** — チェック先：公式サイト https://narashikanko.or.jp/feature/syuyanonaratabi、登録簿：https://narashikanko.or.jp/feature/syuyanonaratabi（奈良市観光協会の世界遺産社寺特集ページ。元興寺と1対象で管理（参照イベント5件）
+- **京都市役所前広場（京都市中京区）** — チェック先：公式サイト https://www.city.kyoto.lg.jp/sogo/page/0000013364.html、公式X https://x.com/kyotocity_koho、公式Instagram https://www.instagram.com/kyotocity_official（参照イベント5件）
+- **兵庫県立フラワーセンター（加西市）** — チェック先：登録簿：https://flowercenter.jp/／頻度：月次（参照イベント5件）
+- **明石T3テラス** — チェック先：公式サイト https://at3t.jp/、公式Instagram https://www.instagram.com/akashi_t3terrace/（参照イベント5件）
+- **とんぼりリバーウォーク（大阪市中央区）** — チェック先：公式サイト http://www.tonbori.jp/、登録簿：https://www.tonbori.jp/／頻度：月次（参照イベント4件）
+- **なんば広場（大阪市中央区）** — チェック先：公式サイト https://www.namba-hiroba.jp/、登録簿：https://www.namba-hiroba.jp/news/cat_news/schedule/、登録簿：@nambahiroba（参照イベント4件）
+- **ハーバーランド駅 改札口付近（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント4件）
+- **元興寺（奈良市）** — チェック先：公式サイト https://narashikanko.or.jp/feature/syuyanonaratabi、登録簿：https://narashikanko.or.jp/feature/syuyanonaratabi（同上。世界遺産5社寺と1対象で管理（参照イベント4件）
+- **大手前公園（姫路市本町68番地）** — チェック先：公式サイト https://himeji-otemae.com/（参照イベント4件）
+- **末広公園（大東市）** — チェック先：公式サイト https://www.city.daito.lg.jp/soshiki/35/1610.html（参照イベント4件）
+- **東本願寺（京都市下京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント4件）
+- **長居植物園（長居公園内）（大阪市東住吉区）** — チェック先：登録簿：https://botanical-garden.nagai-park.jp/（参照イベント4件）
+- **English Garden ローザンベリー多和田（米原市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **わかちか広場** — チェック先：公式サイト https://www.wakayamakanko.com/、公式X https://x.com/city_wakayama（参照イベント3件）
+- **シーパスパーク（泉大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **ニッペパーク岡東中央** — チェック先：公式サイト https://www.city.hirakata.osaka.jp/0000021952.html、公式X https://x.com/hirakatacity、公式Instagram https://www.instagram.com/i_am_in_hirakata、登録簿：@hirakatacity、登録簿：@i_am_in_hirakata（参照イベント3件）
+- **三軒寺前広場（伊丹市）** — チェック先：登録簿：https://www.itami-machimirai.co.jp/、登録簿：http://www.a-beat-pro.com、登録簿：http://itami-kankou.com/news/48.html、登録簿：http://itami-kankou.com/news/1054.html、登録簿：http://itami-kankou.com/date/2017/05、登録簿：http://itami-kankou.com/date/2018/01、登録簿：https://www.kobe-np.co.jp/news/odekake-plus/news/detail.shtml?url=news%2Fodekake-plus%2Fnews%2Fpickup%2F201702%2F9934157／頻度：月次（参照イベント3件）
+- **中之島公園（大阪市北区）** — チェック先：公式サイト https://osakabridge.com/（参照イベント3件）
+- **伊丹スカイパーク（伊丹市）** — チェック先：公式サイト https://www.itami-skypark.com/（参照イベント3件）
+- **但馬安國禅寺（豊岡市）** — チェック先：登録簿：https://www.tajima.or.jp/event/229574/／頻度：月次（参照イベント3件）
+- **多賀大社（多賀町）** — チェック先：公式サイト https://www.tagataisya.or.jp/（参照イベント3件）
+- **島之内教会（大阪市中央区）** — チェック先：登録簿：http://www.shimanouchi-church.org/（参照イベント3件）
+- **日吉大社（大津市）** — チェック先：公式サイト https://hiyoshitaisha.jp/（参照イベント3件）
+- **旧中山道守山宿一帯（守山市）** — チェック先：公式サイト https://moriyamayamamori.jp/（参照イベント3件）
+- **服部緑地 円形花壇（豊中市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **東寺（京都市南区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **東雲公園（泉大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **池上曽根史跡公園（和泉市）** — チェック先：登録簿：@pepe_gara_again_fes／頻度：月末（参照イベント3件）
+- **矢橋帰帆島公園（草津市）** — チェック先：登録簿：https://hikari-g.com/kihan/category/event/／頻度：月次（参照イベント3件）
+- **神戸須磨シーワールド（神戸市須磨区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **総本山 三井寺（中院エリア）** — チェック先：公式サイト https://miidera1200.jp/（参照イベント3件）
+- **野田南緑道（大阪市中央卸売市場前・安治川沿い／玉川駅・野田駅最寄り）（大阪市福島区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **JR城崎温泉駅前広場（豊岡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **JR奈良駅東口（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **ONE HEART BIRTH（神戸ポートタワー北側エリア）（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **RIBIAステージ（大阪市中央区）** — チェック先：公式サイト https://ribia.tv/、公式X https://x.com/ribiatv、登録簿：https://ribiarise.com/、登録簿：https://x.com/ribiarise、登録簿：@ribiarise／頻度：月次（参照イベント2件）
+- **かめきたサンガ広場** — チェック先：公式サイト https://www.city.kameoka.kyoto.jp/site/kamekitasanga-hiroba/（参照イベント2件）
+- **きんやおひろば（八尾市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **せんなん里海公園（阪南市）** — チェック先：公式サイト http://www.osaka-park.or.jp/rinkai/sennan/main.html（参照イベント2件）
+- **りんくうパピリオ（泉佐野市）** — チェック先：公式サイト http://www.rinku-papillio.jp/（参照イベント2件）
+- **マキノ高原（高島市マキノ町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **ロクハ公園（草津市）** — チェック先：公式サイト https://www.park-698.net/（参照イベント2件）
+- **万博記念公園駅（大阪モノレール）（吹田市）** — チェック先：公式サイト https://www.expo70-park.jp/（参照イベント2件）
+- **万呂須佐神社（和歌山県田辺市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **中央公園（尼崎市）** — チェック先：公式サイト https://amagasaki-area.jp/（参照イベント2件）
+- **丹生都比売神社（和歌山県伊都郡かつらぎ町）** — チェック先：公式サイト https://niutsuhime.or.jp/（参照イベント2件）
+- **五條市5万人の森公園（五條市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **八幡屋公園（大阪市港区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **兵庫県立丹波年輪の里（丹波市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **北御堂（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **善水寺（湖南市）** — チェック先：公式サイト https://www.zensuiji.jp/（参照イベント2件）
+- **四天王寺境内 西重門前広場（大阪市天王寺区四天王寺1-11-18）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **四季の郷公園（和歌山市）** — チェック先：公式サイト https://fh-park.jp/、登録簿：https://www.eastpark.jp/、登録簿：https://www.kobe-park.or.jp/azur/、登録簿：@fhp／頻度：月次（参照イベント2件）
+- **大和川河川敷緑地公園（柏原市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **大和西大寺駅前北側芝生広場（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **大本山 永源寺（滋賀県東近江市）** — チェック先：公式サイト https://eigenji-t.jp/（参照イベント2件）
+- **大枝公園（守口市松下町1-80）** — チェック先：公式サイト https://www.moriguchi-osaka8park.jp/oeda/（参照イベント2件）
+- **大泉緑地 大芝生広場（堺市北区金岡町128）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **大神神社 拝殿（奈良県桜井市三輪1422）** — チェック先：公式サイト https://oomiwa.or.jp/（参照イベント2件）
+- **大神神社参道・駐車場横の広場（奈良県桜井市）** — チェック先：公式サイト https://oomiwa.or.jp/（参照イベント2件）
+- **大阪・島之内教会** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **姫路大手前公園（姫路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **宝塚北サービスエリア** — チェック先：公式サイト https://www.w-holdings.co.jp/sapa/2155.html（参照イベント2件）
+- **岸和田市内各所（岸和田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **平安神宮（京都市左京区）** — チェック先：公式サイト http://www.heianjingu.or.jp/、公式X https://x.com/kyotoheianjingu、公式Instagram https://www.instagram.com/kyotoheianjingu_official、登録簿：https://www.fmfm-king.com/（各回ページに日程・会場・出店情報、登録簿：https://okazaki-kanko.jp/okazaki-park（参照イベント2件）
+- **教林坊（近江八幡市）** — チェック先：公式サイト https://kyourinbo.jimdofree.com/（参照イベント2件）
+- **新沢千塚古墳群公園（橿原市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **新開地（神戸市兵庫区）** — チェック先：登録簿：https://s-ah.jp/（イベントページ、登録簿：https://s-ah.jp/events/16395/／頻度：月次（参照イベント2件）
+- **本町公園（和歌山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **東遊園地（神戸市中央区）** — チェック先：公式サイト https://www.city.kobe.lg.jp/a10019/kurashi/machizukuri/park/08_higashiyuenchi.html、登録簿：https://fh-park.jp/、登録簿：https://www.eastpark.jp/、登録簿：https://www.kobe-park.or.jp/azur/／頻度：月次（参照イベント2件）
+- **橿原運動公園（橿原市雲梯町323-2）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **江坂公園（吹田市）** — チェック先：公式サイト https://www.city.suita.osaka.jp/sangyo/1018152/1018167/1018168/1009772.html、登録簿：https://wellbeingesaka.com/／頻度：月次（参照イベント2件）
+- **泉大津フェニックス（泉大津市）** — チェック先：公式サイト https://izumiotsu-phoenix.com/（参照イベント2件）
+- **浜寺公園** — チェック先：公式サイト http://hamadera.osaka-park.or.jp、公式X https://x.com/hamadera_park（参照イベント2件）
+- **深北緑地公園 第一駐車場横（大東市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **湊川神社 神能殿（神戸市中央区）** — チェック先：公式サイト https://www.minatogawajinja.or.jp/shinnouden/（参照イベント2件）
+- **滋賀県希望が丘文化公園 西エリア（滋賀県野洲市北桜978）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **瀧安寺（箕面市）** — チェック先：公式サイト https://www.ryuanji.org/（参照イベント2件）
+- **當麻寺 中之坊（葛城市・奈良）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **百萬遍知恩寺（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **県立有馬富士公園（三田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **神戸布引ハーブ園／ロープウェイ** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **立誠ひろば（京都市中京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **竜王町総合運動公園（竜王町）** — チェック先：登録簿：@ryuoh／頻度：月次（参照イベント2件）
+- **箕面市立かやの広場** — チェック先：公式サイト https://qs-mall.jp/minoh/（参照イベント2件）
+- **美山かやぶきの里（南丹市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **萬福寺** — チェック先：公式サイト https://www.obakusan.or.jp/（参照イベント2件）
+- **藤ノ木さんかく広場** — チェック先：公式サイト http://www.kawanishi-machi.com/fujinokihiroba/（参照イベント2件）
+- **須磨海岸 中央広場〜須磨駅南側エリア（須磨海浜公園前）（神戸市須磨区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **養父神社（養父市）** — チェック先：公式サイト https://www.yabu-jinja.jp/（参照イベント2件）
+- **高津宮（大阪市中央区）** — チェック先：公式サイト http://www.kouzu.or.jp/（参照イベント2件）
+- **Chillout camp Eden（丹波篠山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **JR奈良駅前** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **JR巻向駅西側広場（桜井市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **JR湯浅駅（湯浅町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **JR福崎駅前観光交流センター・交流広場（福崎町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **β本町橋・東横堀緑道（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **あいあいパーク（宝塚市山本東）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **あいな里山公園（神戸市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **あうるの原っぱ・京都府立ゼミナールハウス隣接（京都市右京区京北）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **あさひ賃貸りんくうステージ・りんくうアイスパーク（泉佐野市）** — チェック先：公式サイト https://gotouchi-chara.jp/izumisano2026/（参照イベント1件）
+- **あそび創造広場 TSURUMIこどもホスピス（大阪市鶴見区・鶴見緑地内）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **あやべグンゼスクエア（綾部市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **あわじ花さじきほか（淡路市ほか）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **おふさ観音（奈良県橿原市小房町6-22）** — チェック先：公式サイト https://www.ofusa.jp/（参照イベント1件）
+- **さやりんBase前緑地帯（大阪狭山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **たつの中川原公園（たつの市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **なぎさのテラス（大津市）** — チェック先：公式サイト http://www.nagisanoterrace.jp/、公式Instagram https://www.instagram.com/machidukuri_otsu2（参照イベント1件）
+- **なにわ筋エリア一帯（靭公園ほか）（大阪市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **びわこ地球市民の森（滋賀県守山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **びわこ文化公園（大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ふれあい緑地（豊中市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ほしだ園地（交野市）** — チェック先：公式サイト https://o-wonderforest.com/（参照イベント1件）
+- **もりやまエコパーク交流拠点施設（守山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **オーバルパークかわにし（川西町）** — チェック先：公式サイト https://www.town.nara-kawanishi.lg.jp/0000009041.html（参照イベント1件）
+- **カナディアンスクエア** — チェック先：公式サイト https://www.city.moriguchi.osaka.jp/soshiki/toshikoutuukeikaku/sonota/5341.html（参照イベント1件）
+- **キセラ川西せせらぎ公園** — チェック先：公式サイト https://www.city.kawanishi.hyogo.jp/kurashi/kyouiku/kouen/1004245.html（参照イベント1件）
+- **グリーンパーク山東（米原市）** — チェック先：公式サイト https://greenpark-santo.com/（参照イベント1件）
+- **サンキタ広場** — チェック先：公式サイト https://www.kobe-sankita.jp/（参照イベント1件）
+- **サンシャインビーチ（大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ザビエル公園（堺市堺区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **シーサイドガーデン（和歌山市毛見）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **スカイコム広場（尼崎市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **センターみはらし付近（宍粟市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ハピネスパーク KUZUHA グラススクエア（枚方市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **パルシェ香りの館 大農園（淡路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ブルービーチ那智（那智勝浦町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ローザンベリー多和田 ローザンベリー・マナー（米原市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **七谷川野外活動センター（亀岡市千歳町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **三井寺（大津市）** — チェック先：登録簿：https://miidera1200.jp/（参照イベント1件）
+- **三宮中央通り（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **三条坊町児童公園（京都市中京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **三条大宮公園（京都市中京区）** — チェック先：登録簿：https://sanjokai.kyoto.jp/、登録簿：@sanjokai、登録簿：@kyotosanjokai／頻度：年次（参照イベント1件）
+- **三段池公園** — チェック先：公式サイト https://www.sandanike-kouen.or.jp/（参照イベント1件）
+- **三田カルチャータウン地区センター駐車場（三田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **上大木地区（泉佐野市）** — チェック先：公式サイト https://oogi-kirameki.jimdofree.com/（参照イベント1件）
+- **上賀茂神社（京都市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **下鴨神社 表参道＆南口鳥居前＆糺の森（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **与謝野町立古墳公園（与謝野町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **中央公会堂前広場（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **久安寺（大阪府池田市）** — チェック先：公式サイト https://kyuanji.jp/（参照イベント1件）
+- **久宝寺緑地 中地区花の道（八尾市）** — チェック先：公式サイト https://tsurumi-ryokuchi.jp/、公式X https://x.com/yaodoboku、登録簿：https://www.pref.osaka.lg.jp/o130140/koen/link/event.html／頻度：月次（参照イベント1件）
+- **久野喜台1号公園（富田林市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **亀岡運動公園・亀岡保津川公園ほか（亀岡市・南丹市・京丹波町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **二上駅前広場（香芝市）** — チェック先：公式サイト https://www.city.kashiba.lg.jp/soshiki/76/69815.html（参照イベント1件）
+- **五劫院（奈良県奈良市雑司町445）** — チェック先：公式サイト https://goko-in.jp/（参照イベント1件）
+- **井氷鹿の里（川上村）** — チェック先：公式サイト https://g-tourism.jp/（参照イベント1件）
+- **京都 平安教会** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都府立木津川運動公園「城陽五里五里の丘」（城陽市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都霊山護国神社（京都市東山区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都駅ビル 2F南北自由通路北側スペース（京都市下京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都駅ビル（7階東広場ほか）** — チェック先：登録簿：https://www.kyoto-station-building.co.jp/events/／頻度：金曜（参照イベント1件）
+- **京阪守口市駅前カナディアンスクエア（守口市）** — チェック先：公式サイト https://www.city.moriguchi.osaka.jp/soshiki/toshikoutuukeikaku/sonota/5341.html（参照イベント1件）
+- **京阪枚方市駅〜枚方公園駅間（枚方市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **伊丹市役所 市民広場「ひろまる」** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **伊香立公園（大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **伏見稲荷大社（京都市伏見区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **住之江公園（大阪市住之江区）** — チェック先：公式サイト https://www.toshi-kouen.jp/staticpages/index.php/suminoe_top（参照イベント1件）
+- **住吉大社（大阪市住吉区）** — チェック先：公式サイト https://www.sumiyoshitaisha.net/（参照イベント1件）
+- **信貴山大本山千手院（平群町）** — チェック先：公式サイト http://www.senjyuin.or.jp/（参照イベント1件）
+- **八坂神社（京都市東山区）** — チェック先：公式サイト https://www.yasaka-jinja.or.jp/、登録簿：https://www.yasaka-jinja.or.jp/event/／頻度：年次（参照イベント1件）
+- **六湛寺公園（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **六甲山上各会場（ROKKO森の音ミュージアム・六甲高山植物園ほか）（神戸市灘区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **兵主大社（野洲市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **兵庫県公館前（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **兵庫県立やしろの森公園（加東市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **兵庫県立赤穂海浜公園** — チェック先：公式サイト http://www.hyogo-park.or.jp/akokaihin/（参照イベント1件）
+- **円山公園出発（京都市東山区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **円山公園（京都市東山区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **円福寺（八幡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **別所ゆめ街道の里（三木市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **勝尾寺（箕面市）** — チェック先：公式サイト https://katsuo-ji-temple.or.jp/（参照イベント1件）
+- **北神戸田園スポーツ公園（神戸市北区）** — チェック先：公式サイト https://www.denspo.com/（参照イベント1件）
+- **北野山本通（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **千畳敷駐車場集合（白浜町内・和歌山）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **南海和歌山市駅前（和歌山市屏風丁15-2）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **南紀勝浦温泉（那智勝浦町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **原池公園** — チェック先：公式サイト https://shisetsu-osaka.jp/sakai-baraike/（参照イベント1件）
+- **古市西北公園（大阪市城東区古市3-19）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **史跡中宮寺跡歴史公園（斑鳩町）** — チェック先：公式サイト https://www.town.ikaruga.nara.jp/0000000049.html、公式X https://x.com/ikarugatown_O、公式Instagram https://www.instagram.com/ikarugatown_official/（参照イベント1件）
+- **和歌山城公園 表坂登り口前広場（和歌山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **和歌山城公園（和歌山市）** — チェック先：公式サイト https://wakayamajo.jp/（参照イベント1件）
+- **和歌山県立橋本体育館前駐車場（橋本市）** — チェック先：公式サイト https://sites.google.com/view/syouwa-nonorimonoinhasimoto/%E3%83%9B%E3%83%BC%E3%83%A0（参照イベント1件）
+- **唐橋西寺公園（京都市南区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **四條畷神社会館（四條畷市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **四條畷神社（四條畷市）** — チェック先：公式サイト https://shijonawatejinja.or.jp/（参照イベント1件）
+- **城北公園（大阪市旭区）** — チェック先：公式サイト https://www.johokudogwan.com/（参照イベント1件）
+- **城見台公園（姫路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **堺地方合同庁舎前（堺市堺区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **堺戎島DOCK（堺市堺区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **壷阪寺（奈良県高市郡高取町）** — チェック先：公式サイト https://tsubosaka1300.or.jp/（参照イベント1件）
+- **外堀緑地（大和郡山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **夙川河川敷公園（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大堰川・渡月橋上流（京都市右京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大報恩寺（千本釈迦堂）（京都市上京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大御堂観音寺（京田辺市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大戸川ダム（大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大東中央公園（大東市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大泉緑地 わんぱくランド（堺市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大泉緑地 花と緑の相談所（堺市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大浜公園周辺（洲本市）** — チェック先：公式サイト https://bangboo.jp/（参照イベント1件）
+- **大野ダム公園（南丹市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大野辺緑地（舞鶴市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪公立大学附属植物園（交野市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪城公園 西の丸庭園（大阪市中央区）** — チェック先：公式サイト https://www.osakacastlepark.jp/（参照イベント1件）
+- **天ヶ瀬ダム（宇治市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **天河大辨財天社（天川村）** — チェック先：公式サイト https://www.tenkawa-jinja.or.jp（参照イベント1件）
+- **奈良市役所前広場（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **妙法寺駅前広場（神戸市須磨区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **姫路ばら園（姫路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **姫路駅中央地下通路（姫路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **安土町通（大阪市中央区）** — チェック先：公式サイト https://sembaopenstreet.wordpress.com/（参照イベント1件）
+- **安堵中央公園（安堵町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **安曇川の河辺林（高島市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **宝が池公園 子どもの楽園（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **宝厳院（天龍寺塔頭、京都市右京区・嵐山）** — チェック先：公式サイト https://hogonin.jp/（参照イベント1件）
+- **宝泉寺（京都市右京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **室生寺（宇陀市・奈良）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **小野市大池総合公園** — チェック先：公式サイト https://www.city.ono.hyogo.jp/kanko_sports/ononokoen/ooikesogokoen/index.html（参照イベント1件）
+- **尼崎城址公園（尼崎市）** — チェック先：公式サイト https://amagasaki-castle.jp/（参照イベント1件）
+- **尼崎市役所駐車場・橘公園（尼崎市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **山田池公園（枚方市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **山陽電鉄高砂駅南側一帯（高砂市）** — チェック先：公式サイト https://mantousait.wixsite.com/takasago（参照イベント1件）
+- **岡・島庄地区（明日香村）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **岡寺（奈良県高市郡明日香村）** — チェック先：公式サイト https://okadera3307.com/（参照イベント1件）
+- **岩船寺（木津川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **岩谷山 仙禅寺（甲賀市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **岩間寺（大津市）** — チェック先：公式サイト https://iwama-dera.or.jp/（参照イベント1件）
+- **岸和田漁港（岸和田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **嵐山公園周辺・竹林の小径ほか（京都市右京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **常楽寺（湖南市）** — チェック先：公式サイト https://www.eonet.ne.jp/~jo-rakuji/（参照イベント1件）
+- **引原峠（京丹後市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **心光寺（大阪市天王寺区）** — チェック先：公式サイト https://cocorohikaru.jp/（参照イベント1件）
+- **念仏寺（五條市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **慈徳院（与謝野町）** — チェック先：公式サイト http://www.jitokuin.com/（参照イベント1件）
+- **成相山成相寺（宮津市字成相寺339）** — チェック先：公式サイト https://nariaiji.jp/（参照イベント1件）
+- **手向山八幡宮（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **播磨科学公園都市 芝生広場（兵庫県上郡町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **新川運河キャナルプロムナード（神戸市兵庫区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **日岡山公園（加古川市）** — チェック先：公式サイト https://shisetsu.mizuno.jp/m-7307（参照イベント1件）
+- **日本へそ公園（西脇市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **日本福音ルーテル大阪教会（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **日牟禮八幡宮（近江八幡市）** — チェック先：公式サイト http://www5d.biglobe.ne.jp/~him8man/（参照イベント1件）
+- **旧彦根藩松原下屋敷（お浜御殿）庭園（彦根市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **旧滋賀銀行彦根支店駐車場（彦根市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **昆陽池公園（伊丹市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **明和池公園（摂津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **明日香村役場 特設会場（明日香村）** — チェック先：公式サイト https://www.yamatosanzan.com/classiccar_5th_2026/（参照イベント1件）
+- **書寫山圓教寺（姫路市）** — チェック先：公式サイト https://www.shosha.or.jp/（参照イベント1件）
+- **有田川河川敷・有田市役所周辺（有田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **有馬温泉街（神戸市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **服部緑地フットサルコートBrillar服部 A面（豊中市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **木幡神社（宇治市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **末広中央公園** — チェック先：公式サイト https://www2.city.takarazuka.hyogo.jp/kids/3000003/3000022.html（参照イベント1件）
+- **本町橋（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **東山公園（たつの市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **東近江市総合運動公園（東近江市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **柏原市役所前河川敷（柏原市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **桃源郷運動公園（紀の川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **橿原神宮 外拝殿前・南神門前（橿原市久米町934）** — チェック先：公式サイト https://kashiharajingu.or.jp/（参照イベント1件）
+- **櫻本坊 本堂（吉野郡吉野町・奈良）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **武庫川河川敷 尼崎側（名神高速高架下付近）（尼崎市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **比叡山延暦寺 横川地域ほか（大津市）** — チェック先：公式サイト https://www.hieizan.or.jp/（参照イベント1件）
+- **水笠通公園（神戸市長田区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **河南町役場西側多目的広場（南河内郡河南町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **沼島（南あわじ市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **泉ヶ丘ひろば（堺市南区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **法輪寺 妙見堂（斑鳩町・奈良）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **法隆寺 東院伽藍内 夢殿（斑鳩町・奈良）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **洞泉寺（大和郡山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **浄土宗應典院（大阪市天王寺区下寺町1-1-27）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **浄慶寺（大和郡山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **浄瑠璃寺（木津川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **浜坂漁港せり市場（新温泉町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **浮御堂（大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **海住山寺（木津川市）** — チェック先：公式サイト http://www.kaijyusenji.jp/（参照イベント1件）
+- **海南ハレアメ芝生広場・うるわし館（海南市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **淡路じゃのひれアウトドアリゾート（南あわじ市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **湊川公園（神戸市兵庫区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **湖南三山（湖南市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **源龍寺（五條市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **滋賀県希望が丘文化公園 スポーツゾーン（野洲市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **熊野本宮大社（田辺市）** — チェック先：公式サイト http://www.hongutaisha.jp/english/（参照イベント1件）
+- **熊野神社（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **猪名野神社（伊丹市）** — チェック先：登録簿：https://www.inanonomiya.net/、登録簿：@inanonomiyanoichi／頻度：月次（参照イベント1件）
+- **生國魂神社境内・鞴神社（大阪市天王寺区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **生野銀山（朝来市）** — チェック先：公式サイト https://www.ikunoginzan.co.jp/（参照イベント1件）
+- **生駒山麓公園（生駒市）** — チェック先：公式サイト https://ikoma36.jp/（参照イベント1件）
+- **産湯海水浴場広場（駐車場）（和歌山県日高郡日高町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **當麻寺奥院（葛城市・奈良）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **白山神社（宇治市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **白良浜（白浜町・和歌山）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **百済寺（東近江市）** — チェック先：公式サイト https://hyakusaiji.jp/（参照イベント1件）
+- **盛林寺** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **県立宝塚西谷の森公園（宝塚市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **石切劔箭神社（東大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **石妙寺（市川町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **石山寺（大津市）** — チェック先：公式サイト https://www.ishiyamadera.or.jp/（参照イベント1件）
+- **石川河川公園（羽曳野市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **石川玉手橋 出会いの岸辺（柏原市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **石清水八幡宮（八幡市）** — チェック先：公式サイト https://www.iwashimizu.or.jp/（参照イベント1件）
+- **石馬寺（東近江市）** — チェック先：公式サイト https://ishibaji.jp/（参照イベント1件）
+- **砥峰高原（神河町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神藏寺（亀岡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神路公園（大阪市東成区東中本2-12-47）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神鍋高原（豊岡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **福知山城公園（福知山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **福知山市都市緑化植物園（福知山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **竹取公園（広陵町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **笠山荒神社（桜井市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **等彌神社（奈良県桜井市）** — チェック先：公式Instagram https://www.instagram.com/tomijinja_sakurai（参照イベント1件）
+- **結いの森公園（多賀町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **興禅寺（丹波市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **興福寺 北円堂（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **興福寺（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **興聖寺（宇治市）** — チェック先：公式サイト https://www.uji-koushouji.jp/（参照イベント1件）
+- **芦原公園（箕面市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **花園中央公園** — チェック先：公式サイト http://hospo.jp/hanazono/（参照イベント1件）
+- **若松公園** — チェック先：公式サイト http://www.kobe-park.or.jp/kouen_keikaku/index.php?id=76（参照イベント1件）
+- **若草山** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **茨木市中央公園グラウンド（大阪府茨木市）** — チェック先：公式サイト https://www.city.ibaraki.osaka.jp/mobile/sisetuannai/sports_reku_shisetsu/teikyujo/1316147057187.html、公式X https://x.com/ibaraki_city、公式Instagram https://www.instagram.com/ibaraki_koen_ryokuchi（参照イベント1件）
+- **草津川跡地公園 de愛ひろば（草津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **菅原天満宮（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **菅原神社（堺市堺区）** — チェック先：公式サイト https://www.sakaitenjin.or.jp/（参照イベント1件）
+- **菅原院天満宮神社（京都市上京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **薬師寺（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **藤井寺市役所前ふれあい広場** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **蜻蛉池公園** — チェック先：公式サイト https://tonboike-park.com/、公式X https://x.com/Tonboike2023、登録簿：https://www.whatawon.co.jp/、登録簿：@whatawon_official、登録簿：@whatawon_music（参照イベント1件）
+- **西光寺（香芝市・奈良）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **西明寺（甲良町）** — チェック先：公式サイト https://saimyouji.com/（参照イベント1件）
+- **西梅田一帯（大阪市北区）** — チェック先：公式サイト https://nishiumeda-candlenight.com、公式X https://x.com/candle_osaka、公式Instagram https://www.instagram.com/candle_nishiumeda/（参照イベント1件）
+- **西神中央公園 特設会場（神戸市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **談山神社（奈良県桜井市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **豊圀神社（東近江市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **賤ヶ岳サービスエリア（下り線）（長浜市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **赤穂城跡（赤穂市）** — チェック先：公式サイト https://www.city.ako.lg.jp/（参照イベント1件）
+- **道明寺天満宮（藤井寺市）** — チェック先：公式サイト https://tedukurinoichi.com/（参照イベント1件）
+- **酬恩庵一休寺（京田辺市）** — チェック先：公式サイト http://www.ikkyuji.org/（参照イベント1件）
+- **金剛駅前東交通広場（大阪狭山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **金峯山寺 蔵王堂（吉野町吉野山・奈良）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **鉄人広場（神戸市長田区）** — チェック先：公式サイト https://www.city.kobe.lg.jp/h53961/kuyakusho/nagataku/jyouhou/tetsujin28.html（参照イベント1件）
+- **長壽寺（湖南市）** — チェック先：公式サイト https://chojyuji.jp/（参照イベント1件）
+- **長居公園 自由広場（大阪市東住吉区）** — チェック先：公式サイト https://nagaipark.com/（参照イベント1件）
+- **長岡天満宮（長岡京市）** — チェック先：公式サイト https://nagaokatenmangu.or.jp/（参照イベント1件）
+- **門戸厄神 東光寺（西宮市）** — チェック先：公式サイト https://mondoyakujin.or.jp/（参照イベント1件）
+- **開口神社（堺市堺区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **阪神甲子園駅前広場（西宮市）** — チェック先：公式サイト https://www.hanshin.co.jp/koshien/area/（参照イベント1件）
+- **青少年野外活動総合センター・友愛の丘（城陽市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **靭公園東園けやき並木（大阪市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **靭公園（大阪市西区）** — チェック先：公式サイト https://bangboo.jp/、公式X https://x.com/utsubo_parkcenter、公式Instagram https://www.instagram.com/utsubo_parkcenter（参照イベント1件）
+- **須磨海浜公園（神戸市須磨区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **飾万津臨港公園** — チェック先：公式サイト https://himeji-minato-hanabi.com/（参照イベント1件）
+- **馬見丘陵公園 北エリア（北葛城郡河合町・奈良）** — チェック先：公式サイト http://www.pref.nara.jp/1780.htm、公式Instagram https://www.instagram.com/uma9_chuwapark（参照イベント1件）
+- **高の原駅西側イオン前広場（雨天時サンタウンプラザすずらん館1F）（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **高台寺・圓徳院** — チェック先：公式サイト https://www.kodaiji.com/（参照イベント1件）
+- **高嶺神社（上郡町）** — チェック先：公式サイト https://www.takaminejinja.jp/（参照イベント1件）
+- **高石駅前広場（高石市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **高石駅前芝生広場（高石市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **鴫野公園（大阪市城東区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **鶏足寺（長浜市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **JR吹田駅前さんくす夢広場** — チェック先：公式サイト http://www.sunkus3.com/（参照イベント0件）
+- **P7駐車場特設会場** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **UTA CAMP FIELD（京田辺市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **いくのパーク** — チェック先：公式サイト https://ikuno-park.jp/（参照イベント0件）
+- **うめきた外庭SQUARE** — チェック先：公式サイト https://sotoniwa-square.jp/（参照イベント0件）
+- **うめきた広場（大阪市北区）** — チェック先：公式サイト https://www.grandfront-osaka.jp/、登録簿：@hankyu_event／頻度：毎週（参照イベント0件）
+- **えきまえテラス長浜** — チェック先：公式サイト http://www.ekimachinagahama.com/（参照イベント0件）
+- **お東さん広場** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **かもめりあ円形ステージ** — チェック先：公式サイト https://www.kobe-maritime-u-park.jp/（参照イベント0件）
+- **なぎさ公園** — チェック先：公式サイト https://www.city.edogawa.tokyo.jp/e066/kuseijoho/gaiyo/shisetsuguide/bunya/koen/nagisa.html（参照イベント0件）
+- **なんばカーニバルモール** — チェック先：公式サイト https://namba-parks-south.jp/（参照イベント0件）
+- **はんつか駅前広場** — チェック先：公式サイト https://hantsuka.jp/（参照イベント0件）
+- **みさき公園** — チェック先：公式サイト https://www.town.岬.osaka.jp/soshiki/toshi/sangyo_kanko/kanko_sokushin/shinchaku/6007.html（参照イベント0件）
+- **みなとのもり公園（神戸市中央区）** — チェック先：公式サイト https://www.city.kobe.lg.jp/a10019/kurashi/machizukuri/park/intoro/about.html（参照イベント0件）
+- **もんとパーク** — チェック先：公式サイト https://www.facebook.com/montopark/（参照イベント0件）
+- **アジュール舞子（神戸市垂水区）** — チェック先：公式サイト https://www.kobe-park.or.jp/azur/、登録簿：https://fh-park.jp/、登録簿：https://www.eastpark.jp/／頻度：月次（参照イベント0件）
+- **キャナルタウン広場** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **グリ下** — チェック先：公式サイト http://www.tonbori.jp/／備考：会場公式スケジュールなし。とんぼりリバーウォーク公式の月次PDFで開催日を押さえ、出演者は出演グループ公式で確認（参照イベント0件）
+- **ポートアイランド市民広場 中央広場** — チェック先：公式サイト https://bangboo.jp/（参照イベント0件）
+- **二色の浜公園** — チェック先：公式サイト https://www.osaka-park.or.jp/rinkai/nishikinohama/main.html（参照イベント0件）
+- **京丹後森林公園スイス村BEATCAMP** — チェック先：公式サイト https://beatcamp-music.com/（参照イベント0件）
+- **京都駅（京都市下京区）** — チェック先：公式サイト https://www.kyoto-station-building.co.jp/（参照イベント0件）
+- **伏見港公園** — チェック先：公式サイト https://fushimiko-koen.com/（参照イベント0件）
+- **住吉神社能楽殿** — チェック先：公式サイト https://osaka-bunkazainavi.org/bunkazai/%E4%BD%8F%E5%90%89%E7%A5%9E%E7%A4%BE%E8%83%BD%E8%88%9E%E5%8F%B0（参照イベント0件）
+- **元市民会館前広場「IBALAB芝生広場」** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **光のひろば** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **光の広場（大阪市北区）** — チェック先：公式サイト https://bangboo.jp/、登録簿：@hankyu_event／頻度：毎週（参照イベント0件）
+- **八木遺跡公園** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **和田宮神社** — チェック先：公式サイト https://wadajinja.jp/（参照イベント0件）
+- **四条大宮ロータリー** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **城天** — チェック先：公式サイト https://www.osakacastlepark.jp/（参照イベント0件）
+- **大宮交通公園** — チェック先：公式サイト https://omiya-trafficpark.com/（参照イベント0件）
+- **大津駅前公園** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **大阪城公園 太陽の広場（大阪市中央区）** — チェック先：公式サイト https://www.osakacastlepark.jp/／頻度：月次（参照イベント0件）
+- **大阪天満宮（大阪市北区）** — チェック先：公式サイト https://osakatemmangu.or.jp/、登録簿：https://www.minasejingu.jp/／頻度：年次（参照イベント0件）
+- **大阪府営深北緑地** — チェック先：公式サイト https://fukakitaryokuchi.jp/（参照イベント0件）
+- **大阪港中央突堤臨港緑地** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **大阪護国神社** — チェック先：公式サイト https://www.yasukuni.or.jp/、公式X https://x.com/gokoku_mie、公式Instagram https://www.instagram.com/miegokokujinja/（参照イベント0件）
+- **奈良公園 登大路園地（奈良市）** — チェック先：公式サイト https://www.pref.nara.lg.jp/site/park/2589.html（参照イベント0件）
+- **宝が池アーバンスポーツパーク（京都市左京区）** — チェック先：公式サイト https://takaragaike-kyoto.jp/（参照イベント0件）
+- **寺ケ池公園** — チェック先：公式サイト https://teragaike-park.jp/（参照イベント0件）
+- **岡本町公園** — チェック先：公式サイト https://www.city.hirakata.osaka.jp/0000004691.html（参照イベント0件）
+- **岳應山・寶泉寺** — チェック先：公式サイト http://gakuozan-housenji.com/（参照イベント0件）
+- **常吉緑地公園（大阪市此花区）** — チェック先：公式サイト https://www.hokkomarina.com/（参照イベント0件）
+- **摂津市青少年運動広場** — チェック先：公式サイト https://www.city.settsu.osaka.jp/soshiki/kyouikuvonseisyou/bunkasportka/shisetsuannai/taiikushisetsu/10561.html（参照イベント0件）
+- **新京極公園** — チェック先：公式サイト https://www.shinkyogoku.or.jp/（参照イベント0件）
+- **旭公園** — チェック先：公式サイト https://www.chita-asahipark.com/、公式X https://x.com/greencyclist、公式Instagram https://www.instagram.com/yokohama.green/（参照イベント0件）
+- **明南町中公園** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **本山佛光寺** — チェック先：公式サイト http://bukkoji.or.jp（参照イベント0件）
+- **水無瀬神宮（三島郡島本町）** — チェック先：公式サイト https://www.minasejingu.jp/、公式Instagram https://www.instagram.com/minasejingu/、登録簿：https://osakatemmangu.or.jp/／頻度：年次（参照イベント0件）
+- **池田駅南広場「KUREPA」** — チェック先：公式サイト https://www.city.ikeda.osaka.jp/ikedamoyo/20042.html、公式Instagram https://www.instagram.com/ikeda_kurepa/（参照イベント0件）
+- **泉ヶ丘駅前（堺市南区）** — チェック先：公式サイト https://www.panjo.co.jp/（参照イベント0件）
+- **泉南りんくう公園** — チェック先：公式サイト https://sennanlongpark.com/、公式X https://x.com/longpark_sennan（参照イベント0件）
+- **浦生運動公園** — チェック先：公式サイト https://www.city.higashiomi.shiga.jp/0000000109.html（参照イベント0件）
+- **淀川河川公園** — チェック先：公式サイト https://www.yodogawa-park.jp/、公式Instagram https://www.instagram.com/yodogawariversidepark_official（参照イベント0件）
+- **烏丸半島 芝生広場** — チェック先：公式サイト https://fest-inazuma.com（参照イベント0件）
+- **瓢箪山せせらぎ広場** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **甲子園駅 駅前広場** — チェック先：公式サイト https://www.hanshin.co.jp/koshien/area/（参照イベント0件）
+- **神戸総合運動公園** — チェック先：公式サイト https://www.kobe-park.or.jp/sougou/、公式X https://x.com/kobemove、公式Instagram https://www.instagram.com/kobesportspark（参照イベント0件）
+- **篠山春日神社能楽殿** — チェック先：公式サイト https://kasuga.tanba-sasayama.net/%e8%83%bd%e8%88%9e%e5%8f%b0/（参照イベント0件）
+- **舞子公園** — チェック先：公式サイト https://hyogo-maikopark.jp/（参照イベント0件）
+- **西宮ビーチリゾート** — チェック先：公式サイト https://coral-kitchen.jp/、公式Instagram https://www.instagram.com/casablanca_nishinomiya（参照イベント0件）
+- **西武庫公園** — チェック先：公式サイト https://www.city.amagasaki.hyogo.jp/manabu/koen/082nisimuko.html（参照イベント0件）
+- **近江神宮外苑公園（大津市）** — チェック先：公式サイト https://www.branch-sc.com/otsukyo/shop/page.jsp?id=25、登録簿：https://www.branch-sc.com/kobe/shop/eventnews.jsp、登録簿：https://www.e-frespo.com/maikozaka/shop/eventnews.jsp、登録簿：https://www.dr-sc.com/stepgarden/、登録簿：https://www.dr-sc.com/shioashiya/news/index.html、登録簿：https://www.branch-sc.com/otsukyo/shop/eventnews.jsp、登録簿：https://www.e-frespo.com/ako/、登録簿：https://www.e-frespo.com/fukuchiyama/／頻度：金曜（参照イベント0件）
+- **門真市立弁天公園** — チェック先：公式サイト https://www.city.kadoma.osaka.jp/shisei/shisetsu/sport_recreation/5742.html（参照イベント0件）
+- **関西テレビ本社・扇町公園周辺（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **阪急大宮駅前ロータリー** — チェック先：公式サイト https://www.hankyu.co.jp/station/omiya.html（参照イベント0件）
+- **須磨離宮公園** — チェック先：公式サイト https://www.kobe-park.or.jp/rikyu/、公式X https://x.com/Kobe_Rikyu_Park、公式Instagram https://www.instagram.com/kumarikyu/、登録簿：https://www.kobe-park.or.jp/rikyu/event/event-27324/／頻度：月次（参照イベント0件）
+- **高浜神社** — チェック先：公式サイト http://takahamajinjya.kir.jp/（参照イベント0件）
+- **鶉野飛行場跡** — チェック先：公式サイト https://www.city.kasai.hyogo.jp/site/uzurano/（参照イベント0件）
+
+## 競技場・展示場・その他（394件）
+
+- **ボートレース尼崎（尼崎市）** — チェック先：公式サイト https://www.boatrace-amagasaki.jp/、登録簿：https://www.boatrace-amagasaki.jp/modules/event、登録簿：@ama_boatrace、登録簿：@mooovi_amagasaki（参照イベント34件）
+- **京都競馬場（京都市伏見区）** — チェック先：公式サイト https://www.jra.go.jp/facilities/race/kyoto/、登録簿：https://jra-fun.jp/event/kyoto/、登録簿：https://umajo.jra.jp/（参照イベント17件）
+- **ボートレース住之江（大阪市住之江区）** — チェック先：公式サイト https://www.boatrace-suminoe.jp/、公式X https://x.com/b_suminoe、公式Instagram https://www.instagram.com/boatrace_suminoe/、登録簿：https://www.boatrace-suminoe.jp/sp/03event/event.htm、登録簿：@boatrace_suminoe、登録簿：@b6_suminoe（参照イベント16件）
+- **インテックス大阪** — チェック先：公式サイト https://www.intex-osaka.com/jp/、登録簿：https://kameoka-kiri.jp/、登録簿：https://shingu-machidukuri.life/、登録簿：https://robo-messe.jp/osaka/、登録簿：https://ameblo.jp/sarubiamarche、登録簿：https://osaka-nigiwai.com/、登録簿：@tsumugu_marche_plus、登録簿：@wasshoi1123、登録簿：https://funky802.com/、登録簿：https://funky802.com/site/pickup_detail/<id>、イベントカレンダー https://www.intex-osaka.com/／頻度：年次／備考：★必須確認先。1〜6号館。一般参加可のイベントのみ対象（参照イベント14件）
+- **三段壁洞窟（白浜町）** — チェック先：登録簿：https://sandanbeki.com/／頻度：月次（参照イベント13件）
+- **京セラドーム大阪（大阪市西区）** — チェック先：公式サイト https://www.kyoceradome-osaka.jp/、公式X https://x.com/Kyocera_Dome_、登録簿：https://www.buffaloes.co.jp/、登録簿：https://www.buffaloes.co.jp/news/detail/202600803639.html（参照イベント13件）
+- **GLION ARENA KOBE（神戸市中央区）** — チェック先：公式サイト https://www.totteikobe.jp/、登録簿：https://www.totteikobe.jp/（TOTTEI／頻度：月次（参照イベント12件）
+- **スパワールド（大阪市浪速区）** — チェック先：公式サイト https://www.spaworld.co.jp/、公式X https://x.com/spaworld_jp、公式Instagram https://www.instagram.com/spaworld_jp/、登録簿：https://ktomitake.wixsite.com/z-d-m／頻度：月末（参照イベント12件）
+- **ノエビアスタジアム神戸（神戸市兵庫区）** — チェック先：公式サイト https://www.noevir-stadium.jp/、公式X https://x.com/visselkobe、公式Instagram https://www.instagram.com/visselkobe、登録簿：https://www.vissel-kobe.co.jp/（参照イベント12件）
+- **梅田スカイビル（大阪市北区）** — チェック先：公式サイト https://www.skybldg.co.jp/、登録簿：https://www.skybldg.co.jp/event/／頻度：週次（参照イベント11件）
+- **おおきにアリーナ舞洲（大阪市）** — チェック先：公式サイト https://human-create.co.jp/arena-maishima/、登録簿：https://www.evessa.com/、登録簿：https://www.evessa.com/news/detail/id%3D24504（参照イベント10件）
+- **パナソニック スタジアム 吹田（吹田市）** — チェック先：公式サイト https://suitacityfootballstadium.jp/、登録簿：https://www.gamba-osaka.net/、登録簿：https://gamba-cheer.net、登録簿：@gambacheer_official（参照イベント10件）
+- **和歌山マリーナシティ（和歌山市）** — チェック先：公式サイト https://www.marinacity.com/marinacity/（参照イベント10件）
+- **姫路城（姫路市）** — チェック先：登録簿：https://www.himejicastle.jp/／頻度：月次（参照イベント9件）
+- **空庭温泉 OSAKA BAY TOWER（大阪市港区）** — チェック先：公式サイト https://solaniwa.com/（参照イベント9件）
+- **Asueアリーナ大阪（大阪市港区）** — チェック先：公式サイト https://www.yahataya-park.jp/osaka_arena/index.html、公式X https://x.com/yahataya_park、公式Instagram https://www.instagram.com/asue_arena_osaka/（参照イベント8件）
+- **ホテルニューオータニ大阪（大阪市中央区）** — チェック先：公式サイト https://www.newotani.co.jp/osaka/、公式Instagram https://www.instagram.com/newotani_osaka/、登録簿：@newotani_osaka（参照イベント8件）
+- **ユニバーサル・スタジオ・ジャパン（大阪市此花区）** — チェック先：公式イベント一覧 https://www.usj.co.jp/web/ja/jp/events／頻度：月末＋金曜／備考：期間ものは開始日〜終了日の1件で登録（参照イベント8件）
+- **神戸ハーバーランド（神戸市中央区）** — チェック先：公式サイト https://www.harborland.co.jp/、登録簿：https://umie.jp/news、登録簿：https://harborland.co.jp/event/、登録簿：https://h-shirasagi.com/（問い合わせ、登録簿：@hiroki_okabe0307、登録簿：@o_hiroki0307／頻度：月末（参照イベント8件）
+- **神戸ワールド記念ホール（神戸市中央区）** — チェック先：公式サイト https://www.kobe-spokyo.jp/world-kobe/／頻度：月次（参照イベント8件）
+- **にっしんでんきアリーナ京都（京都市右京区）** — チェック先：公式サイト https://shisetsu.mizuno.jp/m-7209／頻度：月次（参照イベント7件）
+- **ひらかたパーク（枚方市）** — チェック先：公式サイト https://www.hirakatapark.co.jp/、公式X https://x.com/hirapar_officia、公式Instagram https://www.instagram.com/hirakatapark（参照イベント7件）
+- **サンガスタジアム by KYOCERA（亀岡市）** — チェック先：公式サイト https://sangastadium-by-kyocera.jp/、登録簿：https://www.sanga-fc.jp/（参照イベント7件）
+- **滋賀ダイハツアリーナ（大津市）** — チェック先：公式サイト https://shiga-arena.jp/／頻度：月次（参照イベント7件）
+- **SPA&SAUNA水春 服部緑地（豊中市）** — チェック先：公式サイト https://suisyun.jp/hattori-ryokuchi/（参照イベント6件）
+- **VS.（グラングリーン大阪）** — チェック先：公式サイト https://vsvs.jp/（参照イベント6件）
+- **ロートアリーナ奈良（奈良市）** — チェック先：公式サイト https://www.city.nara.lg.jp/soshiki/22/5383.html／頻度：月次（参照イベント6件）
+- **東大阪市花園ラグビー場（東大阪市）** — チェック先：公式サイト https://hos-hanazono-rugby.com/、公式X https://x.com/hanazono\_sports、登録簿：@hanazono／頻度：月次（参照イベント6件）
+- **TOTTEI（神戸市中央区）** — チェック先：公式サイト https://www.totteikobe.jp/、登録簿：https://www.totteikobe.jp/（TOTTEI（参照イベント5件）
+- **ボートレースびわこ（大津市）** — チェック先：公式サイト https://www.boatrace-biwako.jp/、公式X https://x.com/br_biwako、公式Instagram https://www.instagram.com/boatrace_biwako/、登録簿：@boatrace_biwako、登録簿：@br_biwako（参照イベント5件）
+- **メルキュール和歌山串本リゾート＆スパ（串本町）** — チェック先：公式サイト https://mercure-wakayamakushimoto-resortandspa.jp/（参照イベント5件）
+- **ロートフィールド奈良** — チェック先：登録簿：https://www.nara-marathon.jp/（参照イベント5件）
+- **大和工業アリーナ姫路（姫路市）** — チェック先：公式サイト https://shisetsu.mizuno.jp/m-7630（参照イベント5件）
+- **岸和田場外魚市場みなとマルシェ（岸和田市）** — チェック先：公式サイト https://kishiwada-minatomarche.com/、登録簿：https://kishiwada-minatomarche.com/（イベント欄・お知らせ（参照イベント5件）
+- **平和堂HATOスタジアム（彦根市）** — チェック先：登録簿：http://www.bsn.or.jp/hikone/（彦根総合スポーツ公園。スタジアム単独の公演スケジュールページはなく／頻度：月次（参照イベント5件）
+- **神戸サンボーホール（神戸市）** — チェック先：公式サイト https://kobe-sanbo.net/／頻度：月次（参照イベント5件）
+- **YANMAR HANASAKA STADIUM（大阪市東住吉区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント4件）
+- **アドベンチャーワールド（白浜町）** — チェック先：公式サイト https://www.aws-s.com/、公式X https://x.com/aws_official、公式Instagram https://www.instagram.com/adventureworld_official、登録簿：@aws_official、登録簿：@adventureworld_official（参照イベント4件）
+- **アニメイトカフェ大阪日本橋** — チェック先：公式サイト https://www.animatecafe.jp/shop/nipponbashi（参照イベント4件）
+- **オグラ・シンリンスペース（丹波市）** — チェック先：登録簿：https://foreststudio-tamba.com/／頻度：月次（参照イベント4件）
+- **グランドメルキュール和歌山みなべリゾート＆スパ（みなべ町）** — チェック先：公式サイト https://grand-mercure-wakayamaminabe-resortandspa.jp/（参照イベント4件）
+- **パナソニックアリーナ（枚方市）** — チェック先：公式サイト https://www.osaka-bluteon.com/access/／頻度：月次（参照イベント4件）
+- **マイドームおおさか（大阪市中央区）** — チェック先：公式サイト https://www.mydome.jp/mydomeosaka/、公式X https://x.com/mydome_osaka（参照イベント4件）
+- **ユニバードーム** — チェック先：公式サイト https://www.campus-square.jp/facility/dome/（参照イベント4件）
+- **万博記念競技場（吹田市）** — チェック先：公式サイト https://www.expo70-park.jp/sports/facility/arena/、公式X https://x.com/expo70park_jp、公式Instagram https://www.instagram.com/expo70park/（参照イベント4件）
+- **十三の街中／ホテルプラザオーサカ「雅の間」** — チェック先：登録簿：https://juso-honmachi.com/／頻度：年次（参照イベント4件）
+- **園田競馬場（尼崎市）** — チェック先：公式サイト http://www.sonoda-himeji-keiba.com/、登録簿：https://www.sonoda-himeji.jp/（参照イベント4件）
+- **鶴見緑地湯元水春（大阪市鶴見区）** — チェック先：公式サイト https://suisyun.jp/tsurumi/（参照イベント4件）
+- **キコーナJR高槻駅前店（高槻市）** — チェック先：公式サイト https://41419.p-world.jp（参照イベント3件）
+- **グランキコーナ松原店（松原市）** — チェック先：公式サイト https://95241.p-world.jp（参照イベント3件）
+- **スパリゾート雄琴あがりゃんせ** — チェック先：公式サイト https://www.agaryanse.co.jp/、登録簿：https://h-shirasagi.com/（問い合わせ、登録簿：@hiroki_okabe0307、登録簿：@o_hiroki0307／頻度：月末（参照イベント3件）
+- **デザイン・クリエイティブセンター神戸（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **ネスタリゾート神戸（兵庫県三木市）** — チェック先：公式サイト https://nesta.co.jp/、公式X https://x.com/NESTARESORTKOBE、公式Instagram https://www.instagram.com/nesta_resort_kobe、登録簿：@NESTARESORTKOBE、登録簿：@nesta_resort_kobe（参照イベント3件）
+- **ヤンマースタジアム長居（大阪市東住吉区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **六甲山牧場（神戸市灘区）** — チェック先：登録簿：https://rokkosan.jp/／頻度：月次（参照イベント3件）
+- **北ぶらくり丁商店街周辺（和歌山市）** — チェック先：登録簿：https://kitabura.jp/、登録簿：https://www.kitaburamarket.com、登録簿：@kitabura_wakayama／頻度：年次（参照イベント3件）
+- **大津温泉 おふろcafé びわこ座（大津市）** — チェック先：公式Instagram https://www.instagram.com/ofurocafe.biwakoza/（参照イベント3件）
+- **奈良県コンベンションセンター（奈良市）** — チェック先：登録簿：https://www.nara-cc.jp/／頻度：月次（参照イベント3件）
+- **守山湯元水春（守山市）** — チェック先：公式サイト https://suisyun.jp/pieri-moriyama/（参照イベント3件）
+- **法隆寺iセンター（生駒郡斑鳩町・奈良）** — チェック先：登録簿：https://yamatoji.nara-kankou.or.jp/04public/03hall/02west_area/9oxb0pw6e4/event/b0md601910//／頻度：月次（参照イベント3件）
+- **神戸ハーバーランド温泉 万葉倶楽部** — チェック先：公式サイト https://www.manyo.co.jp/kobe/、登録簿：https://h-shirasagi.com/（問い合わせ、登録簿：@hiroki_okabe0307、登録簿：@o_hiroki0307／頻度：月末（参照イベント3件）
+- **神戸市内各所（神戸市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **道の駅 神戸フルーツ・フラワーパーク大沢（神戸市北区）** — チェック先：公式サイト http://fruit-flowerpark.jp/／頻度：月次（参照イベント3件）
+- **難波センター街商店街** — チェック先：公式サイト http://www.nambacentergai.jp/（参照イベント3件）
+- **CAFE STAND OSAKA SWEETS PARADISE** — チェック先：公式サイト https://www.sweets-paradise.jp/shop/（参照イベント2件）
+- **COLLABO PARADISE あべのハルカス店** — チェック先：公式サイト https://www.sweets-paradise.jp/shop/（参照イベント2件）
+- **CONCEPT CAFE KOBE BY SWEETS PARADISE** — チェック先：公式サイト https://www.sweets-paradise.jp/shop/（参照イベント2件）
+- **さがの温泉 天山の湯（京都市右京区）** — チェック先：公式サイト https://ndg.jp/tenzan/（参照イベント2件）
+- **なんばスカイオ（大阪市中央区）** — チェック先：公式サイト https://nankaibldg.co.jp/skyo/（参照イベント2件）
+- **ひるさいど飛鳥（桜井市）** — チェック先：公式サイト https://www.kudzu.co.jp/cp-bin/wordpress5/news/asukawalking/（参照イベント2件）
+- **みその商店街（和歌山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **ウインズ難波** — チェック先：公式サイト https://www.jra.go.jp/facilities/wins/nanba/、登録簿：https://x.com/LiveEffect2021、登録簿：@LiveEffect2021（参照イベント2件）
+- **ウェスティン都ホテル京都（京都市東山区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **カプコンストア＆カフェ 梅田店** — チェック先：公式サイト https://www.capcom.co.jp/amusement/brands/capcomcafe-umeda/（参照イベント2件）
+- **コベルコ神戸スティーラーズラグビーグラウンド** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **サウナの梅湯（京都市下京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **スイーツパラダイスクレフィ三宮店** — チェック先：公式サイト https://www.sweets-paradise.jp/shop/（参照イベント2件）
+- **スイーツパラダイス京都河原町OPA店** — チェック先：公式サイト https://www.sweets-paradise.jp/shop/（参照イベント2件）
+- **スイーツパラダイス天王寺ミオ店** — チェック先：公式サイト https://www.sweets-paradise.jp/shop/（参照イベント2件）
+- **スイーツパラダイス梅田店** — チェック先：公式サイト https://www.sweets-paradise.jp/shop/（参照イベント2件）
+- **ニデック京都タワー（京都市下京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **ホテル アゴーラ リージェンシー 大阪堺（堺市堺区）** — チェック先：公式サイト https://www.agoraregency-sakai.com/（参照イベント2件）
+- **京都向日町競輪場（向日市）** — チェック先：公式サイト https://kyoto-mukomachikeirin.com/、公式X https://twitter.com/kyotokeirin、公式Instagram https://www.instagram.com/kyoto.m.keirin/、登録簿：@kyoto、登録簿：@kyotokeirin（参照イベント2件）
+- **京都市中央市場（京都市下京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **地酒とワインの濱田屋（神戸市東灘区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **大阪古書会館（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **大阪木津卸売市場（大阪市浪速区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **天然温泉 ゆの里（橋本市）** — チェック先：公式サイト https://www.spa-yunosato.com/（参照イベント2件）
+- **姫路城 三の丸広場（無料区域）（姫路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **宝塚ゴルフ倶楽部（宝塚市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **寿楽温泉（大阪市住之江区）** — チェック先：公式Instagram https://www.instagram.com/juraku_onsen/（参照イベント2件）
+- **山陽盃酒造株式会社（宍粟市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **島津アリーナ京都（京都府立体育館）（京都市）** — チェック先：公式サイト https://www.kyoto-furitutaiikukan.jp/（参照イベント2件）
+- **帝国ホテル 大阪 孔雀の間（3階）** — チェック先：公式サイト https://www.imperialhotel.co.jp/osaka、公式Instagram https://www.instagram.com/imperialhotel_jp_official/（参照イベント2件）
+- **日本製鉄堺体育館（堺市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **泉尾商店街（大阪市大正区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **源湯（京都市上京区）** — チェック先：公式Instagram https://www.instagram.com/minamoto_yu/（参照イベント2件）
+- **百楽荘** — チェック先：公式サイト https://hyakurakuso.com/（参照イベント2件）
+- **神戸国際展示場** — チェック先：公式サイト http://kobe-cc.jp/、登録簿：https://www.kobe-marathon.net/（参照イベント2件）
+- **神戸市立王子動物園（神戸市灘区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **船坂里山学校（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **草津湯元水春（草津市）** — チェック先：公式サイト https://suisyun.jp/kusatsu/、公式Instagram https://www.instagram.com/suisyun_kusatsu/（参照イベント2件）
+- **読売テレビ本社（大阪市中央区）** — チェック先：公式サイト https://www.ytv.co.jp/（参照イベント2件）
+- **道の駅 竜王かがみの里** — チェック先：公式サイト https://bangboo.jp/（参照イベント2件）
+- **道の駅あいとうマーガレットステーション（東近江市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **道の駅北はりまエコミュージアム（西脇市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **阪神競馬場（宝塚市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **ABCハウジング加古川住宅公園（加古川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ABENO Meet'Space（大阪市阿倍野区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ALOHA CAFE PINEAPPLE 明石店（明石市）** — チェック先：公式Instagram https://www.instagram.com/aloha.cafe.pineapple.akashi（参照イベント1件）
+- **BOATRACEびわこ 芝生広場（大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **CAFE STAND KYOTO SWEETS PARADISE** — チェック先：公式サイト https://www.sweets-paradise.jp/shop/（参照イベント1件）
+- **COLLABO PARADISE あべのHoop店** — チェック先：公式サイト https://www.sweets-paradise.jp/shop/（参照イベント1件）
+- **G5（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **HDC神戸（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **JA兵庫六甲 宝塚安倉支店（宝塚市安倉中）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **JA兵庫六甲 平野支店（神戸市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **JFぼうぜ 姫路まえどれ市場（姫路市）** — チェック先：公式Instagram https://www.instagram.com/boze_toretore（参照イベント1件）
+- **La Paz（大阪市北区）** — チェック先：公式サイト https://lapaz106.com/（参照イベント1件）
+- **MI-TEさかい（堺市堺区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **OMO7大阪 by 星野リゾート（大阪市浪速区）** — チェック先：公式サイト https://hoshinoresorts.com/ja/hotels/omo7osaka/（参照イベント1件）
+- **SEASIDE STUDIO CASO（大阪市港区）** — チェック先：公式サイト https://caso-space.jp/（参照イベント1件）
+- **SHOWAグループ総合体育館（加古川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **THE DECK（大阪市中央区）** — チェック先：公式サイト https://thedeck.jp/、公式Instagram https://www.instagram.com/thedeck_jp/（参照イベント1件）
+- **TOWERLAND（京都市下京区）** — チェック先：公式サイト https://www.towerland.jp/、公式Instagram https://www.instagram.com/towerland_kyoto（参照イベント1件）
+- **TryAngle Kids JR高槻校（高槻市）** — チェック先：公式Instagram https://www.instagram.com/tryanglekids（参照イベント1件）
+- **TryAngle Kids 南草津校（草津市）** — チェック先：公式Instagram https://www.instagram.com/tryanglekids（参照イベント1件）
+- **motto cafe 大阪** — チェック先：公式サイト https://motto-cafe.com/（参照イベント1件）
+- **あびこ公園グラウンド（大阪市住吉区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **かじやの里メッセみき（三木市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **たつの市立御津グラウンド（たつの市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **とんまか通り（紀の川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ふれあい会議室 なんばNo165（大阪市浪速区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **みやこめっせ第2展示場（京都市左京区）** — チェック先：公式サイト https://www.miyakomesse.jp/（参照イベント1件）
+- **むくのきセンター（精華町）** — チェック先：公式サイト https://seika-sports.jp/facility/mukunokicenter/（参照イベント1件）
+- **ゆずの里（安富町皆河）（姫路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **アニヴェルセル 大阪（大阪市浪速区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **アミューズ八尾店（八尾市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **アルカンシエル luxe mariage 大阪（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **アートホテル大阪ベイタワー 2F SARAS ART GALLERY（大阪市港区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **アートホテル大阪ベイタワー 51F スカイビュッフェ51（大阪市港区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ウインズ神戸（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **エスタシオンホール（和歌山市）** — チェック先：公式Instagram https://www.instagram.com/estacionhall_wakayama/（参照イベント1件）
+- **エルナード水道筋（神戸市灘区）** — チェック先：公式サイト https://suido-suji.com/、公式Instagram https://www.instagram.com/suidou_suji/、登録簿：https://www.hatopotti.com/、登録簿：@suidou_suji／頻度：年次（参照イベント1件）
+- **カタシモワイナリー本社・ぶどう畑ほか（柏原市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **カンテレ扇町スクエア・天神橋筋商店街・大阪天満宮・扇町公園** — チェック先：公式サイト https://www.ktv.jp/atrium/（参照イベント1件）
+- **キコリ谷テラス（京丹後市弥栄町船木407）** — チェック先：公式Instagram https://www.instagram.com/sorafarm（参照イベント1件）
+- **キッザニア甲子園（西宮市）** — チェック先：公式サイト https://www.kidzania.jp/koshien/（参照イベント1件）
+- **グリーンアリーナ神戸（神戸市須磨区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **コラボカフェ本舗 大阪日本橋店** — チェック先：公式サイト https://collabocafe-honpo.co.jp/shop/（参照イベント1件）
+- **サンクス平尾（平尾商店街）** — チェック先：登録簿：@yozamarche_hirao／頻度：月次（参照イベント1件）
+- **サンロード瓢箪山商店街（東大阪市）** — チェック先：公式サイト https://3610.jp/、公式X https://x.com/sunroad_h、公式Instagram https://www.instagram.com/sunroadhyota/、登録簿：https://palettedancestudio.wixsite.com/dance-stduo-palette、登録簿：@dance_studio_palette、登録簿：@sunroadhyota／頻度：年次（参照イベント1件）
+- **シーサイドホテル舞子ビラ神戸（神戸市垂水区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **セント・ラファエロチャペル御堂筋（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ゼロカーボンベースボールパーク（尼崎市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ダイニングバー フラテリス（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **チムジルバンスパ神戸（神戸市須磨区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ビィーゴ（枚方市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ファーマーズマーケット スマイル阪神（伊丹市北本町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **フィッシャーマンズワーフ白浜（白浜町）** — チェック先：公式サイト https://fw-sh.com/（参照イベント1件）
+- **フットサルコート ペラディッソ（高槻市）** — チェック先：公式サイト http://www.peladiso.com/（参照イベント1件）
+- **ホテル ユニバーサル ポート ヴィータ 3F（大阪市此花区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ホテルヴィスキオ尼崎（尼崎市）** — チェック先：公式サイト https://www.hotelvischio-amagasaki.jp/（参照イベント1件）
+- **ホテル北野プラザ六甲荘（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ホテル竹園芦屋（芦屋市）** — チェック先：公式サイト https://takezono.co.jp（参照イベント1件）
+- **ポッポアベニュー（東大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ポートライナー車両基地（神戸市中央区）** — チェック先：公式サイト https://www.knt-liner.co.jp/（参照イベント1件）
+- **ミシガン（大津港発着）（大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ミラタップパーク芦屋（芦屋市総合公園）（芦屋市）** — チェック先：公式サイト http://ashiyarelay.jp/（参照イベント1件）
+- **ヤマサ蒲鉾 夢鮮館前特設会場（姫路市夢前町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ヤンマーフィールド長居** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ユートピア白玉温泉（大阪市城東区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **丸屋町商店街（大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **丹波ワイン（京丹波町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **亀岡運動公園体育館東側（亀岡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **亀岡運動公園競技場（亀岡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **二条城 清流園・和楽庵・香雲亭（京都市中京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **二条城（京都市中京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京丹後市内各所（京丹後市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都ソサエティ（京都市中京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都市中央卸売市場第一市場 水産棟2階見学エリア「食の京都」情報発信拠点** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都市勧業館みやこめっせ 第3展示場** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都市武道センター（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都府庁旧本館（京都市）** — チェック先：公式サイト https://www.pref.kyoto.jp/qhonkan/（参照イベント1件）
+- **京都府総合見本市会館 京都パルスプラザ** — チェック先：公式サイト https://www.pulseplaza.jp/（参照イベント1件）
+- **京阪電車 中之島駅（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **個室イタリアンダイニング tres(トレス) 難波（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **八尾市立総合体育館（八尾市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **八島商店街アーケード一帯（舞鶴市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **八木駅前商店街一帯・ミグランス（橿原市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **兵庫県立武道館（姫路市）** — チェック先：公式サイト https://hyogobudokan.com/（参照イベント1件）
+- **加太おさかな創庫（和歌山市加太141-1）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **加東市滝野総合公園体育館（スカイピア）（加東市）** — チェック先：公式サイト https://www.city.kato.lg.jp/（参照イベント1件）
+- **北条町駅（加西市）** — チェック先：公式サイト https://www.hojorailway.jp/topics/event/2026/15683.html（参照イベント1件）
+- **十三本町商店街（大阪市淀川区）** — チェック先：公式サイト https://juso-honmachi.com/／頻度：年次（参照イベント1件）
+- **千里体育館（豊泉家千里体育館）（豊中市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **千鳥温泉（大阪市此花区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **南京町広場・曹家包子館・老祥記・大丸神戸店1F北側外廊・神戸朝日ホール** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **南奈良総合医療センター（吉野郡大淀町・奈良）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **南紀白浜空港（白浜町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **古川町商店街（京都市東山区）** — チェック先：公式サイト https://www.furukawacho.com/、公式Instagram https://www.instagram.com/furukawachoshoppingarcade/、登録簿：@furukawachoshoppingarcade／頻度：年次（参照イベント1件）
+- **古民家の宿小谷の家KAZABI（豊岡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **叶 匠壽庵 寿長生の郷（滋賀県大津市大石龍門4-2-1）** — チェック先：公式サイト https://www.kanou.com/（参照イベント1件）
+- **吉田悦蔵邸（県指定文化財・ヴォーリズ建築）（近江八幡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **吹田市内各所（吹田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **和歌山ビッグホエール（和歌山市）** — チェック先：公式サイト https://www.wakayamasposhin.or.jp/big-whale/（参照イベント1件）
+- **和歌山城 砂の丸広場（和歌山市一番丁3）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **和歌山県立体育館（和歌山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **堂島アバンザ（大阪市北区）** — チェック先：公式サイト https://www.avanza.co.jp/、登録簿：https://www.avanza.co.jp/news/／頻度：月次（参照イベント1件）
+- **堺市産業振興センター** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大和アリーナ（大和大学、吹田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大手筋商店街（京都市伏見区）** — チェック先：登録簿：https://otesuji.jp/、登録簿：@otesuji／頻度：年次（参照イベント1件）
+- **大関静和館（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪デザイン振興プラザ（大阪市住之江区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪刑務所特設会場（堺市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪取引所 1階アトリウム（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪市中央卸売市場本場** — チェック先：公式サイト https://www.shijou.city.osaka.lg.jp/honjo/、公式X https://x.com/shijyoosaka（参照イベント1件）
+- **大阪市長居障がい者スポーツセンター（大阪市東住吉区）** — チェック先：公式サイト http://www.fukspo.org/nagaissc/（参照イベント1件）
+- **天王寺動物園 TENNOJI ZOO MUSEUM（天王寺公園内）（大阪市天王寺区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **奈良県中央卸売市場（大和郡山市）** — チェック先：公式サイト https://narashijou.jp（参照イベント1件）
+- **奈良競輪場（奈良市）** — チェック先：公式サイト https://narakeirin.jp/／頻度：月末（参照イベント1件）
+- **姫路市中央卸売市場（姫路市）** — チェック先：公式Instagram https://www.instagram.com/himeji_cwm_unkyou1957（参照イベント1件）
+- **宜春苑（辰馬本家酒造）（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **宝塚市立スポーツセンター（宝塚市）** — チェック先：公式サイト https://tspf.hyogo.jp/（参照イベント1件）
+- **宝塚市立花屋敷グラウンド（宝塚市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **宝塚市立高司グラウンド（宝塚市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **宮津市民体育館ほか（宮津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **寺子屋やぎや（木津川市）** — チェック先：公式サイト https://mikanohara.net/（参照イベント1件）
+- **尼崎開明rooms（尼崎市）** — チェック先：公式サイト https://kansai-tourism-amagasaki.jp/（参照イベント1件）
+- **屋敷山公園内 新庄第2健民運動場（葛城市・奈良）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **山口養魚場（東大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **岸和田城周辺（岸和田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **岸和田競輪場（岸和田市）** — チェック先：公式サイト https://chalionkun.com/（参照イベント1件）
+- **岸和田駅周辺（岸和田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **川上村内（川上村）** — チェック先：公式サイト https://g-tourism.jp/（参照イベント1件）
+- **広小路通り（福知山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **彦根市内各所（彦根市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **忠岡町民運動場（泉北郡忠岡町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **播磨町総合体育館（播磨町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **日本盛酒蔵通り煉瓦館（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **旧JA京都伊根支店（伊根町・京都）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **春秋山荘（京都市山科区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **昭和湯（大阪市東淀川区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **有馬温泉 太閤の湯殿館（神戸市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **東和薬品RACTABドーム（門真市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **東片山商店会（吹田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **東近江市総合運動公園 布引体育館（東近江市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **東香里湯元水春（寝屋川市）** — チェック先：公式サイト https://suisyun.jp/neyagawa/（参照イベント1件）
+- **松原中央公園、松原市民体育館、松原市民体育館前駐車場、まつばらテラス（輝）(松原市)** — チェック先：公式サイト https://www.town.mizuho.tokyo.jp/kanko/001/002/p006801.html（参照イベント1件）
+- **板宿商店街（神戸市須磨区）** — チェック先：登録簿：https://yaguranokai.jp/、登録簿：@yagura_kai／頻度：年次（参照イベント1件）
+- **株式会社阪口（大津市）** — チェック先：公式サイト https://www.e-niwa.cc/（参照イベント1件）
+- **梅小路ポテル京都（京都市下京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **森本錺金具製作所（京都市下京区）** — チェック先：公式サイト https://morimotokazari.co.jp/ja/（参照イベント1件）
+- **此花総合グラウンド（大阪市此花区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **毎日ハウジング奈良住宅展示場（奈良市）** — チェック先：公式サイト https://mainichihousing-nara.com/（参照イベント1件）
+- **水間門前町（貝塚市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **池田市五月山体育館（池田市）** — チェック先：公式サイト https://satsukiyama-taiikukan.jp/（参照イベント1件）
+- **泉佐野オチアリーナ（りんくうシークル2階）（泉佐野市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **泉大津市立総合体育館 第1・2会議室（泉大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **海遊館「北極圏」水槽（3階）（大阪市港区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **海遊館エントランスビル4F飼育員カウンター（大阪市港区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **炭火豚モツ焼「もつ吉」（三田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **田原やま里市場（奈良市茗荷町774-1）** — チェック先：公式サイト https://tawarayamasato.jimdofree.com/（参照イベント1件）
+- **百舌鳥古墳群ビジターセンター（堺市堺区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **県営うだ・アニマルパーク（宇陀市）** — チェック先：公式サイト https://www.pref.nara.lg.jp/1839.htm（参照イベント1件）
+- **石橋商店街（池田市）** — チェック先：登録簿：@ishibashi／頻度：月次（参照イベント1件）
+- **神戸どうぶつ王国（神戸市中央区）** — チェック先：公式サイト https://www.kobe-oukoku.com/、公式X https://twitter.com/kobe_doubutsu、公式Instagram https://www.instagram.com/kobe_animalkingdom/（参照イベント1件）
+- **神戸ポートタワー（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸元町商店街** — チェック先：公式サイト https://www.kobe-motomachi.or.jp/、登録簿：@motomachi／頻度：年次（参照イベント1件）
+- **神戸市交通局 名谷車両基地（神戸市須磨区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸酒心館（神戸市東灘区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **福崎町さるびあドーム** — チェック先：公式サイト https://www.town.fukusaki.hyogo.jp/0000001859.html（参照イベント1件）
+- **禧長（近江八幡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **空堀商店街（大阪市中央区）** — チェック先：公式サイト https://karahori-osaka.com/、登録簿：@tanimachi_asobi／頻度：年次（参照イベント1件）
+- **箕面湯元水春（箕面市）** — チェック先：公式サイト https://suisyun.jp/mino/（参照イベント1件）
+- **米原駅観光案内所（米原市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **納屋町商店街（京都市伏見区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **老祥記／南京町広場（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **能勢電鉄 日生中央留置線（川西市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **芦屋青少年センター（芦屋市）** — チェック先：公式サイト https://ashiya-sports.com/（参照イベント1件）
+- **茨木まちなかエリア（茨木市）** — チェック先：公式サイト http://barfestaibaraki.com/（参照イベント1件）
+- **藤居本家（蔵元）** — チェック先：公式サイト https://www.fujiihonke.jp/（参照イベント1件）
+- **西原公園グラウンド・南区役所（堺市南区・桃山台）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **西宮市内各所（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **豊南市場サウンドステーション（豊中市）** — チェック先：公式サイト https://toyonakasoundstation.wixsite.com/toyonaka（参照イベント1件）
+- **貴生川駅（甲賀市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **近江鉄道 彦根駅（彦根市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **通天閣（大阪市浪速区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **道の駅 丹後王国「食のみやこ」（京丹後市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **道の駅 青洲の里（紀の川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **道の駅「柿の郷くどやま」（和歌山県伊都郡九度山町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **道の駅くつき新本陣（高島市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **道の駅シルクのまちかや（与謝野町・京都）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **道の駅丹波おばあちゃんの里 芝生広場（丹波市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **道の駅村岡ファームガーデン（香美町）** — チェック先：公式サイト https://www.farm-garden.jp/（参照イベント1件）
+- **道の駅淡河（神戸市北区淡河町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **道の駅農匠の郷やくの（福知山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **那智勝浦町体育文化会館（那智勝浦町）** — チェック先：公式サイト https://www.town.nachikatsuura.wakayama.jp/info/76／頻度：年2回（参照イベント1件）
+- **都ホテル 尼崎（尼崎市）** — チェック先：公式サイト https://www.miyakohotels.ne.jp/amagasaki/（参照イベント1件）
+- **野洲クリーンセンター（野洲市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **金屋中学校体育館（有田川町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **金屋体育館（有田川町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **陸上自衛隊 姫路駐屯地** — チェック先：公式サイト https://www.mod.go.jp/gsdf/mae/3d/himeji/home.htm、登録簿：@pco_hyogo、登録簿：@hyogopco（参照イベント1件）
+- **陸上自衛隊 福知山訓練場（福知山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **高原霧の里休憩所（田辺市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **魚の棚商店街（明石市）** — チェック先：公式サイト https://www.uonotana.or.jp/／頻度：年次（参照イベント1件）
+- **鳥飼エリア参加9工場（摂津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **黒門市場（大阪市中央区）** — チェック先：公式サイト https://kuromon.com/jp/、公式Instagram https://www.instagram.com/kuromonichiba/、登録簿：@minyo__rio、登録簿：@minyo___rio、登録簿：@kuromonsanpei、登録簿：@kuromonichiba／頻度：金曜（参照イベント1件）
+- **ATCギャラリー** — チェック先：公式サイト https://atchall.com/gallery、公式X https://x.com/noah_ghc、公式Instagram https://www.instagram.com/noah_ghc、登録簿：https://www.atc-co.com/、イベント情報 https://www.atc-co.com/／備考：★必須確認先（南港ATC）。ATCホール・ITMホール・シーサイドステージ・ピロティ広場・ATCギャラリー・Green eco plaza（参照イベント0件）
+- **BOTANICAL HOUSE（大阪市鶴見区）** — チェック先：公式サイト https://www.botanicalhouse.jp/（参照イベント0件）
+- **Gardener's てんしばi:na店（大阪市天王寺区）** — チェック先：公式サイト https://www.gardeners-japan.com/、公式Instagram https://www.instagram.com/gardeners.tenshiba/（参照イベント0件）
+- **Hard Rock Cafe Universal Citywalk Osaka** — チェック先：公式サイト https://hardrockjapan.com（参照イベント0件）
+- **MBSちゃやまちプラザ** — チェック先：公式サイト https://www.mbs.jp/（参照イベント0件）
+- **NHK大阪放送局** — チェック先：公式サイト https://www.nhk.or.jp/osaka/、公式X https://x.com/nhk\_osaka\_JOBK、公式Instagram https://www.instagram.com/nhk\_osaka（参照イベント0件）
+- **SPAWORLD HOTEL&RESORT** — チェック先：公式サイト https://www.spaworld.co.jp/、公式X https://x.com/spaworld_jp、公式Instagram https://www.instagram.com/spaworld_official/（参照イベント0件）
+- **he b大阪新世界** — チェック先：公式サイト https://bangboo.jp/（参照イベント0件）
+- **sasa（豊中市）** — チェック先：公式サイト https://sasa.osaka/、登録簿：https://nobishirokikaku.wixsite.com/misasagi2026、登録簿：@Misasagi_fes、登録簿：@misasagi_fes、登録簿：https://www.city.tambasasayama.lg.jp/denen/／頻度：月末（参照イベント0件）
+- **あづちマリエート（近江八幡市）** — チェック先：公式サイト https://bungei.or.jp/／頻度：月次（参照イベント0件）
+- **おおきにバスケットボールコート** — チェック先：公式サイト https://bangboo.jp/（参照イベント0件）
+- **さきしまコスモタワー展望台** — チェック先：公式サイト http://sakishima-cosmotower.com/（参照イベント0件）
+- **ながさわ明石江井島酒館** — チェック先：公式サイト https://nagasawafoods.com/facility/akashi-eigashima-syukan/（参照イベント0件）
+- **よなよなビアライズ（泉佐野市）** — チェック先：公式サイト https://yonasato.com/base/yonayona_beerise/、公式Instagram https://www.instagram.com/yona_beerise/（参照イベント0件）
+- **ウインク球場** — チェック先：公式サイト http://www.himeji-machishin.jp/sports/（参照イベント0件）
+- **クロスホテル大阪** — チェック先：公式サイト https://cross-osaka.orixhotelsandresorts.com/（参照イベント0件）
+- **コミュニティ（大阪市浪速区）** — チェック先：公式サイト https://communityfoodhall.jp/、登録簿：https://www.osakacommunity.jp/facilities/、登録簿：https://www.mai-bunka.jp/bunka／頻度：四半期（参照イベント0件）
+- **サンライズビル大阪（大阪市中央区）** — チェック先：公式サイト https://www.sunrise-bldg.jp/osaka/（参照イベント0件）
+- **シマウマバーガー北浜店** — チェック先：公式サイト https://shimauma-burger.com/（参照イベント0件）
+- **スロットシアター 四海樓店** — チェック先：公式サイト https://www.shikairow.com/theater/（参照イベント0件）
+- **チカノバ（箕面市）** — チェック先：公式サイト https://mafga.or.jp/（参照イベント0件）
+- **トリコバーガー北野田店** — チェック先：公式サイト https://bangboo.jp/（参照イベント0件）
+- **ハーベストの丘** — チェック先：公式サイト https://www.farm.or.jp/、公式X https://x.com/harvest_no_oka（参照イベント0件）
+- **ビアハウス86** — チェック先：公式サイト https://bangboo.jp/（参照イベント0件）
+- **ブランドーリふせ一番街** — チェック先：公式サイト https://fuse.osaka.jp/、公式X https://x.com/fuse1bangai、公式Instagram https://www.instagram.com/fuse1bangai（参照イベント0件）
+- **プロシードアリーナHIKONE（彦根市）** — チェック先：公式サイト https://shisetsu.mizuno.jp/m-7227（参照イベント0件）
+- **ミライザ大阪城** — チェック先：公式サイト https://www.miraiza.jp/（参照イベント0件）
+- **メトロこうべ** — チェック先：公式サイト https://metrokobe.jp/（参照イベント0件）
+- **メルカロード宇治川** — チェック先：公式サイト https://mercaroadujikawa.com/（参照イベント0件）
+- **ワールド牧場（南河内郡河南町）** — チェック先：公式サイト https://www.worldranch.co.jp/（参照イベント0件）
+- **三条会商店街（京都市中京区）** — チェック先：公式サイト https://sanjokai.kyoto.jp/、公式X https://x.com/sanjokai、公式Instagram https://www.instagram.com/kyotosanjokai/、登録簿：@sanjokai、登録簿：@kyotosanjokai／頻度：年次（参照イベント0件）
+- **不死王閣（池田市）** — チェック先：公式サイト https://www.fushioukaku.co.jp/／頻度：月末（参照イベント0件）
+- **串本町立体育館（串本町）** — チェック先：公式サイト https://www.town.kushimoto.wakayama.jp/（参照イベント0件）
+- **九度山文化スポーツセンター（九度山町）** — チェック先：公式サイト https://www.town.kudoyama.lg.jp/subindex/shisetsu.html（参照イベント0件）
+- **京橋東商店街** — チェック先：公式サイト http://kyobashieast.com/（参照イベント0件）
+- **伊丹サンロード商店街** — チェック先：公式サイト http://vivaitami.com/（参照イベント0件）
+- **伊丹中央サンロード商店街（伊丹市）** — チェック先：登録簿：http://www.a-beat-pro.com、登録簿：http://itami-kankou.com/news/48.html、登録簿：http://itami-kankou.com/news/1054.html、登録簿：http://itami-kankou.com/date/2017/05、登録簿：http://itami-kankou.com/date/2018/01、登録簿：https://www.kobe-np.co.jp/news/odekake-plus/news/detail.shtml?url=news%2Fodekake-plus%2Fnews%2Fpickup%2F201702%2F9934157、登録簿：@itamishi_chukatsu／頻度：月末（参照イベント0件）
+- **十津川村体育文化センター（十津川村）** — チェック先：公式サイト https://www.vill.totsukawa.lg.jp/life/public/mura/index.html（参照イベント0件）
+- **印南町体育センター（印南町）** — チェック先：公式サイト https://www.town.wakayama-inami.lg.jp/0000000439.html（参照イベント0件）
+- **古座川町民体育館（古座川町）** — チェック先：公式サイト https://www.town.kozagawa.lg.jp/yakunitatu/sub003.html（参照イベント0件）
+- **向日市民体育館（向日市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **吹田旭通商店街** — チェック先：公式サイト http://suita-asahidori.com（参照イベント0件）
+- **和歌山競輪場** — チェック先：公式サイト https://bangboo.jp/、登録簿：http://www.keirinwa.com（参照イベント0件）
+- **大正筋商店街** — チェック先：公式サイト https://www.taishosuji.com/（参照イベント0件）
+- **大阪市せんば心斎橋筋商店街** — チェック先：公式サイト http://semba-shinsaibashi.jp/top.htm、公式X https://x.com/semba_shinsaibi（参照イベント0件）
+- **大阪府鰮巾着網漁業協同組合** — チェック先：公式サイト http://www.iwashikincyaku.com/（参照イベント0件）
+- **天然温泉 おふろcafé湯守座** — チェック先：公式サイト https://ofurocafe-yumoriza.com/、公式X https://x.com/yumoriza、公式Instagram https://www.instagram.com/ofurocafe.yumoriza/（参照イベント0件）
+- **天理本通り商店街** — チェック先：公式サイト https://tenri-hondori.com/（参照イベント0件）
+- **奈良コンベンションセンター** — チェック先：公式サイト http://www.nara-cc.jp/（参照イベント0件）
+- **富士通明石工場** — チェック先：公式サイト https://fujitsu.com/jp/（参照イベント0件）
+- **岩出市立市民総合体育館（岩出市）** — チェック先：公式サイト https://www.city.iwade.lg.jp/soshiki/20/2495.html（参照イベント0件）
+- **旧桜宮公会堂（大阪市北区）** — チェック先：公式サイト https://produce.novarese.jp/kyusakuranomiya-kokaido（参照イベント0件）
+- **東公園体育館（和歌山市）** — チェック先：公式サイト https://www.city.wakayama.wakayama.jp/shisetsu/kouen_sp_shisetsu/1006086/1000980.html（参照イベント0件）
+- **松下体育館（和歌山市）** — チェック先：公式サイト https://www.city.wakayama.wakayama.jp/shisetsu/kouen_sp_shisetsu/1006086/1000988.html（参照イベント0件）
+- **河南町立総合体育館（河南町）** — チェック先：公式サイト https://www.town.kanan.osaka.jp/soshiki/kyoikuiinkaijimukyoku/shogaimanabuka/gyomuannai/1/2/409.html（参照イベント0件）
+- **河南総合体育館（和歌山市）** — チェック先：公式サイト https://www.city.wakayama.wakayama.jp/shisetsu/kouen_sp_shisetsu/1006086/1000981.html（参照イベント0件）
+- **洞川温泉** — チェック先：公式サイト https://www.vill.tenkawa.nara.jp/tourism/spot/5145/（参照イベント0件）
+- **海上自衛隊 舞鶴基地（舞鶴市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **海上自衛隊 阪神基地隊（神戸市東灘区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **海南市総合体育館（海南市）** — チェック先：公式サイト https://www.city.kainan.lg.jp/shiseijoho/shiyakusho/sisetusyosai/index.html（参照イベント0件）
+- **湯浅町民体育館（湯浅町）** — チェック先：公式サイト https://www.town.yuasa.wakayama.jp/site/kyoiku/1343.html（参照イベント0件）
+- **生駒山上遊園地** — チェック先：公式サイト http://www.ikomasanjou.com/（参照イベント0件）
+- **白浜町立総合体育館（白浜町）** — チェック先：公式サイト https://www.town.shirahama.wakayama.jp/soshiki/kyoiku/shogaigakushu/shisetsu/1450338181848.html（参照イベント0件）
+- **相撲横丁「大阪相撲 新世界」** — チェック先：公式サイト https://www.osaka-sumo-shinsekai.com/、公式Instagram https://www.instagram.com/osakatripexperience/（参照イベント0件）
+- **神戸ファッションマート** — チェック先：公式サイト https://www.kfm.or.jp/（参照イベント0件）
+- **神戸ワイナリー** — チェック先：公式サイト https://kobewinery.or.jp/（参照イベント0件）
+- **箕面温泉スパーガーデン** — チェック先：公式サイト https://www.ooedoonsen.jp/minoh-spa/（参照イベント0件）
+- **紀の川市民体育館（紀の川市）** — チェック先：公式サイト https://www.city.kinokawa.lg.jp/045/01/siminntaiikukann2015-0826-1536-59.html（参照イベント0件）
+- **美浜町体育センター（美浜町）** — チェック先：公式サイト http://www.town.wakayama-mihama.lg.jp/guide-docs/2014011800113/（参照イベント0件）
+- **航空自衛隊 串本分屯基地（串本町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **航空自衛隊 経ヶ岬分屯基地（京丹後市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **芦原橋アップマーケット** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **道の駅 しらとりの郷・羽曳野（羽曳野市）** — チェック先：公式サイト https://cleankobo-michinoekihabikino.com/、公式Instagram https://www.instagram.com/michinoeki_habikino/（参照イベント0件）
+- **道の駅 アグリパーク竜王** — チェック先：公式サイト https://www.aguri-p.com/（参照イベント0件）
+- **道の駅 クロスウェイなかまち** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **陸上自衛隊 今津駐屯地（高島市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **陸上自衛隊 信太山駐屯地（和泉市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **陸上自衛隊 大久保駐屯地（宇治市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **陸上自衛隊 大津駐屯地（大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **陸上自衛隊 宇治駐屯地（宇治市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **陸上自衛隊 桂駐屯地（京都市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **陸上自衛隊 祝園分屯地（精華町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **陸上自衛隊 福知山駐屯地（福知山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **陸上自衛隊 青野原駐屯地（小野市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **龍神市民センター（田辺市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **龍野ショッピング** — チェック先：公式サイト https://twitter.com/tatsunoshopping（参照イベント0件）
+
+## 種別未分類（930件）
+
+- **阪神梅田本店（大阪市北区）** — チェック先：登録簿：@hankyu_event／頻度：毎週（参照イベント17件）
+- **草津住宅公園（草津市）** — チェック先：登録簿：https://abc-housing.asahi.co.jp/kinki/park/kusatsu.html（ABCハウジング公式の各公園ページ。月次イベント情報を掲載／頻度：月次（参照イベント11件）
+- **大阪沖縄会館（大阪市大正区）** — チェック先：登録簿：https://doutonbori-pro.com/、登録簿：@doutonbori_pw（参照イベント9件）
+- **服部緑地 西中央広場（豊中市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント8件）
+- **相生市文化会館扶桑電通なぎさホール（相生市）** — チェック先：登録簿：https://www.nagisa-aioi-hyogo.com/wp-content/uploads/eventjyoho0802.pdf（令和8年1月16日現在／頻度：月次（参照イベント8件）
+- **中百舌鳥住宅公園（堺市北区）** — チェック先：登録簿：https://abc-housing.asahi.co.jp/kinki/park/nakamozu.html（ABCハウジング公式の各公園ページ。月次イベント情報を掲載／頻度：月次（参照イベント7件）
+- **太秦映画村** — チェック先：登録簿：https://eigamura.com/／頻度：月次（参照イベント7件）
+- **堺美原住宅公園（堺市美原区）** — チェック先：登録簿：https://abc-housing.asahi.co.jp/kinki/park/sakaimihara.html（ABCハウジング公式の各公園ページ。月次イベント情報を掲載／頻度：月次（参照イベント6件）
+- **奈良・登美ヶ丘住宅公園（奈良市）** — チェック先：登録簿：https://abc-housing.asahi.co.jp/kinki/park/tomigaoka.html（ABCハウジング公式の各公園ページ。月次イベント情報を掲載／頻度：月次（参照イベント6件）
+- **新・泉佐野住宅公園（泉佐野市）** — チェック先：登録簿：https://abc-housing.asahi.co.jp/kinki/park/shin_izumisano.html（ABCハウジング公式の各公園ページ。月次イベント情報を掲載／頻度：月次（参照イベント6件）
+- **梅田芸術劇場 シアター・ドラマシティ（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント6件）
+- **びわ湖大津プリンスホテル住宅博（大津市）** — チェック先：登録簿：https://abc-housing.asahi.co.jp/kinki/park/otsu.html（ABCハウジング公式の各公園ページ。月次イベント情報を掲載／頻度：月次（参照イベント5件）
+- **京都市勧業館みやこめっせ（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント5件）
+- **国立民族学博物館（吹田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント5件）
+- **宝塚バウホール** — チェック先：登録簿：https://kageki.hankyu.co.jp/schedule/index.html／頻度：月次（参照イベント5件）
+- **毎日ハウジング和泉中央住宅展示場（和泉市）** — チェック先：登録簿：https://www.e-a-site.com/（毎日ハウジングの見学予約・キャンペーンは家サイト経由と確認済み。会場別のイベント情報は同ポータルで確認する／頻度：月次（参照イベント5件）
+- **高浜岸壁（神戸ハーバーランドumie、神戸市中央区）** — チェック先：登録簿：https://umie.jp/news、登録簿：https://harborland.co.jp/event/（参照イベント5件）
+- **HOOP7東大阪（東大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント4件）
+- **Loft PlusOne west** — チェック先：登録簿：https://www.loft-prj.co.jp/west/、登録簿：@PLUSONEWEST、登録簿：@loftplusonewest（参照イベント4件）
+- **ウェルビーみのお（箕面市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント4件）
+- **ハウジングコレクション神戸東（神戸市東灘区）** — チェック先：登録簿：https://abc-housing.asahi.co.jp/kinki/park/kobeeast.html（ABCハウジング公式の各公園ページ。月次イベント情報を掲載／頻度：月次（参照イベント4件）
+- **京都・久御山住宅公園（久世郡久御山町）** — チェック先：登録簿：https://abc-housing.asahi.co.jp/kinki/park/kumiyama.html（ABCハウジング公式の各公園ページ。月次イベント情報を掲載／頻度：月次（参照イベント4件）
+- **伊丹・昆陽の里住宅公園（伊丹市）** — チェック先：登録簿：https://abc-housing.asahi.co.jp/kinki/park/itami.html（ABCハウジング公式の各公園ページ。月次イベント情報を掲載／頻度：月次（参照イベント4件）
+- **兵庫県立美術館（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント4件）
+- **唐古・鍵遺跡史跡公園（奈良県田原本町唐古50-2）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント4件）
+- **堺・緑のミュージアム ハーベストの丘（堺市南区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント4件）
+- **天王寺ホール本館（大阪市天王寺区）** — チェック先：登録簿：https://www.jb-portal.com/／頻度：月次（参照イベント4件）
+- **扇町ミュージアムキューブ CUBE01（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント4件）
+- **朝日劇場（大阪市浪速区）** — チェック先：登録簿：@bainanzatwi、登録簿：@suzunariza（参照イベント4件）
+- **東本願寺前・お東さん広場（京都市下京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント4件）
+- **桃山六地蔵住宅博（京都市伏見区）** — チェック先：登録簿：https://abc-housing.asahi.co.jp/kinki/park/momoyama.html（ABCハウジング公式の各公園ページ。月次イベント情報を掲載／頻度：月次（参照イベント4件）
+- **橿原住宅公園（橿原市）** — チェック先：登録簿：https://abc-housing.asahi.co.jp/kinki/park/kashihara.html（ABCハウジング公式の各公園ページ。月次イベント情報を掲載／頻度：月次（参照イベント4件）
+- **淡路シェフガーデン by PASONA／Ladybird Road（淡路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント4件）
+- **羅い舞座 京橋劇場（大阪市都島区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント4件）
+- **羅い舞座グループ弁天座（大和高田市）** — チェック先：登録簿：https://livejapan.co.jp/raibuza/／頻度：月次（参照イベント4件）
+- **羅い舞座堺東店（堺市堺区）** — チェック先：登録簿：https://livejapan.co.jp/raibuza/／頻度：月次（参照イベント4件）
+- **羅い舞座堺駅前店（堺市堺区）** — チェック先：登録簿：https://livejapan.co.jp/raibuza/／頻度：月次（参照イベント4件）
+- **羅い舞座御所店（御所市）** — チェック先：登録簿：https://livejapan.co.jp/raibuza/／頻度：月次（参照イベント4件）
+- **ROKKO森の音ミュージアム（神戸市灘区）** — チェック先：登録簿：https://www.rokkosan.com/／頻度：月次（参照イベント3件）
+- **いかるがホール（斑鳩町）** — チェック先：登録簿：https://www.town.ikaruga.nara.jp/ikaho/／頻度：月次（参照イベント3件）
+- **なら歴史芸術文化村ホール（天理市）** — チェック先：登録簿：https://www.pref.nara.lg.jp/site/bunkamura/index.html／頻度：月次（参照イベント3件）
+- **アヤハプラザ水口（甲賀市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **イオンモール大阪ドームシティ（3Fキャッスル広場）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **イオン高槻店（高槻市）** — チェック先：公式サイト https://www.aeon.com/store/イオン/イオン高槻店/（参照イベント3件）
+- **三宮センタープラザ（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **京都府立文化芸術会館（京都市上京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **元離宮二条城（京都市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **八尾グランドホテル（八尾市）** — チェック先：登録簿：@bainanzatwi、登録簿：@suzunariza（参照イベント3件）
+- **兵庫県立兵庫津ミュージアム** — チェック先：登録簿：https://hyogo-no-tsu.jp／頻度：月次（参照イベント3件）
+- **兵庫県立舞子公園 芝生広場（神戸市垂水区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **加古川住宅公園（加古川市）** — チェック先：登録簿：https://abc-housing.asahi.co.jp/kinki/park/kakogawa.html（ABCハウジング公式の各公園ページ。月次イベント情報を掲載／頻度：月次（参照イベント3件）
+- **吹田市文化会館メイシアター（吹田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **国際障害者交流センター（ビッグ・アイ）（堺市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **大泉緑地（堺市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **大阪城天守閣（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **大阪府立花の文化園（河内長野市）** — チェック先：登録簿：https://hanabun-osaka.witc-pm.jp/／頻度：月次（参照イベント3件）
+- **宇治市文化センター小ホール（宇治市折居台1-1）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **市立伊丹ミュージアム（伊丹市）** — チェック先：公式サイト https://itami-im.jp/（参照イベント3件）
+- **明石・大蔵海岸住宅公園（明石市）** — チェック先：登録簿：https://abc-housing.asahi.co.jp/kinki/park/akashi.html（ABCハウジング公式の各公園ページ。月次イベント情報を掲載／頻度：月次（参照イベント3件）
+- **服部緑地（豊中市）** — チェック先：登録簿：https://www.pref.osaka.lg.jp/o130140/koen/link/event.html、登録簿：https://hattori-ryokuchi.com/／頻度：月次（参照イベント3件）
+- **淀川区民センター（大阪市淀川区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **神戸市立ふたば学舎（兵庫県神戸市長田区）** — チェック先：登録簿：https://www.city.kobe.lg.jp/a52374/kenko/handicap/syakaikatdudou/barrierfree/shurui/bunka/3109.html／頻度：月次（参照イベント3件）
+- **神戸市立須磨離宮公園（神戸市須磨区）** — チェック先：登録簿：https://www.kobe-park.or.jp/rikyu/event/event-27324/／頻度：月次（参照イベント3件）
+- **花博記念公園ハウジングガーデン（大阪市鶴見区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **西宮・酒蔵通り住宅公園（西宮市）** — チェック先：登録簿：https://abc-housing.asahi.co.jp/kinki/park/nishinomiya.html（ABCハウジング公式の各公園ページ。月次イベント情報を掲載／頻度：月次（参照イベント3件）
+- **醍醐寺（京都市伏見区）** — チェック先：登録簿：https://www.daigoji.or.jp/／頻度：月次（参照イベント3件）
+- **金岡公園体育館（堺市）** — チェック先：登録簿：https://sakai-espa.com/／頻度：月次（参照イベント3件）
+- **長居公園 南西広場（大阪市東住吉区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント3件）
+- **高槻桜花劇場（高槻市）** — チェック先：登録簿：@bainanzatwi、登録簿：@suzunariza（参照イベント3件）
+- **HOS住吉スポーツセンター（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **JR兵庫駅前 キャナルタウン広場（神戸市兵庫区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **W大阪（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **あかし市民広場（パピオスあかし2階）（明石市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **おにクル ゴウダホール（大阪府茨木市）** — チェック先：登録簿：https://www.dancedelight.net、登録簿：http://repoll-fx.com、登録簿：https://alljapansuperkids.com、登録簿：https://dancealivejapan.com、登録簿：https://high-dan.com、登録簿：https://www.usa-j.jp、登録簿：@unidol_kansai、登録簿：@the_throne_dance／頻度：月次＋金曜（参照イベント2件）
+- **くすのきホール・楠公誕生地前（南河内郡千早赤阪村）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **せんば心斎橋筋商店街（大阪府大阪市中央区）** — チェック先：登録簿：https://semba-shinsaibashi.jp/、登録簿：@sembashinsaibashi／頻度：年次（参照イベント2件）
+- **ふれあい大通り・こんGO!パーク・金剛中央公園（富田林市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **べんてんひろば（大阪市港区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **イズミヤショッピングセンター福町（大阪市西淀川区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **オーエス劇場（大阪市西成区）** — チェック先：登録簿：@bainanzatwi、登録簿：@suzunariza（参照イベント2件）
+- **クレオ大阪子育て館** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **グランキコーナ大阪本店（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **グラングリーン大阪・うめきた公園（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **コミスタこうべ（神戸市中央区吾妻通4-1-6）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **サンスクエア堺（堺市堺区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **スタジアム2001京都八幡店（八幡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **タケダハムはびきのコロセアム（羽曳野市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **ニジゲンノモリ** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **ピッコロシアター 大ホール** — チェック先：登録簿：https://piccolo-theater.jp/month/／頻度：月次（参照イベント2件）
+- **ミクちゃんガイアアリーナ店（加古川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **ムラサキパーク（ららぽーとEXPOCITY隣接・吹田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **ロゴスランド（鴻ノ巣山運動公園レクリエーションゾーン）（城陽市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **丸尾建築総合公園（太子町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **久宝寺緑地（八尾市）** — チェック先：登録簿：https://www.pref.osaka.lg.jp/o130140/koen/link/event.html／頻度：月次（参照イベント2件）
+- **京都国立近代美術館（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **京都大学 本部キャンパス 法経本館第一教室** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **京都市京セラ美術館 新館 東山キューブ** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **京都市京セラ美術館（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **京都府立堂本印象美術館** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **京都府立植物園 大芝生地（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **伊丹アイフォニックホール（伊丹市）** — チェック先：公式サイト https://aiphonic.jp/（参照イベント2件）
+- **元堺消防署（堺市）** — チェック先：公式サイト https://www.city.sakai.lg.jp/shisei/toshi/kangoutoshisakainosaisei/yochikatuyo/zantei/cangotrialweek2026.html（参照イベント2件）
+- **八尾市立八尾小学校（八尾市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **八尾駐屯地（大阪府八尾市空港1-81）** — チェック先：登録簿：https://www.mod.go.jp/gsdf/mae/3d/yao/content/04-event/04-event.html、登録簿：@jgsdf_camp_yao（参照イベント2件）
+- **加古川刑務所内特設会場（加古川市加古川町大野1530）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **和泉市久保惣記念美術館（和泉市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **国際楽器社ホール（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **堺旧港（堺市堺区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **大丸梅田店 7階特設会場（大阪市北区梅田3-1-1）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **大丸神戸店 9階イベントホール** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **大本神苑（綾部市本宮町1-1）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **大阪ECO動物海洋専門学校（大阪市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **大阪市役所周辺〜中之島公園（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **大阪府立出来島支援学校（大阪市西淀川区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **大阪府立弥生文化博物館（和泉市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **天満座（豊中市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **太田公民館（太子町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **宇治市植物公園（京都府宇治市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **尼崎市立小田北生涯学習プラザ（尼崎市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **平城宮跡 朱雀門ひろば（奈良市二条大路南3-5-1）** — チェック先：イベント情報 https://www.heijo-park.jp/／備考：★必須確認先。国営・県営両エリア（参照イベント2件）
+- **扇町ミュージアムキューブ CUBE03（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **新世界エリア（大阪市浪速区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **新開地劇場（神戸市兵庫区）** — チェック先：登録簿：@bainanzatwi、登録簿：@suzunariza（参照イベント2件）
+- **旧和歌山県議会議事堂(一乗閣)（和歌山県）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **東住吉区民ホール（大阪府大阪市東住吉区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **梅南座（大阪市西成区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **毎日ハウジング枚方住宅展示場（枚方市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **永観堂 禅林寺（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **池田駅前公園（池田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **海遊館** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **瑠璃光院（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **瓢箪山駅前せせらぎ広場（東大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **相楽園（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **知恩院（京都市東山区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **神戸ファッション美術館** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **神戸市立博物館** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **神戸海洋博物館 2階企画展示室（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **紀三井寺公園陸上競技場（和歌山市毛見）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **舞子公園 芝生広場（神戸市垂水区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **航空自衛隊奈良基地（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **草津アミカホール（草津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **草津市立滋賀トヨタアリーナ（草津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **西宮商工会館（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **鈴成り座（大阪市西成区）** — チェック先：登録簿：https://0481.jp/、登録簿：@bainanzatwi、登録簿：@suzunariza（参照イベント2件）
+- **関西医療大学（泉南郡熊取町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **風竜座（大阪市平野区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント2件）
+- **123+N大阪本店（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **123大安寺店（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **123新三田店（三田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **123泉北店（堺市南区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **A&Hホール（豊中市）** — チェック先：登録簿：https://www.dancedelight.net、登録簿：http://repoll-fx.com、登録簿：https://alljapansuperkids.com、登録簿：https://dancealivejapan.com、登録簿：https://high-dan.com、登録簿：https://www.usa-j.jp、登録簿：@unidol_kansai、登録簿：@the_throne_dance／頻度：月次＋金曜（参照イベント1件）
+- **ACTA西宮東館（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **AQUARIUM × ART átoa（3階 PLANETS）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **BAR NEIRO（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **BARGuild 6F** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **BIGTWIN DINER SHOVEL（大阪市）** — チェック先：登録簿：https://www.bigtwin-diner.com/／頻度：月次（参照イベント1件）
+- **BLVCK WATER（大阪市中央区）** — チェック先：公式サイト https://selebro.co.jp/blvckwater/（参照イベント1件）
+- **CLIMBING GYM COCOMO（南あわじ市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **CYNTHIA'S PIANO & PUB（京都市中京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **Cafe&Bar TOBIRA（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **Circular Kameoka Lab（サーキュラーかめおかラボ）（亀岡市保津町下中島59-1）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **Corner Stone Bar（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **D.D.HOUSE（大阪市北区）** — チェック先：公式サイト https://ddhouse.hankyu.co.jp/、公式X https://x.com/D_D_HOUSE、公式Instagram https://www.instagram.com/d.d.house_official（参照イベント1件）
+- **EXPO酒場 京橋店（大阪市都島区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **EXPO酒場 大津店（大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **FavoteriAなんばEAST（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **FavoteriAなんばWEST（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **GALA RESORT（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **GOOD NATURE STATION（京都市下京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **GRAND GREEN OSAKA ロートハートスクエアうめきた（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **HAARU Green Planning（高島市）** — チェック先：公式サイト https://haaru.jp/（参照イベント1件）
+- **HMV HANKYU NISHINOMIYA GARDENS（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ICHIBAN草津店（草津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ICHIBAN近江八幡店（近江八幡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **INOVE LOUNGE** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **J-GREEN堺（大阪府堺市）** — チェック先：公式Instagram https://www.instagram.com/j_green_sakai_official/（参照イベント1件）
+- **JACK LION（茨木市）** — チェック先：公式サイト https://jacklion.net/（参照イベント1件）
+- **JAこうか本所 北側駐車場・花野果市水口店（甲賀市水口町水口6111-1）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **JA兵庫六甲 神出支店（神戸市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **JK IBARAKI（茨木市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **JR住道駅前2階デッキ・末広公園（大東市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **JR南草津駅西口周辺（草津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **JR和歌山駅〜和歌山城〜南海和歌山市駅・和歌山県庁前（和歌山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **JR和泉府中駅前（和泉市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **JR奈良駅東口駅前広場（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **JR尼崎駅ロータリー北側・南側、大物公園（尼崎市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **JR環状線福島駅（大阪市福島区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **JR甲子園口駅周辺（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **JR草津駅周辺（滋賀県草津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **JR草津駅東口ペデストリアンデッキ（草津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **JR近江今津駅西口広場（高島市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **Jazz Club OverSeas（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **K-wave（神戸ハーバーランド煉瓦倉庫）（神戸市中央区）** — チェック先：登録簿：https://www.kobe-kwave.jp/／頻度：月次（参照イベント1件）
+- **KITO FOREST MARKET SHIMOICHI（奈良県吉野郡下市町善城664-1）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **KTM河本工業総合体育館・たまゆら陸上競技場（枚方市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **KTVハウジング京都北山住宅展示場（京都市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **Kobe Live House BIG APPLE（神戸市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **LIVEStudio CANDY** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **Live House Pangea（大阪市中央区）** — チェック先：登録簿：http://livepangea.com/、登録簿：@livehousepangea、登録簿：@Pangea_osaka（参照イベント1件）
+- **Live&Bar Tomorrow 2nd（伊丹市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **NADIAビル 6階（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **NEEDS神戸山手（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **OCA大阪デザイン＆テクノロジー専門学校（大阪市西区）** — チェック先：公式サイト https://www.oca.ac.jp/（参照イベント1件）
+- **PASONA HARBOR STAGE（淡路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **PURE osaka（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **RANDC（箕面市）** — チェック先：登録簿：https://www.gco.co.jp/、登録簿：@grandcube_osaka（参照イベント1件）
+- **ROCKAWAY BUGGY** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **SAYAKAホール（大阪狭山市文化会館）大ホール** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **SENNAN LONG PARK（泉南りんくう公園、泉南市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **SHOWAグループ市民会館 大ホール（兵庫県）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **SHOWAグループ市民会館（加古川市民会館） 大ホール** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **SHOWAグループ市民会館（加古川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **SHOWAグループ総合体育館・陸上競技場（加古川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **STREAMER COFFEE COMPANY（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **STUDIO WREXX Osaka GLOW（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **THE GUEST CAFE BY PARCO 心斎橋PARCO店** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **THE PINK KYOTO（京都市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **TOOTH TOOTH MART FOOD HALL & NIGHT FES（神戸ポートミュージアム1F）（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **TSUTAYA EBISUBASHI 5Fイベントフロア（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **VERDE堺店（堺市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **VUTAI（宇陀市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **YAMATO ARENA 大和アリーナ（吹田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **Zjaja（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **funs brewing BEERHOUSE OSAKA（大阪市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **opsol福祉総合センター（大阪府岸和田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **sheva（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **umie センターストリート1F 中央特設会場（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **β本町橋前・東横堀川（大阪市中央区本町橋4-8、日本シティサップ協会 β本町橋）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **あさご芸術の森美術館（朝来市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **あべのベルタ（大阪市阿倍野区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **あまこいマーケット特設会場（尼崎市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **あやめ池公民館（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **あわじグリーン館（兵庫県淡路市、淡路夢舞台）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **いきいきランド交野（交野市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **いずみスクエア（王寺町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **うえほんまち銭屋ホール** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **うめきたグリーンプレイス「緑辺の丘」（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **うめきた公園（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **おくとろ公園（東牟婁郡北山村下尾井335）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **おっきん椋川（高島市今津町椋川）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **お堂カフェ MA-A-NA（堺市南区）** — チェック先：登録簿：https://h-shirasagi.com/（問い合わせ、登録簿：@hiroki_okabe0307、登録簿：@o_hiroki0307／頻度：月末（参照イベント1件）
+- **ききょうの里（亀岡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **きんやおひろば（近鉄八尾駅前）（八尾市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **けやき大通り（和歌山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **さやかホール小ホール（大阪狭山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **さんくす夢広場（吹田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **さんちかホール（神戸市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **しょうざんリゾート京都（京都市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **すいたサンクス夢広場（吹田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **そよら東岸和田 そよキッズ広場（岸和田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **そよら東岸和田（岸和田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **たんば田園交響ホール（兵庫県丹波市柏原町柏原44）** — チェック先：登録簿：https://www.city.tambasasayama.lg.jp/denen/／頻度：月末（参照イベント1件）
+- **たんようウェルネスパーク（加古川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **とれとれ市場南紀白浜 駐車場（西牟婁郡白浜町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **なんば4か所～道頓堀2か所～心斎橋1か所 計7か所（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **なんばパークスミュージアム（大阪市浪速区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **なんばパークス・なんばCITY・なんばスカイオ（大阪市浪速区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **なんばマルイ館内（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **なんや（大阪市淀川区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **にじいろふぉ～みん（兵庫県加古郡稲美町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **はっぴぃえんど（大阪府堺市南区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ひがしコミュニティセンター（田辺市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ひこうき公園（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **びわ湖大津プリンスホテル（大津市）** — チェック先：登録簿：https://abc-housing.asahi.co.jp/kinki/park/otsu.html（ABCハウジング公式の各公園ページ。月次イベント情報を掲載／頻度：月次（参照イベント1件）
+- **びわ湖大津館 イングリッシュガーデン（大津市柳が崎）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ふれ愛プラザ（和歌山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ほたるまち港北〜福島浜緑道（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ほっともっとフィールド神戸（神戸市須磨区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **みかげ芸術堂** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **みとろの丘（加古川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **みのおキューズモール 箕面市立かやの広場（箕面市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **やさしい麻雀（大阪市生野区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **やぶ市民交流広場（養父市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ゆうゆうセンター（交野市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **らこんて中崎（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ららぽーと堺 1F Fansta XROSS STADIUM（堺市美原区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **りんくうアイスパーク（泉佐野市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **りんくうタウン（泉佐野市・泉南市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **アガペ大鶴美術館／アガペ・シャガール美術館（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **アクリエひめじ 大ホール（姫路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **アクリエひめじ展示場（姫路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **アサヒグループ大山崎山荘美術館** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **アルケリンガ（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **アルデひろば（JR新大阪駅2階・アルデ新大阪内）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **アワーズホール・明石市立市民会館 大ホール（明石市中崎1-3-1）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **アワーズホール・明石市立市民会館（明石市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **アンシェルデ・マリアージュ（高槻市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **アンダースロー（京都市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **アンピールホテル大阪** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **イオンSENRITO（豊中市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **イオンモール堺鉄砲町 1階サウスコート（堺市堺区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **イオンモール橿原 3F イオンホール（橿原市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **イオンモール橿原 ウエストビレッジnoNIWAコート（橿原市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **イオン和田山店駐車場（朝来市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **イズミヤSC広陵駐車場（北葛城郡広陵町安部450-1）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **イズミヤショッピングセンター千里丘（吹田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **イズミヤショッピングセンター多田（川西市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **イズミヤ六地蔵（京都市伏見区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **インターコンチネンタルホテル大阪（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ウルトラアスレチック大阪（門真市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **エイスクエア アヤカ広場前中庭（草津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **エイスクエア アヤカ広場（草津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **エスコタウン（吹田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **エストゥディオ・アルバ（茨木市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **エスト天王寺（大阪市天王寺区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **エースホテル京都（京都市中京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **オーパル（O'PAL、滋賀県大津市雄琴5-265-1）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **カップヌードルミュージアム 大阪池田（池田市）** — チェック先：公式サイト https://www.cupnoodles-museum.jp/ja/osaka_ikeda/（参照イベント1件）
+- **カネテツデリカフーズ本社・てっちゃん工房（神戸市東灘区向洋町西5-8）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **カフェ心音（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ガリバー摂津店（摂津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ガリバー東大阪店（東大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **キコーナ尼崎本店（尼崎市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **キッズプラザ大阪 5階キッズひろば（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **クレオ大阪南（大阪市平野区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **グッドフェローズ株式会社（明石市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **グランキコーナ泉佐野店（泉佐野市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **グランキコーナ鶴見店（大阪市鶴見区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **グランドプリンスホテル大阪ベイプリンスボールルーム** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **グランドーム神戸天空（神戸市北区）** — チェック先：公式サイト https://kobetenku.com/glampdome/（参照イベント1件）
+- **グランフロント大阪 うめきた広場（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **コンチェルト（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **サカイキャニングスポーツパーク（橋本市運動公園）（和歌山県橋本市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **サニースペース上本町（大阪市天王寺区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **サンシティ池田（池田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **サンタマリア（大阪市港区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **サンパレス六甲** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ザ ロイヤルパーク キャンバス 大阪北浜（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ザ・プリンス 京都宝ヶ池（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ザ・リッツ・カールトン京都（京都市中京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **シェラトン都ホテル大阪 4F 浪速の間** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **シューズプラザ1階（神戸市長田区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **シーパスパーク・泉大津中央商店街（泉大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ジーベックホール（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ステーションヒル枚方（枚方市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **スーパーコスモプレミアム堺店（堺市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **センタラグランドホテル大阪（大阪市浪速区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **セントラルスクエア静岡屋（海南市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ダラムS-1（大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **チチンプイプイ（大阪市住吉区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **トロッコ嵯峨駅〜トロッコ亀岡駅（京都市右京区〜亀岡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ニフレル（ららぽーとEXPOCITY内・吹田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ニューゴールド（八尾市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ノバティながの 第2平面駐車場（大阪府河内長野市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ハイアット リージェンシー 京都（京都市東山区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ハウスセレクション長浜（長浜市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ハロショ大阪店（大阪市浪速区）** — チェック先：公式サイト https://www.helloshop.info/shop/20160108_59017.html（参照イベント1件）
+- **ハーティーセンター秦荘 大ホール前ロビー（愛荘町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ハートピア京都（京都市中京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **パリミキ アメリカ村店 2Fイベントスペース（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **パルナソスホール（姫路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ピッコロシアター 中ホール** — チェック先：登録簿：https://piccolo-theater.jp/month/／頻度：月次（参照イベント1件）
+- **ファーマーズマーケット とれたて広場（和歌山県海南市重根西2-3-5）** — チェック先：登録簿：https://fh-park.jp/、登録簿：https://www.eastpark.jp/、登録簿：https://www.kobe-park.or.jp/azur/／頻度：月次（参照イベント1件）
+- **フェニーチェ堺・龍女神像（堺市堺区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ベイコム総合体育館（尼崎市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ベストラインシダーアリーナ（五條市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ベストライン上野パーク・ベストラインシダーアリーナ（五條市上野町246）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ベニス江坂新館・本館（吹田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ベルテラスいこま（生駒市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ホテル ラ・スイート神戸ハーバーランド（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ホテル京都エミナース 大ホール・小畑川周辺（京都市西京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ホテル日航大阪（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ホープ宝塚（宝塚市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ボッサ クライミングジム（神戸市長田区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ポップタウン住道 オペラパーク ショッピングセンター 1F プラザフェスタ（大東市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ポリテクセンター兵庫 尼崎本館（尼崎市武庫之荘西）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ポルタス広場（南海堺駅西口直結）（堺市堺区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ポルトヨーロッパ内 噴水広場前ステージ（和歌山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **マルハン布施店（東大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **メガフェイス1300淀川店（大阪市淀川区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **メリケンパーク／東遊園地および旧居留地（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **メリケン波止場（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ヤンマーハナサカスタジアム（長居公園内、大阪市東住吉区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ラ コリーナ近江八幡（近江八幡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ライクスホール（尼崎市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ラクバスホール（大阪市阿倍野区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **リアル脱出ゲーム大阪心斎橋店（大阪市中央区西心斎橋2-11-30 ブルータスビル6階）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **リッチウェル本店（大阪市住之江区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **リーガロイヤルホテル 光琳の間** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **リーベルホテル大阪 3Fテラス「ごろごろテラス」（大阪市此花区桜島1-1-35）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ルクア（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **レストランカフェ「彩」（宮津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ロイヤルホース** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ロックメイト滋賀大津店（大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ローズWAM地下2階ワムホール（大阪府茨木市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ローソン・ユナイテッドシネマ岸和田（岸和田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **ロームシアター京都 メインホール（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **一心寺南会所（大阪市天王寺区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **三上化工材株式会社 本社** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **三木ホースランドパーク・道の駅みき・あじさいフローラみき（兵庫県三木市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **三木総合防災公園陸上競技場（三木市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **三笠公民館（奈良県奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **三箇牧公民館 2階大集会室（大阪府高槻市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **上宮津地区公民館（旧上宮津小学校）、旧上宮津保育所、盛林寺（京都府宮津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **上本町YUFURA（大阪市天王寺区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **上野小学校（大阪府豊中市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **両足院（京都市東山区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **中之島ウエストエリア（大阪市福島区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **中之島香雪美術館（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **中豊島小学校 校庭・体育館（大阪府豊中市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **丹波年輪の里（丹波市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **丹波自然運動公園 こどもの広場（京都府船井郡京丹波町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **九条COCONO（大阪市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **亀岡市立人権福祉センター（亀岡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **亀岡運動公園（亀岡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **二ノ宮神社（枚方市船橋本町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **二葉地域福祉センター（神戸市長田区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **五色台運動公園アスパ五色サッカー場（洲本市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **五色塚古墳・五色塚古墳館（神戸市垂水区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京橋エリア各店（大阪市都島区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京橋公園（地上）／コムズガーデン（地下）（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京田辺シュタイナー学校（京田辺市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都 蔦屋書店（京都高島屋S.C.［T8］5F・6F）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都VOXホール（京都市中京区河原町三条）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都ゑびす神社（京都市東山区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都エルラティーノ（京都市中京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都コンサートホール アンサンブルホール ムラタ（京都府）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都公務員＆IT会計専門学校（京都市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都寺町ホコ天（京都市中京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都市下京区（京都市下京区）** — チェック先：登録簿：https://www.kyoto-station-building.co.jp/events/、登録簿：https://kameoka-kiri.jp/、登録簿：https://shingu-machidukuri.life/、登録簿：https://robo-messe.jp/osaka/、登録簿：https://ameblo.jp/sarubiamarche、登録簿：https://osaka-nigiwai.com/、登録簿：@tsumugu_marche_plus、登録簿：@wasshoi1123／頻度：金曜（参照イベント1件）
+- **京都市京セラ美術館 本館 南回廊1階（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都市京セラ美術館 本館地下1階 講演室・多目的室（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都市勧業館みやこめっせ 1階第2展示場A・B（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都市営地下鉄11駅（京都市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都市立西院中学校（京都市右京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都市西京区・洛西地域（京都府京都市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都市西文化会館ウエスティホール（京都市西京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都府庁旧本館を含む約40施設（京都市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都府木津総合庁舎 本館前駐車場（木津川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都府立木津川運動公園 城陽五里五里の丘（城陽市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都府総合見本市会館（京都パルスプラザ）（京都市伏見区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都文化博物館 6階和室（京都府）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都文化博物館 別館ホール** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都水族館 クラゲワンダー・オットセイエリア（京都市下京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都観世能楽堂（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都迎賓館（京都市上京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **京都駅ビル 大階段・空中径路（京都市下京区）** — チェック先：登録簿：https://www.kyoto-station-building.co.jp/events/／頻度：金曜（参照イベント1件）
+- **京都駅ビル4F 室町小路広場（京都市下京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **仁和寺（京都市右京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **今城塚古墳公園（大阪府高槻市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **今宮戎神社（大阪市浪速区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **今市商店街（大阪市旭区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **今津コミュニティーセンター（高島市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **今福八幡宮（加古川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **伊丹市立ローラースケート場（伊丹市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **伊丹市立図書館ことば蔵（伊丹市）** — チェック先：公式Instagram https://www.instagram.com/kotobagura_itami/、登録簿：@kotobagura_itami（参照イベント1件）
+- **伏見港公園体育館（京都市伏見区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **健都エリア（吹田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **元町・神戸エリア（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **光の広場（西神南駅前）（神戸市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **光清寺（京都市上京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **克明小学校 校庭・かがやき校舎（大阪府豊中市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **八軒家浜周辺（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **兵庫教育大学 加東キャンパス（加東市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **兵庫県いなみ野学園（加古川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **兵庫県立丹波並木道中央公園（丹波篠山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **兵庫県立歴史博物館 特別展示室（姫路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **兵庫県立歴史博物館（姫路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **兵庫県立総合体育館（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **兵庫県立考古博物館（播磨町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **兵庫県立舞子公園（神戸市垂水区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **円長寺駅（加古川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **出戸池グラウンド（大阪市平野区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **刀根山小学校（大阪府豊中市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **加古川市役所前広場（加古川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **加東市やしろ国際学習塾 L.O.C.ホール** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）／頻度：月次（参照イベント1件）
+- **加東市地域交流センター・滝野図書館及びその周辺（加東市下滝野1369-1ほか）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **勝林院（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **北堀江Goldee（大阪市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **北浜バンケットハウス（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **千里エリア各地（千里中央・せんちゅうパル北広場ほか）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **千里市民センター（吹田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **南あわじ市滝川記念美術館 玉青館** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **南京町一帯・南京町広場（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **南山城村体験PLAZA（京都府相楽郡南山城村田山ツルギ106-1）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **南海高野線堺東駅〜南海本線堺駅間の市道大小路線及び周辺（堺市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **南港ATC ATCギャラリー** — チェック先：イベント情報 https://www.atc-co.com/／備考：★必須確認先（南港ATC）。ATCホール・ITMホール・シーサイドステージ・ピロティ広場・ATCギャラリー・Green eco plaza（参照イベント1件）
+- **南船場CELL（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **南草津図書館（滋賀県草津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **古座あさかぜ園（串本町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **古座川町明神小中学校（東牟婁郡古座川町一雨）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **史跡難波宮跡（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **吉城園（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **吉野山各施設（下千本公園・金峯山寺・吉水神社等）（吉野町・奈良）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **同志社大学 京田辺校地 ローム記念館前（京田辺市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **同志社大学 今出川校地 西門北側サンクタスコート（京都市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **向日市女性活躍センター あすもあ（京都府向日市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **吹田市立博物館（吹田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **和歌山SHELTER（和歌山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **和歌山城公園 二の丸庭園（和歌山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **和歌山市民図書館 2階海外文学エリア（和歌山県和歌山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **和歌山県田辺市たきない町3558-1** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **和歌山県立博物館（和歌山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **和歌山県立情報交流センターBig・U 多目的ホール（和歌山県田辺市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **和歌山県立橋本体育館 メインアリーナ（和歌山県橋本市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **和歌山県立自然博物館（海南市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **和歌山県立近代美術館（和歌山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **和泉リサイクル環境公園（和泉市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **善峯寺（京都市西京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **四條畷市市民総合センター（四條畷市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **国立国会図書館関西館（京都府精華町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **土山グランド・体育館（甲賀市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **垂水区文化センター レバンテホール（兵庫県神戸市垂水区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **垂水区（神戸市垂水区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **堅田なぎさ苑（大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **報恩寺（京都市上京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **堺 アルフォンス・ミュシャ館（堺市立文化館）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **堺FANDANGO（堺市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **堺商工会議所・堺市産業振興センター周辺** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **堺市博物館（堺市堺区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **堺市役所前広場（Minaさかい）（堺市堺区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **堺市立ビッグバン交流広場（堺市南区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **堺市立町家歴史館（堺市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **堺市立美原図書館（大阪府堺市美原区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **堺市立美原文化会館(アルテベル)ホール** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **堺市立西文化会館・ウェスティホール（堺市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **壬生寺（京都市中京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大きな輪（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大きな輪（心斎橋）（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大山崎ふるさとセンター 1階ロビー（大山崎町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大山崎町一円53か所・91軒（大山崎町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大手前公園 特設会場（姫路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大手前南駐車場（丹波篠山市北新町47番地2）周辺** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大手前通り、姫山公園、姫路城三ノ丸広場（姫路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大東市内各所（大東市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大東市立文化ホール サーティホール（大東市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大津市歴史博物館（滋賀県大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大津港シンボル緑地公園（大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大津駅前広場（大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大津駅北口広場（大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大浜相撲場（堺市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大起水産 街のみなと まぐろパーク堺本店（堺市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪 雲州堂** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪MUSE（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪マリオット都ホテル（大阪市阿倍野区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪ルイード（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪健康福祉短期大学 堺・泉ヶ丘キャンパス（堺市南区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪動物専門学校（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪北港マリーナ（大阪市此花区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪医科薬科大学 さわらぎキャンパス（高槻市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪南港ATC ITM棟12階 ITMホール（大阪市住之江区）** — チェック先：イベント情報 https://www.atc-co.com/／備考：★必須確認先（南港ATC）。ATCホール・ITMホール・シーサイドステージ・ピロティ広場・ATCギャラリー・Green eco plaza（参照イベント1件）
+- **大阪国際平和センター（ピースおおさか）（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪大学総合学術博物館（豊中市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪宝くじドリーム館（OCATビル1階、大阪市浪速区湊町1-4-1）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪市社会福祉研修・情報センター（大阪府大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪市立クラフトパーク 1階クラフトホール（大阪市平野区長吉六反1丁目）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪市立クラフトパーク（大阪市平野区長吉六反1丁目）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪市立図書館 各館（大阪府大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪市立総合生涯学習センター（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪市立自然史博物館・長居植物園（大阪市東住吉区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪市立茨木市文化財資料館（大阪府茨木市東奈良3-12-18）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪市都島区片町1丁目エリア（5会場）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪府内道の駅各駅（しらとりの郷・羽曳野、奥河内くろまろの郷ほか）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪府営寝屋川公園（大阪府寝屋川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪府庁舎本館（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪府立都島工業高等学校（大阪市都島区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪梅田am Hall（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪梅田ツインタワーズ・ノース 1Fコンコース（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪歴史博物館（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪江坂ミューズホール（吹田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪浮世絵美術館** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪狭山市立野球場（大阪狭山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪科学技術センター（大阪市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪韓国人会館（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **大阪駅前地下道 中央通路～西通路（大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **天保山ギャラリー（大阪市港区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **天女の里（京丹後市峰山町鱒留1642）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **天得院（京都市東山区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **天理市全域・複数拠点（天理市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **天理市東部公民館（天理市豊井町87）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **天龍寺（京都市右京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **太子町（斑鳩地区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **奄美・島料理 てぃだ（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **奈良EVANS CASTLE HALL（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **奈良きたまち・ならまち・高畑・京終エリア（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **奈良公園 飛火野（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **奈良公園バスターミナル駐機場（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **奈良監獄ミュージアム by 星野リゾート** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **奈良県庁舎主棟前回廊・奈良公園バスターミナル（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **奈良県立図書情報館 2Fメインエントランスホール（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **奥須磨公園・名谷駅周辺** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **如意輪寺（吉野町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **妙法寺小学校 自然教育園（神戸市須磨区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **妙満寺（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **妙覺寺（京都市上京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **妙顕寺（京都市上京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **姫路城西御屋敷跡庭園 好古園（姫路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **姫路市立手柄山温室植物園（姫路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **姫路市農業振興センター（兵庫県姫路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **姫路文学館** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **姫路獨協大学（姫路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **宇治市内21箇所（宇治市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **宇治市役所ロビー（京都府宇治市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **宇治市源氏物語ミュージアム（宇治市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **守口市内周遊（大枝公園・守口市立図書館・旧徳永家住宅「燈森」・難宗寺・守居神社・イオンモール大日）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **宝塚ホテル（宝塚市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **宝塚市立東公民館（兵庫県宝塚市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **宝塚新大橋公園シンボル広場横（宝塚市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **室生山上公園芸術の森（宇陀市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **宮津市内各会場（宮津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **宮津市民体育館前スタート〜京丹後はごろも陸上競技場フィニッシュ（京都府宮津市〜京丹後市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **富田林市** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **富田林市立中央公民館・東公民館・金剛公民館（大阪府富田林市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **寿しまつもと（東大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **寿栄小学校（高槻市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **専立寺（大和高田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **小田南生涯学習プラザ（尼崎市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **小畑川「水辺の舞台」（京都市西京区大枝北福西町1丁目）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **小谷城郷土館（堺市南区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **少彦名神社（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **山科中央公園（京都市山科区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **岩出駅前歩道空間（岩出市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **岸和田城・観光交流センター・二の丸広場・岸和田城堀端（岸和田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **岸和田市立図書館（大阪府岸和田市、館の区分は広報記載を確認）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **岸和田製銅マドカホール（岸和田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **島本町ふれあいセンター3階第四学習室・町立図書館（大阪府島本町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **川原寺跡（明日香村）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **川西市（兵庫）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **左京区役所（左京区総合庁舎）（京都府京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **市内各所（のこぎりホール、ころがり研究所ほか）（泉大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **帝国ホテル大阪（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **常寂光寺（京都市右京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **平城京左京三条二坊宮跡庭園（奈良市三条大路1-5-37）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **平城公民館（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **平城宮跡歴史公園 大極門（だいごくもん）前集合（奈良市）** — チェック先：イベント情報 https://www.heijo-park.jp/／備考：★必須確認先。国営・県営両エリア（参照イベント1件）
+- **平城宮跡歴史公園 平城宮いざない館（奈良市）** — チェック先：イベント情報 https://www.heijo-park.jp/／備考：★必須確認先。国営・県営両エリア（参照イベント1件）
+- **平城宮跡歴史公園 朱雀門ひろば（奈良市）** — チェック先：イベント情報 https://www.heijo-park.jp/／備考：★必須確認先。国営・県営両エリア（参照イベント1件）
+- **平安女学院大学 京都キャンパス（京都市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **平等院（宇治市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **平野区画整理記念会館（大阪市東住吉区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **府立笠置山自然公園 もみじ公園（笠置寺境内）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **廣田神社（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **延暦寺（大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **建仁寺（京都市東山区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **彦根城博物館 ロビー（彦根市金亀町1-1）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **彦根市河瀬地区公民館（滋賀県彦根市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **御堂筋・淀屋橋交差点〜船場中央3交差点（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **御堂筋（一部区間を歩行者開放、大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **御堂筋（阪神前交差点〜難波西口交差点、大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **御所まち一帯（近鉄御所駅東側周辺）（御所市・奈良）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **心合寺山古墳（八尾市）** — チェック先：公式サイト https://racco-taiken.com/sionji/（参照イベント1件）
+- **心斎橋BIGSTEP B1Fステージ（大阪市中央区）** — チェック先：登録簿：https://favezone.jimdofree.com/（参照イベント1件）
+- **心斎橋PARCO 4F・SPACE14（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **戦国大統領** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **扇ヶ浜交流広場（田辺市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **扇町ミュージアムキューブ CUBE08（大阪市北区・扇町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **拾得（京都府）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **摂南大学 寝屋川キャンパス SETSUNAN APEX WALL（寝屋川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **摂津市役所 庁舎前駐車場・本館前広場・1階ロビー（摂津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **摂津市立コミュニティプラザ（摂津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **文化パルク城陽 ふれあいホール（城陽市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **新世界ZAZA POCKETS** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **新楽山（大阪市東成区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **新港町・波止場町・小野浜町・海岸通りの一部（神戸市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **新舞子中央浜・福ヶ浜（たつの市御津町黒崎）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **新開地アートひろば B1Fギャラリー** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **日本民家集落博物館（服部緑地）（豊中市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **日本聖公会 川口基督教会（大阪市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **日本調理製菓専門学校・日本栄養専門学校（姫路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **日鉄鋼板SGLスタジアム 尼崎（尼崎市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **旧大津公会堂（大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **旭区民センター 小ホール（大阪市旭区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **明日香村内（高市郡明日香村・奈良）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **明石ほんまち 三白館（明石市）** — チェック先：登録簿：@bainanzatwi、登録簿：@suzunariza（参照イベント1件）
+- **明石市立天文科学館（明石市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **明石市立文化博物館（明石市）** — チェック先：公式サイト https://www.akashibunpaku.com/／頻度：月次（参照イベント1件）
+- **明石駅前広場（明石市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **智頭線上郡駅前イベント広場（上郡町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **曽爾高原（お亀池周辺、奈良県宇陀郡曽爾村）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **最上山公園（宍粟市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **有田地域（有田市・湯浅町・広川町・有田川町・和歌山）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **有馬温泉駅集合〜六甲山方面（神戸市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **服部緑地 陸上競技場（豊中市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **服部緑地スケートボードパーク（豊中市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **木津川市中央体育館（木津川市木津石塚147）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **未定** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **本願寺聞法会館（京都市下京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **村屋坐弥冨都比売神社（田原本町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **東住吉スポーツセンター（大阪市東住吉区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **東大寺（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **東大阪大学（東大阪市）** — チェック先：公式サイト https://www.higashiosaka.ac.jp/（参照イベント1件）
+- **東大阪市吉田エリアの参加工場・事業所（東大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **東大阪市文化創造館 Dream House（東大阪市）** — チェック先：登録簿：https://palettedancestudio.wixsite.com/dance-stduo-palette、登録簿：@dance_studio_palette／頻度：年次（参照イベント1件）
+- **東大阪市立男女共同参画センター・イコーラムホール（東大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **東宇治コミュニティセンター（京都府宇治市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **東淀川区役所・東淀川消防署・永和商店敷地・多幸公園（大阪市東淀川区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **東福寺〜泉涌寺 窯元一帯（青窯会会館ほか）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **東福寺（京都市東山区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **東谷公民館・東谷小学校（兵庫県川西市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **東貴志コミュニティセンター（和歌山県紀の川市貴志川町岸小野180）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **東近江市あかね文化ホール（滋賀県東近江市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **東野第5公園グラウンド（大阪狭山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **松ノ浜駅（泉大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **松原第二中学校運動場（雨天は体育館）（松原市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **松尾大社 境内（京都市西京区嵐山宮町3）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **松風ギャラリー 展示室Ⅰ・Ⅱ（加古川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **枚方宿鍵屋資料館（枚方市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **枚方市立牧野生涯学習市民センター（枚方市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **枚方市総合文化芸術センター別館（旧メセナ枚方ホール）（枚方市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **株式会社カナタ製作所（富田林市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **桑原農園（紀の川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **梅田スカイビル 空中庭園展望台（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **梅田バナナホール（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **梅田地区一帯（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **榛原フレンドパーク発着特設コース（奈良県宇陀市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **榛原分館（榛原総合センター）（宇陀市榛原萩原2610-1）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **樟葉駅前芝生広場 ハピネスパーク KUZUHA グラススクエア（枚方市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **歌居屋 新長田店（神戸市長田区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **歌居屋V2ルーム（神戸市長田区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **武庫川河川敷公園特設周回コース（宝塚市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **武庫川河川敷右岸広場（宝塚市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **武庫川河川敷（宝塚市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **毎日ハウジング高槻住宅展示場（高槻市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **毘沙門堂門跡（京都市山科区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **毘沙門堂～岩屋寺～大石神社（京都市山科区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **江原河畔劇場（兵庫県豊岡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **河内長野市立文化会館（ラブリーホール）（大阪府河内長野市西代町12-46）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **泉ヶ丘園（泉佐野市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **泉大津市役所（泉大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **泉大津市立勤労青少年ホーム（泉大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **泉大津駅前ロータリー（泉大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **洋酒喫茶 どん底 (神戸)** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **洲本中央公民館（洲本市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **洲本市五色町鳥飼（洲本市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **浜の宮松竹園ホール（加古川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **浜寺公園 中央エントランス（堺市西区浜寺公園町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **浜甲子園団地中央広場（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **浪速 高津宮（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **海遊館メインビル前イベント広場** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **淀屋橋WEST（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **淀川スタジアム（枚方市）** — チェック先：登録簿：https://kanpei-marathon.jp/（参照イベント1件）
+- **淡路ハイウェイオアシス オアシス館1Fアトリウム（淡路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **淡路島タコステ（淡路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **清凉寺（嵯峨釈迦堂）（京都市右京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **清水寺（京都市東山区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **湊川神社宝物殿（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **滋賀大学教育学部（大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **滋賀県立男女共同参画センター“G-NETしが”（近江八幡市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **滋賀県立美術館（大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **灘中央市場（神戸市灘区水道筋3丁目）** — チェック先：登録簿：https://suido-suji.com/、登録簿：https://www.hatopotti.com/、登録簿：@suidou_suji／頻度：年次（参照イベント1件）
+- **灘五郷の酒蔵等14か所（神戸市・西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **無鄰菴（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **熊野古道なかへち美術館（田辺市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **熊野小学校（堺市中区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **牛滝山大威徳寺（岸和田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **牛滝温泉 四季まつり（大阪府岸和田市大沢町1156）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **玄宮園（彦根城北側、彦根市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **王寺北義務教育学校グラウンド（北葛城郡王寺町本町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **王寺町防災コミュニティセンターいずみスクエア（王寺町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **琵琶湖スポーツランド（大津市朝日が丘 琵琶湖スポーツランド）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **生瀬宿・浄橋寺（JR生瀬駅集合）（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **生駒市立病院（奈良県生駒市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **産業技術短期大学（尼崎市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **田辺市立図書館本館ほか（和歌山県田辺市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **田辺市立武道館下ピロティ（和歌山県田辺市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **甲南情報交流センター・忍の里プララ 大ホール（甲賀市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **甲東ホール（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **甲賀市土山開発センター（甲賀市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **白龍園** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **県立神戸生活創造センター** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **真如堂（真正極楽寺）（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **真宗木辺派本山 錦織寺（野洲市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **石山 U★STONE（大津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **石川河川敷川西グラウンド（大阪府富田林市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **石海公民館（太子町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **祇園会館（京都市東山区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸ハーバーランド・メトロこうべ（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸ハーバーランド・煉瓦倉庫広場（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸ハーバーランド高浜岸壁南側（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸ハーバーランド高浜岸壁（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸ポートピアホテル 南館1F 大輪田の間** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸ポートピアホテル（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸マッチ hibiファクトリー（太子町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸メリケンパークオリエンタルホテル（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸メリケンパーク（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸ユニバー記念競技場（神戸市須磨区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸三宮プラッツ（神戸市中央区三宮町1-1-3）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸中央体育館（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸国際会館SOL そらガーデン（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸太陽と虎** — チェック先：LiveScopra（公式フライヤー転載）／頻度：月次／備考：公式フライヤーの転載（LiveScopra）とe+の会場別一覧が経路（参照イベント1件）
+- **神戸女子大学 ポートアイランドキャンパス（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸女子大学 須磨キャンパス（神戸市須磨区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸市中央区（神戸市中央区）** — チェック先：登録簿：https://umie.jp/news、登録簿：https://harborland.co.jp/event/、登録簿：https://www.kobe-motomachi.or.jp/、登録簿：@motomachi／頻度：年次（参照イベント1件）
+- **神戸市役所前スタート〜明石・大蔵海岸折返し〜神戸ハーバーランド（ゴール）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸市立森林植物園 森林展示館2階** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸市立森林植物園（神戸市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸市西区文化センター（神戸市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸煉瓦倉庫 東広場、ハーバーウォーク（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸税関本関（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **関西国際空港（泉佐野市）** — チェック先：公式サイト https://www.kansai-airport.co.jp/、関西エアポート公式イベント一覧 https://www.kansai-airport.or.jp/events、関西エアポート公式プレスリリース（PR TIMES）／頻度：月次（空港イベントは不定期開催。空の日フェスティバルは例年10月、クリスマスイベントは12月。2026-12-04 プロフィール新規作成・調査実施）
+- **大阪国際空港（伊丹空港）** — チェック先：公式サイト https://www.osaka-airport.co.jp/、関西エアポート公式イベント一覧 https://www.kansai-airport.or.jp/events、関西エアポート公式プレスリリース（PR TIMES）／頻度：月次（空港イベントは不定期開催。空の日エアポートフェスティバルは例年10月、クリスマスイベントは12月上旬、ウィンターイルミネーションは11月〜2月。とよなかピアノ宙（ソラ）は常設利用のみの期間は対象外、演奏イベント化した場合のみ登録。2026-12-04 プロフィール新規作成・調査実施）
+- **神戸空港（神戸市中央区）** — チェック先：公式サイト https://www.kairport.co.jp/、関西エアポート公式イベント一覧 https://www.kansai-airport.or.jp/events、関西エアポート公式プレスリリース（PR TIMES）／頻度：月次（空港イベントは不定期開催。空の日イベントは例年11月、ウィンターイルミネーションは12月〜3月。2026-12-04 プロフィール補完・調査実施）
+- **神戸華僑歴史博物館（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神戸阪急 本館9階 催場** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **神通温泉（紀の川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **福島LIVE SQUARE 2nd LINE（大阪市福島区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **福島公園** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **福田美術館（京都市右京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **種智院大学 向島キャンパス（京都市伏見区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **立命館大学 大阪いばらきキャンパス JIZAI HALL（茨木市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **立命館大学国際平和ミュージアム（京都市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **笠置キャンプ場（京都府相楽郡笠置町笠置佃）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **笠置山もみじ公園（京都府相楽郡笠置町笠置佃）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **笹倉鉄平ちいさな絵画館（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **米原市池下80-1（米原市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **米原市米原学びあいステーション（米原市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **紀の国 ぶらくり劇場（和歌山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **紀伊勝浦駅前本通り商店街（東牟婁郡那智勝浦町築地）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **細辻伊兵衛美術館（京都市中京区役行者町368）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **統合型リゾート施設 いのちの学舎（大阪市住吉区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **統国寺（大阪市天王寺区）** — チェック先：公式Instagram https://www.instagram.com/rentalspace.senshin/（参照イベント1件）
+- **網干じばさんひろば周辺（姫路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **総本山智積院（京都市東山区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **舞子ビラ神戸 あじさいホール（神戸市垂水区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **舞鶴東コミュニティセンター** — チェック先：登録簿：https://www.mai-bunka.jp/bunka／頻度：月次（参照イベント1件）
+- **良元小学校運動場（宝塚市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **芝居小屋 遊楽館（尼崎市）** — チェック先：登録簿：@bainanzatwi、登録簿：@suzunariza（参照イベント1件）
+- **花のみち・武庫川河川敷（宝塚市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **花園競技場前・噴水広場（東大阪市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **英国庭園音楽の森広場（大阪市北区扇町2-1-7 扇町公園内）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **茨木市市民総合センター（クリエイトセンター）3F 工芸創作室（茨木市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **茨木市市民総合センター（茨木市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **茨木市文化・子育て複合施設おにクル プラネタリウム（茨木市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **茨木市立男女共生センター ローズWAM（大阪府茨木市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **茶づな（お茶と宇治のまち歴史公園）（宇治市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **草津市立市民総合交流センター キラリエ草津（草津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **草津市立水生植物公園みずの森（草津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **草津市立草津クレアホール（草津市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **落語場 京都伏見・笑亭（京都市伏見区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **葛城山麓（葛城市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **蒲生公園（大阪市城東区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **蜻蛉池公園（野原の広場）（岸和田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **複合型交流拠点 ウィズあかし（明石市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **西九条ブランニュー（大阪市此花区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **西二階町商店街（姫路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **西京区役所東庁舎1階 区民交流ロビー（京都市西京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **西京極総合運動公園（京都市右京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **西大寺（奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **西宮市内各所（昌林寺ほか）（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **西宮市大谷記念美術館（西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **西宮市立浜脇公民館（兵庫県西宮市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **西淀公園（大阪市西淀川区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **西神戸センター街（神戸市長田区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **西脇市市民交流施設オリナスホール（兵庫県西脇市郷瀬町666-27）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **西脇市役所・市民交流施設オリナス駐車場（西脇市下戸田128-1）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **西脇（兵庫県）※会場名未確認** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **西谷ふれあい夢プラザ（兵庫県宝塚市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **西部公民館4〜6階・奈良市西部会館市民ホール（奈良県奈良市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **見野の郷交流館（姫路市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **親里大路（天理市）** — チェック先：公式サイト https://hokotenri.net/（参照イベント1件）
+- **角野邸／薔薇の館／高福寺／WAGOMU CLIMBING GYM（いずれも新長田）（神戸市長田区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **読売テレビ 10hall** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **護王神社 境内（京都市上京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **谷口悦第二ビル（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **豊中市立アクア文化ホール（豊中市立文化芸術センター 中ホール、豊中市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **豊中市立蛍池公民館（大阪府豊中市、ルシオーレビル4・5階）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **豊中市立障害福祉センターひまわり（豊中市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **貴志川体育館・駐車場、貴志川生涯学習センター（紀の川市貴志川町長原447-1）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **貴志川地区公民館（和歌山県紀の川市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **貴船神社 本宮表参道（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **赤れんがパーク遊覧船乗り場発（舞鶴市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **赤穂市内（赤穂市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **赤穂市文化会館 赤穂化成ハーモニーホール（赤穂市）** — チェック先：登録簿：@ako_harmonyhall（参照イベント1件）
+- **近松記念館（尼崎市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **近鉄南大阪線 河内松原駅周辺（松原市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **近鉄大和八木駅一帯、JR畝傍駅駅舎（奈良県橿原市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **近鉄大阪上本町駅 地上9番線ホーム停車中の電車内（大阪市天王寺区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **道の駅 マキノ追坂峠（高島市マキノ町海津897-27）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **道の駅 海の京都宮津（宮津市字浜町3007）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **道の駅レスティ唐古・鍵（田原本町）** — チェック先：公式サイト https://tawaramoton.com/info/13695/（参照イベント1件）
+- **道頓堀ミュージアム 並木座（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **郡山城および城下町エリア（大和郡山市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **都島区民センター（大阪市都島区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **醍醐寺 伽藍（京都市伏見区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **醒井養鱒場（米原市上丹生1570）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **野中南公園（大阪市淀川区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **野洲川親水公園（滋賀県湖南市）** — チェック先：登録簿：https://www.fmfm-king.com/（各回ページに日程・会場・出店情報（参照イベント1件）
+- **野洲駅南口（野洲市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **野田・福島エリア一帯（大阪市福島区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **野畑小学校（大阪府豊中市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **金戒光明寺（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **錦秀会 住吉区民センター 大ホール（大阪府大阪市住吉区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **錦秀会住吉区民センター（大阪市立住吉区民センター）（大阪市住吉区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **関大前通り（吹田市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **関西テレビ なんでもアリーナ・扇町スクエア（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **関西将棋会館（高槻市）** — チェック先：登録簿：https://www.kansai-shogi.info/（参照イベント1件）
+- **阪急BIGMAN前（梅田エリア）（大阪市北区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **阪急嵐山駅河川広場（京都市西京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **阪急水無瀬駅前東側ロータリー〜JR島本駅東側ロータリー（島本町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **阪急箕面駅〜箕面大滝の滝道・箕面公園（箕面市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **阿倍野ロックタウン（大阪市阿倍野区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **阿倍野区役所（主会場）ほか阿倍野区内の福祉施設** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **障がい者交流センターあっぷる（大阪市東住吉区矢田3-11-3）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **難波宮跡公園「なノにわ」（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **雲龍院（京都市東山区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **青蓮院門跡（京都市東山区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **鞍馬寺（京都市左京区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **音楽ホール＆ギャラリー里夢SATOM（神戸市灘区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **須磨寺青葉殿（神戸市須磨区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **頌栄短期大学（神戸市東灘区）** — チェック先：公式サイト https://www.glory-shoei.ac.jp/（参照イベント1件）
+- **養父市（兵庫県）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **香芝市中央公民館 3階（奈良県香芝市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **高取町児童公園および土佐街道筋（高市郡高取町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **高台寺（京都市東山区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **高台橋公園（大阪市西区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **高安車庫・五位堂検修車庫（八尾市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **高島屋大阪店 7・8・9階レストランフロア「なんばダイニングメゾン」（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **高島市民会館 大ホール（高島市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **高槻・島本エリア（受付：エミル高槻内2F高槻市観光協会）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **高槻城公園芸術文化劇場 北館中ホール（大阪府高槻市）** — チェック先：登録簿：https://www.takatsuki-bsj.jp/tat（南館トリシマホール。公演・イベント一覧あり／頻度：月次（参照イベント1件）
+- **高槻城公園芸術文化劇場 南館トリシマホール（高槻市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **高槻城公園芸術文化劇場ほか（大阪府高槻市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **高槻城公園芸術文化劇場（高槻市）** — チェック先：登録簿：https://www.takatsuki-bsj.jp/tat（南館トリシマホール。公演・イベント一覧あり／頻度：月次（参照イベント1件）
+- **高田地区集荷場〜山口神社（奈良県桜井市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **高砂海浜公園（高砂市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **魚と肴と酒処 八仙（大阪市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **鳥見山公園** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **鶴見区（大阪市鶴見区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **黒岡神社（太子町）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **黒田庄グラウンド（西脇市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **龍神市民センターと周辺（和歌山県田辺市龍神村）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント1件）
+- **umie サウスモール1F 中央特設会場（神戸市中央区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **ディーズスクエア** — チェック先：公式サイト https://bangboo.jp/（参照イベント0件）
+- **和歌山下津港中埠頭第３岸壁** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **天理教 北大路乗降場** — チェック先：公式サイト http://www.tenrikyo.or.jp/（参照イベント0件）
+- **奈良県立中小企業会館（奈良市登大路町38-1）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **扇ヶ浜公園カッパーク（和歌山県田辺市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **旧居留地 フリーウォーク** — チェック先：公式サイト https://www.daimaru.co.jp/kobe/topics/20251104_holidaymarket.html（参照イベント0件）
+- **桃山学院大学 1号館中庭（和泉市）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **熊取町民会館（大阪府泉南郡熊取町野田1-1-8）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **蒲生公園・児童公園・城東区複合施設・城東消防署（大阪市城東区）** — チェック先：経路なし（プロフィール・登録簿とも公式リンク未登録）（参照イベント0件）
+- **阪急池田駅前てるてる広場（池田市）** — チェック先：登録簿：https://ikedashi-kanko.jp/／頻度：月次（参照イベント0件）
+
+## 対象外（閉館等）（42件）
+
+閉館・閉店が一次情報（プロフィールの出典記述・登録簿）で確認済みの会場と、現在休館・休園中の会場。チェック対象には含めない。再開予定があるものは理由欄に時期を記した。
+
+- **野洲文化ホール** — 休館・休園中：大規模改修工事のため2025年4月から休館中。2027年秋以降にリニューアルオープン予定。四半期ごとに再開を再確認（参照イベント2件）
+- **野洲文化小劇場（野洲市）** — 休館・休園中：野洲文化ホールと一体の施設。大規模改修で休館中（2027年秋以降再開予定）（参照イベント2件）
+- **HMV&BOOKS SHINSAIBASHI** — 閉館・閉店：心斎橋オーパの閉館に伴い2026年1月12日に現店舗の営業を終了。2026年春になんばマルイへ「HMV＆BOOKS NAMBA」として移転（参照イベント0件）
+- **よしもと祇園花月（京都市東山区）** — 閉館・閉店：2025年8月18日閉館。後継の大衆演劇場「祇園呉服座」が同じ祇園会館に2026年5月1日開場（参照イベント0件）
+- **アイホール（伊丹市立演劇ホール）（伊丹市）** — 閉館・閉店：2026年3月末をもって小劇場としての役割を終了（閉館）。事業は東リ いたみホール・伊丹アイフォニックホールへ継承（参照イベント0件）
+- **イズミヤSC門真** — 閉館・閉店：2026年3月31日閉館（参照イベント0件）
+- **イトーヨーカドー東大阪店** — 閉館・閉店：2019年2月17日閉店。建物は解体済み（参照イベント0件）
+- **シダックス大津石山クラブ** — 閉館・閉店：2016年9月19日閉店。建物は解体済み（参照イベント0件）
+- **ダイエー東大阪店** — 閉館・閉店：2025年1月31日閉店。跡地にイオンスタイル東大阪が開業（参照イベント0件）
+- **ダイエー甲子園店** — 閉館・閉店：イオン甲子園店へ転換後、2017年10月1日に全館閉鎖（参照イベント0件）
+- **メルパルクホール大阪（大阪市）** — 閉館・閉店：賃貸借契約終了に伴い2023年12月31日閉館（参照イベント0件）
+- **ヴィレヴァン大阪アメリカ村店** — 閉館・閉店：新型コロナの影響による客数減少に伴い閉店（参照イベント0件）
+- **三井アウトレットパーク大阪鶴見** — 閉館・閉店：2023年3月12日閉館し、「三井アウトレットパーク 大阪門真」として拡張移転（参照イベント0件）
+- **久御山町中央公民館（久御山町）** — 閉館・閉店：2020年9月30日閉館。業務は久御山町ふれあい交流館ゆうホールへ移行（参照イベント0件）
+- **五月山動物園（池田市）** — 休館・休園中：リニューアル工事のため2026年5月22日から休園中。再開時期は未定（公式サイトNEWS・SNSで告知）。四半期ごとに再開を再確認（参照イベント0件）
+- **五條市市民会館（五條市）** — 閉館・閉店：耐震性の問題により2022年閉館（参照イベント0件）
+- **京橋** — 閉館・閉店：旧ダイエー京橋店／イオン京橋店。2019年9月閉店し建物は解体。暫定施設FULALI KYOBASHIも2025年までで終了（参照イベント0件）
+- **京都カナート洛北** — 閉館・閉店：施設は2019年に「洛北阪急スクエア」へ改称。店舗（HMV洛北阪急スクエア）も2023年10月15日閉店（参照イベント0件）
+- **伊丹シティホテル（伊丹市）** — 閉館・閉店：2023年3月31日に営業を終了し閉館（参照イベント0件）
+- **六地蔵** — 閉館・閉店：イトーヨーカドー六地蔵店。2017年2月19日閉店（参照イベント0件）
+- **千里セルシー** — 閉館・閉店：2019年5月閉館。解体工事中（参照イベント0件）
+- **味園ユニバース** — 閉館・閉店：建物の老朽化に伴い2025年7月に営業を終了し閉鎖（参照イベント0件）
+- **和歌山市民会館（和歌山市）** — 閉館・閉店：2021年9月30日閉館。役割は和歌山城ホールへ継承（参照イベント0件）
+- **大津パルコ** — 閉館・閉店：2017年8月閉店。現・Oh! Me大津テラス（参照イベント0件）
+- **大阪松竹座（大阪市中央区）** — 閉館・閉店：建物設備の老朽化のため、2026年5月26日の「御名残五月大歌舞伎」千秋楽をもって閉館（松竹公式発表）（参照イベント0件）
+- **大阪梅田マルビル** — 閉館・閉店：建て替え計画のため2023年中に閉館・解体（参照イベント0件）
+- **太子町立文化会館 あすかホール（太子町）** — 休館・休園中：大規模改修工事のため休館中。再オープンは2027年7月1日予定（町公式）（参照イベント0件）
+- **柏原市民文化会館（リビエールホール）（柏原市）** — 休館・休園中：2025年11月から大規模改修工事のため休館中（柏原市公式）（参照イベント0件）
+- **桜井市民会館（桜井市）** — 休館・休園中：耐震診断の結果を受け2021年4月1日から一時休館中。今後のあり方は検討中（参照イベント0件）
+- **橋本市民会館（橋本市）** — 閉館・閉店：老朽化のため2025年3月31日閉館（参照イベント0件）
+- **河合町立文化会館（河合町）** — 休館・休園中：老朽化・消防設備の不具合により2025年12月27日をもって休館。再開時期未定（参照イベント0件）
+- **海南市民会館（海南市）** — 閉館・閉店：2020年3月29日閉館（参照イベント0件）
+- **紀南文化会館（田辺市）** — 休館・休園中：大規模改修工事のため2026年4月〜2027年6月（予定）休館中（参照イベント0件）
+- **綾部市市民ホール（綾部市）** — 閉館・閉店：老朽化のため2025年3月31日閉館（参照イベント0件）
+- **茨木市立福祉文化会館（茨木市）** — 閉館・閉店：2024年5月に貸出業務を終了し閉館、解体予定。後継は茨木市文化・子育て複合施設おにクル（参照イベント0件）
+- **葛城市當麻文化会館（葛城市）** — 休館・休園中：リニューアル工事のため2025年4月1日から休館中（参照イベント0件）
+- **豊岡市民会館（豊岡市）** — 休館・休園中：2026年4月1日から2030年度中（予定）までリニューアルのため長期休館中。四半期ごとに再確認（参照イベント0件）
+- **道頓堀ZAZA（大阪市中央区）** — 閉館・閉店：2024年5月6日閉館し、新世界へ移転して「新世界ZAZA」として再開（参照イベント0件）
+- **道頓堀角座** — 閉館・閉店：2018年7月22日閉館。後継は心斎橋角座（参照イベント0件）
+- **野洲市さざなみホール（野洲市）** — 閉館・閉店：文化施設集約化のため2024年12月27日閉館。機能は野洲文化ホールへ集約（参照イベント0件）
+- **長岡京市立産業文化会館（長岡京市）** — 休館・休園中：令和8年12月18日をもって閉館予定。翌12月19日より後継施設「産業文化センター」が開館（参照イベント0件）
+- **開放倉庫桜井店** — 閉館・閉店：2020年5月閉店。建物は解体済み（参照イベント0件）
+
+## 2026-12-05 朝チェックの覚書
+
+- **よしもと祇園花月** — 閉館・閉店：2025年8月18日に閉館済み（吉本興業公式発表2025-05-19）。2026年現在、常設公演は存在しない。ガイドにエントリがないのは正しい。FANYの描画チェックは不要。
+- **大阪スケジュール（https://osakaschedule.jp/?cat=8）** — 2026-02-16付の約290日前キャッシュのまま（2026-12-05確認）。更新されていないため巡回対象としての価値なし。当日分の突合は不可。
+- **毎日ハウジング** — 12/5分の公式イベント一覧（e-a-site.com）は未確認のまま（2026-12-05）。各展示場の公式一覧を直接当たる必要あり。
+- **ABCハウジング** — 伊丹・昆陽の里「クリスマス住宅フェス」は販売促進中心で対象外。明石・大蔵海岸「ゆきだるまのイルミライトワークショップ」12/5はABC公式での一次確認が取れず要確認（明石じゃーなる記事のみ）。
+- **会場プロフィール未作成（2026-12-05確認）** — 橋の科学館（神戸市垂水区）、国営明石海峡公園（淡路市）、ひらかたパーク（枚方市）は venueProfiles に無し（イベントの会場文字列としては既存）。プロフィール作成は別途。
