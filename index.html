@@ -1866,7 +1866,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v595';
+  window.__kgShell='v596';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -5663,7 +5663,7 @@ function stampPlaceParse(ov){
       var kv=p.split(":");
       if(kv.length>=3 && STAMP_PLACE_POS[kv[1]] && STAMP_PLACE_SIZE[kv[2]]){
         var op=kv.length>=4? parseInt(kv[3],10) : 100;
-        if(!STAMP_PLACE_OP[op]) op=100;
+        if(!(op>=10 && op<=100)) op=100;
         return {pos:kv[1], size:kv[2], op:op};
       }
       return null;
@@ -5693,13 +5693,13 @@ function evStampOf(ev){ var l=evStampsOf(ev); return l.length? l[0] : null; }
 function stampsHTML(ev, imgIdx, noSize){
   var l=evStampsOf(ev, imgIdx);
   if(!l.length) return "";
-  var pl=stampPlaceOf(ev), cls="ev-stamps";
+  var pl=stampPlaceOf(ev), cls="ev-stamps", sty="";
   if(pl){
     if(pl.pos!=="tr") cls+=" pos-"+pl.pos;
     if(pl.size!=="m" && !noSize) cls+=" sz-"+pl.size;
-    if(pl.op && pl.op!==100) cls+=" op-"+pl.op;
+    if(pl.op && pl.op!==100){ if(pl.op===70 || pl.op===50 || pl.op===30) cls+=" op-"+pl.op; else sty=' style="opacity:'+(pl.op/100)+'"'; }
   }
-  return '<span class="'+cls+'">'+l.map(function(st){ return '<span class="ev-stamp '+st.cls+'"'+(st.style? ' style="'+st.style+'"':"")+'>'+st.text+'</span>'; }).join("")+'</span>';
+  return '<span class="'+cls+'"'+sty+'>'+l.map(function(st){ return '<span class="ev-stamp '+st.cls+'"'+(st.style? ' style="'+st.style+'"':"")+'>'+st.text+'</span>'; }).join("")+'</span>';
 }
 function changeStampsOf(ev){
   return evStampsOf(ev).filter(function(st){ return st.cls==="st-venue" || st.cls==="st-time"; }).map(function(st){
@@ -9449,7 +9449,7 @@ function openModal(ev){
       +'<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">'
       +'<label style="font-size:13px">位置 <select id="modalStampPos" style="min-height:40px;font-size:14px"><option value="tr">右上</option><option value="tl">左上</option><option value="br">右下</option><option value="bl">左下</option><option value="c">中央</option></select></label>'
       +'<label style="font-size:13px">大きさ <select id="modalStampSize" style="min-height:40px;font-size:14px"><option value="s">小</option><option value="m">中</option><option value="l">大</option></select></label>'
-      +'<label style="font-size:13px">透け具合 <select id="modalStampOp" style="min-height:40px;font-size:14px"><option value="100">そのまま</option><option value="70">少し透ける</option><option value="50">半分くらい透ける</option><option value="30">かなり透ける</option></select></label></div>'
+      +'<label style="font-size:13px">透け具合 <input type="range" id="modalStampOp" min="10" max="100" step="5" value="100" style="width:130px;vertical-align:middle"> <span id="modalStampOpVal">100%</span></label></div>'
       +'<div id="modalStampCurRow" style="margin-top:10px"></div>'
       +'<p class="tag-note" id="modalStampNote"></p></div>';
     var sel1=document.getElementById("modalStampSel1"), sel2=document.getElementById("modalStampSel2"), noteEl=document.getElementById("modalStampNote");
@@ -9483,6 +9483,10 @@ function openModal(ev){
     if(posSel) posSel.value=curPlace.pos;
     if(sizeSel) sizeSel.value=curPlace.size;
     if(opSel) opSel.value=String(curPlace.op||100);
+    var opValEl=document.getElementById("modalStampOpVal");
+    function opValSync(){ if(opValEl && opSel) opValEl.textContent=opSel.value+"%"; }
+    if(opSel) opSel.addEventListener("input", opValSync);
+    opValSync();
     var imgSel1=document.getElementById("modalStampImg1"), imgSel2=document.getElementById("modalStampImg2");
     function slotImgInit(sel, sp){
       if(!sel) return;
