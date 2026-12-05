@@ -1866,7 +1866,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v597';
+  window.__kgShell='v598';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -5598,11 +5598,12 @@ var STAMP_COLORS={ red:"#c22f2f", orange:"#cf7410", blue:"#27407c", green:"#1e7d
 /* スタンプの対象画像サフィックス（v590）: "venue@2" のように @<1始まりの枚数> を
    付けるとその画像にだけ押す。サフィックス無しは全画像が対象 */
 function stampSpecImg(sp){
-  var m=/@(\d+)$/.exec(String(sp||""));
+  var b=String(sp||"").split("|")[0];
+  var m=/@(\d+)$/.exec(b);
   return m? (parseInt(m[1],10)-1) : -1;
 }
 function stampSpecBase(sp){
-  return String(sp||"").replace(/@\d+$/, "");
+  return String(sp||"").split("|")[0].replace(/@\d+$/, "");
 }
 function stampKindColor(sp){
   var b=stampSpecBase(sp);
@@ -5644,11 +5645,16 @@ function stampSpecList(ov){
   return out;
 }
 function stampSpecView(sp){
+  var view=null;
   var cu=stampCustomParse(sp);
-  if(cu) return {text:esc(cu.text), cls:"st-custom", style:"color:"+STAMP_COLORS[cu.color]};
-  var kc=stampKindColor(sp);
-  if(kc){ var kd=STAMP_KINDS[kc.kind]; return {text:kd.text, cls:kd.cls, style:"color:"+STAMP_COLORS[kc.color]}; }
-  var d=STAMP_KINDS[stampSpecBase(sp)]; return d? {text:d.text, cls:d.cls} : null;
+  if(cu) view={text:esc(cu.text), cls:"st-custom", style:"color:"+STAMP_COLORS[cu.color]};
+  else {
+    var kc=stampKindColor(sp);
+    if(kc){ var kd=STAMP_KINDS[kc.kind]; view={text:kd.text, cls:kd.cls, style:"color:"+STAMP_COLORS[kc.color]}; }
+    else { var d=STAMP_KINDS[stampSpecBase(sp)]; if(d) view={text:d.text, cls:d.cls}; }
+  }
+  if(view) view.deco=stampSpecDeco(sp);
+  return view;
 }
 /* 配置トークン（v590）: 値の中に place:<pos>:<size>:<op> があれば位置・大きさ・
    透明度を変える。pos=tr(右上・既定)/tl/br/bl/c(中央)、size=s/m(既定)/l、
@@ -5681,6 +5687,36 @@ function stampPlaceToken(pl){
   if(pl.pos==="tr" && pl.size==="m" && (!pl.op || pl.op===100)) return "";
   return "place:"+pl.pos+":"+pl.size+":"+(pl.op||100);
 }
+/* スタンプごとの飾り（v598）: spec の後ろに |p:位置|s:大きさ|o:透明度|r:傾き を付ける。
+   p=tr/tl/br/bl/c または f<x>-<y>（自由位置・中心の％）、s=s/m/l または 50–200（％）、
+   o=10–100、r=-45–45（度・既定は -8）。既定値の項目は付けない */
+function stampSpecDeco(sp){
+  var parts=String(sp||"").split("|");
+  if(parts.length<2) return null;
+  var d={};
+  for(var i=1;i<parts.length;i++){
+    var kv=parts[i].split(":");
+    if(kv.length!==2) continue;
+    var k=kv[0], v=kv[1];
+    if(k==="p"){
+      if(STAMP_PLACE_POS[v]) d.pos=v;
+      else { var fm=/^f(\d{1,3})-(\d{1,3})$/.exec(v); if(fm && +fm[1]<=100 && +fm[2]<=100) d.pos="f"+(+fm[1])+"-"+(+fm[2]); }
+    }
+    else if(k==="s"){ if(STAMP_PLACE_SIZE[v]) d.size=v; else if(/^\d+$/.test(v)){ var sv=parseInt(v,10); if(sv>=50 && sv<=200) d.size=sv; } }
+    else if(k==="o"){ var ov2=parseInt(v,10); if(ov2>=10 && ov2<=100) d.op=ov2; }
+    else if(k==="r"){ var rv=parseInt(v,10); if(rv>=-45 && rv<=45) d.rot=rv; }
+  }
+  return Object.keys(d).length? d : null;
+}
+function stampDecoToken(d){
+  if(!d) return "";
+  var out=[];
+  if(d.pos && d.pos!=="tr") out.push("p:"+d.pos);
+  if(d.size!=null && d.size!=="m" && d.size!==100) out.push("s:"+d.size);
+  if(d.op!=null && d.op!==100) out.push("o:"+d.op);
+  if(d.rot!=null && d.rot!==-8) out.push("r:"+d.rot);
+  return out.length? "|"+out.join("|") : "";
+}
 function evStampsOf(ev, imgIdx){
   var ov=stampOverrideOf(ev);
   if(ov!=null){
@@ -5690,34 +5726,57 @@ function evStampsOf(ev, imgIdx){
   return evStampAutoList(ev);
 }
 function evStampOf(ev){ var l=evStampsOf(ev); return l.length? l[0] : null; }
+function stampsRenderViews(l, pl, noSize){
+  if(!l.length) return "";
+  var groups={}, order=[];
+  l.forEach(function(st){
+    var d=st.deco||{};
+    var pos=d.pos || (pl? pl.pos : null) || "tr";
+    if(!groups[pos]){ groups[pos]={pos:pos, items:[]}; order.push(groups[pos]); }
+    groups[pos].items.push({st:st, d:d});
+  });
+  return order.map(function(g){
+    var cls="ev-stamps", sty="";
+    if(g.pos.indexOf("f")===0 && g.pos.indexOf("-")>0){
+      var fm=/^f(\d+)-(\d+)$/.exec(g.pos);
+      if(fm) sty=' style="left:'+fm[1]+'%;top:'+fm[2]+'%;right:auto;bottom:auto;transform:translate(-50%,-50%)"';
+    }
+    else if(g.pos!=="tr") cls+=" pos-"+g.pos;
+    var inner=g.items.map(function(it){
+      var d=it.d, st=it.st;
+      var size=(d.size!=null? d.size : (pl? pl.size : null));
+      var op=(d.op!=null? d.op : (pl? pl.op : null));
+      var rot=(d.rot!=null? d.rot : -8);
+      var parts=[];
+      if(st.style) parts.push(st.style);
+      if(op!=null && op!==100) parts.push("opacity:"+(op/100));
+      var tf="rotate("+rot+"deg)";
+      if(!noSize && size!=null && size!=="m" && size!==100){
+        var k=size==="s"? 0.8 : size==="l"? 1.45 : size/100;
+        if(k && k!==1) tf+=" scale("+k+")";
+      }
+      parts.push("transform:"+tf);
+      return '<span class="ev-stamp '+st.cls+'"'+(st.slot? ' data-slot="'+st.slot+'"' : "")+' style="'+parts.join(";")+'">'+st.text+'</span>';
+    }).join("");
+    return '<span class="'+cls+'"'+sty+'>'+inner+'</span>';
+  }).join("");
+}
 function stampsHTML(ev, imgIdx, noSize){
   var l=evStampsOf(ev, imgIdx);
   if(!l.length) return "";
-  var pl=stampPlaceOf(ev), cls="ev-stamps", sty="";
-  if(pl){
-    if(pl.pos!=="tr") cls+=" pos-"+pl.pos;
-    if(pl.size!=="m" && !noSize) cls+=" sz-"+pl.size;
-    if(pl.op && pl.op!==100){ if(pl.op===70 || pl.op===50 || pl.op===30) cls+=" op-"+pl.op; else sty=' style="opacity:'+(pl.op/100)+'"'; }
-  }
-  return '<span class="'+cls+'"'+sty+'>'+l.map(function(st){ return '<span class="ev-stamp '+st.cls+'"'+(st.style? ' style="'+st.style+'"':"")+'>'+st.text+'</span>'; }).join("")+'</span>';
+  return stampsRenderViews(l, stampPlaceOf(ev), noSize);
 }
 function stampRefreshModal(ev){
   if(typeof els==="undefined" || !els.modal) return;
+  function refreshIn(container, idx){
+    if(!container) return;
+    container.querySelectorAll(".ev-stamps").forEach(function(n){ n.remove(); });
+    var h=stampsHTML(ev, idx);
+    if(h) container.insertAdjacentHTML("beforeend", h);
+  }
   var slides=els.modal.querySelectorAll(".gal-slide");
-  function swap(oldEl, html){
-    if(oldEl){
-      if(html){ var t=document.createElement("template"); t.innerHTML=html; oldEl.replaceWith(t.content.firstChild); }
-      else oldEl.remove();
-      return true;
-    }
-    return false;
-  }
-  if(slides.length){
-    slides.forEach(function(sl, i){ if(!swap(sl.querySelector(".ev-stamps"), stampsHTML(ev, i))){ var h=stampsHTML(ev, i); if(h) sl.insertAdjacentHTML("beforeend", h); } });
-  } else {
-    var mm=els.modal.querySelector(".modal-media");
-    if(mm && !swap(mm.querySelector(":scope > .ev-stamps"), stampsHTML(ev, 0))){ var h2=stampsHTML(ev, 0); if(h2) mm.insertAdjacentHTML("beforeend", h2); }
-  }
+  if(slides.length){ slides.forEach(function(sl, i){ refreshIn(sl, i); }); }
+  else refreshIn(els.modal.querySelector(".modal-media"), 0);
 }
 function changeStampsOf(ev){
   return evStampsOf(ev).filter(function(st){ return st.cls==="st-venue" || st.cls==="st-time"; }).map(function(st){
@@ -9440,12 +9499,13 @@ function openModal(ev){
     }
     function slotInit(i){
       var sp=curSpecs[i];
-      if(!sp) return {kind:"", text:"", color:"red"};
+      if(!sp) return {kind:"", text:"", color:"red", deco:null, img:-1};
+      var base={deco:stampSpecDeco(sp), img:stampSpecImg(sp)};
       var cu=stampCustomParse(sp);
-      if(cu) return {kind:"custom", text:cu.text, color:cu.color};
+      if(cu) return {kind:"custom", text:cu.text, color:cu.color, deco:base.deco, img:base.img};
       var kc=stampKindColor(sp);
-      if(kc) return {kind:kc.kind, text:"", color:kc.color};
-      return {kind:stampSpecBase(sp), text:"", color:"red"};
+      if(kc) return {kind:kc.kind, text:"", color:kc.color, deco:base.deco, img:base.img};
+      return {kind:stampSpecBase(sp), text:"", color:"red", deco:base.deco, img:base.img};
     }
     var si1=slotInit(0), si2=slotInit(1);
     var cuInit=si1.kind==="custom"? si1 : (si2.kind==="custom"? si2 : {text:"", color:"red"});
@@ -9453,21 +9513,29 @@ function openModal(ev){
     function stampImgOptions(){
       return '<option value="">すべての画像</option>'+sImgList.map(function(_, i){ return '<option value="'+(i+1)+'">'+(i+1)+'枚目だけ</option>'; }).join("");
     }
+    function stampSlotBox(n, si){
+      return '<div style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px">'
+      +'<div style="font-size:13px;font-weight:700">スタンプ'+n+'</div>'
+      +'<select id="modalStampSel'+n+'" style="width:100%;min-height:44px;font-size:15px;margin-top:6px">'+(n===1? '<option value="auto">自動表示のまま</option>' : '')+stampSlotOptions(si.kind)+'</select>'
+      +'<div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><span style="font-size:13px">色</span><select id="modalStampColor'+n+'" style="flex:1;min-width:100px;min-height:40px;font-size:14px">'+stampColorOptions(si.kind!=="custom"? si.color : "")+'</select>'
+      +(sImgList.length>=2? '<span style="font-size:13px">押す画像</span><select id="modalStampImg'+n+'" style="flex:1;min-width:100px;min-height:40px;font-size:14px">'+stampImgOptions()+'</select>' : '')
+      +'</div>'
+      +'<div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><span style="font-size:13px">位置</span><select id="modalStampPos'+n+'" style="flex:1;min-width:140px;min-height:40px;font-size:14px"><option value="tr">右上</option><option value="tl">左上</option><option value="br">右下</option><option value="bl">左下</option><option value="c">中央</option><option value="free">自由（下の見本でドラッグ）</option></select></div>'
+      +'<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px">大きさ<input type="range" id="modalStampSize'+n+'" min="50" max="200" step="5" style="flex:1"><span id="modalStampSizeVal'+n+'"></span></label>'
+      +'<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px">透け具合<input type="range" id="modalStampOp'+n+'" min="10" max="100" step="5" style="flex:1"><span id="modalStampOpVal'+n+'"></span></label>'
+      +'<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px">傾き<input type="range" id="modalStampRot'+n+'" min="-45" max="45" step="1" style="flex:1"><span id="modalStampRotVal'+n+'"></span></label>'
+      +'</div>';
+    }
     mStampBox.innerHTML=adminStatsLineHTML(ev)+'<div style="margin-top:12px"><label style="font-size:13px;font-weight:700">スタンプ（管理者だけが設定できます・2つまで）</label>'
-      +'<div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><select id="modalStampSel1" style="flex:1;min-width:150px;min-height:44px;font-size:15px"><option value="auto">自動表示のまま</option>'+stampSlotOptions(si1.kind)+'</select>'
-      +'<select id="modalStampSel2" style="flex:1;min-width:150px;min-height:44px;font-size:15px">'+stampSlotOptions(si2.kind)+'</select></div>'
-      +'<div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><span style="font-size:13px">色（基本のスタンプ用）</span><select id="modalStampColor1" style="flex:1;min-width:120px;min-height:44px;font-size:15px">'+stampColorOptions(si1.kind!=="custom"? si1.color : "")+'</select><select id="modalStampColor2" style="flex:1;min-width:120px;min-height:44px;font-size:15px">'+stampColorOptions(si2.kind!=="custom"? si2.color : "")+'</select></div>'
+      + stampSlotBox(1, si1) + stampSlotBox(2, si2)
       +'<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">'
       +'<input id="modalStampCustomText" type="text" maxlength="26" placeholder="自由入力の文字（例：会場変更 箕面→大阪）" value="'+esc(cuInit.text)+'" style="flex:1;min-width:160px;min-height:44px;font-size:15px;padding:0 10px">'
       +'<select id="modalStampCustomColor" style="min-height:44px;font-size:15px">'
       +["red|赤","orange|オレンジ","blue|青","green|緑","purple|紫","black|黒"].map(function(x){ var kv=x.split("|"); return '<option value="'+kv[0]+'"'+(cuInit.color===kv[0]? " selected":"")+'>'+kv[1]+'</option>'; }).join("")
       +'</select></div>'
+      +'<p class="tag-note" style="margin-top:4px">自由入力の文字は、種別で「自由入力」を選んだ枠に使われます。位置・大きさ・透け具合・傾きはスタンプごとに別々に決められます。</p>'
+      +(sImgList.length? '<div style="margin-top:10px"><div style="font-size:13px;font-weight:700">見本（スタンプはドラッグで動かせます）</div><div id="modalStampPreview" style="position:relative;margin-top:6px;border-radius:10px;overflow:hidden;background:#333"><img id="modalStampPrevImg" alt="" style="width:100%;display:block"></div></div>' : '')
       +'<div style="margin-top:10px"><button type="button" class="mini-btn" id="modalStampSendBtn">スタンプ設定を送る</button> <button type="button" class="mini-btn" id="modalStampNoneBtn">スタンプを消す</button></div>'
-      +(sImgList.length>=2? '<div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><select id="modalStampImg1" style="flex:1;min-width:150px;min-height:44px;font-size:15px">'+stampImgOptions()+'</select><select id="modalStampImg2" style="flex:1;min-width:150px;min-height:44px;font-size:15px">'+stampImgOptions()+'</select></div>' : '')
-      +'<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">'
-      +'<label style="font-size:13px">位置 <select id="modalStampPos" style="min-height:40px;font-size:14px"><option value="tr">右上</option><option value="tl">左上</option><option value="br">右下</option><option value="bl">左下</option><option value="c">中央</option></select></label>'
-      +'<label style="font-size:13px">大きさ <select id="modalStampSize" style="min-height:40px;font-size:14px"><option value="s">小</option><option value="m">中</option><option value="l">大</option></select></label>'
-      +'<label style="font-size:13px">透け具合 <input type="range" id="modalStampOp" min="10" max="100" step="5" value="100" style="width:130px;vertical-align:middle"> <span id="modalStampOpVal">100%</span></label></div>'
       +'<div id="modalStampCurRow" style="margin-top:10px"></div>'
       +'<p class="tag-note" id="modalStampNote"></p></div>';
     var sel1=document.getElementById("modalStampSel1"), sel2=document.getElementById("modalStampSel2"), noteEl=document.getElementById("modalStampNote");
@@ -9496,22 +9564,166 @@ function openModal(ev){
         +"。設定は受付へ送られ、全端末への反映は受付処理（通常30分以内）で完了します。この端末では今すぐ反映されます。";
     }
     stampNote();
-    var posSel=document.getElementById("modalStampPos"), sizeSel=document.getElementById("modalStampSize"), opSel=document.getElementById("modalStampOp");
-    var curPlace=stampPlaceParse(stampOverrideOf(ev)) || {pos:"tr", size:"m", op:100};
-    if(posSel) posSel.value=curPlace.pos;
-    if(sizeSel) sizeSel.value=curPlace.size;
-    if(opSel) opSel.value=String(curPlace.op||100);
-    var opValEl=document.getElementById("modalStampOpVal");
-    function opValSync(){ if(opValEl && opSel) opValEl.textContent=opSel.value+"%"; }
-    if(opSel) opSel.addEventListener("input", opValSync);
-    opValSync();
-    var imgSel1=document.getElementById("modalStampImg1"), imgSel2=document.getElementById("modalStampImg2");
-    function slotImgInit(sel, sp){
-      if(!sel) return;
-      var ix=sp? stampSpecImg(sp) : -1;
-      sel.value= ix<0? "" : String(ix+1);
+    var slotFree={1:null, 2:null};
+    var placeFb=stampPlaceOf(ev);
+    function slotLabelSync(n){
+      var sz=document.getElementById("modalStampSize"+n), szv=document.getElementById("modalStampSizeVal"+n);
+      if(sz && szv) szv.textContent=sz.value+"%";
+      var op=document.getElementById("modalStampOp"+n), opv=document.getElementById("modalStampOpVal"+n);
+      if(op && opv) opv.textContent=op.value+"%";
+      var rt=document.getElementById("modalStampRot"+n), rtv=document.getElementById("modalStampRotVal"+n);
+      if(rt && rtv) rtv.textContent=rt.value+"°";
     }
-    slotImgInit(imgSel1, curSpecs[0]); slotImgInit(imgSel2, curSpecs[1]);
+    function slotInitControls(n, si){
+      var d=(si && si.deco) || {};
+      var pos=(d.pos!=null? d.pos : (placeFb? placeFb.pos : "tr"));
+      var size=(d.size!=null? d.size : (placeFb? placeFb.size : "m"));
+      var op=(d.op!=null? d.op : (placeFb? placeFb.op : 100));
+      var rot=(d.rot!=null? d.rot : -8);
+      var posEl=document.getElementById("modalStampPos"+n);
+      var fm=/^f(\d+)-(\d+)$/.exec(String(pos));
+      if(fm){ slotFree[n]={x:+fm[1], y:+fm[2]}; if(posEl) posEl.value="free"; }
+      else if(posEl) posEl.value=pos;
+      var sz=document.getElementById("modalStampSize"+n);
+      if(sz) sz.value=String(size==="s"? 80 : size==="l"? 145 : size==="m"? 100 : size);
+      var opEl=document.getElementById("modalStampOp"+n);
+      if(opEl) opEl.value=String(op);
+      var rt=document.getElementById("modalStampRot"+n);
+      if(rt) rt.value=String(rot);
+      var imgEl=document.getElementById("modalStampImg"+n);
+      if(imgEl) imgEl.value=(si && si.img>=0)? String(si.img+1) : "";
+      slotLabelSync(n);
+    }
+    slotInitControls(1, si1); slotInitControls(2, si2);
+    function readDeco(n){
+      var d={};
+      var posEl=document.getElementById("modalStampPos"+n);
+      var pos=posEl? posEl.value : "tr";
+      if(pos==="free"){ var f=slotFree[n]; d.pos=f? "f"+f.x+"-"+f.y : "f50-50"; }
+      else d.pos=pos;
+      var sz=document.getElementById("modalStampSize"+n); if(sz) d.size=parseInt(sz.value,10);
+      var op=document.getElementById("modalStampOp"+n); if(op) d.op=parseInt(op.value,10);
+      var rt=document.getElementById("modalStampRot"+n); if(rt) d.rot=parseInt(rt.value,10);
+      return d;
+    }
+    function buildSpec(n){
+      var sel=document.getElementById("modalStampSel"+n);
+      if(!sel) return "";
+      var kind=sel.value;
+      if(n===1 && kind==="auto") return "auto";
+      if(!kind) return "";
+      var sp;
+      if(kind==="custom"){
+        var tEl=document.getElementById("modalStampCustomText"), cEl=document.getElementById("modalStampCustomColor");
+        var txt=tEl? String(tEl.value||"").trim().replace(/[<>&"']/g, "").slice(0,26) : "";
+        if(!txt) return "ERR";
+        sp="custom:"+txt+":"+(cEl? cEl.value : "red");
+      } else {
+        sp=kind;
+        var colEl=document.getElementById("modalStampColor"+n);
+        if(colEl && colEl.value) sp+=":"+colEl.value;
+      }
+      var imgEl=document.getElementById("modalStampImg"+n);
+      if(imgEl && imgEl.value) sp+="@"+imgEl.value;
+      return sp+stampDecoToken(readDeco(n));
+    }
+    function prevImgIdx(){
+      var i1=document.getElementById("modalStampImg1");
+      var ix=(i1 && i1.value)? parseInt(i1.value,10)-1 : 0;
+      if(ix<0 || ix>=sImgList.length) ix=0;
+      return ix;
+    }
+    function prevRender(){
+      var pv=document.getElementById("modalStampPreview");
+      if(!pv) return;
+      var imgEl=document.getElementById("modalStampPrevImg"), ix=prevImgIdx();
+      if(imgEl && sImgList[ix] && imgEl.getAttribute("src")!==sImgList[ix]) imgEl.src=sImgList[ix];
+      pv.querySelectorAll(".ev-stamps").forEach(function(nd){ nd.remove(); });
+      var views=[];
+      [1,2].forEach(function(n){
+        var sp=buildSpec(n);
+        if(!sp || sp==="auto" || sp==="ERR") return;
+        var tg=stampSpecImg(sp);
+        if(tg>=0 && tg!==ix) return;
+        var v=stampSpecView(sp);
+        if(v){ v.slot=n; views.push(v); }
+      });
+      if(views.length){
+        pv.insertAdjacentHTML("beforeend", stampsRenderViews(views, null, false));
+        pv.querySelectorAll(".ev-stamp").forEach(function(s){ s.style.pointerEvents="auto"; s.style.cursor="move"; s.style.touchAction="none"; });
+      }
+    }
+    [1,2].forEach(function(n){
+      ["Sel","Color","Img","Pos"].forEach(function(w){
+        var el=document.getElementById("modalStamp"+w+n);
+        if(el) el.addEventListener("change", prevRender);
+      });
+      ["Size","Op","Rot"].forEach(function(w){
+        var el=document.getElementById("modalStamp"+w+n);
+        if(el) el.addEventListener("input", function(){ slotLabelSync(n); prevRender(); });
+      });
+    });
+    if(stampCustomTextEl) stampCustomTextEl.addEventListener("input", prevRender);
+    var pvEl=document.getElementById("modalStampPreview");
+    if(pvEl){
+      var pvPtrs={}, pvSlot=null, pvPinch=null, pvDrag=null;
+      pvEl.addEventListener("pointerdown", function(e){
+        var t=(e.target && e.target.closest)? e.target.closest(".ev-stamp") : null;
+        if(!t || !t.getAttribute("data-slot")) return;
+        pvPtrs[e.pointerId]={x:e.clientX, y:e.clientY};
+        pvSlot=+t.getAttribute("data-slot");
+        e.preventDefault();
+        try{ pvEl.setPointerCapture(e.pointerId); }catch(err){}
+        var r=pvEl.getBoundingClientRect(), tr=t.getBoundingClientRect();
+        pvDrag={moved:false, offX: ((tr.left+tr.width/2-r.left)/r.width*100) - ((e.clientX-r.left)/r.width*100), offY: ((tr.top+tr.height/2-r.top)/r.height*100) - ((e.clientY-r.top)/r.height*100), sx:e.clientX, sy:e.clientY};
+        var ids=Object.keys(pvPtrs);
+        if(ids.length===2){
+          var a=pvPtrs[ids[0]], b=pvPtrs[ids[1]];
+          var szEl=document.getElementById("modalStampSize"+pvSlot);
+          pvPinch={dist:Math.hypot(a.x-b.x, a.y-b.y), size: szEl? parseInt(szEl.value,10) : 100};
+        }
+      });
+      pvEl.addEventListener("pointermove", function(e){
+        if(!pvPtrs[e.pointerId] || pvSlot==null) return;
+        pvPtrs[e.pointerId]={x:e.clientX, y:e.clientY};
+        var ids=Object.keys(pvPtrs);
+        if(pvPinch && ids.length===2){
+          var a=pvPtrs[ids[0]], b=pvPtrs[ids[1]];
+          var dist=Math.hypot(a.x-b.x, a.y-b.y);
+          if(pvPinch.dist>0){
+            var nv=Math.round(Math.min(200, Math.max(50, pvPinch.size*dist/pvPinch.dist))/5)*5;
+            var szEl=document.getElementById("modalStampSize"+pvSlot);
+            if(szEl){ szEl.value=String(nv); slotLabelSync(pvSlot); }
+            var st=pvEl.querySelector('.ev-stamp[data-slot="'+pvSlot+'"]');
+            if(st){ var rtEl=document.getElementById("modalStampRot"+pvSlot); var rv=rtEl? parseInt(rtEl.value,10) : -8; st.style.transform="rotate("+rv+"deg)"+(nv===100? "" : " scale("+(nv/100)+")"); }
+          }
+          return;
+        }
+        if(!pvDrag) return;
+        var r=pvEl.getBoundingClientRect();
+        var px=(e.clientX-r.left)/r.width*100, py=(e.clientY-r.top)/r.height*100;
+        if(!pvDrag.moved){
+          if(Math.hypot(e.clientX-pvDrag.sx, e.clientY-pvDrag.sy)<5) return;
+          pvDrag.moved=true;
+          var posEl=document.getElementById("modalStampPos"+pvSlot);
+          if(posEl) posEl.value="free";
+          slotFree[pvSlot]={x:Math.round(Math.min(100, Math.max(0, px+pvDrag.offX))), y:Math.round(Math.min(100, Math.max(0, py+pvDrag.offY)))};
+          prevRender();
+          return;
+        }
+        slotFree[pvSlot]={x:Math.round(Math.min(100, Math.max(0, px+pvDrag.offX))), y:Math.round(Math.min(100, Math.max(0, py+pvDrag.offY)))};
+        var st2=pvEl.querySelector('.ev-stamp[data-slot="'+pvSlot+'"]');
+        if(st2){ var cont=st2.closest(".ev-stamps"); if(cont){ cont.style.left=slotFree[pvSlot].x+"%"; cont.style.top=slotFree[pvSlot].y+"%"; cont.style.right="auto"; cont.style.bottom="auto"; cont.style.transform="translate(-50%,-50%)"; } }
+      });
+      function pvEnd(e){
+        delete pvPtrs[e.pointerId];
+        if(Object.keys(pvPtrs).length<2) pvPinch=null;
+        if(!Object.keys(pvPtrs).length){ pvSlot=null; pvDrag=null; prevRender(); }
+      }
+      pvEl.addEventListener("pointerup", pvEnd);
+      pvEl.addEventListener("pointercancel", pvEnd);
+      prevRender();
+    }
     function curRowRender(){
       var row=document.getElementById("modalStampCurRow"); if(!row) return;
       var specs=stampSpecList(stampOverrideOf(ev)) || [];
@@ -9537,20 +9749,6 @@ function openModal(ev){
       });
     }
     curRowRender();
-    var colorSel1=document.getElementById("modalStampColor1"), colorSel2=document.getElementById("modalStampColor2");
-    function slotVal(sel, imgSel, colorSel){
-      if(!sel) return "";
-      var v=sel.value;
-      var sfx=(imgSel && imgSel.value)? "@"+imgSel.value : "";
-      if(v==="custom"){
-        var tEl=document.getElementById("modalStampCustomText"), cEl=document.getElementById("modalStampCustomColor");
-        var txt=(tEl? tEl.value : "").trim().replace(/[<>&"']/g, "").slice(0,26);
-        if(!txt) return "ERR";
-        return "custom:"+txt+":"+(cEl? cEl.value : "red")+sfx;
-      }
-      if(v && v!=="auto") return v+((colorSel && colorSel.value)? ":"+colorSel.value : "")+sfx;
-      return v;
-    }
     async function sendStamp(val, doneMsg){
       var okS=await stampSendSetting(ev, val);
       if(!okS){ toast("送信できませんでした。通信の状態を確認してください"); return; }
@@ -9559,17 +9757,13 @@ function openModal(ev){
     var sendBtn=document.getElementById("modalStampSendBtn");
     if(sendBtn) sendBtn.addEventListener("click", async function(){
       if(!stampEnsureCustomSlot()){ toast("自由入力の文字を使うには、どちらかの枠を空けてください"); return; }
-      var v1=slotVal(sel1, imgSel1, colorSel1), v2=slotVal(sel2, imgSel2, colorSel2);
+      var v1=buildSpec(1), v2=buildSpec(2);
       if(v1==="ERR" || v2==="ERR"){ toast("自由入力の文字を入れてください"); return; }
       var val;
       if(v1==="auto" && !v2) val="auto";
       else{
         var parts=[v1, v2].filter(function(x){ return x && x!=="auto"; });
         val=parts.length? parts.join("||") : "none";
-      }
-      if(val!=="auto" && val!=="none"){
-        var plTok=stampPlaceToken({pos: posSel? posSel.value : "tr", size: sizeSel? sizeSel.value : "m", op: opSel? parseInt(opSel.value,10) : 100});
-        if(plTok) val+="||"+plTok;
       }
       sendBtn.disabled=true;
       await sendStamp(val, val==="auto"? "スタンプ設定を自動表示に戻しました" : "スタンプを設定しました");
