@@ -1870,7 +1870,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v601';
+  window.__kgShell='v602';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -9585,7 +9585,9 @@ function openModal(ev){
       +'<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px">傾き<input type="range" id="modalStampRot'+n+'" min="-45" max="45" step="1" style="flex:1"><span id="modalStampRotVal'+n+'"></span></label>'
       +'</div>';
     }
-    mStampBox.innerHTML=adminStatsLineHTML(ev)+'<div style="margin-top:12px"><label style="font-size:13px;font-weight:700">スタンプ（管理者だけが設定できます・2つまで）</label>'
+    var stampUiOpen=true; try{ stampUiOpen=localStorage.getItem("kg_stamp_ui_open_v1")!=="0"; }catch(e){}
+    mStampBox.innerHTML=adminStatsLineHTML(ev)+'<div style="margin-top:12px"><div style="display:flex;align-items:center;gap:8px"><label style="font-size:13px;font-weight:700;flex:1">スタンプ（管理者だけが設定できます・2つまで）</label><button type="button" class="mini-btn" id="modalStampToggleBtn">'+(stampUiOpen? "設定を隠す" : "設定を表示")+'</button></div>'
+      +'<div id="modalStampBody"'+(stampUiOpen? "" : ' style="display:none"')+'>'
       + stampSlotBox(1, si1) + stampSlotBox(2, si2)
       +'<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">'
       +'<input id="modalStampCustomText" type="text" maxlength="26" placeholder="自由入力の文字（例：会場変更 箕面→大阪）" value="'+esc(cuInit.text)+'" style="flex:1;min-width:160px;min-height:44px;font-size:15px;padding:0 10px">'
@@ -9596,8 +9598,17 @@ function openModal(ev){
       +(sImgList.length? '<div style="margin-top:10px"><div style="font-size:13px;font-weight:700">見本（ここで調整して「スタンプ設定を送る」で反映）</div>'+(sImgList.length>=2? '<div id="modalStampPrevTabs" style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">'+sImgList.map(function(_, i){ return '<button type="button" class="mini-btn" data-pvimg="'+i+'">画像'+(i+1)+'</button>'; }).join("")+'</div>' : '')+'<div id="modalStampPreview" style="position:relative;margin-top:6px;border-radius:10px;overflow:hidden;background:#333"><img id="modalStampPrevImg" alt="" style="width:100%;display:block"></div></div>' : '')
       +'<div style="margin-top:10px"><button type="button" class="mini-btn" id="modalStampSendBtn">スタンプ設定を送る</button> <button type="button" class="mini-btn" id="modalStampResetBtn">配置をリセット</button> <button type="button" class="mini-btn" id="modalStampNoneBtn">スタンプを消す</button></div>'
       +'<div id="modalStampCurRow" style="margin-top:10px"></div>'
-      +'<p class="tag-note" id="modalStampNote"></p></div>';
+      +'<p class="tag-note" id="modalStampNote"></p></div></div>';
     var sel1=document.getElementById("modalStampSel1"), sel2=document.getElementById("modalStampSel2"), noteEl=document.getElementById("modalStampNote");
+    var stampToggleBtn=document.getElementById("modalStampToggleBtn");
+    if(stampToggleBtn) stampToggleBtn.addEventListener("click", function(){
+      var body=document.getElementById("modalStampBody"); if(!body) return;
+      var open=body.style.display==="none";
+      body.style.display=open? "" : "none";
+      stampToggleBtn.textContent=open? "設定を隠す" : "設定を表示";
+      try{ localStorage.setItem("kg_stamp_ui_open_v1", open? "1" : "0"); }catch(e){}
+      if(open) prevRender();
+    });
     if(stampOverrideOf(ev)==null){ if(sel1) sel1.value="auto"; } else if(sel1){ sel1.value=si1.kind||""; }
     /* 自由入力の文字が入っているのに、どちらの枠も「自由入力」になっていないと
        文字だけが黙って捨てられていた（v585、Kota指摘）。入力した時点で空いている
