@@ -1866,7 +1866,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v594';
+  window.__kgShell='v595';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -5604,6 +5604,15 @@ function stampSpecImg(sp){
 function stampSpecBase(sp){
   return String(sp||"").replace(/@\d+$/, "");
 }
+function stampKindColor(sp){
+  var b=stampSpecBase(sp);
+  if(b.indexOf("custom:")===0) return null;
+  var ci=b.indexOf(":");
+  if(ci<0) return null;
+  var k=b.slice(0,ci), c=b.slice(ci+1);
+  if(STAMP_KINDS[k] && STAMP_COLORS[c]) return {kind:k, color:c};
+  return null;
+}
 function stampCustomParse(ov){
   if(!ov) return null;
   ov=stampSpecBase(ov);
@@ -5630,13 +5639,15 @@ function stampSpecList(ov){
   var parts=String(ov).split("||").map(function(x){ return x.trim(); }).filter(Boolean);
   var out=[];
   for(var i=0;i<parts.length && out.length<2;i++){
-    if(STAMP_KINDS[stampSpecBase(parts[i])] || stampCustomParse(parts[i])) out.push(parts[i]);
+    if(STAMP_KINDS[stampSpecBase(parts[i])] || stampKindColor(parts[i]) || stampCustomParse(parts[i])) out.push(parts[i]);
   }
   return out;
 }
 function stampSpecView(sp){
   var cu=stampCustomParse(sp);
   if(cu) return {text:esc(cu.text), cls:"st-custom", style:"color:"+STAMP_COLORS[cu.color]};
+  var kc=stampKindColor(sp);
+  if(kc){ var kd=STAMP_KINDS[kc.kind]; return {text:kd.text, cls:kd.cls, style:"color:"+STAMP_COLORS[kc.color]}; }
   var d=STAMP_KINDS[stampSpecBase(sp)]; return d? {text:d.text, cls:d.cls} : null;
 }
 /* 配置トークン（v590）: 値の中に place:<pos>:<size>:<op> があれば位置・大きさ・
@@ -5713,7 +5724,7 @@ function stampOvLabel(ov){
   if(ov==="none") return "スタンプなし";
   var specs=stampSpecList(ov);
   if(!specs) return "";
-  return specs.map(function(sp){ var cu=stampCustomParse(sp); var lab=cu? "「"+cu.text+"」" : STAMP_KINDS[stampSpecBase(sp)].text; var ix=stampSpecImg(sp); return ix>=0? lab+"（"+(ix+1)+"枚目）" : lab; }).join("・");
+  return specs.map(function(sp){ var cu=stampCustomParse(sp); var kc=cu? null : stampKindColor(sp); var lab=cu? "「"+cu.text+"」" : (kc? STAMP_KINDS[kc.kind].text : STAMP_KINDS[stampSpecBase(sp)].text); var ix=stampSpecImg(sp); return ix>=0? lab+"（"+(ix+1)+"枚目）" : lab; }).join("・");
 }
 var stampStarted=false;
 var LS_VIEWCNT="kg_viewcnt_v1";
@@ -9406,11 +9417,16 @@ function openModal(ev){
       var kinds=[["rain","雨天中止"],["cancel","中止"],["postpone","延期"],["venue","会場変更"],["time","時間変更"],["soldout","SOLD OUT"],["custom","自由入力（下の欄）"]];
       return '<option value="">（なし）</option>'+kinds.map(function(k){ return '<option value="'+k[0]+'"'+(selVal===k[0]? " selected":"")+'>'+k[1]+'</option>'; }).join("");
     }
+    function stampColorOptions(selVal){
+      return '<option value="">指定なし（今まで通り）</option>'+[["red","赤"],["orange","オレンジ"],["blue","青"],["green","緑"],["purple","紫"],["black","黒"]].map(function(k){ return '<option value="'+k[0]+'"'+(selVal===k[0]? " selected":"")+'>'+k[1]+'</option>'; }).join("");
+    }
     function slotInit(i){
       var sp=curSpecs[i];
       if(!sp) return {kind:"", text:"", color:"red"};
       var cu=stampCustomParse(sp);
       if(cu) return {kind:"custom", text:cu.text, color:cu.color};
+      var kc=stampKindColor(sp);
+      if(kc) return {kind:kc.kind, text:"", color:kc.color};
       return {kind:stampSpecBase(sp), text:"", color:"red"};
     }
     var si1=slotInit(0), si2=slotInit(1);
@@ -9422,6 +9438,7 @@ function openModal(ev){
     mStampBox.innerHTML=adminStatsLineHTML(ev)+'<div style="margin-top:12px"><label style="font-size:13px;font-weight:700">スタンプ（管理者だけが設定できます・2つまで）</label>'
       +'<div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><select id="modalStampSel1" style="flex:1;min-width:150px;min-height:44px;font-size:15px"><option value="auto">自動表示のまま</option>'+stampSlotOptions(si1.kind)+'</select>'
       +'<select id="modalStampSel2" style="flex:1;min-width:150px;min-height:44px;font-size:15px">'+stampSlotOptions(si2.kind)+'</select></div>'
+      +'<div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><span style="font-size:13px">色（基本のスタンプ用）</span><select id="modalStampColor1" style="flex:1;min-width:120px;min-height:44px;font-size:15px">'+stampColorOptions(si1.kind!=="custom"? si1.color : "")+'</select><select id="modalStampColor2" style="flex:1;min-width:120px;min-height:44px;font-size:15px">'+stampColorOptions(si2.kind!=="custom"? si2.color : "")+'</select></div>'
       +'<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">'
       +'<input id="modalStampCustomText" type="text" maxlength="26" placeholder="自由入力の文字（例：会場変更 箕面→大阪）" value="'+esc(cuInit.text)+'" style="flex:1;min-width:160px;min-height:44px;font-size:15px;padding:0 10px">'
       +'<select id="modalStampCustomColor" style="min-height:44px;font-size:15px">'
@@ -9498,7 +9515,8 @@ function openModal(ev){
       });
     }
     curRowRender();
-    function slotVal(sel, imgSel){
+    var colorSel1=document.getElementById("modalStampColor1"), colorSel2=document.getElementById("modalStampColor2");
+    function slotVal(sel, imgSel, colorSel){
       if(!sel) return "";
       var v=sel.value;
       var sfx=(imgSel && imgSel.value)? "@"+imgSel.value : "";
@@ -9508,7 +9526,7 @@ function openModal(ev){
         if(!txt) return "ERR";
         return "custom:"+txt+":"+(cEl? cEl.value : "red")+sfx;
       }
-      if(v && v!=="auto") return v+sfx;
+      if(v && v!=="auto") return v+((colorSel && colorSel.value)? ":"+colorSel.value : "")+sfx;
       return v;
     }
     async function sendStamp(val, doneMsg){
@@ -9519,7 +9537,7 @@ function openModal(ev){
     var sendBtn=document.getElementById("modalStampSendBtn");
     if(sendBtn) sendBtn.addEventListener("click", async function(){
       if(!stampEnsureCustomSlot()){ toast("自由入力の文字を使うには、どちらかの枠を空けてください"); return; }
-      var v1=slotVal(sel1, imgSel1), v2=slotVal(sel2, imgSel2);
+      var v1=slotVal(sel1, imgSel1, colorSel1), v2=slotVal(sel2, imgSel2, colorSel2);
       if(v1==="ERR" || v2==="ERR"){ toast("自由入力の文字を入れてください"); return; }
       var val;
       if(v1==="auto" && !v2) val="auto";
