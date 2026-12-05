@@ -210,7 +210,7 @@
   .ph-cat{display:flex;align-items:center;justify-content:center;gap:8px}
   .fav-note{font-size:12px;color:var(--heart);font-weight:700}
   .heat-note{font-size:12px;color:var(--accent);font-weight:700}
-.ev-extras{margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--surface2)}
+.ev-extras{grid-column:1/-1;margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--surface2)}
 .ev-extras-t{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px}
 .ev-extra-row{display:flex;gap:8px;font-size:13px;padding:2px 0}
 .ev-extra-kind{flex:0 0 auto;font-weight:700;color:var(--gold)}
@@ -1856,7 +1856,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v586';
+  window.__kgShell='v587';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -10178,6 +10178,8 @@ var activeListId=null; /* リストビューで選択中のリストid（未選�
 var listsEdit=null;    /* リストバーの編集状態 {mode:"new"|"rename"|"delask"} */
 var tlScopeListId=null; /* タイムラインのスコープ（null=すべて）。保存しない */
 var tlScopePreset=null; /* タイムラインの固定スコープ（"fav"|"want"|"int"、v80）。リストとは排他 */
+var tlShowPast=false; /* タイムラインに過去（終了済み）の公演も流す（v587、Kota要望）。設定として保存する */
+try{ tlShowPast=localStorage.getItem("kg_tl_past_v1")==="1"; }catch(e){}
 var tlScopeArtist=null; /* 範囲: 特定の推し1組（v109）。リスト・固定スコープとは排他 */
 var tlCalId=null; /* 範囲: マイカレンダー（タブ、v249）。カレンダーと共通の定義を使う。他スコープとは排他 */
 var tlPendingCalId=null; /* カレンダーから「タイムラインで見る」で開くときに使う受け渡し */
@@ -17066,7 +17068,7 @@ function buildTimelineItems(){
   return buildTimelineItemsRaw();
 }
 function buildTimelineItemsRaw(){
-  var up=allEvents.filter(function(ev){ return !isEnded(ev); });
+  var up=allEvents.filter(function(ev){ return tlShowPast || !isEnded(ev); });
   /* リストのスコープが選ばれているときは、そのリストのイベント集合だけを流す（v66） */
   if(tlScopeListId){
     var sl=findList(tlScopeListId);
@@ -17586,10 +17588,12 @@ function renderTlSort(){
   el.classList.remove("hidden");
   var cur = prefs.tlFollowSort==="new" ? "new" : "date";
   el.innerHTML='<button type="button" data-tlsort="date" class="'+(cur==="date"?"on":"")+'">日時順</button>'
-    + '<button type="button" data-tlsort="new" class="'+(cur==="new"?"on":"")+'">新着順</button>';
+    + '<button type="button" data-tlsort="new" class="'+(cur==="new"?"on":"")+'">新着順</button>'
+    + '<button type="button" data-tlpast="1" class="'+(tlShowPast?"on":"")+'">過去の公演も表示</button>';
 }
 function tlApplySort(arr){
   if(prefs.tlFollowSort==="new") arr.sort(function(a,b){ return tlIdNum(b)-tlIdNum(a); });
+  else if(tlShowPast) arr.sort(function(a,b){ var ea=isEnded(a)?1:0, eb=isEnded(b)?1:0; if(ea!==eb) return ea-eb; if(ea){ var da=a.dateEnd||a.date||"", db=b.dateEnd||b.date||""; if(da!==db) return da<db? 1 : -1; } return tlByDate(a,b); });
   else arr.sort(tlByDate);
   return arr;
 }
@@ -21947,6 +21951,8 @@ function refreshTlLogin(){
   });
   var sortEl=tlEl("tlSort");
   if(sortEl) sortEl.addEventListener("click", function(e){
+    var pb=e.target.closest("[data-tlpast]");
+    if(pb){ tlShowPast=!tlShowPast; try{ localStorage.setItem("kg_tl_past_v1", tlShowPast? "1":"0"); }catch(err){} tlState.items=buildTimelineItems(); tlState.idx=0; renderTlScope(); tlBuildTicker(); tlApplyMode(); return; }
     var b=e.target.closest("[data-tlsort]"); if(!b) return;
     prefs.tlFollowSort=b.getAttribute("data-tlsort"); savePrefs();
     tlState.items=buildTimelineItems();
