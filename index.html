@@ -1866,7 +1866,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v596';
+  window.__kgShell='v597';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -5700,6 +5700,24 @@ function stampsHTML(ev, imgIdx, noSize){
     if(pl.op && pl.op!==100){ if(pl.op===70 || pl.op===50 || pl.op===30) cls+=" op-"+pl.op; else sty=' style="opacity:'+(pl.op/100)+'"'; }
   }
   return '<span class="'+cls+'"'+sty+'>'+l.map(function(st){ return '<span class="ev-stamp '+st.cls+'"'+(st.style? ' style="'+st.style+'"':"")+'>'+st.text+'</span>'; }).join("")+'</span>';
+}
+function stampRefreshModal(ev){
+  if(typeof els==="undefined" || !els.modal) return;
+  var slides=els.modal.querySelectorAll(".gal-slide");
+  function swap(oldEl, html){
+    if(oldEl){
+      if(html){ var t=document.createElement("template"); t.innerHTML=html; oldEl.replaceWith(t.content.firstChild); }
+      else oldEl.remove();
+      return true;
+    }
+    return false;
+  }
+  if(slides.length){
+    slides.forEach(function(sl, i){ if(!swap(sl.querySelector(".ev-stamps"), stampsHTML(ev, i))){ var h=stampsHTML(ev, i); if(h) sl.insertAdjacentHTML("beforeend", h); } });
+  } else {
+    var mm=els.modal.querySelector(".modal-media");
+    if(mm && !swap(mm.querySelector(":scope > .ev-stamps"), stampsHTML(ev, 0))){ var h2=stampsHTML(ev, 0); if(h2) mm.insertAdjacentHTML("beforeend", h2); }
+  }
 }
 function changeStampsOf(ev){
   return evStampsOf(ev).filter(function(st){ return st.cls==="st-venue" || st.cls==="st-time"; }).map(function(st){
@@ -9536,7 +9554,7 @@ function openModal(ev){
     async function sendStamp(val, doneMsg){
       var okS=await stampSendSetting(ev, val);
       if(!okS){ toast("送信できませんでした。通信の状態を確認してください"); return; }
-      stampNote(); render(); toast(doneMsg);
+      stampNote(); stampRefreshModal(ev); curRowRender(); render(); toast(doneMsg);
     }
     var sendBtn=document.getElementById("modalStampSendBtn");
     if(sendBtn) sendBtn.addEventListener("click", async function(){
