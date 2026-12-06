@@ -103,6 +103,8 @@
     '<p class="mini" id="ke-perf-none-note" style="display:none">出演者なし確定中は、出演者を入力できません。ステージやゲストがある場合は、このチェックを外す（解除）と入力できるようになります。</p>' +
     '<p><button id="ke-split" type="button">一括分割（改行・、・／・｜などで区切る）</button></p>' +
     '<div id="ke-perf-preview" class="mini"></div>' +
+    field('出演メンバー（グループの一部だけ出る場合のみ。「、」区切り）', '<input id="ke-appearing" type="text">') +
+    field('欠席メンバー（告知で欠席が分かっている場合のみ。「、」区切り）', '<input id="ke-absent" type="text">') +
     sec('カテゴリ') +
     field('カテゴリ（28種から選ぶ）', '<div id="ke-cat-chips" class="ke-chips"></div><input id="ke-category" type="hidden">') +
     field('追加カテゴリ', '<div id="ke-cats-chips" class="ke-chips"></div><textarea id="ke-categories" style="display:none"></textarea>') +
@@ -670,6 +672,8 @@
     setLines('ke-performers', perfs || []);
     $('ke-perf-none').checked = !!ev.performersNone;
     applyPerfNoneLock();
+    $('ke-appearing').value = ev.appearingMembers || '';
+    $('ke-absent').value = ev.absentMembers || '';
     var note = '';
     ttBox.innerHTML = '';
     try {
@@ -803,6 +807,7 @@
       category: $('ke-category').value.trim(), categories: lines('ke-categories').filter(function (c) { return c !== $('ke-category').value.trim(); }), subCategories: lines('ke-subcategories'),
       price: $('ke-price').value.trim(), priceClass: priceClass, isFree: $('ke-isfree').checked,
       performers: $('ke-perf-none').checked ? [] : perfList(), performersNone: $('ke-perf-none').checked, timetableRows: sortTtRows(ttRows()), description: $('ke-desc').value.trim(),
+      appearingMembers: $('ke-appearing').value.trim(), absentMembers: $('ke-absent').value.trim(),
       descriptionUnchanged: ($('ke-kind').value === 'edit' && loadedEventId !== '' && !ttTouched && !noteTouched),
       organizerName: $('ke-organizer').value.trim(), organizerWeb: $('ke-orgweb').value.trim(), organizerX: $('ke-orgx').value.trim(), organizerInstagram: $('ke-orgig').value.trim(),
       linkWeb: $('ke-linkweb').value.trim(), linkTicket: $('ke-ticket').value.trim(), linkX: $('ke-linkx').value.trim(), linkInstagram: $('ke-linkig').value.trim(),
@@ -838,7 +843,7 @@
      誰が見えても掲載に直接は影響しない。「ログイン・同期」ダイアログの中からも開ける。 */
   /* 開くたびに前回の入力を残さない（下書き扱いはしない） */
   function resetEditorForm() {
-    ['ke-target', 'ke-pick-q', 'ke-paste', 'ke-images', 'ke-title', 'ke-time', 'ke-venue', 'ke-venuespace', 'ke-venues', 'ke-performers', 'ke-category', 'ke-categories', 'ke-subcategories', 'ke-area', 'ke-price', 'ke-ticket', 'ke-linkweb', 'ke-linkx', 'ke-linkig', 'ke-photonote', 'ke-desc', 'ke-organizer', 'ke-orgweb', 'ke-orgx', 'ke-orgig', 'ke-notes', 'ke-start', 'ke-end'].forEach(function (id) { var el = $(id); if (el) el.value = ''; });
+    ['ke-target', 'ke-pick-q', 'ke-paste', 'ke-images', 'ke-title', 'ke-time', 'ke-venue', 'ke-venuespace', 'ke-venues', 'ke-performers', 'ke-appearing', 'ke-absent', 'ke-category', 'ke-categories', 'ke-subcategories', 'ke-area', 'ke-price', 'ke-ticket', 'ke-linkweb', 'ke-linkx', 'ke-linkig', 'ke-photonote', 'ke-desc', 'ke-organizer', 'ke-orgweb', 'ke-orgx', 'ke-orgig', 'ke-notes', 'ke-start', 'ke-end'].forEach(function (id) { var el = $(id); if (el) el.value = ''; });
     $('ke-kind').value = 'new';
     $('ke-date').value = ''; $('ke-dateend').value = '';
     $('ke-isfree').checked = false; $('ke-collab').checked = false; $('ke-closed').checked = false;
