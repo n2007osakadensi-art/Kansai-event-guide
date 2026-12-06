@@ -3,36 +3,38 @@
  *
  * 役割: 公開シートの「外部AI入力」タブに提出された調査結果を、Claude を介さずに
  * スマホ対応版の表示用タブ（events / events_lite / events_details / events_images）へ
- * 自動で反映する。画像は Google ドライブの公開フォルダへコピーして公開URL化する。
+ * 自動で反映する。画像は提出された公開URLをそのまま登録する（ドライブへは
+ * コピーしない。2026-12-06 の見直しで登録経路からドライブを外した）。
  *
  * 設計方針（2026-12-06、Kota）:
  * - 正本はスプレッドシート。誰が書いても、シートに正しく書かれていれば表示される
- * - 判断が要るもの（重複の疑い、会場が特定できない、画像が取れない、必須不足）は
+ * - 判断が要るもの（重複の疑い、会場が特定できない、必須不足）は
  *   自動で進めず「保留」にして処理メモに理由を書く。表示側は壊れない
+ * - 画像の取得可否では公演の登録を止めない（拾えない時は画像なしで載せる）
  * - 既存イベントへの補完は、空欄のセルだけを埋める（既存値を上書きしない）
  *
  * 設置方法:
  * 1. 公開シート（関西イベントガイド公開データ）を開き、拡張機能 > Apps Script で
  *    このファイルの内容を貼り付ける
  * 2. kgSetup() を1回実行する（10分ごとの自動実行トリガーが作られる）
- *    初回はドライブへのアクセス許可ダイアログが出るので許可する
- * 3. 画像の保存先フォルダは初回実行時に「関西イベントガイド画像」という名前で
- *    ドライブに自動作成される。別のフォルダを使いたい場合は、下の IMAGE_FOLDER_ID に
- *    そのフォルダのIDを入れる
+ *    初回はスプレッドシートへのアクセス許可ダイアログが出るので許可する
  *
  * 手動実行: kgPromoteIntake() を実行すると、その時点の未処理分を処理する。
  *
- * 画像の取得と表示枚数について:
- * - 提出された画像URLはすべて取得を試みる（ブラウザの User-Agent を付け、失敗時は
- *   1回だけ再試行する）。画像でない応答（HTMLページ等）は画像として扱わない
- * - 取得できた画像は全枚ドライブへ公開し、events_images タブへ
- *   （id / imageCount / imageUrls のJSON配列）で書く。スマホ対応版はこのタブと
- *   GitHub側の対応表のうち「枚数の多い方」を表示に使うため、新規登録では
+ * 画像の扱いについて（2026-12-06 見直し）:
+ * - 提出された画像URLは、そのままイベントの画像として登録する（ドライブへの
+ *   コピーはしない）。提出URLは公式サイト等の公開URLで、スマホ対応版は
+ *   そのまま表示できる。ドライブ経由にすると、承認スコープ不足で自動実行が
+ *   全滅する・取得失敗で公演ごと保留になる・表示がドライブの制限に左右される、
+ *   という問題があったため、登録経路からは外した
+ * - 画像の取得可否で公演の登録を止めない。URLが後で切れていた場合は、
+ *   補完の再提出で差し替える
+ * - 提出された画像は全枚 events_images タブへ（id / imageCount /
+ *   imageUrls のJSON配列）で書く。スマホ対応版はこのタブと GitHub側の
+ *   対応表のうち「枚数の多い方」を表示に使うため、新規登録では
  *   提出された枚数がそのまま表示枚数になる
- * - 一部の画像だけ取得できた場合は、取れた分で登録し、処理メモに
- *   「画像N枚中M枚を公開」と残す。全滅の場合は保留にする
- * - 同じ画像URLの再提出で二重にコピーしないよう、「画像公開台帳」タブに
- *   元URL→公開URLの対応を記録し、再利用する（台帳は自動で作られる）
+ * - 「画像なし（公式に存在しない）」の明記は、画像URL欄・指摘・提案内容欄の
+ *   どちらに書かれていても有効とする
  * - 既知の制限: 既存イベントへの画像追加で、そのイベントに GitHub 側の対応表
  *   （assets/event-images.json）にシート側より多い枚数がある場合、追加分は
  *   対応表の次回再生成まで表示に出ないことがある。処理メモにその旨は残る
@@ -63,6 +65,13 @@ var LITE_COLS = ['id','title','date','dateEnd','timeLabel','startMin','endMin','
 var DETAILS_COLS = ['id','performers','description','linkWeb','linkTicket','linkX','linkInstagram','organizerName','notes','venues','ticketLinks','viewingOptions','linkEventPage'];
 
 // ===== 設置 =====
+// 対象は公開シート固定（2026-12-06）: どのプロジェクトに貼っても公開シートを処理する
+var KG_PUBLIC_SHEET_ID = '1oUuy1PvoQgNa5f1HoXqMHgLUfdPW_ctVNxyHih0cNbw';
+function kgPublicSs_() {
+  try { var ss = SpreadsheetApp.openById(KG_PUBLIC_SHEET_ID); if (ss) return ss; } catch (e) {}
+  return SpreadsheetApp.getActiveSpreadsheet();
+}
+
 function kgSetup() {
   var triggers = ScriptApp.getProjectTriggers();
   for (var i = 0; i < triggers.length; i++) {
@@ -76,7 +85,7 @@ function kgPromoteIntake() {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(1000)) return; // 前の実行がまだ動いている
   try {
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var ss = kgPublicSs_();
     var intake = ss.getSheetByName('外部AI入力');
     var eventsSheet = ss.getSheetByName('events');
     var liteSheet = ss.getSheetByName('events_lite');
@@ -87,17 +96,19 @@ function kgPromoteIntake() {
 
     var inHead = headerIndex(intake);
     var evHead = headerIndex(eventsSheet);
-    var venueMap = buildVenueMap(venuesSheet); // 会場名 -> {area, prefecture}
+    var venueMap = buildVenueMap(venuesSheet, liteSheet); // 会場名 -> {area, prefecture}
     var eventsData = eventsSheet.getDataRange().getValues();
     var maxId = 0;
     var byIdRow = {};   // id -> events の行番号（1始まり、ヘッダー含む）
-    var dupKeys = {};   // title|date|venue -> id
+    var dupKeys = {};   // title|date|venue -> [{id, timeLabel}]（2部制など同名公演は時刻で区別する）
     for (var r = 1; r < eventsData.length; r++) {
       var id = parseInt(eventsData[r][evHead['id']], 10);
       if (!isNaN(id)) {
         if (id > maxId) maxId = id;
         byIdRow[id] = r + 1;
-        dupKeys[dupKey(eventsData[r][evHead['title']], eventsData[r][evHead['date']], eventsData[r][evHead['venue']])] = id;
+        var dk0 = dupKey(eventsData[r][evHead['title']], eventsData[r][evHead['date']], eventsData[r][evHead['venue']]);
+        if (!dupKeys[dk0]) dupKeys[dk0] = [];
+        dupKeys[dk0].push({ id: id, timeLabel: String(eventsData[r][evHead['timeLabel']] || '').trim() });
       }
     }
 
@@ -133,9 +144,9 @@ function handleIntakeRow_(ss, intake, rowNum, row, inHead, ctx) {
   if (!title || !date || !venue) return setIntakeResult_(intake, rowNum, inHead, '保留', '必須不足（イベント名・開催日・会場のいずれかが空）');
   if (!v('根拠URL')) return setIntakeResult_(intake, rowNum, inHead, '保留', '根拠URLが無い（一次情報のURLが必須）');
 
-  // 画像URLの解釈
+  // 画像URLの解釈（「画像なし」の明記は画像URL欄・指摘欄のどちらでも有効）
   var noteText = v('指摘・提案内容');
-  var noImage = /画像なし/.test(noteText);
+  var noImage = /画像なし/.test(noteText) || /画像なし/.test(v('画像URL'));
   var srcUrls = splitUrls(v('画像URL'));
   if (srcUrls.length === 0 && !noImage) {
     return setIntakeResult_(intake, rowNum, inHead, '保留', '画像URLが無く、「画像なし（公式に存在しない）」の明記も無い');
@@ -143,32 +154,35 @@ function handleIntakeRow_(ss, intake, rowNum, row, inHead, ctx) {
 
   // 補完モード（対象イベントIDあり）
   if (!isNaN(targetId) && ctx.byIdRow[targetId]) {
-    var pubR = publishImages_(ss, srcUrls, targetId);
+    var pubR = { urls: srcUrls, failed: 0 }; // 提出URLをそのまま使う（ドライブ経由にしない）
     fillExisting_(ss, ctx, targetId, row, inHead, pubR.urls);
     logChange_(ss, '外部AI入力', v('記入者'), '補完', targetId, title, '空欄補完・画像' + pubR.urls.length + '枚');
     return setIntakeResult_(intake, rowNum, inHead, '補完済み（id ' + targetId + '）',
       nowLabel_() + ' Apps Script処理: 既存イベントの空欄を補完' + imageNote_(srcUrls, pubR));
   }
 
-  // 重複チェック（タイトル・日付・会場が完全一致する既存があるものは自動登録しない）
+  // 重複チェック（タイトル・日付・会場・時刻まで一致する既存があるものは自動登録しない。
+  // 2部制など同名・同日・同会場でも時刻が違えば別の部として登録する）
   var dk = dupKey(title, date, venue);
-  if (ctx.dupKeys[dk]) {
+  var dupList = ctx.dupKeys[dk] || [];
+  var exactDup = null;
+  for (var di = 0; di < dupList.length; di++) {
+    if (dupList[di].timeLabel === v('時刻ラベル')) { exactDup = dupList[di]; break; }
+  }
+  if (exactDup) {
     return setIntakeResult_(intake, rowNum, inHead, '保留',
-      '掲載済みの可能性（id ' + ctx.dupKeys[dk] + ' とタイトル・日付・会場が一致）。補完なら対象イベントIDを入れて再提出');
+      '掲載済みの可能性（id ' + exactDup.id + ' とタイトル・日付・会場・時刻が一致）。補完なら対象イベントIDを入れて再提出');
   }
 
   // 会場プロフィールからエリア・府県を引く（引けない会場は判断が要るので保留）
   var vp = ctx.venueMap[venue];
-  if (!vp) {
-    return setIntakeResult_(intake, rowNum, inHead, '保留', '会場「' + venue + '」が venues タブに無く、エリア・府県を特定できない');
+  if (!vp || !vp.prefecture || !vp.area) {
+    return setIntakeResult_(intake, rowNum, inHead, '保留', '会場「' + venue + '」が venues タブに無いか、エリア・府県を特定できない');
   }
 
-  // 新規登録
+  // 新規登録（画像は提出URLをそのまま登録し、取得可否で登録を止めない）
   var newId = ctx.nextId();
-  var pub = publishImages_(ss, srcUrls, newId);
-  if (srcUrls.length > 0 && pub.urls.length === 0) {
-    return setIntakeResult_(intake, rowNum, inHead, '保留', '画像を1枚も取得できなかった（URL切れ・取得拒否・画像でない応答の可能性）');
-  }
+  var pub = { urls: srcUrls, failed: 0 };
   var times = parseTimes_(v('時刻ラベル'));
   var priceInfo = parsePrice_(v('料金'));
   var ev = {
@@ -189,7 +203,8 @@ function handleIntakeRow_(ss, intake, rowNum, row, inHead, ctx) {
     ctx.imagesSheet.appendRow([String(newId), String(pub.urls.length), JSON.stringify(pub.urls)]);
   }
   ctx.byIdRow[newId] = ctx.eventsSheet.getLastRow();
-  ctx.dupKeys[dk] = newId;
+  if (!ctx.dupKeys[dk]) ctx.dupKeys[dk] = [];
+  ctx.dupKeys[dk].push({ id: newId, timeLabel: v('時刻ラベル') });
   logChange_(ss, '外部AI入力', v('記入者'), '新規登録', newId, title, '画像' + pub.urls.length + '枚');
   return setIntakeResult_(intake, rowNum, inHead, '掲載済み（id ' + newId + '）',
     nowLabel_() + ' Apps Script処理: 新規登録' + imageNote_(srcUrls, pub));
@@ -319,8 +334,7 @@ function imageLedger_(ss) {
 
 function imageNote_(srcUrls, pubR) {
   if (!srcUrls.length) return '（画像なし）';
-  if (pubR.failed === 0) return '（画像' + pubR.urls.length + '枚をドライブへ公開）';
-  return '（画像' + srcUrls.length + '枚中' + pubR.urls.length + '枚を公開、' + pubR.failed + '枚は取得失敗）';
+  return '（画像' + pubR.urls.length + '枚）';
 }
 
 // 更新履歴タブへ1行残す（第三者が更新したことが後から分かるようにするため）
@@ -359,25 +373,69 @@ function appendRowByHeader_(sheet, cols, obj) {
   sheet.appendRow(row);
 }
 
-function buildVenueMap(venuesSheet) {
+function buildVenueMap(venuesSheet, liteSheet) {
   var map = {};
   if (!venuesSheet) return map;
+  // 既存イベントから「会場キー -> エリア・府県の最頻値」と「自治体 -> エリアの最頻値」を作る
+  var evStat = {};   // venue -> {area:{}, prefecture:{}}
+  var muniArea = {}; // 自治体 -> {area: 件数}
+  if (liteSheet) {
+    var lh = headerIndex(liteSheet);
+    var ld = liteSheet.getDataRange().getValues();
+    for (var i = 1; i < ld.length; i++) {
+      var vn = String(ld[i][lh['venue']] || '').trim();
+      var ar = String(ld[i][lh['area']] || '').trim();
+      var pf = String(ld[i][lh['prefecture']] || '').trim();
+      if (!vn) continue;
+      if (!evStat[vn]) evStat[vn] = { area: {}, prefecture: {} };
+      if (ar) evStat[vn].area[ar] = (evStat[vn].area[ar] || 0) + 1;
+      if (pf) evStat[vn].prefecture[pf] = (evStat[vn].prefecture[pf] || 0) + 1;
+      var mu = municipalityOf_(vn);
+      if (mu && ar) {
+        if (!muniArea[mu]) muniArea[mu] = {};
+        muniArea[mu][ar] = (muniArea[mu][ar] || 0) + 1;
+      }
+    }
+  }
   var head = headerIndex(venuesSheet);
   var data = venuesSheet.getDataRange().getValues();
-  // venues タブの列名ゆれに備え、名前・エリア・府県の列を探す
   var nameKey = pickKey_(head, ['name', '会場名', 'title']);
-  var areaKey = pickKey_(head, ['area', 'エリア']);
-  var prefKey = pickKey_(head, ['prefecture', '府県', '都道府県']);
+  var jsonKey = pickKey_(head, ['json']);
   if (nameKey == null) return map;
   for (var r = 1; r < data.length; r++) {
     var nm = String(data[r][head[nameKey]] || '').trim();
     if (!nm) continue;
-    map[nm] = {
-      area: areaKey != null ? String(data[r][head[areaKey]] || '').trim() : '',
-      prefecture: prefKey != null ? String(data[r][head[prefKey]] || '').trim() : ''
-    };
+    var prof = {};
+    if (jsonKey != null) {
+      try { prof = JSON.parse(String(data[r][head[jsonKey]] || '{}')) || {}; } catch (e) { prof = {}; }
+    }
+    var st = evStat[nm] || { area: {}, prefecture: {} };
+    var pref = String(prof.pr || '').trim() || prefectureFromAddress_(prof.ad) || modeOf_(st.prefecture) || '';
+    var area = String(prof.ar || '').trim() || modeOf_(st.area) || '';
+    if (!area) {
+      var mu2 = municipalityOf_(nm);
+      if (mu2 && muniArea[mu2]) area = modeOf_(muniArea[mu2]);
+    }
+    map[nm] = { area: area, prefecture: pref };
   }
   return map;
+}
+
+function modeOf_(counts) {
+  var best = '', bestN = 0;
+  for (var k in counts) if (counts[k] > bestN) { best = k; bestN = counts[k]; }
+  return best;
+}
+
+function municipalityOf_(venueKey) {
+  var m = String(venueKey || '').match(/（([^（）]+)）\s*$/);
+  return m ? m[1] : '';
+}
+
+function prefectureFromAddress_(ad) {
+  var s = String(ad || '').replace(/^〒?\s*\d{3}-\d{4}\s*/, '').trim();
+  var m = s.match(/^(東京都|北海道|京都府|大阪府|[^\s、]{2,3}県)/);
+  return m ? m[1] : '';
 }
 
 function pickKey_(head, cands) {
@@ -390,10 +448,17 @@ function dupKey(title, date, venue) {
 }
 
 function normalizeDate_(d) {
+  // セルが日付型（Dateオブジェクト）で返る場合も yyyy-MM-dd にそろえる
+  if (d && Object.prototype.toString.call(d) === '[object Date]' && !isNaN(d.getTime())) {
+    return Utilities.formatDate(d, 'Asia/Tokyo', 'yyyy-MM-dd');
+  }
   var s = String(d || '').trim().replace(/\//g, '-');
   var m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (!m) return s;
-  return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
+  if (m) return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
+  var months = { Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06', Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12' };
+  var m2 = s.match(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2})\s+(\d{4})/);
+  if (m2) return m2[3] + '-' + months[m2[1]] + '-' + ('0' + m2[2]).slice(-2);
+  return s;
 }
 
 // 時刻ラベルから開始・終了（分）を推定する。開演/START を開始、終演/END を終了として優先
