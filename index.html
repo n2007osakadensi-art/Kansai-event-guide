@@ -1870,7 +1870,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v604';
+  window.__kgShell='v605';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -13076,6 +13076,14 @@ function startNetworkLoadInner(background){
           clearTimers();
           kgScheduleLoadRetry(true);
           if(!background){ els.updatedAt.textContent += "（詳細情報を取得できませんでした）"; }
+          /* 2026-12-06対策: 詳細の欠けだけで一覧の差し替えまで止めない。
+             カバー率が9割以上ある場合は、取得できた詳細との結合を「表示に
+             だけ」反映する（端末への保存は完全な結合が取れたときだけ行う。
+             v265の部分データ保存ガードは維持）。詳細が数件〜数十件欠けた
+             だけでキャッシュ表示中の端末に新着が出なくなる事故の再発防止 */
+          if(detCovered>=liteEvents.length*0.9){
+            try{ applyDataSafe(mergeDetails(liteEvents, allDet)); }catch(e){}
+          }
           if(allEvents.length) render();
           return;
         }
