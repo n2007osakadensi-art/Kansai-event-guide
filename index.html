@@ -1870,7 +1870,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v605';
+  window.__kgShell='v606';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -3263,13 +3263,16 @@
 <script>
 (function(){
 "use strict";
-var SHEET_URL = "https://docs.google.com/spreadsheets/d/1oUuy1PvoQgNa5f1HoXqMHgLUfdPW_ctVNxyHih0cNbw/gviz/tq?tqx=out:json&sheet=events";
-var SHEET_JSONP_BASE = "https://docs.google.com/spreadsheets/d/1oUuy1PvoQgNa5f1HoXqMHgLUfdPW_ctVNxyHih0cNbw/gviz/tq?sheet=events&tqx=out%3Ajson%3BresponseHandler%3A";
+/* gviz の headers=1 は必須（2026-12-06 v606）: 指定しないと gviz が見出し行を自動判定し、
+   全セルが文字列のシートでは約11,000行を見出しと誤判定して末尾数十件しか返さなくなる。
+   分割取得の2塊目以降は headers=0（先頭行もデータとして取る）。外すと読み込みが壊れる */
+var SHEET_URL = "https://docs.google.com/spreadsheets/d/1oUuy1PvoQgNa5f1HoXqMHgLUfdPW_ctVNxyHih0cNbw/gviz/tq?tqx=out:json&sheet=events&headers=1";
+var SHEET_JSONP_BASE = "https://docs.google.com/spreadsheets/d/1oUuy1PvoQgNa5f1HoXqMHgLUfdPW_ctVNxyHih0cNbw/gviz/tq?sheet=events&headers=1&tqx=out%3Ajson%3BresponseHandler%3A";
 /* タブ別の取得URL（初回読み込み軽量化：events_lite 先行＋events_details 結合。
    仕様は docs ではなく hidden_files/lite-first-loading-spec-20261123.md） */
 var SHEET_BASE = "https://docs.google.com/spreadsheets/d/1oUuy1PvoQgNa5f1HoXqMHgLUfdPW_ctVNxyHih0cNbw/gviz/tq";
-function sheetFetchUrl(name){ return SHEET_BASE + "?tqx=out:json&sheet=" + name; }
-function sheetJsonpBase(name){ return SHEET_BASE + "?sheet=" + name + "&tqx=out%3Ajson%3BresponseHandler%3A"; }
+function sheetFetchUrl(name){ return SHEET_BASE + "?tqx=out:json&sheet=" + name + "&headers=1"; }
+function sheetJsonpBase(name){ return SHEET_BASE + "?sheet=" + name + "&headers=1&tqx=out%3Ajson%3BresponseHandler%3A"; }
 var FIELDS = ["id","title","date","dateEnd","timeLabel","startMin","endMin","venue","area","prefecture","category","categories","price","performers","description","linkWeb","linkTicket","linkX","linkInstagram","organizerName","imageUrl","isFree","priceClass"];
 
 /* カテゴリの正規順序（ガイド本体 EVENT_CATEGORIES と同一・全29種）。
@@ -12639,7 +12642,7 @@ function loadViaFetchChunks(sheetName, done, fail){
     /* 塊の上限まで全部満杯なら、まだ先にデータがある＝未完了として失敗扱い */
     if(chunks>=MAXCH){ finishFail(new Error("分割取得の上限を超えました")); return; }
     var end=start+CH-1;
-    var url=SHEET_BASE+"?tqx=out:json&sheet="+sheetName+"&range=A"+start+":"+lastCol+end;
+    var url=SHEET_BASE+"?tqx=out:json&sheet="+sheetName+"&range=A"+start+":"+lastCol+end+(start===1?"&headers=1":"&headers=0");
     kgFetchText(url, 30000, function(text){
       var j;
       try{ j=kgGvizTableFromText(text); }
