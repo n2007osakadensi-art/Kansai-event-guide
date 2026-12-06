@@ -1881,7 +1881,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v610';
+  window.__kgShell='v611';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -3558,6 +3558,12 @@ function parseGvizObject(json){
      2026-11-30 に追加。列が無いタブ／旧データでは空リスト） */
   var venuesIdx=null;
   Object.keys(idx).forEach(function(k){ if(k.toLowerCase()==="venues") venuesIdx=idx[k]; });
+  /* 出演メンバー／欠席メンバー（events_details の末尾列として 2026-12-06 追加。
+     アーティスト・グループとは別に、その公演に出るメンバーと欠席メンバーを
+     記録するための列。NMB48 のようにチーム・選抜での出演が主の公演向け。
+     列が無いタブ／旧データでは空） */
+  var apmIdx=null, abmIdx=null;
+  Object.keys(idx).forEach(function(k){ var lk2=k.toLowerCase(); if(lk2==="appearingmembers") apmIdx=idx[k]; if(lk2==="absentmembers") abmIdx=idx[k]; });
   /* イベント詳細ページURL列（シート列 linkEventPage・ヘッダー名で取得。
      events_details の末尾列として 2026-12-04 に追加。公式サイト（linkWeb）
      とは別項目。列が無いタブ／旧データでは空） */
@@ -3597,6 +3603,8 @@ function parseGvizObject(json){
     ev.relatedIds = relIdx==null ? [] : parseRelatedIds(rawCellValue(c[relIdx]));
     ev.notes = notesIdx==null ? "" : String(rawCellValue(c[notesIdx])||"").trim();
     ev.venuesList = venuesIdx==null ? [] : parseVenuesCell(rawCellValue(c[venuesIdx]));
+    ev.appearingMembers = apmIdx==null ? "" : String(rawCellValue(c[apmIdx])||"").trim();
+    ev.absentMembers = abmIdx==null ? "" : String(rawCellValue(c[abmIdx])||"").trim();
     ev.linkEventPage = lepIdx==null ? "" : String(rawCellValue(c[lepIdx])||"").trim();
     ev.ticketLinks = tkIdx==null ? [] : parseTicketLinksCell(rawCellValue(c[tkIdx]));
     ev.viewingOptions = voIdx==null ? [] : parseViewingOptionsCell(rawCellValue(c[voIdx]));
@@ -9487,6 +9495,8 @@ function openModal(ev){
     + '<dt>カテゴリ</dt><dd>'+esc(evCategories(ev).join("、")||"—")+'</dd>'
     + (ev.price||pc?'<dt>料金</dt><dd>'+esc(ev.price||"")+(pc?(ev.price?" ":"")+'<span class="badge-long">'+PRICE_LABELS[pc]+'</span>':"")+'</dd>':"")+extrasHTML(ev)
     + (ev.organizerName?'<dt>主催</dt><dd><button type="button" class="venue-link" data-org-open="'+esc(ev.organizerName)+'">'+esc(ev.organizerName)+'</button></dd>':"")
+    + (ev.appearingMembers?'<dt>出演メンバー</dt><dd>'+esc(ev.appearingMembers)+'</dd>':"")
+    + (ev.absentMembers?'<dt>欠席メンバー</dt><dd>'+esc(ev.absentMembers)+'</dd>':"")
     + '</dl>'
     + (links? '<h3 style="margin:20px 0 8px;font-size:15px">チケット・公式リンク</h3><div class="link-row" style="margin-top:0">'+links+'</div>':"")
     + viewingChipsHTML(ev)
@@ -13726,6 +13736,8 @@ function mergeDetails(events, detEvents){
     out.organizerName=d.organizerName||"";
     out.notes=d.notes||"";
     out.venuesList=d.venuesList||[];
+    out.appearingMembers=d.appearingMembers||"";
+    out.absentMembers=d.absentMembers||"";
     if(d.ticketLinks && d.ticketLinks.length) out.ticketLinks=d.ticketLinks;
     if(d.viewingOptions && d.viewingOptions.length) out.viewingOptions=d.viewingOptions;
     out._perfList=splitPerfs(out.performers);
