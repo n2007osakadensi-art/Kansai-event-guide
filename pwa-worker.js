@@ -9,7 +9,7 @@
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v614';
+var CACHE_NAME=CACHE_PREFIX+'v615';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
@@ -102,7 +102,15 @@ self.addEventListener('fetch',function(event){
     event.respondWith((async function(){
       var cache=await caches.open(IMG_CACHE);
       var hit=await cache.match(request);
-      if(hit)return hit;
+      if(hit){
+        /* 差し替え反映（v615）: キャッシュを即返しつつ裏で取り直し、
+           次に表示するときは新しい画像にする。従来はキャッシュ優先のみで、
+           同じURLのまま画像が差し替わっても端末に反映されなかった */
+        event.waitUntil((async function(){
+          try{ var r2=await fetch(request); if(r2&&(r2.status===200||r2.type==='opaque')){ await cache.put(request,r2.clone()); trimImgCache(cache); } }catch(e){}
+        })());
+        return hit;
+      }
       try{
         var resp=await fetch(request);
         if(resp&&(resp.status===200||resp.type==='opaque')){

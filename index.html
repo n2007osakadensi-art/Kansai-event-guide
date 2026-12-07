@@ -670,8 +670,10 @@
   .perf.on{border-color:var(--oshi);background:var(--oshi-bg);color:var(--ink)}
   .perf .star{color:var(--oshi);margin-right:4px}
   .perf-hint{font-size:12.5px;color:var(--muted);margin-top:6px}
-  .perf-next{border:1.5px solid var(--line);background:var(--surface2);color:var(--muted);border-radius:999px;padding:7px 10px;font-size:12px;font-weight:600;min-height:40px;cursor:pointer}
-  .perf-next-box{margin-top:10px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;font-size:13.5px;line-height:1.8}
+  .mawari-list{display:flex;flex-direction:column;gap:8px}
+  .mawari-line{display:flex;align-items:stretch;gap:8px}
+  .mawari-name{border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 12px;font-size:13.5px;font-weight:600;min-height:38px;cursor:pointer;flex:none}
+  .mawari-next{flex:1;text-align:left;border:1.5px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:12px;padding:8px 12px;font-size:13.5px;line-height:1.5;cursor:pointer;min-height:38px}
   .ads-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
   .ads-date{border:1.5px solid var(--line);border-radius:8px;padding:6px 8px;font-size:13.5px;background:var(--surface);color:var(--ink)}
   .ads-row{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;color:inherit}
@@ -1881,7 +1883,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v614';
+  window.__kgShell='v615';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -9444,6 +9446,10 @@ function viewingChipsHTML(ev){
 }
 function openModal(ev){
   currentEv=ev;
+  /* 画像の追加・差し替えの反映を早める（v615）: 詳細を開くたびに、
+     5分あいていれば複数画像タブを取り直す（内部でスロットル済み。
+     増えた場合は applyEventImages が開いている詳細を作り直す） */
+  try{ refreshEventImages(); }catch(e){}
   learnFromEvent(ev, 1);
   kgViewCount(ev.id);
   var isFav=favEvents.has(String(ev.id));
@@ -9517,8 +9523,8 @@ function openModal(ev){
     + (links? '<h3 style="margin:20px 0 8px;font-size:15px">チケット・公式リンク</h3><div class="link-row" style="margin-top:0">'+links+'</div>':"")
     + viewingChipsHTML(ev)
     + (ev._perfList.length? '<h3 style="margin:20px 0 8px;font-size:15px">出演者</h3><div class="perf-list">'
-        + ev._perfList.map(function(p){ var on=favPerfs.has(p); return '<button class="perf'+(on?" on":"")+'" type="button" data-perf="'+esc(p)+'" aria-pressed="'+on+'">'+esc(p)+'</button><button class="perf-next" type="button" data-perf-next="'+esc(p)+'">次の予定</button>'; }).join("")
-        + '</div><div id="perfNextBox"></div><p class="perf-hint">出演者名をタップすると、その出演者のプロフィールが開きます（推しの登録もできます）。「次の予定」では、その日の残りの出演を確認できます。</p>' : (ev.performersNone? '<h3 style="margin:20px 0 8px;font-size:15px">出演者</h3><p>出演者なし</p>' : ""))
+        + ev._perfList.map(function(p){ var on=favPerfs.has(p); return '<button class="perf'+(on?" on":"")+'" type="button" data-perf="'+esc(p)+'" aria-pressed="'+on+'">'+esc(p)+'</button>'; }).join("")
+        + '</div><p class="perf-hint">出演者名をタップすると、その出演者のプロフィールが開きます（推しの登録もできます）。</p>' + mawariHTML(ev) : (ev.performersNone? '<h3 style="margin:20px 0 8px;font-size:15px">出演者</h3><p>出演者なし</p>' : ""))
     + perfCalSection(ev)
     + '<h3 style="margin:20px 0 8px;font-size:15px">詳細・タイムテーブル</h3>'+descHTML
     + '<div class="heat-box"><div class="heat-title">気持ちの度合い（もう一度押すと解除）</div><div class="heat-row" role="group" aria-label="気持ちの度合い">'
@@ -9997,8 +10003,15 @@ function openModal(ev){
       openDirDetail("artist", name);
     });
   });
-  els.modal.querySelectorAll("[data-perf-next]").forEach(function(b){
-    b.addEventListener("click", function(){ showPerfNext(ev, b.getAttribute("data-perf-next")); });
+  els.modal.querySelectorAll("[data-mawari-ev]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var t=null;
+      allEvents.forEach(function(e){ if(String(e.id)===b.getAttribute("data-mawari-ev")) t=e; });
+      if(t) openModal(t);
+    });
+  });
+  els.modal.querySelectorAll("[data-mawari-ads]").forEach(function(b){
+    b.addEventListener("click", function(){ openAds(b.getAttribute("data-mawari-ads"), ev.date); });
   });
   els.modal.querySelectorAll("[data-venue-open]").forEach(function(b){
     b.addEventListener("click", function(){
@@ -18420,32 +18433,38 @@ function renderAds(){
   panel.querySelectorAll("[data-ads-nav]").forEach(function(b){ b.addEventListener("click", function(){ var n=Number(b.getAttribute("data-ads-nav")); adsState.date = n===0? todayStr() : adsShiftDate(adsState.date, n); renderAds(); }); });
   panel.querySelectorAll("[data-ads-ev]").forEach(function(b){ b.addEventListener("click", function(){ var en=adsState.entries[Number(b.getAttribute("data-ads-ev"))]; if(en){ closeAds(); openModal(en.ev); } }); });
 }
-/* イベント詳細の出演者「次の予定」（v607）: その公演の日の残りの出演から直近を出す */
-function showPerfNext(curEv, perfName){
-  var box=document.getElementById("perfNextBox"); if(!box) return;
+/* その日の回し要約（v615、Kota指摘で v607 の出演者チップ横「次の予定」
+   ボタンを廃止し差し替え）: その公演の出演者のうち、その日に次の出演が
+   ある人だけを1人1行で下にまとめて出す。次の出演が誰も無い公演では
+   何も出ないので、出演者欄は名前チップだけの従来表示に戻る */
+function perfNextEntry(curEv, perfName){
   var name=resolveArtistName(perfName);
   var date=curEv.date;
   var entries=adsDayEntries(name, date);
   var idx=-1;
   entries.forEach(function(en, i){ if(String(en.ev.id)===String(curEv.id)) idx=i; });
-  var next=null;
-  if(idx>=0){ next=entries[idx+1]||null; }
-  else {
-    var curAct=adsStageFor(curEv, name, date);
-    var curStart=curAct? curAct.s : (curEv.startMin!=null? curEv.startMin : null);
-    for(var i=0;i<entries.length;i++){ var en2=entries[i]; if(String(en2.ev.id)===String(curEv.id)) continue; if(curStart==null || (en2.start!=null && en2.start>curStart)){ next=en2; break; } }
-  }
-  var h='<div class="perf-next-box"><b>'+esc(perfName)+'</b>：';
-  if(next){
-    h+='次の予定は '+esc(adsFmtMin(next.start))+'「'+esc(next.ev.title||"")+'」'+(next.ev.venue? '（'+esc(next.ev.venue)+'）' : "")
-      +' <button type="button" class="mini-btn" id="perfNextOpen">開く</button>';
-  } else {
-    h+='今日の次の予定はありません。';
-  }
-  h+=' <button type="button" class="mini-btn" id="perfNextDay">この日の回しスケジュール</button></div>';
-  box.innerHTML=h;
-  var ob=document.getElementById("perfNextOpen"); if(ob && next) ob.addEventListener("click", function(){ openModal(next.ev); });
-  var db=document.getElementById("perfNextDay"); if(db) db.addEventListener("click", function(){ openAds(name, date); });
+  if(idx>=0) return entries[idx+1]||null;
+  var curAct=adsStageFor(curEv, name, date);
+  var curStart=curAct? curAct.s : (curEv.startMin!=null? curEv.startMin : null);
+  for(var i=0;i<entries.length;i++){ var en2=entries[i]; if(String(en2.ev.id)===String(curEv.id)) continue; if(curStart==null || (en2.start!=null && en2.start>curStart)) return en2; }
+  return null;
+}
+function mawariHTML(ev){
+  if(!ev._perfList || !ev._perfList.length) return "";
+  var lines=[];
+  ev._perfList.forEach(function(p){
+    var nx=perfNextEntry(ev, p);
+    if(nx) lines.push({name:p, next:nx});
+  });
+  if(!lines.length) return "";
+  var h='<h3 style="margin:20px 0 8px;font-size:15px">その日の回し（次の出演）</h3><div class="mawari-list">';
+  lines.forEach(function(L){
+    var nx=L.next;
+    h+='<div class="mawari-line"><button type="button" class="mawari-name" data-mawari-ads="'+esc(L.name)+'">'+esc(L.name)+'</button>'
+      +'<button type="button" class="mawari-next" data-mawari-ev="'+esc(nx.ev.id)+'">次は '+esc(adsFmtMin(nx.start))+'「'+esc(nx.ev.title||"")+'」'+(nx.ev.venue? '（'+esc(nx.ev.venue)+'）' : "")+' ›</button></div>';
+  });
+  h+='</div><p class="perf-hint">名前をタップすると、その人の1日スケジュールが開きます。</p>';
+  return h;
 }
 function openProfSheet(kind, name){
   if(kind==="artist") name=resolveArtistName(name);
