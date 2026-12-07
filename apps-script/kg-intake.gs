@@ -1,4 +1,4 @@
-// version: 2026-12-08a
+// version: 2026-12-08c
 /**
  * 関西イベントガイド: 外部AI入力の自動取り込み（Apps Script）
  *
@@ -315,7 +315,7 @@ function kgImageFailClear_(ss, url) {
 
 function handleIntakeRow_(ss, intake, rowNum, row, inHead, ctx) {
 function v(name) { return String(row[inHead[name]] || '').trim();}
-var title = v('イベント名'), date = v('開催日'), venue = v('会場');
+var title = v('イベント名'), date = normalizeDate_(v('開催日')), venue = v('会場');
 var targetId = parseInt(v('対象イベントID'), 10);
 
 // 必須チェック
@@ -348,7 +348,7 @@ return setIntakeResult_(intake, rowNum, inHead, '保留', '画像URLが無く、
 // 補完・変更モード（対象イベントIDあり）
 if (!isNaN(targetId) && ctx.byIdRow[targetId]) {
 var clearImage = /\[画像クリア\]/.test(noteText);
-var allowOverwrite = clearImage || /\[上書き\]|||会場変更|TT変更|タイムテーブル変更|出演者変更|欠席/.test(noteText + ' ' + title);
+var allowOverwrite = clearImage || /\[上書き\]|会場変更|TT変更|タイムテーブル変更|出演者変更|欠席/.test(noteText + ' ' + title);
 var pubR = clearImage? { urls: [], failed: 0}: { urls: srcUrls, failed: 0};
 fillExisting_(ss, ctx, targetId, row, inHead, pubR.urls, allowOverwrite, clearImage);
 var modeLabel = allowOverwrite? '変更上書き': '補完';
@@ -384,7 +384,7 @@ var times = parseTimes_(timeLabelN);
 var priceInfo = parsePrice_(v('料金'));
 var tickUrls = splitUrls(v('チケットリンク'));
 var ev = {
-id: String(newId), title: title, date: date, dateEnd: v('終了日'), timeLabel: timeLabelN,
+id: String(newId), title: title, date: date, dateEnd: normalizeDate_(v('終了日')), timeLabel: timeLabelN,
 startMin: times.start, endMin: times.end, venue: venue, area: vp.area, prefecture: vp.prefecture,
 category: v('カテゴリ'), categories: v('カテゴリ'), price: v('料金'),
 performers: v('出演者'), description: v('詳細・タイムテーブル'),
@@ -524,7 +524,7 @@ function fillExisting_(ss, ctx, id, row, inHead, pubUrls, allowOverwrite, clearI
   var times = parseTimes_(timeLabelN);
   var tickUrls = splitUrls(v('チケットリンク'));
   var fills = {
-    title: v('イベント名'), date: v('開催日'), dateEnd: v('終了日'), timeLabel: timeLabelN,
+    title: v('イベント名'), date: normalizeDate_(v('開催日')), dateEnd: normalizeDate_(v('終了日')), timeLabel: timeLabelN,
     startMin: times.start, endMin: times.end, venue: v('会場'), venueSpaceNote: v('会場補足'),
     category: v('カテゴリ'), categories: v('カテゴリ'), price: v('料金'),
     performers: v('出演者'), description: v('詳細・タイムテーブル'),
