@@ -1883,7 +1883,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v616';
+  window.__kgShell='v617';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -12558,7 +12558,7 @@ function applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite){
      表示用 allEvents にはこの端末の送信分を重ねたものを使う。
      キャッシュ保存はシート由来データに対して行われるため、反映待ちは混ざらない */
   lastSheetEvents=events;
-  allEvents=mergePendingEvents(events);
+  allEvents=kgWithProvisionals(mergePendingEvents(events));
   applyPopularity();
   attachVenueSupp();
   var shownAt = cachedSavedAt ? new Date(cachedSavedAt) : new Date();
@@ -13454,6 +13454,139 @@ function loadSpecialItems(){
   script.src=sheetJsonpBase("特集のみ")+cbName+"&_="+Date.now();
   document.head.appendChild(script);
 }
+/* ---------- 外部AI提出の仮表示（v617、Kota指示 2026-12-07） ----------
+   「外部AI入力」タブの未処理の提出を、GASの正式処理を待たずに
+   そのまま表示へ重ねる。GASは裏で今までどおり正式化し、正式な
+   イベントが events タブへ入れば三点照合で仮表示は消える。
+   GASが止まっても提出は画面に出続けるための保険の経路。
+   列: 0処理状況 1対象イベントID 2イベント名 3開催日 4終了日
+   5時刻ラベル 6会場 7会場補足 8カテゴリ 9料金 10出演者 11詳細
+   12チケットリンク 13公式リンク 14画像URL 20出演メンバー 21欠席メンバー */
+var intakeProvRows=null, provStarted=false;
+function kgProvTimes(label){
+  var s=String(label||""), start=null, end=null, all=[];
+  var re=/(\d{1,2})[:：](\d{2})/g, m;
+  while((m=re.exec(s))){ all.push({min:(+m[1])*60+(+m[2]), idx:m.index}); }
+  if(!all.length) return [null, null];
+  function near(keyword){
+    for(var i=0;i<all.length;i++){
+      var before=s.slice(Math.max(0, all[i].idx-6), all[i].idx);
+      if(before.indexOf(keyword)>=0) return all[i].min;
+    }
+    return null;
+  }
+  start=near("開演"); if(start==null) start=near("開始");
+  if(start==null) start=all[0].min;
+  end=near("終演"); if(end==null) end=near("終了");
+  if(end==null && all.length>1 && all[all.length-1].min>start) end=all[all.length-1].min;
+  return [start, end];
+}
+function kgProvEvent(p){
+  var times=kgProvTimes(p.timeLabel);
+  var area="", prefecture="";
+  try{
+    var vs=buildVenues();
+    for(var i=0;i<vs.length;i++){ if(vs[i].name===p.venue){ area=vs[i].area||""; prefecture=vs[i].prefecture||""; break; } }
+  }catch(e){}
+  var cat=p.category||"その他";
+  return {
+    id:"tmp-"+p.row, provisional:true,
+    title:p.title, date:p.date, dateEnd:p.dateEnd||"",
+    timeLabel:p.timeLabel, startMin:times[0], endMin:times[1],
+    venue:p.venue, venueSpaceNote:p.venueSpaceNote||"", vs:p.venueSpaceNote||"",
+    area:area, prefecture:prefecture,
+    category:cat, categories:cat,
+    price:p.price, isFree:/無料/.test(p.price||""), priceClass:"",
+    performers:p.performers, _perfList:splitPerfs(p.performers),
+    performersNone:false,
+    description:p.description,
+    linkWeb:p.linkWeb, linkTicket:p.ticketUrls[0]||"",
+    ticketLinks:p.ticketUrls.slice(),
+    linkX:"", linkInstagram:"", linkEventPage:"",
+    organizerName:"",
+    imageUrl:p.imageUrls[0]||"",
+    sheetImageUrls:p.imageUrls.length? JSON.stringify(p.imageUrls) : null,
+    appearingMembers:p.appearingMembers||"", absentMembers:p.absentMembers||"",
+    notes:"", views:0, impressions:0, relatedIds:[], venuesList:[]
+  };
+}
+function kgWithProvisionals(list){
+  if(!intakeProvRows || !intakeProvRows.length) return list;
+  var out=list.slice(), changed=false;
+  var byId={};
+  out.forEach(function(ev){ byId[String(ev.id)]=ev; });
+  intakeProvRows.forEach(function(p){
+    if(p.targetId){
+      var base=byId[p.targetId]; if(!base) return;
+      var idx=out.indexOf(base); if(idx<0) return;
+      var cp=null;
+      function fill(key, val){ if(val && !String(base[key]||"").trim()){ if(!cp){ cp={}; for(var k in base) cp[k]=base[k]; } cp[key]=val; } }
+      fill("description", p.description); fill("price", p.price);
+      fill("timeLabel", p.timeLabel); fill("imageUrl", p.imageUrls[0]||"");
+      fill("appearingMembers", p.appearingMembers); fill("absentMembers", p.absentMembers);
+      if(p.performers && !String(base.performers||"").trim() && !base.performersNone){
+        if(!cp){ cp={}; for(var k2 in base) cp[k2]=base[k2]; }
+        cp.performers=p.performers; cp._perfList=splitPerfs(p.performers);
+      }
+      if(cp){
+        if(p.timeLabel && !String(base.timeLabel||"").trim()){ var t=kgProvTimes(p.timeLabel); cp.startMin=t[0]; cp.endMin=t[1]; }
+        cp.provisional=true; out[idx]=cp; changed=true;
+      }
+      return;
+    }
+    var dup=out.some(function(ev){ return String(ev.title||"").trim()===p.title && ev.date===p.date && String(ev.venue||"").trim()===p.venue && String(ev.timeLabel||"").trim()===p.timeLabel; });
+    if(dup) return;
+    out.push(kgProvEvent(p)); changed=true;
+  });
+  return changed? out : list;
+}
+function kgProvApply(){
+  if(!lastSheetEvents || !intakeProvRows) return;
+  allEvents=kgWithProvisionals(mergePendingEvents(lastSheetEvents));
+  applyPopularity(); attachVenueSupp();
+  var upcomingN=allEvents.filter(function(ev){ return !isEnded(ev); }).length;
+  els.totalCount.innerHTML="掲載 <strong>"+allEvents.length.toLocaleString()+"件</strong>（開催予定・開催中 "+upcomingN.toLocaleString()+"件／終了 "+(allEvents.length-upcomingN).toLocaleString()+"件は既定で非表示）";
+  if(allEvents.length) render();
+}
+function loadProvisionalIntake(){
+  if(provStarted) return; provStarted=true;
+  var cbName="__kgProvCb"+(++loadSeq);
+  var settled=false;
+  var script=document.createElement("script");
+  var timer=setTimeout(function(){ finish(); }, 30000);
+  function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); }
+  window[cbName]=function(resp){
+    try{
+      var rows=(resp && resp.table && resp.table.rows)||[];
+      var out=[];
+      rows.forEach(function(r, ri){
+        if(!r || !r.c) return;
+        function cv(i){ var c=r.c[i]; if(!c) return ""; if(c.v!=null) return c.v; return ""; }
+        function cs(i){ return String(cv(i)||"").trim(); }
+        if(cs(0)) return; /* 処理状況が入っている行は正式化・保留済み */
+        var title=cs(2); if(!title || title==="イベント名") return;
+        var targetId=cs(1);
+        var date=spDateStr(cv(3));
+        if(!targetId && !date) return;
+        function splitUrls(s){ return String(s||"").split(/[\n、,]+/).map(function(x){ return x.trim(); }).filter(function(x){ return /^https?:\/\//.test(x); }); }
+        out.push({
+          row:ri+1, targetId:targetId, title:title, date:date, dateEnd:spDateStr(cv(4)),
+          timeLabel:cs(5), venue:cs(6), venueSpaceNote:cs(7), category:cs(8),
+          price:cs(9), performers:cs(10), description:cs(11),
+          ticketUrls:splitUrls(cv(12)), linkWeb:cs(13), imageUrls:splitUrls(cv(14)),
+          appearingMembers:cs(20), absentMembers:cs(21)
+        });
+      });
+      intakeProvRows=out;
+      kgProvApply();
+    }catch(e){}
+    finish();
+  };
+  script.onerror=function(){ finish(); };
+  script.async=true;
+  script.src=sheetJsonpBase("外部AI入力")+cbName+"&_="+Date.now();
+  document.head.appendChild(script);
+}
 function loadTags(){
   if(tagsStarted) return; tagsStarted=true;
   var cbName="__kgTagsCb"+(++loadSeq);
@@ -13681,6 +13814,7 @@ function refreshNotices(){ loadNotices(true); }
 loadNotices();
 loadTags();
 loadSpecialItems();
+loadProvisionalIntake();
 loadTagNg();
 loadPopularity();
 loadStamps();
