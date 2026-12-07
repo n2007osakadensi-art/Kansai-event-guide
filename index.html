@@ -1881,7 +1881,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v612';
+  window.__kgShell='v613';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -4177,8 +4177,14 @@ function expoGroupOf(ev){
   return null;
 }
 var EXPO_GROUP_ORDER={A:0,B:1,Dc:2,Dm:3,C:4,E:5};
+/* 特集のみの項目（シート「特集のみ」タブ由来。loadSpecialItems で入る）。
+   イベントではない情報（コラボメニュー等）で、通常の一覧・検索には出さず
+   対象の特集ページの中だけで表示する */
+var specialEvents=[];
 function expoBaseList(){
-  return allEvents.filter(function(ev){ return expoGroupOf(ev) && (showEnded || !isEnded(ev)); });
+  var base=allEvents.filter(function(ev){ return expoGroupOf(ev) && (showEnded || !isEnded(ev)); });
+  specialEvents.forEach(function(ev){ if(showEnded || !isEnded(ev)) base.push(ev); });
+  return base;
 }
 
 /* ---------- 追加の絞り込み軸（曜日・開始時間帯・会期） ---------- */
@@ -6197,7 +6203,7 @@ function filtered(){
         else if(ks.indexOf(xmasSub)<0) return false;
       }
     }
-    if(view==="expo" && !expoGroupOf(ev)) return false;
+    if(view==="expo" && !ev.spOnly && !expoGroupOf(ev)) return false;
     if(view==="seasonal"){
       var stk=seasonThemeById? seasonThemeById[String(ev.id)] : null;
       if(!stk) return false;
@@ -6206,7 +6212,7 @@ function filtered(){
     if(view==="theme" && !themeHit(ev, themeKey)) return false;
     return contentPass(ev, opts);
   };
-  var list=allEvents.filter(function(ev){ return passWith(ev); });
+  var list=(view==="expo" ? allEvents.concat(specialEvents) : allEvents).filter(function(ev){ return passWith(ev); });
   /* 救済（v103）: 検索（手入力・候補選択の両方）で、当たったイベントが
      終了分だけだった場合は終了分も表示する。通常時は終了表示トグルの
      設定どおりに隠す。候補を選んだ時だけ出る、という経路差は作らない */
@@ -6284,7 +6290,7 @@ function filtered(){
   if(view==="expo"){
     /* 特集ビューではグループ順（A・B・D参加確認・D言及のみ・C・E）→日付昇順に並べる */
     list.sort(function(a,b){
-      var ga=EXPO_GROUP_ORDER[expoGroupOf(a)]||0, gb=EXPO_GROUP_ORDER[expoGroupOf(b)]||0;
+      var ga=(a.spOnly && !expoGroupOf(a))?6:(EXPO_GROUP_ORDER[expoGroupOf(a)]||0), gb=(b.spOnly && !expoGroupOf(b))?6:(EXPO_GROUP_ORDER[expoGroupOf(b)]||0);
       if(ga!==gb) return ga-gb;
       if(a.date!==b.date) return a.date<b.date?-1:1;
       var as2=a.startMin==null?99999:a.startMin, bs2=b.startMin==null?99999:b.startMin;
@@ -8008,6 +8014,7 @@ function renderGrid(){
     var html="", lastG=null;
     currentList.forEach(function(ev){
       var g=expoGroupOf(ev);
+      if(!g && ev.spOnly) g="SP";
       if(g!==lastG){
         if(g==="A") html+='<h3 class="expo-group-h">夢洲とアフター万博</h3>';
         else if(g==="B") html+='<h3 class="expo-group-h">パビリオンの再展示・移設</h3>';
@@ -8015,6 +8022,7 @@ function renderGrid(){
         else if(g==="Dm"){ if(lastG!=="Dc") html+='<h3 class="expo-group-h">ミャクミャクがやってくる</h3>'; html+='<p class="expo-sub-h">名前の言及のみ（参加は未確認）</p>'; }
         else if(g==="C") html+='<h3 class="expo-group-h">万博記念公園・EXPOCITY</h3>';
         else if(g==="E") html+='<h3 class="expo-group-h">万博関連のいろいろ</h3>';
+        else if(g==="SP") html+='<h3 class="expo-group-h">コラボ・関連情報</h3>';
         lastG=g;
       }
       html+=cardHTML(ev);
@@ -11823,13 +11831,13 @@ els.grid.addEventListener("click", function(e){
   var fb=e.target.closest("[data-fav]");
   if(fb){ e.stopPropagation(); toggleFav(fb.getAttribute("data-fav")); render(); return; }
   var card=e.target.closest(".card");
-  if(card){ var ev=allEvents.find(function(x){ return String(x.id)===card.getAttribute("data-id"); }); if(ev) openModal(ev); }
+  if(card){ var ev=allEvents.concat(specialEvents).find(function(x){ return String(x.id)===card.getAttribute("data-id"); }); if(ev) openModal(ev); }
 });
 els.grid.addEventListener("keydown", function(e){
   if(e.key!=="Enter"&&e.key!==" ") return;
   var card=e.target.closest(".card"); if(!card) return;
   e.preventDefault();
-  var ev=allEvents.find(function(x){ return String(x.id)===card.getAttribute("data-id"); }); if(ev) openModal(ev);
+  var ev=allEvents.concat(specialEvents).find(function(x){ return String(x.id)===card.getAttribute("data-id"); }); if(ev) openModal(ev);
 });
 els.catChips.addEventListener("click", function(e){
   var b=e.target.closest("[data-cat]"); if(!b) return; activeCat=b.getAttribute("data-cat"); render();
@@ -13369,6 +13377,62 @@ function prunePendTags(){
   });
   if(changed) savePendTags(p);
 }
+/* ---------- 特集のみの項目（v613、Kota指示 2026-12-07） ----------
+   イベントでもライブでもない情報（コラボメニュー等）は、通常のイベント一覧・
+   検索には出さず、対象の特集ページの中だけで完結させる。データはシートの
+   「特集のみ」タブ（A=対象特集 B=タイトル C=開始日 D=終了日 E=時刻ラベル
+   F=会場表示 G=カテゴリ H=料金 I=説明 J=公式リンク K=画像URL L=備考）。
+   会場DBへの登録は不要で、会場は表示文字列としてだけ持つ */
+var specialStarted=false;
+function spDateStr(v){
+  if(v instanceof Date && !isNaN(v.getTime())) return v.getFullYear()+"-"+String(v.getMonth()+1).padStart(2,"0")+"-"+String(v.getDate()).padStart(2,"0");
+  var m=String(v||"").match(/(\d{4})\D(\d{1,2})\D(\d{1,2})/);
+  return m? m[1]+"-"+String(+m[2]).padStart(2,"0")+"-"+String(+m[3]).padStart(2,"0") : "";
+}
+function loadSpecialItems(){
+  if(specialStarted) return; specialStarted=true;
+  var cbName="__kgSpecialCb"+(++loadSeq);
+  var settled=false;
+  var script=document.createElement("script");
+  var timer=setTimeout(function(){ finish(); }, 30000);
+  function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); }
+  window[cbName]=function(resp){
+    try{
+      var rows=(resp && resp.table && resp.table.rows)||[];
+      var out=[];
+      rows.forEach(function(r, ri){
+        if(!r || !r.c) return;
+        function cv(i){ var c=r.c[i]; if(!c) return ""; if(c.v!=null) return c.v; return ""; }
+        var feat=String(cv(0)||"").trim(), title=String(cv(1)||"").trim();
+        if(!feat || !title || title==="タイトル") return;
+        if(feat!=="expo") return; /* 現在はアフター万博特集のみ */
+        var cat=String(cv(6)||"").trim()||"その他";
+        out.push({
+          id:"sp-"+(ri+1), spOnly:true,
+          title:title,
+          date:spDateStr(cv(2)), dateEnd:spDateStr(cv(3)),
+          timeLabel:String(cv(4)||"").trim(),
+          venue:String(cv(5)||"").trim(), vs:"", venueSpaceNote:"",
+          category:cat, categories:cat,
+          price:String(cv(7)||"").trim(),
+          description:String(cv(8)||"").trim(),
+          linkWeb:String(cv(9)||"").trim(), linkTicket:"", linkX:"", linkInstagram:"", linkEventPage:"",
+          imageUrl:String(cv(10)||"").trim(),
+          performers:"", _perfList:[], organizerName:"",
+          area:"", prefecture:"", startMin:null, endMin:null,
+          isFree:false, performersNone:false, views:0, impressions:0, notes:""
+        });
+      });
+      specialEvents=out;
+      if(allEvents.length) render();
+    }catch(e){}
+    finish();
+  };
+  script.onerror=function(){ finish(); };
+  script.async=true;
+  script.src=sheetJsonpBase("特集のみ")+cbName+"&_="+Date.now();
+  document.head.appendChild(script);
+}
 function loadTags(){
   if(tagsStarted) return; tagsStarted=true;
   var cbName="__kgTagsCb"+(++loadSeq);
@@ -13595,6 +13659,7 @@ function loadNotices(force){
 function refreshNotices(){ loadNotices(true); }
 loadNotices();
 loadTags();
+loadSpecialItems();
 loadTagNg();
 loadPopularity();
 loadStamps();
