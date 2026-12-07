@@ -683,6 +683,19 @@
   .ads-title{display:block;font-weight:600;font-size:14.5px;line-height:1.45}
   .ads-sub{display:block;font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.5}
   .ads-gap{font-size:12.5px;color:var(--muted);padding:5px 8px}
+  .ads-time{width:78px;flex:none}
+  .ads-open{display:inline-block;margin-left:5px;font-size:11px;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:0 4px;vertical-align:2px}
+  .ads-timer{margin-top:10px;border:1.5px solid var(--accent);border-radius:12px;padding:9px 12px;font-size:13.5px;background:var(--surface);line-height:1.55}
+  .ads-timer b{color:var(--accent);font-size:15px}
+  .ads-list{position:relative;margin-top:12px}
+  .ads-list:before{content:"";position:absolute;left:106px;top:18px;bottom:18px;width:2px;background:var(--line)}
+  .ads-dot{flex:none;width:11px;height:11px;border-radius:50%;background:var(--surface);border:2.5px solid var(--muted);margin-top:5px;position:relative;z-index:1}
+  .ads-row-now{border-color:var(--accent)}
+  .ads-row-now .ads-dot{background:var(--accent);border-color:var(--accent)}
+  .ads-row-next .ads-dot{border-color:var(--accent)}
+  .ads-gap2{display:flex;flex-wrap:wrap;gap:3px 10px;margin-left:120px;padding:7px 0;font-size:12.5px;color:var(--muted)}
+  .ads-gap-main{font-weight:700;color:var(--ink)}
+  .ads-tight{color:var(--accent);font-weight:700}
   .rel-axis{margin-bottom:12px}
   .rel-label{font-size:13px;font-weight:700;color:var(--muted);margin-bottom:6px}
   .rel-datepager{display:flex;gap:8px;align-items:center;border:1px dashed var(--border);border-radius:8px;padding:8px 10px;margin:2px 0 6px;font-size:12.5px;color:var(--muted);touch-action:pan-y}
@@ -1883,7 +1896,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v622';
+  window.__kgShell='v623';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -18514,6 +18527,76 @@ function psEventsOf(kind, name){
 var adsState={name:"", date:"", entries:[]};
 function adsFmtMin(m){ if(m==null) return "時刻未定"; return Math.floor(m/60)+":"+String(m%60).padStart(2,"0"); }
 function adsFmtGap(g){ var h=Math.floor(g/60), m=g%60; return h? (h+"時間"+(m? m+"分" : "")) : (m+"分"); }
+/* 物販の占有時間（Kota確定の計算式 2026-12-08）: 出番後の物販は準備10分を
+   常時加算し、本体はキッチリ60分／間隔が短ければ切り上げ30分。
+   間隔（前の出番終了→次の出番開始）70分以上で60分版（計70分）、
+   40〜70分で30分版（計40分）、40分未満は物販なし。参加するかどうかは
+   見る人の自由なので、設定や切替は持たずこの計算で一律表示する */
+function adsBuppan_(gap){
+  if(gap==null || gap<40) return {total:0, mins:0};
+  if(gap>=70) return {total:70, mins:60};
+  return {total:40, mins:30};
+}
+/* 今日表示のときの現在フェーズ（出演中／物販／移動／開始前／終了） */
+function adsNowInfo(entries){
+  var now=new Date(); var nm=now.getHours()*60+now.getMinutes();
+  var info={phase:"none", cur:-1, next:-1, prev:-1, nowMin:nm};
+  entries.forEach(function(en, i){
+    if(en.start==null) return;
+    var end=en.end!=null? en.end : en.start;
+    if(nm>=en.start && nm<end){ info.cur=i; info.phase="stage"; }
+  });
+  for(var i=0;i<entries.length;i++){ if(entries[i].start!=null && entries[i].start>nm){ info.next=i; break; } }
+  if(info.cur<0 && info.next>=0){
+    var pi=info.next-1; info.prev=pi;
+    if(pi>=0){
+      var p=entries[pi]; var pend=p.end!=null? p.end : p.start;
+      if(pend!=null && nm>=pend){
+        var bp=adsBuppan_(entries[info.next].start-pend);
+        info.buppanEnd=pend+bp.total;
+        info.phase= nm<info.buppanEnd? "buppan" : "move";
+      } else info.phase="before";
+    } else info.phase="before";
+  }
+  if(info.cur<0 && info.next<0 && entries.length) info.phase="done";
+  return info;
+}
+function adsTimerHTML(info, entries){
+  var nm=info.nowMin;
+  function nextTxt(){
+    var en=entries[info.next]; if(!en) return "";
+    return '次の出番 '+esc(adsFmtMin(en.start))+' まで <b>あと'+esc(adsFmtGap(en.start-nm))+'</b>';
+  }
+  if(info.phase==="stage"){
+    var en=entries[info.cur]; var end=en.end!=null? en.end : en.start;
+    var h='出演中「'+esc(en.ev.title||"")+'」'+(en.end!=null? '（終了まで あと'+esc(adsFmtGap(end-nm))+'）' : "");
+    if(info.next>=0) h+='<br>'+nextTxt();
+    return h;
+  }
+  if(info.phase==="buppan") return '物販の時間帯です（〜'+esc(adsFmtMin(info.buppanEnd))+' 想定）<br>'+nextTxt();
+  if(info.phase==="move") return '移動の時間帯です<br>'+nextTxt();
+  if(info.phase==="before" && info.next>=0){
+    var en2=entries[info.next];
+    return '最初の出番 '+esc(adsFmtMin(en2.start))+' まで <b>あと'+esc(adsFmtGap(en2.start-nm))+'</b>';
+  }
+  if(info.phase==="done") return '本日の出演は終了しました';
+  return "";
+}
+function adsApplyNowClasses(info){
+  var panel=document.getElementById("adsPanel"); if(!panel) return;
+  panel.querySelectorAll("[data-ads-ev]").forEach(function(b){
+    var i=Number(b.getAttribute("data-ads-ev"));
+    b.classList.toggle("ads-row-now", i===info.cur);
+    b.classList.toggle("ads-row-next", i===info.next && info.cur<0);
+  });
+}
+var adsTimer=null;
+function adsTick(){
+  var bar=document.getElementById("adsTimerBar"); if(!bar) return;
+  var info=adsNowInfo(adsState.entries);
+  bar.innerHTML=adsTimerHTML(info, adsState.entries);
+  adsApplyNowClasses(info);
+}
 /* タイムテーブルの出演名がそのアーティストページの出演かを判定する。
    照合は buildPerfIndex の帰属ルール（本人表記／正式名への解決／同一プロフィール）と揃える */
 function adsActMatch(actName, pageName){
@@ -18554,8 +18637,11 @@ function openAds(name, date){
   renderAds();
   var sh=document.getElementById("adsSheet"); if(sh) sh.classList.add("open");
   document.body.style.overflow="hidden";
+  if(adsTimer) clearInterval(adsTimer);
+  adsTimer=setInterval(adsTick, 30000);
 }
 function closeAds(){
+  if(adsTimer){ clearInterval(adsTimer); adsTimer=null; }
   var sh=document.getElementById("adsSheet"); if(sh) sh.classList.remove("open");
   if(!els.overlay.classList.contains("open") && !(typeof tlState!=="undefined" && tlState.open) && !document.querySelector(".psheet.open")) document.body.style.overflow="";
 }
@@ -18573,9 +18659,14 @@ function renderAds(){
     +'<button type="button" class="mini-btn" data-ads-nav="1">次の日 ›</button>'
     +(date!==today? '<button type="button" class="mini-btn" data-ads-nav="0">今日</button>' : "")
     +'<input type="date" class="ads-date" id="adsDateInput" value="'+esc(date)+'" aria-label="日付を選ぶ"></div>';
+  var nowInfo=(date===today && entries.length)? adsNowInfo(entries) : null;
+  if(date===today && entries.length){
+    h+='<div class="ads-timer" id="adsTimerBar">'+adsTimerHTML(nowInfo, entries)+'</div>';
+  }
   if(!entries.length){
     h+='<p style="margin-top:14px">この日の出演はありません。</p>';
   } else {
+    h+='<div class="ads-list">';
     entries.forEach(function(en, i){
       var ev=en.ev;
       if(i>0){
@@ -18583,18 +18674,37 @@ function renderAds(){
         var from=(prev.end!=null? prev.end : prev.start);
         if(from!=null && en.start!=null){
           var gap=en.start-from;
-          h+='<div class="ads-gap">'+(gap>=0? "↓ 次まで"+adsFmtGap(gap) : "↓ 前の公演と時間が重なっています")+'</div>';
+          if(gap<0){
+            h+='<div class="ads-gap2"><span class="ads-tight">前の公演と時間が重なっています</span></div>';
+          } else {
+            var bp=adsBuppan_(gap), move=gap-bp.total;
+            var sameV=!!(prev.ev.venue && ev.venue && prev.ev.venue===ev.venue);
+            h+='<div class="ads-gap2"><span class="ads-gap-main">次まで'+esc(adsFmtGap(gap))+'</span>'
+              +(bp.total>0? '<span>物販'+bp.mins+'分＋準備10分（〜'+esc(adsFmtMin(from+bp.total))+'）</span>' : '<span>物販なし</span>')
+              +(sameV? '<span>同じ会場（移動なし）</span>'
+                : (move>0? '<span class="'+(move<15? 'ads-tight':'')+'">移動に使えるのは'+esc(adsFmtGap(move))+'</span>'
+                          : '<span class="ads-tight">移動の余裕なし</span>'))
+              +'</div>';
+          }
         }
       }
-      var sub=[en.act && en.act.stage, ev.venue].filter(Boolean).join(" ・ ");
-      h+='<button type="button" class="ads-row" data-ads-ev="'+i+'">'
-        +'<span class="ads-time">'+esc(adsFmtMin(en.start))+(en.act? '<span class="ads-stage">出演</span>' : "")+'</span>'
+      var stage=en.act? en.act.stage : "";
+      var vbase=(ev.venue||"").replace(/（[^）]*）\s*$/, "");
+      var subParts=[];
+      if(stage && stage!==ev.venue && stage!==vbase) subParts.push(stage);
+      if(ev.venue) subParts.push(ev.venue);
+      var sub=subParts.join(" ・ ");
+      var cls="ads-row"+(nowInfo && i===nowInfo.cur? " ads-row-now" : "")+(nowInfo && i===nowInfo.next && nowInfo.cur<0? " ads-row-next" : "");
+      h+='<button type="button" class="'+cls+'" data-ads-ev="'+i+'">'
+        +'<span class="ads-time">'+esc(adsFmtMin(en.start))+(en.act? '<span class="ads-stage">出演</span>' : (en.start!=null? '<span class="ads-open">開演</span>' : ""))+'</span>'
+        +'<span class="ads-dot"></span>'
         +'<span class="ads-main"><span class="ads-title">'+esc(ev.title||"")+'</span>'
         +(sub? '<span class="ads-sub">'+esc(sub)+'</span>' : "")
         +'</span></button>';
     });
+    h+='</div>';
   }
-  h+='<p class="perf-hint" style="margin-top:10px">時刻は、タイムテーブルに載っているその人の出番を優先し、無い公演は公演の開始時刻です。「次まで」は前の公演の終了から次の公演の開始までの間隔です。行をタップすると公演の詳細が開きます。</p>';
+  h+='<p class="perf-hint" style="margin-top:10px">時刻は出番を優先し、無い公演は開演時刻です。物販は出番の後60分（間隔が短いとき30分）＋準備10分として計算しています。行をタップすると公演の詳細が開きます。</p>';
   h+='</div>';
   panel.innerHTML=h;
   panel.scrollTop=0;

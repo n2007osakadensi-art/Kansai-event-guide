@@ -1,4 +1,4 @@
-// version: 2026-12-08a
+// version: 2026-12-08b
 /**
  * 関西イベントガイド: 直近14日以内の不備イベント自動抽出＆一括テスト実行（Apps Script・単体動作対応版）
  * 対象ファイル名: kg-audit.gs（新規作成して貼り付け、kgSetupAudit() を1回実行）
@@ -38,6 +38,11 @@ function kgSetupAudit() {
 function kgRunAllNow() {
   if (typeof kgPromoteIntake === 'function') kgPromoteIntake();
   if (typeof kgProcessDict === 'function') kgProcessDict();
+  // 全提出レーンを1回の手動実行でまとめて動かす（2026-12-08 拡張）。
+  // 1レーンの失敗で後続を止めないよう、各レーンを個別に try/catch する
+  if (typeof kgProcessProfiles === 'function') { try { kgProcessProfiles(); } catch (e) { Logger.log('profiles skip: ' + e.message); } }
+  if (typeof kgProcessProfileImages === 'function') { try { kgProcessProfileImages(); } catch (e) { Logger.log('profileImages skip: ' + e.message); } }
+  if (typeof kgScanRelated === 'function') { try { kgScanRelated(); } catch (e) { Logger.log('related skip: ' + e.message); } }
   // 集計の失敗（アカウントシートの権限等）で監査まで止めない
   if (typeof kgAggregateUsage === 'function') { try { kgAggregateUsage(); } catch (e) { Logger.log('aggregate skip: ' + e.message); } }
   kgBuildAuditQueue();
