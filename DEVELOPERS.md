@@ -103,12 +103,18 @@ git の履歴から直前の版数のファイル一式を復元して push し�
 
 ## 6. GAS（Apps Script）の変更
 
-- 正本は phone-only-kit の `gas/`（kg-intake.gs / kg-editor.gs / kg-aggregate.gs /
-  kg-profile-image.gs / kg-issuance.gs / editor-gateway.gs）と
-  `account-sync/Code.gs`（アカウント用シート側）。
-- 差し替えるときは旧コードを退避してから置き換える（同名関数の競合防止）。
-- トリガーが壊れたら各セットアップ関数（kgSetup / kgSetupEditor /
-  kgSetupAggregate / kgSetupProfileImages）を再実行する。
+- 正本はリポジトリの `apps-script/`（kg-intake.gs / kg-editor.gs /
+  kg-aggregate.gs / kg-dict.gs / kg-profile.gs / kg-profile-image.gs /
+  kg-issuance.gs / editor-gateway.gs の8ファイル）と
+  `account-sync/Code.gs`（アカウント用シート側）。キットの `gas/` は同じ内容のコピー。
+- 変更はブランチ＋プルリクエストで行い、マージ後に運営者が Apps Script
+  エディタへ貼り替える（GAS はマージだけでは本番に反映されない）。
+  外部AI向けの手順の正本はキットの `instructions/gas-work.md`。
+- 差し替えるときは旧コードを退避してから、ファイル単位で丸ごと置き換える
+  （同名関数の競合防止。全ファイルが1つのプロジェクトで共有関数を使う）。
+- トリガーが壊れたら、または間隔を変えたら、各セットアップ関数
+  （kgSetup / kgSetupEditor / kgSetupAggregate / kgSetupDict /
+  kgSetupProfiles / kgSetupProfileImages）を再実行する。
 - GAS には doGet/doPost は無い（editor-gateway.gs を除く）。時間主導トリガーで動く。
 
 ## 7. AI別の接続経路とマージ方針（2026-12-07 追加・運営者指示）

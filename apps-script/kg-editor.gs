@@ -88,6 +88,7 @@ function kgProcessEditor() {
             title: v('タイトル'), date: v('日付'), dateEnd: v('終了日'), timeLabel: v('時刻ラベル'),
             venue: v('会場'), prefecture: v('府県'), area: v('エリア'), category: v('カテゴリ'),
             performers: v('出演者'), timetable: v('タイムテーブル'), price: v('料金'),
+            appearingMembers: v('出演メンバー'), absentMembers: v('欠席メンバー'),
             priceClass: v('料金区分'), organizerName: v('主催'), linkWeb: v('公式リンク'),
             linkTicket: v('チケットリンク'), imageUrls: splitUrls(v('画像URL')),
             description: v('説明'), notes: v('備考')
@@ -156,7 +157,8 @@ function kgApplyEvent_(ss, fields, targetIdStr) {
       category: fields.category, categories: fields.category, price: fields.price,
       performers: fields.performers, description: desc, linkWeb: fields.linkWeb,
       linkTicket: fields.linkTicket, organizerName: fields.organizerName, notes: fields.notes,
-      venueSpaceNote: fields.venueSpaceNote
+      venueSpaceNote: fields.venueSpaceNote,
+      appearingMembers: fields.appearingMembers, absentMembers: fields.absentMembers
     };
     if (fields.timeLabel) { upd.startMin = times.start; upd.endMin = times.end; }
     if (fields.price) { upd.isFree = priceInfo.isFree; upd.priceClass = priceInfo.priceClass; }
@@ -205,7 +207,8 @@ function kgApplyEvent_(ss, fields, targetIdStr) {
     organizerName: fields.organizerName || '', imageUrl: pub2.urls.length ? pub2.urls[0] : '',
     venueSpaceNote: fields.venueSpaceNote || '', isFree: priceInfo.isFree, priceClass: priceInfo.priceClass,
     views: '', impressions: '', performersNone: '', relatedEventIds: '',
-    notes: fields.notes || '', venues: '', ticketLinks: '', viewingOptions: '', linkEventPage: ''
+    notes: fields.notes || '', venues: '', ticketLinks: '', viewingOptions: '', linkEventPage: '',
+    appearingMembers: fields.appearingMembers || '', absentMembers: fields.absentMembers || ''
   };
   appendRowByHeader_(eventsSheet, EVENTS_COLS, ev);
   appendRowByHeader_(liteSheet, LITE_COLS, ev);
@@ -256,20 +259,15 @@ function kgDeleteEvent_(ss, targetIdStr, title, date) {
   return { ok: true, id: id };
 }
 
-// ===== プロフィールの部分更新（名前で照合、列名が一致する列だけ書く） =====
+// ===== プロフィールの部分更新（名前で照合し、json 内のキーへ書く） =====
 var PROFILE_TABS_ = { artist: 'artists', venue: 'venues', organizer: 'organizers' };
 var PROFILE_NAME_KEYS_ = ['name', '名前', '名称', 'title', 'アーティスト名', '会場名', '主催者名'];
-var PROFILE_FIELD_KEYS_ = {
-  description: ['intro', '紹介', '紹介文', 'description', '説明', 'bio', 'プロフィール'],
-  linkWeb: ['linkWeb', 'website', '公式サイト', '公式HP', 'hp', 'url', 'サイト'],
-  linkX: ['linkX', 'x', 'X', 'twitter', 'Twitter'],
-  linkInstagram: ['linkInstagram', 'instagram', 'Instagram', 'ig'],
-  linkYouTube: ['linkYouTube', 'youtube', 'YouTube'],
-  linkTikTok: ['linkTikTok', 'tiktok', 'TikTok'],
-  aliases: ['aliases', '別名', '別表記'],
-  category: ['category', 'カテゴリ', '分類'],
-  area: ['area', 'エリア'],
-  prefecture: ['prefecture', '府県', '都道府県']
+// プロフィールタブは name / json の2列だけ。項目は json 内のキーへ書く
+// （キー定義は write_profiles.py の正本に合わせる）
+var PROFILE_JSON_KEYS_ = {
+  artist: { description: 'p', linkWeb: 'w', linkX: 'x', linkInstagram: 'i', linkTikTok: 't', aliases: 'al', category: 'c' },
+  venue: { description: 'sm', linkWeb: 'ws', linkX: 'x', linkInstagram: 'ig', aliases: 'al' },
+  organizer: { description: 'p', linkWeb: 'w', linkX: 'x', linkInstagram: 'i', aliases: 'al' }
 };
 
 function kgProfileUpsert_(ss, kind, name, fields) {
@@ -280,27 +278,30 @@ function kgProfileUpsert_(ss, kind, name, fields) {
   if (!name) return { ok: false, reason: '名前が空' };
   var head = headerIndex(sh);
   var nameKey = pickKey_(head, PROFILE_NAME_KEYS_);
-  if (nameKey == null) return { ok: false, reason: '名前の列が特定できない' };
+  var jsonKey = head['json'];
+  if (nameKey == null || jsonKey == null) return { ok: false, reason: 'name / json 列が特定できない' };
+  var keyMap = PROFILE_JSON_KEYS_[kind] || {};
   var data = sh.getDataRange().getValues();
-  var rowIdx = -1;
   for (var r = 1; r < data.length; r++) {
-    if (String(data[r][head[nameKey]] || '').trim() === String(name).trim()) { rowIdx = r; break; }
+    if (String(data[r][head[nameKey]] || '').trim() !== String(name).trim()) continue;
+    var obj = {};
+    try { obj = JSON.parse(String(data[r][jsonKey] || '{}')) || {}; } catch (e) {
+      return { ok: false, reason: 'プロフィール「' + name + '」の json が壊れている' };
+    }
+    var applied = [];
+    for (var f in fields) {
+      var val = String(fields[f] || '').trim();
+      if (!val) continue;
+      var jk = keyMap[f];
+      if (!jk) continue;
+      if (String(obj[jk] || '') !== val) { obj[jk] = val; applied.push(f); }
+    }
+    if (!applied.length) return { ok: false, reason: '書き込める項目が無かった（対応する項目が無いか、値が同じ）' };
+    sh.getRange(r + 1, jsonKey + 1).setValue(JSON.stringify(obj));
+    logChange_(ss, '編集入力', 'admin', 'プロフィール修正', '', name, applied.join('・') + ' を更新');
+    return { ok: true };
   }
-  if (rowIdx < 0) return { ok: false, reason: 'プロフィール「' + name + '」が見つからない' };
-  var applied = [];
-  for (var f in fields) {
-    var val = String(fields[f] || '').trim();
-    if (!val) continue;
-    var cands = PROFILE_FIELD_KEYS_[f];
-    if (!cands) continue;
-    var colKey = pickKey_(head, cands);
-    if (colKey == null) continue;
-    sh.getRange(rowIdx + 1, head[colKey] + 1).setValue(val);
-    applied.push(f);
-  }
-  if (!applied.length) return { ok: false, reason: '書き込める項目が無かった（列名の不一致か空欄）' };
-  logChange_(ss, '編集入力', 'admin', 'プロフィール修正', '', name, applied.join('・') + ' を更新');
-  return { ok: true };
+  return { ok: false, reason: 'プロフィール「' + name + '」が見つからない' };
 }
 
 // ===== フォーム回答の処理（スタンプ・タグ・お知らせ・削除など） =====
@@ -374,6 +375,8 @@ function kgHandleFormResponse_(ss, resp) {
       linkWeb: payload.linkOfficial || payload.linkWeb || '',
       linkTicket: payload.linkTicket || '',
       imageUrls: payload.imageUrls || [],
+      appearingMembers: Array.isArray(payload.appearingMembers) ? payload.appearingMembers.join('、') : (payload.appearingMembers || ''),
+      absentMembers: Array.isArray(payload.absentMembers) ? payload.absentMembers.join('、') : (payload.absentMembers || ''),
       description: payload.description || '', notes: payload.notes || '',
       venueSpaceNote: payload.venueSpaceNote || ''
     }, payload.targetId || '');

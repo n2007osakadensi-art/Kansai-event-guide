@@ -3,8 +3,9 @@
  *
  * 役割: 公開シートの「外部AI入力」タブに提出された調査結果を、Claude を介さずに
  * スマホ対応版の表示用タブ（events / events_lite / events_details / events_images）へ
- * 自動で反映する。画像は提出された公開URLをそのまま登録する（ドライブへは
- * コピーしない。2026-12-06 の見直しで登録経路からドライブを外した）。
+ * 自動で反映する。画像は登録の瞬間は提出URLのまま表示し（表示を遅らせないため）、
+ * その後の保全段でドライブへコピーして差し替える。保管先が本命で、URL表示は
+ * コピーが済むまでの仮の姿（2026-12-07、Kota の指摘で確定）。
  *
  * 設計方針（2026-12-06、Kota）:
  * - 正本はスプレッドシート。誰が書いても、シートに正しく書かれていれば表示される
@@ -16,19 +17,24 @@
  * 設置方法:
  * 1. 公開シート（関西イベントガイド公開データ）を開き、拡張機能 > Apps Script で
  *    このファイルの内容を貼り付ける
- * 2. kgSetup() を1回実行する（10分ごとの自動実行トリガーが作られる）
+ * 2. kgSetup() を1回実行する（5分ごとの自動実行トリガーが作られる。
+ *    再実行すると既存トリガーも新しい間隔で作り直される）
  *    初回はスプレッドシートへのアクセス許可ダイアログが出るので許可する
  *
  * 手動実行: kgPromoteIntake() を実行すると、その時点の未処理分を処理する。
  *
- * 画像の扱いについて（2026-12-06 見直し）:
- * - 提出された画像URLは、そのままイベントの画像として登録する（ドライブへの
- *   コピーはしない）。提出URLは公式サイト等の公開URLで、スマホ対応版は
- *   そのまま表示できる。ドライブ経由にすると、承認スコープ不足で自動実行が
- *   全滅する・取得失敗で公演ごと保留になる・表示がドライブの制限に左右される、
- *   という問題があったため、登録経路からは外した
+ * 画像の扱いについて:
+ * - 保管先（ドライブの公開コピー）が本命。提出URLのままの表示は、コピーが
+ *   済むまでの仮の姿で、元が消えれば表示も消える前提に立つ（2026-11-25 の
+ *   Kota の決め。2026-12-07 に本人が再確認）
+ * - 登録の瞬間にドライブコピーを挟まないのは表示を遅らせないため
+ *   （2026-12-06 の見直し: コピー段の承認不足で自動実行が全滅する・取得
+ *   失敗で公演ごと保留になる事故があったため、コピーは登録と切り分けた）
  * - 画像の取得可否で公演の登録を止めない。URLが後で切れていた場合は、
  *   補完の再提出で差し替える
+ * - 直URLのまま登録された画像は、取り込みの後段でドライブへ移し替える
+ *   （kgRehostImages_、2026-12-07 追加。新しい登録から先に、1回10枚まで。
+ *   コピーに失敗しても取り込みは止めず、次回に持ち越す）
  * - 提出された画像は全枚 events_images タブへ（id / imageCount /
  *   imageUrls のJSON配列）で書く。スマホ対応版はこのタブと GitHub側の
  *   対応表のうち「枚数の多い方」を表示に使うため、新規登録では
@@ -51,7 +57,11 @@ var KG_CONFIG = {
   IMAGE_FOLDER_NAME: '関西イベントガイド画像',
   MAX_ROWS_PER_RUN: 20,       // 1回の実行で処理する上限（実行時間制限への安全弁）
   DRIVE_URL_PREFIX: 'https://drive.google.com/thumbnail?id=',
-  DRIVE_URL_SUFFIX: '&sz=w1600'
+  // 表示はサムネイル形式（直接リンク形式はアクセス制限に当たりやすいため使わない）。
+  // 画質の条件はスペース版＋スマホ版の時代の最大条件に合わせる（原寸のまま・
+  // 画質は落とさない。guide-docs/workflow.md の公開URL化ルール）。保管ファイルは
+  // 取得した原本バイトの無加工コピーで、表示幅も原寸を超えない範囲＝実質原寸にする
+  DRIVE_URL_SUFFIX: '&sz=w4096'
 };
 
 // 外部AI入力タブの列（1始まり。ヘッダー名で引くので並びが変わっても動く）
@@ -62,7 +72,7 @@ var EVENTS_COLS = ['id','title','date','dateEnd','timeLabel','startMin','endMin'
 // events_lite タブの列順（21列）
 var LITE_COLS = ['id','title','date','dateEnd','timeLabel','startMin','endMin','venue','area','prefecture','category','categories','price','imageUrl','venueSpaceNote','isFree','priceClass','views','impressions','performersNone','relatedEventIds'];
 // events_details タブの列順（13列）
-var DETAILS_COLS = ['id','performers','description','linkWeb','linkTicket','linkX','linkInstagram','organizerName','notes','venues','ticketLinks','viewingOptions','linkEventPage'];
+var DETAILS_COLS = ['id','performers','description','linkWeb','linkTicket','linkX','linkInstagram','organizerName','notes','venues','ticketLinks','viewingOptions','linkEventPage','appearingMembers','absentMembers'];
 
 // ===== 設置 =====
 // 対象は公開シート固定（2026-12-06）: どのプロジェクトに貼っても公開シートを処理する
@@ -73,11 +83,12 @@ function kgPublicSs_() {
 }
 
 function kgSetup() {
+  // 既存トリガーは作り直す（間隔変更を再実行だけで反映するため。2026-12-07: 10分→5分）
   var triggers = ScriptApp.getProjectTriggers();
   for (var i = 0; i < triggers.length; i++) {
-    if (triggers[i].getHandlerFunction() === 'kgPromoteIntake') return; // 既に設置済み
+    if (triggers[i].getHandlerFunction() === 'kgPromoteIntake') ScriptApp.deleteTrigger(triggers[i]);
   }
-  ScriptApp.newTrigger('kgPromoteIntake').timeBased().everyMinutes(10).create();
+  ScriptApp.newTrigger('kgPromoteIntake').timeBased().everyMinutes(5).create();
 }
 
 // ===== 本体 =====
@@ -130,9 +141,64 @@ function kgPromoteIntake() {
         setIntakeResult_(intake, i + 1, inHead, '保留', '自動処理でエラー: ' + e.message);
       }
     }
+
+    // 画像の保全（後追いコピー、2026-12-07 追加）: 直URLのまま登録された画像を
+    // ドライブの公開フォルダへ移し替え、シート側のURLを差し替える。
+    // 元URLが消えても表示が続くようにするための段で、失敗しても取り込み
+    // 自体は止めない（2026-12-05 にコピー段の失敗で全滅した事故との切り分け）。
+    try { kgRehostImages_(ss, imagesSheet, eventsSheet, liteSheet); } catch (e) { /* 保全は次回に回す */ }
   } finally {
     lock.releaseLock();
   }
+}
+
+// 保管済みとみなすホスト（これ以外は「直URL」として保全対象にする）
+var KG_HOSTED_RE = /drive\.google\.com|googleusercontent\.com|cdn\.jsdelivr\.net|raw\.githubusercontent\.com|github\.io|notion/;
+
+// events_images の直URLをドライブへ移し替える（保管が本命で、URL表示は
+// コピーが済むまでの仮の姿。新しい登録から先に保全し、1回10枚まで）
+function kgRehostImages_(ss, imagesSheet, eventsSheet, liteSheet) {
+  var MAX_PER_RUN = 10;
+  var done = 0;
+  var replaced = {}; // 元URL -> 公開URL
+  var imgData = imagesSheet.getDataRange().getValues();
+  for (var r = imgData.length - 1; r >= 1 && done < MAX_PER_RUN; r--) {
+    var id = String(imgData[r][0] || '').trim();
+    var raw = String(imgData[r][2] || '').trim();
+    if (!id || !raw) continue;
+    var urls;
+    try { urls = JSON.parse(raw); } catch (e) { continue; }
+    if (!urls || !urls.length) continue;
+    var changed = false;
+    for (var i = 0; i < urls.length && done < MAX_PER_RUN; i++) {
+      var u = String(urls[i] || '');
+      if (!u || KG_HOSTED_RE.test(u)) continue;
+      var pubR = publishImages_(ss, [u], id);
+      if (pubR.urls.length === 1) {
+        replaced[u] = pubR.urls[0];
+        urls[i] = pubR.urls[0];
+        changed = true;
+        done++;
+        logChange_(ss, '画像保全', 'kg-intake', '画像コピー', id, '', '直URLの画像をドライブ公開URLへ差し替え');
+      }
+    }
+    if (changed) {
+      imagesSheet.getRange(r + 1, 3).setValue(JSON.stringify(urls));
+    }
+  }
+  if (!Object.keys(replaced).length) return;
+  // events / events_lite の先頭画像（imageUrl）が差し替え対象なら追随させる
+  [eventsSheet, liteSheet].forEach(function (sh) {
+    if (!sh) return;
+    var head = headerIndex(sh);
+    var col = head['imageUrl'];
+    if (col == null) return;
+    var data = sh.getDataRange().getValues();
+    for (var r = 1; r < data.length; r++) {
+      var cur = String(data[r][col] || '');
+      if (replaced[cur]) sh.getRange(r + 1, col + 1).setValue(replaced[cur]);
+    }
+  });
 }
 
 function handleIntakeRow_(ss, intake, rowNum, row, inHead, ctx) {
@@ -194,7 +260,8 @@ function handleIntakeRow_(ss, intake, rowNum, row, inHead, ctx) {
     organizerName: '', imageUrl: pub.urls.length ? pub.urls[0] : '', venueSpaceNote: v('会場補足'),
     isFree: priceInfo.isFree, priceClass: priceInfo.priceClass, views: '', impressions: '',
     performersNone: '', relatedEventIds: '',
-    notes: '', venues: '', ticketLinks: '', viewingOptions: '', linkEventPage: ''
+    notes: '', venues: '', ticketLinks: '', viewingOptions: '', linkEventPage: '',
+    appearingMembers: v('出演メンバー'), absentMembers: v('欠席メンバー')
   };
   appendRowByHeader_(ctx.eventsSheet, EVENTS_COLS, ev);
   appendRowByHeader_(ctx.liteSheet, LITE_COLS, ev);
@@ -219,7 +286,8 @@ function fillExisting_(ss, ctx, id, row, inHead, pubUrls) {
     startMin: times.start, endMin: times.end, venue: v('会場'), venueSpaceNote: v('会場補足'),
     category: v('カテゴリ'), categories: v('カテゴリ'), price: v('料金'),
     performers: v('出演者'), description: v('詳細・タイムテーブル'),
-    linkWeb: v('公式リンク'), linkTicket: v('チケットリンク')
+    linkWeb: v('公式リンク'), linkTicket: v('チケットリンク'),
+    appearingMembers: v('出演メンバー'), absentMembers: v('欠席メンバー')
   };
   var sheets = [
     { sheet: ctx.eventsSheet, cols: EVENTS_COLS },
