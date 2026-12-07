@@ -1881,7 +1881,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v613';
+  window.__kgShell='v614';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7135,6 +7135,14 @@ function evImgErr(img){
       if(mode==="ph"){ var nx=img.nextElementSibling; if(nx) nx.style.display="none"; }
     }, {once:true});
     img.src=fb;
+  } else if(!img.dataset.kgErrRetried && /notion\.so|cdn\.jsdelivr\.net|github\.io/.test(img.getAttribute("src")||"")){
+    /* 予備URLが無い画像の一時的な読み込み失敗（プロキシ側の混雑等）では
+       即座に消さず、同じURLを1回だけ取り直す（v614、Kota指摘の複数画像の
+       不安定対策。2枚目以降に多いNotion経由が一過性エラーで消えていた） */
+    img.dataset.kgErrRetried="1";
+    img.style.visibility="";
+    var src0=img.getAttribute("src");
+    setTimeout(function(){ if(img.isConnected) img.src=src0+(src0.indexOf("?")>=0?"&":"?")+"kgretry=1"; }, 1200);
   } else fail();
 }
 window.evImgErr=evImgErr;
