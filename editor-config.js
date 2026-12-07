@@ -13,5 +13,8 @@ window.KG_EDITOR_CONFIG = {
      editor-gateway.gs をウェブアプリとしてデプロイしたら、そのURLを
      ここへ入れる。空の間は画像の貼り付け・選択は案内のみで、
      URL入力は従来どおり使える（2026-12-07 追加） */
-  uploadEndpoint: ''
+  uploadEndpoint: '',
+  /* アップロード用トークン。GAS側のスクリプトプロパティ KG_UPLOAD_TOKEN と
+     同じ値を入れた場合のみ照合される（両方空なら照合なし） */
+  uploadToken: ''
 };

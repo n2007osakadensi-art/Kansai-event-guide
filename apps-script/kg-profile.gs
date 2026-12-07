@@ -1,9 +1,10 @@
+// version: 2026-12-08a
 /**
  * 関西イベントガイド: プロフィールの提出反映（Apps Script）
  *
  * 役割: 外部AI等が「プロフィール提出」タブへ書いた、アーティスト／会場／
- * 主催者プロフィールの更新（既存分のみ。新規作成はしない）を、Claude を
- * 介さずに artists / venues / organizers タブの json へ反映する。
+ * 主催者プロフィールの更新と新規作成を、Claude を介さずに
+ * artists / venues / organizers タブの json へ反映する。
  * kg-intake.gs / kg-editor.gs と同じ Apps Script プロジェクトに貼ること
  * （kgPublicSs_ / headerIndex / logChange_ / nowLabel_ を共有する）。
  *
@@ -16,7 +17,9 @@
  *
  * 反映ルール:
  * - 種別・正式名・根拠URL が揃っていない行は「保留」にし、理由を書く
- * - 正式名のプロフィールが対象タブに無い場合は「保留」（新規作成はしない）
+ * - 正式名のプロフィールが対象タブに無い場合は新規作成する（2026-12-07 追加）。
+ *   会場は住所（関西6府県始まり）と正式名の「（市区町村）」からエリア・
+ *   都道府県を引ける場合のみ。作成に足る項目が無ければ「保留」
  * - 空欄の項目は変更しない。値がある項目だけを json の対応キーへ書く
  *   （キー定義は write_profiles.py の正本に合わせる）
  * - 別名は置き換えず、未登録のものだけを追加する（削除はしない）
@@ -46,8 +49,8 @@ var KG_PROFILE_KINDS_ = {
   'artist': { tab: 'artists', fields: { '説明': 'p', '公式サイト': 'w', 'X': 'x', 'Instagram': 'i', 'TikTok': 't', 'カテゴリ': 'c' } },
   '会場': { tab: 'venues', fields: { '説明': 'sm', '公式サイト': 'ws', 'X': 'x', 'Instagram': 'ig', '住所': 'ad', 'アクセス': 'ac', '定員': 'cp', '営業時間': 'hr' } },
   'venue': { tab: 'venues', fields: { '説明': 'sm', '公式サイト': 'ws', 'X': 'x', 'Instagram': 'ig', '住所': 'ad', 'アクセス': 'ac', '定員': 'cp', '営業時間': 'hr' } },
-  '主催者': { tab: 'organizers', fields: { '説明': 'p', '公式サイト': 'w', 'X': 'x', 'Instagram': 'i' } },
-  'organizer': { tab: 'organizers', fields: { '説明': 'p', '公式サイト': 'w', 'X': 'x', 'Instagram': 'i' } }
+  '主催者': { tab: 'organizers', fields: { '説明': 'p', '公式サイト': 'w', 'X': 'x', 'Instagram': 'i', 'カテゴリ': 'c' } },
+  'organizer': { tab: 'organizers', fields: { '説明': 'p', '公式サイト': 'w', 'X': 'x', 'Instagram': 'i', 'カテゴリ': 'c' } }
 };
 
 function kgProcessProfiles() {
@@ -104,9 +107,34 @@ function kgProcessProfiles() {
         }
         var idx = tabIndex_(kindDef.tab);
         var rec = idx[name];
+        var isNew = false;
         if (!rec) {
-          kgProfileResult_(sub, rowNum, head, '保留', 'プロフィール「' + name + '」が ' + kindDef.tab + ' タブに無い（新規作成はこのレーンでは行わない）');
-          continue;
+          // 新規作成（2026-12-07 追加）: 根拠URL必須は上で確認済み。
+          // 会場は、住所（都道府県始まり）と正式名の「（市区町村）」から
+          // エリア・都道府県を引ける場合のみ作る（引けない場合は保留）
+          var newObj = {};
+          if (kindDef.tab === 'venues') {
+            var addr0 = head['住所'] != null ? String(data[i][head['住所']] || '').trim() : '';
+            addr0 = addr0.replace(/^〒?\s*\d{3}-\d{4}\s*/, '');
+            var pm = addr0.match(/^(大阪府|京都府|兵庫県|滋賀県|奈良県|和歌山県)/);
+            var areaM = name.match(/（([^（）]+)）\s*$/);
+            if (!pm || !areaM) {
+              kgProfileResult_(sub, rowNum, head, '保留', '会場の新規作成には、関西6府県から始まる住所と「名前（市区町村）」形式の正式名が必要');
+              continue;
+            }
+            newObj['ar'] = areaM[1];
+            newObj['pr'] = pm[1].replace(/(府|県)$/, '');
+            newObj['n'] = name.replace(/（[^（）]+）\s*$/, '').trim();
+          }
+          var tsh = ss.getSheetByName(kindDef.tab);
+          if (!tsh) {
+            kgProfileResult_(sub, rowNum, head, '保留', kindDef.tab + ' タブが無い');
+            continue;
+          }
+          tsh.appendRow([name, JSON.stringify(newObj)]);
+          rec = { row: tsh.getLastRow() - 1, obj: newObj, sheet: tsh };
+          idx[name] = rec;
+          isNew = true;
         }
         if (rec.obj == null) {
           kgProfileResult_(sub, rowNum, head, '保留', 'プロフィール「' + name + '」の json が壊れている');
@@ -143,6 +171,13 @@ function kgProcessProfiles() {
           }
         }
         if (!applied.length) {
+          if (isNew) {
+            // 中身の無い新規行は作らない（追加した行を取り消して保留にする）
+            rec.sheet.deleteRow(rec.row + 1);
+            delete idx[name];
+            kgProfileResult_(sub, rowNum, head, '保留', '新規作成に足る項目（説明・公式サイト・カテゴリ等）が無い');
+            continue;
+          }
           kgProfileResult_(sub, rowNum, head, '反映済み（変更なし）', '提出内容が既存の登録と同一');
           continue;
         }
@@ -152,13 +187,16 @@ function kgProcessProfiles() {
         (se.f || []).forEach(function (k) { fset[k] = true; });
         appliedKeys.forEach(function (k) { fset[k] = true; });
         se.f = Object.keys(fset);
+        if (isNew && kindDef.tab === 'venues') {
+          ['ar', 'pr', 'n'].forEach(function (k) { if (se.f.indexOf(k) < 0) se.f.push(k); });
+        }
         se.at = nowLabel_();
         obj['_se'] = se;
         rec.sheet.getRange(rec.row + 1, 2).setValue(JSON.stringify(obj));
         if (typeof logChange_ === 'function') {
-          logChange_(ss, 'プロフィール提出', who, 'プロフィール更新', '', name, applied.join('・') + ' を更新');
+          logChange_(ss, 'プロフィール提出', who, isNew ? 'プロフィール新規作成' : 'プロフィール更新', '', name, applied.join('・') + (isNew ? ' を新規作成' : ' を更新'));
         }
-        kgProfileResult_(sub, rowNum, head, '反映済み', applied.join('・') + ' を更新');
+        kgProfileResult_(sub, rowNum, head, isNew ? '新規作成' : '反映済み', applied.join('・') + (isNew ? ' で新規作成' : ' を更新'));
       } catch (e) {
         kgProfileResult_(sub, rowNum, head, '保留', '処理中にエラー: ' + (e && e.message ? e.message : e));
       }

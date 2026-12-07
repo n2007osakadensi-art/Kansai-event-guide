@@ -1,3 +1,4 @@
+// version: 2026-12-08a
 /**
  * 関西イベントガイド: 利用データの匿名集計（Apps Script）
  *
@@ -64,7 +65,11 @@ function kgAggregateUsage() {
     if (docs == null) return; // アカウント用シート／kv タブが見つからない
     var pub = kgAggPublic_(docs);
     var adm = kgAggAdmin_(docs);
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    // 書き込み先は公開シート固定（他ファイルと同じ kgPublicSs_ にそろえる。
+    // アクティブシート依存だと、紐付けの無い環境で毎回落ちて集計が空のままになる）
+    var ss = (typeof kgPublicSs_ === 'function')
+      ? kgPublicSs_()
+      : SpreadsheetApp.openById('1oUuy1PvoQgNa5f1HoXqMHgLUfdPW_ctVNxyHih0cNbw');
     kgAggWriteTab_(ss, KG_AGG_CONFIG.TAB, KG_AGG_HEADER, pub.rows);
     kgAggWriteTab_(ss, KG_AGG_CONFIG.ADMIN_TAB, KG_AGG_ADMIN_HEADER, adm.rows);
     Logger.log(JSON.stringify({

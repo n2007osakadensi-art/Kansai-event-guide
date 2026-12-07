@@ -469,7 +469,7 @@
         var b64 = String(rd.result || '').split(',')[1] || '';
         fetch(cfg.uploadEndpoint, {
           method: 'POST', headers: { 'Content-Type': 'text/plain' },
-          body: JSON.stringify({ kind: 'imageUpload', name: f.name, mime: f.type, b64: b64 })
+          body: JSON.stringify({ kind: 'imageUpload', name: f.name, mime: f.type, b64: b64, token: cfg.uploadToken || '' })
         }).then(function (r) { return r.json(); }).then(function (j) {
           if (j && j.ok && j.url) {
             imagesTouched = true;

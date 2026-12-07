@@ -1,3 +1,4 @@
+// version: 2026-12-08a
 /**
  * 関西イベントガイド: 編集入力とフォーム送信の自動反映（Apps Script）
  *
@@ -50,13 +51,14 @@ function kgSetupEditor() {
     props.setProperty('kgFormLastTime', String(Date.now()));
     props.setProperty('kgFormIds', '[]');
   }
-  var want = { kgProcessEditor: true, kgProcessForm: true };
+  // トリガーは作り直して間隔・重複をそろえる（kg-intake の kgSetup と同じ方式）
   var triggers = ScriptApp.getProjectTriggers();
   for (var i = 0; i < triggers.length; i++) {
-    if (want[triggers[i].getHandlerFunction()]) delete want[triggers[i].getHandlerFunction()];
+    var h = triggers[i].getHandlerFunction();
+    if (h === 'kgProcessEditor' || h === 'kgProcessForm') ScriptApp.deleteTrigger(triggers[i]);
   }
-  if (want.kgProcessEditor) ScriptApp.newTrigger('kgProcessEditor').timeBased().everyMinutes(1).create();
-  if (want.kgProcessForm) ScriptApp.newTrigger('kgProcessForm').timeBased().everyMinutes(1).create();
+  ScriptApp.newTrigger('kgProcessEditor').timeBased().everyMinutes(1).create();
+  ScriptApp.newTrigger('kgProcessForm').timeBased().everyMinutes(1).create();
 }
 
 // ===== 編集入力タブの処理 =====
@@ -139,13 +141,41 @@ function kgApplyEvent_(ss, fields, targetIdStr) {
     if (id > maxId) maxId = id;
     if (!isNaN(targetId) && id === targetId) rowIdx = r;
   }
+  // 画像だけ残った行（過去に使われたID）も採番の上限に含める
+  // （ID再利用で別公演の画像が付く事故の防止。kg-intake と同じ対策）
+  if (imagesSheet) {
+    var iDataM = imagesSheet.getDataRange().getValues();
+    for (var irM = 1; irM < iDataM.length; irM++) {
+      var iidM = parseInt(iDataM[irM][0], 10);
+      if (!isNaN(iidM) && iidM > maxId) maxId = iidM;
+    }
+  }
 
-  var times = parseTimes_(fields.timeLabel || '');
+  if (fields.timeLabel && typeof kgNormalizeTimeLabel_ === 'function') {
+    fields.timeLabel = kgNormalizeTimeLabel_(fields.timeLabel);
+  }
+  if (fields.prefecture && typeof kgNormalizePrefecture_ === 'function') {
+    fields.prefecture = kgNormalizePrefecture_(fields.prefecture);
+  }
+  // 手入力の開始・終了時刻があればそちらを優先する（自動入力は手入力を上書きしない、がルール）
+  var times = (fields.startMin != null && fields.startMin !== '') || (fields.endMin != null && fields.endMin !== '')
+    ? { start: String(fields.startMin || ''), end: String(fields.endMin || '') }
+    : parseTimes_(fields.timeLabel || '');
   var priceInfo = fields.priceClass
     ? { isFree: fields.priceClass === 'free' ? 'TRUE' : 'FALSE', priceClass: fields.priceClass }
     : parsePrice_(fields.price || '');
   var desc = String(fields.description || '');
-  if (fields.timetable) desc = desc ? desc + '\n' + fields.timetable : String(fields.timetable);
+  if (fields.timetableRows && fields.timetableRows.length) {
+    // スマホ編集フォームのタイムテーブルは、アプリ表示と同じ
+    // {"rows":[...],"note":説明} の JSON 形式で保存する
+    desc = JSON.stringify({ rows: fields.timetableRows, note: desc });
+  } else if (fields.timetable) {
+    desc = desc ? desc + '\n' + fields.timetable : String(fields.timetable);
+  }
+  if (fields.descriptionUnchanged) desc = null; // 修正で詳細に触れていない場合は保持
+  var allCats = [fields.category || ''].concat(fields.categories || []).filter(function (x) { return !!String(x || '').trim(); });
+  var allTickUrls = (fields.ticketLinks || []).slice();
+  if (fields.linkTicket && allTickUrls.indexOf(fields.linkTicket) < 0) allTickUrls.unshift(fields.linkTicket);
 
   if (rowIdx >= 0) {
     // 修正: 送られた項目だけを差し替える（空の項目は既存値を保持）
@@ -154,33 +184,71 @@ function kgApplyEvent_(ss, fields, targetIdStr) {
     var upd = {
       title: fields.title, date: fields.date, dateEnd: fields.dateEnd, timeLabel: fields.timeLabel,
       venue: fields.venue, area: fields.area, prefecture: fields.prefecture,
-      category: fields.category, categories: fields.category, price: fields.price,
+      category: fields.category, categories: allCats.join('、'), price: fields.price,
       performers: fields.performers, description: desc, linkWeb: fields.linkWeb,
-      linkTicket: fields.linkTicket, organizerName: fields.organizerName, notes: fields.notes,
+      linkTicket: fields.linkTicket, linkX: fields.linkX, linkInstagram: fields.linkInstagram,
+      linkEventPage: fields.linkEventPage,
+      relatedEventIds: (fields.relatedEventIds || []).join(','),
+      viewingOptions: (fields.viewingOptions || []).join(','),
+      venues: (fields.venues && fields.venues.length) ? JSON.stringify(fields.venues) : '',
+      organizerName: fields.organizerName, notes: fields.notes,
       venueSpaceNote: fields.venueSpaceNote,
       appearingMembers: fields.appearingMembers, absentMembers: fields.absentMembers
     };
-    if (fields.timeLabel) { upd.startMin = times.start; upd.endMin = times.end; }
+    if (typeof fields.performersNone === 'boolean') upd.performersNone = fields.performersNone ? 'TRUE' : 'FALSE';
+    if (fields.timeLabel || times.start !== '' || times.end !== '') { upd.startMin = times.start; upd.endMin = times.end; }
     if (fields.price) { upd.isFree = priceInfo.isFree; upd.priceClass = priceInfo.priceClass; }
     if (pub.urls.length) upd.imageUrl = pub.urls[0];
     var sheets = [
       { sheet: eventsSheet, cols: EVENTS_COLS }, { sheet: liteSheet, cols: LITE_COLS },
       { sheet: detailsSheet, cols: DETAILS_COLS }
     ];
+    var curMainImage = '';
     for (var s = 0; s < sheets.length; s++) {
       var sh2 = sheets[s].sheet, head2 = headerIndex(sh2), d2 = sh2.getDataRange().getValues();
       for (var rr = 1; rr < d2.length; rr++) {
         if (parseInt(d2[rr][head2['id']], 10) !== id) continue;
+        if (s === 0 && head2['imageUrl'] != null) curMainImage = String(d2[rr][head2['imageUrl']] || '').trim();
         for (var c = 0; c < sheets[s].cols.length; c++) {
           var key = sheets[s].cols[c];
           if (!(key in upd)) continue;
-          if (upd[key] === '' || upd[key] == null) continue; // 空は保持
+          // 時刻の2項目だけは、ラベル変更時に「終演なし」等への消去も書き込む
+          var clearable = (key === 'startMin' || key === 'endMin') && !!fields.timeLabel;
+          if ((upd[key] === '' || upd[key] == null) && !clearable) continue; // 空は保持
           if (head2[key] != null) sh2.getRange(rr + 1, head2[key] + 1).setValue(upd[key]);
         }
         break;
       }
     }
-    if (pub.urls.length && imagesSheet) kgSetImages_(imagesSheet, id, pub.urls);
+    var doSetImages = pub.urls.length > 0;
+    if (doSetImages && !fields.imagesTouched && pub.urls.length === 1 && imagesSheet) {
+      // 読み込み時に1枚目しか欄へ入らない旧フォームからの未編集送信で、
+      // 既存の複数画像を消さないためのガード（2026-12-07）
+      var iDataG = imagesSheet.getDataRange().getValues();
+      for (var irG = 1; irG < iDataG.length; irG++) {
+        if (parseInt(iDataG[irG][0], 10) !== id) continue;
+        var curImgsG = [];
+        try { curImgsG = JSON.parse(String(iDataG[irG][2] || '[]')); } catch (e) {}
+        // 旧フォームが保持していたのは events 側の1枚目。images 先頭と
+        // imageUrl のどちらかと一致すれば「未編集の送信」とみなす
+        if (curImgsG.length > 1 && (curImgsG[0] === pub.urls[0] || curMainImage === pub.urls[0])) doSetImages = false;
+        break;
+      }
+    }
+    if (doSetImages && imagesSheet) kgSetImages_(imagesSheet, id, pub.urls);
+    if (allTickUrls.length && typeof mergeTicketLinksCell_ === 'function') {
+      var dHead2 = headerIndex(detailsSheet);
+      if (dHead2['ticketLinks'] != null) {
+        var dData2 = detailsSheet.getDataRange().getValues();
+        for (var dr = 1; dr < dData2.length; dr++) {
+          if (parseInt(dData2[dr][dHead2['id']], 10) !== id) continue;
+          var curTk2 = String(dData2[dr][dHead2['ticketLinks']] || '').trim();
+          var mergedTk2 = mergeTicketLinksCell_(curTk2, allTickUrls);
+          if (mergedTk2 !== curTk2) detailsSheet.getRange(dr + 1, dHead2['ticketLinks'] + 1).setValue(mergedTk2);
+          break;
+        }
+      }
+    }
     logChange_(ss, '編集入力', 'admin', '修正', id, fields.title || '', '項目差し替え・画像' + pub.urls.length + '枚');
     return { ok: true, id: id };
   }
@@ -190,8 +258,11 @@ function kgApplyEvent_(ss, fields, targetIdStr) {
   var dk = dupKey(fields.title, fields.date, fields.venue);
   for (var q = 1; q < data.length; q++) {
     // 2部制など同名・同日・同会場でも時刻が違えば別の部として登録する（kg-intake.gs と同じ扱い）
+    // 既存行の時刻も正規化してから比べる（生表記どうしだと英語表記の既存と一致せず重複する）
+    var existTl = String(data[q][evHead['timeLabel']] || '').trim();
+    if (typeof kgNormalizeTimeLabel_ === 'function') existTl = kgNormalizeTimeLabel_(existTl);
     if (dupKey(data[q][evHead['title']], data[q][evHead['date']], data[q][evHead['venue']]) === dk &&
-        String(data[q][evHead['timeLabel']] || '').trim() === String(fields.timeLabel || '').trim()) {
+        existTl === String(fields.timeLabel || '').trim()) {
       return { ok: false, reason: '掲載済みの可能性（タイトル・日付・会場・時刻が一致）' };
     }
   }
@@ -201,19 +272,29 @@ function kgApplyEvent_(ss, fields, targetIdStr) {
     id: String(newId), title: fields.title, date: fields.date, dateEnd: fields.dateEnd || '',
     timeLabel: fields.timeLabel || '', startMin: times.start, endMin: times.end,
     venue: fields.venue, area: fields.area || '', prefecture: fields.prefecture || '',
-    category: fields.category || '', categories: fields.category || '', price: fields.price || '',
-    performers: fields.performers || '', description: desc,
-    linkWeb: fields.linkWeb || '', linkTicket: fields.linkTicket || '', linkX: '', linkInstagram: '',
+    category: fields.category || '', categories: allCats.join('、'), price: fields.price || '',
+    performers: fields.performers || '', description: desc || '',
+    linkWeb: fields.linkWeb || '', linkTicket: fields.linkTicket || '', linkX: fields.linkX || '', linkInstagram: fields.linkInstagram || '',
     organizerName: fields.organizerName || '', imageUrl: pub2.urls.length ? pub2.urls[0] : '',
     venueSpaceNote: fields.venueSpaceNote || '', isFree: priceInfo.isFree, priceClass: priceInfo.priceClass,
-    views: '', impressions: '', performersNone: '', relatedEventIds: '',
-    notes: fields.notes || '', venues: '', ticketLinks: '', viewingOptions: '', linkEventPage: '',
+    views: '', impressions: '', performersNone: fields.performersNone ? 'TRUE' : '', relatedEventIds: (fields.relatedEventIds || []).join(','),
+    notes: fields.notes || '', venues: JSON.stringify(fields.venues || []),
+    ticketLinks: (typeof ticketLinksCell_ === 'function') ? ticketLinksCell_(allTickUrls) : '',
+    viewingOptions: (fields.viewingOptions || []).join(','), linkEventPage: fields.linkEventPage || '',
     appearingMembers: fields.appearingMembers || '', absentMembers: fields.absentMembers || ''
   };
   appendRowByHeader_(eventsSheet, EVENTS_COLS, ev);
   appendRowByHeader_(liteSheet, LITE_COLS, ev);
   appendRowByHeader_(detailsSheet, DETAILS_COLS, ev);
-  if (pub2.urls.length && imagesSheet) imagesSheet.appendRow([String(newId), String(pub2.urls.length), JSON.stringify(pub2.urls)]);
+  if (pub2.urls.length && imagesSheet) {
+    imagesSheet.appendRow([String(newId), String(pub2.urls.length), JSON.stringify(pub2.urls)]);
+  } else if (imagesSheet) {
+    // 画像なし登録で、使い回されたIDに前の公演の画像行が残っていたら消す
+    var iDataC = imagesSheet.getDataRange().getValues();
+    for (var irC = iDataC.length - 1; irC >= 1; irC--) {
+      if (parseInt(iDataC[irC][0], 10) === newId) imagesSheet.deleteRow(irC + 1);
+    }
+  }
   logChange_(ss, '編集入力', 'admin', '新規登録', newId, fields.title, '画像' + pub2.urls.length + '枚');
   return { ok: true, id: newId };
 }
@@ -266,7 +347,7 @@ var PROFILE_NAME_KEYS_ = ['name', '名前', '名称', 'title', 'アーティス�
 // （キー定義は write_profiles.py の正本に合わせる）
 var PROFILE_JSON_KEYS_ = {
   artist: { description: 'p', linkWeb: 'w', linkX: 'x', linkInstagram: 'i', linkTikTok: 't', aliases: 'al', category: 'c' },
-  venue: { description: 'sm', linkWeb: 'ws', linkX: 'x', linkInstagram: 'ig', aliases: 'al' },
+  venue: { description: 'sm', linkWeb: 'ws', linkX: 'x', linkInstagram: 'ig', aliases: 'al', address: 'ad', access: 'ac', capacity: 'cp', hours: 'hr', genre: 'gn', type: 'tp' },
   organizer: { description: 'p', linkWeb: 'w', linkX: 'x', linkInstagram: 'i', aliases: 'al' }
 };
 
@@ -289,14 +370,26 @@ function kgProfileUpsert_(ss, kind, name, fields) {
       return { ok: false, reason: 'プロフィール「' + name + '」の json が壊れている' };
     }
     var applied = [];
+    var appliedKeys = [];
     for (var f in fields) {
+      if (fields[f] != null && typeof fields[f] === 'object') continue; // 配列・オブジェクトは文字列化して壊さない（別名・メンバーは専用経路で処理する）
       var val = String(fields[f] || '').trim();
       if (!val) continue;
       var jk = keyMap[f];
       if (!jk) continue;
-      if (String(obj[jk] || '') !== val) { obj[jk] = val; applied.push(f); }
+      if (String(obj[jk] || '') !== val) { obj[jk] = val; applied.push(f); appliedKeys.push(jk); }
     }
     if (!applied.length) return { ok: false, reason: '書き込める項目が無かった（対応する項目が無いか、値が同じ）' };
+    // シート側編集マーカー（_se）を残す。残さないとシート同期
+    // （write_profiles.py）がスペース版の値でこの編集を上書きしてしまう
+    // （2026-12-07 追加。kg-profile.gs と同じ形式）
+    var se = (obj['_se'] && typeof obj['_se'] === 'object') ? obj['_se'] : { f: [] };
+    var fset = {};
+    (se.f || []).forEach(function (k) { fset[k] = true; });
+    appliedKeys.forEach(function (k) { fset[k] = true; });
+    se.f = Object.keys(fset);
+    se.at = nowLabel_();
+    obj['_se'] = se;
     sh.getRange(r + 1, jsonKey + 1).setValue(JSON.stringify(obj));
     logChange_(ss, '編集入力', 'admin', 'プロフィール修正', '', name, applied.join('・') + ' を更新');
     return { ok: true };
@@ -323,7 +416,9 @@ function kgProcessForm() {
       if (ts < lastTime) continue;
       var rid = resp.getId();
       if (ts === lastTime && seenIds[rid]) continue;
-      try { kgHandleFormResponse_(ss, resp); } catch (e) { /* 1件の失敗で全体を止めない */ }
+      var okF = true;
+      try { kgHandleFormResponse_(ss, resp); } catch (e) { okF = false; }
+      if (!okF) continue; // 失敗した回答は透かしを進めず、次回に再処理する
       if (ts > newLastTime) { newLastTime = ts; newIds = [rid]; }
       else newIds.push(rid);
     }
@@ -361,29 +456,176 @@ function kgHandleFormResponse_(ss, resp) {
   } else if (kind === 'notice') {
     if (submitter !== 'admin') return;
     kgApplyNotice_(ss, payload);
-  } else if (kind === 'event') {
+  } else if (kind === 'event' || kind === 'edit' || kind === 'new') {
+    // スマホ編集フォームは kind が 'new' / 'edit' で届く（'event' は編集入力タブ側の種別）。
+    // 'event' だけを見ていたため、フォームからの新規・修正が全件無言で落ちていた（2026-12-08 修正）
     if (submitter !== 'admin') return;
-    kgApplyEvent_(ss, {
+    var evRes = kgApplyEvent_(ss, {
       title: payload.title || '', date: payload.date || '', dateEnd: payload.dateEnd || '',
-      timeLabel: payload.timeLabel || '', venue: payload.venue || '',
+      timeLabel: payload.timeLabel || '', startMin: payload.startMin, endMin: payload.endMin,
+      venue: payload.venue || '',
+      venues: payload.venues || [],
       prefecture: payload.prefecture || '', area: payload.area || '',
-      category: payload.category || '',
+      category: payload.category || '', categories: payload.categories || [],
       performers: (payload.performers || []).join('\n'),
+      performersNone: !!payload.performersNone,
       timetable: (payload.timetable || []).join('\n'),
+      timetableRows: payload.timetableRows || null,
       price: payload.price || '', priceClass: payload.priceClass || '',
       organizerName: payload.organizer || payload.organizerName || '',
       linkWeb: payload.linkOfficial || payload.linkWeb || '',
       linkTicket: payload.linkTicket || '',
-      imageUrls: payload.imageUrls || [],
+      ticketLinks: payload.ticketLinks || [],
+      linkX: payload.linkX || '', linkInstagram: payload.linkInstagram || '',
+      linkEventPage: payload.linkEventPage || '',
+      viewingOptions: payload.viewingOptions || [],
+      imageUrls: payload.imageUrls || payload.importImageUrls || [],
+      imagesTouched: !!payload.imagesTouched,
+      relatedEventIds: payload.relatedEventIds || [],
       appearingMembers: Array.isArray(payload.appearingMembers) ? payload.appearingMembers.join('、') : (payload.appearingMembers || ''),
       absentMembers: Array.isArray(payload.absentMembers) ? payload.absentMembers.join('、') : (payload.absentMembers || ''),
       description: payload.description || '', notes: payload.notes || '',
+      descriptionUnchanged: !!payload.descriptionUnchanged,
       venueSpaceNote: payload.venueSpaceNote || ''
     }, payload.targetId || '');
+    // 主催者の公式リンクが一緒に送られてきたら、主催者プロフィールへも反映する
+    if (evRes && evRes.ok && payload.organizerName &&
+        (payload.organizerWeb || payload.organizerX || payload.organizerInstagram)) {
+      kgProfileUpsert_(ss, 'organizer', payload.organizerName, {
+        linkWeb: payload.organizerWeb || '', linkX: payload.organizerX || '',
+        linkInstagram: payload.organizerInstagram || ''
+      });
+    }
   } else if (kind === 'artist' || kind === 'venue' || kind === 'organizer') {
     if (submitter !== 'admin') return;
     kgProfileUpsert_(ss, kind, payload.name || payload.title || '', payload);
+  } else if (kind === 'artistProfile' || kind === 'venueProfile') {
+    // スマホのプロフィール編集（profile-editor.js）の送信。
+    // 種別名が違うため、以前はどの分岐にも入らず消えていた（2026-12-07 修正）
+    if (submitter !== 'admin') return;
+    kgApplyProfileForm_(ss, payload, submitter);
   }
+}
+
+// プロフィール編集フォーム（artistProfile / venueProfile）の反映。
+// 項目は kgProfileUpsert_、別名・メンバーは JSON 配列として直接、
+// 画像は「プロフィール画像」タブ（kg-profile-image.gs）へ回す
+function kgApplyProfileForm_(ss, payload, submitter) {
+  var isArtist = payload.kind === 'artistProfile';
+  var kind = isArtist ? 'artist' : 'venue';
+  var name = payload.targetName || '';
+  if (!name) return;
+  var fields = isArtist ? {
+      description: payload.profileText || '', linkWeb: payload.linkWeb || '',
+      linkX: payload.linkX || '', linkInstagram: payload.linkInstagram || '',
+      linkTikTok: payload.linkTikTok || '', category: payload.category || ''
+    } : {
+      description: payload.summary || '', linkWeb: payload.linkWeb || '',
+      linkX: payload.linkX || '', linkInstagram: payload.linkInstagram || '',
+      address: payload.address || '', access: payload.access || '',
+      capacity: payload.capacity || '', hours: payload.hours || '',
+      genre: payload.genre || '', type: payload.type || ''
+    };
+  kgProfileUpsert_(ss, kind, name, fields);
+  var kv = {};
+  if (isArtist && Array.isArray(payload.aliases) && payload.aliases.length) kv.al = payload.aliases;
+  if (isArtist && Array.isArray(payload.members)) {
+    kv.m = payload.members.map(function (mb) {
+      return { n: mb.name || '', r: mb.role || '', x: mb.x || '', i: mb.instagram || '', g: mb.group || '' };
+    }).filter(function (mm) { return mm.n; });
+  }
+  if (Object.keys(kv).length) kgProfileSetJsonKeys_(ss, kind, name, kv);
+  // 読み・略称・ファンネームは検索辞書のレーンへ回す（検索に効くところまで。
+  // readings タブ本体への登録は別途の課題として残る）
+  if (isArtist) {
+    var dictWords = [];
+    if (payload.reading) dictWords.push(String(payload.reading));
+    (payload.abbreviations || []).forEach(function (w) { if (w) dictWords.push(String(w)); });
+    (payload.fanNames || []).forEach(function (w) { if (w) dictWords.push(String(w)); });
+    if (dictWords.length) {
+      var dsh = ss.getSheetByName('辞書提出');
+      if (dsh) dsh.appendRow(['', name, 'アーティスト', dictWords.join('、'),
+        'プロフィール編集フォーム', '読み・略称・ファンネーム', submitter, nowLabel_(), '']);
+    }
+  }
+  if (typeof kgPublishProfileImage_ === 'function') {
+    var ins = isArtist ? payload.avatarImage : payload.headerImage;
+    if (ins) kgApplyProfileImageIns_(ss, kind, name, '', ins, submitter);
+    if (isArtist && Array.isArray(payload.members)) {
+      payload.members.forEach(function (mb) {
+        if (mb && mb.iconImage && mb.name) kgApplyProfileImageIns_(ss, 'member', name, mb.name, mb.iconImage, submitter);
+      });
+    }
+  }
+}
+
+// プロフィール JSON のキー（配列含む）を直接セットし、_se を刻む
+function kgProfileSetJsonKeys_(ss, kind, name, kv) {
+  var tabName = PROFILE_TABS_[kind];
+  var sh = ss.getSheetByName(tabName);
+  if (!sh) return;
+  var head = headerIndex(sh);
+  var nameKey = pickKey_(head, PROFILE_NAME_KEYS_);
+  var jsonKey = head['json'];
+  if (nameKey == null || jsonKey == null) return;
+  var data = sh.getDataRange().getValues();
+  for (var r = 1; r < data.length; r++) {
+    if (String(data[r][head[nameKey]] || '').trim() !== String(name).trim()) continue;
+    var obj = {};
+    try { obj = JSON.parse(String(data[r][jsonKey] || '{}')) || {}; } catch (e) { return; }
+    var changed = [];
+    for (var k in kv) {
+      var nv = kv[k];
+      if (k === 'm' && Array.isArray(nv)) {
+        // 既存メンバーの追加キー（icon等）は名前照合で保持する
+        var oldByName = {};
+        (obj.m || []).forEach(function (om) { if (om && om.n) oldByName[om.n] = om; });
+        nv = nv.map(function (mm) {
+          var base = oldByName[mm.n] || {};
+          var merged = {};
+          for (var a in base) merged[a] = base[a];
+          for (var b in mm) { if (mm[b] !== '' && mm[b] != null) merged[b] = mm[b]; }
+          return merged;
+        });
+      }
+      if (JSON.stringify(obj[k] || null) !== JSON.stringify(nv)) { obj[k] = nv; changed.push(k); }
+    }
+    if (!changed.length) return;
+    var se = (obj['_se'] && typeof obj['_se'] === 'object') ? obj['_se'] : { f: [] };
+    var fset = {};
+    (se.f || []).forEach(function (x) { fset[x] = true; });
+    changed.forEach(function (x) { fset[x] = true; });
+    se.f = Object.keys(fset);
+    se.at = nowLabel_();
+    obj['_se'] = se;
+    sh.getRange(r + 1, jsonKey + 1).setValue(JSON.stringify(obj));
+    logChange_(ss, '編集入力', 'admin', 'プロフィール修正', '', name, changed.join('・') + ' を更新（フォーム）');
+    return;
+  }
+}
+
+// 画像の指示（url / upload(dataUrl) / clear）をプロフィール画像タブへ
+function kgApplyProfileImageIns_(ss, kind, name, memberName, ins, actor) {
+  var url = '';
+  if (ins.mode === 'url') url = ins.url || '';
+  else if (ins.mode === 'upload') { var saved = kgSaveDataUrlImage_(ins.dataUrl); if (!saved) return; url = saved; }
+  else if (ins.mode === 'clear') url = '';
+  else return;
+  kgPublishProfileImage_(ss, kind, name, '', url, memberName || '', actor || 'admin');
+}
+
+// 添付画像（dataUrl）をドライブへ保存して表示用URLを返す
+function kgSaveDataUrlImage_(dataUrl) {
+  var m = String(dataUrl || '').match(/^data:(image\/[\w.+-]+);base64,(.+)$/);
+  if (!m) return '';
+  try {
+    var bytes = Utilities.base64Decode(m[2]);
+    if (bytes.length > 15 * 1024 * 1024) return '';
+    var blob = Utilities.newBlob(bytes, m[1], 'profile-' + new Date().getTime() + '.jpg');
+    var file = imageFolder_().createFile(blob);
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    return 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w4096';
+  } catch (e) { return ''; }
 }
 
 // スタンプ: スタンプタブ（A=eventId, B=値）。空値は行を消す
@@ -453,6 +695,7 @@ function kgApplyTag_(ss, payload, submitter, isAdd) {
       else tagSh.appendRow([eventId, tag, 1, '', '']);
     } else {
       if (sRow < 0) continue;              // 自分が付けた分だけ外せる
+      if (tRow >= 0 && String(tData[tRow][3] || '').trim() === '1') continue; // ロック中のタグは外せない
       stateSh.deleteRow(sRow + 1);
       if (tRow >= 0) {
         var cnt = (parseInt(tData[tRow][2], 10) || 0) - 1;

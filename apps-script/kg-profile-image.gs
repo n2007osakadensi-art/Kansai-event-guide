@@ -1,3 +1,4 @@
+// version: 2026-12-08a
 /**
  * 関西イベントガイド: プロフィール画像の反映（Apps Script）
  *
@@ -29,8 +30,15 @@
  *   値がある行だけを拾い、画像を反映して 状態 を
  *   「処理済み（画像対応済み）」に進める。
  * - kgProcessEditor が「保留」にした行は触らない。
- * - メンバーのアイコンは編集入力タブにメンバー名の置き場が無いため、
- *   kgPublishProfileImage('member', ...) の直接呼び出しで扱う。
+ *
+ * 提出タブとの連携（2026-12-07 追加）:
+ * - 「プロフィール画像提出」タブの未処理行を同じ5分トリガーで処理する。
+ *   これが外部AIからプロフィール画像を出すための正式な入口
+ *   （従来は入力経路が無く、コードだけが存在する状態だった）。
+ * - 列: A=処理状況 / B=種別（artist・venue・member。アーティスト・
+ *   会場・メンバーでも可） / C=プロフィール名 / D=メンバー名 /
+ *   E=画像URL（空欄は解除） / F=根拠URL（設定時は必須） / G=記入者 /
+ *   H=記入日時 / I=処理メモ。タブが無ければ初回実行時に見出し付きで作る。
  *
  * 設置方法:
  * 1. kg-intake.gs と同じプロジェクトに、このファイルの内容を新しいファイルとして貼る
@@ -67,7 +75,7 @@ function kgPublishProfileImage(kind, name, field, srcUrl, memberName) {
   return kgPublishProfileImage_(ss, kind, name, field, srcUrl, memberName || '');
 }
 
-function kgPublishProfileImage_(ss, kind, name, field, srcUrl, memberName) {
+function kgPublishProfileImage_(ss, kind, name, field, srcUrl, memberName, actor) {
   if (kind !== 'artist' && kind !== 'venue' && kind !== 'member') {
     return { ok: false, reason: '種別が不正（organizer はプロフィール画像タブの対象外）: ' + kind };
   }
@@ -87,14 +95,28 @@ function kgPublishProfileImage_(ss, kind, name, field, srcUrl, memberName) {
   if (nameCol == null) return { ok: false, reason: tabName + ' の name 列が特定できない' };
   var data = sh.getDataRange().getValues();
   var found = false;
+  var foundObj = null;
+  var jsonCol = head['json'];
   for (var r = 1; r < data.length; r++) {
-    if (String(data[r][nameCol] || '').trim() === String(name).trim()) { found = true; break; }
+    if (String(data[r][nameCol] || '').trim() === String(name).trim()) {
+      found = true;
+      if (jsonCol != null) { try { foundObj = JSON.parse(String(data[r][jsonCol] || '{}')) || {}; } catch (e) { foundObj = null; } }
+      break;
+    }
   }
   if (!found) return { ok: false, reason: 'プロフィール「' + name + '」が ' + tabName + ' に見つからない' };
+  if (kind === 'member') {
+    // メンバー名の実在も確認する（無い名前だと処理済みでも表示に永遠に結び付かない）
+    var mems = (foundObj && Object.prototype.toString.call(foundObj['m']) === '[object Array]') ? foundObj['m'] : [];
+    var memFound = mems.some(function (mm) { return mm && String(mm['n'] || '').trim() === String(memberName).trim(); });
+    if (!memFound) return { ok: false, reason: 'メンバー「' + memberName + '」がプロフィール「' + name + '」に見つからない' };
+  }
 
   kgProfileImageTabSet_(ss, kind, name, memberName || '', srcUrl, isClear);
-  logChange_(ss, 'プロフィール画像', 'admin', isClear ? 'プロフィール画像解除' : 'プロフィール画像',
-    '', name + (memberName ? ' / ' + memberName : ''), isClear ? 'プロフィール画像タブの行を削除' : 'プロフィール画像タブへURLを設定');
+  if (typeof logChange_ === 'function') {
+    logChange_(ss, 'プロフィール画像', actor || 'admin', isClear ? 'プロフィール画像解除' : 'プロフィール画像',
+      '', name + (memberName ? ' / ' + memberName : ''), isClear ? 'プロフィール画像タブの行を削除' : 'プロフィール画像タブへURLを設定');
+  }
   return { ok: true, url: srcUrl };
 }
 
@@ -123,6 +145,52 @@ function kgDateSlash_() {
   return Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy/MM/dd HH:mm');
 }
 
+// ===== 提出タブの画像指示を処理する（外部AIからの正式な入口） =====
+function kgProcessProfileImageSubmissions_(ss) {
+  var sh = ss.getSheetByName('プロフィール画像提出');
+  if (!sh) {
+    sh = ss.insertSheet('プロフィール画像提出');
+    sh.appendRow(['処理状況', '種別', 'プロフィール名', 'メンバー名', '画像URL', '根拠URL', '記入者', '記入日時', '処理メモ']);
+    return;
+  }
+  var KIND_MAP = {
+    'artist': 'artist', 'アーティスト': 'artist',
+    'venue': 'venue', '会場': 'venue',
+    'member': 'member', 'メンバー': 'member'
+  };
+  var data = sh.getDataRange().getValues();
+  var done = 0;
+  for (var r = 1; r < data.length && done < 20; r++) {
+    if (String(data[r][0] || '').trim() !== '') continue; // 処理状況が空の行だけ
+    var kind = KIND_MAP[String(data[r][1] || '').trim()];
+    var name = String(data[r][2] || '').trim();
+    var memberName = String(data[r][3] || '').trim();
+    var srcUrl = String(data[r][4] || '').trim();
+    var evidence = String(data[r][5] || '').trim();
+    var who = String(data[r][6] || '').trim() || '外部AI';
+    var rowNum = r + 1;
+    function result_(state, memo) {
+      sh.getRange(rowNum, 1).setValue(state);
+      var label = (typeof nowLabel_ === 'function') ? nowLabel_()
+        : Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd HH:mm');
+      sh.getRange(rowNum, 9).setValue(label + ' ' + memo);
+    }
+    done++;
+    if (!kind) { result_('保留', '種別が不正（artist / venue / member）'); continue; }
+    if (!name) { result_('保留', 'プロフィール名が空'); continue; }
+    if (kind === 'member' && !memberName) { result_('保留', 'メンバー名が空'); continue; }
+    if (srcUrl && !/^https?:\/\//.test(srcUrl)) { result_('保留', '画像URLの形式が不正'); continue; }
+    if (srcUrl && !evidence) { result_('保留', '根拠URLが無い（一次情報のURLが必須）'); continue; }
+    var field = kind === 'venue' ? 'header' : (kind === 'member' ? 'icon' : 'avatar');
+    var res = kgPublishProfileImage_(ss, kind, name, field, srcUrl, memberName, who);
+    if (res.ok) {
+      result_('処理済み', srcUrl ? 'プロフィール画像タブへ反映' : 'プロフィール画像を解除');
+    } else {
+      result_('保留', res.reason);
+    }
+  }
+}
+
 // ===== 編集入力タブの画像指示を処理する =====
 function kgProcessProfileImages() {
   var lock = LockService.getScriptLock();
@@ -130,6 +198,7 @@ function kgProcessProfileImages() {
   try {
     var ss = (typeof kgPublicSs_ === 'function') ? kgPublicSs_() : SpreadsheetApp.getActiveSpreadsheet();
     if (!ss) return;
+    try { kgProcessProfileImageSubmissions_(ss); } catch (e) { /* 提出処理の失敗で全体を止めない */ }
     var sh = ss.getSheetByName('編集入力');
     if (!sh) return;
     var head = headerIndex(sh);

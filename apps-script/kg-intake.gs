@@ -1,3 +1,4 @@
+// version: 2026-12-08a
 /**
  * 関西イベントガイド: 外部AI入力の自動取り込み（Apps Script）
  *
@@ -35,6 +36,14 @@
  * - 直URLのまま登録された画像は、取り込みの後段でドライブへ移し替える
  *   （kgRehostImages_、2026-12-07 追加。新しい登録から先に、1回10枚まで。
  *   コピーに失敗しても取り込みは止めず、次回に持ち越す）
+ * - 取得できないURL（画像でない応答・期限切れ等）は失敗回数を数え、
+ *   別々の実行で3回失敗したら表示用データから外し、更新履歴に残す。
+ *   ただし取得ブロック（403・タイムアウト等）は失敗に数えず、
+ *   表示を残したまま再試行を持ち越す（2026-12-07 追加）
+ *   （「画像保全失敗」タブで回数を管理。2026-12-07 追加）
+ * - 補完で画像を追加するとき、events_images の配列の先頭は必ず既存の
+ *   1枚目（events 側の imageUrl）にそろえる。そろえないと複数画像タブを
+ *   優先するスマホ側の表示で1枚目が消える（2026-12-07 修正）
  * - 提出された画像は全枚 events_images タブへ（id / imageCount /
  *   imageUrls のJSON配列）で書く。スマホ対応版はこのタブと GitHub側の
  *   対応表のうち「枚数の多い方」を表示に使うため、新規登録では
@@ -111,6 +120,16 @@ function kgPromoteIntake() {
     var eventsData = eventsSheet.getDataRange().getValues();
     var maxId = 0;
     var byIdRow = {};   // id -> events の行番号（1始まり、ヘッダー含む）
+    // 画像だけ残った行（過去に使われたID）も採番の上限に含める。
+    // IDの再利用で別公演の画像が付く事故を防ぐ（2026-12-07）
+    if (imagesSheet) {
+      var imgIdData = imagesSheet.getDataRange().getValues();
+      for (var ir9 = 1; ir9 < imgIdData.length; ir9++) {
+        var iid9 = parseInt(imgIdData[ir9][0], 10);
+        if (!isNaN(iid9) && iid9 > maxId) maxId = iid9;
+      }
+    }
+
     var dupKeys = {};   // title|date|venue -> [{id, timeLabel}]（2部制など同名公演は時刻で区別する）
     for (var r = 1; r < eventsData.length; r++) {
       var id = parseInt(eventsData[r][evHead['id']], 10);
@@ -157,10 +176,17 @@ var KG_HOSTED_RE = /drive\.google\.com|googleusercontent\.com|cdn\.jsdelivr\.net
 
 // events_images の直URLをドライブへ移し替える（保管が本命で、URL表示は
 // コピーが済むまでの仮の姿。新しい登録から先に保全し、1回10枚まで）
+// 取得できないURL（画像でない応答・期限切れ等）は失敗回数を数え、
+// 別々の実行で3回失敗したら表示用データから外して更新履歴に残す。
+// 取得ブロック（403等）は失敗に数えず、表示を残して持ち越す。
+// 画像でないURLが残り続けると、スマホ側で「違う画像・壊れた画像」が
+// 出続けるため（2026-12-07 追加）
 function kgRehostImages_(ss, imagesSheet, eventsSheet, liteSheet) {
   var MAX_PER_RUN = 10;
   var done = 0;
   var replaced = {}; // 元URL -> 公開URL
+  var dropped = {}; // 除外したURL -> true
+  var remainById = {}; // イベントID -> 除外後に残るURL配列
   var imgData = imagesSheet.getDataRange().getValues();
   for (var r = imgData.length - 1; r >= 1 && done < MAX_PER_RUN; r--) {
     var id = String(imgData[r][0] || '').trim();
@@ -179,15 +205,45 @@ function kgRehostImages_(ss, imagesSheet, eventsSheet, liteSheet) {
         urls[i] = pubR.urls[0];
         changed = true;
         done++;
+        kgImageFailClear_(ss, u);
         logChange_(ss, '画像保全', 'kg-intake', '画像コピー', id, '', '直URLの画像をドライブ公開URLへ差し替え');
+      } else if (KG_LAST_FETCH_KIND === 'blocked') {
+        // 取得ブロック（403・タイムアウト等）は「画像が無い」のとは違う。
+        // 表示は元のURLのまま残し、失敗回数に数えず次回へ持ち越す
+        // （画像はあるのに取得できないだけの公演を落とさない、2026-12-07）
+        kgImageFailNote_(ss, u);
+      } else if (kgImageFailBump_(ss, u) >= 3) {
+        dropped[u] = true;
+        urls[i] = '';
+        changed = true;
+        kgImageFailClear_(ss, u);
+        logChange_(ss, '画像保全', 'kg-intake', '画像除外', id, '', '取得できない画像URLを表示用データから除外（3回失敗）: ' + u);
       }
     }
     if (changed) {
-      imagesSheet.getRange(r + 1, 3).setValue(JSON.stringify(urls));
+      var remain = urls.filter(function (x) { return !!x; });
+      remainById[id] = remain;
+      if (remain.length) {
+        imagesSheet.getRange(r + 1, 2).setValue(String(remain.length));
+        imagesSheet.getRange(r + 1, 3).setValue(JSON.stringify(remain));
+      } else {
+        imagesSheet.deleteRow(r + 1);
+      }
     }
   }
-  if (!Object.keys(replaced).length) return;
-  // events / events_lite の先頭画像（imageUrl）が差し替え対象なら追随させる
+  // events_images の先頭URLマップ（過去の取りこぼし空欄も一括修復するため）
+  var firstImgById = {};
+  var freshImgData = imagesSheet.getDataRange().getValues();
+  for (var fr = 1; fr < freshImgData.length; fr++) {
+    var fid = String(freshImgData[fr][0] || '').trim();
+    if (!fid) continue;
+    try {
+      var farr = JSON.parse(String(freshImgData[fr][2] || '[]')).filter(function (x) { return !!x; });
+      if (farr.length) firstImgById[fid] = farr[0];
+    } catch (e) {}
+  }
+
+  // events / events_lite の先頭画像（imageUrl）が差し替え・除外の対象、または空欄なら追随させる
   [eventsSheet, liteSheet].forEach(function (sh) {
     if (!sh) return;
     var head = headerIndex(sh);
@@ -195,98 +251,284 @@ function kgRehostImages_(ss, imagesSheet, eventsSheet, liteSheet) {
     if (col == null) return;
     var data = sh.getDataRange().getValues();
     for (var r = 1; r < data.length; r++) {
-      var cur = String(data[r][col] || '');
-      if (replaced[cur]) sh.getRange(r + 1, col + 1).setValue(replaced[cur]);
+      var eid = String(data[r][head['id']] || '').trim();
+      var cur = String(data[r][col] || '').trim();
+      if (replaced[cur]) {
+        sh.getRange(r + 1, col + 1).setValue(replaced[cur]);
+      } else if (dropped[cur]) {
+        var remain = remainById[eid] || [];
+        sh.getRange(r + 1, col + 1).setValue(remain.length ? remain[0] : '');
+      } else if (cur === '' && firstImgById[eid]) {
+        sh.getRange(r + 1, col + 1).setValue(firstImgById[eid]);
+      }
     }
   });
 }
 
+// 画像保全に失敗したURLの回数記録（「画像保全失敗」タブ: URL/失敗回数/最終試行）
+function kgImageFailBump_(ss, url) {
+  var sh = ss.getSheetByName('画像保全失敗');
+  if (!sh) {
+    sh = ss.insertSheet('画像保全失敗');
+    sh.appendRow(['URL', '失敗回数', '最終試行']);
+  }
+  var data = sh.getDataRange().getValues();
+  for (var r = 1; r < data.length; r++) {
+    if (String(data[r][0]) === url) {
+      var n = (parseInt(data[r][1], 10) || 0) + 1;
+      sh.getRange(r + 1, 2).setValue(String(n));
+      sh.getRange(r + 1, 3).setValue(nowLabel_());
+      return n;
+    }
+  }
+  sh.appendRow([url, '1', nowLabel_()]);
+  return 1;
+}
+
+// 取得ブロックの記録（失敗回数は増やさない。表示から外す判断に使わない）
+function kgImageFailNote_(ss, url) {
+  var sh = ss.getSheetByName('画像保全失敗');
+  if (!sh) {
+    sh = ss.insertSheet('画像保全失敗');
+    sh.appendRow(['URL', '失敗回数', '最終試行', 'メモ']);
+  }
+  if (!sh.getRange(1, 4).getValue()) sh.getRange(1, 4).setValue('メモ');
+  var data = sh.getDataRange().getValues();
+  for (var r = 1; r < data.length; r++) {
+    if (String(data[r][0]) === url) {
+      sh.getRange(r + 1, 3).setValue(nowLabel_());
+      sh.getRange(r + 1, 4).setValue('取得ブロック（403等）のため再試行を持ち越し中');
+      return;
+    }
+  }
+  sh.appendRow([url, '0', nowLabel_(), '取得ブロック（403等）のため再試行を持ち越し中']);
+}
+
+function kgImageFailClear_(ss, url) {
+  var sh = ss.getSheetByName('画像保全失敗');
+  if (!sh) return;
+  var data = sh.getDataRange().getValues();
+  for (var r = data.length - 1; r >= 1; r--) {
+    if (String(data[r][0]) === url) sh.deleteRow(r + 1);
+  }
+}
+
 function handleIntakeRow_(ss, intake, rowNum, row, inHead, ctx) {
-  function v(name) { return String(row[inHead[name]] || '').trim(); }
-  var title = v('イベント名'), date = v('開催日'), venue = v('会場');
-  var targetId = parseInt(v('対象イベントID'), 10);
+function v(name) { return String(row[inHead[name]] || '').trim();}
+var title = v('イベント名'), date = v('開催日'), venue = v('会場');
+var targetId = parseInt(v('対象イベントID'), 10);
 
-  // 必須チェック
-  if (!title || !date || !venue) return setIntakeResult_(intake, rowNum, inHead, '保留', '必須不足（イベント名・開催日・会場のいずれかが空）');
-  if (!v('根拠URL')) return setIntakeResult_(intake, rowNum, inHead, '保留', '根拠URLが無い（一次情報のURLが必須）');
+// 必須チェック
+if (!title ||!date ||!venue) return setIntakeResult_(intake, rowNum, inHead, '保留', '必須不足（イベント名・開催日・会場のいずれかが空）');
+if (!v('根拠URL')) return setIntakeResult_(intake, rowNum, inHead, '保留', '根拠URLが無い（一次情報のURLが必須）');
 
-  // 画像URLの解釈（「画像なし」の明記は画像URL欄・指摘欄のどちらでも有効）
-  var noteText = v('指摘・提案内容');
-  var noImage = /画像なし/.test(noteText) || /画像なし/.test(v('画像URL'));
-  var srcUrls = splitUrls(v('画像URL'));
-  if (srcUrls.length === 0 && !noImage) {
-    return setIntakeResult_(intake, rowNum, inHead, '保留', '画像URLが無く、「画像なし（公式に存在しない）」の明記も無い');
-  }
+// 画像URLの解釈（「画像なし」の明記は画像URL欄・指摘欄のどちらでも有効）
+var noteText = v('指摘・提案内容');
+var noImage = /画像なし/.test(noteText) || /画像なし/.test(v('画像URL'));
+var srcUrls = splitUrls(v('画像URL'));
+// 共用部品の画像（他公演のバナー・サイトのパネル・ロゴ等）は、その
+// 公演の画像ではないので受け付けない（2026-12-07、違う画像事故の対策。
+// LivePocket の top_banner は別公演の宣伝バナーだった）
+var furnitureUrls = [];
+srcUrls = srcUrls.filter(function (u) {
+// 保管済みの自ガイド画像（関連公演からの画像コピー等）は検査対象外。
+// .svg 形式の自ガイド公開画像まで共用部品として弾かないため（2026-12-08）
+if (KG_HOSTED_RE.test(u)) return true;
+if (kgIsFurnitureImageUrl_(u)) { furnitureUrls.push(u); return false;}
+return true;
+});
+furnitureUrls.forEach(function (u) {
+logChange_(ss, '外部AI入力', v('記入者'), '画像却下', isNaN(targetId)? '': targetId, title,
+'公演の画像ではない共用画像URLのため除外: ' + u);
+});
+if (srcUrls.length === 0 &&!noImage) {
+return setIntakeResult_(intake, rowNum, inHead, '保留', '画像URLが無く、「画像なし（公式に存在しない）」の明記も無い');
+}
 
-  // 補完モード（対象イベントIDあり）
-  if (!isNaN(targetId) && ctx.byIdRow[targetId]) {
-    var pubR = { urls: srcUrls, failed: 0 }; // 提出URLをそのまま使う（ドライブ経由にしない）
-    fillExisting_(ss, ctx, targetId, row, inHead, pubR.urls);
-    logChange_(ss, '外部AI入力', v('記入者'), '補完', targetId, title, '空欄補完・画像' + pubR.urls.length + '枚');
-    return setIntakeResult_(intake, rowNum, inHead, '補完済み（id ' + targetId + '）',
-      nowLabel_() + ' Apps Script処理: 既存イベントの空欄を補完' + imageNote_(srcUrls, pubR));
-  }
+// 補完・変更モード（対象イベントIDあり）
+if (!isNaN(targetId) && ctx.byIdRow[targetId]) {
+var clearImage = /\[画像クリア\]/.test(noteText);
+var allowOverwrite = clearImage || /\[上書き\]|||会場変更|TT変更|タイムテーブル変更|出演者変更|欠席/.test(noteText + ' ' + title);
+var pubR = clearImage? { urls: [], failed: 0}: { urls: srcUrls, failed: 0};
+fillExisting_(ss, ctx, targetId, row, inHead, pubR.urls, allowOverwrite, clearImage);
+var modeLabel = allowOverwrite? '変更上書き': '補完';
+logChange_(ss, '外部AI入力', v('記入者'), modeLabel, targetId, title, (clearImage? '画像クリア': modeLabel) + '・画像' + pubR.urls.length + '枚');
+return setIntakeResult_(intake, rowNum, inHead, modeLabel + '済み（id ' + targetId + '）',
+nowLabel_() + ' Apps Script処理: ' + (clearImage? '既存画像をクリア': (allowOverwrite? '既存イベントを上書き更新': '既存イベントの空欄を補完')) + imageNote_(srcUrls, pubR));
+}
 
-  // 重複チェック（タイトル・日付・会場・時刻まで一致する既存があるものは自動登録しない。
-  // 2部制など同名・同日・同会場でも時刻が違えば別の部として登録する）
-  var dk = dupKey(title, date, venue);
-  var dupList = ctx.dupKeys[dk] || [];
-  var exactDup = null;
-  for (var di = 0; di < dupList.length; di++) {
-    if (dupList[di].timeLabel === v('時刻ラベル')) { exactDup = dupList[di]; break; }
-  }
-  if (exactDup) {
-    return setIntakeResult_(intake, rowNum, inHead, '保留',
-      '掲載済みの可能性（id ' + exactDup.id + ' とタイトル・日付・会場・時刻が一致）。補完なら対象イベントIDを入れて再提出');
-  }
+// 重複チェック（タイトル・日付・会場・時刻まで一致する既存があるものは自動登録しない。
+// 2部制など同名・同日・同会場でも時刻が違えば別の部として登録する）
+var dk = dupKey(title, date, venue);
+var dupList = ctx.dupKeys[dk] || [];
+var exactDup = null;
+var timeLabelN = kgNormalizeTimeLabel_(v('時刻ラベル'));
+for (var di = 0; di < dupList.length; di++) {
+if (kgNormalizeTimeLabel_(dupList[di].timeLabel) === timeLabelN) { exactDup = dupList[di]; break;}
+}
+if (exactDup) {
+return setIntakeResult_(intake, rowNum, inHead, '保留',
+'掲載済みの可能性（id ' + exactDup.id + ' とタイトル・日付・会場・時刻が一致）。補完なら対象イベントIDを入れて再提出');
+}
 
-  // 会場プロフィールからエリア・府県を引く（引けない会場は判断が要るので保留）
-  var vp = ctx.venueMap[venue];
-  if (!vp || !vp.prefecture || !vp.area) {
-    return setIntakeResult_(intake, rowNum, inHead, '保留', '会場「' + venue + '」が venues タブに無いか、エリア・府県を特定できない');
-  }
+// 会場プロフィールからエリア・府県を引く（引けない会場は判断が要るので保留）
+var vp = ctx.venueMap[venue];
+if (!vp ||!vp.prefecture ||!vp.area) {
+return setIntakeResult_(intake, rowNum, inHead, '保留', '会場「' + venue + '」が venues タブに無いか、エリア・府県を特定できない');
+}
 
-  // 新規登録（画像は提出URLをそのまま登録し、取得可否で登録を止めない）
-  var newId = ctx.nextId();
-  var pub = { urls: srcUrls, failed: 0 };
-  var times = parseTimes_(v('時刻ラベル'));
-  var priceInfo = parsePrice_(v('料金'));
-  var ev = {
-    id: String(newId), title: title, date: date, dateEnd: v('終了日'), timeLabel: v('時刻ラベル'),
-    startMin: times.start, endMin: times.end, venue: venue, area: vp.area, prefecture: vp.prefecture,
-    category: v('カテゴリ'), categories: v('カテゴリ'), price: v('料金'),
-    performers: v('出演者'), description: v('詳細・タイムテーブル'),
-    linkWeb: v('公式リンク'), linkTicket: v('チケットリンク'), linkX: '', linkInstagram: '',
-    organizerName: '', imageUrl: pub.urls.length ? pub.urls[0] : '', venueSpaceNote: v('会場補足'),
-    isFree: priceInfo.isFree, priceClass: priceInfo.priceClass, views: '', impressions: '',
-    performersNone: '', relatedEventIds: '',
-    notes: '', venues: '', ticketLinks: '', viewingOptions: '', linkEventPage: '',
-    appearingMembers: v('出演メンバー'), absentMembers: v('欠席メンバー')
-  };
-  appendRowByHeader_(ctx.eventsSheet, EVENTS_COLS, ev);
-  appendRowByHeader_(ctx.liteSheet, LITE_COLS, ev);
-  appendRowByHeader_(ctx.detailsSheet, DETAILS_COLS, ev);
-  if (pub.urls.length) {
-    ctx.imagesSheet.appendRow([String(newId), String(pub.urls.length), JSON.stringify(pub.urls)]);
-  }
-  ctx.byIdRow[newId] = ctx.eventsSheet.getLastRow();
-  if (!ctx.dupKeys[dk]) ctx.dupKeys[dk] = [];
-  ctx.dupKeys[dk].push({ id: newId, timeLabel: v('時刻ラベル') });
-  logChange_(ss, '外部AI入力', v('記入者'), '新規登録', newId, title, '画像' + pub.urls.length + '枚');
-  return setIntakeResult_(intake, rowNum, inHead, '掲載済み（id ' + newId + '）',
-    nowLabel_() + ' Apps Script処理: 新規登録' + imageNote_(srcUrls, pub));
+// 新規登録（画像は提出URLをそのまま登録し、取得可否で登録を止めない）
+var newId = ctx.nextId();
+var pub = { urls: srcUrls, failed: 0};
+var times = parseTimes_(timeLabelN);
+var priceInfo = parsePrice_(v('料金'));
+var tickUrls = splitUrls(v('チケットリンク'));
+var ev = {
+id: String(newId), title: title, date: date, dateEnd: v('終了日'), timeLabel: timeLabelN,
+startMin: times.start, endMin: times.end, venue: venue, area: vp.area, prefecture: vp.prefecture,
+category: v('カテゴリ'), categories: v('カテゴリ'), price: v('料金'),
+performers: v('出演者'), description: v('詳細・タイムテーブル'),
+linkWeb: v('公式リンク'), linkTicket: tickUrls.length? tickUrls[0]: '', linkX: '', linkInstagram: '',
+organizerName: '', imageUrl: pub.urls.length? pub.urls[0]: '', venueSpaceNote: v('会場補足'),
+isFree: priceInfo.isFree, priceClass: priceInfo.priceClass, views: '', impressions: '',
+performersNone: '', relatedEventIds: '',
+notes: '', venues: '', ticketLinks: ticketLinksCell_(tickUrls), viewingOptions: '', linkEventPage: '',
+appearingMembers: v('出演メンバー'), absentMembers: v('欠席メンバー')
+};
+appendRowByHeader_(ctx.eventsSheet, EVENTS_COLS, ev);
+appendRowByHeader_(ctx.liteSheet, LITE_COLS, ev);
+appendRowByHeader_(ctx.detailsSheet, DETAILS_COLS, ev);
+if (pub.urls.length) {
+ctx.imagesSheet.appendRow([String(newId), String(pub.urls.length), JSON.stringify(pub.urls)]);
+} else {
+// 画像なしの新規登録で、使い回されたIDに前の公演の画像行が
+// 残っていたら消す（別公演の画像が付く事故の防止、2026-12-07）
+var imData9 = ctx.imagesSheet.getDataRange().getValues();
+for (var ir8 = imData9.length - 1; ir8 >= 1; ir8--) {
+if (parseInt(imData9[ir8][0], 10) === newId) ctx.imagesSheet.deleteRow(ir8 + 1);
+}
+}
+ctx.byIdRow[newId] = ctx.eventsSheet.getLastRow();
+if (!ctx.dupKeys[dk]) ctx.dupKeys[dk] = [];
+ctx.dupKeys[dk].push({ id: newId, timeLabel: v('時刻ラベル')});
+logChange_(ss, '外部AI入力', v('記入者'), '新規登録', newId, title, '画像' + pub.urls.length + '枚');
+return setIntakeResult_(intake, rowNum, inHead, '掲載済み（id ' + newId + '）',
+nowLabel_() + ' Apps Script処理: 新規登録' + imageNote_(srcUrls, pub));
+}
+
+// サイト共用部品の画像URL（その公演のフライヤーではないもの）
+// 例: LivePocket の /public/top_banner/ は別公演の宣伝バナー、
+// 放送局サイトの /site/panel/ はページの装飾パネル
+function kgIsFurnitureImageUrl_(u) {
+u = String(u || '');
+return /top_banner/i.test(u) || /\/panel\//i.test(u) || /\/logos?\//i.test(u) ||
+/no[-_]?image/i.test(u) || /\/common\/(?:img|images)?/i.test(u) ||
+/og_img/i.test(u) || /\/ogp\//i.test(u) || /\/share\//i.test(u) ||
+/\/ban_/i.test(u) || /ytimg\.com/i.test(u) || /placeholder/i.test(u) ||
+/favicon/i.test(u) || /\.svg(?:\?|$)/i.test(u) || /_normal\./i.test(u) || /400x400/i.test(u);
+}
+
+// ===== 時刻ラベルの自動統一（Kotaルール 2026-12-02/03、仕様 notation-normalize-spec） =====
+// どんな表記でも保存時に「開場HH:MM 開演HH:MM」へ統一する。
+// OPEN→開場・START→開演・CLOSE/END→終演、OP→開場・ST→開演は
+// 直後に時刻が続く場合に変換。「開場時間」は「開場」へ。
+// 時刻先行（16:30開場）は「開場16:30」へ並べ替え、ラベル+時刻だけの
+// 並びは 開場→開演→終演 の順・半角スペース区切りへ整える
+// （「各日」などの短い前置きは残す）。文章を含むラベルや、
+// 時間の範囲（〜）を含むものは単語変換だけを行い、文は壊さない
+function kgNormalizeTimeLabel_(s) {
+if (!s) return s;
+var t = String(s).replace(/[Ａ-Ｚａ-ｚ０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0);}).replace(/：/g, ':');
+t = t.replace(/開場時間/g, '開場').replace(/開演時間/g, '開演').replace(/終演時間/g, '終演');
+t = t.replace(/OPEN(?=\s*\d{1,2}:\d{2})/gi, '開場').replace(/START(?=\s*\d{1,2}:\d{2})/gi, '開演')
+.replace(/CLOSE(?=\s*\d{1,2}:\d{2})/gi, '終演').replace(/END(?=\s*\d{1,2}:\d{2})/gi, '終演');
+t = t.replace(/\bOP(?=\s*\d{1,2}:\d{2})/gi, '開場').replace(/\bST(?=\s*\d{1,2}:\d{2})/gi, '開演');
+var segRe = /(開場|開演|終演)\s*:?\s*(\d{1,2}):(\d{2})|(\d{1,2}):(\d{2})\s*:?\s*(開場|開演|終演)/g;
+var segs = [], m;
+while ((m = segRe.exec(t))) {
+if (m[1]) segs.push({ label: m[1], time: ('0' + (+m[2])).slice(-2) + ':' + m[3]});
+else segs.push({ label: m[6], time: ('0' + (+m[4])).slice(-2) + ':' + m[5]});
+}
+if (segs.length) {
+var seen = {}, distinct = true;
+segs.forEach(function (sg) { if (seen[sg.label]) distinct = false; seen[sg.label] = true;});
+var restRaw = t.replace(segRe, '');
+var prefix = '';
+var pm = restRaw.match(/^\s*(各日|両日|全日|毎日)\s*[／\/、・]?\s*/);
+if (pm) { prefix = pm[1]; restRaw = restRaw.slice(pm[0].length);}
+var rest = restRaw.replace(/[0-9]/g, '');
+if (distinct &&!/\d{1,2}:\d{2}/.test(restRaw) &&!/[ぁ-んァ-ヶ一-龥A-Za-z〜～]/.test(rest)) {
+var order = { '開場': 0, '開演': 1, '終演': 2};
+segs.sort(function (a, b) { return order[a.label] - order[b.label];});
+var core = segs.map(function (sg) { return sg.label + sg.time;}).join(' ');
+return prefix? prefix + ' ' + core: core;
+}
+}
+return t;
+}
+
+// ===== チケット販売ページ（複数） =====
+// 提出の「チケットリンク」セルには複数の販売ページURLを書ける
+// （1行に1つ）。先頭を主リンク linkTicket とし、全件を
+// events_details.ticketLinks（「ラベル|URL」の改行区切り。
+// build_rows.py の ticket_links_cell と同じ形式）へ残す。
+// ラベルはドメインから自動判定する（build_rows.py の
+// _TICKET_SITE_LABELS と揃える）。
+var TICKET_SITE_LABELS_ = [
+['eplus.jp', 'イープラス'], ['t.pia.jp', 'チケットぴあ'], ['pia.jp', 'チケットぴあ'],
+['l-tike.com', 'ローソンチケット'], ['tiget.net', 'TIGET'], ['livepocket.jp', 'LivePocket'],
+['ticketdive.com', 'TicketDive'], ['zaiko.io', 'ZAIKO'], ['confetti-web.com', 'カンフェティ']
+];
+function ticketSiteLabel_(url) {
+var u = String(url || '').toLowerCase();
+for (var i = 0; i < TICKET_SITE_LABELS_.length; i++) {
+if (u.indexOf(TICKET_SITE_LABELS_[i][0]) >= 0) return TICKET_SITE_LABELS_[i][1];
+}
+var m = u.match(/^https?:\/\/([^\/]+)/);
+return m? m[1]: String(url || '');
+}
+function ticketLinksCell_(urls) {
+var lines = [];
+(urls || []).forEach(function (u) {
+u = String(u || '').trim();
+if (u) lines.push(ticketSiteLabel_(u) + '|' + u);
+});
+return lines.join('\n');
+}
+// 既存の ticketLinks セルへ提出URLをマージする（既存の並びを先に残し、
+// URLの重複は除く）
+function mergeTicketLinksCell_(curCell, urls) {
+var seen = {};
+var lines = [];
+String(curCell || '').split('\n').forEach(function (line) {
+line = String(line || '').trim();
+if (!line) return;
+var url = line.indexOf('|') >= 0? line.split('|').slice(1).join('|'): line;
+if (seen[url]) return;
+seen[url] = true;
+lines.push(line.indexOf('|') >= 0? line: ticketSiteLabel_(url) + '|' + url);
+});
+(urls || []).forEach(function (u) {
+u = String(u || '').trim();
+if (!u || seen[u]) return;
+seen[u] = true;
+lines.push(ticketSiteLabel_(u) + '|' + u);
+});
+return lines.join('\n');
 }
 
 // 既存イベントの空欄だけを埋める（上書きしない）
-function fillExisting_(ss, ctx, id, row, inHead, pubUrls) {
+function fillExisting_(ss, ctx, id, row, inHead, pubUrls, allowOverwrite, clearImage) {
   function v(name) { return String(row[inHead[name]] || '').trim(); }
-  var times = parseTimes_(v('時刻ラベル'));
+  var timeLabelN = kgNormalizeTimeLabel_(v('時刻ラベル'));
+  var times = parseTimes_(timeLabelN);
+  var tickUrls = splitUrls(v('チケットリンク'));
   var fills = {
-    title: v('イベント名'), date: v('開催日'), dateEnd: v('終了日'), timeLabel: v('時刻ラベル'),
+    title: v('イベント名'), date: v('開催日'), dateEnd: v('終了日'), timeLabel: timeLabelN,
     startMin: times.start, endMin: times.end, venue: v('会場'), venueSpaceNote: v('会場補足'),
     category: v('カテゴリ'), categories: v('カテゴリ'), price: v('料金'),
     performers: v('出演者'), description: v('詳細・タイムテーブル'),
-    linkWeb: v('公式リンク'), linkTicket: v('チケットリンク'),
+    linkWeb: v('公式リンク'), linkTicket: tickUrls.length ? tickUrls[0] : '',
     appearingMembers: v('出演メンバー'), absentMembers: v('欠席メンバー')
   };
   var sheets = [
@@ -294,6 +536,7 @@ function fillExisting_(ss, ctx, id, row, inHead, pubUrls) {
     { sheet: ctx.liteSheet, cols: LITE_COLS },
     { sheet: ctx.detailsSheet, cols: DETAILS_COLS }
   ];
+  var existingFirst = '';
   for (var s = 0; s < sheets.length; s++) {
     var sh = sheets[s].sheet, cols = sheets[s].cols;
     var head = headerIndex(sh);
@@ -304,35 +547,64 @@ function fillExisting_(ss, ctx, id, row, inHead, pubUrls) {
         var key = cols[c];
         if (!(key in fills)) continue;
         var cur = String(data[r][head[key]] || '').trim();
-        if (cur === '' && fills[key] !== '' && fills[key] != null) {
-          sh.getRange(r + 1, head[key] + 1).setValue(fills[key]);
+        if ((cur === '' || allowOverwrite) && fills[key] !== '' && fills[key] != null) {
+          if (cur !== String(fills[key])) sh.getRange(r + 1, head[key] + 1).setValue(fills[key]);
         }
       }
-      // 画像: imageUrl が空なら1枚目を入れる
-      if (head['imageUrl'] != null && pubUrls.length) {
+      // チケット販売ページ: ticketLinks は空欄補完ではなくマージする
+      // （複数の販売ページを全部残す。events_details のみに列がある）
+      if (head['ticketLinks'] != null && tickUrls.length) {
+        var curTk = String(data[r][head['ticketLinks']] || '').trim();
+        var mergedTk = mergeTicketLinksCell_(curTk, tickUrls);
+        if (mergedTk !== curTk) sh.getRange(r + 1, head['ticketLinks'] + 1).setValue(mergedTk);
+      }
+      // 画像: クリア／上書き／空欄補完
+      if (head['imageUrl'] != null) {
         var curImg = String(data[r][head['imageUrl']] || '').trim();
-        if (curImg === '') sh.getRange(r + 1, head['imageUrl'] + 1).setValue(pubUrls[0]);
+        if (clearImage) {
+          if (curImg !== '') sh.getRange(r + 1, head['imageUrl'] + 1).setValue('');
+        } else if (pubUrls.length) {
+          if (curImg && !existingFirst && !allowOverwrite) existingFirst = curImg;
+          if (curImg === '' || allowOverwrite) sh.getRange(r + 1, head['imageUrl'] + 1).setValue(pubUrls[0]);
+        }
       }
       break;
     }
   }
-  // events_images: 既存があれば未掲載のURLだけ追加、無ければ行を作る
-  if (pubUrls.length) {
+  // events_images: 既存があれば未掲載のURLだけ追加、無ければ行を作る。
+  // 配列の先頭は必ず events 側の現在の imageUrl（1枚目）にそろえる。
+  // そろえないと、複数画像タブを優先するスマホ側の表示で1枚目が消える
+  // （2026-12-07 修正: 行の新規作成時に提出URLだけを書いていた）
+  if (clearImage || pubUrls.length) {
     var ish = ctx.imagesSheet;
     var idata = ish.getDataRange().getValues();
     var found = false;
     for (var j = 1; j < idata.length; j++) {
       if (parseInt(idata[j][0], 10) !== id) continue;
       found = true;
-      var cur = [];
-      try { cur = JSON.parse(String(idata[j][2] || '[]')); } catch (e) { cur = []; }
-      var merged = cur.slice();
-      for (var k = 0; k < pubUrls.length; k++) if (merged.indexOf(pubUrls[k]) < 0) merged.push(pubUrls[k]);
-      ish.getRange(j + 1, 2).setValue(String(merged.length));
-      ish.getRange(j + 1, 3).setValue(JSON.stringify(merged));
+      if (clearImage) {
+        ish.deleteRow(j + 1);
+      } else {
+        var cur = [];
+        if (!allowOverwrite) {
+          try { cur = JSON.parse(String(idata[j][2] || '[]')); } catch (e) { cur = []; }
+        }
+        var merged = [];
+        (allowOverwrite ? pubUrls : (existingFirst ? [existingFirst] : []).concat(cur, pubUrls)).forEach(function (u) {
+          if (u && merged.indexOf(u) < 0) merged.push(u);
+        });
+        ish.getRange(j + 1, 2).setValue(String(merged.length));
+        ish.getRange(j + 1, 3).setValue(JSON.stringify(merged));
+      }
       break;
     }
-    if (!found) ish.appendRow([String(id), String(pubUrls.length), JSON.stringify(pubUrls)]);
+    if (!found && !clearImage && pubUrls.length) {
+      var mergedNew = [];
+      (allowOverwrite ? pubUrls : (existingFirst ? [existingFirst] : []).concat(pubUrls)).forEach(function (u) {
+        if (u && mergedNew.indexOf(u) < 0) mergedNew.push(u);
+      });
+      ish.appendRow([String(id), String(mergedNew.length), JSON.stringify(mergedNew)]);
+    }
   }
 }
 
@@ -345,7 +617,14 @@ function publishImages_(ss, srcUrls, eventId) {
   var ledger = imageLedger_(ss);
   for (var i = 0; i < srcUrls.length; i++) {
     var src = srcUrls[i];
-    if (ledger.map[src]) { res.urls.push(ledger.map[src]); continue; } // 公開済みは再利用（二重コピー防止）
+    if (ledger.map[src] && (!ledger.eventMap[src] || ledger.eventMap[src] === String(eventId))) {
+      res.urls.push(ledger.map[src]);
+      continue;
+    }
+    // 別の公演で使われているURLは、その公演のコピーを流用しない。
+    // 流用せず、この公演用に新しくコピーして台帳へ別行で残す
+    // （失敗扱いにすると、シリーズ公演で同じフライヤーを使う正規の
+    // 画像まで3回失敗で表示から外れてしまうため。2026-12-07 修正）
     var blob = fetchImage_(src);
     if (!blob) { res.failed++; continue; }
     try {
@@ -360,6 +639,11 @@ function publishImages_(ss, srcUrls, eventId) {
   return res;
 }
 
+// 直前の取得の失敗種別（ok / dead=404等 / notimage=画像でない応答 /
+// blocked=403・タイムアウト等の取得ブロック）。「画像はあるのに
+// こちらの取得だけが弾かれている」ケースを、画像なしと混同しないため
+var KG_LAST_FETCH_KIND = '';
+
 // 画像を取得する。ブラウザの User-Agent を付け、失敗時は1回だけ再試行する。
 // 画像でない応答（HTMLページ等）は null を返し、画像として扱わない
 function fetchImage_(url) {
@@ -370,16 +654,21 @@ function fetchImage_(url) {
       'Accept': 'image/*,*/*'
     }
   };
+  KG_LAST_FETCH_KIND = 'blocked';
   for (var attempt = 0; attempt < 2; attempt++) {
     try {
       var resp = UrlFetchApp.fetch(url, opts);
-      if (resp.getResponseCode() === 200) {
+      var code = resp.getResponseCode();
+      if (code === 200) {
         var blob = resp.getBlob();
         var ct = (blob.getContentType() || '').toLowerCase();
-        if (ct.indexOf('image/') === 0) return blob;
+        if (ct.indexOf('image/') === 0) { KG_LAST_FETCH_KIND = 'ok'; return blob; }
+        KG_LAST_FETCH_KIND = 'notimage';
         return null;
       }
-    } catch (e) { /* 次の試行へ */ }
+      if (code === 404 || code === 410) { KG_LAST_FETCH_KIND = 'dead'; return null; }
+      KG_LAST_FETCH_KIND = 'blocked';
+    } catch (e) { KG_LAST_FETCH_KIND = 'blocked'; }
     if (attempt === 0) Utilities.sleep(1500);
   }
   return null;
@@ -393,11 +682,16 @@ function imageLedger_(ss) {
     sh.appendRow(['元URL', '公開URL', 'イベントID', '公開日時']);
   }
   var map = {};
+  var eventMap = {};
   var data = sh.getDataRange().getValues();
   for (var r = 1; r < data.length; r++) {
-    if (data[r][0] && data[r][1]) map[String(data[r][0])] = String(data[r][1]);
+    if (data[r][0] && data[r][1]) {
+      var u = String(data[r][0]);
+      map[u] = String(data[r][1]);
+      if (data[r][2]) eventMap[u] = String(data[r][2]).trim();
+    }
   }
-  return { sheet: sh, map: map };
+  return { sheet: sh, map: map, eventMap: eventMap };
 }
 
 function imageNote_(srcUrls, pubR) {
@@ -484,9 +778,18 @@ function buildVenueMap(venuesSheet, liteSheet) {
       var mu2 = municipalityOf_(nm);
       if (mu2 && muniArea[mu2]) area = modeOf_(muniArea[mu2]);
     }
-    map[nm] = { area: area, prefecture: pref };
+    map[nm] = { area: area, prefecture: kgNormalizePrefecture_(pref) };
   }
   return map;
+}
+
+// 都道府県名の正規化: 会場プロフィールの pr は短い形（大阪・京都）が
+// 混ざるため、イベントへ書くときは正式形（大阪府・京都府）へそろえる
+// （短い形のままだと地域絞り込みから漏れる。2026-12-08 追加）
+function kgNormalizePrefecture_(p) {
+var s = String(p || '').trim();
+var full = { '大阪': '大阪府', '京都': '京都府', '兵庫': '兵庫県', '奈良': '奈良県', '滋賀': '滋賀県', '和歌山': '和歌山県' };
+return full[s] || s;
 }
 
 function modeOf_(counts) {
@@ -552,12 +855,30 @@ function parsePrice_(price) {
   return { isFree: 'FALSE', priceClass: 'paid' };
 }
 
+function kgNormalizeImageUrl_(u) {
+  var s = String(u || '').trim();
+  if (!s) return '';
+  var nextM = s.match(/\/_next\/image\?url=([^&]+)/i);
+  if (nextM && nextM[1]) {
+    try { s = decodeURIComponent(nextM[1]); } catch (e) {}
+  }
+  if (/^https?:\/\/pbs\.twimg\.com\/media\//.test(s)) {
+    if (/[?&]name=/.test(s)) {
+      s = s.replace(/([?&]name=)(?:small|medium|thumb|360x360|900x900)/i, '$1orig');
+    } else {
+      s += (s.indexOf('?') >= 0 ? '&' : '?') + 'name=orig';
+    }
+  }
+  s = s.replace(/-\d{2,4}x\d{2,4}(\.(?:jpe?g|png|webp))(\?.*)?$/i, '$1$2');
+  return s;
+}
+
 function splitUrls(s) {
   if (!s) return [];
   var parts = String(s).split(/[\s,、\n]+/);
   var out = [];
   for (var i = 0; i < parts.length; i++) {
-    var u = parts[i].trim();
+    var u = kgNormalizeImageUrl_(parts[i]);
     if (/^https?:\/\//.test(u) && !/不明|なし/.test(u)) out.push(u);
   }
   return out;
