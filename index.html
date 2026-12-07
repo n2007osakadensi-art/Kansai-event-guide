@@ -670,7 +670,7 @@
   .perf.on{border-color:var(--oshi);background:var(--oshi-bg);color:var(--ink)}
   .perf .star{color:var(--oshi);margin-right:4px}
   .perf-hint{font-size:12.5px;color:var(--muted);margin-top:6px}
-  .mawari-list{display:flex;flex-direction:column;gap:8px}
+  .mawari-list{display:flex;flex-wrap:wrap;gap:8px}
   .mawari-line{display:flex;align-items:stretch;gap:8px}
   .mawari-name{border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 12px;font-size:13.5px;font-weight:600;min-height:38px;cursor:pointer;flex:none}
   .mawari-next{flex:1;text-align:left;border:1.5px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:12px;padding:8px 12px;font-size:13.5px;line-height:1.5;cursor:pointer;min-height:38px}
@@ -1896,7 +1896,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v623';
+  window.__kgShell='v624';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -18590,12 +18590,30 @@ function adsApplyNowClasses(info){
     b.classList.toggle("ads-row-next", i===info.next && info.cur<0);
   });
 }
+/* 未来日のバー: その日の最初の出番までの日をまたいだカウントダウン */
+function adsFutureTimerHTML(date, entries){
+  var first=null;
+  for(var i=0;i<entries.length;i++){ if(entries[i].start!=null){ first=entries[i]; break; } }
+  if(!first) return "";
+  var target=new Date(date+"T00:00:00"); target.setMinutes(first.start);
+  var diff=Math.round((target-new Date())/60000);
+  if(diff<0) return "";
+  var d=Math.floor(diff/1440), rem=diff%1440, hh=Math.floor(rem/60), mm=rem%60;
+  var s=(d? d+"日" : "")+(hh? hh+"時間" : "")+(mm? mm+"分" : "");
+  if(!s) s="まもなく";
+  return 'この日の最初の出番（'+esc(adsFmtMin(first.start))+'）まで <b>あと'+esc(s)+'</b>';
+}
 var adsTimer=null;
 function adsTick(){
   var bar=document.getElementById("adsTimerBar"); if(!bar) return;
-  var info=adsNowInfo(adsState.entries);
-  bar.innerHTML=adsTimerHTML(info, adsState.entries);
-  adsApplyNowClasses(info);
+  var today=todayStr();
+  if(adsState.date===today){
+    var info=adsNowInfo(adsState.entries);
+    bar.innerHTML=adsTimerHTML(info, adsState.entries);
+    adsApplyNowClasses(info);
+  } else if(adsState.date>today){
+    bar.innerHTML=adsFutureTimerHTML(adsState.date, adsState.entries);
+  }
 }
 /* タイムテーブルの出演名がそのアーティストページの出演かを判定する。
    照合は buildPerfIndex の帰属ルール（本人表記／正式名への解決／同一プロフィール）と揃える */
@@ -18660,8 +18678,9 @@ function renderAds(){
     +(date!==today? '<button type="button" class="mini-btn" data-ads-nav="0">今日</button>' : "")
     +'<input type="date" class="ads-date" id="adsDateInput" value="'+esc(date)+'" aria-label="日付を選ぶ"></div>';
   var nowInfo=(date===today && entries.length)? adsNowInfo(entries) : null;
-  if(date===today && entries.length){
-    h+='<div class="ads-timer" id="adsTimerBar">'+adsTimerHTML(nowInfo, entries)+'</div>';
+  if(entries.length && date>=today){
+    var barHtml= date===today? adsTimerHTML(nowInfo, entries) : adsFutureTimerHTML(date, entries);
+    if(barHtml) h+='<div class="ads-timer" id="adsTimerBar">'+barHtml+'</div>';
   }
   if(!entries.length){
     h+='<p style="margin-top:14px">この日の出演はありません。</p>';
@@ -18738,13 +18757,13 @@ function mawariHTML(ev){
     if(nx) lines.push({name:p, next:nx});
   });
   if(!lines.length) return "";
+  /* 詳細内は名前だけ（Kota指示 2026-12-08）。次の公演の内容は出さず、
+     名前タップで1日スケジュール（タイマー・物販計算つき）へ寄せる */
   var h='<h3 style="margin:20px 0 8px;font-size:15px">その日の回し（次の出演）</h3><div class="mawari-list">';
   lines.forEach(function(L){
-    var nx=L.next;
-    h+='<div class="mawari-line"><button type="button" class="mawari-name" data-mawari-ads="'+esc(L.name)+'">'+esc(L.name)+'</button>'
-      +'<button type="button" class="mawari-next" data-mawari-ev="'+esc(nx.ev.id)+'">次は '+esc(adsFmtMin(nx.start))+'「'+esc(nx.ev.title||"")+'」'+(nx.ev.venue? '（'+esc(nx.ev.venue)+'）' : "")+' ›</button></div>';
+    h+='<button type="button" class="mawari-name" data-mawari-ads="'+esc(L.name)+'">'+esc(L.name)+'</button>';
   });
-  h+='</div><p class="perf-hint">名前をタップすると、その人の1日スケジュールが開きます。</p>';
+  h+='</div><p class="perf-hint">この日に次の出演がある人です。名前をタップすると、その人の1日スケジュールが開きます。</p>';
   return h;
 }
 function openProfSheet(kind, name){
