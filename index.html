@@ -1896,7 +1896,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v624';
+  window.__kgShell='v625';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7207,12 +7207,22 @@ function refreshImageSurfaces(){
     }
   }catch(e){}
 }
-function applyEventImages(map){
+var eventImagesSheetIds={};
+function applyEventImages(map, fromSheet){
   var changed=false;
   var beforeCount=(typeof currentEv!=="undefined" && currentEv)? eventImageList(currentEv).length : 0;
   Object.keys(map).forEach(function(id){
     var urls=(map[id]||[]).filter(function(u){ return typeof u==="string" && !!u; });
     if(!urls.length) return;
+    if(fromSheet){
+      /* シート（events_images）が正本：同梱JSONより常に優先し、枚数が減る
+         修正（誤画像の差し替え・削除）もそのまま反映する（v625） */
+      eventImagesSheetIds[id]=1;
+      if(!eventImages[id] || eventImages[id].join("\n")!==urls.join("\n")) changed=true;
+      eventImages[id]=urls;
+      return;
+    }
+    if(eventImagesSheetIds[id]) return;
     var cur=eventImages[id];
     if(!cur || urls.length>=cur.length){ if(!cur || cur.join("\n")!==urls.join("\n")) changed=true; eventImages[id]=urls; }
   });
@@ -7233,7 +7243,7 @@ function refreshEventImages(){
         if(!r || r.id==null || !r.sheetImageUrls) return;
         try{ var arr=JSON.parse(r.sheetImageUrls); if(Array.isArray(arr)) map[String(r.id)]=arr; }catch(e){}
       });
-      if(Object.keys(map).length) applyEventImages(map);
+      if(Object.keys(map).length) applyEventImages(map, true);
     }, function(){ lastImgRefresh=0; });
   }catch(e){}
   try{ refreshNotices(); }catch(e){}
@@ -7294,7 +7304,7 @@ function loadEventImages(){
             try{ var arr=JSON.parse(r.sheetImageUrls); if(Array.isArray(arr)) map[String(r.id)]=arr; }catch(e){}
           });
           if(!Object.keys(map).length && tries<3){ setTimeout(attempt, 6000); return; }
-          applyEventImages(map);
+          applyEventImages(map, true);
           resolve();
         }, function(){ if(tries<3) setTimeout(attempt, 6000); else resolve(); });
       }catch(e){ if(tries<3) setTimeout(attempt, 6000); else resolve(); }
@@ -13162,6 +13172,13 @@ function startNetworkLoadInner(background){
           clearTimers();
           kgScheduleLoadRetry(true);
           if(!background){ els.updatedAt.textContent += "（詳細情報を取得できませんでした）"; }
+          /* v625: 裏での再取得で詳細が取れなかった場合も、一覧（lite）の
+             差し替えだけは表示に反映する（詳細は表示中のデータを引き継ぐ）。
+             詳細の取得失敗だけで新着がいつまでも出ない事故の防止。
+             保存（キャッシュ）は従来どおり完全な結合が取れたときだけ */
+          if(background && liteEvents.length){
+            try{ applyDataSafe(mergeDetails(liteEvents, allEvents)); }catch(e){}
+          }
           if(allEvents.length) render();
           return;
         }
@@ -13192,6 +13209,10 @@ function startNetworkLoadInner(background){
              だけでキャッシュ表示中の端末に新着が出なくなる事故の再発防止 */
           if(detCovered>=liteEvents.length*0.9){
             try{ applyDataSafe(mergeDetails(liteEvents, allDet)); }catch(e){}
+          } else if(background && liteEvents.length){
+            /* v625: カバー率が低くても裏取得時は一覧だけ先に差し替える
+               （詳細は表示中のデータを引き継ぎ、保存はしない） */
+            try{ applyDataSafe(mergeDetails(liteEvents, allEvents)); }catch(e){}
           }
           if(allEvents.length) render();
           return;
