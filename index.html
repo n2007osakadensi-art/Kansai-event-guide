@@ -1883,7 +1883,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v620';
+  window.__kgShell='v621';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -12548,17 +12548,53 @@ function maybeApplyStartView(){
     }
   }, 400);
 }
+/* 時刻ラベルの表示統一（v621、Kota指示）: 保存データが英語表記などの
+   ままでも、表示は保存時変換と同じ規則で「開場HH:MM 開演HH:MM」へ
+   そろえる。保存データ自体は書き換えない（表示だけの変換）。
+   文章を含むラベルや時間の範囲を含むものは単語変換だけを行う */
+function kgDisplayTimeLabel_(s){
+  if(!s) return s;
+  var t=String(s).replace(/[Ａ-Ｚａ-ｚ０-９]/g,function(c){ return String.fromCharCode(c.charCodeAt(0)-0xFEE0); }).replace(/：/g,":");
+  t=t.replace(/開場時間/g,"開場").replace(/開演時間/g,"開演").replace(/終演時間/g,"終演");
+  t=t.replace(/OPEN(?=\s*\d{1,2}:\d{2})/gi,"開場").replace(/START(?=\s*\d{1,2}:\d{2})/gi,"開演")
+     .replace(/CLOSE(?=\s*\d{1,2}:\d{2})/gi,"終演").replace(/END(?=\s*\d{1,2}:\d{2})/gi,"終演");
+  t=t.replace(/\bOP(?=\s*\d{1,2}:\d{2})/gi,"開場").replace(/\bST(?=\s*\d{1,2}:\d{2})/gi,"開演");
+  var segRe=/(開場|開演|終演)\s*:?\s*(\d{1,2}):(\d{2})|(\d{1,2}):(\d{2})\s*:?\s*(開場|開演|終演)/g;
+  var segs=[],m;
+  while((m=segRe.exec(t))!==null){
+    if(m[1]) segs.push({label:m[1],time:("0"+(+m[2])).slice(-2)+":"+m[3]});
+    else segs.push({label:m[6],time:("0"+(+m[4])).slice(-2)+":"+m[5]});
+  }
+  if(segs.length){
+    var seen={},distinct=true;
+    segs.forEach(function(sg){ if(seen[sg.label]) distinct=false; seen[sg.label]=true; });
+    var restRaw=t.replace(segRe,"");
+    var prefix="";
+    var pm=restRaw.match(/^\s*(各日|両日|全日|毎日)\s*[／\/、・]?\s*/);
+    if(pm){ prefix=pm[1]; restRaw=restRaw.slice(pm[0].length); }
+    var rest=restRaw.replace(/[0-9]/g,"");
+    if(distinct && !/\d{1,2}:\d{2}/.test(restRaw) && !/[ぁ-んァ-ヶ一-龥A-Za-z〜～]/.test(rest)){
+      var order={"開場":0,"開演":1,"終演":2};
+      segs.sort(function(a,b){ return order[a.label]-order[b.label]; });
+      var core=segs.map(function(sg){ return sg.label+sg.time; }).join(" ");
+      return prefix?prefix+" "+core:core;
+    }
+  }
+  return t;
+}
 function applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite){
   /* データの入口の門番（v273）: キャッシュ・軽量スナップショット・反映待ち
      など、どの経路から来たイベントでも、描画側が前提にする派生項目
      （_perfList）が配列でなければここで補う。1件の形の崩れで一覧全体が
      描画エラーになる事故（v271）を二度と起こさないための恒常対策 */
   events.forEach(function(ev){ if(ev && !Array.isArray(ev._perfList)){ ev._perfList=splitPerfs(ev.performers); } });
+  events.forEach(function(ev){ if(ev && ev.timeLabel) ev.timeLabel=kgDisplayTimeLabel_(ev.timeLabel); });
   /* 反映待ち（v57）: シート由来データは lastSheetEvents にそのまま保持し、
      表示用 allEvents にはこの端末の送信分を重ねたものを使う。
      キャッシュ保存はシート由来データに対して行われるため、反映待ちは混ざらない */
   lastSheetEvents=events;
   allEvents=kgWithProvisionals(mergePendingEvents(events));
+  allEvents.forEach(function(ev){ if(ev && ev.timeLabel) ev.timeLabel=kgDisplayTimeLabel_(ev.timeLabel); });
   applyPopularity();
   attachVenueSupp();
   var shownAt = cachedSavedAt ? new Date(cachedSavedAt) : new Date();
@@ -13432,7 +13468,7 @@ function loadSpecialItems(){
           id:"sp-"+(ri+1), spOnly:true,
           title:title,
           date:spDateStr(cv(2)), dateEnd:spDateStr(cv(3)),
-          timeLabel:String(cv(4)||"").trim(),
+          timeLabel:kgDisplayTimeLabel_(String(cv(4)||"").trim()),
           venue:String(cv(5)||"").trim(), vs:"", venueSpaceNote:"",
           category:cat, categories:cat,
           price:String(cv(7)||"").trim(),
@@ -13543,6 +13579,7 @@ function kgWithProvisionals(list){
 function kgProvApply(){
   if(!lastSheetEvents || !intakeProvRows) return;
   allEvents=kgWithProvisionals(mergePendingEvents(lastSheetEvents));
+  allEvents.forEach(function(ev){ if(ev && ev.timeLabel) ev.timeLabel=kgDisplayTimeLabel_(ev.timeLabel); });
   applyPopularity(); attachVenueSupp();
   var upcomingN=allEvents.filter(function(ev){ return !isEnded(ev); }).length;
   els.totalCount.innerHTML="掲載 <strong>"+allEvents.length.toLocaleString()+"件</strong>（開催予定・開催中 "+upcomingN.toLocaleString()+"件／終了 "+(allEvents.length-upcomingN).toLocaleString()+"件は既定で非表示）";
