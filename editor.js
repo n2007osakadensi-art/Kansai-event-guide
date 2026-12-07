@@ -80,6 +80,8 @@
     sec('画像') +
     field('画像URL（1行に1つ、最大30件。並び順＝表示順。公式フライヤーの原寸URL）', '<textarea id="ke-images"></textarea>') +
     '<div id="ke-img-preview"></div>' +
+    '<p class="mini">画像ファイルも使えます：このフォームへ画像を貼り付け／ドロップするか、下のボタンで選ぶと、アップロードしてURLが上の欄へ入ります。</p>' +
+    '<p><label style="display:inline-block;border:1px solid #999;border-radius:8px;padding:6px 12px;cursor:pointer">画像ファイルを選ぶ<input id="ke-img-file" type="file" accept="image/*" multiple style="display:none"></label> <span id="ke-img-up-status" class="mini"></span></p>' +
     sec('タイトル') +
     field('タイトル（必須）※公式名そのまま', '<input id="ke-title" type="text" maxlength="200">') +
     sec('日付') +
@@ -121,6 +123,12 @@
     '<label class="chk"><input id="ke-isfree" type="checkbox"> 無料イベント（観覧・入場無料）</label>' +
     '<p class="mini" id="ke-pc-auto">料金区分は保存時に自動で決まります（編集はできません）。</p>' +
     field('チケット販売ページ', '<input id="ke-ticket" type="url">') +
+    field('チケット販売ページ（その他。複数ある場合は1行に1つ全部）', '<textarea id="ke-tickets"></textarea>') +
+    '<div><span class="mini">視聴・配信オプション：</span>' +
+    '<label class="chk"><input id="ke-view-live" type="checkbox"> ライブビューイング</label>' +
+    '<label class="chk"><input id="ke-view-delayed" type="checkbox"> ディレイビューイング</label>' +
+    '<label class="chk"><input id="ke-view-paid" type="checkbox"> 有料ライブ配信</label>' +
+    '<label class="chk"><input id="ke-view-free" type="checkbox"> 無料配信</label></div>' +
     sec('公式リンク・SNS') +
     field('公式サイト', '<input id="ke-linkweb" type="url">') +
     field('X', '<input id="ke-linkx" type="url">') +
@@ -443,6 +451,48 @@
     });
   }
   $('ke-images').addEventListener('input', function () { clearTimeout(imgPrevTimer); imgPrevTimer = setTimeout(imgPreview, 400); });
+  /* 画像ファイルの貼り付け・ドロップ・選択（2026-12-07: スペース版と
+     同じくファイルを直接扱えるようにする）。アップロード先は
+     editor-config.js の uploadEndpoint（GASの編集用ゲートウェイ）。
+     未設定のときは案内だけ出し、URL入力は従来どおり使える */
+  function keImgStatus(msg) { var s = $('ke-img-up-status'); if (s) s.textContent = msg; }
+  function keUploadFiles(files) {
+    var imgs = Array.prototype.filter.call(files || [], function (f) { return f && /^image\//.test(f.type); });
+    if (!imgs.length) return;
+    if (!cfg.uploadEndpoint) { keImgStatus('画像アップロードは準備中です（送信先が未設定）。URLで入力してください。'); return; }
+    imgs.forEach(function (f) {
+      if (f.size > 15 * 1024 * 1024) { keImgStatus('「' + f.name + '」は15MBを超えるため送れませんでした'); return; }
+      keImgStatus('アップロード中… ' + f.name);
+      var rd = new FileReader();
+      rd.onload = function () {
+        var b64 = String(rd.result || '').split(',')[1] || '';
+        fetch(cfg.uploadEndpoint, {
+          method: 'POST', headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify({ kind: 'imageUpload', name: f.name, mime: f.type, b64: b64 })
+        }).then(function (r) { return r.json(); }).then(function (j) {
+          if (j && j.ok && j.url) {
+            var cur = lines('ke-images'); cur.push(j.url); setLines('ke-images', cur.slice(0, 30)); imgPreview();
+            keImgStatus('アップロードしました：' + f.name);
+          } else { keImgStatus('アップロードできませんでした：' + f.name + (j && j.error ? '（' + j.error + '）' : '')); }
+        }).catch(function () { keImgStatus('アップロードできませんでした：' + f.name + '（通信エラー）'); });
+      };
+      rd.onerror = function () { keImgStatus('読み取れませんでした：' + f.name); };
+      rd.readAsDataURL(f);
+    });
+  }
+  var keFileInput = $('ke-img-file');
+  if (keFileInput) keFileInput.addEventListener('change', function () { keUploadFiles(keFileInput.files); keFileInput.value = ''; });
+  dlg.addEventListener('paste', function (e) {
+    var files = (e.clipboardData && e.clipboardData.files) || [];
+    if (files.length && Array.prototype.some.call(files, function (f) { return /^image\//.test(f.type); })) {
+      e.preventDefault(); keUploadFiles(files);
+    }
+  });
+  dlg.addEventListener('dragover', function (e) { if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0) e.preventDefault(); });
+  dlg.addEventListener('drop', function (e) {
+    var files = (e.dataTransfer && e.dataTransfer.files) || [];
+    if (files.length) { e.preventDefault(); keUploadFiles(files); }
+  });
   var venueInput = $('ke-venue'), venueSug = $('ke-venue-sug');
   function hideVenueSug() { venueSug.classList.remove('show'); venueSug.innerHTML = ''; }
   function showVenueSug() {
@@ -686,6 +736,13 @@
     $('ke-organizer').value = ev.organizerName || '';
     $('ke-linkweb').value = ev.linkWeb || '';
     $('ke-ticket').value = ev.linkTicket || '';
+    setLines('ke-tickets', (ev.ticketLinks || []).filter(function (u) { return u && u !== (ev.linkTicket || ''); }));
+    var vopts = ev.viewingOptions || [];
+    $('ke-view-live').checked = vopts.indexOf('liveViewing') >= 0;
+    $('ke-view-delayed').checked = vopts.indexOf('delayedViewing') >= 0;
+    $('ke-view-paid').checked = vopts.indexOf('paidStreaming') >= 0 || vopts.indexOf('paidStream') >= 0;
+    $('ke-view-free').checked = vopts.indexOf('freeStreaming') >= 0 || vopts.indexOf('freeStream') >= 0;
+    setLines('ke-venues', ev.venuesList || []);
     $('ke-linkx').value = ev.linkX || '';
     $('ke-linkig').value = ev.linkInstagram || '';
     setLines('ke-images', ev.imageUrl ? [ev.imageUrl] : []);
@@ -811,6 +868,8 @@
       descriptionUnchanged: ($('ke-kind').value === 'edit' && loadedEventId !== '' && !ttTouched && !noteTouched),
       organizerName: $('ke-organizer').value.trim(), organizerWeb: $('ke-orgweb').value.trim(), organizerX: $('ke-orgx').value.trim(), organizerInstagram: $('ke-orgig').value.trim(),
       linkWeb: $('ke-linkweb').value.trim(), linkTicket: $('ke-ticket').value.trim(), linkX: $('ke-linkx').value.trim(), linkInstagram: $('ke-linkig').value.trim(),
+      ticketLinks: lines('ke-tickets').slice(0, 10),
+      viewingOptions: [['ke-view-live', 'liveViewing'], ['ke-view-delayed', 'delayedViewing'], ['ke-view-paid', 'paidStreaming'], ['ke-view-free', 'freeStreaming']].filter(function (p) { return $(p[0]).checked; }).map(function (p) { return p[1]; }),
       importImageUrls: lines('ke-images').slice(0, 30),
       collabCafe: $('ke-collab').checked, detailsClosed: $('ke-closed').checked,
       sourceType: $('ke-source').value, photoNote: $('ke-photonote').value.trim(), notes: $('ke-notes').value.trim(),
@@ -843,10 +902,12 @@
      誰が見えても掲載に直接は影響しない。「ログイン・同期」ダイアログの中からも開ける。 */
   /* 開くたびに前回の入力を残さない（下書き扱いはしない） */
   function resetEditorForm() {
-    ['ke-target', 'ke-pick-q', 'ke-paste', 'ke-images', 'ke-title', 'ke-time', 'ke-venue', 'ke-venuespace', 'ke-venues', 'ke-performers', 'ke-appearing', 'ke-absent', 'ke-category', 'ke-categories', 'ke-subcategories', 'ke-area', 'ke-price', 'ke-ticket', 'ke-linkweb', 'ke-linkx', 'ke-linkig', 'ke-photonote', 'ke-desc', 'ke-organizer', 'ke-orgweb', 'ke-orgx', 'ke-orgig', 'ke-notes', 'ke-start', 'ke-end'].forEach(function (id) { var el = $(id); if (el) el.value = ''; });
+    ['ke-target', 'ke-pick-q', 'ke-paste', 'ke-images', 'ke-title', 'ke-time', 'ke-venue', 'ke-venuespace', 'ke-venues', 'ke-performers', 'ke-appearing', 'ke-absent', 'ke-category', 'ke-categories', 'ke-subcategories', 'ke-area', 'ke-price', 'ke-ticket', 'ke-tickets', 'ke-linkweb', 'ke-linkx', 'ke-linkig', 'ke-photonote', 'ke-desc', 'ke-organizer', 'ke-orgweb', 'ke-orgx', 'ke-orgig', 'ke-notes', 'ke-start', 'ke-end'].forEach(function (id) { var el = $(id); if (el) el.value = ''; });
     $('ke-kind').value = 'new';
     $('ke-date').value = ''; $('ke-dateend').value = '';
     $('ke-isfree').checked = false; $('ke-collab').checked = false; $('ke-closed').checked = false;
+    ['ke-view-live', 'ke-view-delayed', 'ke-view-paid', 'ke-view-free'].forEach(function (id) { var el = $(id); if (el) el.checked = false; });
+    var upSt = $('ke-img-up-status'); if (upSt) upSt.textContent = '';
     $('ke-perf-none').checked = false; applyPerfNoneLock();
     $('ke-source').value = 'primary';
     if ($('ke-pick-list')) $('ke-pick-list').innerHTML = '';

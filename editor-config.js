@@ -8,5 +8,10 @@
 window.KG_EDITOR_CONFIG = {
   formAction: 'https://docs.google.com/forms/d/e/1FAIpQLSdvq5Z1iDgxDit1pvXNDUPg-VDT7g6EZl-4HAZmanXMJaq8wg/formResponse',
   formSubjectEntry: 'entry.1080706032',
-  formPayloadEntry: 'entry.1332259934'
+  formPayloadEntry: 'entry.1332259934',
+  /* 画像ファイルのアップロード先（GAS編集用ゲートウェイのWebアプリURL）。
+     editor-gateway.gs をウェブアプリとしてデプロイしたら、そのURLを
+     ここへ入れる。空の間は画像の貼り付け・選択は案内のみで、
+     URL入力は従来どおり使える（2026-12-07 追加） */
+  uploadEndpoint: ''
 };
