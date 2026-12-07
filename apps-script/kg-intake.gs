@@ -1,4 +1,4 @@
-// version: 2026-12-08c
+// version: 2026-12-08d
 /**
  * 関西イベントガイド: 外部AI入力の自動取り込み（Apps Script）
  *
@@ -166,6 +166,8 @@ function kgPromoteIntake() {
     // 元URLが消えても表示が続くようにするための段で、失敗しても取り込み
     // 自体は止めない（2026-12-05 にコピー段の失敗で全滅した事故との切り分け）。
     try { kgRehostImages_(ss, imagesSheet, eventsSheet, liteSheet); } catch (e) { /* 保全は次回に回す */ }
+    // 日付セルの自己修復: 文字列のまま書かれた日付を直す（通常は何もしない）
+    try { kgRepairDateCells_(eventsSheet, liteSheet); } catch (e) { /* 修復は次回に回す */ }
   } finally {
     lock.releaseLock();
   }
@@ -313,6 +315,41 @@ function kgImageFailClear_(ss, url) {
   }
 }
 
+// 日付セルの自己修復（2026-12-08）: 何らかの経路で 'Tue Dec 08 2026 ...' の
+// ような文字列のまま書かれた日付は、スマホ側が日付として読めず表示から
+// 落ちる。events / events_lite の date・dateEnd 列を走査し、ISO形式でも
+// 日付型でもない文字列セルだけを yyyy-MM-dd に直す。通常は対象0件で、
+// 直した時だけ更新履歴に残す
+function kgRepairDateCells_(eventsSheet, liteSheet) {
+  var fixed = 0;
+  [eventsSheet, liteSheet].forEach(function (sh) {
+    if (!sh) return;
+    var head = headerIndex(sh);
+    var lastRow = sh.getLastRow();
+    if (lastRow < 2) return;
+    ['date', 'dateEnd'].forEach(function (key) {
+      if (head[key] == null) return;
+      var col = head[key] + 1;
+      var vals = sh.getRange(1, col, lastRow, 1).getValues();
+      for (var r = 1; r < vals.length; r++) {
+        var val = vals[r][0];
+        if (typeof val !== 'string') continue; // 日付型セルは正常
+        var t = val.trim();
+        if (!t || /^\d{4}-\d{2}-\d{2}$/.test(t)) continue; // ISO文字列はスマホ側が読める
+        var iso = normalizeDate_(t);
+        if (iso && iso !== t && /^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+          sh.getRange(r + 1, col).setValue(iso);
+          fixed++;
+        }
+      }
+    });
+  });
+  if (fixed) {
+    try { logChange_(kgPublicSs_(), '自動修復', '', '日付修復', '', '', '文字列の日付セルを ' + fixed + ' 件修復'); } catch (e) {}
+  }
+  return fixed;
+}
+
 function handleIntakeRow_(ss, intake, rowNum, row, inHead, ctx) {
 function v(name) { return String(row[inHead[name]] || '').trim();}
 var title = v('イベント名'), date = normalizeDate_(v('開催日')), venue = v('会場');
@@ -341,10 +378,6 @@ furnitureUrls.forEach(function (u) {
 logChange_(ss, '外部AI入力', v('記入者'), '画像却下', isNaN(targetId)? '': targetId, title,
 '公演の画像ではない共用画像URLのため除外: ' + u);
 });
-if (srcUrls.length === 0 &&!noImage) {
-return setIntakeResult_(intake, rowNum, inHead, '保留', '画像URLが無く、「画像なし（公式に存在しない）」の明記も無い');
-}
-
 // 補完・変更モード（対象イベントIDあり）
 if (!isNaN(targetId) && ctx.byIdRow[targetId]) {
 var clearImage = /\[画像クリア\]/.test(noteText);
@@ -353,8 +386,17 @@ var pubR = clearImage? { urls: [], failed: 0}: { urls: srcUrls, failed: 0};
 fillExisting_(ss, ctx, targetId, row, inHead, pubR.urls, allowOverwrite, clearImage);
 var modeLabel = allowOverwrite? '変更上書き': '補完';
 logChange_(ss, '外部AI入力', v('記入者'), modeLabel, targetId, title, (clearImage? '画像クリア': modeLabel) + '・画像' + pubR.urls.length + '枚');
+var imgMemo = clearImage? '（画像なし）': (srcUrls.length? imageNote_(srcUrls, pubR): '（画像は未指定・変更なし）');
 return setIntakeResult_(intake, rowNum, inHead, modeLabel + '済み（id ' + targetId + '）',
-nowLabel_() + ' Apps Script処理: ' + (clearImage? '既存画像をクリア': (allowOverwrite? '既存イベントを上書き更新': '既存イベントの空欄を補完')) + imageNote_(srcUrls, pubR));
+nowLabel_() + ' Apps Script処理: ' + (clearImage? '既存画像をクリア': (allowOverwrite? '既存イベントを上書き更新': '既存イベントの空欄を補完')) + imgMemo);
+}
+
+// 新規登録では画像URLか「画像なし」の明記が必須。補完・変更は対象外:
+// 画像未指定の補完を画像欄の不足だけで丸ごと保留にすると、料金・時刻等の
+// 修正が一切反映されなくなる（2026-12-08 修正。補完側の画像は未指定なら
+// fillExisting_ が既存のまま触らない）
+if (srcUrls.length === 0 && !noImage) {
+return setIntakeResult_(intake, rowNum, inHead, '保留', '画像URLが無く、「画像なし（公式に存在しない）」の明記も無い');
 }
 
 // 重複チェック（タイトル・日付・会場・時刻まで一致する既存があるものは自動登録しない。
