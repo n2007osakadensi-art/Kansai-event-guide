@@ -585,18 +585,33 @@
   /* ---------- 時刻・料金の表記統一（Kota指示 2026-12-02、仕様 docs/specs/notation-normalize-spec-20261202.md） ----------
      時刻: 送信時に timeLabel を 開場／開演 表記へ自動変換する（冪等：日本語表記はそのまま）。
      料金: 「表記を整える」ボタンを押した時だけ円表記へ書き換える（送信時の自動変換はしない）。 */
+  /* 時刻ラベルの自動統一（スペース版と同じルール）:
+     OPEN→開場・START→開演・CLOSE/END→終演、OP→開場・ST→開演
+     （直後に時刻が続く場合のみ）、時刻先行は「開場16:30」へ並べ替え、
+     ラベル+時刻だけの並びは 開場→開演→終演 の順・半角スペース区切り。
+     文章を含むラベルは単語変換だけを行い、文は壊さない */
   function normalizeTimeLabel(s) {
     if (!s) return s;
     var t = String(s).replace(/[Ａ-Ｚａ-ｚ０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/：/g, ':');
-    var map = { OPEN: '開場', START: '開演', CLOSE: '終演', END: '終演' };
-    var items = [], m;
-    var itemRe = /\b(OPEN|START|CLOSE|END)\s*(\d{1,2}):(\d{2})/gi;
-    while ((m = itemRe.exec(t)) !== null) items.push({ label: m[1].toUpperCase(), time: ('0' + (+m[2])).slice(-2) + ':' + m[3] });
-    if (items.length) {
-      var stripped = t.replace(/\b(OPEN|START|CLOSE|END)\s*\d{1,2}:\d{2}/gi, '').replace(/[\s／\/、,・]+/g, '');
-      if (stripped === '') return items.map(function (it) { return map[it.label] + it.time; }).join('／');
+    t = t.replace(/\bOPEN\b/gi, '開場').replace(/\bSTART\b/gi, '開演').replace(/\bCLOSE\b/gi, '終演').replace(/\bEND\b/gi, '終演');
+    t = t.replace(/\bOP(?=\s*\d{1,2}:\d{2})/gi, '開場').replace(/\bST(?=\s*\d{1,2}:\d{2})/gi, '開演');
+    var segRe = /(開場|開演|終演)\s*(\d{1,2}):(\d{2})|(\d{1,2}):(\d{2})\s*(開場|開演|終演)/g;
+    var segs = [], m;
+    while ((m = segRe.exec(t)) !== null) {
+      if (m[1]) segs.push({ label: m[1], time: ('0' + (+m[2])).slice(-2) + ':' + m[3] });
+      else segs.push({ label: m[6], time: ('0' + (+m[4])).slice(-2) + ':' + m[5] });
     }
-    return t.replace(/\bOPEN\b/gi, '開場').replace(/\bSTART\b/gi, '開演').replace(/\bCLOSE\b/gi, '終演').replace(/\bEND\b/gi, '終演');
+    if (segs.length) {
+      var seen = {}, distinct = true;
+      segs.forEach(function (sg) { if (seen[sg.label]) distinct = false; seen[sg.label] = true; });
+      var rest = t.replace(segRe, '').replace(/[0-9]/g, '');
+      if (distinct && !/[ぁ-んァ-ヶ一-龥A-Za-z]/.test(rest)) {
+        var order = { '開場': 0, '開演': 1, '終演': 2 };
+        segs.sort(function (a, b) { return order[a.label] - order[b.label]; });
+        return segs.map(function (sg) { return sg.label + sg.time; }).join(' ');
+      }
+    }
+    return t;
   }
   function commaNum(n) { return String(parseInt(String(n).replace(/,/g, ''), 10)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   function normalizePriceText(s) {
