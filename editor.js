@@ -173,12 +173,73 @@
     field('撮影について・詳細', '<input id="ke-photonote" type="text">') +
     sec('11 詳細・タイムテーブル') +
     '<div id="ke-tt"></div>' +
-    '<p><button id="ke-tt-add" type="button">＋ 行を追加</button> <button id="ke-tt-fromperf" type="button">出演者から行を自動生成</button></p>' +
-    field('タイムテーブルをテキストから取り込む（1行に1枠。「19:10 出演者名」の形）', '<textarea id="ke-ttpaste" placeholder="フライヤーや告知文のタイムテーブル部分を貼り付け"></textarea>') +
-    '<p><button id="ke-tt-paste-btn" type="button">テキストから行を追加</button></p>' +
-    '<p class="mini">全行の時刻をまとめてずらす：<input id="ke-tt-shift" type="number" value="10" style="width:84px;display:inline-block;min-height:36px"> 分 <button id="ke-tt-shift-btn" type="button">全行の時刻をずらす</button></p>' +
-    '<p><button id="ke-tt-fix" type="button">表記統一・一括修正</button> <span class="mini">時刻の表記を整え、開始だけの行は同じステージの次の行の開始時刻までを終了にします（最後の行は30分）。</span></p>' +
-    '<p class="mini">時刻／ステージ／区分（開場・開演・終演など）／内容・出演者の順で1行ずつ。ステージが違うだけでは公演を分けず、この表にステージ別で書きます。送信時にステージごとに開始時刻順へ並べ替えます。</p>' +
+    '<p><button id="ke-tt-add" type="button">＋ 行を追加</button></p>' +
+    '<p class="mini">時刻／ステージ／区分（開場・開演・終演など）／内容・出演者の順で1行ずつ。ステージが違うだけでは公演を分けず、この表にステージ別で書きます。ステージ欄に「物販」または「物販：名前」と書くと物販の時間割になります。送信時にステージごとに開始時刻順へ並べ替えます。</p>' +
+    '<div style="border:1px solid var(--line,#ccc);border-radius:12px;padding:10px 12px;margin:10px 0">' +
+    '<p style="font-weight:700;margin:0 0 6px">出演者から自動生成</p>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">' +
+    '<span>持ち時間（1組）<br><button type="button" data-gen-dur="15">15分</button> <button type="button" data-gen-dur="20">20分</button> <button type="button" data-gen-dur="25">25分</button> <input id="ke-gen-dur" type="number" min="1" max="600" value="20" style="width:76px"></span>' +
+    '<span>転換時間<br><select id="ke-gen-turn-sel"><option value="0">0分</option><option value="5">5分</option><option value="10">10分</option><option value="custom">任意（右の欄）</option></select></span>' +
+    '<span>転換（分）<br><input id="ke-gen-turn" type="number" min="0" max="600" value="0" style="width:76px"></span>' +
+    '<span>開始時刻<br><input id="ke-gen-start" type="time"></span>' +
+    '<span>生成先ステージ<br><select id="ke-gen-stage"></select></span>' +
+    '<button id="ke-gen-run" type="button">自動生成</button>' +
+    '</div>' +
+    '<p id="ke-gen-msg" class="mini" style="margin:6px 0 0"></p>' +
+    '<div id="ke-gen-pending" style="display:none;margin-top:6px"><button id="ke-gen-replace" type="button">既存の行を置き換える</button> <button id="ke-gen-append" type="button">末尾に追加する</button> <button id="ke-gen-cancel" type="button">やめる</button></div>' +
+    '</div>' +
+    '<div style="border:1px solid var(--line,#ccc);border-radius:12px;padding:10px 12px;margin:10px 0">' +
+    '<p style="font-weight:700;margin:0 0 4px">表記統一・一括修正（全ステージ・物販共通）</p>' +
+    '<p class="mini" style="margin:0 0 6px">1か所直せば全体に反映する自動修正です。各行の手動編集も今まで通り使えます（自動修正は、チェックした項目だけを実行したときだけ書き換えます）。</p>' +
+    '<label style="display:block;margin:4px 0"><input id="ke-fix-unify" type="checkbox" checked> 表記を統一する（18:20〜18:40 → 18:20 - 18:40。括弧内の注記の時刻も同じ表記にします）</label>' +
+    '<label style="display:block;margin:4px 0"><input id="ke-fix-complete" type="checkbox"> 開始時刻だけの行（18:20 のみ）を範囲に補完する</label>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:4px 0 4px 24px">' +
+    '<span>補完のしかた<br><select id="ke-fix-mode"><option value="next">次の行の開始時刻まで</option><option value="duration">持ち時間で計算する</option></select></span>' +
+    '<span>持ち時間（分）<br><input id="ke-fix-duration" type="number" min="1" max="600" value="20" style="width:76px"></span>' +
+    '</div>' +
+    '<label style="display:block;margin:4px 0 0 24px"><input id="ke-fix-gap" type="checkbox" checked> 行間に書かれていない調整時間（転換）をはさむ</label>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:4px 0 4px 48px">' +
+    '<span>調整時間（分）<br><input id="ke-fix-gapmin" type="number" min="0" max="120" value="5" style="width:76px"></span>' +
+    '<span class="mini">「次の行の開始時刻まで」のとき、終了時刻が調整時間ぶん前倒しになります（例：次が19:25開始・調整5分なら 19:20 終了）。最後の行は持ち時間で補完します。</span>' +
+    '</div>' +
+    '<p style="margin:8px 0 0"><button id="ke-fix-run" type="button">一括修正を実行</button></p>' +
+    '<p id="ke-fix-msg" class="mini" style="margin:6px 0 0"></p>' +
+    '<div style="border-top:1px solid var(--line,#ccc);margin-top:10px;padding-top:10px">' +
+    '<p style="font-weight:700;margin:0 0 6px">連動シフト（1行直すと以降が全部ついてくる）</p>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">' +
+    '<span>ステージ<br><select id="ke-shift-stage"></select></span>' +
+    '<span>基準の行<br><select id="ke-shift-row"></select></span>' +
+    '<span>新しい開始時刻<br><input id="ke-shift-time" type="time"></span>' +
+    '<button id="ke-shift-run" type="button">この行以降を連動してずらす</button>' +
+    '</div>' +
+    '<p id="ke-shift-msg" class="mini" style="margin:6px 0 0"></p>' +
+    '</div>' +
+    '<div style="border-top:1px solid var(--line,#ccc);margin-top:10px;padding-top:10px">' +
+    '<p style="font-weight:700;margin:0 0 4px">テキストから取り込む</p>' +
+    '<p class="mini" style="margin:0 0 6px">他のAIが画像を文字起こししたテキストや、SNSに書かれたタイムテーブルを貼り付けると、構造化した行に変換して候補として表示します。1行に「時刻 内容」、「# ステージ名」の行でステージ分け、「# 物販」の行で物販の時間割になります。〜表記は統一され、「開始時刻だけの行を補完する」にチェックがあるときは補完も変換時に行われます。候補は下書き扱いで、確認して「追加する」「置き換える」を押すまで、いまの表は上書きされません。</p>' +
+    '<textarea id="ke-tt-import" rows="6" placeholder="18:00 開場\n18:20-18:40 てんぽぷりも (※並行特典会 18:45-19:45)\n18:40-19:00 COzMICぱれーど\n# 物販\n13:00-14:00 全組グッズ販売"></textarea>' +
+    '<p style="margin:6px 0 0"><button id="ke-tt-import-run" type="button">変換して候補を表示</button> <button id="ke-tt-template-copy" type="button">他のAIへの指示文をコピー（タイムテーブル用）</button></p>' +
+    '<p id="ke-tt-import-msg" class="mini" style="margin:6px 0 0"></p>' +
+    '<div id="ke-tt-import-pending" style="display:none;border:1px solid var(--line,#ccc);border-radius:10px;padding:8px 10px;margin-top:6px">' +
+    '<p style="font-weight:700;margin:0">変換候補（下書き・まだ反映していません）</p>' +
+    '<div id="ke-tt-import-list"></div>' +
+    '<p style="margin:8px 0 0"><button id="ke-tt-import-append" type="button">追加する</button> <button id="ke-tt-import-replace" type="button">いまの表を置き換える</button> <button id="ke-tt-import-cancel" type="button">やめる</button></p>' +
+    '</div>' +
+    '</div>' +
+    '<div style="border-top:1px solid var(--line,#ccc);margin-top:10px;padding-top:10px">' +
+    '<p style="font-weight:700;margin:0 0 4px">タイムテーブルを貼り付けて変換</p>' +
+    '<p class="mini" style="margin:0 0 6px">SNSの告知文やフライヤーの文字起こしなど、どんな表記のタイムテーブルでも、貼り付けると今の形式（時刻と内容の表）に変換します。全角コロン（13：00）・全角チルダ（～）・各種ダッシュ・開始時刻だけの行に対応し、「Aステージ」「【Bステージ】」「■メインステージ」「1部／2部」などの見出し行はステージ分けになります。「終演後物販」「終演後特典会」は通常の行として取り込み、括弧書き（並行物販など）はそのまま内容に残します。変換は必ずプレビューで確認してから適用します。勝手に書き換えて保存することはありません。</p>' +
+    '<span>貼り付け先のステージ（見出しのないテキストの取り込み先）<br><select id="ke-paste-target"></select></span>' +
+    '<textarea id="ke-tt-paste2" rows="6" placeholder="13：00～13：20 出演者A（並行物販A 12:40-13:40）\n13:25 出演者B\n終演後物販"></textarea>' +
+    '<p style="margin:6px 0 0"><button id="ke-tt-paste-run" type="button">変換してプレビュー</button></p>' +
+    '<p id="ke-tt-paste-msg" class="mini" style="margin:6px 0 0"></p>' +
+    '<div id="ke-tt-paste-pending" style="display:none;border:1px solid var(--line,#ccc);border-radius:10px;padding:8px 10px;margin-top:6px">' +
+    '<p style="font-weight:700;margin:0">変換プレビュー（まだ反映していません）</p>' +
+    '<div id="ke-tt-paste-list"></div>' +
+    '<p style="margin:8px 0 0"><button id="ke-tt-paste-append" type="button">適用する（追加）</button> <button id="ke-tt-paste-replace" type="button">いまの表を置き換える</button> <button id="ke-tt-paste-cancel" type="button">やめる</button></p>' +
+    '</div>' +
+    '</div>' +
+    '</div>' +
     sec('12 主催') +
     field('主催者名', '<input id="ke-organizer" type="text">') +
     field('主催 公式サイト', '<input id="ke-orgweb" type="url">') +
@@ -811,14 +872,17 @@ function normalizeTimeLabel(s) {
     if (Array.isArray(r)) {
       var cells = r.map(function (c) { return c == null ? '' : String(c).trim(); });
       var c0 = cells[0] || '', c1 = cells[1] || '', rest = cells.slice(2).filter(Boolean).join(' ');
+      var pm = c1.match(/^【(物販：[^】]*|物販|[^】]+)】\s*(.*)$/);
+      var pstage = '';
+      if (pm) { pstage = pm[1]; c1 = pm[2] || ''; }
       var isTime = function (x) { return /^\d{1,2}[:：]\d{2}/.test(x); };
       if (TT_LABELS.indexOf(c0) >= 0) {
-        if (isTime(c1)) return { time: c1.replace('：', ':'), stage: '', label: c0, text: rest };
-        return { time: '', stage: '', label: c0, text: [c1, rest].filter(Boolean).join(' ') };
+        if (isTime(c1)) return { time: c1.replace('：', ':'), stage: pstage, label: c0, text: rest };
+        return { time: '', stage: pstage, label: c0, text: [c1, rest].filter(Boolean).join(' ') };
       }
       var cm = c0.match(/^(開場|開演|終演|物販|特典会)\s*(\d{1,2}[:：]\d{2})/);
-      if (cm) return { time: cm[2].replace('：', ':'), stage: '', label: cm[1], text: [c1, rest].filter(Boolean).join(' ') };
-      return { time: c0, stage: '', label: '', text: [c1, rest].filter(Boolean).join(' ') };
+      if (cm) return { time: cm[2].replace('：', ':'), stage: pstage, label: cm[1], text: [c1, rest].filter(Boolean).join(' ') };
+      return { time: c0, stage: pstage, label: '', text: [c1, rest].filter(Boolean).join(' ') };
     }
     return { time: String(r.time || ''), stage: String(r.stage || ''), label: String(r.label || ''), text: String(r.act || r.text || r.performer || r.content || '') };
   }
@@ -877,12 +941,25 @@ function normalizeTimeLabel(s) {
     $('ke-absent').value = ev.absentMembers || '';
     var note = '';
     ttBox.innerHTML = '';
+    ttStageVenues = {};
     try {
       var dj = JSON.parse(ev.description || '');
       note = dj.note || '';
-      (dj.rows || []).forEach(function (r) { ttRow(ttFromDescRow(r)); });
+      if (dj.stages && dj.stages.length) {
+        dj.stages.forEach(function (st) {
+          var skey = st.kind === 'merch' ? (st.name ? '物販：' + st.name : '物販') : (st.name || '');
+          if (st.venue) ttStageVenues[skey] = st.venue;
+          (st.rows || []).forEach(function (r) {
+            if (Array.isArray(r)) ttRow(ttRowFromStageRow(skey, { time: r[0] || '', act: r[1] || '' }));
+            else if (r) ttRow(ttRowFromStageRow(skey, { time: r.time || '', act: r.act || r.text || '' }));
+          });
+        });
+      } else {
+        (dj.rows || []).forEach(function (r) { ttRow(ttFromDescRow(r)); });
+      }
     } catch (_) { note = ev.description || ''; }
     if (!ttBox.querySelector('.ttrow')) ttRow();
+    refreshTtStageSelects();
     $('ke-desc').value = note;
     $('ke-organizer').value = ev.organizerName || '';
     $('ke-linkweb').value = ev.linkWeb || '';
@@ -954,7 +1031,7 @@ function normalizeTimeLabel(s) {
         var cur = window.KGEditorBridge.getById(payload.targetId);
         descText = cur ? (cur.description || '') : '';
       } else {
-        descText = JSON.stringify({ rows: payload.timetableRows || [], note: payload.description || '' });
+        descText = ttBuildDescriptionText(payload.timetableStages || [], payload.description || '');
       }
       var ev = {
         title: payload.title, date: payload.date, dateEnd: payload.dateEnd || '',
@@ -1010,7 +1087,7 @@ function normalizeTimeLabel(s) {
       prefecture: $('ke-pref').value, area: $('ke-area').value.trim(),
       category: $('ke-category').value.trim(), categories: lines('ke-categories').filter(function (c) { return c !== $('ke-category').value.trim(); }), subCategories: lines('ke-subcategories'),
       price: $('ke-price').value.trim(), priceClass: priceClass, isFree: $('ke-isfree').checked,
-      performers: $('ke-perf-none').checked ? [] : perfList(), performersNone: $('ke-perf-none').checked, timetableRows: sortTtRows(ttRows()), description: $('ke-desc').value.trim(),
+      performers: $('ke-perf-none').checked ? [] : perfList(), performersNone: $('ke-perf-none').checked, timetableRows: ttMergedPairs(ttStagesFromRows(ttRows())), timetableStages: ttCleanStages(ttStagesFromRows(ttRows())), description: $('ke-desc').value.trim(),
       appearingMembers: $('ke-appearing').value.trim(), absentMembers: $('ke-absent').value.trim(),
       descriptionUnchanged: ($('ke-kind').value === 'edit' && loadedEventId !== '' && !ttTouched && !noteTouched),
       organizerName: $('ke-organizer').value.trim(), organizerWeb: $('ke-orgweb').value.trim(), organizerX: $('ke-orgx').value.trim(), organizerInstagram: $('ke-orgig').value.trim(),
@@ -1593,83 +1670,554 @@ function normalizeTimeLabel(s) {
     } catch (e) { status('削除の送信確認ができませんでした。時間をおいて確認してください。'); }
     finally { delBtn.disabled = false; }
   });
-  /* ---------- タイムテーブルの補助 ---------- */
-  var ttFromPerfBtn = $('ke-tt-fromperf');
-  if (ttFromPerfBtn) ttFromPerfBtn.addEventListener('click', function () {
-    var list = perfList();
-    if (!list.length) { status('出演者が入力されていません。'); return; }
-    if (!ttRows().length) ttBox.innerHTML = '';
-    list.forEach(function (p) { ttRow({ text: p }); });
-    ttTouched = true;
-    status('出演者から ' + list.length + ' 行を作りました。時刻を入れてください。');
-    scheduleDraftSave();
-  });
-  var ttPasteBtn = $('ke-tt-paste-btn');
-  if (ttPasteBtn) ttPasteBtn.addEventListener('click', function () {
-    var text = $('ke-ttpaste').value;
-    if (!text.trim()) { status('取り込むテキストが空です。'); return; }
-    var added = 0;
-    text.split('\n').forEach(function (line) {
-      var t = line.trim(); if (!t) return;
-      var m = t.match(/(\d{1,2})[:：](\d{2})(?:\s*[〜~\-–]\s*(\d{1,2})[:：](\d{2}))?\s*(.*)$/);
-      var row = { time: '', stage: '', label: '', text: t };
-      if (m) {
-        row.time = ('0' + (+m[1])).slice(-2) + ':' + m[2];
-        var rest = (m[5] || '').trim();
-        var lm = rest.match(/^(開場|開演|終演|物販|特典会)\s*(.*)$/);
-        if (lm) { row.label = lm[1]; rest = lm[2].trim(); }
-        row.text = rest || t;
-        if (m[3]) row.text = (row.text ? row.text + ' ' : '') + '〜' + ('0' + (+m[3])).slice(-2) + ':' + m[4];
+  /* ================= タイムテーブル パリティ（v655、スペース版と同一仕様） =================
+     スペース版 App.tsx の fixTtStages / shiftTtStageFromRow /
+     parseTtImportText / ttPaste.ts と同じ規則で動く。行モデルは
+     {time, stage, label, text}、ステージ文字列は「名前」か
+     「物販」「物販：名前」で種別を表す（保存形式はスペース版の
+     buildDescription と同一: {rows, note, stages}）。 */
+  /* TT-PARITY-BEGIN */
+  function ttFmtMin(m) { return Math.floor(m / 60) + ':' + ('0' + (m % 60)).slice(-2); }
+  var TT_RANGE_RE2 = /(\d{1,2})[:：](\d{2})\s*[〜～~\-－―–—]\s*(\d{1,2})[:：](\d{2})/g;
+  function ttNormalizeClockText(s) {
+    return String(s || '').replace(TT_RANGE_RE2, '$1:$2 - $3:$4').replace(/(\d{1,2})：(\d{2})/g, '$1:$2');
+  }
+  function ttNormalizeActNotes(act) {
+    return String(act || '').replace(/[（(][^（）()]*[）)]/g, function (seg) { return ttNormalizeClockText(seg); });
+  }
+  function ttParseTimeCell(raw) {
+    var t = ttNormalizeClockText(String(raw || '').trim());
+    var range = /^(\d{1,2}):(\d{2}) - (\d{1,2}):(\d{2})$/.exec(t);
+    if (range) {
+      var sh = +range[1], sm = +range[2], eh = +range[3], em = +range[4];
+      if (sh > 29 || eh > 29 || sm > 59 || em > 59) return null;
+      return { start: sh * 60 + sm, end: eh * 60 + em };
+    }
+    var single = /^(\d{1,2}):(\d{2})$/.exec(t);
+    if (single) {
+      var h = +single[1], m2 = +single[2];
+      if (h > 29 || m2 > 59) return null;
+      return { start: h * 60 + m2, end: null };
+    }
+    return null;
+  }
+  function ttFormatTimeCell(start, end) { return end != null ? ttFmtMin(start) + ' - ' + ttFmtMin(end) : ttFmtMin(start); }
+  function ttRowStartMin(time) { var p = ttParseTimeCell(time); if (p) return p.start; var m = /(\d{1,2}):(\d{2})/.exec(String(time || '')); return m ? (+m[1]) * 60 + (+m[2]) : null; }
+  var TT_NON_SLOT_RE = /開場|開演|終演|閉場|休憩/;
+  function ttFixStages(stages, opts) {
+    var changedRows = 0, completedRows = 0;
+    var out = stages.map(function (stage) {
+      var rows = stage.rows.map(function (r) {
+        if (!opts.unify) return { time: r.time, act: r.act };
+        var parsed = ttParseTimeCell(r.time);
+        var time = parsed ? ttFormatTimeCell(parsed.start, parsed.end) : ttNormalizeClockText(r.time);
+        var act = ttNormalizeActNotes(r.act);
+        if (time !== r.time || act !== r.act) changedRows++;
+        return { time: time, act: act };
+      });
+      if (opts.complete) {
+        var starts = rows.map(function (r) { var p = ttParseTimeCell(r.time); return p ? p.start : ttRowStartMin(r.time); });
+        for (var i = 0; i < rows.length; i++) {
+          var row = rows[i];
+          var parsed2 = ttParseTimeCell(row.time);
+          if (!parsed2 || parsed2.end != null) continue;
+          if (row.act.trim() === '' || TT_NON_SLOT_RE.test(row.act)) continue;
+          var end = null;
+          if (opts.mode === 'duration') {
+            end = parsed2.start + opts.durationMin;
+          } else {
+            var nextStart = null;
+            for (var j = i + 1; j < rows.length; j++) { if (starts[j] != null) { nextStart = starts[j]; break; } }
+            if (nextStart != null) {
+              var cand = nextStart - (opts.useGap ? opts.gapMin : 0);
+              if (cand > parsed2.start) end = cand;
+            } else {
+              end = parsed2.start + opts.durationMin;
+            }
+          }
+          if (end != null && end > parsed2.start) { rows[i] = { time: ttFormatTimeCell(parsed2.start, end), act: row.act }; completedRows++; }
+        }
       }
-      ttRow(row); added++;
+      return { name: stage.name, venue: stage.venue || '', kind: stage.kind, rows: rows };
     });
-    if (added) { ttTouched = true; status(added + ' 行を追加しました。'); scheduleDraftSave(); }
-  });
-  var ttShiftBtn = $('ke-tt-shift-btn');
-  if (ttShiftBtn) ttShiftBtn.addEventListener('click', function () {
-    var delta = parseInt($('ke-tt-shift').value, 10);
-    if (isNaN(delta)) { status('ずらす分数を入れてください。'); return; }
-    var n = 0;
-    ttBox.querySelectorAll('.ttrow').forEach(function (row) {
-      var inp = row.querySelector('.tt-time');
-      var m = String(inp.value).match(/(\d{1,2}):(\d{2})/);
-      if (!m) return;
-      var mins = (+m[1]) * 60 + (+m[2]) + delta;
-      if (mins < 0) mins = 0; if (mins > 23 * 60 + 59) mins = 23 * 60 + 59;
-      inp.value = ('0' + Math.floor(mins / 60)).slice(-2) + ':' + ('0' + (mins % 60)).slice(-2);
-      n++;
+    return { stages: out, changedRows: changedRows, completedRows: completedRows };
+  }
+  function ttShiftStageFromRow(stage, fromIdx, newStartMin) {
+    var anchor = stage.rows[fromIdx];
+    if (!anchor) return null;
+    var ap = ttParseTimeCell(anchor.time);
+    var anchorStart = ap ? ap.start : ttRowStartMin(anchor.time);
+    if (anchorStart == null) return null;
+    var delta = newStartMin - anchorStart;
+    if (delta === 0) return { stage: stage, delta: 0 };
+    var rows = stage.rows.map(function (r, i) {
+      if (i < fromIdx) return r;
+      var p = ttParseTimeCell(r.time);
+      if (!p) return r;
+      return { time: ttFormatTimeCell(p.start + delta, p.end != null ? p.end + delta : null), act: r.act };
     });
-    if (n) { ttTouched = true; status(n + ' 行の時刻を ' + delta + ' 分ずらしました。'); scheduleDraftSave(); }
-    else status('時刻が入っている行がありません。');
+    return { stage: { name: stage.name, venue: stage.venue || '', kind: stage.kind, rows: rows }, delta: delta };
+  }
+  function ttHalfDigits(s) { return String(s).replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }); }
+  function ttParseImportText(text) {
+    var stages = [], cur = null;
+    function ensure() { if (!cur) { cur = { name: '', venue: '', kind: 'stage', rows: [] }; stages.push(cur); } return cur; }
+    String(text || '').split('\n').forEach(function (rawLine) {
+      var line = rawLine.trim();
+      if (!line) return;
+      var header = /^#+\s*(.+)$/.exec(line) || /^■\s*(.+)$/.exec(line) || /^【(.+?)】$/.exec(line);
+      if (header) {
+        var nameRaw = (header[1] || '').trim();
+        var merch = /物販/.test(nameRaw);
+        var name = nameRaw === '物販' ? '' : nameRaw.replace(/^物販[:：]\s*/, '');
+        cur = { name: name, venue: '', kind: merch ? 'merch' : 'stage', rows: [] };
+        stages.push(cur);
+        return;
+      }
+      var stage = ensure();
+      var m = /^([０-９\d]{1,2})[:：]([０-９\d]{2})(?:\s*[〜～~\-－―–—]\s*([０-９\d]{1,2})[:：]([０-９\d]{2}))?\s*(.*)$/.exec(line);
+      if (m) {
+        var start = Number(ttHalfDigits(m[1] || '0')) * 60 + Number(ttHalfDigits(m[2] || '0'));
+        var time = ttFmtMin(start);
+        if (m[3] != null && m[4] != null) time = ttFormatTimeCell(start, Number(ttHalfDigits(m[3])) * 60 + Number(ttHalfDigits(m[4])));
+        stage.rows.push({ time: time, act: ttNormalizeActNotes((m[5] || '').trim()) });
+      } else {
+        stage.rows.push({ time: '', act: line });
+      }
+    });
+    return stages.filter(function (s) { return s.rows.length > 0; });
+  }
+  /* --- ttPaste.ts の移植（貼り付け変換） --- */
+  function ttPasteHalfDigits(s) { return String(s).replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }); }
+  function ttPasteNormalizeClockText(s) {
+    return String(s || '').replace(/(\d{1,2})[:：](\d{2})\s*[〜～~\-－―–—−]\s*(\d{1,2})[:：](\d{2})/g, '$1:$2 - $3:$4').replace(/(\d{1,2})：(\d{2})/g, '$1:$2');
+  }
+  function ttPasteNormalizeActNotes(act) {
+    return String(act || '').replace(/[（(][^（）()]*[）)]/g, function (seg) { return ttPasteNormalizeClockText(/[:：]/.test(seg) ? ttPasteHalfDigits(seg) : seg); });
+  }
+  function ttPasteHeaderFromName(rawName) {
+    var name = String(rawName || '').trim();
+    if (name === '物販' || name === '物販タイムテーブル') return { name: '', kind: 'merch' };
+    var merch = /^物販\s*[:：]\s*(.*)$/.exec(name);
+    if (merch) return { name: (merch[1] || '').trim(), kind: 'merch' };
+    return { name: name, kind: 'stage' };
+  }
+  var TT_BU_HEADER_RE = /^(?:第\s*)?[0-9０-９]+\s*部(?:\s*[（(].*[）)])?\s*$|^(?:第\s*)?[一二三四五六七八九十]+\s*部(?:\s*[（(].*[）)])?\s*$/;
+  function ttPasteIsHeaderName(t) {
+    if (!t || t.length > 40) return false;
+    if (t === '物販' || t === '物販タイムテーブル') return true;
+    if (/^物販\s*[:：]/.test(t)) return true;
+    if (/ステージ\s*$/.test(t)) return true;
+    if (TT_BU_HEADER_RE.test(t)) return true;
+    return false;
+  }
+  function ttPasteHeaderOf(line) {
+    var t = String(line || '').trim();
+    var hash = /^#{1,}\s*(.+)$/.exec(t);
+    if (hash) return ttPasteHeaderFromName(hash[1] || '');
+    var bracket = /^【(.+?)】\s*$/.exec(t);
+    if (bracket) return ttPasteHeaderFromName(bracket[1] || '');
+    var deco = /^[■□◆●◼]\s*(.+)$/.exec(t);
+    if (deco && ttPasteIsHeaderName((deco[1] || '').trim())) return ttPasteHeaderFromName(deco[1] || '');
+    if (ttPasteIsHeaderName(t)) return ttPasteHeaderFromName(t);
+    return null;
+  }
+  var TT_PASTE_TIME_ROW_RE = /^([０-９\d]{1,2})[:：]([０-９\d]{2})(?:\s*[〜～~\-－―–—−]\s*([０-９\d]{1,2})[:：]([０-９\d]{2})|\s*[〜～~]\s*)?[\s　]*(.*)$/;
+  function ttPasteClockMinutes(hRaw, mRaw) {
+    var h = Number(ttPasteHalfDigits(hRaw)), m = Number(ttPasteHalfDigits(mRaw));
+    if (!isFinite(h) || !isFinite(m) || h < 0 || h > 29 || m < 0 || m > 59) return null;
+    return h * 60 + m;
+  }
+  function ttParsePasteText(text, targetStageName) {
+    var stages = [], cur = null, hasHeaders = false;
+    function ensure() { if (!cur) { cur = { name: targetStageName || '', kind: 'stage', rows: [] }; stages.push(cur); } return cur; }
+    String(text || '').split(/\r?\n/).forEach(function (rawLine) {
+      var line = rawLine.trim();
+      if (!line) return;
+      var header = ttPasteHeaderOf(line);
+      if (header) { hasHeaders = true; cur = { name: header.name, kind: header.kind, rows: [] }; stages.push(cur); return; }
+      var stage = ensure();
+      var work = line.replace(/^[■□◆●・\-*※]+\s*/, '');
+      var after = /^終演後[\s　]*(.*)$/.exec(work);
+      if (after) { stage.rows.push({ time: '終演後', act: ttPasteNormalizeActNotes((after[1] || '').trim()), unconverted: false, include: true }); return; }
+      var m = TT_PASTE_TIME_ROW_RE.exec(work);
+      if (m) {
+        var start = ttPasteClockMinutes(m[1] || '', m[2] || '');
+        var end = (m[3] != null && m[4] != null) ? ttPasteClockMinutes(m[3], m[4]) : null;
+        if (start != null && (m[3] == null || end != null)) {
+          stage.rows.push({ time: end != null ? ttFmtMin(start) + ' - ' + ttFmtMin(end) : ttFmtMin(start), act: ttPasteNormalizeActNotes((m[5] || '').trim()), unconverted: false, include: true });
+          return;
+        }
+      }
+      stage.rows.push({ time: '', act: line, unconverted: true, include: true });
+    });
+    return { stages: stages.filter(function (s) { return s.rows.length > 0; }), hasHeaders: hasHeaders };
+  }
+  var TT_AI_TEMPLATE_STR = 'タイムテーブル（フライヤー画像やSNS投稿の文字起こし）を、次の形式で出力してください。書かれている内容だけを書いてください。分からない部分は推測で埋めないでください。\n\n- 1行に1枠、「開始時刻 - 終了時刻 内容」の形で書いてください（例：18:20 - 18:40 てんぽぷりも）。\n- 終了時刻が書かれていない枠は、開始時刻だけを書いてください（例：19:25 Break the Limit）。\n- 開場・開演・終演なども、そのまま1行で書いてください（例：18:00 開場）。\n- 並行特典会などの注記は、行の末尾に括弧で入れてください（例：18:20 - 18:40 てんぽぷりも（※並行特典会 18:45 - 19:45））。\n- 複数ステージの場合は、ステージごとに「# ステージ名」の行を入れて区切ってください（例：# BLUE STAGE）。\n- 物販（グッズ販売）の時間割がある場合は、「# 物販」の行を入れて、物販の行だけをその下に書いてください。\n- 時刻は24時間表記（18:20 のように）で書いてください。';
+  /* TT-PARITY-END */
+  /* ---------- 行モデル ⇔ ステージ の相互変換 ---------- */
+  var ttStageVenues = {};
+  function ttStageKeyOf(stageStr) {
+    var s = String(stageStr || '').trim();
+    if (s === '物販') return { name: '', kind: 'merch', key: '物販' };
+    var m = /^物販\s*[:：]\s*(.*)$/.exec(s);
+    if (m) { var nm = (m[1] || '').trim(); return { name: nm, kind: 'merch', key: nm ? '物販：' + nm : '物販' }; }
+    return { name: s, kind: 'stage', key: s };
+  }
+  function ttActOf(r) {
+    var label = r.label || '', text = r.text || '';
+    if (!label) return text;
+    if (!text) return label;
+    return text.indexOf(label) === 0 ? text : label + ' ' + text;
+  }
+  function ttStagesFromRows(rows) {
+    var order = [], byKey = {};
+    (rows || []).forEach(function (r) {
+      var sk = ttStageKeyOf(r.stage);
+      if (!byKey[sk.key]) { byKey[sk.key] = { name: sk.name, venue: ttStageVenues[sk.key] || '', kind: sk.kind, rows: [] }; order.push(sk.key); }
+      byKey[sk.key].rows.push({ time: r.time || '', act: ttActOf(r) });
+    });
+    return order.map(function (k) { return byKey[k]; });
+  }
+  function ttRowFromStageRow(stageKey, sr) {
+    var act = String(sr.act || '');
+    var label = '', text = act;
+    var lm = /^(開場|開演|終演|特典会)(?:\s+(.*))?$/.exec(act);
+    if (lm) { label = lm[1]; text = lm[2] || ''; }
+    else if (stageKey !== '物販' && act.indexOf('物販') !== 0) { var mm = /^物販(?:\s+(.*))?$/.exec(act); if (mm) { label = '物販'; text = mm[1] || ''; } }
+    return { time: sr.time || '', stage: stageKey === '' ? '' : stageKey, label: label, text: text };
+  }
+  function ttWriteStages(stages) {
+    ttBox.innerHTML = '';
+    (stages || []).forEach(function (s) {
+      var key = s.kind === 'merch' ? (s.name ? '物販：' + s.name : '物販') : (s.name || '');
+      if (s.venue) ttStageVenues[key] = s.venue;
+      s.rows.forEach(function (sr) { ttRow(ttRowFromStageRow(key, sr)); });
+    });
+    if (!ttBox.querySelector('.ttrow')) ttRow();
+    refreshTtStageSelects();
+  }
+  function ttSortStageRows(rows) {
+    return rows.map(function (r, i) { return { r: r, i: i, s: ttRowStartMin(r.time) }; }).sort(function (a, b) {
+      if (a.s != null && b.s != null) return a.s - b.s || a.i - b.i;
+      if (a.s != null) return -1;
+      if (b.s != null) return 1;
+      return a.i - b.i;
+    }).map(function (x) { return x.r; });
+  }
+  function ttCleanStages(stages) {
+    return (stages || []).map(function (s) {
+      return { name: String(s.name || '').trim(), venue: String(s.venue || '').trim(), kind: s.kind === 'merch' ? 'merch' : 'stage', rows: ttSortStageRows((s.rows || []).map(function (r) { return Array.isArray(r) ? { time: r[0] || '', act: r[1] || '' } : r; }).filter(function (r) { return String(r.time || '').trim() !== '' || String(r.act || '').trim() !== ''; })) };
+    }).filter(function (s) { return s.rows.length > 0; });
+  }
+  /* 保存形式（スペース版 buildDescription と同一） */
+  function ttBuildDescriptionText(stages, note) {
+    var clean = ttCleanStages(stages);
+    if (!clean.length) return note ? JSON.stringify({ rows: [], note: note }) : note;
+    var single = clean[0];
+    if (clean.length === 1 && single.name === '' && single.venue === '' && single.kind !== 'merch') {
+      return JSON.stringify({ rows: single.rows.map(function (r) { return [r.time, r.act]; }), note: note });
+    }
+    var merged = [];
+    clean.forEach(function (s) {
+      s.rows.forEach(function (r) {
+        var prefix = s.kind === 'merch' ? (s.name ? '【物販：' + s.name + '】' : '【物販】') : (s.name ? '【' + s.name + '】' : '');
+        merged.push([r.time, prefix + r.act]);
+      });
+    });
+    return JSON.stringify({ rows: merged, note: note, stages: clean.map(function (s) { return { name: s.name, venue: s.venue, kind: s.kind, rows: s.rows.map(function (r) { return [r.time, r.act]; }) }; }) });
+  }
+  function ttMergedPairs(stages) {
+    var clean = ttCleanStages(stages);
+    if (!clean.length) return [];
+    var single = clean[0];
+    if (clean.length === 1 && single.name === '' && single.venue === '' && single.kind !== 'merch') {
+      return single.rows.map(function (r) { return [r.time, r.act]; });
+    }
+    var merged = [];
+    clean.forEach(function (s) {
+      s.rows.forEach(function (r) {
+        var prefix = s.kind === 'merch' ? (s.name ? '【物販：' + s.name + '】' : '【物販】') : (s.name ? '【' + s.name + '】' : '');
+        merged.push([r.time, prefix + r.act]);
+      });
+    });
+    return merged;
+  }
+  function ttFixOpts() {
+    return {
+      unify: $('ke-fix-unify').checked, complete: $('ke-fix-complete').checked,
+      mode: $('ke-fix-mode').value === 'duration' ? 'duration' : 'next',
+      durationMin: Math.max(1, Math.floor(Number($('ke-fix-duration').value)) || 20),
+      useGap: $('ke-fix-gap').checked, gapMin: Math.max(0, Math.floor(Number($('ke-fix-gapmin').value)) || 0)
+    };
+  }
+  function refreshTtStageSelects() {
+    var keys = [], seen = {};
+    ttRows().forEach(function (r) { var k = ttStageKeyOf(r.stage).key; if (!seen[k]) { seen[k] = 1; keys.push(k); } });
+    if (!keys.length) keys = [''];
+    function fill(id, withBlank) {
+      var sel = $(id); if (!sel) return;
+      var cur = sel.value;
+      sel.innerHTML = '';
+      keys.forEach(function (k) {
+        var o = document.createElement('option');
+        o.value = k;
+        o.textContent = k === '' ? '（ステージなし）' : (k.indexOf('物販') === 0 ? k : 'ステージ「' + k + '」');
+        sel.appendChild(o);
+      });
+      if (withBlank) { var o2 = document.createElement('option'); o2.value = '__new__'; o2.textContent = '新しいステージ名を下の欄で指定'; sel.appendChild(o2); }
+      if (cur && keys.indexOf(cur) >= 0) sel.value = cur;
+    }
+    fill('ke-gen-stage'); fill('ke-shift-stage'); fill('ke-paste-target');
+    refreshShiftRowSelect();
+  }
+  function refreshShiftRowSelect() {
+    var sel = $('ke-shift-row'); if (!sel) return;
+    var stageSel = $('ke-shift-stage');
+    var key = stageSel ? stageSel.value : '';
+    sel.innerHTML = '';
+    ttRows().filter(function (r) { return ttStageKeyOf(r.stage).key === key; }).forEach(function (r, i) {
+      var o = document.createElement('option');
+      o.value = String(i);
+      o.textContent = ((r.time || '（時刻なし）') + ' ' + ttActOf(r)).trim();
+      sel.appendChild(o);
+    });
+  }
+  /* ---------- 出演者から自動生成 ---------- */
+  var ttGenPending = null;
+  function ttIsPlaceholderPerf(name) {
+    var t = String(name || '').trim();
+    return t === '' || t.indexOf('公式未公開') >= 0 || t.indexOf('要確認') === 0 || t === '未定' || t === '未公開';
+  }
+  $('ke-gen-start').addEventListener('input', function () { $('ke-gen-start').dataset.touched = '1'; });
+  var keStartEl = $('ke-start');
+  if (keStartEl) keStartEl.addEventListener('input', function () { var g = $('ke-gen-start'); if (g && !g.dataset.touched) g.value = keStartEl.value; });
+  document.querySelectorAll('[data-gen-dur]').forEach(function (b) {
+    b.addEventListener('click', function () { $('ke-gen-dur').value = b.getAttribute('data-gen-dur'); });
   });
-  var ttFixBtn = $('ke-tt-fix');
-  if (ttFixBtn) ttFixBtn.addEventListener('click', function () {
+  $('ke-gen-turn-sel').addEventListener('change', function () { if ($('ke-gen-turn-sel').value !== 'custom') $('ke-gen-turn').value = $('ke-gen-turn-sel').value; });
+  $('ke-gen-run').addEventListener('click', function () {
+    var msg = $('ke-gen-msg');
+    var list = perfList().filter(function (n) { return !ttIsPlaceholderPerf(n); });
+    if (!list.length) { ttGenPending = null; $('ke-gen-pending').style.display = 'none'; msg.textContent = '出演者が登録されていないため生成できません。先に「出演者」欄で出演者を追加してください。'; return; }
+    var startVal = ($('ke-gen-start').value || $('ke-start').value || '').trim();
+    var sm = /^(\d{1,2}):(\d{2})$/.exec(startVal);
+    if (!sm) { ttGenPending = null; $('ke-gen-pending').style.display = 'none'; msg.textContent = '開始時刻を入力してください（上の開始時刻の欄でも構いません）。'; return; }
+    var startMin = (+sm[1]) * 60 + (+sm[2]);
+    var dur = Math.max(1, Math.floor(Number($('ke-gen-dur').value)) || 20);
+    var turn = Math.max(0, Math.floor(Number($('ke-gen-turn').value)) || 0);
+    var genRows = list.map(function (name, i) {
+      var s = startMin + i * (dur + turn);
+      return { time: ttFmtMin(s) + ' - ' + ttFmtMin(s + dur), act: name };
+    });
+    var targetKey = $('ke-gen-stage').value;
+    var targetStage = ttStagesFromRows(ttRows()).filter(function (s) { var k = s.kind === 'merch' ? (s.name ? '物販：' + s.name : '物販') : s.name; return k === targetKey; })[0];
+    var hasRows = targetStage && targetStage.rows.some(function (r) { return r.time.trim() !== '' || r.act.trim() !== ''; });
+    if (hasRows) {
+      ttGenPending = { rows: genRows, targetKey: targetKey };
+      $('ke-gen-pending').style.display = '';
+      msg.textContent = '生成先のステージには既存の行が ' + targetStage.rows.length + ' 件あります。置き換えるか、末尾に追加するか選んでください。';
+      return;
+    }
+    ttApplyGenerated('append', genRows, targetKey);
+    msg.textContent = list.length + ' 組ぶんの行を生成しました（持ち時間 ' + dur + ' 分・転換 ' + turn + ' 分）。';
+  });
+  function ttApplyGenerated(mode, genRows, targetKey) {
+    genRows = genRows || (ttGenPending && ttGenPending.rows);
+    targetKey = targetKey != null ? targetKey : (ttGenPending && ttGenPending.targetKey);
+    if (!genRows) return;
     var rows = ttRows();
-    if (!rows.length) { status('タイムテーブルの行がありません。'); return; }
-    function pc(t) {
-      var st = String(t || '').replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/：/g, ':');
-      var ms = st.match(/(\d{1,2}):(\d{2})/g);
-      if (!ms) return null;
-      function tm(x) { var p = x.split(':'); return (+p[0]) * 60 + (+p[1]); }
-      return { start: tm(ms[0]), end: ms.length > 1 ? tm(ms[ms.length - 1]) : null };
-    }
-    function fc(a, b) { function f(m) { return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2); } return (b != null && b > a) ? f(a) + ' - ' + f(b) : f(a); }
-    var changed = 0, completed = 0;
-    rows.forEach(function (r) { var q = pc(r.time); if (q) { var nf = fc(q.start, q.end); if (nf !== r.time) { r.time = nf; changed++; } } });
-    for (var i = 0; i < rows.length; i++) {
-      var r = rows[i], q2 = pc(r.time);
-      if (!q2 || q2.end != null) continue;
-      if (!r.text || /^(開場|開演|終演|閉場|休憩)$/.test(r.label || '')) continue;
-      var end = null;
-      for (var j = i + 1; j < rows.length; j++) { if ((rows[j].stage || '') !== (r.stage || '')) break; var pn = pc(rows[j].time); if (pn) { end = pn.start; break; } }
-      if (end == null) end = q2.start + 30;
-      if (end > q2.start) { r.time = fc(q2.start, end); completed++; }
-    }
+    if (mode === 'replace') rows = rows.filter(function (r) { return ttStageKeyOf(r.stage).key !== targetKey; });
+    genRows.forEach(function (gr) { rows.push(ttRowFromStageRow(targetKey, gr)); });
     ttBox.innerHTML = '';
     rows.forEach(function (r) { ttRow(r); });
+    ttGenPending = null;
+    $('ke-gen-pending').style.display = 'none';
+    ttTouched = true; refreshTtStageSelects(); scheduleDraftSave();
+  }
+  $('ke-gen-replace').addEventListener('click', function () { ttApplyGenerated('replace'); $('ke-gen-msg').textContent = '生成した行で置き換えました。'; });
+  $('ke-gen-append').addEventListener('click', function () { ttApplyGenerated('append'); $('ke-gen-msg').textContent = '生成した行を末尾に追加しました。'; });
+  $('ke-gen-cancel').addEventListener('click', function () { ttGenPending = null; $('ke-gen-pending').style.display = 'none'; $('ke-gen-msg').textContent = ''; });
+  /* ---------- 表記統一・一括修正 ---------- */
+  $('ke-fix-run').addEventListener('click', function () {
+    var msg = $('ke-fix-msg');
+    var opts = ttFixOpts();
+    if (!opts.unify && !opts.complete) { msg.textContent = '「表記を統一する」か「開始時刻だけの行を補完する」のどちらかにチェックを入れてください。'; return; }
+    var res = ttFixStages(ttStagesFromRows(ttRows()), opts);
+    ttWriteStages(res.stages);
     ttTouched = true; scheduleDraftSave();
-    status('一括修正しました（全ステージが対象）: 表記を直した行 ' + changed + '件、開始だけの行を補完した行 ' + completed + '件。');
+    msg.textContent = '一括修正しました（全ステージ・物販が対象）：表記を直した行 ' + res.changedRows + '件、開始時刻だけの行を補完した行 ' + res.completedRows + '件。開場・開演・終演などの行は補完していません。各行は今まで通り手動でも直せます。';
   });
+  /* ---------- 連動シフト ---------- */
+  $('ke-shift-stage').addEventListener('change', refreshShiftRowSelect);
+  $('ke-shift-run').addEventListener('click', function () {
+    var msg = $('ke-shift-msg');
+    var key = $('ke-shift-stage').value;
+    var rowIdx = Number($('ke-shift-row').value || 0);
+    var tm = /^(\d{1,2}):(\d{2})$/.exec(($('ke-shift-time').value || '').trim());
+    if (!tm) { msg.textContent = 'ずらす先の開始時刻を入力してください。'; return; }
+    var stages = ttStagesFromRows(ttRows());
+    var si = -1;
+    stages.forEach(function (s, i) { var k = s.kind === 'merch' ? (s.name ? '物販：' + s.name : '物販') : s.name; if (k === key) si = i; });
+    if (si < 0) { msg.textContent = '対象のステージがありません。'; return; }
+    var res = ttShiftStageFromRow(stages[si], rowIdx, (+tm[1]) * 60 + (+tm[2]));
+    if (!res) { msg.textContent = '選んだ行に時刻が入っていないため、ずらせません。'; return; }
+    stages[si] = res.stage;
+    ttWriteStages(stages);
+    ttTouched = true; scheduleDraftSave();
+    msg.textContent = res.delta === 0 ? '時刻が変わらないため、変更はありません。' : ((res.delta > 0 ? '+' : '') + res.delta + '分ずらしました（選んだ行と、それ以降の行の時刻をすべて連動しました。各行の長さと行間の間隔はそのままです）。');
+  });
+  /* ---------- テキストから取り込む（候補方式） ---------- */
+  var ttImportPending = null;
+  $('ke-tt-import-run').addEventListener('click', function () {
+    var msg = $('ke-tt-import-msg');
+    var parsed = ttParseImportText($('ke-tt-import').value);
+    var rowCount = parsed.reduce(function (n, s) { return n + s.rows.length; }, 0);
+    if (!rowCount) { ttImportPending = null; $('ke-tt-import-pending').style.display = 'none'; msg.textContent = '変換できる行がありませんでした。1行に「時刻 内容」の形で貼り付けてください。'; return; }
+    var opts = ttFixOpts();
+    var res = ttFixStages(parsed, { unify: true, complete: opts.complete, mode: opts.mode, durationMin: opts.durationMin, useGap: opts.useGap, gapMin: opts.gapMin });
+    ttImportPending = res.stages;
+    var box = $('ke-tt-import-list');
+    box.innerHTML = '';
+    res.stages.forEach(function (s) {
+      var h = document.createElement('p');
+      h.style.cssText = 'font-weight:700;font-size:13px;margin:6px 0 2px';
+      h.textContent = s.kind === 'merch' ? (s.name ? '物販「' + s.name + '」' : '物販') : (s.name ? 'ステージ「' + s.name + '」' : 'ステージ');
+      box.appendChild(h);
+      s.rows.forEach(function (r) {
+        var d = document.createElement('div');
+        d.style.cssText = 'font-size:13.5px;display:flex;gap:8px';
+        d.innerHTML = '<span style="font-weight:700;white-space:nowrap"></span><span></span>';
+        d.children[0].textContent = r.time || '（時刻なし）';
+        d.children[1].textContent = r.act;
+        box.appendChild(d);
+      });
+    });
+    $('ke-tt-import-pending').style.display = '';
+    msg.textContent = rowCount + '行を変換しました（' + res.stages.length + 'ステージ分' + (opts.complete ? '、開始時刻だけの行を' + res.completedRows + '件補完' : '') + '）。下の候補は下書きです。内容を確認してから「追加する」か「置き換える」を押してください。そのままでは保存されません。';
+  });
+  function ttApplyImport(mode) {
+    if (!ttImportPending) return;
+    if (mode === 'replace') { ttWriteStages(ttImportPending); }
+    else {
+      var rows = ttRows();
+      ttImportPending.forEach(function (s) {
+        var key = s.kind === 'merch' ? (s.name ? '物販：' + s.name : '物販') : (s.name || '');
+        if (s.venue) ttStageVenues[key] = s.venue;
+        s.rows.forEach(function (sr) { rows.push(ttRowFromStageRow(key, sr)); });
+      });
+      ttBox.innerHTML = '';
+      rows.forEach(function (r) { ttRow(r); });
+      refreshTtStageSelects();
+    }
+    ttImportPending = null;
+    $('ke-tt-import-pending').style.display = 'none';
+    ttTouched = true; scheduleDraftSave();
+    $('ke-tt-import-msg').textContent = mode === 'replace' ? '候補で置き換えました。各行はそのまま手直しできます。保存するまで公開されません。' : '候補を追加しました。各行はそのまま手直しできます。保存するまで公開されません。';
+  }
+  $('ke-tt-import-append').addEventListener('click', function () { ttApplyImport('append'); });
+  $('ke-tt-import-replace').addEventListener('click', function () { ttApplyImport('replace'); });
+  $('ke-tt-import-cancel').addEventListener('click', function () { ttImportPending = null; $('ke-tt-import-pending').style.display = 'none'; $('ke-tt-import-msg').textContent = ''; });
+  $('ke-tt-template-copy').addEventListener('click', function () {
+    var done = function () { $('ke-tt-import-msg').textContent = '他のAIへの指示文（タイムテーブル用）をコピーしました。'; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(TT_AI_TEMPLATE_STR).then(done, function () { $('ke-tt-import').value = TT_AI_TEMPLATE_STR; $('ke-tt-import-msg').textContent = 'コピーできませんでした。取り込み欄に指示文を入れました。'; });
+    else { $('ke-tt-import').value = TT_AI_TEMPLATE_STR; $('ke-tt-import-msg').textContent = '取り込み欄に指示文を入れました。'; }
+  });
+  /* ---------- 貼り付けて変換（プレビュー方式） ---------- */
+  var ttPastePending = null, ttPasteHasHeaders = false;
+  $('ke-tt-paste-run').addEventListener('click', function () {
+    var msg = $('ke-tt-paste-msg');
+    var targetSel = $('ke-paste-target');
+    var targetName = targetSel ? ttStageKeyOf(targetSel.value).name : '';
+    var res = ttParsePasteText($('ke-tt-paste2').value, targetName);
+    var rowCount = res.stages.reduce(function (n, s) { return n + s.rows.length; }, 0);
+    if (!rowCount) { ttPastePending = null; $('ke-tt-paste-pending').style.display = 'none'; msg.textContent = '変換できる行がありませんでした。タイムテーブルのテキストを貼り付けてください。'; return; }
+    var stages = res.stages;
+    var opts = ttFixOpts();
+    if (opts.complete) {
+      var fixed = ttFixStages(stages.map(function (s) { return { name: s.name, venue: '', kind: s.kind, rows: s.rows.map(function (r) { return { time: r.time, act: r.act }; }) }; }), { unify: true, complete: true, mode: opts.mode, durationMin: opts.durationMin, useGap: opts.useGap, gapMin: opts.gapMin });
+      stages = stages.map(function (s, si) {
+        return { name: s.name, kind: s.kind, rows: s.rows.map(function (r, ri) { var fr = fixed.stages[si] && fixed.stages[si].rows[ri]; return fr ? { time: fr.time, act: fr.act, unconverted: r.unconverted, include: r.include } : r; }) };
+      });
+    }
+    ttPastePending = stages;
+    ttPasteHasHeaders = res.hasHeaders;
+    ttRenderPastePreview();
+    var unconverted = stages.reduce(function (n, s) { return n + s.rows.filter(function (r) { return r.unconverted; }).length; }, 0);
+    $('ke-tt-paste-pending').style.display = '';
+    msg.textContent = rowCount + '行を変換しました' + (unconverted > 0 ? '（うち変換できなかった行が' + unconverted + '件あります。プレビューで「注記行として含める」か「除外する」かを選べます）' : '') + '。プレビューでは行の文言修正と削除ができます。「適用する」を押すまで、いまの表は変わりません。';
+  });
+  function ttRenderPastePreview() {
+    var box = $('ke-tt-paste-list');
+    box.innerHTML = '';
+    (ttPastePending || []).forEach(function (s, si) {
+      var h = document.createElement('p');
+      h.style.cssText = 'font-weight:700;font-size:13px;margin:6px 0 2px';
+      h.textContent = s.kind === 'merch' ? (s.name ? '物販「' + s.name + '」' : '物販') : (s.name ? 'ステージ「' + s.name + '」' : 'ステージ');
+      box.appendChild(h);
+      s.rows.forEach(function (r, ri) {
+        var d = document.createElement('div');
+        d.style.cssText = 'display:flex;gap:6px;align-items:center;margin:3px 0';
+        var tIn = document.createElement('input');
+        tIn.type = 'text'; tIn.value = r.time; tIn.placeholder = '時刻'; tIn.style.cssText = 'width:130px;flex:none';
+        tIn.addEventListener('input', function () { ttPastePending[si].rows[ri].time = tIn.value; });
+        var aIn = document.createElement('input');
+        aIn.type = 'text'; aIn.value = r.act; aIn.placeholder = '内容'; aIn.style.cssText = 'flex:1;min-width:0';
+        aIn.addEventListener('input', function () { ttPastePending[si].rows[ri].act = aIn.value; });
+        d.appendChild(tIn); d.appendChild(aIn);
+        if (r.unconverted) {
+          var lab = document.createElement('label');
+          lab.style.cssText = 'font-size:12px;white-space:nowrap';
+          var cb = document.createElement('input');
+          cb.type = 'checkbox'; cb.checked = r.include;
+          cb.addEventListener('change', function () { ttPastePending[si].rows[ri].include = cb.checked; });
+          lab.appendChild(cb);
+          lab.appendChild(document.createTextNode(' 注記行として含める'));
+          d.appendChild(lab);
+        }
+        var del = document.createElement('button');
+        del.type = 'button'; del.textContent = '×'; del.setAttribute('aria-label', '行を削除');
+        del.addEventListener('click', function () { ttPastePending[si].rows.splice(ri, 1); ttRenderPastePreview(); });
+        d.appendChild(del);
+        box.appendChild(d);
+      });
+    });
+  }
+  function ttApplyPaste(mode) {
+    if (!ttPastePending) return;
+    var converted = [];
+    ttPastePending.forEach(function (s) {
+      var rows = s.rows.filter(function (r) { return !r.unconverted || r.include; }).map(function (r) { return { time: r.time, act: r.act }; });
+      if (rows.length) converted.push({ name: s.name, venue: '', kind: s.kind, rows: rows });
+    });
+    if (!converted.length) { $('ke-tt-paste-msg').textContent = '適用できる行がありませんでした（すべての行が除外されています）。'; return; }
+    if (mode === 'replace') { ttWriteStages(converted); }
+    else if (!ttPasteHasHeaders && converted.length === 1) {
+      var targetKey = $('ke-paste-target').value;
+      var rows2 = ttRows();
+      converted[0].rows.forEach(function (sr) { rows2.push(ttRowFromStageRow(targetKey, sr)); });
+      ttBox.innerHTML = '';
+      rows2.forEach(function (r) { ttRow(r); });
+      refreshTtStageSelects();
+    } else {
+      var rows3 = ttRows();
+      converted.forEach(function (s) {
+        var key = s.kind === 'merch' ? (s.name ? '物販：' + s.name : '物販') : (s.name || '');
+        s.rows.forEach(function (sr) { rows3.push(ttRowFromStageRow(key, sr)); });
+      });
+      ttBox.innerHTML = '';
+      rows3.forEach(function (r) { ttRow(r); });
+      refreshTtStageSelects();
+    }
+    ttPastePending = null;
+    $('ke-tt-paste-pending').style.display = 'none';
+    ttTouched = true; scheduleDraftSave();
+    $('ke-tt-paste-msg').textContent = mode === 'replace' ? 'プレビューの内容でいまの表を置き換えました。各行はそのまま手直しできます。保存するまで公開されません。' : 'プレビューの内容を適用しました。各行はそのまま手直しできます。保存するまで公開されません。';
+  }
+  $('ke-tt-paste-append').addEventListener('click', function () { ttApplyPaste('append'); });
+  $('ke-tt-paste-replace').addEventListener('click', function () { ttApplyPaste('replace'); });
+  $('ke-tt-paste-cancel').addEventListener('click', function () { ttPastePending = null; $('ke-tt-paste-pending').style.display = 'none'; $('ke-tt-paste-msg').textContent = ''; });
+  ttBox.addEventListener('change', function () { refreshTtStageSelects(); });
 
   /* ================= パリティ第4弾（v627、2026-12-08） =================
      デザイン／UIUX の一致（全画面シート化・節カード・テーマ変数・節の
@@ -2136,7 +2684,7 @@ function normalizeTimeLabel(s) {
      誰が見えても掲載に直接は影響しない。「ログイン・同期」ダイアログの中からも開ける。 */
   /* 開くたびに前回の入力を残さない（下書き扱いはしない） */
   function resetEditorForm() {
-    ['ke-target', 'ke-pick-q', 'ke-paste', 'ke-images', 'ke-title', 'ke-time', 'ke-venue', 'ke-venuespace', 'ke-venues', 'ke-performers', 'ke-appearing', 'ke-absent', 'ke-category', 'ke-categories', 'ke-subcategories', 'ke-area', 'ke-price', 'ke-ticket', 'ke-tickets', 'ke-linkweb', 'ke-linkx', 'ke-linkig', 'ke-photonote', 'ke-desc', 'ke-organizer', 'ke-orgweb', 'ke-orgx', 'ke-orgig', 'ke-linkeventpage', 'ke-notes', 'ke-related', 'ke-start', 'ke-end', 'ke-rel-q', 'ke-ttpaste', 'ke-next-title', 'ke-next-date', 'ke-next-dateend', 'ke-next-venue', 'ke-next-image'].forEach(function (id) { var el = $(id); if (el) el.value = ''; });
+    ['ke-target', 'ke-pick-q', 'ke-paste', 'ke-images', 'ke-title', 'ke-time', 'ke-venue', 'ke-venuespace', 'ke-venues', 'ke-performers', 'ke-appearing', 'ke-absent', 'ke-category', 'ke-categories', 'ke-subcategories', 'ke-area', 'ke-price', 'ke-ticket', 'ke-tickets', 'ke-linkweb', 'ke-linkx', 'ke-linkig', 'ke-photonote', 'ke-desc', 'ke-organizer', 'ke-orgweb', 'ke-orgx', 'ke-orgig', 'ke-linkeventpage', 'ke-notes', 'ke-related', 'ke-start', 'ke-end', 'ke-rel-q', 'ke-tt-import', 'ke-tt-paste2', 'ke-next-title', 'ke-next-date', 'ke-next-dateend', 'ke-next-venue', 'ke-next-image'].forEach(function (id) { var el = $(id); if (el) el.value = ''; });
     $('ke-kind').value = 'new';
     $('ke-date').value = ''; $('ke-dateend').value = '';
     $('ke-isfree').checked = false; $('ke-collab').checked = false; $('ke-closed').checked = false; $('ke-tba').checked = false; keTbaKnown = true; $('ke-next-inherit').checked = false;
