@@ -1900,7 +1900,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v664';
+  window.__kgShell='v665';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -5600,7 +5600,7 @@ function segDatesForQuery(ev){
   if(matches(searchHayOwn(ev))) return null;
   var dates=[], seen={};
   days.forEach(function(dv){
-    if(dv._segHay==null) dv._segHay=normSearch(perfHayParts(dv).join(" "));
+    if(dv._segHay==null) dv._segHay=normSearch(dv._synthetic? (dv._texts.join(" ")+" "+(dv._perfList||[]).join(" ")) : perfHayParts(dv).join(" "));
     if(matches(dv._segHay) && !seen[dv.date]){ seen[dv.date]=1; dates.push(dv.date); }
   });
   if(!dates.length) return null;
@@ -9738,13 +9738,40 @@ function dayEventsOf(ev){
   var out=relatedEventsOf(ev).filter(function(e2){
     return e2.date>=ev.date && e2.date<=ev.dateEnd && (!e2.dateEnd || e2.dateEnd<ev.dateEnd || e2.date>ev.date);
   });
+  if(!out.length) out=synthDayEvents(ev);
   out.sort(function(a,b){ if(a.date!==b.date) return a.date<b.date?-1:1; var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin; return as-bs; });
   ev._dayEvs=out;
   return out;
 }
+/* 日別公演を持たない期間イベントでは、タイムテーブル内の日付入り行
+   （ロングラン公演の形式）から日程ごとの内容を組み立てる（v665）。
+   掲載は親イベント1件だけで、日付の切り替えはこの中で完結する */
+function synthDayEvents(ev){
+  var shows=perfShowsOf(ev);
+  if(!shows.length) return [];
+  var byDate={}, order=[];
+  shows.forEach(function(sh){
+    var d=byDate[sh.date];
+    if(!d){ d={ id:"", _synthetic:true, date:sh.date, timeLabel:"", _perfList:[], _texts:[], description:"" }; byDate[sh.date]=d; order.push(d); }
+    d._texts.push(sh.text||"");
+    if(sh.time && d._texts.length===1) d.timeLabel=sh.time;
+  });
+  order.forEach(function(d){
+    var joined=d._texts.join(" ");
+    d._perfList=(ev._perfList||[]).filter(function(n){ return n && joined.indexOf(n)>=0; });
+  });
+  return order;
+}
 function dayBodyHTML(dev){
   if(!dev) return '<p style="color:var(--muted)">まとめ（全日程）の内容は上の「詳細・タイムテーブル」にあります。日付を選ぶと、その日の公演内容を表示します。</p>';
   var h='<div style="margin-top:10px"><div style="font-weight:700">'+esc(fmtDate(dev.date))+(dev.timeLabel?'　'+esc(dev.timeLabel):'')+'</div>';
+  if(dev._synthetic){
+    if(dev._perfList && dev._perfList.length){
+      h+='<div style="margin-top:8px"><span style="font-size:12.5px;color:var(--muted)">出演者</span><div class="perf-list" style="margin-top:4px">'+dev._perfList.map(function(p){ return '<span class="perf" style="cursor:default">'+esc(p)+'</span>'; }).join("")+'</div></div>';
+    }
+    h+='<div class="tt" style="margin-top:10px">'+dev._texts.map(function(t){ return '<div class="tt-row"><span>'+esc(t)+'</span></div>'; }).join("")+'</div>';
+    return h+'</div>';
+  }
   if(dev._perfList && dev._perfList.length){
     h+='<div style="margin-top:8px"><span style="font-size:12.5px;color:var(--muted)">出演者</span><div class="perf-list" style="margin-top:4px">'+dev._perfList.map(function(p){ return '<span class="perf" style="cursor:default">'+esc(p)+'</span>'; }).join("")+'</div></div>';
   } else if(dev.performersNone){
@@ -9765,7 +9792,7 @@ function daySwitchHTML(ev){
   if(!days.length) return "";
   var opts='<option value="">まとめ（全日程）</option>'+days.map(function(d2){
     var lbl=fmtDate(d2.date)+((d2._perfList&&d2._perfList.length)?'　'+d2._perfList[0]:"");
-    return '<option value="'+esc(String(d2.id))+'">'+esc(lbl)+'</option>';
+    return '<option value="'+esc(d2._synthetic? ("date:"+d2.date): String(d2.id))+'">'+esc(lbl)+'</option>';
   }).join("");
   return '<h3 style="margin:20px 0 8px;font-size:15px">日程ごとの内容</h3>'
     + '<p style="font-size:12.5px;color:var(--muted);margin:0 0 8px">日付を選ぶと、その日の出演者・詳細・タイムテーブルを表示します。</p>'
@@ -9954,7 +9981,7 @@ function openModal(ev){
   if(kgDaySel) kgDaySel.addEventListener("change", function(){
     var body=document.getElementById("kgDayBody"); if(!body) return;
     var dev=null;
-    if(kgDaySel.value) dayEventsOf(ev).forEach(function(x){ if(String(x.id)===kgDaySel.value) dev=x; });
+    if(kgDaySel.value) dayEventsOf(ev).forEach(function(x){ if(x._synthetic? ("date:"+x.date)===kgDaySel.value : String(x.id)===kgDaySel.value) dev=x; });
     body.innerHTML=dayBodyHTML(dev);
   });
   var mbb=document.getElementById("modalBackBar"); if(mbb) mbb.addEventListener("click", closeModal);
