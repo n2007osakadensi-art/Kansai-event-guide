@@ -1899,7 +1899,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v658';
+  window.__kgShell='v659';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7961,7 +7961,7 @@ function renderDetailInner(){
     var tf=function(ev){ var ts=evTeams(ev); return teamFilter==="チーム表記なし" ? ts.length===0 : ts.indexOf(teamFilter.slice(-1))>=0; };
     shownUpcoming=upcoming.filter(tf); shownPast=past.filter(tf);
   }
-  var body=head;
+  var body=head+'<div id="dirChk"></div>';
   if(typeof tlState!=="undefined" && tlState.suspended) body='<button type="button" class="tl-backbar" id="tlBackBtn">← タイムラインに戻る</button>'+body;
   if(kind==="artist") body+=artistCalHTML(evs);
   body+='<h3 style="margin:18px 0 10px;font-size:16px">開催予定・開催中（'+shownUpcoming.length+'件）</h3>'
@@ -7987,6 +7987,7 @@ function renderDetailInner(){
     }
   }
   els.detailBody.innerHTML=body;
+  if(typeof fillDirCheck==="function") fillDirCheck(kind, name);
   wireCardImages(els.detailBody);
   var dNote=els.detailBody.querySelector(".prof-note");
   if(dNote){
@@ -14604,6 +14605,46 @@ function fillModalCheck(ev){
   }
   if(chkRows) render();
   else { box.innerHTML='<div style="margin-top:18px;font-size:12.5px;color:var(--muted)">チェック管理を読み込み中…</div>'; loadCheckLedger(false, render); }
+}
+
+
+/* プロフィールページ内のチェック管理（管理者・非公開）: スペース版の
+   「このアーティスト／会場のチェック管理」と同じ置き方 */
+function fillDirCheck(kind, name){
+  var box=document.getElementById("dirChk");
+  if(!box) return;
+  if(!kgAdminOn()){ box.innerHTML=""; return; }
+  var kindLabel= kind==="artist"? "アーティスト": kind==="venue"? "会場": kind==="organizer"? "主催者": "";
+  if(!kindLabel){ box.innerHTML=""; return; }
+  var namePart= kind==="venue"? String(name||"").split("（")[0] : String(name||"");
+  function render(){
+    var r=chkRows? (chkFind(kindLabel, name) || chkFind(kindLabel, namePart)): null;
+    var prof=null;
+    try{ prof= kind==="artist"? artistProfileFor(name): kind==="venue"? venueProfileFor(name): (typeof organizerProfileFor==="function"? organizerProfileFor(name): null); }catch(e){}
+    var routes="";
+    if(prof){
+      var links=[["公式サイト", prof.ws||prof.linkWeb], ["X", prof.x||prof.linkX], ["Instagram", prof.ig||prof.linkInstagram]];
+      links.forEach(function(L){ if(L[1]) routes+='<a href="'+pdEsc(L[1])+'" target="_blank" rel="noopener" style="font-size:12.5px;margin-right:10px">'+L[0]+'</a>'; });
+    }
+    var h='<div style="margin-top:16px;border:1px solid var(--teal);border-radius:12px;padding:10px 12px"><p style="font-weight:800;font-size:14px;margin:0">この'+kindLabel+'のチェック管理（非公開）</p>';
+    h+='<p style="font-size:12.5px;color:var(--muted);line-height:1.6;margin:4px 0 6px">'+(chkRows? (r? "台帳に登録済み ・ 最終確認 "+(r.last||"未確認")+(r.source? "（"+pdEsc(r.source)+"）":"") : "台帳に未登録です") : "台帳を読み込み中…")+'</p>';
+    if(routes) h+='<p style="margin:2px 0 8px">'+routes+'</p>';
+    h+='<div style="display:flex;gap:6px;flex-wrap:wrap">';
+    if(chkRows) h+='<button type="button" class="mini-btn" id="dirChkAct">'+(r? "今日確認済みにする": "台帳に追加")+'</button>';
+    h+='<button type="button" class="mini-btn" id="dirChkList">チェック対象一覧を開く</button>';
+    h+='</div></div>';
+    box.innerHTML=h;
+    var lb=document.getElementById("dirChkList");
+    if(lb) lb.onclick=function(){ openCheckAdmin(); };
+    var ab=document.getElementById("dirChkAct");
+    if(ab) ab.onclick=async function(){
+      var ok=await tagSendPayload({ kind:(r? "checkMark": "checkAdd"), targetKind:kindLabel, name:namePart, source:"スマホ管理画面", submitter:"admin", _subject:namePart });
+      toast(ok? (r? "確認済みにしました（送信済み）": "台帳に追加しました（送信済み）"): "送信できませんでした");
+      if(ok) loadCheckLedger(true, render);
+    };
+  }
+  if(chkRows) render();
+  else { box.innerHTML='<div style="margin-top:16px;font-size:12.5px;color:var(--muted)">チェック管理を読み込み中…</div>'; loadCheckLedger(false, render); }
 }
 
 /* ---- 承認待ち ---- */
