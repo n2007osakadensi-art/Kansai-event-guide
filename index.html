@@ -1899,7 +1899,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v641';
+  window.__kgShell='v642';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -9530,7 +9530,13 @@ function kgCmapRouteStages(ev){
 function kgMountCircuitMap(ev){
   var el=document.getElementById("event-circuit-map");
   if(!el || typeof KGCircuitMap==="undefined") return;
-  if(typeof prefs!=="undefined" && prefs && prefs.detailMapOff){ el.innerHTML=""; var cw0=document.getElementById("kgCmapConcWrap"); if(cw0) cw0.style.display="none"; return; }
+  var prov=(typeof prefs!=="undefined" && prefs && prefs.detailMapProvider) || "leaflet";
+  if(prov!=="leaflet"){
+    if(kgCmapEl){ try{ KGCircuitMap.unmount(kgCmapEl); }catch(e){} kgCmapEl=null; }
+    var cw1=document.getElementById("kgCmapConcWrap"); if(cw1) cw1.style.display="none";
+    kgCmapAltRender(el, ev, prov);
+    return;
+  }
   if(kgCmapEl && kgCmapEl!==el){ try{ KGCircuitMap.unmount(kgCmapEl); }catch(e){} }
   kgCmapEl=el;
   var conc=kgCmapConcurrentVenues(ev);
@@ -9548,6 +9554,54 @@ function kgMountCircuitMap(ev){
   }
   if(chk) chk.onchange=doMount;
   doMount();
+}
+function kgCmapAltRender(el, ev, prov){
+  var evMap={}; for(var k in ev) evMap[k]=ev[k];
+  if(ev.venuesList && ev.venuesList.length) evMap.venues=ev.venuesList.slice();
+  var vs=[];
+  try{ vs=KGCircuitMap.resolveEventVenues(evMap, (typeof venueProfiles!=="undefined"? venueProfiles : {})); }catch(e){}
+  var hub=kgCmapHubVenue(ev);
+  var sel=0;
+  function isHub(v){ return !!hub && (v.key===hub || v.rawName===hub); }
+  function openUrl(v){
+    if(prov==="yahoo"){
+      if(typeof v.lat==="number") return "https://map.yahoo.co.jp/maps?lat="+v.lat+"&lon="+v.lng+"&zoom=16";
+      if(v.address) return "https://map.yahoo.co.jp/search/map/address/"+encodeURIComponent(v.address);
+      return "https://map.yahoo.co.jp/search/map/address/"+encodeURIComponent(v.name);
+    }
+    var q=(typeof v.lat==="number")? (v.lat+","+v.lng) : ((v.name||"")+" "+(v.address||""));
+    return "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(q);
+  }
+  function draw(){
+    var h='<div style="border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface)">';
+    if(vs.length>1){
+      h+='<div style="display:flex;gap:6px;flex-wrap:wrap;padding:10px 10px 0">'+vs.map(function(v,i){
+        return '<button type="button" data-cmapalt="'+i+'" style="padding:6px 10px;border-radius:999px;border:1px solid '+(i===sel?"#e11d48":"var(--line)")+';background:'+(i===sel?"#e11d48":"var(--surface)")+';color:'+(i===sel?"#fff":"var(--ink)")+';font-size:12px;font-weight:600;cursor:pointer;">'+(isHub(v)?"拠点 · ":"")+esc(v.name)+'</button>';
+      }).join("")+'</div>';
+    }
+    var v=vs[sel];
+    if(v){
+      if(prov==="google" && typeof v.lat==="number"){
+        h+='<iframe title="Googleマップ" src="https://maps.google.com/maps?q='+v.lat+','+v.lng+'&z=16&output=embed" style="width:100%;height:300px;border:0;display:block;margin-top:10px" loading="lazy"></iframe>';
+      }
+      h+='<div style="padding:10px 12px">';
+      h+='<div style="font-weight:700;font-size:14px">'+esc(v.name)+(isHub(v)?' <span style="font-size:10px;font-weight:700;color:#e11d48;border:1px solid #e11d48;border-radius:999px;padding:1px 6px;vertical-align:2px;">拠点</span>':"")+'</div>';
+      if(v.address) h+='<div style="font-size:12px;color:var(--muted);margin-top:2px">'+esc(v.address)+'</div>';
+      h+='<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;align-items:center">';
+      if(v.hasProf && v.key) h+='<button type="button" data-cmapvenue="1" style="font-size:12px;color:#e11d48;font-weight:600;background:none;border:none;cursor:pointer;padding:0;">会場ページ ›</button>';
+      h+='<a href="'+openUrl(v)+'" target="_blank" rel="noopener noreferrer" style="font-size:12px;color:#e11d48;font-weight:600;text-decoration:none;">'+(prov==="yahoo"?"Yahoo!マップで開く ↗":"Googleマップで開く ↗")+'</a>';
+      h+='</div></div>';
+    } else {
+      h+='<div style="padding:12px;font-size:12.5px;color:var(--muted);line-height:1.6">会場が未設定のため、地図は表示できません。</div>';
+    }
+    h+='</div>';
+    el.innerHTML=h;
+    var chips=el.querySelectorAll("[data-cmapalt]");
+    for(var i=0;i<chips.length;i++){ (function(b){ b.addEventListener("click", function(){ sel=parseInt(b.getAttribute("data-cmapalt"),10)||0; draw(); }); })(chips[i]); }
+    var vb=el.querySelector("[data-cmapvenue]");
+    if(vb) vb.addEventListener("click", function(){ var vv=vs[sel]; if(vv && vv.key) openDirDetail("venue", vv.key); });
+  }
+  draw();
 }
 function kgUnmountCircuitMap(){
   if(typeof KGCircuitMap!=="undefined"){
@@ -16426,7 +16480,10 @@ function renderSettings(){
   h+='<div class="set-sec">表示</div>';
   h+=togRow("reco", "あなたへのおすすめを表示", "トップページの初期表示のときだけ出ます", !prefs.recoOff);
   h+=togRow("feat", "特集バナーを表示", "オフでも上のタブから特集は開けます", !prefs.featOff);
-  h+=togRow("detailmap", "イベント詳細に地図を表示", "会場の場所や、サーキットの拠点・移動ルートの地図です", !prefs.detailMapOff);
+  h+='<div class="set-sub" style="padding:8px 2px 2px">イベント詳細に表示する地図</div>';
+  [["leaflet","アプリ内地図","いまの地図です（拠点・移動ルートつき）"],["google","Googleマップ","詳細の中でGoogleマップを表示します"],["yahoo","Yahoo!マップ","会場ごとにYahoo!マップを開きます"]].forEach(function(o){
+    h+='<button type="button" class="set-row" data-set-mapprov="'+o[0]+'"><span>'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+(((prefs.detailMapProvider||"leaflet")===o[0])?'<span class="set-state on">選択中</span>':"")+'</button>';
+  });
   h+=goRow("navedit", "上部タブの編集", "トップ・イベントは固定。その他のタブの並び替えと表示・非表示");
   h+=goRow("bnavedit", "下部ナビの編集", "トップ・使い方・設定は固定。真ん中のボタンは置き換え・並び替え・非表示ができます");
   h+=togRow("ended", "終了したイベントも表示", "一覧に終了済みのイベントも含めます", !!showEnded);
@@ -19349,12 +19406,13 @@ function closeProfSheet(){
     if(e.target.closest("[data-set-close]")){ closeSettings(); return; }
     var svw2=e.target.closest("[data-set-startview]");
     if(svw2){ prefs.startView=svw2.getAttribute("data-set-startview"); savePrefs(); renderSettings(); return; }
+    var mpv=e.target.closest("[data-set-mapprov]");
+    if(mpv){ prefs.detailMapProvider=mpv.getAttribute("data-set-mapprov"); savePrefs(); renderSettings(); return; }
     var tg=e.target.closest("[data-set-tog]");
     if(tg){
       var k=tg.getAttribute("data-set-tog");
       if(k==="reco"){ prefs.recoOff=!prefs.recoOff; savePrefs(); render(); }
       else if(k==="feat"){ prefs.featOff=!prefs.featOff; savePrefs(); render(); }
-      else if(k==="detailmap"){ prefs.detailMapOff=!prefs.detailMapOff; savePrefs(); }
       else if(k==="ended"){ var cb=document.getElementById("showEndedChk"); if(cb) cb.click(); }
       else if(k==="myttNotices"){ prefs.myttNoticesOff=!prefs.myttNoticesOff; savePrefs(); }
       else if(k==="myttGuide"){ prefs.myttGuideOff=!prefs.myttGuideOff; savePrefs(); }
