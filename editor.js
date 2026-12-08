@@ -222,6 +222,18 @@
     + '#kg-editor .ke-jump-ctl select{min-height:32px;font-size:13px}'
     + '@media (min-width:900px){#kg-editor{width:min(920px,94vw);margin-left:auto;margin-right:auto;border-left:1px solid var(--line,#ddd);border-right:1px solid var(--line,#ddd);box-shadow:0 0 44px rgba(0,0,0,.20)}#kg-editor>*{max-width:none}}';
   document.head.appendChild(style4);
+  var style5 = document.createElement('style');
+  style5.textContent = '@media (min-width:900px){'
+    + '#kg-editor{width:min(1280px,98vw);padding:14px 22px calc(16px + env(safe-area-inset-bottom))}'
+    + '#kg-editor input,#kg-editor select,#kg-editor textarea{font-size:14.5px}'
+    + '#kg-editor h3{font-size:16.5px;margin-top:28px}'
+    + '#kg-editor .ke-sec-body.open{display:grid;grid-template-columns:1fr 1fr;column-gap:22px;align-items:start;padding:6px 18px 16px}'
+    + '#kg-editor .ke-sec-body.open>*{min-width:0}'
+    + '#kg-editor .ke-sec-body.open>:has(.ke-chips),#kg-editor .ke-sec-body.open>:has(#ke-tt),#kg-editor .ke-sec-body.open>:has(#ke-img-preview),#kg-editor .ke-sec-body.open>:has(textarea),#kg-editor .ke-sec-body.open>:has(.ttrow),#kg-editor .ke-sec-body.open>.row2{grid-column:1/-1}'
+    + '#kg-editor .kg-sendbar{justify-content:flex-end}'
+    + '#kg-editor .kg-sendbar button{flex:0 0 auto;padding:6px 20px}'
+    + '}';
+  document.head.appendChild(style5);
   function escT(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
   var CATS28 = ['アイドル','メンズアイドル','メンズ地下アイドル','ユニドル','音楽','バンド','ガールズバンド','ダンス','ダンスボーカル','食フェス','バル','マルシェ','ハンドメイド','学祭','文化祭','お笑い','地域まつり','舞台・その他','スポーツ','イルミネーション','展示・展覧会','体験・ワークショップ','コスプレ','DJ','アニクラ','歌い手','踊り手','ファッションショー','撮影会'];
   var SUBMAP = {
