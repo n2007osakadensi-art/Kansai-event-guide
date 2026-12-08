@@ -2294,10 +2294,14 @@ function normalizeTimeLabel(s) {
     refreshTtStageSelects();
   }
   function ttSortStageRows(rows) {
-    return rows.map(function (r, i) { return { r: r, i: i, s: ttRowStartMin(r.time) }; }).sort(function (a, b) {
+    var deco = rows.map(function (r, i) { return { r: r, i: i, s: ttRowStartMin(r.time) }; });
+    /* 時刻なし行（転換・時間調整など）は末尾へ送らず、直前の時刻行に付随させて
+       タイムテーブル通りの位置を保つ（Kota指示 2026-12-09） */
+    var firstS = null, runS = null;
+    deco.forEach(function (x) { if (x.s != null && firstS == null) firstS = x.s; });
+    deco.forEach(function (x) { if (x.s != null) runS = x.s; else x.s = (runS != null ? runS : firstS); });
+    return deco.sort(function (a, b) {
       if (a.s != null && b.s != null) return a.s - b.s || a.i - b.i;
-      if (a.s != null) return -1;
-      if (b.s != null) return 1;
       return a.i - b.i;
     }).map(function (x) { return x.r; });
   }
