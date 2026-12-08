@@ -1899,7 +1899,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v638';
+  window.__kgShell='v639';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -9498,8 +9498,23 @@ function kgCmapConcurrentVenues(ev){
 function kgCmapHubVenue(ev){
   var text=String(ev.description||"")+" "+String(ev.notes||"");
   if(text.indexOf("リストバンド")<0) return "";
-  var names=[]; if(ev.venue) names.push(ev.venue); (ev.venuesList||[]).forEach(function(v){ names.push(v); });
-  for(var i=0;i<names.length;i++){ if(names[i] && text.indexOf(names[i])>=0) return names[i]; }
+  /* リストバンドに触れた文の中だけで会場を探す。本文全体で探すと、会場の列挙に
+     たまたま正式キーそのままで載った会場（例: PANHEAD GROOVE）を拠点と誤認する */
+  var segs=text.split(/[。\n]/), target="";
+  for(var s=0;s<segs.length;s++){ if(segs[s].indexOf("リストバンド")>=0) target+=segs[s]+" "; }
+  if(!target) return "";
+  function norm(x){ return String(x||"").replace(/\s+/g,""); }
+  var nt=norm(target);
+  var names=[]; (ev.venuesList||[]).forEach(function(v){ names.push(v); });
+  if(ev.venue && String(ev.venue).indexOf("／")<0 && names.indexOf(ev.venue)<0) names.unshift(ev.venue);
+  for(var i=0;i<names.length;i++){
+    var nm=names[i]; if(!nm) continue;
+    if(nt.indexOf(norm(nm))>=0) return nm;
+    var stripped=String(nm).replace(/（[^（）]+）\s*$/,"").trim();
+    if(stripped && nt.indexOf(norm(stripped))>=0) return nm;
+    var prof=(typeof venueProfiles!=="undefined" && venueProfiles)? venueProfiles[nm] : null;
+    if(prof && prof.n && nt.indexOf(norm(prof.n))>=0) return nm;
+  }
   return "";
 }
 function kgCmapRouteStages(ev){
