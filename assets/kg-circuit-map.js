@@ -85,9 +85,17 @@
           dispLng = lng + Math.cos(angle) * 0.00028;
         }
       }
+      var profKey = '';
+      if (prof) {
+        for (var kk in (venuesMap || {})) {
+          if (venuesMap[kk] === prof) { profKey = kk; break; }
+        }
+      }
       resolved.push({
         id: 'v_' + i,
         rawName: label,
+        key: profKey,
+        hasProf: !!prof,
         name: (prof && prof.n) ? prof.n : stripped,
         address: (prof && prof.ad) ? prof.ad : '',
         access: (prof && prof.ac) ? prof.ac : '',
@@ -255,7 +263,9 @@
               ? '<div style="font-size:11px;font-weight:700;color:#be123c;margin-top:2px;">リストバンド引換・拠点会場</div>'
               : (selWalk ? '<div style="font-size:11px;font-weight:700;color:#be123c;margin-top:2px;">' + escHtml(hubVenue.name) + 'から徒歩約' + selWalk + '分（直線約' + selDist + 'm）</div>' : '')) +
           '</div>' +
-          (selected.web ? '<a href="' + escHtml(selected.web) + '" target="_blank" rel="noopener noreferrer" style="font-size:12px;color:#e11d48;font-weight:600;text-decoration:none;white-space:nowrap;">公式 ↗</a>' : '') +
+          ((selected.hasProf && opts && typeof opts.onVenueOpen === 'function')
+            ? '<button type="button" class="kg-cmap-venue-open" style="font-size:12px;color:#e11d48;font-weight:600;background:none;border:none;cursor:pointer;white-space:nowrap;padding:0;">会場ページ ›</button>'
+            : (selected.web ? '<a href="' + escHtml(selected.web) + '" target="_blank" rel="noopener noreferrer" style="font-size:12px;color:#e11d48;font-weight:600;text-decoration:none;white-space:nowrap;">公式 ↗</a>' : '')) +
         '</div>' +
         (selected.address ? '<div style="font-size:12px;color:#475569;margin-bottom:3px;">住所: ' + escHtml(selected.address) + '</div>' : '') +
         (selected.access ? '<div style="font-size:12px;color:#475569;margin-bottom:8px;">アクセス: ' + escHtml(selected.access) + '</div>' : '') +
@@ -264,6 +274,12 @@
           '<a href="' + escHtml(gmapDirUrl(null, selected)) + '" target="_blank" rel="noopener noreferrer" style="flex:1;min-width:120px;text-align:center;padding:8px 10px;border-radius:10px;background:#059669;color:#fff;font-size:12px;font-weight:700;text-decoration:none;">現在地から徒歩ルート ↗</a>' +
           (!isSelHub && hubVenue ? '<a href="' + escHtml(gmapDirUrl(hubVenue, selected)) + '" target="_blank" rel="noopener noreferrer" style="flex:1;min-width:140px;text-align:center;padding:8px 10px;border-radius:10px;background:#e11d48;color:#fff;font-size:12px;font-weight:700;text-decoration:none;">' + escHtml(hubVenue.name) + 'から徒歩 ↗</a>' : '') +
         '</div>';
+      var vob = detEl.querySelector('.kg-cmap-venue-open');
+      if (vob) {
+        vob.addEventListener('click', function () {
+          if (opts && typeof opts.onVenueOpen === 'function') opts.onVenueOpen(selected.key || selected.rawName);
+        });
+      }
     }
 
     render();
