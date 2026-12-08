@@ -1,4 +1,4 @@
-// version: 2026-12-08h
+// version: 2026-12-08i
 /**
  * 関西イベントガイド: 編集入力とフォーム送信の自動反映（Apps Script）
  *
@@ -534,6 +534,12 @@ function kgHandleFormResponse_(ss, resp) {
   } else if (kind === 'checkNote') {
     if (submitter !== 'admin') return;
     kgApplyCheckNote_(ss, payload);
+  } else if (kind === 'checkClear') {
+    if (submitter !== 'admin') return;
+    kgApplyCheckClear_(ss, payload);
+  } else if (kind === 'checkRoutes') {
+    if (submitter !== 'admin') return;
+    kgApplyCheckRoutes_(ss, payload);
   } else if (kind === 'memoSet') {
     if (submitter !== 'admin') return;
     kgApplyMemo_(ss, payload);
@@ -1142,6 +1148,7 @@ function kgCheckSheet_(ss) {
     sh.getRange(1, 1, 1, 6).setValues([['種別', '名前', '別名', '最終確認日', '確認経路', 'チェック概要']]);
   }
   if (String(sh.getRange(1, 6).getValue() || '') !== 'チェック概要') sh.getRange(1, 6).setValue('チェック概要');
+  if (String(sh.getRange(1, 7).getValue() || '') !== '経路URL') sh.getRange(1, 7).setValue('経路URL');
   return sh;
 }
 function kgTodayJst_() {
@@ -1164,7 +1171,7 @@ function kgApplyCheck_(ss, payload, mark) {
       return;
     }
   }
-  sh.appendRow([kind, name, '', mark ? kgTodayJst_() : '', mark ? String(payload.source || 'スマホ管理画面') : '', '']);
+  sh.appendRow([kind, name, '', mark ? kgTodayJst_() : '', mark ? String(payload.source || 'スマホ管理画面') : '', '', String(payload.routes || '')]);
   logChange_(ss, '編集入力', 'admin', mark ? 'チェック確認' : 'チェック台帳追加', '', name, kind);
 }
 
@@ -1185,6 +1192,40 @@ function kgApplyCheckNote_(ss, payload) {
   }
   sh.appendRow([kind, name, '', String(payload.last || ''), String(payload.source || ''), note]);
   logChange_(ss, '編集入力', 'admin', 'チェック概要', '', name, kind);
+}
+
+// 確認の取り消し: 最終確認日だけを消す（登録自体は残す。スペース版のチェック外しと同じ）
+function kgApplyCheckClear_(ss, payload) {
+  var kind = String(payload.targetKind || '').trim();
+  var name = String(payload.name || '').trim();
+  if (!kind || !name) return;
+  var sh = kgCheckSheet_(ss);
+  var data = sh.getDataRange().getValues();
+  for (var r = 1; r < data.length; r++) {
+    if (String(data[r][0]).trim() === kind && String(data[r][1]).trim() === name) {
+      sh.getRange(r + 1, 4).setValue('');
+      logChange_(ss, '編集入力', 'admin', 'チェック確認取消', '', name, kind);
+      return;
+    }
+  }
+}
+// チェック経路URL（複数・改行区切り）の保存。行が無ければ作る
+function kgApplyCheckRoutes_(ss, payload) {
+  var kind = String(payload.targetKind || '').trim();
+  var name = String(payload.name || '').trim();
+  if (!kind || !name) return;
+  var routes = String(payload.routes || '');
+  var sh = kgCheckSheet_(ss);
+  var data = sh.getDataRange().getValues();
+  for (var r = 1; r < data.length; r++) {
+    if (String(data[r][0]).trim() === kind && String(data[r][1]).trim() === name) {
+      sh.getRange(r + 1, 7).setValue(routes);
+      logChange_(ss, '編集入力', 'admin', 'チェック経路', '', name, kind);
+      return;
+    }
+  }
+  sh.appendRow([kind, name, '', String(payload.last || ''), String(payload.source || ''), '', routes]);
+  logChange_(ss, '編集入力', 'admin', 'チェック経路', '', name, kind);
 }
 
 // 作業メモ（非公開）: イベントIDごとの管理用メモ。空メモは行を消す

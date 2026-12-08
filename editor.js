@@ -159,7 +159,7 @@
     field('エリア（市区町村）', '<input id="ke-area" type="text">') +
     '</div>' +
     sec('8 料金・チケット') +
-    field('料金（例：前売 3,500円／当日 4,000円（ドリンク代別））', '<input id="ke-price" type="text"><p style="margin:6px 0 0"><button id="ke-price-fix" type="button">表記を整える（円表記に統一）</button></p>') +
+    field('料金（例：前売 3,500円／当日 4,000円（ドリンク代別））', '<input id="ke-price" type="text"><p style="margin:6px 0 0"><button id="ke-price-fix" type="button">表記を整える（円表記に統一）</button> <button id="ke-price-door500" type="button">当日+500円</button> <button id="ke-price-door1000" type="button">当日+1,000円</button></p><p style="margin:4px 0 0;font-size:12px;color:#888">「当日+○○円」は前売の金額にその額を足した当日料金を入れます（当日があれば置き換え）。区分ごとに書かれた料金では区分ごとに入れます。前売・当日以外の券種がある場合は対象外です。</p>') +
     '<p class="mini" style="margin:8px 0 2px">ドリンク表記：</p><div id="ke-drink-chips" class="ke-chips"></div>' +
     '<p class="mini" style="margin:6px 0 2px">定型文：</p><div id="ke-price-chips" class="ke-chips"></div>' +
     '<label class="chk"><input id="ke-isfree" type="checkbox"> 無料イベント（観覧・入場無料）</label>' +
@@ -918,7 +918,137 @@ function normalizeTimeLabel(s) {
       else status('料金の表記はすでに整っています。');
       updatePcAuto();
     };
+    [['ke-price-door500', 500], ['ke-price-door1000', 1000]].forEach(function (pair) {
+      var db = $(pair[0]);
+      if (db) db.onclick = function () {
+        var el = $('ke-price');
+        var res = keApplyDoorPricePlus(el.value, pair[1]);
+        if (res.ok) { el.value = res.value; status('当日料金を入れました。'); updatePcAuto(); }
+        else status(res.message);
+      };
+    });
   })();
+
+  /* ===== PRICE-PARITY: スペース版の当日料金ヘルパーの移植 ===== */
+  var KE_ADV_LABEL_SRC = "前売り券|前売券|前売り|前売|アドバンス|ADV";
+  var KE_DOOR_LABEL_SRC = "当日券|当日|DOOR";
+  var KE_PRICE_NUM_SRC = "[0-9０-９][0-9０-９,，]*";
+  function keGroupYen(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+  function keParseAmount(digits) { return Number(String(digits).normalize("NFKC").replace(/,/g, "")); }
+  function keFindOtherTicketType(price) {
+    var t = String(price).normalize("NFKC");
+    if (/VIP/i.test(t)) return "VIP";
+    t = t.replace(/[（(][^（）()]*?(?:ドリンク|[+＋][12]D)[^（）()]*?[）)]/g, "");
+    t = t.replace(/[+＋][12]D/g, "");
+    var segments = t.split(/[／/、;；\n]+/);
+    for (var si = 0; si < segments.length; si++) {
+      var seg = segments[si];
+      var amountRe = /[¥￥]?\s*\d[\d,]*/g;
+      var cursor = 0, m;
+      while ((m = amountRe.exec(seg)) !== null) {
+        var labelText = seg.slice(cursor, m.index);
+        var end = m.index + m[0].length;
+        var suffix = seg.slice(end).match(/^\s*(?:円|yen)/i);
+        if (suffix) end += suffix[0].length;
+        cursor = end; amountRe.lastIndex = end;
+        if (/^\s*D(?![0-9A-Za-z])/.test(seg.slice(end))) continue;
+        var parts = labelText.replace(/[\s　:：・=＝+＋]+$/, "").split(/[\s　/／、,，;；()（）【】「」+＋]+/).filter(Boolean);
+        var word = parts.length ? parts[parts.length - 1] : "";
+        if (!word) continue;
+        if (new RegExp("^(?:" + KE_ADV_LABEL_SRC + ")$", "i").test(word)) continue;
+        if (new RegExp("^(?:" + KE_DOOR_LABEL_SRC + ")$", "i").test(word)) continue;
+        if (/ドリンク|チャージ|税込|税別|入場料|観覧料|料金|別途/.test(word)) continue;
+        if (/^(各|D)$/i.test(word)) continue;
+        if (/^[+＋]?\d*D$/i.test(word) || /D代$/.test(word)) continue;
+        return word;
+      }
+    }
+    return null;
+  }
+  function keApplyTieredDoorPricePlus(price, plus) {
+    var labelSrc = "[^0-9０-９¥￥円／/、,;；・:：=＝\\s　（）()]{1,24}" + "(?:[（(][^（）()]*[）)][^0-9０-９¥￥円／/、,;；・:：=＝\\s　（）()]{0,24})?";
+    var tierRe = new RegExp("(" + labelSrc + ")([\\s　]*[:：=＝]?[\\s　]*[¥￥]?[\\s　]*)(" + KE_PRICE_NUM_SRC + ")(\\s*円)?((?:\\s*[（(][^（）()]*[）)])*)", "g");
+    var tiers = [], prevEnd = 0, m;
+    while ((m = tierRe.exec(price)) !== null) {
+      var gap = price.slice(prevEnd, m.index);
+      if (!/^[\s　／/、,;；・]*$/.test(gap)) return null;
+      var label = (m[1] || "").replace(/[\s　]+/g, "");
+      var digits = m[3] || "";
+      if (!label || !digits) return null;
+      var amountStart = m.index + (m[1] || "").length + (m[2] || "").length;
+      var amountEnd = amountStart + digits.length;
+      var yenEnd = amountEnd + (m[4] || "").length;
+      var norm = label.normalize("NFKC");
+      var doorOf = null, bareDoor = false;
+      if (/^(当日券|当日|DOOR)$/i.test(norm)) bareDoor = true;
+      else if (/当日券$/.test(norm)) doorOf = norm.replace(/当日券$/, "");
+      else if (/当日$/.test(norm)) doorOf = norm.replace(/当日$/, "");
+      tiers.push({ label: norm, amount: keParseAmount(digits), amountStart: amountStart, yenEnd: yenEnd, notes: m[5] || "", doorOf: doorOf, bareDoor: bareDoor });
+      prevEnd = m.index + m[0].length;
+    }
+    if (!/^[\s　／/、,;；・]*$/.test(price.slice(prevEnd))) return null;
+    if (tiers.length < 2) return null;
+    var bases = tiers.filter(function (t) { return t.doorOf == null && !t.bareDoor; });
+    if (!bases.length) return null;
+    for (var ti = 0; ti < tiers.length; ti++) {
+      var t = tiers[ti];
+      if (/^\s*[（(]\s*各/.test(t.notes)) return null;
+      if (/当日共|同額/.test(t.notes)) return null;
+      if (!Number.isFinite(t.amount)) return null;
+      if (t.doorOf == null && !t.bareDoor && t.amount <= 0) return null;
+    }
+    var doorByBase = new Map();
+    for (var i = 0; i < tiers.length; i++) {
+      var tt = tiers[i];
+      if (tt.doorOf == null && !tt.bareDoor) continue;
+      var base;
+      if (tt.bareDoor) {
+        for (var j = i - 1; j >= 0; j--) { var cand = tiers[j]; if (cand.doorOf == null && !cand.bareDoor) { base = cand; break; } }
+      } else {
+        base = bases.find(function (b) { return b.label === tt.doorOf; });
+        if (!base && tt.doorOf) { var suffix = bases.filter(function (b) { return b.label.endsWith(tt.doorOf); }); if (suffix.length === 1) base = suffix[0]; }
+      }
+      if (!base || doorByBase.has(base)) return null;
+      doorByBase.set(base, tt);
+    }
+    var edits = [];
+    bases.forEach(function (base) {
+      var doorText = keGroupYen(base.amount + plus) + "円";
+      var door = doorByBase.get(base);
+      if (door) edits.push({ start: door.amountStart, end: door.yenEnd, text: doorText });
+      else edits.push({ start: base.yenEnd, end: base.yenEnd, text: "／当日" + doorText });
+    });
+    edits.sort(function (a, b) { return b.start - a.start; });
+    var out = price;
+    edits.forEach(function (e) { out = out.slice(0, e.start) + e.text + out.slice(e.end); });
+    return out;
+  }
+  function keApplyDoorPricePlus(price, plus) {
+    price = String(price || "");
+    var other = keFindOtherTicketType(price);
+    if (other) {
+      var tiered = keApplyTieredDoorPricePlus(price, plus);
+      if (tiered != null) return { ok: true, value: tiered };
+      return { ok: false, message: "「" + other + "」など前売・当日以外の券種が含まれるため対象外です。料金は変更していません。" };
+    }
+    var advRe = new RegExp("(" + KE_ADV_LABEL_SRC + ")([\\s　]*[:：]?[\\s　]*[¥￥]?[\\s　]*)(" + KE_PRICE_NUM_SRC + ")", "i");
+    var advMatch = price.match(advRe);
+    var advAmount = null;
+    if (advMatch && advMatch[3]) advAmount = keParseAmount(advMatch[3]);
+    else {
+      var rev = price.match(new RegExp("(" + KE_PRICE_NUM_SRC + ")\\s*円?\\s*[（(]\\s*(?:前売り券|前売券|前売り|前売)\\s*[）)]"));
+      if (rev && rev[1]) advAmount = keParseAmount(rev[1]);
+    }
+    if (advAmount == null || !Number.isFinite(advAmount)) return { ok: false, message: "前売の金額が読み取れなかったため、当日料金は入力しませんでした。" };
+    var doorText = keGroupYen(advAmount + plus) + "円";
+    var doorRe = new RegExp("(" + KE_DOOR_LABEL_SRC + ")([\\s　]*[:：]?[\\s　]*[¥￥]?[\\s　]*)(" + KE_PRICE_NUM_SRC + ")(\\s*(?:円|yen))?", "i");
+    if (doorRe.test(price)) return { ok: true, value: price.replace(doorRe, function (_m, g1, g2) { return g1 + g2 + doorText; }) };
+    var doorRevRe = new RegExp("(" + KE_PRICE_NUM_SRC + ")\\s*円(\\s*[（(]\\s*当日券?\\s*[）)])");
+    if (doorRevRe.test(price)) return { ok: true, value: price.replace(doorRevRe, function (_m, _g1, g2) { return doorText + g2; }) };
+    var base = price.replace(/[\s　]+$/, "");
+    return { ok: true, value: base + "／当日" + doorText };
+  }
+
   /* ---------- テキスト貼り付け取り込み ---------- */
   $('ke-paste-btn').onclick = function () {
     var text = $('ke-paste').value;
@@ -1187,6 +1317,8 @@ function normalizeTimeLabel(s) {
   async function keDoSend(continueAfter) {
     var title = $('ke-title').value.trim(), date = $('ke-date').value;
     if (!title || !date) { status('タイトルと日付は必須です。'); return; }
+    var catEl = $('ke-category');
+    if (!catEl || !String(catEl.value || '').trim()) { status('カテゴリは必須です。カテゴリを選んでください。'); var sec = document.querySelector('[data-ke-sec="6"]') || catEl; if (sec) sec.scrollIntoView({ block: 'center' }); return; }
     /* 保存前の確認（パリティ第4弾: スペース版の保存前警告→確認ダイアログと
        同じ流れ）。過去日・重複候補・会場の表記ゆれを警告としてまとめ、
        要約と一緒に確認パネルへ出す。「この内容で保存する」で送信される */
