@@ -1,4 +1,4 @@
-// version: 2026-12-08c
+// version: 2026-12-08h
 /**
  * 関西イベントガイド: 編集入力とフォーム送信の自動反映（Apps Script）
  *
@@ -169,10 +169,13 @@ function kgApplyEvent_(ss, fields, targetIdStr) {
     ? { isFree: fields.priceClass === 'free' ? 'TRUE' : 'FALSE', priceClass: fields.priceClass }
     : parsePrice_(fields.price || '');
   var desc = String(fields.description || '');
-  if (fields.timetableRows && fields.timetableRows.length) {
-    // スマホ編集フォームのタイムテーブルは、アプリ表示と同じ
-    // {"rows":[...],"note":説明} の JSON 形式で保存する
-    desc = JSON.stringify({ rows: fields.timetableRows, note: desc });
+  if (fields.timetableStages && fields.timetableStages.length) {
+    // v655: ステージ形式が来たらスペース版 buildDescription と同一の
+    // 保存形式 {rows（【ステージ】接頭辞つき統合）, note, stages} で保存する
+    desc = kgBuildDescription_(fields.timetableStages, desc);
+  } else if (fields.timetableRows && fields.timetableRows.length) {
+    // 旧形式（オブジェクト行）は正規の [時刻, 内容] ペアへ直して保存する
+    desc = JSON.stringify({ rows: kgCanonicalRows_(fields.timetableRows), note: desc });
   } else if (fields.timetable) {
     desc = desc ? desc + '\n' + fields.timetable : String(fields.timetable);
   }
@@ -484,6 +487,21 @@ function kgHandleFormResponse_(ss, resp) {
   } else if (kind === 'notice') {
     if (submitter !== 'admin') return;
     kgApplyNotice_(ss, payload);
+  } else if (kind === 'noticeDelete') {
+    if (submitter !== 'admin') return;
+    kgDeleteNotice_(ss, payload);
+  } else if (kind === 'dictAdd' || kind === 'dictDelete') {
+    if (submitter !== 'admin') return;
+    kgApplyDictAdmin_(ss, payload, kind === 'dictAdd');
+  } else if (kind === 'intakeRelease' || kind === 'intakeReject') {
+    if (submitter !== 'admin') return;
+    kgApplyIntakeAdmin_(ss, payload, kind === 'intakeRelease');
+  } else if (kind === 'tagAdmin') {
+    if (submitter !== 'admin') return;
+    kgApplyTagAdmin_(ss, payload);
+  } else if (kind === 'profileDelete') {
+    if (submitter !== 'admin') return;
+    kgDeleteProfile_(ss, payload);
   } else if (kind === 'event' || kind === 'edit' || kind === 'new') {
     // スマホ編集フォームは kind が 'new' / 'edit' で届く（'event' は編集入力タブ側の種別）。
     // 'event' だけを見ていたため、フォームからの新規・修正が全件無言で落ちていた（2026-12-08 修正）
@@ -494,6 +512,8 @@ function kgHandleFormResponse_(ss, resp) {
     if (evRes && evRes.ok) {
       // 詳細未発表の印は「詳細未発表」タブで管理する（payload に項目があるときだけ付け外し）
       if (typeof payload.detailsTba === 'boolean') kgSetDetailsTba_(ss, evRes.id, payload.detailsTba);
+      // 完結・完了の印は「完結イベント」タブで管理する（同上）
+      if (typeof payload.detailsClosed === 'boolean') kgSetDetailsClosed_(ss, evRes.id, payload.detailsClosed);
       // 関連イベントは相手側にも相互に反映する（追加・解除の両方向）
       kgSyncRelatedReverse_(ss, evRes.id, prevRelated, payload.relatedEventIds || []);
     }
@@ -508,6 +528,15 @@ function kgHandleFormResponse_(ss, resp) {
   } else if (kind === 'artist' || kind === 'venue' || kind === 'organizer') {
     if (submitter !== 'admin') return;
     kgProfileUpsert_(ss, kind, payload.name || payload.title || '', payload);
+  } else if (kind === 'checkMark' || kind === 'checkAdd') {
+    if (submitter !== 'admin') return;
+    kgApplyCheck_(ss, payload, kind === 'checkMark');
+  } else if (kind === 'checkNote') {
+    if (submitter !== 'admin') return;
+    kgApplyCheckNote_(ss, payload);
+  } else if (kind === 'memoSet') {
+    if (submitter !== 'admin') return;
+    kgApplyMemo_(ss, payload);
   } else if (kind === 'artistProfile' || kind === 'venueProfile') {
     // スマホのプロフィール編集（profile-editor.js）の送信。
     // 種別名が違うため、以前はどの分岐にも入らず消えていた（2026-12-07 修正）
@@ -749,6 +778,7 @@ function kgFieldsFromPayload_(payload, attachedUrls) {
     performersNone: !!payload.performersNone,
     timetable: (payload.timetable || []).join('\n'),
     timetableRows: payload.timetableRows || null,
+    timetableStages: payload.timetableStages || null,
     price: payload.price || '', priceClass: payload.priceClass || '',
     organizerName: payload.organizer || payload.organizerName || '',
     linkWeb: payload.linkOfficial || payload.linkWeb || '',
@@ -849,6 +879,7 @@ function kgCreateNextEvent_(ss, payload) {
   var snap = payload.snapshot || {};
   var baseId = parseInt(payload.baseTargetId || '', 10);
   var fields = kgFieldsFromPayload_(snap, []);
+  var baseVenue = fields.venue;
   fields.title = String(payload.nextTitle || '').trim();
   fields.date = String(payload.nextDate || '').trim();
   fields.dateEnd = String(payload.nextDateEnd || '').trim();
@@ -871,6 +902,21 @@ function kgCreateNextEvent_(ss, payload) {
     fields.linkTicket = ''; fields.ticketLinks = [];
     fields.performersNone = false;
   }
+  /* ツアーの次の会場など、次回分が別の会場のときは、その会場のプロフィール
+     からエリア・都道府県を引き直す（前回の地域を引き継ぐと別地域の公演に
+     前の地域が付いてしまうため。2026-12-08d） */
+  if (fields.venue && fields.venue !== baseVenue) {
+    var nvp = kgVenueProfileByKey_(ss, fields.venue);
+    if (nvp) {
+      var nPref = String(nvp.pr || ''), nArea = String(nvp.ar || '');
+      if (!nPref && nvp.ad) {
+        var npm = /^(大阪府|京都府|兵庫県|滋賀県|奈良県|和歌山県)/.exec(String(nvp.ad));
+        if (npm) nPref = npm[1];
+      }
+      fields.prefecture = nPref;
+      fields.area = nArea;
+    }
+  }
   fields.relatedEventIds = !isNaN(baseId) ? [baseId] : [];
   var res = kgApplyEvent_(ss, fields, '');
   if (res && res.ok) {
@@ -879,4 +925,285 @@ function kgCreateNextEvent_(ss, payload) {
     logChange_(ss, '編集入力', 'admin', '次回簡易登録', res.id, fields.title, '詳細未発表' + (!isNaN(baseId) ? '・前回ID ' + baseId + ' と相互リンク' : ''));
   }
   return res;
+}
+
+/* 会場プロフィール（シート venues タブの name/json）をキーで引く。
+   次回簡易登録で別の会場が指定されたときの地域引き直し用（2026-12-08d） */
+function kgVenueProfileByKey_(ss, key) {
+  try {
+    var sh = ss.getSheetByName('venues');
+    if (!sh) return null;
+    var vals = sh.getDataRange().getValues();
+    for (var i = 1; i < vals.length; i++) {
+      if (String(vals[i][0]) === String(key)) {
+        try { return JSON.parse(vals[i][1] || '{}'); } catch (e) { return null; }
+      }
+    }
+  } catch (e) {}
+  return null;
+}
+
+// ===== v2026-12-08e: 管理画面（スマホ版）からの管理操作 =====
+// お知らせの削除（行番号指定。タイトルが一致するときだけ消す安全弁つき）
+function kgDeleteNotice_(ss, payload) {
+  var row = parseInt(payload.row || '', 10);
+  var sh = ss.getSheetByName('お知らせ');
+  if (!sh || isNaN(row) || row < 2 || row > sh.getLastRow()) return;
+  var title = String(sh.getRange(row, 2).getValue() || '');
+  if (String(payload.title || '') && title !== String(payload.title)) return;
+  sh.deleteRow(row);
+  logChange_(ss, 'お知らせ', 'admin', 'お知らせ削除', '', title, '');
+}
+
+// 検索辞書の管理（正式名キーで追加・上書き・削除。出典は管理者と記録）
+function kgApplyDictAdmin_(ss, payload, isAdd) {
+  var sh = ss.getSheetByName('検索辞書');
+  if (!sh) return;
+  var name = String(payload.name || '').trim();
+  if (!name) return;
+  var data = sh.getDataRange().getValues();
+  var row = -1;
+  for (var i = 1; i < data.length; i++) { if (String(data[i][0]) === name) { row = i + 1; break; } }
+  if (isAdd) {
+    var words = String(payload.words || '').trim();
+    var dkind = String(payload.dictKind || '').trim();
+    if (row > 0) {
+      if (words) sh.getRange(row, 3).setValue(words);
+      if (dkind) sh.getRange(row, 2).setValue(dkind);
+    } else {
+      sh.appendRow([name, dkind, words, '管理者', 'スマホ管理画面から']);
+    }
+    logChange_(ss, '編集入力', 'admin', '辞書追加・修正', '', name, words);
+  } else {
+    if (row > 0) { sh.deleteRow(row); logChange_(ss, '編集入力', 'admin', '辞書削除', '', name, ''); }
+  }
+}
+
+// 承認待ち（外部AI入力の保留行）の取り込み再開・却下
+function kgApplyIntakeAdmin_(ss, payload, isRelease) {
+  var row = parseInt(payload.row || '', 10);
+  var sh = ss.getSheetByName('外部AI入力');
+  if (!sh || isNaN(row) || row < 2 || row > sh.getLastRow()) return;
+  var cur = String(sh.getRange(row, 1).getValue() || '');
+  if (cur.indexOf('保留') !== 0) return;
+  var title = String(sh.getRange(row, 3).getValue() || '');
+  if (isRelease) {
+    sh.getRange(row, 1).setValue('');
+    logChange_(ss, '編集入力', 'admin', '承認待ち再開', '', title, '行 ' + row);
+  } else {
+    sh.getRange(row, 1).setValue('却下');
+    var memo = String(sh.getRange(row, 20).getValue() || '');
+    sh.getRange(row, 20).setValue((memo ? memo + ' ' : '') + '管理画面から却下' + (payload.reason ? '：' + String(payload.reason) : ''));
+    logChange_(ss, '編集入力', 'admin', '承認待ち却下', '', title, '行 ' + row);
+  }
+}
+
+// タグのロック・公式印（タグ タブの D=ロック, E=公式 を書き換える）
+function kgApplyTagAdmin_(ss, payload) {
+  var sh = ss.getSheetByName('タグ');
+  if (!sh) return;
+  var eventId = String(payload.eventId || ''), tag = String(payload.tag || '').trim();
+  if (!eventId || !tag) return;
+  var data = sh.getDataRange().getValues();
+  for (var i = 1; i < data.length; i++) {
+    if (String(data[i][0]) === eventId && String(data[i][1]) === tag) {
+      if (payload.lock != null) sh.getRange(i + 1, 4).setValue(payload.lock ? '1' : '');
+      if (payload.official != null) sh.getRange(i + 1, 5).setValue(payload.official ? '1' : '');
+      logChange_(ss, '編集入力', 'admin', 'タグ管理', eventId, tag, 'ロック=' + (payload.lock ? '1' : '0') + ' 公式=' + (payload.official ? '1' : '0'));
+      return;
+    }
+  }
+}
+
+// プロフィール削除（参照中のイベントがある会場・アーティストは安全のため拒否。
+// 辞書の自名エントリも一緒に掃除する。スペース版の削除と同じ考え方）
+function kgDeleteProfile_(ss, payload) {
+  var pkind = String(payload.profileKind || '');
+  var name = String(payload.name || '').trim();
+  if (!name) return;
+  var tab = pkind === 'artist' ? 'artists' : (pkind === 'venue' ? 'venues' : (pkind === 'organizer' ? 'organizers' : ''));
+  if (!tab) return;
+  if (pkind === 'venue' || pkind === 'artist') {
+    var lite = ss.getSheetByName('events_lite');
+    if (lite) {
+      var ldata = lite.getDataRange().getValues();
+      for (var i = 1; i < ldata.length; i++) {
+        if (pkind === 'venue' && String(ldata[i][7]) === name) { logChange_(ss, '編集入力', 'admin', 'プロフィール削除拒否', '', name, '会場を参照するイベントがあります'); return; }
+      }
+    }
+    if (pkind === 'artist') {
+      var det = ss.getSheetByName('events_details');
+      if (det) {
+        var ddata = det.getDataRange().getValues();
+        for (var j = 1; j < ddata.length; j++) {
+          if (String(ddata[j][1] || '').indexOf(name) >= 0) { logChange_(ss, '編集入力', 'admin', 'プロフィール削除拒否', '', name, '出演者として参照されています'); return; }
+        }
+      }
+    }
+  }
+  var sh = ss.getSheetByName(tab);
+  if (!sh) return;
+  var data = sh.getDataRange().getValues();
+  var done = false;
+  for (var k = 1; k < data.length; k++) {
+    if (String(data[k][0]) === name) { sh.deleteRow(k + 1); done = true; break; }
+  }
+  if (!done) return;
+  var dsh = ss.getSheetByName('検索辞書');
+  if (dsh) {
+    var dd = dsh.getDataRange().getValues();
+    for (var m = dd.length - 1; m >= 1; m--) { if (String(dd[m][0]) === name) dsh.deleteRow(m + 1); }
+  }
+  logChange_(ss, '編集入力', 'admin', 'プロフィール削除', '', name, pkind);
+}
+
+/* ===== v655: タイムテーブルの保存形式（スペース版 buildDescription と同一） ===== */
+function kgTtStartMin_(time) {
+  var m = /(\d{1,2}):(\d{2})/.exec(String(time || ''));
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+function kgTtPair_(r) {
+  if (Array.isArray(r)) return [String(r[0] || ''), String(r[1] || '')];
+  if (r && typeof r === 'object') {
+    var text = String(r.act || r.text || r.performer || r.content || '');
+    var label = String(r.label || '');
+    var act = label ? (text ? (text.indexOf(label) === 0 ? text : label + ' ' + text) : label) : text;
+    return [String(r.time || ''), act];
+  }
+  return ['', String(r || '')];
+}
+function kgCanonicalRows_(rows) {
+  return (rows || []).map(function (r) {
+    var pair = kgTtPair_(r);
+    if (r && !Array.isArray(r) && typeof r === 'object' && r.stage) {
+      var st = String(r.stage).trim();
+      var prefix = '';
+      if (st === '物販') prefix = '【物販】';
+      else if (st.indexOf('物販：') === 0 || st.indexOf('物販:') === 0) prefix = '【物販：' + st.replace(/^物販\s*[:：]\s*/, '') + '】';
+      else if (st) prefix = '【' + st + '】';
+      if (prefix && pair[1].indexOf(prefix) !== 0) pair[1] = prefix + pair[1];
+    }
+    return pair;
+  });
+}
+function kgBuildDescription_(stages, note) {
+  var clean = [];
+  (stages || []).forEach(function (st) {
+    if (!st || typeof st !== 'object') return;
+    var rows = (st.rows || []).map(kgTtPair_).filter(function (pr) { return pr[0].trim() !== '' || pr[1].trim() !== ''; });
+    rows = rows.map(function (pr, i) { return { pr: pr, i: i, s: kgTtStartMin_(pr[0]) }; }).sort(function (a, b) {
+      if (a.s != null && b.s != null) return a.s - b.s || a.i - b.i;
+      if (a.s != null) return -1;
+      if (b.s != null) return 1;
+      return a.i - b.i;
+    }).map(function (x) { return x.pr; });
+    if (!rows.length) return;
+    clean.push({ name: String(st.name || '').trim(), venue: String(st.venue || '').trim(), kind: st.kind === 'merch' ? 'merch' : 'stage', rows: rows });
+  });
+  if (!clean.length) return note ? JSON.stringify({ rows: [], note: note }) : '';
+  var single = clean[0];
+  if (clean.length === 1 && single.name === '' && single.venue === '' && single.kind !== 'merch') {
+    return JSON.stringify({ rows: single.rows, note: note });
+  }
+  var merged = [];
+  clean.forEach(function (st) {
+    st.rows.forEach(function (pr) {
+      var prefix = st.kind === 'merch' ? (st.name ? '【物販：' + st.name + '】' : '【物販】') : (st.name ? '【' + st.name + '】' : '');
+      merged.push([pr[0], prefix + pr[1]]);
+    });
+  });
+  return JSON.stringify({ rows: merged, note: note, stages: clean });
+}
+
+/* ===== v2026-12-08g: 完結イベント／チェック台帳／作業メモ ===== */
+// 「完結イベント」タブの付け外し（詳細未発表タブと同じ方式）
+function kgSetDetailsClosed_(ss, id, on) {
+  id = parseInt(id, 10);
+  if (isNaN(id)) return;
+  var sh = ss.getSheetByName('完結イベント');
+  if (!sh) {
+    sh = ss.insertSheet('完結イベント');
+    sh.getRange(1, 1, 1, 2).setValues([['イベントID', '更新日時']]);
+  }
+  var data = sh.getDataRange().getValues();
+  for (var r = 1; r < data.length; r++) {
+    if (parseInt(data[r][0], 10) === id) {
+      if (!on) sh.deleteRow(r + 1);
+      return;
+    }
+  }
+  if (on) sh.appendRow([String(id), nowLabel_()]);
+}
+
+function kgCheckSheet_(ss) {
+  var sh = ss.getSheetByName('チェック台帳');
+  if (!sh) {
+    sh = ss.insertSheet('チェック台帳');
+    sh.getRange(1, 1, 1, 6).setValues([['種別', '名前', '別名', '最終確認日', '確認経路', 'チェック概要']]);
+  }
+  if (String(sh.getRange(1, 6).getValue() || '') !== 'チェック概要') sh.getRange(1, 6).setValue('チェック概要');
+  return sh;
+}
+function kgTodayJst_() {
+  return Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd');
+}
+// チェック台帳: checkMark=今日確認済みにする（無ければ追加して印）/
+// checkAdd=台帳へ追加だけ（確認日は空のまま）
+function kgApplyCheck_(ss, payload, mark) {
+  var kind = String(payload.targetKind || '').trim();
+  var name = String(payload.name || '').trim();
+  if (!kind || !name) return;
+  var sh = kgCheckSheet_(ss);
+  var data = sh.getDataRange().getValues();
+  for (var r = 1; r < data.length; r++) {
+    if (String(data[r][0]).trim() === kind && String(data[r][1]).trim() === name) {
+      if (mark) {
+        sh.getRange(r + 1, 4).setValue(kgTodayJst_());
+        sh.getRange(r + 1, 5).setValue(String(payload.source || 'スマホ管理画面'));
+      }
+      return;
+    }
+  }
+  sh.appendRow([kind, name, '', mark ? kgTodayJst_() : '', mark ? String(payload.source || 'スマホ管理画面') : '', '']);
+  logChange_(ss, '編集入力', 'admin', mark ? 'チェック確認' : 'チェック台帳追加', '', name, kind);
+}
+
+// チェック概要（非公開メモ）: 対象ごとの自由記述。行が無ければ作ってメモを入れる
+function kgApplyCheckNote_(ss, payload) {
+  var kind = String(payload.targetKind || '').trim();
+  var name = String(payload.name || '').trim();
+  if (!kind || !name) return;
+  var note = String(payload.note || '');
+  var sh = kgCheckSheet_(ss);
+  var data = sh.getDataRange().getValues();
+  for (var r = 1; r < data.length; r++) {
+    if (String(data[r][0]).trim() === kind && String(data[r][1]).trim() === name) {
+      sh.getRange(r + 1, 6).setValue(note);
+      logChange_(ss, '編集入力', 'admin', 'チェック概要', '', name, kind);
+      return;
+    }
+  }
+  sh.appendRow([kind, name, '', String(payload.last || ''), String(payload.source || ''), note]);
+  logChange_(ss, '編集入力', 'admin', 'チェック概要', '', name, kind);
+}
+
+// 作業メモ（非公開）: イベントIDごとの管理用メモ。空メモは行を消す
+function kgApplyMemo_(ss, payload) {
+  var id = parseInt(payload.eventId || '', 10);
+  if (isNaN(id)) return;
+  var memo = String(payload.memo || '').trim();
+  var sh = ss.getSheetByName('作業メモ');
+  if (!sh) {
+    sh = ss.insertSheet('作業メモ');
+    sh.getRange(1, 1, 1, 3).setValues([['イベントID', 'メモ', '更新日時']]);
+  }
+  var data = sh.getDataRange().getValues();
+  for (var r = 1; r < data.length; r++) {
+    if (parseInt(data[r][0], 10) === id) {
+      if (memo) sh.getRange(r + 1, 2, 1, 2).setValues([[memo, nowLabel_()]]);
+      else sh.deleteRow(r + 1);
+      return;
+    }
+  }
+  if (memo) sh.appendRow([String(id), memo, nowLabel_()]);
 }

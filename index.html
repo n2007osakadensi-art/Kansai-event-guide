@@ -1900,7 +1900,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v660';
+  window.__kgShell='v661';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -14518,7 +14518,7 @@ function loadCheckLedger(force, done){
         function cv(j){ var c=r.c[j]; return (c&&c.v!=null)? String(c.v):""; }
         var kind=cv(0).trim(), name=cv(1).trim();
         if(!kind||!name||kind==="種別") return;
-        out.push({ kind:kind, name:name, aliases:cv(2), last:cv(3), source:cv(4) });
+        out.push({ kind:kind, name:name, aliases:cv(2), last:cv(3), source:cv(4), note:cv(5) });
       });
       chkRows=out;
     }catch(e){}
@@ -14542,6 +14542,13 @@ function chkFind(kind, name){
   return null;
 }
 function openCheckAdmin(){ if(!kgAdminOn()) return; admOpenSheet("chkSheet"); renderCheckAdmin(); loadCheckLedger(false, renderCheckAdmin); }
+var chkNoteKey="";
+var mcNoteKey="";
+async function chkSaveNote(kind, name, note, last, source){
+  var ok=await tagSendPayload({ kind:"checkNote", targetKind:kind, name:name, note:note, last:last||"", source:source||"", submitter:"admin", _subject:name });
+  if(ok && chkRows){ var hit=false; chkRows.forEach(function(r){ if(r.kind===kind && r.name===name){ r.note=note; hit=true; } }); if(!hit) chkRows.push({ kind:kind, name:name, aliases:"", last:last||"", source:source||"", note:note }); }
+  return ok;
+}
 function renderCheckAdmin(){
   var p=document.getElementById("chkPanel"); if(!p) return;
   var h='<div class="chg-head"><h3>チェック管理（非公開）</h3><button type="button" class="dc-x" data-adm-close="chkSheet" aria-label="閉じる">×</button></div>';
@@ -14558,7 +14565,11 @@ function renderCheckAdmin(){
       try{ rprof= r.kind==="アーティスト"? artistProfileFor(r.name): r.kind==="会場"? venueProfileFor(r.name): r.kind==="主催者"? organizerProfileFor(r.name): null; }catch(e){}
       var rlinks="";
       if(rprof){ [["公式サイト", rprof.ws||rprof.linkWeb], ["X", rprof.x||rprof.linkX], ["Instagram", rprof.ig||rprof.i||rprof.linkInstagram]].forEach(function(L){ if(L[1]) rlinks+='<a href="'+pdEsc(L[1])+'" target="_blank" rel="noopener" style="font-size:12.5px;margin-right:10px">'+L[0]+'</a>'; }); }
-      h+='<div style="background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0 0 6px"><div style="display:flex;gap:8px;align-items:center"><span style="flex:1;min-width:0"><strong style="font-size:14px">'+pdEsc(r.name)+'</strong> <span style="font-size:12px;color:var(--muted)">'+pdEsc(r.kind)+(r.last? " ・ 最終確認 "+pdEsc(r.last)+(r.source? "（"+pdEsc(r.source)+"）":""): " ・ 未確認")+'</span></span><button type="button" class="mini-btn" data-chk-mark="'+pdEsc(r.kind)+'" data-chk-name="'+pdEsc(r.name)+'">今日確認済みにする</button></div>'+(rlinks? '<div style="margin-top:3px">'+rlinks+'</div>': "")+'</div>';
+      h+='<div style="background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0 0 6px"><div style="display:flex;gap:8px;align-items:center"><span style="flex:1;min-width:0"><strong style="font-size:14px">'+pdEsc(r.name)+'</strong> <span style="font-size:12px;color:var(--muted)">'+pdEsc(r.kind)+(r.last? " ・ 最終確認 "+pdEsc(r.last)+(r.source? "（"+pdEsc(r.source)+"）":""): " ・ 未確認")+'</span></span><button type="button" class="mini-btn" data-chk-mark="'+pdEsc(r.kind)+'" data-chk-name="'+pdEsc(r.name)+'">今日確認済みにする</button></div>'+(rlinks? '<div style="margin-top:3px">'+rlinks+'</div>': "")
+      +(chkNoteKey===r.kind+"\t"+r.name
+        ? '<div style="margin-top:6px"><textarea data-chk-note-ta="1" rows="3" style="width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:8px 10px;font:inherit" placeholder="チェック概要（確認の方針・経路の癖・結果の要約）">'+pdEsc(r.note||"")+'</textarea><div style="display:flex;gap:6px;margin-top:4px"><button type="button" class="mini-btn" data-chk-note-save="'+pdEsc(r.kind)+'" data-chk-name="'+pdEsc(r.name)+'">メモを保存</button><button type="button" class="mini-btn" data-chk-note-cancel="1">やめる</button></div></div>'
+        : '<div style="margin-top:5px;display:flex;gap:8px;align-items:flex-start"><span style="flex:1;font-size:12.5px;color:var(--muted);white-space:pre-wrap">'+(r.note? "チェック概要: "+pdEsc(r.note): "")+'</span><button type="button" class="mini-btn" data-chk-note-open="'+pdEsc(r.kind)+'" data-chk-name="'+pdEsc(r.name)+'">'+(r.note? "メモを編集": "メモを書く")+'</button></div>')
+      +'</div>';
     });
     h+='</div>';
     if(list.length>300) h+='<p style="font-size:12.5px;color:var(--muted)">先頭300件まで表示しています（全'+list.length+'件）。検索で絞ってください。</p>';
@@ -14582,6 +14593,16 @@ function renderCheckAdmin(){
     toast(ok? "確認済みの送信をしました": "送信できませんでした");
     if(ok){ var r=chkFind(b.getAttribute("data-chk-mark"), b.getAttribute("data-chk-name")); if(r){ r.last=pdTodayStr(); r.source="スマホ管理画面"; } renderCheckAdmin(); if(typeof currentEv!=="undefined" && currentEv) fillModalCheck(currentEv); }
   }; });
+  p.querySelectorAll("[data-chk-note-open]").forEach(function(b){ b.onclick=function(){ chkNoteKey=b.getAttribute("data-chk-note-open")+"\t"+b.getAttribute("data-chk-name"); renderCheckAdmin(); }; });
+  p.querySelectorAll("[data-chk-note-cancel]").forEach(function(b){ b.onclick=function(){ chkNoteKey=""; renderCheckAdmin(); }; });
+  p.querySelectorAll("[data-chk-note-save]").forEach(function(b){ b.onclick=async function(){
+    var ta=p.querySelector("[data-chk-note-ta]"); var note=ta? ta.value: "";
+    var kind=b.getAttribute("data-chk-note-save"), name=b.getAttribute("data-chk-name");
+    var r=chkFind(kind, name);
+    var ok=await chkSaveNote(kind, name, note, r? r.last: "", r? r.source: "");
+    toast(ok? "メモを保存しました（送信済み）": "送信できませんでした");
+    if(ok){ chkNoteKey=""; renderCheckAdmin(); }
+  }; });
 }
 /* イベント詳細内のチェック管理（管理者・非公開） */
 function fillModalCheck(ev){
@@ -14598,12 +14619,29 @@ function fillModalCheck(ev){
     h+='<p style="font-size:12px;color:var(--muted);line-height:1.6;margin:4px 0 8px">チェック対象台帳と連動しています。登録は対象の名前に対するもので、このイベントや日付には紐づきません。今後の公演の掲載チェックは、各対象の公式経路を確認してから押してください。</p>';
     targets.forEach(function(t){
       var r=chkRows? chkFind(t.kind, t.name): null;
-      h+='<div style="display:flex;gap:8px;align-items:center;padding:5px 0;border-top:1px solid var(--line)"><span style="flex:1;min-width:0;font-size:13.5px"><strong>'+pdEsc(t.name)+'</strong> <span style="color:var(--muted);font-size:12px">'+pdEsc(t.kind)+(chkRows? (r? " ・ 最終確認 "+(r.last||"未確認")+(r.source? "（"+pdEsc(r.source)+"）":""): " ・ 台帳に未登録"): " ・ 読み込み中")+'</span></span>';
+      h+='<div style="padding:5px 0;border-top:1px solid var(--line)"><div style="display:flex;gap:8px;align-items:center"><span style="flex:1;min-width:0;font-size:13.5px"><strong>'+pdEsc(t.name)+'</strong> <span style="color:var(--muted);font-size:12px">'+pdEsc(t.kind)+(chkRows? (r? " ・ 最終確認 "+(r.last||"未確認")+(r.source? "（"+pdEsc(r.source)+"）":""): " ・ 台帳に未登録"): " ・ 読み込み中")+'</span></span>';
       if(chkRows) h+='<button type="button" class="mini-btn" data-mchk="'+(r?"mark":"add")+'" data-mchk-kind="'+pdEsc(t.kind)+'" data-mchk-name="'+pdEsc(t.name)+'">'+(r? "今日確認済みにする": "台帳に追加")+'</button>';
+      if(chkRows) h+='<button type="button" class="mini-btn" data-mchk-note="'+pdEsc(t.kind)+'" data-mchk-name="'+pdEsc(t.name)+'">メモ</button>';
+      h+='</div>';
+      if(mcNoteKey===t.kind+"\t"+t.name){
+        h+='<div style="margin-top:6px"><textarea data-mchk-ta="1" rows="3" style="width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:8px 10px;font:inherit" placeholder="チェック概要（確認の方針・経路の癖・結果の要約）">'+pdEsc(r&&r.note||"")+'</textarea><div style="display:flex;gap:6px;margin-top:4px"><button type="button" class="mini-btn" data-mchk-save="'+pdEsc(t.kind)+'" data-mchk-name="'+pdEsc(t.name)+'">メモを保存</button><button type="button" class="mini-btn" data-mchk-cancel="1">やめる</button></div></div>';
+      } else if(r && r.note){
+        h+='<div style="font-size:12.5px;color:var(--muted);white-space:pre-wrap;margin-top:3px">チェック概要: '+pdEsc(r.note)+'</div>';
+      }
       h+='</div>';
     });
     h+='</div>';
     box.innerHTML=h;
+    box.querySelectorAll("[data-mchk-note]").forEach(function(b){ b.onclick=function(){ mcNoteKey=b.getAttribute("data-mchk-note")+"\t"+b.getAttribute("data-mchk-name"); render(); }; });
+    box.querySelectorAll("[data-mchk-cancel]").forEach(function(b){ b.onclick=function(){ mcNoteKey=""; render(); }; });
+    box.querySelectorAll("[data-mchk-save]").forEach(function(b){ b.onclick=async function(){
+      var ta=box.querySelector("[data-mchk-ta]"); var note=ta? ta.value: "";
+      var kind=b.getAttribute("data-mchk-save"), name=b.getAttribute("data-mchk-name");
+      var r=chkFind(kind, name);
+      var ok=await chkSaveNote(kind, name, note, r? r.last: "", r? r.source: "");
+      toast(ok? "メモを保存しました（送信済み）": "送信できませんでした");
+      if(ok){ mcNoteKey=""; render(); }
+    }; });
     box.querySelectorAll("[data-mchk]").forEach(function(b){ b.onclick=async function(){
       var mode=b.getAttribute("data-mchk"), kind=b.getAttribute("data-mchk-kind"), name=b.getAttribute("data-mchk-name");
       var ok=await tagSendPayload({ kind:(mode==="mark"? "checkMark": "checkAdd"), targetKind:kind, name:name, source:"スマホ管理画面", submitter:"admin", _subject:name });
@@ -14624,6 +14662,7 @@ function fillChkBlock(box, kind, name){
   var kindLabel= kind==="artist"? "アーティスト": kind==="venue"? "会場": kind==="organizer"? "主催者": "";
   if(!kindLabel){ box.innerHTML=""; return; }
   var namePart= kind==="venue"? String(name||"").split("（")[0] : String(name||"");
+  var blkNoteOpen=false;
   function render(){
     var r=chkRows? (chkFind(kindLabel, name) || chkFind(kindLabel, namePart)): null;
     var prof=null;
@@ -14639,10 +14678,25 @@ function fillChkBlock(box, kind, name){
     h+='<div style="display:flex;gap:6px;flex-wrap:wrap">';
     if(chkRows) h+='<button type="button" class="mini-btn" data-chk-act="1">'+(r? "今日確認済みにする": "台帳に追加")+'</button>';
     h+='<button type="button" class="mini-btn" data-chk-list="1">チェック対象一覧を開く</button>';
-    h+='</div></div>';
+    if(chkRows) h+='<button type="button" class="mini-btn" data-b-note-open="1">'+(r&&r.note? "メモを編集": "メモを書く")+'</button>';
+    h+='</div>';
+    if(r && r.note && !blkNoteOpen) h+='<p style="font-size:12.5px;color:var(--muted);white-space:pre-wrap;line-height:1.6;margin:8px 0 0">チェック概要: '+pdEsc(r.note)+'</p>';
+    if(blkNoteOpen) h+='<div style="margin-top:8px"><textarea data-b-note-ta="1" rows="3" style="width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:8px 10px;font:inherit" placeholder="チェック概要（確認の方針・経路の癖・結果の要約）">'+pdEsc(r&&r.note||"")+'</textarea><div style="display:flex;gap:6px;margin-top:4px"><button type="button" class="mini-btn" data-b-note-save="1">メモを保存</button><button type="button" class="mini-btn" data-b-note-cancel="1">やめる</button></div></div>';
+    h+='</div>';
     box.innerHTML=h;
     var lb=box.querySelector("[data-chk-list]");
     if(lb) lb.onclick=function(){ openCheckAdmin(); };
+    var no=box.querySelector("[data-b-note-open]");
+    if(no) no.onclick=function(){ blkNoteOpen=true; render(); };
+    var nc=box.querySelector("[data-b-note-cancel]");
+    if(nc) nc.onclick=function(){ blkNoteOpen=false; render(); };
+    var ns=box.querySelector("[data-b-note-save]");
+    if(ns) ns.onclick=async function(){
+      var ta=box.querySelector("[data-b-note-ta]"); var note=ta? ta.value: "";
+      var ok=await chkSaveNote(kindLabel, namePart, note, r? r.last: "", r? r.source: "");
+      toast(ok? "メモを保存しました（送信済み）": "送信できませんでした");
+      if(ok){ blkNoteOpen=false; loadCheckLedger(true, render); }
+    };
     var ab=box.querySelector("[data-chk-act]");
     if(ab) ab.onclick=async function(){
       var ok=await tagSendPayload({ kind:(r? "checkMark": "checkAdd"), targetKind:kindLabel, name:namePart, source:"スマホ管理画面", submitter:"admin", _subject:namePart });
