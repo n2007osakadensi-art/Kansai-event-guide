@@ -1900,7 +1900,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v667';
+  window.__kgShell='v668';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2950,6 +2950,15 @@
 .df-chip{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 12px;font-size:13px;min-height:36px;cursor:pointer}
 .df-chip.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
 .kg-day-btns{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;-webkit-overflow-scrolling:touch}
+.tl-date-h{margin:18px 0 6px;font-size:14px;color:var(--ink)}
+.tl-date-h:first-child{margin-top:2px}
+.tl-row{display:flex;gap:10px;align-items:flex-start;padding:10px 6px;border-bottom:1px solid var(--line);cursor:pointer}
+.tl-row.ended{opacity:.55}
+.tl-time{flex:0 0 52px;font-weight:700;font-size:13px;color:var(--accent);padding-top:1px}
+.tl-main{flex:1;min-width:0}
+.tl-title{font-weight:700;font-size:14.5px;line-height:1.35}
+.tl-sub{font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.4}
+.tl-fav{flex:0 0 auto;border:none;background:none;font-size:17px;color:var(--heart);cursor:pointer;padding:2px 4px;min-width:32px;min-height:32px}
 .kg-day-list{display:flex;flex-direction:column;gap:6px;margin:0 0 6px}
 .kg-day-list .df-chip{text-align:left;border-radius:12px}
 .kg-day-menu-list{display:flex;flex-direction:column;gap:6px;margin-top:6px}
@@ -8162,6 +8171,27 @@ function gridChunkHTML(from, to){
   }
   return html;
 }
+function kgListStyle(){ return (typeof prefs!=="undefined" && ["rows","calendar"].indexOf(prefs.listStyle)>=0)? prefs.listStyle : "cards"; }
+function tlRowHTML(ev){
+  var t="時刻未定";
+  if(ev.startMin!=null){ var hh=Math.floor(ev.startMin/60), mm=ev.startMin%60; t=(hh<10?"0":"")+hh+":"+(mm<10?"0":"")+mm; }
+  var perfs=(ev._perfList||[]).slice(0,3).join("、");
+  return '<div class="tl-row'+(isEnded(ev)?" ended":"")+'" data-tlrow="1" data-id="'+esc(ev.id)+'"'+(ev._segDate?' data-segdate="'+esc(ev._segDate)+'"':"")+' role="button" tabindex="0">'
+    + '<div class="tl-time">'+esc(t)+'</div>'
+    + '<div class="tl-main"><div class="tl-title">'+esc(ev.title)+'</div>'
+    + '<div class="tl-sub">'+esc(ev.venue||"")+(perfs? " ・ "+esc(perfs): "")+(ev.price? " ・ "+esc(ev.price): "")+'</div></div>'
+    + '<button type="button" class="tl-fav" data-fav="'+esc(ev.id)+'" aria-label="'+esc(ev.title)+' をお気に入り">'+(favEvents.has(String(ev.id))? "♥":"♡")+'</button>'
+    + '</div>';
+}
+function gridChunkRowsHTML(from, to){
+  var html="", lastDate= from>0? (currentList[from-1]||{}).date: null;
+  for(var i=from;i<to;i++){
+    var ev=currentList[i];
+    if(ev.date!==lastDate){ html+='<h3 class="tl-date-h">'+esc(fmtDate(ev.date))+'</h3>'; lastDate=ev.date; }
+    html+=tlRowHTML(ev);
+  }
+  return html;
+}
 function renderGrid(){
   /* 特集ビューではカード（サムネイル）の枠を特集の世界観に切り替える（v56） */
   if(els.grid){ els.grid.classList.toggle("grid-xmas", view==="christmas"); els.grid.classList.toggle("grid-expo", view==="expo"); }
@@ -8190,6 +8220,11 @@ function renderGrid(){
     return;
   }
   gridShown=Math.min(PAGE_SIZE, currentList.length);
+  if(kgListStyle()==="rows"){
+    els.grid.innerHTML=gridChunkRowsHTML(0, gridShown);
+    updateMore();
+    return;
+  }
   els.grid.innerHTML=gridChunkHTML(0, gridShown);
   wireCardImages(els.grid);
   updateMore();
@@ -8308,6 +8343,7 @@ function render(){
   try{ renderInner(); }catch(e){ kgRenderError('render', e); }
 }
 function renderInner(){
+  if(kgListStyle()==="calendar" && (view==="all" || view==="home")) view="calendar";
   if(deepLinkDone && view!=="artistDetail" && view!=="venueDetail" && !(els.overlay && els.overlay.classList.contains("open")) && !(typeof profSheetState!=="undefined" && profSheetState.open)) kgClearPageHash();
   kgUiRestoreKick();
   kgSyncSearchingClass();
@@ -8457,7 +8493,7 @@ function renderInner(){
       if(zg) dsEl.innerHTML+=zg;
     }
   }
-  els.grid.style.display = empty? "none":"grid";
+  els.grid.style.display = empty? "none": (kgListStyle()==="rows"? "block":"grid");
 }
 
 /* ---------- plan ---------- */
@@ -11511,7 +11547,7 @@ function renderListPicker(){
    おすすめはスコア式で、適用先はホームの棚「あなたへのおすすめ」と
    並び替え「おすすめ順」だけ。一覧の並び順・絞り込みの初期値には干渉しない */
 var LS_PREFS="kg_trial_prefs_v1", LS_LEARN="kg_trial_learn_v1";
-function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", periodStyle:"single", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true}; }
+function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", periodStyle:"single", listStyle:"cards", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true}; }
 function loadPrefs(){
   try{
     var o=JSON.parse(localStorage.getItem(LS_PREFS)||"null");
@@ -11534,7 +11570,7 @@ function loadPrefs(){
       p.tlFollowSort = o.tlFollowSort==="new" ? "new" : "date";
       /* マイTTの設定（v451で許可リスト入り。入れないと再読み込み・同期のたびに消える） */
       p.myttViewDefault = o.myttViewDefault==="time" ? "time" : "venue";
-      p.myttSwitchStyle = ["swipe","buttons","dropdown","menu"].indexOf(o.myttSwitchStyle)>=0 ? o.myttSwitchStyle : "dropdown"; p.periodStyle = o.periodStyle==="split" ? "split" : "single";
+      p.myttSwitchStyle = ["swipe","buttons","dropdown","menu"].indexOf(o.myttSwitchStyle)>=0 ? o.myttSwitchStyle : "dropdown"; p.periodStyle = o.periodStyle==="split" ? "split" : "single"; p.listStyle = ["rows","calendar"].indexOf(o.listStyle)>=0 ? o.listStyle : "cards";
       p.myttTkMinDefault = (typeof o.myttTkMinDefault==="number") ? o.myttTkMinDefault : null;
       p.myttMarginMin = (typeof o.myttMarginMin==="number") ? o.myttMarginMin : null;
       p.myttNoticesOff=!!o.myttNoticesOff; p.myttGuideOff=!!o.myttGuideOff; p.myttGapOff=!!o.myttGapOff; p.myttCdOff=!!o.myttCdOff; p.myttTkDefault=!!o.myttTkDefault; p.myttShareTk=!!o.myttShareTk; p.myttAllVenuesOff=!!o.myttAllVenuesOff; p.mpMergeFlow=!!o.mpMergeFlow; p.myttSwipeJump=(o.myttSwipeJump!==false);
@@ -11969,6 +12005,11 @@ function renderPrefsView(){
     + '<button type="button" data-pf-band="week" class="'+(prefs.topBand==="week"?"on":"")+'" aria-pressed="'+(prefs.topBand==="week")+'">週間カレンダーのみ</button>'
     + '<button type="button" data-pf-band="none" class="'+(prefs.topBand==="none"?"on":"")+'" aria-pressed="'+(prefs.topBand==="none")+'">両方出さない</button>'
     + '</div><p class="pf-sv-note">トップページ上部の帯です。週間カレンダーは今週の件数と自分の予定の印が出て、タップするとその日のカレンダーが開きます。</p></div>'
+    + '<div class="pf-startview"><span class="pf-sv-label">一覧の表示形式</span><div class="cal-scope pf-sv-scope" role="group" aria-label="一覧の表示形式の切り替え">'
+    + '<button type="button" data-pf-liststyle="cards" class="'+(prefs.listStyle!=="rows"&&prefs.listStyle!=="calendar"?"on":"")+'" aria-pressed="'+(prefs.listStyle!=="rows"&&prefs.listStyle!=="calendar")+'">カード</button>'
+    + '<button type="button" data-pf-liststyle="rows" class="'+(prefs.listStyle==="rows"?"on":"")+'" aria-pressed="'+(prefs.listStyle==="rows")+'">タイムライン風</button>'
+    + '<button type="button" data-pf-liststyle="calendar" class="'+(prefs.listStyle==="calendar"?"on":"")+'" aria-pressed="'+(prefs.listStyle==="calendar")+'">カレンダー</button>'
+    + '</div><p class="pf-sv-note">イベント一覧の見せ方です。カードは写真つきのカード、タイムライン風は時刻順の行で流れを見る形、カレンダーは月・週のカレンダー表示になります（トップの一覧がカレンダーになります）。</p></div>'
     + '<div class="pf-startview"><span class="pf-sv-label">期間イベントの表示</span><div class="cal-scope pf-sv-scope" role="group" aria-label="期間イベントの表示の切り替え">'
     + '<button type="button" data-pf-period="single" class="'+(prefs.periodStyle!=="split"?"on":"")+'" aria-pressed="'+(prefs.periodStyle!=="split")+'">1件にまとめて表示</button>'
     + '<button type="button" data-pf-period="split" class="'+(prefs.periodStyle==="split"?"on":"")+'" aria-pressed="'+(prefs.periodStyle==="split")+'">日ごとに分けて表示</button>'
@@ -12062,6 +12103,7 @@ document.getElementById("prefsBody").addEventListener("click", function(e){
   var svw=e.target.closest("[data-pf-start]"); if(svw){ prefs.startView = svw.getAttribute("data-pf-start")==="feed" ? "feed" : "list"; savePrefs(); renderPrefsView(); toast(prefs.startView==="feed" ? "最初のページをタイムラインにしました" : "最初のページを通常（イベント一覧）にしました"); return; }
   var bd=e.target.closest("[data-pf-band]"); if(bd){ var bv=bd.getAttribute("data-pf-band"); prefs.topBand=["both","ticker","week","none"].indexOf(bv)>=0? bv : "both"; savePrefs(); renderPrefsView(); render(); toast("トップページの帯を変更しました"); return; }
   var pd2=e.target.closest("[data-pf-period]"); if(pd2){ prefs.periodStyle= pd2.getAttribute("data-pf-period")==="split"? "split": "single"; savePrefs(); renderPrefsView(); render(); toast("期間イベントの表示を変更しました"); return; }
+  var ls2=e.target.closest("[data-pf-liststyle]"); if(ls2){ var lv2=ls2.getAttribute("data-pf-liststyle"); prefs.listStyle= ["rows","calendar"].indexOf(lv2)>=0? lv2: "cards"; savePrefs(); renderPrefsView(); render(); toast("一覧の表示形式を変更しました"); return; }
   var svs=e.target.closest("[data-pf-svstyle]"); if(svs){ prefs.svStyle = svs.getAttribute("data-pf-svstyle")==="board" ? "board" : "flow"; savePrefs(); renderPrefsView(); toast("スクリーンセーバの表示を切り替えました"); return; }
   var sva=e.target.closest("[data-pf-svauto]"); if(sva){ var av=parseInt(sva.getAttribute("data-pf-svauto"),10); prefs.svAuto=[0,3,5,10].indexOf(av)>=0? av:0; savePrefs(); renderPrefsView(); if(typeof svResetIdle==="function") svResetIdle(); toast(prefs.svAuto? "操作がないと"+prefs.svAuto+"分でスクリーンセーバを開始します" : "スクリーンセーバの自動開始をやめました"); return; }
   var tm=e.target.closest("[data-pf-tickermode]"); if(tm){ var tv=tm.getAttribute("data-pf-tickermode"); prefs.tickerMode=["mix","mine","hot","fresh"].indexOf(tv)>=0? tv:"mix"; savePrefs(); tickerCache=null; renderPrefsView(); toast("流れる文字の内容を切り替えました"); return; }
@@ -12374,11 +12416,15 @@ els.grid.addEventListener("click", function(e){
   if(upb){ e.stopPropagation(); kgSetPageHash("#/"+upb.getAttribute("data-upkind")+"/"+encodeURIComponent(upb.getAttribute("data-upname"))); return; }
   var fb=e.target.closest("[data-fav]");
   if(fb){ e.stopPropagation(); toggleFav(fb.getAttribute("data-fav")); render(); return; }
+  var tlr=e.target.closest("[data-tlrow]");
+  if(tlr){ var evr=allEvents.concat(specialEvents).find(function(x){ return String(x.id)===tlr.getAttribute("data-id"); }); if(evr){ var sgr=tlr.getAttribute("data-segdate"); if(sgr) evr._daySelKey="date:"+sgr; openModal(evr); } return; }
   var card=e.target.closest(".card");
   if(card){ var ev=allEvents.concat(specialEvents).find(function(x){ return String(x.id)===card.getAttribute("data-id"); }); if(ev){ var sg=card.getAttribute("data-segdate"); if(sg) ev._daySelKey="date:"+sg; openModal(ev); } }
 });
 els.grid.addEventListener("keydown", function(e){
   if(e.key!=="Enter"&&e.key!==" ") return;
+  var tlr2=e.target.closest("[data-tlrow]");
+  if(tlr2){ e.preventDefault(); var evr2=allEvents.concat(specialEvents).find(function(x){ return String(x.id)===tlr2.getAttribute("data-id"); }); if(evr2){ var sgr2=tlr2.getAttribute("data-segdate"); if(sgr2) evr2._daySelKey="date:"+sgr2; openModal(evr2); } return; }
   var card=e.target.closest(".card"); if(!card) return;
   e.preventDefault();
   var ev=allEvents.concat(specialEvents).find(function(x){ return String(x.id)===card.getAttribute("data-id"); }); if(ev){ var sg=card.getAttribute("data-segdate"); if(sg) ev._daySelKey="date:"+sg; openModal(ev); }
@@ -18372,6 +18418,7 @@ els.moreBtn.addEventListener("click", function(){
   var start=gridShown;
   gridShown=Math.min(gridShown+PAGE_SIZE, currentList.length);
   if(gridShown<=start) return;
+  if(kgListStyle()==="rows"){ els.grid.insertAdjacentHTML("beforeend", gridChunkRowsHTML(start, gridShown)); updateMore(); return; }
   els.grid.insertAdjacentHTML("beforeend", gridChunkHTML(start, gridShown));
   wireCardImages(els.grid);
   updateMore();
