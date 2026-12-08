@@ -1899,7 +1899,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v649';
+  window.__kgShell='v650';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -5534,6 +5534,71 @@ function shafuLevel(ev){
   if(s<1080) return 2;
   return 1;
 }
+/* 出演者まわりの検索素材（名前・読み・別名・辞書・メンバー名）。
+   searchHay と日にち別索引（segDatesForQuery）で共用する */
+function perfHayParts(ev){
+  var out=[];
+  (ev._perfList||[]).forEach(function(p){
+    out.push(p);
+    if(readingByName[p]) out.push(readingByName[p]);
+    var ap=artistProfileFor(p);
+    if(ap && ap.al && ap.al.length) out.push(ap.al.join(" "));
+    var dw=hayDictWords(p); if(dw.length) out.push(dw.join(" "));
+    /* グループならメンバー名でも探せるようにする（検索の設定で切れる） */
+    if(searchSettings.members){ var mems=groupMembers(p); if(mems.length) out.push(mems.join(" ")); }
+  });
+  return out;
+}
+/* 出演者を除いた検索素材（タイトル・会場・主催・日付など、その公演自体の情報）。
+   日にち別索引で「検索語が公演自体に当たっているか」の判定に使う */
+function searchHayOwn(ev){
+  if(ev._hayOwn) return ev._hayOwn;
+  var parts=[ev.title, ev.venue, ev.vs, ev.category, ev.categories, ev.area, ev.prefecture, ev.organizerName, ev.date];
+  dateHayVariants(ev.date).forEach(function(v){ parts.push(v); });
+  if(ev.dateEnd){ parts.push(ev.dateEnd); dateHayVariants(ev.dateEnd).forEach(function(v){ parts.push(v); }); }
+  if(searchSettings.desc && ev.description) parts.push(ev.description);
+  tagsOf(ev).forEach(function(t){ parts.push(t.tag); });
+  var tdw=hayDictWords(ev.title); if(tdw.length) parts.push(tdw.join(" "));
+  var vdw=hayDictWords(ev.venue); if(vdw.length) parts.push(vdw.join(" "));
+  venueVariants(ev.venue).forEach(function(vv){ if(vv!==ev.venue) parts.push(vv); });
+  var vp=venueProfileFor(ev.venue);
+  if(vp){
+    if(vp.n) parts.push(vp.n);
+    if(vp.al && vp.al.length) parts.push(vp.al.join(" "));
+    if(vp.ad){ parts.push(vp.ad); addressVariants(vp.ad).forEach(function(av){ if(av!==vp.ad) parts.push(av); }); }
+    if(vp.n){ var ndw=hayDictWords(vp.n); if(ndw.length) parts.push(ndw.join(" ")); venueVariants(vp.n).forEach(function(vv){ if(vv!==vp.n) parts.push(vv); }); }
+  }
+  var sfLv=shafuLevel(ev); if(sfLv>0) parts.push("社不 社不"+sfLv+" しゃふ しゃふ"+sfLv);
+  ev._hayOwn=normSearch(parts.filter(Boolean).join(" "));
+  return ev._hayOwn;
+}
+/* 日にち別検索（v650、Kota発案）: 期間公演に日別公演が関連付いているとき、
+   検索語が「その日の出演者」にだけ当たる場合は、その日付だけを有効な
+   ヒット日として返す。公演自体（タイトル・会場など）に当たる検索や、
+   全日に当たる検索では null（従来どおり期間全体でヒット）。
+   contentPass の期間判定でだけ使い、掲載・表示の仕組みは変えない */
+function segDatesForQuery(ev){
+  var days=dayEventsOf(ev);
+  if(!days.length) return null;
+  var raw=String(query||"").trim(); if(!raw) return null;
+  var q=normSearch(raw.replace(/\s+/g," "));
+  var terms=andTermsOf(raw);
+  function matches(hay){
+    if(q && hay.indexOf(q)>=0) return true;
+    if(terms){ for(var i=0;i<terms.length;i++){ var tq=normSearch(terms[i]); if(tq && hay.indexOf(tq)<0) return false; } return true; }
+    return false;
+  }
+  if(matches(searchHayOwn(ev))) return null;
+  var dates=[], seen={};
+  days.forEach(function(dv){
+    if(dv._segHay==null) dv._segHay=normSearch(perfHayParts(dv).join(" "));
+    if(matches(dv._segHay) && !seen[dv.date]){ seen[dv.date]=1; dates.push(dv.date); }
+  });
+  if(!dates.length) return null;
+  var allDates={}; days.forEach(function(dv){ allDates[dv.date]=1; });
+  if(dates.length>=Object.keys(allDates).length) return null;
+  return dates;
+}
 function searchHay(ev){
   if(ev._hay) return ev._hay;
   var parts=[ev.title, ev.venue, ev.vs, ev.performers, ev.category, ev.categories, ev.area, ev.prefecture, ev.organizerName, ev.date];
@@ -5541,14 +5606,7 @@ function searchHay(ev){
   if(ev.dateEnd){ parts.push(ev.dateEnd); dateHayVariants(ev.dateEnd).forEach(function(v){ parts.push(v); }); }
   /* 検索対象は イベント名・出演者・会場・主催（＋辞書・読み・メンバー名）に限る。
      説明文（文章）からは引っ掛けない（Kota指示 2026-11-29、v285で除外）。 */
-  ev._perfList.forEach(function(p){
-    if(readingByName[p]) parts.push(readingByName[p]);
-    var ap=artistProfileFor(p);
-    if(ap && ap.al && ap.al.length) parts.push(ap.al.join(" "));
-    var dw=hayDictWords(p); if(dw.length) parts.push(dw.join(" "));
-    /* グループならメンバー名でも探せるようにする（検索の設定で切れる） */
-    if(searchSettings.members){ var mems=groupMembers(p); if(mems.length) parts.push(mems.join(" ")); }
-  });
+  perfHayParts(ev).forEach(function(x){ parts.push(x); });
   if(searchSettings.desc && ev.description) parts.push(ev.description);
   tagsOf(ev).forEach(function(t){ parts.push(t.tag); });
   var tdw=hayDictWords(ev.title); if(tdw.length) parts.push(tdw.join(" "));
@@ -6140,6 +6198,10 @@ function contentPass(ev, opts){
   /* 期間は明示フィルタ（期間プリセット・日付指定）だけが効く。
      検索語から期間・料金・曜日を読み取ることはしない。
      候補選択でも手入力でも同じに効かせる（v103） */
+  /* 日にち別検索（v650）: 検索語がその日の出演者にだけ当たる期間公演は、
+     期間判定をヒットした日付との重なりで見る */
+  var segScope=(opts.qOverride!=null||opts.qSound!=null)? null : segDatesForQuery(ev);
+  ev._segHit=segScope;
   var range=null;
   if(!opts.ignorePeriod){
     if(dateFrom||dateTo){ range=[dateFrom||"0000-01-01", dateTo||"9999-12-31"]; }
@@ -6147,7 +6209,12 @@ function contentPass(ev, opts){
   }
   if(range){
     if(!ev.date) return false;
-    if(ev.date>range[1] || effectiveEnd(ev)<range[0]) return false;
+    if(segScope){
+      var sok=false;
+      for(var sgi=0; sgi<segScope.length; sgi++){ if(segScope[sgi]>=range[0] && segScope[sgi]<=range[1]){ sok=true; break; } }
+      if(!sok) return false;
+    }
+    else if(ev.date>range[1] || effectiveEnd(ev)<range[0]) return false;
   }
   if(exact) return exactMatch(ev, exact);
   /* 類音展開の候補照合（v289）: キーワードだけを指定の近い読みに差し替えて判定する。
@@ -9654,11 +9721,14 @@ function kgUnmountCircuitMap(){
    それぞれ独立した掲載として併存する方式と対になる）。日別公演が無い
    期間イベントには出ない */
 function dayEventsOf(ev){
-  if(!ev || !ev.dateEnd || ev.dateEnd<=ev.date) return [];
+  if(!ev) return [];
+  if(ev._dayEvs!==undefined) return ev._dayEvs;
+  if(!ev.dateEnd || ev.dateEnd<=ev.date){ ev._dayEvs=[]; return ev._dayEvs; }
   var out=relatedEventsOf(ev).filter(function(e2){
     return e2.date>=ev.date && e2.date<=ev.dateEnd && (!e2.dateEnd || e2.dateEnd<ev.dateEnd || e2.date>ev.date);
   });
   out.sort(function(a,b){ if(a.date!==b.date) return a.date<b.date?-1:1; var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin; return as-bs; });
+  ev._dayEvs=out;
   return out;
 }
 function dayBodyHTML(dev){
@@ -18387,6 +18457,7 @@ function tlChipsHTML(ev){
   if(ev._pending) chips.push('<span class="tl-chip pend">反映待ち</span>');
   if(favEvents.has(String(ev.id))) chips.push('<span class="tl-chip">♥ お気に入り</span>');
   if(hasOshi(ev)) chips.push('<span class="tl-chip oshi">★ 推し出演：'+esc(oshiIn(ev).join("、"))+'</span>');
+  if(ev._segHit && ev._segHit.length) chips.push('<span class="tl-chip">'+ev._segHit.map(function(d){ return (+d.slice(5,7))+"/"+(+d.slice(8,10)); }).join("・")+' の出演でヒット</span>');
   recoReasonsFor(ev, prefs).forEach(function(r){ chips.push('<span class="tl-chip">'+esc(r)+'</span>'); });
   return chips.length? '<div class="tl-chips">'+chips.join("")+'</div>' : "";
 }
