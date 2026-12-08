@@ -589,6 +589,7 @@
     fetch('assets/venues.json').then(function (r) { return r.json(); }).then(function (j) {
       venueKeys = Object.keys(j || {});
       venueProfByKey = j || {};
+      buildVenueCanon();
       venuesLoading = false;
       // 読み込みが終わった時点で会場欄に文字があれば、候補を出し直す
       var vi = $('ke-venue');
@@ -621,7 +622,47 @@
     for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
     return dp[m][n];
   }
-  function resolveVenueKey(name) {
+  /* 会場サジェスト用の正規化: 同じ実在会場の別表記キー（他プロフィールの別名に
+     載っているキー、同じ自治体で名称骨格が短い正式名の末尾に一致するキー）は
+     正のキーに寄せ、候補には正の会場名だけを出す。データ自体は変えない */
+  var venueCanon = {};
+  function canonVenueKey(k) { var seen = {}; while (venueCanon[k] && !seen[k]) { seen[k] = 1; k = venueCanon[k]; } return k; }
+  function buildVenueCanon() {
+    venueCanon = {};
+    var aliasOwner = {};
+    venueKeys.forEach(function (k) { var al = (venueProfByKey[k] && venueProfByKey[k].al) || []; al.forEach(function (a) { if (!(a in aliasOwner)) aliasOwner[a] = k; }); });
+    venueKeys.forEach(function (k) { var o = aliasOwner[venueNamePart(k)]; if (o && o !== k) venueCanon[k] = o; });
+    venueKeys.forEach(function (k) {
+      if (venueCanon[k] || /（[^（）]+）$/.test(k)) return;
+      var cands = venueKeys.filter(function (c) { return c !== k && venueNamePart(c) === k; });
+      var r = prefPickVenue(cands); if (r) venueCanon[k] = r;
+    });
+    var byMuni = {};
+    venueKeys.forEach(function (k) { var m = /（([^（）]+)）$/.exec(k); if (m) (byMuni[m[1]] = byMuni[m[1]] || []).push(k); });
+    Object.keys(byMuni).forEach(function (m) {
+      var ks = byMuni[m].slice().sort(function (a, b) { return venueSkel(venueNamePart(a)).length - venueSkel(venueNamePart(b)).length; });
+      ks.forEach(function (k) {
+        if (venueCanon[k]) return;
+        var sk = venueSkel(venueNamePart(k)); if (!sk) return;
+        for (var i = 0; i < ks.length; i++) {
+          var c = ks[i]; if (c === k) continue;
+          var cs = venueSkel(venueNamePart(c));
+          if (cs && cs.length < sk.length && sk.slice(sk.length - cs.length) === cs) { venueCanon[k] = c; break; }
+        }
+      });
+    });
+  }
+  function venueSugHits(q) {
+    var hits = [], seen = {};
+    for (var vi = 0; vi < venueKeys.length && hits.length < 8; vi++) {
+      if (venueKeys[vi].indexOf(q) < 0) continue;
+      var ck = canonVenueKey(venueKeys[vi]);
+      if (!seen[ck]) { seen[ck] = 1; hits.push(ck); }
+    }
+    return hits;
+  }
+  function resolveVenueKey(name) { var r0 = resolveVenueKeyRaw(name); return r0 ? canonVenueKey(r0) : ''; }
+  function resolveVenueKeyRaw(name) {
     var q = String(name || '').trim(); if (!q || !venueKeys.length) return '';
     if (venueKeys.indexOf(q) >= 0) return q;
     var np = venueNamePart(q), nq = normVenueName(np);
@@ -758,8 +799,7 @@
     var q = venueInput.value.trim();
     if (!venueKeys.length) loadVenues();
     if (!q || !venueKeys.length) { hideVenueSug(); return; }
-    var hits = [];
-    for (var vi = 0; vi < venueKeys.length && hits.length < 8; vi++) { if (venueKeys[vi].indexOf(q) >= 0) hits.push(venueKeys[vi]); }
+    var hits = venueSugHits(q);
     if (!hits.length) { hideVenueSug(); return; }
     venueSug.innerHTML = hits.map(function (k) { return '<button type="button" data-vsug="' + k.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '">' + k.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</button>'; }).join('');
     venueSug.classList.add('show');
@@ -780,8 +820,7 @@
     var showNextVenueSug = function () {
       var q = nextVenueInput.value.trim();
       if (!q || !venueKeys.length) { hideNextVenueSug(); return; }
-      var hits = [];
-      for (var vi2 = 0; vi2 < venueKeys.length && hits.length < 8; vi2++) { if (venueKeys[vi2].indexOf(q) >= 0) hits.push(venueKeys[vi2]); }
+      var hits = venueSugHits(q);
       if (!hits.length) { hideNextVenueSug(); return; }
       nextVenueSug.innerHTML = hits.map(function (k) { return '<button type="button" data-vsug="' + k.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '">' + k.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</button>'; }).join('');
       nextVenueSug.classList.add('show');
@@ -834,6 +873,7 @@
     // 正式キーが一意に定まる書き方（名称のみ・前方一致）なら、正式キーへ補完してエリアも入れる
     if (!venueKeys.length) { loadVenues(); return; }
     var cands = venueKeys.filter(function (k) { return k.split('（')[0] === v || k.indexOf(v) === 0; });
+    cands = cands.map(function (k) { return canonVenueKey(k); }).filter(function (k, i, a) { return a.indexOf(k) === i; });
     if (cands.length === 1) { venueInput.value = cands[0]; applyVenueArea(cands[0]); }
   });
   $('ke-split').onclick = function () {
@@ -2591,8 +2631,7 @@ function normalizeTimeLabel(s) {
       var q = inp.value.trim();
       if (!venueKeys.length) loadVenues();
       if (!q || !venueKeys.length) { hideSug(); return; }
-      var hits = [];
-      for (var vi = 0; vi < venueKeys.length && hits.length < 8; vi++) { if (venueKeys[vi].indexOf(q) >= 0) hits.push(venueKeys[vi]); }
+      var hits = venueSugHits(q);
       if (!hits.length) { hideSug(); return; }
       sug.innerHTML = hits.map(function (k) { return '<button type="button" data-vsug="' + escA(k) + '">' + escT(k) + '</button>'; }).join('');
       sug.classList.add('show');
