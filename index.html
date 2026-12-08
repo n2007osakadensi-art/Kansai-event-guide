@@ -422,6 +422,7 @@
   .psheet.open{display:block}
   .psheet-panel{position:absolute;left:0;right:0;bottom:0;top:5%;background:var(--surface);color:var(--ink);border-radius:20px 20px 0 0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;max-height:95vh;max-height:95dvh}
   @media(min-width:700px){.psheet-panel{left:50%;right:auto;width:640px;margin-left:-320px}}
+  @media(min-width:1100px){ #admSheet .psheet-panel, #chkSheet .psheet-panel, #dfSheet .psheet-panel, #pdSheet .psheet-panel, #anSheet .psheet-panel, #holdSheet .psheet-panel, #dictSheet .psheet-panel, #ntcSheet .psheet-panel{ width:min(1180px,96vw); margin-left:calc(min(1180px,96vw)/-2); } .chk-grid{ display:grid; grid-template-columns:1fr 1fr; gap:0 20px; } }
   .psheet .prof-cover{border-radius:0;margin:0;height:104px}
   .ps-closebar{position:sticky;top:0;z-index:30;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;background:var(--surface);border-bottom:1px solid var(--line)}
   .ps-back{border:1.5px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:999px;padding:8px 14px;font-weight:800;font-size:13px;min-height:38px;cursor:pointer}
@@ -1899,7 +1900,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v659';
+  window.__kgShell='v660';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -8916,6 +8917,7 @@ function renderMp(){
   }
   h+='<div class="mp-sec"><h3 class="mp-sec-h">出演者を選ぶ・イベントを探す</h3><input type="search" class="mp-q" data-mp-q placeholder="イベント名・出演者・会場で検索（空欄ならこの日の全イベント）" value="'+esc(mpState.q||"")+'"><div class="mp-evlist">'+mpEvListHTML(date)+'</div></div>';
   panel.innerHTML=h;
+  if(typeof fillChkBlock==="function") fillChkBlock(document.getElementById("psChk"), kind, name);
 }
 function mpDefaultDate(){
   var d=todayStr();
@@ -14550,9 +14552,15 @@ function renderCheckAdmin(){
   else {
     var list=chkRows.filter(function(r){ return !chkQuery || r.name.indexOf(chkQuery)>=0 || (r.aliases||"").indexOf(chkQuery)>=0; });
     if(!list.length) h+='<p style="font-size:13.5px;color:var(--muted)">台帳に表示する対象がありません。</p>';
+    h+='<div class="chk-grid">';
     list.slice(0,300).forEach(function(r){
-      h+='<div style="display:flex;gap:8px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0 0 6px"><span style="flex:1;min-width:0"><strong style="font-size:14px">'+pdEsc(r.name)+'</strong> <span style="font-size:12px;color:var(--muted)">'+pdEsc(r.kind)+(r.last? " ・ 最終確認 "+pdEsc(r.last)+(r.source? "（"+pdEsc(r.source)+"）":""): " ・ 未確認")+'</span></span><button type="button" class="mini-btn" data-chk-mark="'+pdEsc(r.kind)+'" data-chk-name="'+pdEsc(r.name)+'">今日確認済みにする</button></div>';
+      var rprof=null;
+      try{ rprof= r.kind==="アーティスト"? artistProfileFor(r.name): r.kind==="会場"? venueProfileFor(r.name): r.kind==="主催者"? organizerProfileFor(r.name): null; }catch(e){}
+      var rlinks="";
+      if(rprof){ [["公式サイト", rprof.ws||rprof.linkWeb], ["X", rprof.x||rprof.linkX], ["Instagram", rprof.ig||rprof.i||rprof.linkInstagram]].forEach(function(L){ if(L[1]) rlinks+='<a href="'+pdEsc(L[1])+'" target="_blank" rel="noopener" style="font-size:12.5px;margin-right:10px">'+L[0]+'</a>'; }); }
+      h+='<div style="background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0 0 6px"><div style="display:flex;gap:8px;align-items:center"><span style="flex:1;min-width:0"><strong style="font-size:14px">'+pdEsc(r.name)+'</strong> <span style="font-size:12px;color:var(--muted)">'+pdEsc(r.kind)+(r.last? " ・ 最終確認 "+pdEsc(r.last)+(r.source? "（"+pdEsc(r.source)+"）":""): " ・ 未確認")+'</span></span><button type="button" class="mini-btn" data-chk-mark="'+pdEsc(r.kind)+'" data-chk-name="'+pdEsc(r.name)+'">今日確認済みにする</button></div>'+(rlinks? '<div style="margin-top:3px">'+rlinks+'</div>': "")+'</div>';
     });
+    h+='</div>';
     if(list.length>300) h+='<p style="font-size:12.5px;color:var(--muted)">先頭300件まで表示しています（全'+list.length+'件）。検索で絞ってください。</p>';
   }
   p.innerHTML=h;
@@ -14610,8 +14618,7 @@ function fillModalCheck(ev){
 
 /* プロフィールページ内のチェック管理（管理者・非公開）: スペース版の
    「このアーティスト／会場のチェック管理」と同じ置き方 */
-function fillDirCheck(kind, name){
-  var box=document.getElementById("dirChk");
+function fillChkBlock(box, kind, name){
   if(!box) return;
   if(!kgAdminOn()){ box.innerHTML=""; return; }
   var kindLabel= kind==="artist"? "アーティスト": kind==="venue"? "会場": kind==="organizer"? "主催者": "";
@@ -14620,23 +14627,23 @@ function fillDirCheck(kind, name){
   function render(){
     var r=chkRows? (chkFind(kindLabel, name) || chkFind(kindLabel, namePart)): null;
     var prof=null;
-    try{ prof= kind==="artist"? artistProfileFor(name): kind==="venue"? venueProfileFor(name): (typeof organizerProfileFor==="function"? organizerProfileFor(name): null); }catch(e){}
+    try{ prof= kind==="artist"? artistProfileFor(name): kind==="venue"? venueProfileFor(name): organizerProfileFor(name); }catch(e){}
     var routes="";
     if(prof){
-      var links=[["公式サイト", prof.ws||prof.linkWeb], ["X", prof.x||prof.linkX], ["Instagram", prof.ig||prof.linkInstagram]];
+      var links=[["公式サイト", prof.ws||prof.linkWeb], ["X", prof.x||prof.linkX], ["Instagram", prof.ig||prof.i||prof.linkInstagram]];
       links.forEach(function(L){ if(L[1]) routes+='<a href="'+pdEsc(L[1])+'" target="_blank" rel="noopener" style="font-size:12.5px;margin-right:10px">'+L[0]+'</a>'; });
     }
     var h='<div style="margin-top:16px;border:1px solid var(--teal);border-radius:12px;padding:10px 12px"><p style="font-weight:800;font-size:14px;margin:0">この'+kindLabel+'のチェック管理（非公開）</p>';
     h+='<p style="font-size:12.5px;color:var(--muted);line-height:1.6;margin:4px 0 6px">'+(chkRows? (r? "台帳に登録済み ・ 最終確認 "+(r.last||"未確認")+(r.source? "（"+pdEsc(r.source)+"）":"") : "台帳に未登録です") : "台帳を読み込み中…")+'</p>';
     if(routes) h+='<p style="margin:2px 0 8px">'+routes+'</p>';
     h+='<div style="display:flex;gap:6px;flex-wrap:wrap">';
-    if(chkRows) h+='<button type="button" class="mini-btn" id="dirChkAct">'+(r? "今日確認済みにする": "台帳に追加")+'</button>';
-    h+='<button type="button" class="mini-btn" id="dirChkList">チェック対象一覧を開く</button>';
+    if(chkRows) h+='<button type="button" class="mini-btn" data-chk-act="1">'+(r? "今日確認済みにする": "台帳に追加")+'</button>';
+    h+='<button type="button" class="mini-btn" data-chk-list="1">チェック対象一覧を開く</button>';
     h+='</div></div>';
     box.innerHTML=h;
-    var lb=document.getElementById("dirChkList");
+    var lb=box.querySelector("[data-chk-list]");
     if(lb) lb.onclick=function(){ openCheckAdmin(); };
-    var ab=document.getElementById("dirChkAct");
+    var ab=box.querySelector("[data-chk-act]");
     if(ab) ab.onclick=async function(){
       var ok=await tagSendPayload({ kind:(r? "checkMark": "checkAdd"), targetKind:kindLabel, name:namePart, source:"スマホ管理画面", submitter:"admin", _subject:namePart });
       toast(ok? (r? "確認済みにしました（送信済み）": "台帳に追加しました（送信済み）"): "送信できませんでした");
@@ -14646,6 +14653,7 @@ function fillDirCheck(kind, name){
   if(chkRows) render();
   else { box.innerHTML='<div style="margin-top:16px;font-size:12.5px;color:var(--muted)">チェック管理を読み込み中…</div>'; loadCheckLedger(false, render); }
 }
+function fillDirCheck(kind, name){ fillChkBlock(document.getElementById("dirChk"), kind, name); }
 
 /* ---- 承認待ち ---- */
 var holdRows=null, holdLoading=false;
@@ -24001,6 +24009,7 @@ function renderProfSheet(){
     + (kind==="artist" ? '<div style="margin-top:8px"><button class="modal-fav" type="button" id="psDayBtn">その日の回しスケジュール</button></div>' : "")
     + '<p class="prof-note">'+(kind==="artist" ? "推し登録がフォローです。公演がタイムラインの「フォロー中」に流れます。" : "フォローすると、タイムラインの「フォロー中」に流れます。")+'</p>'
     + '</div>'
+    + '<div id="psChk" style="padding:0 16px"></div>'
     + '<div class="ps-tabs"><button type="button" class="fopt" data-ps-tab="sched" aria-pressed="'+(profSheetState.tab==="sched")+'">スケジュール</button><button type="button" class="fopt" data-ps-tab="info" aria-pressed="'+(profSheetState.tab==="info")+'">情報</button></div>'
     + '<div class="ps-body">';
   if(profSheetState.tab==="sched"){
