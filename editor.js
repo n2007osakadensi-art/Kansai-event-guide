@@ -2189,12 +2189,21 @@ function normalizeTimeLabel(s) {
   }
   function openEditor() { loadDictNames(); resetEditorForm(); applyEditorGate(); refreshDraftBar(); jumpProgress(); if (!dlg.open) dlg.showModal(); }
   /* 詳細モーダルからの導線: 対象イベントがセット済みの状態で開く */
-  window.KGEditorOpenWithId = function (id) {
+  window.KGEditorOpenWithId = function (id, focusId) {
     loadDictNames(); resetEditorForm(); applyEditorGate(); refreshDraftBar();
     $('ke-kind').value = 'edit';
     $('ke-target').value = String(id == null ? '' : id);
     if (!dlg.open) dlg.showModal();
     loadTarget();
+    /* 管理画面の不備の印から来たときは、該当欄までスクロールして目立たせる */
+    if (focusId) setTimeout(function () {
+      var el = $(focusId);
+      if (!el) return;
+      el.scrollIntoView({ block: 'center' });
+      try { el.focus({ preventScroll: true }); } catch (e) {}
+      el.style.outline = '3px solid #b8860b';
+      setTimeout(function () { el.style.outline = ''; }, 2600);
+    }, 400);
   };
   var headerBtn = document.getElementById('kg-editor-open');
   function refreshEditorEntry() { if (headerBtn) headerBtn.hidden = false; }
