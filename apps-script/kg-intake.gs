@@ -1,4 +1,4 @@
-// version: 2026-12-08d
+// version: 2026-12-08e
 /**
  * 関西イベントガイド: 外部AI入力の自動取り込み（Apps Script）
  *
@@ -533,7 +533,10 @@ function ticketLinksCell_(urls) {
 var lines = [];
 (urls || []).forEach(function (u) {
 u = String(u || '').trim();
-if (u) lines.push(ticketSiteLabel_(u) + '|' + u);
+if (!u) return;
+var li = u.indexOf('|');
+if (li > 0 && /^https?:\/\//i.test(u.slice(li + 1))) { lines.push(u.slice(0, li).trim() + '|' + u.slice(li + 1).trim()); return; }
+lines.push(ticketSiteLabel_(u) + '|' + u);
 });
 return lines.join('\n');
 }
@@ -552,9 +555,12 @@ lines.push(line.indexOf('|') >= 0? line: ticketSiteLabel_(url) + '|' + url);
 });
 (urls || []).forEach(function (u) {
 u = String(u || '').trim();
-if (!u || seen[u]) return;
-seen[u] = true;
-lines.push(ticketSiteLabel_(u) + '|' + u);
+if (!u) return;
+var li2 = u.indexOf('|');
+var url2 = (li2 > 0 && /^https?:\/\//i.test(u.slice(li2 + 1))) ? u.slice(li2 + 1).trim() : u;
+if (seen[url2]) return;
+seen[url2] = true;
+lines.push(url2 !== u ? u.slice(0, li2).trim() + '|' + url2 : ticketSiteLabel_(url2) + '|' + url2);
 });
 return lines.join('\n');
 }
