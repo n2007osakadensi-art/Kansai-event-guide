@@ -5,7 +5,7 @@
    送信先はイベント編集と同じ受付口（editor-config.js）。 */
 (function () {
   var cfg = window.KG_EDITOR_CONFIG || {};
-  if (!cfg.formAction) return;
+  if (!cfg.formAction && !cfg.uploadEndpoint) return;
   var css = ''
     + '.kp-overlay{position:fixed;inset:0;background:rgba(10,10,20,.55);z-index:1200;display:none;align-items:flex-start;justify-content:center;padding:10px;box-sizing:border-box}'
     + '.kp-overlay.open{display:flex}'
@@ -372,13 +372,11 @@
     payload._subject = '【プロフィール修正】' + (cur.kind === 'artist' ? 'アーティスト' : '会場') + '：' + cur.name;
     payload._template = 'table';
     payload._captcha = 'false';
-    /* 送信の実経路（v163）: イベント編集と同じ Google フォーム受付 */
+    /* 送信の実経路（2026-12-09）: イベント編集と同じ共通経路
+       （editor-config.js の KGSendPayload。ゲートウェイ直接送信が主経路） */
     async function kgSendPayload(payload, ctl) {
-      var body = new URLSearchParams();
-      body.set(cfg.formSubjectEntry, payload._subject || '【プロフィール修正】');
-      body.set(cfg.formPayloadEntry, JSON.stringify(payload));
-      await fetch(cfg.formAction, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString(), signal: ctl ? ctl.signal : undefined });
-      return true;
+      var res = await window.KGSendPayload(payload, ctl);
+      return !!(res && (res.ok || res.uncertain));
     }
     var btn = $('kp-send'); btn.disabled = true;
     status('送信しています…');

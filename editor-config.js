@@ -1,20 +1,54 @@
-/* 編集入力の送信先。2026-11-26 v163 で送信経路を Google フォームへ切り替えた。
-   旧経路（FormSubmit AJAX→受付メール）は応答が約48秒に劣化し、フォーム側の
-   タイムアウトを超えて送信が成立しなくなっていた（編集が届かない重大バグの主因）。
-   Google フォームの回答は Forms API で読み出せ、定期ジョブ kansai-editor-intake が
-   取り込んでスペース版ガイドへ登録・シート同期まで進める。
+/* 編集入力の送信先。
+   2026-12-09 仕組み変更: 主経路は GAS 編集用ゲートウェイへの直接送信
+   （uploadEndpoint。下の KGSendPayload）。ゲートウェイがその場でシートへ
+   反映し、成否と新規IDを返すため、容量上限・無言の失敗・反映待ちがない。
+   Google フォーム経路はゲートウェイ未設置の間だけの予備経路として残す
+   （フォームには容量上限があり、実測で送信データ約51KBで Google 側が
+   拒否し、アプリからは拒否が見えないまま送信全体が消える）。
+   旧々経路（FormSubmit AJAX→受付メール）は応答劣化のため 2026-11-26 廃止。
    フォーム: 「関西イベントガイド 編集入力」(formId 1u4_zvCv7lwvlvzZsbLPotIPpSXC7XEXRWN3r9AYsl0c)
    項目: 件名 entry.1080706032 / 送信内容JSON entry.1332259934 */
 window.KG_EDITOR_CONFIG = {
   formAction: 'https://docs.google.com/forms/d/e/1FAIpQLSdvq5Z1iDgxDit1pvXNDUPg-VDT7g6EZl-4HAZmanXMJaq8wg/formResponse',
   formSubjectEntry: 'entry.1080706032',
   formPayloadEntry: 'entry.1332259934',
-  /* 画像ファイルのアップロード先（GAS編集用ゲートウェイのWebアプリURL）。
-     editor-gateway.gs をウェブアプリとしてデプロイしたら、そのURLを
-     ここへ入れる。空の間は画像の貼り付け・選択は案内のみで、
-     URL入力は従来どおり使える（2026-12-07 追加） */
+  /* GAS編集用ゲートウェイのWebアプリURL。送信の主経路であり、
+     画像アップロード先も兼ねる。editor-gateway.gs をウェブアプリとして
+     デプロイしたら、そのURLをここへ入れる。空の間は送信が Google
+     フォーム経由（予備経路）になり、画像の貼り付けは容量制限を受ける */
   uploadEndpoint: '',
   /* アップロード用トークン。GAS側のスクリプトプロパティ KG_UPLOAD_TOKEN と
      同じ値を入れた場合のみ照合される（両方空なら照合なし） */
   uploadToken: ''
+};
+
+/* 送信の共通経路（2026-12-09）: 編集フォーム・プロフィール編集・管理操作の
+   送信はすべてここを通る。
+   uploadEndpoint が設定されていればゲートウェイへ直接送り、結果JSONを返す。
+   ゲートウェイが明示的に拒否した場合は二重適用を避けるためフォームへ送らない。
+   通信が切れた場合は「適用済みの可能性あり（uncertain）」として返し、
+   呼び出し側の反映確認で判定する（フォームへの再送はしない）。
+   戻り値: {ok, via:'gateway'|'form', id?, error?, uncertain?} */
+window.KGSendPayload = async function (payload, ctl) {
+  var cfg = window.KG_EDITOR_CONFIG || {};
+  if (cfg.uploadEndpoint) {
+    try {
+      var bodyObj = {};
+      for (var k in payload) bodyObj[k] = payload[k];
+      bodyObj.token = cfg.uploadToken || '';
+      var r = await fetch(cfg.uploadEndpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(bodyObj), signal: ctl ? ctl.signal : undefined });
+      var j = null;
+      try { j = await r.json(); } catch (e) {}
+      if (j && j.ok) return { ok: true, via: 'gateway', id: j.id || '' };
+      if (j) return { ok: false, via: 'gateway', error: j.error || 'gateway error' };
+      return { ok: false, via: 'gateway', uncertain: true };
+    } catch (e) {
+      return { ok: false, via: 'gateway', uncertain: true };
+    }
+  }
+  var body = new URLSearchParams();
+  body.set(cfg.formSubjectEntry, payload._subject || '【編集入力】');
+  body.set(cfg.formPayloadEntry, JSON.stringify(payload));
+  await fetch(cfg.formAction, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString(), signal: ctl ? ctl.signal : undefined });
+  return { ok: true, via: 'form' };
 };

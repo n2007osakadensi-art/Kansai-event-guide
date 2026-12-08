@@ -1371,15 +1371,15 @@ function normalizeTimeLabel(s) {
       window.dispatchEvent(new CustomEvent('kg:pending-change'));
     } catch (_) {}
   }
-  /* 送信の実経路（v163）: Google フォームへ送る。no-cors のため応答内容は
-     読めないが、ネットワークエラーなく完了すれば Google に届いている。
-     旧 FormSubmit 経路は応答が約48秒に劣化し送信が成立しなくなったため廃止 */
+  /* 送信の実経路（2026-12-09 仕組み変更）: editor-config.js の共通経路
+     KGSendPayload に委譲する。ゲートウェイ設定済みなら直接送信で即時反映
+     （結果と新規IDが返る）、未設定の間だけ Google フォーム経路（予備）。
+     戻り値は従来どおり真偽（uncertain=適用済みの可能性あり、も真として
+     呼び出し側の反映確認に委ねる）。直近の結果は window.__kgLastSend に残す */
   async function kgSendPayload(payload, ctl) {
-    var body = new URLSearchParams();
-    body.set(cfg.formSubjectEntry, payload._subject || '【編集入力】');
-    body.set(cfg.formPayloadEntry, JSON.stringify(payload));
-    await fetch(cfg.formAction, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString(), signal: ctl ? ctl.signal : undefined });
-    return true;
+    var res = await window.KGSendPayload(payload, ctl);
+    window.__kgLastSend = res;
+    return !!(res && (res.ok || res.uncertain));
   }
   function currentSubmitter() {
     var submitter = '未ログイン';
@@ -1497,7 +1497,10 @@ function normalizeTimeLabel(s) {
         if (!doneUp) attachFailed.push(simg);
       }
     }
-    var fit = attachFailed.length ? fitAttachImages(attachFailed) : { in: [], out: [] };
+    /* ゲートウェイ直接送信にはフォームの容量上限がないため、同梱上限
+       （buildEventPayload 側で最大3枚）までそのまま送る。フォーム経路の
+       ときだけ容量に収まる分に絞る */
+    var fit = attachFailed.length ? (cfg.uploadEndpoint ? { in: attachFailed.slice(0, 3), out: attachFailed.slice(3) } : fitAttachImages(attachFailed)) : { in: [], out: [] };
     var attachDropped = fit.out.length;
     var payload = buildEventPayload(fit.in);
     if (payload.kind === 'edit' && loadedEventId !== '' && unloadedSnapshot) {
@@ -1508,7 +1511,7 @@ function normalizeTimeLabel(s) {
       if (dropped.length) payload.preservedUnloadedFields = dropped;
     }
     if (!kgLoggedIn()) { applyEditorGate(); status('ログインが必要です。ログインしてから送信してください。入力内容は送信されていません。'); return; }
-    if (!cfg.formAction) { status('送信先が未設定です（受付の準備中）。入力内容はまだ送信されていません。'); return; }
+    if (!cfg.formAction && !cfg.uploadEndpoint) { status('送信先が未設定です（受付の準備中）。入力内容はまだ送信されていません。'); return; }
     var sendBtn = $('ke-send'); sendBtn.disabled = true;
     var contBtn = $('ke-send-cont'); if (contBtn) contBtn.disabled = true;
     status('送信しています…');
@@ -1518,7 +1521,7 @@ function normalizeTimeLabel(s) {
       var timer = ctl ? setTimeout(function () { ctl.abort(); }, 25000) : null;
       var okSend = await kgSendPayload(payload, ctl);
       if (timer) clearTimeout(timer);
-      if (okSend) { savePending(payload); sentOk = true; status('送信しました。確認のうえガイドへ反映されます。この端末では「反映待ち」として、送信した内容をそのまま表示しています。' + (attachDropped ? ' ※添付画像' + attachDropped + '枚は容量制限で送れませんでした（画像URLで入れるか、ゲートウェイ設置後に貼り付けで送れます）。' : '')); keScheduleAutoVerify(payload); }
+      if (okSend) { savePending(payload); sentOk = true; status('送信しました。確認のうえガイドへ反映されます。この端末では「反映待ち」として、送信した内容をそのまま表示しています。' + (attachDropped ? (cfg.uploadEndpoint ? ' ※添付画像' + attachDropped + '枚は同梱上限を超えたため送れませんでした。' : ' ※添付画像' + attachDropped + '枚は容量制限で送れませんでした（画像URLで入れるか、ゲートウェイ設置後に貼り付けで送れます）。') : '')); keScheduleAutoVerify(payload); }
       else { status('送信できませんでした。時間をおいてお試しください。'); }
     } catch (e) { status('送信の確認ができませんでした（受付からの応答がありませんでした）。受付に届いている場合があるので、少し時間をおき、届いていないときだけ再送してください。'); }
     finally { sendBtn.disabled = false; if (contBtn) contBtn.disabled = false; }
@@ -2006,7 +2009,7 @@ function normalizeTimeLabel(s) {
       if (nEnd && nEnd < nDate) { status('次回分の終了日は開始日以降の日付にしてください。'); return; }
       if (relatedIds().length >= 50) { status('関連イベントは最大50件までです。'); return; }
       if (!kgLoggedIn()) { applyEditorGate(); status('ログインが必要です。ログインしてから送信してください。'); return; }
-      if (!cfg.formAction) { status('送信先が未設定です（受付の準備中）。'); return; }
+      if (!cfg.formAction && !cfg.uploadEndpoint) { status('送信先が未設定です（受付の準備中）。'); return; }
       var payload = {
         kind: 'nextEvent',
         baseTargetId: $('ke-target').value.trim(),
@@ -2046,7 +2049,7 @@ function normalizeTimeLabel(s) {
     if (!deleteArmed) { deleteArmed = true; $('ke-delete-note').style.display = ''; status('削除の確認です。取り消せません。'); return; }
     deleteArmed = false; $('ke-delete-note').style.display = 'none';
     if (!kgLoggedIn()) { applyEditorGate(); status('ログインが必要です。ログインしてから送信してください。'); return; }
-    if (!cfg.formAction) { status('送信先が未設定です（受付の準備中）。'); return; }
+    if (!cfg.formAction && !cfg.uploadEndpoint) { status('送信先が未設定です（受付の準備中）。'); return; }
     var submitter = '未ログイン';
     try { if (localStorage.getItem('kg_admin_mode_v1') === '1') submitter = 'admin'; } catch (_) {}
     if (submitter === '未ログイン') { try { if (localStorage.getItem('kg_guest_mode_v1') === '1') submitter = 'guest'; } catch (_) {} }

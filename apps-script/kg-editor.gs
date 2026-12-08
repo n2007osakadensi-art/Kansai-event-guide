@@ -1,4 +1,4 @@
-// version: 2026-12-08i
+// version: 2026-12-09b
 /**
  * 関西イベントガイド: 編集入力とフォーム送信の自動反映（Apps Script）
  *
@@ -101,10 +101,11 @@ function kgProcessEditor() {
           var del = kgDeleteEvent_(ss, v('対象ID'), v('タイトル'), v('日付'));
           setEditorStatus_(sh, rowNum, head, del.ok ? '削除済み' : '保留：' + del.reason);
         } else if (kind === 'nextEvent') {
-    // 次回開催の簡易登録: 次回分を詳細未発表で新規作成し、前回分と相互リンクする
-    if (submitter !== 'admin') return;
-    kgCreateNextEvent_(ss, payload);
-  } else if (kind === 'artist' || kind === 'venue' || kind === 'organizer') {
+          // 次回開催の簡易登録はペイロード形式（フォーム／ゲートウェイ経由）でのみ
+          // 処理できる。タブ経由の行では作れないため保留にする
+          // （旧コードは未定義の payload を参照してエラーになっていた。2026-12-09b 修正）
+          setEditorStatus_(sh, rowNum, head, '保留：次回簡易登録はフォーム経由のみ対応');
+        } else if (kind === 'artist' || kind === 'venue' || kind === 'organizer') {
           var prof = kgProfileUpsert_(ss, kind, v('タイトル'), {
             description: v('説明'), linkWeb: v('公式リンク'), notes: v('備考')
           });
@@ -474,6 +475,7 @@ function kgHandleFormResponse_(ss, resp) {
   if (/登録しないでください/.test(rawText)) return; // テスト送信は処理しない
   if (!payload) return;
   var kind = payload.kind, submitter = String(payload.submitter || '');
+  var outRes = { ok: true }; // ゲートウェイ直接送信への応答用（フォーム経由では未使用）
 
   if (kind === 'stamp') {
     if (submitter !== 'admin') return;
@@ -481,7 +483,7 @@ function kgHandleFormResponse_(ss, resp) {
   } else if (kind === 'delete') {
     if (submitter !== 'admin') return;
     var delRes = kgDeleteEvent_(ss, payload.targetId, payload.title, payload.date);
-    if (delRes && delRes.ok) kgSetDetailsTba_(ss, delRes.id, false);
+    if (delRes && delRes.ok) { kgSetDetailsTba_(ss, delRes.id, false); outRes.id = delRes.id; }
   } else if (kind === 'tag-add' || kind === 'tag-remove') {
     kgApplyTag_(ss, payload, submitter, kind === 'tag-add');
   } else if (kind === 'notice') {
@@ -509,6 +511,7 @@ function kgHandleFormResponse_(ss, resp) {
     var attachedUrls = kgSaveAttachedImages_(payload);
     var prevRelated = kgReadRelatedIds_(ss, parseInt(payload.targetId || '', 10));
     var evRes = kgApplyEvent_(ss, kgFieldsFromPayload_(payload, attachedUrls), payload.targetId || '');
+    if (evRes && evRes.ok) outRes.id = evRes.id;
     if (evRes && evRes.ok) {
       // 詳細未発表の印は「詳細未発表」タブで管理する（payload に項目があるときだけ付け外し）
       if (typeof payload.detailsTba === 'boolean') kgSetDetailsTba_(ss, evRes.id, payload.detailsTba);
@@ -543,12 +546,19 @@ function kgHandleFormResponse_(ss, resp) {
   } else if (kind === 'memoSet') {
     if (submitter !== 'admin') return;
     kgApplyMemo_(ss, payload);
+  } else if (kind === 'nextEvent') {
+    // 次回開催の簡易登録。フォーム経由ではどの分岐にも入らず消えていたため、
+    // ゲートウェイ直接送信への移行に合わせて分岐を追加（2026-12-09b）
+    if (submitter !== 'admin') return;
+    var nxRes = kgCreateNextEvent_(ss, payload);
+    if (nxRes && nxRes.id) outRes.id = nxRes.id;
   } else if (kind === 'artistProfile' || kind === 'venueProfile') {
     // スマホのプロフィール編集（profile-editor.js）の送信。
     // 種別名が違うため、以前はどの分岐にも入らず消えていた（2026-12-07 修正）
     if (submitter !== 'admin') return;
     kgApplyProfileForm_(ss, payload, submitter);
   }
+  return outRes;
 }
 
 // プロフィール編集フォーム（artistProfile / venueProfile）の反映。
@@ -1097,10 +1107,14 @@ function kgBuildDescription_(stages, note) {
   (stages || []).forEach(function (st) {
     if (!st || typeof st !== 'object') return;
     var rows = (st.rows || []).map(kgTtPair_).filter(function (pr) { return pr[0].trim() !== '' || pr[1].trim() !== ''; });
-    rows = rows.map(function (pr, i) { return { pr: pr, i: i, s: kgTtStartMin_(pr[0]) }; }).sort(function (a, b) {
+    var deco = rows.map(function (pr, i) { return { pr: pr, i: i, s: kgTtStartMin_(pr[0]) }; });
+    /* 時刻なし行（転換・時間調整など）は末尾へ送らず、直前の時刻行に付随させて
+       タイムテーブル通りの位置を保つ（Kota指示 2026-12-09） */
+    var firstS = null, runS = null;
+    deco.forEach(function (x) { if (x.s != null && firstS == null) firstS = x.s; });
+    deco.forEach(function (x) { if (x.s != null) runS = x.s; else x.s = (runS != null ? runS : firstS); });
+    rows = deco.sort(function (a, b) {
       if (a.s != null && b.s != null) return a.s - b.s || a.i - b.i;
-      if (a.s != null) return -1;
-      if (b.s != null) return 1;
       return a.i - b.i;
     }).map(function (x) { return x.pr; });
     if (!rows.length) return;

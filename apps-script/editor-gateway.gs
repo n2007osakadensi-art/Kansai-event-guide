@@ -1,25 +1,30 @@
-// version: 2026-12-08b
+// version: 2026-12-09a
 /* 関西イベントガイド 編集用ゲートウェイ（Webアプリ）
  *
- * 役割（2026-12-07 変更）: スマホ対応版の編集フォームから貼り付け・
- * 選択された画像ファイルを受け取り、Googleドライブへ保存して
- * 表示用URLを返す。編集フォーム本体の送信は Google フォーム経由
- * （editor-config.js）で、このゲートウェイは画像アップロード専用。
- * 旧役割（「編集入力」タブへの行追加）はフォーム経路への移行で
- * 終了したため廃止した。
+ * 役割（2026-12-09 仕組み変更）: スマホ対応版からの送信の主経路。
+ * 編集フォーム・管理操作・プロフィール編集のペイロードを直接受け取り、
+ * kg-editor.gs の kgHandleFormResponse_ でその場にシートへ反映して
+ * 結果（成否・新規ID）をJSONで返す。Google フォーム経由は容量上限
+ * （実測で送信データ約51KBで拒否）を超えると送信自体が無言で消える
+ * ため、ゲートウェイ未設置の間だけの予備経路に格下げした。
+ * 画像アップロード（imageUpload）とURL取り込み（fetchPage）も担う。
  *
- * 同じ Apps Script プロジェクト（kg-intake.gs 等と同じ）に置くこと。
- * kg-intake.gs の imageFolder_（保存先フォルダ）を使う。
+ * 同じ Apps Script プロジェクト（kg-intake.gs / kg-editor.gs と同じ）に
+ * 置くこと。kg-intake.gs の imageFolder_（保存先フォルダ）と
+ * kg-editor.gs の kgHandleFormResponse_ / kgPublicSs_ を使う。
  *
  * 設置方法:
  * 1. このファイルをプロジェクトに貼る（差し替え）
  * 2. デプロイ → 新しいデプロイ → ウェブアプリとして公開し、
  *    発行されたURLを editor-config.js の uploadEndpoint に設定する
- *    （アプリ側は未設定ならURL入力のみで動作する）
+ *    （未設定の間はアプリは Google フォーム経路で送信する）
  *
- * リクエスト: POST JSON {kind:'imageUpload', name, mime, b64}
- * レスポンス: {ok:true, url} / {ok:false, error}
- * url はドライブのサムネイルURL（表示用、元画質のまま w4096 指定）
+ * リクエスト: POST JSON
+ *   {kind:'imageUpload', name, mime, b64} → {ok:true, url}
+ *   {kind:'fetchPage', url} → ページ情報
+ *   {kind: 送信種別（new/edit/delete/checkMark 等）, ...ペイロード}
+ *     → kgHandleFormResponse_ で即時反映し {ok:true, id} を返す
+ * レスポンス: {ok:true, ...} / {ok:false, error}
  */
 function doPost(e) {
   try {
@@ -47,6 +52,31 @@ function doPost(e) {
       var titleM = html.match(/<title[^>]*>([^<]*)<\/title>/i);
       var pageText = html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').slice(0, 12000);
       return kgGatewayJson_({ ok: true, title: metaProp('og:title') || (titleM ? titleM[1].trim() : ''), image: metaProp('og:image'), description: metaProp('og:description') || metaProp('description'), text: pageText, url: pageUrl });
+    }
+    // 送信ペイロードの直接受付（2026-12-09 追加）: kg-editor.gs の
+    // フォーム処理とまったく同じ適用処理を、その場で実行して結果を返す。
+    // フォーム経由と違い、容量上限も無言の失敗も反映待ちもない。
+    var SUBMIT_KINDS = { event: 1, new: 1, edit: 1, nextEvent: 1, delete: 1, stamp: 1,
+      'tag-add': 1, 'tag-remove': 1, tagAdmin: 1, notice: 1, noticeDelete: 1,
+      dictAdd: 1, dictDelete: 1, intakeRelease: 1, intakeReject: 1, profileDelete: 1,
+      artist: 1, venue: 1, organizer: 1, checkMark: 1, checkAdd: 1, checkNote: 1,
+      checkClear: 1, checkRoutes: 1, memoSet: 1, artistProfile: 1, venueProfile: 1 };
+    if (data.kind && SUBMIT_KINDS[data.kind]) {
+      var subToken = PropertiesService.getScriptProperties().getProperty('KG_UPLOAD_TOKEN');
+      if (subToken && data.token !== subToken) {
+        return kgGatewayJson_({ ok: false, error: 'unauthorized' });
+      }
+      if (JSON.stringify(data).indexOf('登録しないでください') >= 0) {
+        return kgGatewayJson_({ ok: true, skipped: 'test' });
+      }
+      var subLock = LockService.getScriptLock();
+      subLock.waitLock(30000);
+      try {
+        var hr = kgHandleFormResponse_(kgPublicSs_(), data);
+        return kgGatewayJson_({ ok: true, id: (hr && hr.id) || '', kind: data.kind });
+      } finally {
+        subLock.releaseLock();
+      }
     }
     if (data.kind !== 'imageUpload') {
       return kgGatewayJson_({ ok: false, error: 'unsupported kind' });
@@ -94,5 +124,5 @@ function kgGatewayJson_(obj) {
 }
 
 function doGet() {
-  return kgGatewayJson_({ ok: true, service: 'editor-gateway', role: 'image-upload+fetch' });
+  return kgGatewayJson_({ ok: true, service: 'editor-gateway', role: 'submit+image-upload+fetch' });
 }

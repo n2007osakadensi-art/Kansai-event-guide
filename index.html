@@ -1900,7 +1900,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v680';
+  window.__kgShell='v681';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -14332,13 +14332,10 @@ var form=logged? '<div class="tag-add"><input id="tagInput" type="text" placehol
 return '<h3 style="margin:20px 0 8px;font-size:15px">みんなのタグ</h3><div class="tag-list">'+chips+pendChips+((!list.length &&!pend.length)? '<span class="tag-none">まだタグがありません</span>': "")+'</div>'+form;
 }
 async function tagSendPayload(payload){
-var cfg=window.KG_EDITOR_CONFIG||{}; if(!cfg.formAction) return false;
-var body=new URLSearchParams();
-body.set(cfg.formSubjectEntry, payload._subject||"");
-body.set(cfg.formPayloadEntry, JSON.stringify(payload));
+var cfg=window.KG_EDITOR_CONFIG||{}; if(!cfg.formAction && !cfg.uploadEndpoint) return false;
 var ctl=("AbortController" in window)? new AbortController():null;
 var timer=ctl? setTimeout(function(){ ctl.abort();},25000):null;
-try{ await fetch(cfg.formAction,{method:"POST",mode:"no-cors",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:body.toString(),signal:ctl?ctl.signal:undefined}); return true;}
+try{ var r=await window.KGSendPayload(payload,ctl); return !!(r && (r.ok || r.uncertain)); }
 catch(e){ return false;}
 finally{ if(timer) clearTimeout(timer);}
 }

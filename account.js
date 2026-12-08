@@ -1291,17 +1291,15 @@
     var cfgN=window.KG_EDITOR_CONFIG||{};
     var titleN=($('kg-notice-title').value||'').trim();
     if(!titleN && !($('kg-notice-embed').value||'').trim()){ st.textContent='\u30bf\u30a4\u30c8\u30eb\u304b\u3001SNS\u6295\u7a3f\u306eURL\u3092\u5165\u529b\u3057\u3066\u304f\u3060\u3055\u3044\u3002'; return; }
-    if(!cfgN.formAction){ st.textContent='\u9001\u4fe1\u5148\u304c\u672a\u8a2d\u5b9a\u3067\u3059\u3002'; return; }
+    if(!cfgN.formAction && !cfgN.uploadEndpoint){ st.textContent='\u9001\u4fe1\u5148\u304c\u672a\u8a2d\u5b9a\u3067\u3059\u3002'; return; }
     var payloadN={ kind:'notice', title:titleN, body:($('kg-notice-body').value||'').trim(), embed:($('kg-notice-embed').value||'').trim(), url:($('kg-notice-url').value||'').trim(), urlLabel:($('kg-notice-urllabel').value||'').trim(), submitter:'admin', _subject:'\u3010\u304a\u77e5\u3089\u305b\u6295\u7a3f\u3011'+titleN };
     var btnN=this; btnN.disabled=true; st.textContent='\u9001\u4fe1\u3057\u3066\u3044\u307e\u3059\u2026';
     try{
-      var bodyN=new URLSearchParams();
-      bodyN.set(cfgN.formSubjectEntry, payloadN._subject);
-      bodyN.set(cfgN.formPayloadEntry, JSON.stringify(payloadN));
       var ctlN=('AbortController' in window)? new AbortController():null;
       var timerN=ctlN? setTimeout(function(){ ctlN.abort(); },25000):null;
-      await fetch(cfgN.formAction,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:bodyN.toString(),signal:ctlN?ctlN.signal:undefined});
+      var rN=await window.KGSendPayload(payloadN, ctlN);
       if(timerN) clearTimeout(timerN);
+      if(!(rN && (rN.ok || rN.uncertain))) throw new Error('send failed');
       st.textContent='\u9001\u4fe1\u3057\u307e\u3057\u305f\u3002\u78ba\u8a8d\u5f8c\u306b\u300c\u304a\u77e5\u3089\u305b\u300d\u3078\u53cd\u6620\u3055\u308c\u307e\u3059\u3002';
       $('kg-notice-title').value=''; $('kg-notice-body').value=''; $('kg-notice-embed').value=''; $('kg-notice-url').value=''; $('kg-notice-urllabel').value='';
     }catch(e){ st.textContent='\u9001\u4fe1\u306e\u78ba\u8a8d\u304c\u3067\u304d\u307e\u305b\u3093\u3067\u3057\u305f\u3002\u5c4a\u3044\u3066\u3044\u308b\u5834\u5408\u304c\u3042\u308b\u306e\u3067\u3001\u5c11\u3057\u6642\u9593\u3092\u304a\u3044\u3066\u304b\u3089\u78ba\u8a8d\u3057\u3066\u304f\u3060\u3055\u3044\u3002'; }
