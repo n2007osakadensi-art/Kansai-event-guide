@@ -204,7 +204,7 @@
     field('次回分の開催日', '<input id="ke-next-date" type="date">') +
     field('終了日（任意）', '<input id="ke-next-dateend" type="date">') +
     '</div>' +
-    field('次回分の会場', '<input id="ke-next-venue" type="text">') +
+    field('次回分の会場（会場DBの正式キー。入力すると候補が出ます。ツアーの次の会場もここで指定できます）', '<span class="ke-venue-wrap"><input id="ke-next-venue" type="text" autocomplete="off"><span id="ke-next-venue-sug" class="ke-sug"></span></span>') +
     field('告知画像のURL（任意）', '<input id="ke-next-image" type="url" placeholder="https://">') +
     '<label class="chk"><input id="ke-next-inherit" type="checkbox"> 前回の情報を引き継ぐ（会場補足・追加会場・料金・リンク・撮影メモ・備考・無料／出演者なし）</label>' +
     '<p style="margin:10px 0 0"><button id="ke-next-create" type="button">次回開催を簡易登録する</button></p>' +
@@ -572,6 +572,30 @@
   venueInput.addEventListener('input', showVenueSug);
   venueInput.addEventListener('focus', showVenueSug);
   venueInput.addEventListener('blur', function () { setTimeout(hideVenueSug, 150); });
+  /* 次回分の会場にも会場DBの候補を出す（ツアーの次の会場など、別の会場を
+     正式キーで紐付けられるように。v651） */
+  var nextVenueInput = $('ke-next-venue'), nextVenueSug = $('ke-next-venue-sug');
+  if (nextVenueInput && nextVenueSug) {
+    var hideNextVenueSug = function () { nextVenueSug.classList.remove('show'); nextVenueSug.innerHTML = ''; };
+    var showNextVenueSug = function () {
+      var q = nextVenueInput.value.trim();
+      if (!q || !venueKeys.length) { hideNextVenueSug(); return; }
+      var hits = [];
+      for (var vi2 = 0; vi2 < venueKeys.length && hits.length < 8; vi2++) { if (venueKeys[vi2].indexOf(q) >= 0) hits.push(venueKeys[vi2]); }
+      if (!hits.length) { hideNextVenueSug(); return; }
+      nextVenueSug.innerHTML = hits.map(function (k) { return '<button type="button" data-vsug="' + k.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '">' + k.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</button>'; }).join('');
+      nextVenueSug.classList.add('show');
+    };
+    nextVenueInput.addEventListener('input', showNextVenueSug);
+    nextVenueInput.addEventListener('focus', showNextVenueSug);
+    nextVenueInput.addEventListener('blur', function () { setTimeout(hideNextVenueSug, 150); });
+    nextVenueSug.addEventListener('mousedown', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-vsug]') : null;
+      if (!b) return;
+      nextVenueInput.value = b.getAttribute('data-vsug');
+      hideNextVenueSug();
+    });
+  }
   /* 会場が決まったら、エリア（正式キーの市区町村）と都道府県（会場DBの住所の冒頭）を自動入力する。
      住所が無い会場は、市区町村→都道府県の対応表（住所のある会場から自動生成。同じ市区町村名が
      複数の府県に出るものは誤入力防止のため使わない）で補う */
