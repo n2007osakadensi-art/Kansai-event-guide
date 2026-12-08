@@ -156,11 +156,12 @@
     }
 
     var mapId = 'kg-cmap-' + Math.random().toString(36).slice(2, 9);
+    var useEmbed = !(coordVenues.length && typeof global.L !== 'undefined');
     container.innerHTML =
       '<div class="kg-cmap-wrap" style="border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;background:#fff;">' +
-        (coordVenues.length && typeof global.L !== 'undefined'
+        (!useEmbed
           ? '<div id="' + mapId + '" style="height:280px;width:100%;z-index:1;"></div>'
-          : '<div style="padding:12px;font-size:12px;color:#64748b;background:#f8fafc;">座標未登録の会場のため、下のGoogleマップリンクから開けます。</div>') +
+          : '<div class="kg-cmap-embed" style="height:280px;width:100%;background:#f1f5f9;"></div>') +
         '<div class="kg-cmap-chips" style="display:flex;flex-wrap:wrap;gap:6px;padding:10px;border-top:1px solid #f1f5f9;background:#f8fafc;"></div>' +
         '<div class="kg-cmap-detail" style="padding:12px;border-top:1px solid #f1f5f9;font-size:13px;"></div>' +
       '</div>';
@@ -190,7 +191,21 @@
       setTimeout(function () { try { map.invalidateSize(); } catch (e) {} }, 150);
     }
 
+    function embedQueryOf(v) {
+      if (v.hasCoord) return v.realLat + ',' + v.realLng;
+      if (v.address) return v.address;
+      var m = String(v.rawName || '').match(/（([^（）]+)）\s*$/);
+      return (v.name || '') + (m ? ' ' + m[1] : '');
+    }
     function render() {
+      var embedEl = container.querySelector('.kg-cmap-embed');
+      if (embedEl && useEmbed) {
+        var q = embedQueryOf(selected);
+        if (embedEl.getAttribute('data-q') !== q) {
+          embedEl.setAttribute('data-q', q);
+          embedEl.innerHTML = '<iframe title="地図" src="https://maps.google.com/maps?q=' + encodeURIComponent(q) + '&z=16&output=embed" style="width:100%;height:100%;border:0;display:block" loading="lazy"></iframe>';
+        }
+      }
       var chipsEl = container.querySelector('.kg-cmap-chips');
       chipsEl.innerHTML = venues.map(function (v) {
         var active = v.id === selected.id;
