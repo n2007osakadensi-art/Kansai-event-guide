@@ -96,6 +96,7 @@
     '<p class="mini" id="ke-delete-note" style="display:none;color:#b92b37;font-weight:700">削除は取り消せません。もう一度「このイベントを削除する」を押すと送信されます。</p>' +
     '<p><button id="ke-prev-ev" type="button">← 前のイベント</button> <button id="ke-next-ev" type="button">次のイベント →</button></p>' +
     '<p><button id="ke-send-next" type="button">保存して次へ</button> <button id="ke-send-nextinc" type="button">保存して次の未完了へ</button> <button id="ke-verify" type="button">反映を確認</button></p>' +
+    '<div id="ke-verify-result" style="font-size:12px;line-height:1.7;color:var(--muted,#666)"></div>' +
     '<p class="mini">修正のときは、読み込むとこのサイトが表示中のデータで各欄が埋まります。そこから直して送信してください。このサイトの表示データに無い項目（追加会場・主催リンクなど）は、読み込みで空欄でもガイド側の既存値が保持されます（変更した項目だけが届きます）。</p>' +
     sec('テキスト貼り付け取り込み') +
     field('告知文を貼り付け', '<textarea id="ke-paste" placeholder="フライヤーや告知の文章を貼ると、日付・時刻・URLなどを各欄へ振り分けます"></textarea>') +
@@ -1081,7 +1082,7 @@ function normalizeTimeLabel(s) {
       var timer = ctl ? setTimeout(function () { ctl.abort(); }, 25000) : null;
       var okSend = await kgSendPayload(payload, ctl);
       if (timer) clearTimeout(timer);
-      if (okSend) { savePending(payload); sentOk = true; status('送信しました。確認のうえガイドへ反映されます。この端末では「反映待ち」として、送信した内容をそのまま表示しています。'); }
+      if (okSend) { savePending(payload); sentOk = true; status('送信しました。確認のうえガイドへ反映されます。この端末では「反映待ち」として、送信した内容をそのまま表示しています。'); keScheduleAutoVerify(payload); }
       else { status('送信できませんでした。時間をおいてお試しください。'); }
     } catch (e) { status('送信の確認ができませんでした（受付からの応答がありませんでした）。受付に届いている場合があるので、少し時間をおき、届いていないときだけ再送してください。'); }
     finally { sendBtn.disabled = false; if (contBtn) contBtn.disabled = false; }
@@ -1151,6 +1152,65 @@ function normalizeTimeLabel(s) {
   }
   /* 反映の確認: 送信済み（反映待ち）の内容と、いまアプリが読み込んでいる
      ガイド側データを突き合わせて、シートへ届いたかをこの場で確かめる */
+  /* 保存完了の確認（v648、Kota指示）: 反映の一致だけでなく、本体の検索と
+     同じ土台でタイトル・会場・出演者の多角検索をかけ、保存したイベントが
+     ヒットすることと、別イベントが誤って一緒に出てこないことを確認して
+     初めて「保存完了」にする。検索不備・検索バグの早期発見も兼ねる */
+  function keFindSavedEvent(entry) {
+    var evs = window.allEvents || [], pev = entry.ev || {};
+    if (entry.kind === 'edit') {
+      for (var i = 0; i < evs.length; i++) if (String(evs[i].id) === String(entry.targetId)) return evs[i];
+      return null;
+    }
+    var hit = null;
+    evs.forEach(function (e) { if (e.title === pev.title && e.date === pev.date && (e.venue || '') === (pev.venue || '')) hit = e; });
+    return hit;
+  }
+  function keRunVerify(entry) {
+    var pev = entry.ev || {};
+    var lines = [];
+    var found = keFindSavedEvent(entry);
+    if (!found) return { done: false, lines: ['反映: まだガイド側のデータに見つかりません。'] };
+    var fieldOk = found.title === pev.title && found.date === pev.date && (found.venue || '') === (pev.venue || '');
+    lines.push('反映: ' + (fieldOk ? 'タイトル・日付・会場が送信内容と一致しています。' : 'イベントはありますが、内容がまだ送信前のままです。'));
+    if (!fieldOk) return { done: false, lines: lines };
+    if (entry.kind === 'edit') {
+      var tOk = (found.timeLabel || '') === (pev.timeLabel || ''), pOk = (found.price || '') === (pev.price || '');
+      lines.push('時刻・料金: ' + ((tOk && pOk) ? '送信内容と一致しています。' : 'まだ送信前の内容です。'));
+      if (!tOk || !pOk) return { done: false, lines: lines };
+    }
+    var B = window.KGEditorBridge;
+    if (!B || !B.searchCheck) { lines.push('検索確認: この環境では検索確認が使えません。'); return { done: true, lines: lines }; }
+    var queries = [{ label: 'タイトル', q: pev.title }];
+    var vshort = String(pev.venue || '').replace(/（[^）]*）\s*$/, '').trim();
+    if (vshort && vshort !== pev.title) queries.push({ label: '会場', q: vshort });
+    var perfs = Array.isArray(pev.performers) ? pev.performers : [];
+    if (perfs.length && perfs[0] !== pev.title) queries.push({ label: '出演者', q: perfs[0] });
+    var coHits = {}, coList = [], allHit = true;
+    queries.forEach(function (qq) {
+      if (!qq.q) return;
+      var res = B.searchCheck(qq.q, 40) || [];
+      var mine = res.filter(function (r) { return String(r.id) === String(found.id); });
+      lines.push('検索「' + qq.label + ': ' + qq.q + '」: ' + (mine.length ? 'ヒットしました（全' + res.length + '件中）。' : 'ヒットしませんでした。'));
+      if (!mine.length) allHit = false;
+      res.forEach(function (r) {
+        if (String(r.id) === String(found.id) || coHits[r.id]) return;
+        if (qq.label === 'タイトル' || r.date === found.date) { coHits[r.id] = 1; coList.push(r); }
+      });
+    });
+    if (coList.length) {
+      lines.push('一緒にヒットした別イベント（誤ヒットの可能性を確認してください）:');
+      coList.slice(0, 5).forEach(function (r) { lines.push('・' + r.date + ' 「' + r.title + '」（' + (r.venue || '会場未定') + ' / ID ' + r.id + '）'); });
+    } else {
+      lines.push('誤ヒット: 一緒に出てきた別イベントはありませんでした。');
+    }
+    return { done: allHit, lines: lines };
+  }
+  function keRenderVerify(res, finalLabel) {
+    var box = $('ke-verify-result');
+    if (box) box.innerHTML = res.lines.map(function (l) { return '<div>' + escT(l) + '</div>'; }).join('');
+    if (finalLabel) status(finalLabel);
+  }
   function keVerifyReflected() {
     var list = [];
     try { list = JSON.parse(localStorage.getItem('kg_trial_pending_events_v1') || '[]'); } catch (e) {}
@@ -1160,18 +1220,31 @@ function normalizeTimeLabel(s) {
       for (var i = list.length - 1; i >= 0; i--) { if (list[i].kind === 'edit' && String(list[i].targetId) === cur) { entry = list[i]; break; } }
     }
     if (!entry) entry = list[list.length - 1];
-    var evs = window.allEvents || [], pev = entry.ev || {};
-    if (entry.kind === 'edit') {
-      var found = null;
-      evs.forEach(function (e) { if (String(e.id) === String(entry.targetId)) found = e; });
-      if (!found) { status('反映の確認: 対象イベントがガイド側のデータに見つかりません。'); return; }
-      var same = found.title === pev.title && found.date === pev.date && (found.venue || '') === (pev.venue || '') && (found.timeLabel || '') === (pev.timeLabel || '') && (found.price || '') === (pev.price || '');
-      status(same ? '反映を確認しました（タイトル・日付・会場・時刻・料金が送信内容と一致しています）。' : 'まだ反映されていません（ガイド側は送信前の内容です）。数分おいてからもう一度押してください。');
-    } else {
-      var hit = null;
-      evs.forEach(function (e) { if (e.title === pev.title && e.date === pev.date && (e.venue || '') === (pev.venue || '')) hit = e; });
-      status(hit ? '反映を確認しました（ID ' + hit.id + ' として掲載されています）。' : 'まだ反映されていません。数分おいてからもう一度押してください。');
-    }
+    if (window.KGEditorBridge && window.KGEditorBridge.refreshEvents) window.KGEditorBridge.refreshEvents();
+    var res = keRunVerify(entry);
+    keRenderVerify(res, res.done ? '保存完了（反映と検索ヒットを確認しました）。' : 'まだ保存完了を確認できません。');
+  }
+  var keVerifyTimer = null, keVerifyTries = 0;
+  function keScheduleAutoVerify(payload) {
+    if (!payload || (payload.kind !== 'new' && payload.kind !== 'edit')) return;
+    /* savePending と同じ判定: targetId の無い edit は新規として照合する */
+    var isEdit = payload.kind === 'edit' && !!payload.targetId;
+    var entry = { kind: isEdit ? 'edit' : 'new', targetId: isEdit ? String(payload.targetId) : '', ev: payload };
+    if (keVerifyTimer) { clearInterval(keVerifyTimer); keVerifyTimer = null; }
+    keVerifyTries = 0;
+    status('送信しました。反映と検索ヒットを自動で確認しています…（最大3分ほどかかります）');
+    keVerifyTimer = setInterval(function () {
+      keVerifyTries++;
+      if (window.KGEditorBridge && window.KGEditorBridge.refreshEvents) window.KGEditorBridge.refreshEvents();
+      var res = keRunVerify(entry);
+      if (res.done) {
+        clearInterval(keVerifyTimer); keVerifyTimer = null;
+        keRenderVerify(res, '保存完了（反映と検索ヒットを確認しました）。');
+      } else if (keVerifyTries >= 9) {
+        clearInterval(keVerifyTimer); keVerifyTimer = null;
+        keRenderVerify(res, '送信は受け付けられましたが、保存完了をまだ確認できません。「反映を確認」ボタンで再確認できます。');
+      }
+    }, 20000);
   }
   $('ke-send').onclick = function () { keDoSendSafe(false); };
   $('ke-send-cont').onclick = function () { keDoSendSafe(true); };

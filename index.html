@@ -1899,7 +1899,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v647';
+  window.__kgShell='v648';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -23853,6 +23853,30 @@ window.KGEditorBridge = {
       }
     }
     return out;
+  },
+  searchCheck: function(query, limit){
+    /* 保存後の検索ヒット確認用: 本体のキーワード照合と同じ土台
+       （normSearch + searchHay）で判定する。全体文字列で当たらなければ
+       スペース区切りの全語ヒットでも通す（AND検索と同じ考え方）。
+       辞書語による誤ヒットもそのまま結果に出るので、誤ヒットの
+       目視確認に使える */
+    var out = [];
+    var raw = String(query == null ? '' : query).trim().replace(/\s+/g, ' ');
+    if (!raw) return out;
+    var q = normSearch(raw);
+    var terms = raw.split(' ').map(function(t){ return normSearch(t); }).filter(Boolean);
+    var lim = limit || 40;
+    for (var i = 0; i < allEvents.length && out.length < lim; i++) {
+      var ev = allEvents[i];
+      var hay = searchHay(ev);
+      var hit = !!(q && hay.indexOf(q) >= 0);
+      if (!hit && terms.length >= 2) hit = terms.every(function(t){ return hay.indexOf(t) >= 0; });
+      if (hit) out.push({ id: ev.id, title: ev.title || '', date: ev.date || '', dateEnd: ev.dateEnd || '', venue: ev.venue || '' });
+    }
+    return out;
+  },
+  refreshEvents: function(){
+    try { startNetworkLoad(true); return true; } catch (e) { return false; }
   },
   detailsReady: function(){ return detailsState==="merged"; },
   detailsFailed: function(){ return detailsState==="failed"; },
