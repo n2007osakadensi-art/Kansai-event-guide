@@ -1896,7 +1896,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v630';
+  window.__kgShell='v631';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2982,7 +2982,7 @@
 .chg-meta{font-size:12px;opacity:.75;margin-top:2px;word-break:break-all}
 </style>
 <div class="psheet" id="dcSheet" role="dialog" aria-modal="true" aria-label="当日チェック" style="z-index:158"><div class="psheet-panel" id="dcPanel"></div></div>
-<div class="psheet" id="dfSheet" role="dialog" aria-modal="true" aria-label="不備チェック" style="z-index:158"><div class="psheet-panel" id="dfPanel"></div></div>
+<div class="psheet" id="dfSheet" role="dialog" aria-modal="true" aria-label="イベント管理" style="z-index:158"><div class="psheet-panel" id="dfPanel"></div></div>
 <div class="psheet" id="chgSheet" role="dialog" aria-modal="true" aria-label="更新履歴" style="z-index:158"><div class="psheet-panel" id="chgPanel"></div></div>
 <div class="psheet" id="tlMeMenuSheet" role="dialog" aria-modal="true" aria-label="マイページメニューの編集" style="z-index:159"><div class="psheet-panel" id="tlMeMenuPanel"></div></div>
 <div class="psheet" id="navEditSheet" role="dialog" aria-modal="true" aria-label="ナビゲーションの編集" style="z-index:162"><div class="psheet-panel" id="navEditPanel"></div></div>
@@ -14621,6 +14621,7 @@ var DF_META=[
  {k:'duplicateSuspect',l:'重複疑い',s:0}
 ];
 var dfFilter='';
+var dfMode='defects', dfQuery='', dfScope='recent';
 function dfPerfNames(ev){
   if(ev._perfList && ev._perfList.length) return ev._perfList.slice();
   return String(ev.performers||'').split(/[\n、,]/).map(function(x){return x.trim();}).filter(Boolean);
@@ -14680,15 +14681,23 @@ function openDefectCheck(){ if(!kgAdminOn()) return; dfFilter=''; renderDefectCh
 function closeDefectCheck(){ var sh=document.getElementById('dfSheet'); if(sh) sh.classList.remove('open'); }
 function renderDefectCheck(){
   var p=document.getElementById('dfPanel'); if(!p) return;
-  var d0=new Date(); d0.setDate(d0.getDate()-7);
-  var from=d0.getFullYear()+'-'+('0'+(d0.getMonth()+1)).slice(-2)+'-'+('0'+d0.getDate()).slice(-2);
-  var list=(window.allEvents||[]).filter(function(ev){ return ev.date && ev.date>=from; });
+  function dstr(off){ var d=new Date(); d.setDate(d.getDate()+off); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+  var from = dfScope==='recent' ? dstr(-7) : (dfScope==='future' ? dstr(0) : '');
+  var list=(window.allEvents||[]).filter(function(ev){ return ev.date && (!from || ev.date>=from); });
+  if(dfQuery){ var q=dfQuery.toLowerCase(); list=list.filter(function(ev){ return String(ev.title||'').toLowerCase().indexOf(q)>=0 || String(ev.venue||'').toLowerCase().indexOf(q)>=0; }); }
   var dup=dfDupSet(list);
-  var rows=list.map(function(ev){ return {ev:ev, flags:dfFlags(ev, dup)}; }).filter(function(r){ return r.flags.length; });
+  var rows=list.map(function(ev){ return {ev:ev, flags:dfFlags(ev, dup)}; });
+  if(dfMode==='defects') rows=rows.filter(function(r){ return r.flags.length; });
   var counts={};
   rows.forEach(function(r){ r.flags.forEach(function(k){ counts[k]=(counts[k]||0)+1; }); });
-  var h='<div style="display:flex;align-items:center;gap:8px"><h2 style="font-size:17px;margin:0;flex:1">不備チェック（管理者）</h2><button type="button" class="mini-btn" id="dfClose">閉じる</button></div>';
-  h+='<p style="font-size:12.5px;color:var(--muted);line-height:1.6">スペース版の管理テーブルと同じ基準で、端末内のデータから不備を数えています（直近7日以降の公演が対象）。行をタップすると編集フォームが開きます。「一次情報未確認」はスマホ側に原データが無いため対象外です。</p>';
+  var h='<div style="display:flex;align-items:center;gap:8px"><h2 style="font-size:17px;margin:0;flex:1">イベント管理（管理者）</h2><button type="button" class="mini-btn" id="dfClose">閉じる</button></div>';
+  h+='<p style="font-size:12.5px;color:var(--muted);line-height:1.6">スペース版の「投稿・管理（全イベント）」と同じ考え方で、全イベントを検索してそのまま編集できます。不備の印はスペース版の管理テーブルと同じ基準で、端末内のデータから付けています。「一次情報未確認」はスマホ側に原データが無いため対象外です。</p>';
+  h+='<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0">';
+  h+='<input type="text" id="df-q" placeholder="タイトル・会場で探す" value="'+dfEsc(dfQuery)+'" style="flex:1;min-width:150px;min-height:38px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--surface);color:var(--ink)">';
+  h+='<button type="button" class="mini-btn" id="df-search">探す</button>';
+  h+='<select id="df-mode" style="min-height:38px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)"><option value="defects"'+(dfMode==='defects'?' selected':'')+'>不備のある公演だけ</option><option value="all"'+(dfMode==='all'?' selected':'')+'>全件</option></select>';
+  h+='<select id="df-scope" style="min-height:38px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)"><option value="recent"'+(dfScope==='recent'?' selected':'')+'>直近7日以降</option><option value="future"'+(dfScope==='future'?' selected':'')+'>今日以降すべて</option><option value="all"'+(dfScope==='all'?' selected':'')+'>過去も含む全件</option></select>';
+  h+='</div>';
   h+='<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">';
   h+='<button type="button" class="df-chip'+(dfFilter===''?' on':'')+'" data-df-filter="">すべて（'+rows.length+'）</button>';
   DF_META.forEach(function(m){ if(counts[m.k]) h+='<button type="button" class="df-chip'+(dfFilter===m.k?' on':'')+'" data-df-filter="'+m.k+'">'+dfEsc(m.l)+'（'+counts[m.k]+'）</button>'; });
@@ -14701,12 +14710,18 @@ function renderDefectCheck(){
     h+='<button type="button" data-df-open="'+ev.id+'" style="display:block;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 8px;cursor:pointer">';
     h+='<div style="font-size:12px;color:var(--muted)">'+dfEsc(ev.date||'')+(ev.timeLabel?' '+dfEsc(ev.timeLabel):'')+(ev.venue?' ＠ '+dfEsc(ev.venue):'')+'</div>';
     h+='<div style="font-weight:700;font-size:14.5px;margin:2px 0;color:var(--ink)">'+dfEsc(ev.title||'')+'</div>';
-    h+='<div>'+r.flags.map(function(k){ var m=null; DF_META.forEach(function(x){ if(x.k===k) m=x; }); return m? '<span class="df-flag '+(m.s?'crit':'minor')+'">'+dfEsc(m.l)+'</span>' : ''; }).join('')+'</div>';
+    if(r.flags.length) h+='<div>'+r.flags.map(function(k){ var m=null; DF_META.forEach(function(x){ if(x.k===k) m=x; }); return m? '<span class="df-flag '+(m.s?'crit':'minor')+'">'+dfEsc(m.l)+'</span>' : ''; }).join('')+'</div>';
     h+='</button>';
   });
-  if(show.length>200) h+='<p style="font-size:12.5px;color:var(--muted)">先頭200件まで表示しています（全'+show.length+'件）。絞り込みで対象を絞ってください。</p>';
+  if(show.length>200) h+='<p style="font-size:12.5px;color:var(--muted)">先頭200件まで表示しています（全'+show.length+'件）。検索や絞り込みで対象を絞ってください。</p>';
   p.innerHTML=h;
   var cb=document.getElementById('dfClose'); if(cb) cb.onclick=closeDefectCheck;
+  var qEl=document.getElementById('df-q');
+  function applyQ(){ dfQuery=qEl ? qEl.value.trim() : ''; renderDefectCheck(); var nq=document.getElementById('df-q'); if(nq){ nq.focus(); nq.setSelectionRange(nq.value.length, nq.value.length); } }
+  var sb=document.getElementById('df-search'); if(sb) sb.onclick=applyQ;
+  if(qEl) qEl.addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); applyQ(); } });
+  var md=document.getElementById('df-mode'); if(md) md.onchange=function(){ dfMode=md.value; renderDefectCheck(); };
+  var sc=document.getElementById('df-scope'); if(sc) sc.onchange=function(){ dfScope=sc.value; renderDefectCheck(); };
   p.querySelectorAll('[data-df-filter]').forEach(function(b){ b.onclick=function(){ dfFilter=b.getAttribute('data-df-filter')||''; renderDefectCheck(); }; });
   p.querySelectorAll('[data-df-open]').forEach(function(b){ b.onclick=function(){ var id=b.getAttribute('data-df-open'); closeDefectCheck(); if(window.KGEditorOpenWithId) window.KGEditorOpenWithId(id); }; });
 }
@@ -16321,7 +16336,7 @@ function renderSettings(){
   if(kgAdminOn()) h+=togRow("shard", "月別JSONの先行読み（試験）", "11月・12月分を先に表示します。問題があればオフにしてください", shardModeOn());
   if(kgAdminOn()) h+=goRow("daycheck", "当日チェック（管理者）", "その日のイベントをタップで選んで、件数の確認と比較ができます");
   if(kgAdminOn()) h+=goRow("chglog", "更新履歴（管理者）", "外部AIやフォームなど、第三者の更新がいつ・誰で・何件あったかを確認できます");
-  if(kgAdminOn()) h+=goRow("defects", "不備チェック（管理者）", "画像なし・出演者なしなど不備のあるイベントを一覧で確認し、そのまま編集できます");
+  if(kgAdminOn()) h+=goRow("defects", "イベント管理（管理者）", "全イベントを検索して編集できます。不備のある公演には印が付きます");
   h+='<div style="font-size:12.5px;color:var(--muted);line-height:1.6">バージョン '+(window.__kgShell||"")+'／イベント '+allEvents.length+'件</div>';
   h+='<div class="set-sec">案内</div>';
   h+=goRow("help", "使い方を開く", "機能ごとの説明と、サンプルアカウントの見本があります");

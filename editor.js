@@ -63,8 +63,9 @@
     '<h2 style="margin-top:0">イベントの新規登録・修正</h2>' +
     '<p style="font-size:13px">スペース版ガイドと同じ項目・並び・デザインのフォームです。送信内容は受付に届き、確認のうえシートへ反映されます。</p>' +
     '<p id="kg-editor-status" role="status"></p>' +
-    '<p style="margin:4px 0"><button id="ke-subs-open" type="button">送信済みを確認</button> <button id="ke-toggle-all" type="button">全ての節を開く</button></p>' +
+    '<p style="margin:4px 0"><button id="ke-subs-open" type="button">送信済みを確認</button> <button id="ke-toggle-all" type="button">全ての節を開く</button> <button id="ke-jump-show" type="button" style="display:none">項目ジャンプを出す</button></p>' +
     '<div class="ke-jumpbar" id="ke-jumpbar"><div class="ke-jump-btns" id="ke-jump-btns"></div><div class="ke-jump-prog" id="ke-jump-prog"></div>' +
+    '<div class="ke-jump-ctl"><label>項目ジャンプ <select id="ke-jump-mode"><option value="follow">スクロールについてくる</option><option value="top">先頭だけ</option><option value="hide">出さない</option></select></label></div>' +
     '<div id="ke-draftbar" class="ke-draftbar" style="display:none"><p style="margin:0 0 6px;font-weight:700">下書きが残っています</p><p class="mini" id="ke-draft-info" style="margin:0 0 8px"></p><p style="margin:0"><button id="ke-draft-resume" type="button">下書きを再開する</button> <button id="ke-draft-discard" type="button">下書きを破棄する</button></p></div></div>' +
     '<div id="ke-subs" style="display:none"></div>' +
     '<div id="kg-editor-gate" style="display:none;border:1.5px solid #b92b37;border-radius:12px;padding:16px;margin:12px 0">' +
@@ -214,6 +215,13 @@
     + '#ke-img-preview figure .imgctl{display:flex;justify-content:center;gap:2px;margin-top:2px}'
     + '#ke-img-preview figure .imgctl button{border:1px solid #bbb;background:#fff;border-radius:6px;font-size:11px;padding:2px 5px;cursor:pointer;min-height:24px}';
   document.head.appendChild(style3);
+  var style4 = document.createElement('style');
+  style4.textContent = '#kg-editor .ke-jumpbar.static{position:static}'
+    + '#kg-editor .ke-jumpbar.jhide{display:none}'
+    + '#kg-editor .ke-jump-ctl{margin-top:4px;font-size:12.5px;color:var(--muted,#666)}'
+    + '#kg-editor .ke-jump-ctl select{min-height:32px;font-size:13px}'
+    + '@media (min-width:900px){#kg-editor{width:min(920px,94vw);margin-left:auto;margin-right:auto;border-left:1px solid var(--line,#ddd);border-right:1px solid var(--line,#ddd);box-shadow:0 0 44px rgba(0,0,0,.20)}#kg-editor>*{max-width:none}}';
+  document.head.appendChild(style4);
   function escT(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
   var CATS28 = ['アイドル','メンズアイドル','メンズ地下アイドル','ユニドル','音楽','バンド','ガールズバンド','ダンス','ダンスボーカル','食フェス','バル','マルシェ','ハンドメイド','学祭','文化祭','お笑い','地域まつり','舞台・その他','スポーツ','イルミネーション','展示・展覧会','体験・ワークショップ','コスプレ','DJ','アニクラ','歌い手','踊り手','ファッションショー','撮影会'];
   var SUBMAP = {
@@ -1903,6 +1911,22 @@ function normalizeTimeLabel(s) {
   if (headerBtn) { headerBtn.onclick = openEditor; refreshEditorEntry(); }
   /* アカウントダイアログ最下部への編集ボタン追加は廃止（v53 Minor）。
      入口はヘッダーの「＋ 新規登録・修正」だけに統一する */
+  /* ---------- パリティ第7弾（v631）: ジャンプバーの表示選択 ---------- */
+  var jumpModeSel = $('ke-jump-mode'), jumpShowBtn = $('ke-jump-show');
+  function applyJumpMode(mode) {
+    var bar = $('ke-jumpbar'); if (!bar) return;
+    if (mode !== 'top' && mode !== 'hide') mode = 'follow';
+    bar.classList.toggle('static', mode === 'top');
+    bar.classList.toggle('jhide', mode === 'hide');
+    if (jumpModeSel) jumpModeSel.value = mode;
+    if (jumpShowBtn) jumpShowBtn.style.display = (mode === 'hide') ? '' : 'none';
+    try { localStorage.setItem('kg_editor_jumpbar_v1', mode); } catch (e) {}
+  }
+  var savedJumpMode = 'follow';
+  try { savedJumpMode = localStorage.getItem('kg_editor_jumpbar_v1') || 'follow'; } catch (e) {}
+  applyJumpMode(savedJumpMode);
+  if (jumpModeSel) jumpModeSel.addEventListener('change', function () { applyJumpMode(jumpModeSel.value); });
+  if (jumpShowBtn) jumpShowBtn.addEventListener('click', function () { applyJumpMode('follow'); });
   var accountDlg = document.getElementById('kg-account-dialog') || document.getElementById('kg-account');
   if (accountDlg) {
     accountDlg.addEventListener('close', refreshEditorEntry);
