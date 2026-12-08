@@ -1899,7 +1899,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v653';
+  window.__kgShell='v654';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -9772,6 +9772,65 @@ document.addEventListener("click", function(e){
   allEvents.forEach(function(x){ if(String(x.id)===b.getAttribute("data-dayopen")) dev=x; });
   if(dev) openModal(dev);
 });
+/* ===== 詳細タイムテーブルのステージ対応＋出演者リンク（v654） =====
+スペース版はステージ単位（見出し・会場・物販の区別）で表を出し、行の
+出演者名からその出演者のページへ飛べる。スマホ版は行を平らに並べる
+だけだったので、同じ見せ方にそろえる。行番号（マイTT・出演中判定が
+使う desc.rows の通し番号）は壊さないよう、ステージの行数と全体の
+行数が一致する場合は元の行をそのまま使い、一致しない場合だけ
+ステージ側の行で描く（スペース版と同じくステージ側を正とする） */
+function ttLinkNamesHTML(ev, tx){
+var names=(ev._perfList||[]).filter(function(n){ return n && tx.indexOf(n)>=0;});
+if(!names.length) return esc(tx);
+names.sort(function(a,b){ return b.length-a.length;});
+var out="", i=0;
+while(i<tx.length){
+var hit=null;
+for(var k=0;k<names.length;k++){ if(tx.substr(i, names[k].length)===names[k]){ hit=names[k]; break;}}
+if(hit){ out+='<button type="button" data-perf="'+esc(hit)+'" style="background:none;border:0;padding:0;font:inherit;color:var(--accent);font-weight:700;cursor:pointer">'+esc(hit)+'</button>'; i+=hit.length;}
+else { out+=esc(tx.charAt(i)); i++;}
+}
+return out;
+}
+function ttRowHTML(ev, r, ri, myActs, myPicked, nowInfo, stripPrefix){
+var pp=descRowParts(r); var tx=(pp.label&&pp.text)?(pp.label+" "+pp.text):(pp.text||pp.label);
+if(ttIsDateOnlyRow(pp, tx)) return "";
+if(stripPrefix && tx.indexOf(stripPrefix)===0) tx=tx.slice(stripPrefix.length);
+if(!pp.time &&!pp.label && /^]+】$/.test(tx)){ var svk=stageVenueKey(ev, tx.slice(1,-1)); if(svk) return '<button type="button" class="tt-row tt-head tt-head-link" data-venue-open="'+esc(svk)+'" data-tt-row="'+ri+'"><span>'+esc(tx)+'</span><span class="tt-head-go">会場DB ›</span></button>'; return '<div class="tt-row tt-head" data-tt-row="'+ri+'"><span>'+esc(tx)+'</span></div>';}
+var ma=myActs[ri]; var mpk=ma&&myPicked[ma.key]; tx=myttStripDatePrefix(tx);
+return '<div class="tt-row'+(nowInfo.rows[ri]?" now":"")+(mpk?" picked":"")+'" data-tt-row="'+ri+'"><span class="tt-time">'+esc(pp.time||"")+'</span><span>'+ttLinkNamesHTML(ev, tx)+'<span class="tt-now-badge">出演中</span></span>'+(ma?'<button type="button" class="tt-add'+(mpk?" on":"")+'" data-mytt-add="'+ri+'">'+(mpk?"✓ マイTT":"＋ マイTT")+'</button>':"")+'</div>';
+}
+function ttStageHeadHTML(ev, s){
+var label=(s.kind==="merch"? "物販 ": "")+(s.name||"")+(s.venue? " ＠"+s.venue: "");
+if(!label.trim()) return "";
+var vk=(s.venue? stageVenueKey(ev, s.venue): "") || (s.name? stageVenueKey(ev, s.name): "");
+if(vk) return '<button type="button" class="tt-row tt-head tt-head-link" data-venue-open="'+esc(vk)+'"><span>'+esc(label)+'</span><span class="tt-head-go">会場DB ›</span></button>';
+return '<div class="tt-row tt-head"><span>'+esc(label)+'</span></div>';
+}
+function ttDetailHTML(ev, desc, myActs, myPicked, nowInfo){
+var stages=(desc.stages && desc.stages.length)? desc.stages: null;
+if(!stages) return '<div class="tt">'+desc.rows.map(function(r, ri){ return ttRowHTML(ev, r, ri, myActs, myPicked, nowInfo, "");}).join("")+'</div>';
+var total=0; stages.forEach(function(s){ total+=(s.rows||[]).length;});
+var html='<div class="tt">';
+if(total===desc.rows.length){
+var idx=0;
+stages.forEach(function(s){
+html+=ttStageHeadHTML(ev, s);
+(s.rows||[]).forEach(function(){ var r=desc.rows[idx]; html+=ttRowHTML(ev, r, idx, myActs, myPicked, nowInfo, s.name? "": ""); idx++;});
+});
+} else {
+stages.forEach(function(s){
+html+=ttStageHeadHTML(ev, s);
+(s.rows||[]).forEach(function(r){
+var pp=descRowParts(r); var tx=(pp.label&&pp.text)?(pp.label+" "+pp.text):(pp.text||pp.label);
+if(ttIsDateOnlyRow(pp, tx)) return;
+tx=myttStripDatePrefix(tx);
+html+='<div class="tt-row"><span class="tt-time">'+esc(pp.time||"")+'</span><span>'+ttLinkNamesHTML(ev, tx)+'</span></div>';
+});
+});
+}
+return html+'</div>';
+}
 function openModal(ev){
   currentEv=ev;
   /* 画像の追加・差し替えの反映を早める（v615）: 詳細を開くたびに、
@@ -9794,7 +9853,7 @@ function openModal(ev){
   if(desc){
     var nowInfo=ttNowSlots(ev);
     descHTML='<div class="tt-now-line'+(nowInfo.list.length?" on":"")+'" id="ttNowLine">'+(nowInfo.list.length?esc(ttNowLineText(nowInfo)):"")+'</div>'
-      + '<div class="tt">'+desc.rows.map(function(r, ri){ var pp=descRowParts(r); var tx=(pp.label&&pp.text)?(pp.label+" "+pp.text):(pp.text||pp.label); if(ttIsDateOnlyRow(pp, tx)) return ""; if(!pp.time && !pp.label && /^【[^】]+】$/.test(tx)){ var svk=stageVenueKey(ev, tx.slice(1,-1)); if(svk) return '<button type="button" class="tt-row tt-head tt-head-link" data-venue-open="'+esc(svk)+'" data-tt-row="'+ri+'"><span>'+esc(tx)+'</span><span class="tt-head-go">会場DB ›</span></button>'; return '<div class="tt-row tt-head" data-tt-row="'+ri+'"><span>'+esc(tx)+'</span></div>'; } var ma=myActs[ri]; var mpk=ma&&myPicked[ma.key]; tx=myttStripDatePrefix(tx); return '<div class="tt-row'+(nowInfo.rows[ri]?" now":"")+(mpk?" picked":"")+'" data-tt-row="'+ri+'"><span class="tt-time">'+esc(pp.time||"")+'</span><span>'+esc(tx)+'<span class="tt-now-badge">出演中</span></span>'+(ma?'<button type="button" class="tt-add'+(mpk?" on":"")+'" data-mytt-add="'+ri+'">'+(mpk?"✓ マイTT":"＋ マイTT")+'</button>':"")+'</div>'; }).join("")+'</div>'
+      + ttDetailHTML(ev, desc, myActs, myPicked, nowInfo)
       + (desc.note?'<div class="tt-note">'+esc(desc.note)+'</div>':"")
       + (Object.keys(myActs).length?'<button type="button" class="mytt-open-btn" data-mytt-open="'+esc(ev.date||"")+'">マイタイムテーブル（'+myOpenCount+'件の選択）</button>':"")
       + '<button type="button" class="ttf-btn'+(ttfHas(ev.id)?" on":"")+'" data-ttf-toggle="'+esc(String(ev.id))+'">'+(ttfHas(ev.id)?"✓ タイムテーブルをフォロー中":"このタイムテーブルをフォロー")+'</button>'
@@ -15211,6 +15270,8 @@ var DF_META=[
  {k:'noLinkInstagram',l:'Instagramなし',s:0},{k:'noDescription',l:'詳細・備考なし',s:0},{k:'performerProfileMissing',l:'出演者プロフィール未登録',s:0},
  {k:'duplicateSuspect',l:'重複疑い',s:0}
 ];
+/* 不備の印 → 編集フォームの該当欄（スペース版の管理テーブルと同じ導線） */
+var DF_FIELD={ noImage:'ke-images', noPerformers:'ke-performers', performersUndecided:'ke-performers', performerProfileMissing:'ke-performers', noTimetable:'ke-tt', priceUnconfirmed:'ke-price', noStartTime:'ke-start', noEndTime:'ke-end', noTimeInfo:'ke-time', paidNoTicket:'ke-ticket', noTicketLink:'ke-ticket', photoUnconfirmed:'ke-photonote', noOfficialLinks:'ke-linkweb', noLinkWeb:'ke-linkweb', noLinkX:'ke-linkx', noLinkInstagram:'ke-linkig', noVenueProfile:'ke-venue', noArea:'ke-venue', noDescription:'ke-desc', confirmationLeft:'ke-notes', duplicateSuspect:'' };
 var dfFilter='';
 var dfMode='defects', dfQuery='', dfScope='recent';
 function dfPerfNames(ev){
@@ -15304,11 +15365,13 @@ function renderDefectCheck(){
   if(!show.length) h+='<p style="font-size:13.5px;color:var(--muted)">対象の公演はありません。</p>';
   show.slice(0,200).forEach(function(r){
     var ev=r.ev;
-    h+='<button type="button" data-df-open="'+ev.id+'" style="display:block;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 8px;cursor:pointer">';
+    h+='<div style="display:block;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 8px">';
+    h+='<button type="button" data-df-open="'+ev.id+'" style="display:block;width:100%;text-align:left;background:none;border:0;padding:0;cursor:pointer">';
     h+='<div style="font-size:12px;color:var(--muted)">'+dfEsc(ev.date||'')+(ev.timeLabel?' '+dfEsc(ev.timeLabel):'')+(ev.venue?' ＠ '+dfEsc(ev.venue):'')+'</div>';
     h+='<div style="font-weight:700;font-size:14.5px;margin:2px 0;color:var(--ink)">'+dfEsc(ev.title||'')+'</div>';
-    if(r.flags.length) h+='<div>'+r.flags.map(function(k){ var m=null; DF_META.forEach(function(x){ if(x.k===k) m=x; }); return m? '<span class="df-flag '+(m.s?'crit':'minor')+'">'+dfEsc(m.l)+'</span>' : ''; }).join('')+'</div>';
     h+='</button>';
+    if(r.flags.length) h+='<div>'+r.flags.map(function(k){ var m=null; DF_META.forEach(function(x){ if(x.k===k) m=x; }); return m? '<button type="button" class="df-flag '+(m.s?'crit':'minor')+'" data-df-open="'+ev.id+'" data-df-field="'+(DF_FIELD[k]||'')+'" title="タップで編集フォームの該当欄を開きます" style="border:0;cursor:pointer;font:inherit">'+dfEsc(m.l)+'</button>' : ''; }).join('')+'</div>';
+    h+='</div>';
   });
   if(show.length>200) h+='<p style="font-size:12.5px;color:var(--muted)">先頭200件まで表示しています（全'+show.length+'件）。検索や絞り込みで対象を絞ってください。</p>';
   p.innerHTML=h;
@@ -15320,7 +15383,7 @@ function renderDefectCheck(){
   var md=document.getElementById('df-mode'); if(md) md.onchange=function(){ dfMode=md.value; renderDefectCheck(); };
   var sc=document.getElementById('df-scope'); if(sc) sc.onchange=function(){ dfScope=sc.value; renderDefectCheck(); };
   p.querySelectorAll('[data-df-filter]').forEach(function(b){ b.onclick=function(){ dfFilter=b.getAttribute('data-df-filter')||''; renderDefectCheck(); }; });
-  p.querySelectorAll('[data-df-open]').forEach(function(b){ b.onclick=function(){ var id=b.getAttribute('data-df-open'); closeDefectCheck(); if(window.KGEditorOpenWithId) window.KGEditorOpenWithId(id); }; });
+  p.querySelectorAll('[data-df-open]').forEach(function(b){ b.onclick=function(){ var id=b.getAttribute('data-df-open'); var fld=b.getAttribute('data-df-field')||''; closeDefectCheck(); if(window.KGEditorOpenWithId) window.KGEditorOpenWithId(id, fld||undefined); }; });
 }
 function closeChangeLog(){ var sh=document.getElementById("chgSheet"); if(sh) sh.classList.remove("open"); }
 document.addEventListener("click", function(e){
