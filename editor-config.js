@@ -29,13 +29,21 @@ window.KG_EDITOR_CONFIG = {
    通信が切れた場合は「適用済みの可能性あり（uncertain）」として返し、
    呼び出し側の反映確認で判定する（フォームへの再送はしない）。
    戻り値: {ok, via:'gateway'|'form', id?, error?, uncertain?} */
+/* 管理トークンの解決（2026-12-09）: 公開コード（uploadToken）には入れず、
+   端末内の localStorage（設定→管理トークンで保存）を優先する */
+window.kgAdminToken = function () {
+  var cfg = window.KG_EDITOR_CONFIG || {};
+  try { var t = localStorage.getItem('kg_admin_token_v1'); if (t) return t; } catch (e) {}
+  return cfg.uploadToken || '';
+};
+
 window.KGSendPayload = async function (payload, ctl) {
   var cfg = window.KG_EDITOR_CONFIG || {};
   if (cfg.uploadEndpoint) {
     try {
       var bodyObj = {};
       for (var k in payload) bodyObj[k] = payload[k];
-      bodyObj.token = cfg.uploadToken || '';
+      bodyObj.token = window.kgAdminToken();
       var r = await fetch(cfg.uploadEndpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(bodyObj), signal: ctl ? ctl.signal : undefined });
       var j = null;
       try { j = await r.json(); } catch (e) {}

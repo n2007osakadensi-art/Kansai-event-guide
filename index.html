@@ -1900,7 +1900,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v682';
+  window.__kgShell='v683';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -3012,6 +3012,7 @@
 <div class="psheet" id="holdSheet" role="dialog" aria-modal="true" aria-label="承認待ち" style="z-index:159"><div class="psheet-panel" id="holdPanel"></div></div>
 <div class="psheet" id="ntcSheet" role="dialog" aria-modal="true" aria-label="お知らせ管理" style="z-index:159"><div class="psheet-panel" id="ntcPanel"></div></div>
 <div class="psheet" id="dictSheet" role="dialog" aria-modal="true" aria-label="検索辞書マネージャ" style="z-index:159"><div class="psheet-panel" id="dictPanel"></div></div>
+<div class="psheet" id="tokSheet" role="dialog" aria-modal="true" aria-label="管理トークン" style="z-index:159"><div class="psheet-panel" id="tokPanel"></div></div>
 <div class="psheet" id="pdSheet" role="dialog" aria-modal="true" aria-label="詳細未確定イベント" style="z-index:159"><div class="psheet-panel" id="pdPanel"></div></div>
 <div class="psheet" id="gxSheet" role="dialog" aria-modal="true" aria-label="データ・分析" style="z-index:159"><div class="psheet-panel" id="gxPanel"></div></div>
 <div class="psheet" id="chkSheet" role="dialog" aria-modal="true" aria-label="チェック管理" style="z-index:159"><div class="psheet-panel" id="chkPanel"></div></div>
@@ -14453,6 +14454,7 @@ var rows=[
 ["analytics","データ・分析","掲載件数の内訳と情報の欠け、CSV書き出しができます"],
 ["check","チェック管理（非公開）","チェック対象台帳の確認・追加ができます"],
 ["dict","検索辞書マネージャ","検索辞書の追加・修正・削除ができます"],
+["admintoken","管理トークン","ゲートウェイ直接送信で管理者を名乗る送信を通す鍵です。この端末の中だけに保存されます"],
 ["daycheck","当日チェック","その日の公演を選んで件数確認と比較ができます"],
 ["chglog","更新履歴","第三者の更新記録を確認できます"],
 ["account","利用状況・会員コード発行","アカウント画面（管理者モード）で確認・発行できます"],
@@ -15158,6 +15160,23 @@ var dq=document.getElementById("dictQ");
 if(dq){ dq.addEventListener("input", function(){ dictQuery=dq.value; var pos=dq.selectionStart; renderDictAdmin(); var nq=document.getElementById("dictQ"); if(nq){ nq.focus(); try{ nq.setSelectionRange(pos, pos);}catch(e){}}});}
 }
 function openDictAdmin(){ if(!kgAdminOn()) return; renderDictAdmin(); admOpenSheet("dictSheet"); loadDictAdmin(true);}
+/* 管理トークン（2026-12-09）: ゲートウェイ直接送信の本人確認の鍵。
+   公開コードには入れず、この端末の localStorage にだけ保存する。
+   GAS側はスクリプトプロパティ KG_UPLOAD_TOKEN と照合する */
+function openAdminToken(){ if(!kgAdminOn()) return; renderAdminToken(); admOpenSheet("tokSheet");}
+function renderAdminToken(){
+var p=document.getElementById("tokPanel"); if(!p) return;
+var cur=""; try{ cur=localStorage.getItem("kg_admin_token_v1")||""; }catch(e){}
+var h='<div class="chg-head"><h3>管理トークン</h3><button type="button" class="dc-x" data-adm-close="tokSheet" aria-label="閉じる">×</button></div>';
+h+='<p class="chg-note">ゲートウェイ（直接送信）で管理者を名乗る送信を通すための鍵です。公開中のコードには入れず、この端末の中だけに保存されます。Apps Script の「プロジェクトの設定 → スクリプト プロパティ」に、名前 KG_UPLOAD_TOKEN で同じ値を登録してください（未登録の間は照合されません）。</p>';
+h+='<input id="tokInput" type="text" value="'+pdEsc(cur)+'" placeholder="（未設定）" autocomplete="off" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--border);border-radius:8px;font-size:14px">';
+h+='<div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="mini-btn" id="tokGen">新しい鍵を生成</button><button type="button" class="mini-btn" id="tokSave">保存</button></div>';
+h+='<p class="chg-note" id="tokMsg"></p>';
+p.innerHTML=h;
+var gen=document.getElementById("tokGen"), save=document.getElementById("tokSave"), inp=document.getElementById("tokInput"), msg=document.getElementById("tokMsg");
+if(gen) gen.onclick=function(){ var arr=new Uint8Array(18); if(window.crypto && crypto.getRandomValues) crypto.getRandomValues(arr); else for(var i=0;i<arr.length;i++) arr[i]=Math.floor(Math.random()*256); inp.value=Array.prototype.map.call(arr,function(b){ return ("0"+b.toString(16)).slice(-2); }).join(""); msg.textContent="生成しました。「保存」を押してください。"; };
+if(save) save.onclick=function(){ var v=inp.value.trim(); try{ if(v) localStorage.setItem("kg_admin_token_v1", v); else localStorage.removeItem("kg_admin_token_v1"); }catch(e){} msg.textContent=v? "保存しました。GAS側のスクリプトプロパティにも同じ値を登録してください。": "鍵を消去しました。"; };
+}
 /* 管理画面まわりのクリック（一括委譲） */
 document.addEventListener("click", async function(e){
 var cl=e.target.closest("[data-adm-close]"); if(cl){ admCloseSheet(cl.getAttribute("data-adm-close")); return;}
@@ -15171,6 +15190,7 @@ else if(act==="chglog") openChangeLog();
 else if(act==="holds") openHolds();
 else if(act==="notices") openNoticesAdmin();
 else if(act==="dict") openDictAdmin();
+else if(act==="admintoken") openAdminToken();
 else if(act==="pending") openPendingDetails();
 else if(act==="analytics") openAnalytics();
 else if(act==="check") openCheckAdmin();
@@ -17767,6 +17787,7 @@ function renderSettings(){
   if(kgAdminOn()) h+=goRow("adminhub", "管理画面（管理者）", "イベント管理・承認待ち・お知らせ・検索辞書・タグ管理など、管理機能の入口です");
   if(kgAdminOn()) h+=goRow("daycheck", "当日チェック（管理者）", "その日のイベントをタップで選んで、件数の確認と比較ができます");
   if(kgAdminOn()) h+=goRow("chglog", "更新履歴（管理者）", "外部AIやフォームなど、第三者の更新がいつ・誰で・何件あったかを確認できます");
+  if(kgAdminOn()) h+=goRow("admintoken", "管理トークン（管理者）", "ゲートウェイ直接送信の本人確認の鍵を、この端末に設定します");
   if(kgAdminOn()) h+=goRow("defects", "イベント管理（管理者）", "全イベントを検索して編集できます。不備のある公演には印が付きます");
   h+='<div style="font-size:12.5px;color:var(--muted);line-height:1.6">バージョン '+(window.__kgShell||"")+'／イベント '+allEvents.length+'件</div>';
   h+='<div class="set-sec">案内</div>';
@@ -17794,6 +17815,8 @@ function settingsAction(act){
     openDayCheck();
   } else if(act==="chglog"){
     openChangeLog();
+  } else if(act==="admintoken"){
+    openAdminToken();
   } else if(act==="defects"){
     openDefectCheck();
   } else if(act==="reload"){

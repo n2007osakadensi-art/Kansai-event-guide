@@ -1,4 +1,4 @@
-// version: 2026-12-09a
+// version: 2026-12-09b
 /* 関西イベントガイド 編集用ゲートウェイ（Webアプリ）
  *
  * 役割（2026-12-09 仕組み変更）: スマホ対応版からの送信の主経路。
@@ -62,8 +62,14 @@ function doPost(e) {
       artist: 1, venue: 1, organizer: 1, checkMark: 1, checkAdd: 1, checkNote: 1,
       checkClear: 1, checkRoutes: 1, memoSet: 1, artistProfile: 1, venueProfile: 1 };
     if (data.kind && SUBMIT_KINDS[data.kind]) {
+      // 管理者を名乗る送信は、端末内トークン（スクリプトプロパティ
+      // KG_UPLOAD_TOKEN）と一致したときだけ通す。トークンは公開コードに
+      // 書かず、Kota の端末内にだけ置く（2026-12-09 セキュリティ対応。
+      // フォーム経路は管理者申告が自己申告で偽造可能なため、ゲートウェイ
+      // 稼働後の本人確認はここに寄せる）。プロパティ未設定の間は移行
+      // 期間として照合しない。ゲスト・会員のタグ投稿は従来どおり通す。
       var subToken = PropertiesService.getScriptProperties().getProperty('KG_UPLOAD_TOKEN');
-      if (subToken && data.token !== subToken) {
+      if (subToken && data.submitter === 'admin' && data.token !== subToken) {
         return kgGatewayJson_({ ok: false, error: 'unauthorized' });
       }
       if (JSON.stringify(data).indexOf('登録しないでください') >= 0) {

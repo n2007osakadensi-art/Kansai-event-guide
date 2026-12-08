@@ -3008,7 +3008,7 @@ function normalizeTimeLabel(s) {
   /* ---------- URL取り込み ---------- */
   async function fetchPageForImport(url) {
     if (cfg.uploadEndpoint) {
-      var r = await fetch(cfg.uploadEndpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ kind: 'fetchPage', url: url, token: cfg.uploadToken || '' }) });
+      var r = await fetch(cfg.uploadEndpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ kind: 'fetchPage', url: url, token: window.kgAdminToken ? window.kgAdminToken() : (cfg.uploadToken || '') }) });
       var j = await r.json();
       if (j && j.ok) return j;
       throw new Error('gateway');
@@ -3108,7 +3108,7 @@ function normalizeTimeLabel(s) {
     img.src = url;
   }
   async function uploadStagedImage(simg) {
-    var r = await fetch(cfg.uploadEndpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ kind: 'imageUpload', name: simg.name, mime: simg.mime, b64: simg.b64, token: cfg.uploadToken || '' }) });
+    var r = await fetch(cfg.uploadEndpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ kind: 'imageUpload', name: simg.name, mime: simg.mime, b64: simg.b64, token: window.kgAdminToken ? window.kgAdminToken() : (cfg.uploadToken || '') }) });
     var j = await r.json();
     if (j && j.ok && j.url) return j.url;
     throw new Error('upload');
