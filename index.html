@@ -1899,7 +1899,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v644';
+  window.__kgShell='v645';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -9497,11 +9497,11 @@ function kgCmapConcurrentVenues(ev){
 }
 function kgCmapHubVenue(ev){
   var text=String(ev.description||"")+" "+String(ev.notes||"");
-  if(text.indexOf("リストバンド")<0) return "";
-  /* リストバンドに触れた文の中だけで会場を探す。本文全体で探すと、会場の列挙に
+  if(text.indexOf("リストバンド")<0 && text.indexOf("拠点会場")<0) return "";
+  /* リストバンド／拠点に触れた文の中だけで会場を探す。本文全体で探すと、会場の列挙に
      たまたま正式キーそのままで載った会場（例: PANHEAD GROOVE）を拠点と誤認する */
   var segs=text.split(/[。\n]/), target="";
-  for(var s=0;s<segs.length;s++){ if(segs[s].indexOf("リストバンド")>=0) target+=segs[s]+" "; }
+  for(var s=0;s<segs.length;s++){ if(segs[s].indexOf("リストバンド")>=0 || segs[s].indexOf("拠点")>=0) target+=segs[s]+" "; }
   if(!target) return "";
   function norm(x){ return String(x||"").replace(/\s+/g,""); }
   var nt=norm(target);
@@ -9515,9 +9515,9 @@ function kgCmapHubVenue(ev){
     var prof=(typeof venueProfiles!=="undefined" && venueProfiles)? venueProfiles[nm] : null;
     if(prof && prof.n && nt.indexOf(norm(prof.n))>=0) return nm;
   }
-  /* リストバンド引換のある公演だが文中で会場が特定できない場合は、先頭の会場を拠点とする
-     （引換場所が会場外のケース。リストバンドの記載自体が無い公演では拠点を付けない） */
-  return names.length ? names[0] : "";
+  /* 文中で会場が特定できない場合は拠点を付けない（先頭会場への自動振り分けはしない。
+     拠点はデータ側の文で会場名が挙がったときだけ付く） */
+  return "";
 }
 function kgCmapRouteStages(ev){
   var out=[], seen={};
@@ -9582,8 +9582,9 @@ function kgCmapAltRender(el, ev, prov){
     }
     var v=vs[sel];
     if(v){
-      if(prov==="google" && typeof v.lat==="number"){
-        h+='<iframe title="Googleマップ" src="https://maps.google.com/maps?q='+v.lat+','+v.lng+'&z=16&output=embed" style="width:100%;height:300px;border:0;display:block;margin-top:10px" loading="lazy"></iframe>';
+      if(prov==="google"){
+        var gq=(typeof v.lat==="number")? (v.lat+','+v.lng) : encodeURIComponent((v.name||"")+" "+(v.address||""));
+        h+='<iframe title="Googleマップ" src="https://maps.google.com/maps?q='+gq+'&z=16&output=embed" style="width:100%;height:300px;border:0;display:block;margin-top:10px" loading="lazy"></iframe>';
       }
       h+='<div style="padding:10px 12px">';
       h+='<div style="font-weight:700;font-size:14px">'+esc(v.name)+(isHub(v)?' <span style="font-size:10px;font-weight:700;color:#e11d48;border:1px solid #e11d48;border-radius:999px;padding:1px 6px;vertical-align:2px;">拠点</span>':"")+'</div>';
