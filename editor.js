@@ -1235,6 +1235,57 @@ function normalizeTimeLabel(s) {
     if (box) box.innerHTML = res.lines.map(function (l) { return '<div>' + escT(l) + '</div>'; }).join('');
     if (finalLabel) status(finalLabel);
   }
+  /* シートへの反映を直接読みに行く確認（v652）: アプリの表示データは
+     読み込みガードやキャッシュで遅れることがあり、表示データだけで判定すると
+     「保存できていない」ように見えてしまう。まずシート（events_lite）そのもの
+     に保存内容が現れたかを見て、現れたら表示データの検索確認へ進む */
+  function keSleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function keSheetReflectCheck(entry, rows) {
+    var pev = entry.ev || {};
+    if (!rows) return null;
+    if (entry.kind === 'edit') {
+      for (var i = 0; i < rows.length; i++) {
+        if (String(rows[i].id) === String(entry.targetId)) {
+          return (rows[i].title === pev.title && rows[i].date === pev.date && (rows[i].venue || '') === (pev.venue || ''))
+            ? { found: true, id: rows[i].id } : { found: false, id: rows[i].id };
+        }
+      }
+      return { found: false, id: '' };
+    }
+    var hit = null;
+    rows.forEach(function (r) { if (r.title === pev.title && r.date === pev.date && (r.venue || '') === (pev.venue || '')) hit = r; });
+    return hit ? { found: true, id: hit.id } : { found: false, id: '' };
+  }
+  var keVerifyBusy = false;
+  async function keVerifyAsync(entry, maxTries, intervalMs) {
+    if (keVerifyBusy) { status('反映の確認中です。そのままお待ちください。'); return; }
+    keVerifyBusy = true;
+    try {
+      var B = window.KGEditorBridge;
+      for (var t = 1; t <= maxTries; t++) {
+        keRenderVerify({ lines: ['反映を確認しています…（' + t + '回目）シートを直接読んで確認します。'] }, '');
+        var rows = (B && B.fetchLiteIndex) ? await B.fetchLiteIndex() : null;
+        var chk = keSheetReflectCheck(entry, rows);
+        if (chk && chk.found) {
+          if (B && B.refreshEvents) B.refreshEvents();
+          var res = keRunVerify(entry);
+          if (res.done) { keRenderVerify(res, '保存完了（シートへの反映と検索ヒットを確認しました）。'); return; }
+          status('シートへの反映は確認できました。アプリの表示データの更新を待っています…');
+          await keSleep(6000);
+          if (B && B.refreshEvents) B.refreshEvents();
+          var res2 = keRunVerify(entry);
+          if (res2.done) { keRenderVerify(res2, '保存完了（シートへの反映と検索ヒットを確認しました）。'); return; }
+          keRenderVerify(res2, 'シートへの反映は確認できました（ID ' + chk.id + '）。アプリの表示は次回のデータ更新で切り替わります。');
+          return;
+        }
+        if (t < maxTries) await keSleep(intervalMs);
+      }
+      var resF = keRunVerify(entry);
+      keRenderVerify(resF, '送信は受け付けられましたが、シートへの反映をまだ確認できません。「反映を確認」ボタンで再確認できます。');
+    } catch (e) {
+      status('反映の確認でエラーが発生しました（' + (e && e.message ? e.message : e) + '）。「反映を確認」ボタンで再確認できます。');
+    } finally { keVerifyBusy = false; }
+  }
   function keVerifyReflected() {
     var list = [];
     try { list = JSON.parse(localStorage.getItem('kg_trial_pending_events_v1') || '[]'); } catch (e) {}
@@ -1244,31 +1295,15 @@ function normalizeTimeLabel(s) {
       for (var i = list.length - 1; i >= 0; i--) { if (list[i].kind === 'edit' && String(list[i].targetId) === cur) { entry = list[i]; break; } }
     }
     if (!entry) entry = list[list.length - 1];
-    if (window.KGEditorBridge && window.KGEditorBridge.refreshEvents) window.KGEditorBridge.refreshEvents();
-    var res = keRunVerify(entry);
-    keRenderVerify(res, res.done ? '保存完了（反映と検索ヒットを確認しました）。' : 'まだ保存完了を確認できません。');
+    keVerifyAsync(entry, 3, 4000);
   }
-  var keVerifyTimer = null, keVerifyTries = 0;
   function keScheduleAutoVerify(payload) {
     if (!payload || (payload.kind !== 'new' && payload.kind !== 'edit')) return;
     /* savePending と同じ判定: targetId の無い edit は新規として照合する */
     var isEdit = payload.kind === 'edit' && !!payload.targetId;
     var entry = { kind: isEdit ? 'edit' : 'new', targetId: isEdit ? String(payload.targetId) : '', ev: payload };
-    if (keVerifyTimer) { clearInterval(keVerifyTimer); keVerifyTimer = null; }
-    keVerifyTries = 0;
-    status('送信しました。反映と検索ヒットを自動で確認しています…（最大3分ほどかかります）');
-    keVerifyTimer = setInterval(function () {
-      keVerifyTries++;
-      if (window.KGEditorBridge && window.KGEditorBridge.refreshEvents) window.KGEditorBridge.refreshEvents();
-      var res = keRunVerify(entry);
-      if (res.done) {
-        clearInterval(keVerifyTimer); keVerifyTimer = null;
-        keRenderVerify(res, '保存完了（反映と検索ヒットを確認しました）。');
-      } else if (keVerifyTries >= 9) {
-        clearInterval(keVerifyTimer); keVerifyTimer = null;
-        keRenderVerify(res, '送信は受け付けられましたが、保存完了をまだ確認できません。「反映を確認」ボタンで再確認できます。');
-      }
-    }, 20000);
+    status('送信しました。シートへの反映を自動で確認しています…');
+    setTimeout(function () { keVerifyAsync(entry, 12, 15000); }, 6000);
   }
   $('ke-send').onclick = function () { keDoSendSafe(false); };
   $('ke-send-cont').onclick = function () { keDoSendSafe(true); };

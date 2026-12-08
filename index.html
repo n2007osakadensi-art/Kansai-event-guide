@@ -1899,7 +1899,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v651';
+  window.__kgShell='v652';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -24006,6 +24006,35 @@ window.KGEditorBridge = {
   },
   refreshEvents: function(){
     try { startNetworkLoad(true); return true; } catch (e) { return false; }
+  },
+  /* シートの events_lite を直接読み、保存の反映確認に使う軽い索引を返す
+     （v652）。アプリの表示データは読み込みガードやキャッシュで遅れることが
+     あるため、反映の有無はシートそのもので判定する */
+  fetchLiteIndex: function(){
+    return new Promise(function(resolve){
+      var cbName="__kgLiteIdxCb"+(++loadSeq);
+      var settled=false;
+      var script=document.createElement("script");
+      var timer=setTimeout(function(){ finish(null); }, 25000);
+      function finish(val){ if(settled) return; settled=true; clearTimeout(timer); try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); resolve(val); }
+      window[cbName]=function(resp){
+        try{
+          var rows=((resp&&resp.table)||{}).rows||[];
+          var out=[];
+          rows.forEach(function(r){
+            if(!r||!r.c) return;
+            function cv(i){ var c=r.c[i]; if(!c||c.v==null) return ""; if(c.v instanceof Date){ return c.v.getFullYear()+"-"+String(c.v.getMonth()+1).padStart(2,"0")+"-"+String(c.v.getDate()).padStart(2,"0"); } return String(c.v); }
+            var id=cv(0); if(!id||id==="id") return;
+            out.push({id:id, title:cv(1), date:cv(2), venue:cv(7)});
+          });
+          finish(out);
+        }catch(e){ finish(null); }
+      };
+      script.onerror=function(){ finish(null); };
+      script.async=true;
+      script.src=sheetJsonpBase("events_lite")+cbName+"&range=A%3AH&_="+Date.now();
+      document.head.appendChild(script);
+    });
   },
   detailsReady: function(){ return detailsState==="merged"; },
   detailsFailed: function(){ return detailsState==="failed"; },
