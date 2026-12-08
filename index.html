@@ -1899,7 +1899,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v655';
+  window.__kgShell='v656';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2991,6 +2991,9 @@
 <div class="psheet" id="holdSheet" role="dialog" aria-modal="true" aria-label="承認待ち" style="z-index:159"><div class="psheet-panel" id="holdPanel"></div></div>
 <div class="psheet" id="ntcSheet" role="dialog" aria-modal="true" aria-label="お知らせ管理" style="z-index:159"><div class="psheet-panel" id="ntcPanel"></div></div>
 <div class="psheet" id="dictSheet" role="dialog" aria-modal="true" aria-label="検索辞書マネージャ" style="z-index:159"><div class="psheet-panel" id="dictPanel"></div></div>
+<div class="psheet" id="pdSheet" role="dialog" aria-modal="true" aria-label="詳細未確定イベント" style="z-index:159"><div class="psheet-panel" id="pdPanel"></div></div>
+<div class="psheet" id="gxSheet" role="dialog" aria-modal="true" aria-label="データ・分析" style="z-index:159"><div class="psheet-panel" id="gxPanel"></div></div>
+<div class="psheet" id="chkSheet" role="dialog" aria-modal="true" aria-label="チェック管理" style="z-index:159"><div class="psheet-panel" id="chkPanel"></div></div>
 <div class="psheet" id="tlMeMenuSheet" role="dialog" aria-modal="true" aria-label="マイページメニューの編集" style="z-index:159"><div class="psheet-panel" id="tlMeMenuPanel"></div></div>
 <div class="psheet" id="navEditSheet" role="dialog" aria-modal="true" aria-label="ナビゲーションの編集" style="z-index:162"><div class="psheet-panel" id="navEditPanel"></div></div>
 <div class="psheet" id="bnavEditSheet" role="dialog" aria-modal="true" aria-label="下部ナビの編集" style="z-index:162"><div class="psheet-panel" id="bnavEditPanel"></div></div>
@@ -9932,7 +9935,7 @@ function openModal(ev){
     + '<button class="mini-btn'+(isPlan?" on":"")+'" type="button" id="modalPlan">'+(isPlan?"✓ 回しプラン":"＋ 回しプラン")+(planPatterns.length>1 && activePattern()? "："+esc(activePattern().name) : "")+'</button>'
     + ((ev.date===todayStr() && !isEnded(ev) && !/^【中止】/.test(ev.title||""))? '<button class="mini-btn" type="button" id="modalRoute">このイベントの後で回せる現場</button>' : '')
     + '</div>'
-    + tagSectionHTML(ev)
+    + tagSectionHTML(ev) + '<div id="modalChk"></div>'
     + relatedEventsHTML(ev)
     + '<div class="modal-edit-row"><div class="modal-edit-links"><button class="modal-text-link" type="button" id="modalEdit">修正を送る</button>'
     + ((tagLoggedIn()==="admin" && /^\d+$/.test(String(ev.id)))? '<button class="modal-text-link" type="button" id="modalDelete" style="color:#c22f2f">削除する</button>' : '')
@@ -10392,6 +10395,7 @@ function openModal(ev){
      プロフィールシートを開く（タイムラインを閉じない、v138）。
      一覧から開いた詳細では従来どおり名簿の詳細ページへ */
   var modalFromTl = els.overlay.classList.contains("tl-above") || els.overlay.classList.contains("prof-above");
+  if(typeof kgAdminOn==="function" && kgAdminOn() && typeof fillModalCheck==="function") fillModalCheck(ev);
   els.modal.querySelectorAll("[data-perf]").forEach(function(b){
     b.addEventListener("click", function(){
       var name=b.getAttribute("data-perf");
@@ -14275,6 +14279,9 @@ var rows=[
 ["new","イベントを新規登録","編集フォーム（新規登録・修正）を開きます"],
 ["holds","承認待ち（外部AI入力の保留）","保留になっている提出を見て、取り込み再開・却下ができます"],
 ["notices","お知らせ管理","お知らせの投稿・削除ができます"],
+["pending","詳細未確定イベント","本日以降で詳細が未確定の公演と、非公開の作業メモです"],
+["analytics","データ・分析","掲載件数の内訳と情報の欠け、CSV書き出しができます"],
+["check","チェック管理（非公開）","チェック対象台帳の確認・追加ができます"],
 ["dict","検索辞書マネージャ","検索辞書の追加・修正・削除ができます"],
 ["daycheck","当日チェック","その日の公演を選んで件数確認と比較ができます"],
 ["chglog","更新履歴","第三者の更新記録を確認できます"],
@@ -14283,11 +14290,320 @@ var rows=[
 ["profiles","プロフィール編集・削除","アーティスト／会場DBの詳細から編集を開けます。削除は編集画面の下部です（参照中のものは削除できません）"]
 ];
 var h='<div class="chg-head"><h3>管理画面（管理者のみ）</h3><button type="button" class="dc-x" data-adm-close="admSheet" aria-label="閉じる">×</button></div>';
-h+='<p class="chg-note">スペース版の管理画面にあった機能の入口です。送信した変更は確認を経て反映されます（通常は数分以内）。</p>';
+h+='<p class="chg-note">スペース版の管理画面にあった機能の入口です。送信した変更は確認を経て反映されます（通常は数分以内）。公開中のイベントは現在 '+((window.allEvents||[]).length)+' 件です。</p>';
 rows.forEach(function(r){ h+='<button type="button" class="set-row" data-adm="'+r[0]+'"><span>'+r[1]+'<span class="set-sub">'+r[2]+'</span></span></button>';});
 p.innerHTML=h;
 }
 function openAdminHub(){ if(!kgAdminOn()) return; renderAdminHub(); admOpenSheet("admSheet");}
+/* ===== v656: 詳細未確定／データ・分析／チェック管理（スペース版 管理画面の移植） ===== */
+function pdEsc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function pdTodayStr(){ var d=new Date(); return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2); }
+/* スペース版 pendingDetailReasons の移植。出典未確認はスマホ側に
+   sourceType が無いため対象外、写真可否は撮影の記載有無で判定する */
+function pdReasons(ev){
+  if(typeof kgTbaSet!=="undefined" && kgTbaSet && kgTbaSet.has(String(ev.id))) return [];
+  var reasons=[];
+  function isPh(n){ var t=String(n||"").trim(); return t===""||t.indexOf("公式未公開")>=0||t.indexOf("要確認")===0||t==="未定"||t==="未公開"; }
+  var real=(ev._perfList||[]).filter(function(p){ return !isPh(p); });
+  var ttNames=0;
+  try{ var d=parseDesc(ev.description); if(d&&d.rows) d.rows.forEach(function(r){ var pp=descRowParts(r); var tx=((pp.label&&pp.text)?pp.label+" "+pp.text:(pp.text||pp.label||"")).trim(); if(tx && !/^(開場|開演|終演|閉場|休憩|物販|特典会)$/.test(tx)) ttNames++; }); }catch(e){}
+  if(!ev.performersNone && real.length===0 && ttNames===0) reasons.push("出演者未定");
+  if(ev.startMin==null && !String(ev.timeLabel||"").trim()) reasons.push("時刻なし");
+  var price=String(ev.price||"").trim();
+  if(price==="") reasons.push("料金未設定");
+  else if(price.indexOf("要確認")>=0) reasons.push("料金要確認");
+  if(price!=="" && price.indexOf("無料")<0 && price.indexOf("フリー")<0 && !String(ev.linkTicket||"").trim()) reasons.push("チケットリンクなし");
+  var imgs=[]; try{ imgs=eventImageList(ev); }catch(e){}
+  if(!imgs.length) reasons.push("画像なし");
+  if(/要確認/.test(String(ev.title||""))||/要確認/.test(String(ev.notes||""))) reasons.push("要確認事項あり");
+  if(!/撮影/.test(String(ev.notes||"")+String(ev.description||""))) reasons.push("写真可否要確認");
+  return reasons;
+}
+function pdList(){
+  var today=pdTodayStr();
+  return (window.allEvents||[]).filter(function(ev){
+    var end=ev.dateEnd||ev.date||"";
+    if(!end || end<today) return false;
+    if(typeof kgClosedSet!=="undefined" && kgClosedSet && kgClosedSet.has(String(ev.id))) return false;
+    return true;
+  }).map(function(ev){ return { ev:ev, reasons:pdReasons(ev) }; }).filter(function(x){ return x.reasons.length>0; })
+  .sort(function(a,b){ return String(a.ev.date).localeCompare(String(b.ev.date)) || ((a.ev.startMin==null?9999:a.ev.startMin)-(b.ev.startMin==null?9999:b.ev.startMin)) || String(a.ev.title).localeCompare(String(b.ev.title),"ja"); });
+}
+var pdMemoMap=null, pdMemoLoading=false, pdMemoFilter="すべて";
+function loadPdMemos(force){
+  if(pdMemoLoading) return;
+  if(pdMemoMap && !force){ renderPendingDetails(); return; }
+  pdMemoLoading=true;
+  var cbName="__kgMemoCb"+(++loadSeq);
+  var settled=false;
+  var script=document.createElement("script");
+  var timer=setTimeout(function(){ finish(); }, 30000);
+  function finish(){ if(settled) return; settled=true; pdMemoLoading=false; clearTimeout(timer); try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); renderPendingDetails(); }
+  window[cbName]=function(resp){
+    try{
+      var rows=(resp && resp.table && resp.table.rows)||[];
+      var out={};
+      rows.forEach(function(r){
+        if(!r||!r.c) return;
+        function cv(j){ var c=r.c[j]; return (c&&c.v!=null)? String(c.v):""; }
+        var id=cv(0).trim(); if(!id||id==="イベントID") return;
+        out[id]=cv(1);
+      });
+      pdMemoMap=out;
+    }catch(e){}
+    finish();
+  };
+  script.onerror=function(){ finish(); };
+  script.async=true;
+  script.src=sheetJsonpBase("作業メモ")+cbName+"&_="+Date.now();
+  document.head.appendChild(script);
+}
+function openPendingDetails(){ if(!kgAdminOn()) return; admOpenSheet("pdSheet"); renderPendingDetails(); loadPdMemos(false); }
+function renderPendingDetails(){
+  var p=document.getElementById("pdPanel"); if(!p) return;
+  var list=pdList();
+  var filtered=list.filter(function(x){
+    if(pdMemoFilter==="すべて") return true;
+    var has=pdMemoMap && pdMemoMap[String(x.ev.id)];
+    return pdMemoFilter==="メモあり"? !!has : !has;
+  });
+  var h='<div class="chg-head"><h3>詳細未確定イベント（'+list.length+'件）</h3><button type="button" class="dc-x" data-adm-close="pdSheet" aria-label="閉じる">×</button></div>';
+  h+='<p class="chg-note">本日以降の公開中イベントのうち、出演者未登録か要確認事項が残っているものです（スペース版の管理画面と同じ判定）。「完結・完了」を付けた公演と「詳細未発表」の公演は出ません。メモは管理者だけが見られます。</p>';
+  h+='<div style="display:flex;gap:6px;margin:8px 0">';
+  ["すべて","メモあり","メモなし"].forEach(function(f){ h+='<button type="button" class="df-chip'+(pdMemoFilter===f?" on":"")+'" data-pd-filter="'+f+'">'+f+'</button>'; });
+  h+='</div>';
+  if(!filtered.length) h+='<p style="font-size:13.5px;color:var(--muted)">対象の公演はありません。</p>';
+  filtered.slice(0,200).forEach(function(x){
+    var ev=x.ev, memo=pdMemoMap? (pdMemoMap[String(ev.id)]||"") : null;
+    h+='<div style="background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 8px">';
+    h+='<button type="button" data-pd-open="'+ev.id+'" style="display:block;width:100%;text-align:left;background:none;border:0;padding:0;cursor:pointer">';
+    h+='<div style="font-size:12px;color:var(--muted)">'+pdEsc(ev.date||"")+(ev.timeLabel?" "+pdEsc(ev.timeLabel):"")+(ev.venue?" ＠ "+pdEsc(ev.venue):"")+'</div>';
+    h+='<div style="font-weight:700;font-size:14.5px;margin:2px 0;color:var(--ink)">'+pdEsc(ev.title||"")+'</div>';
+    h+='<div>'+x.reasons.map(function(r){ return '<span class="df-flag minor">'+pdEsc(r)+'</span>'; }).join("")+'</div>';
+    h+='</button>';
+    h+='<div style="margin-top:6px"><span style="font-size:12px;color:var(--muted)">メモ（非公開）: </span><span style="font-size:13px">'+(memo===null? "読み込み中…": (memo? pdEsc(memo): "（なし）"))+'</span> <button type="button" class="mini-btn" data-pd-memo="'+ev.id+'">メモを編集</button></div>';
+    h+='<div data-pd-memo-box="'+ev.id+'"></div>';
+    h+='</div>';
+  });
+  if(filtered.length>200) h+='<p style="font-size:12.5px;color:var(--muted)">先頭200件まで表示しています（全'+filtered.length+'件）。</p>';
+  p.innerHTML=h;
+  p.querySelectorAll("[data-pd-filter]").forEach(function(b){ b.onclick=function(){ pdMemoFilter=b.getAttribute("data-pd-filter"); renderPendingDetails(); }; });
+  p.querySelectorAll("[data-pd-open]").forEach(function(b){ b.onclick=function(){ var id=b.getAttribute("data-pd-open"); admCloseSheet("pdSheet"); if(window.KGEditorOpenWithId) window.KGEditorOpenWithId(id); }; });
+  p.querySelectorAll("[data-pd-memo]").forEach(function(b){ b.onclick=function(){
+    var id=b.getAttribute("data-pd-memo");
+    var box=p.querySelector('[data-pd-memo-box="'+id+'"]'); if(!box) return;
+    var cur=(pdMemoMap && pdMemoMap[id])||"";
+    box.innerHTML='<textarea data-pd-memo-text="'+id+'" rows="2" style="width:100%;margin-top:6px">'+pdEsc(cur)+'</textarea><div style="margin-top:4px"><button type="button" class="mini-btn" data-pd-memo-save="'+id+'">メモを保存</button></div>';
+    var sv=box.querySelector("[data-pd-memo-save]");
+    sv.onclick=async function(){
+      var ta=box.querySelector("[data-pd-memo-text]");
+      var ok=await tagSendPayload({ kind:"memoSet", eventId:String(id), memo:ta?ta.value.trim():"", submitter:"admin", _subject:"作業メモ "+id });
+      toast(ok? "メモを送信しました。反映まで数分かかります": "送信できませんでした");
+      if(ok){ if(!pdMemoMap) pdMemoMap={}; if(ta.value.trim()) pdMemoMap[id]=ta.value.trim(); else delete pdMemoMap[id]; renderPendingDetails(); }
+    };
+  }; });
+}
+/* ---- データ・分析（スペース版 gxFactOf の欠け判定を移植） ---- */
+function gxTtRowCount(desc){
+  if(!desc || String(desc).charAt(0)!=="{") return 0;
+  try{ var o=JSON.parse(desc); if(o && Array.isArray(o.rows)) return o.rows.length; }catch(e){}
+  return 0;
+}
+function gxDescIsEmpty(ev){
+  var t=String(ev.description||"").trim();
+  if(t==="") return String(ev.notes||"").trim()==="";
+  if(t.charAt(0)==="{"){
+    try{ var o=JSON.parse(t); if(o && "rows" in o){ return gxTtRowCount(t)===0 && String(o.note||"").trim()==="" && String(ev.notes||"").trim()===""; } }catch(e){}
+  }
+  return false;
+}
+function gxGaps(ev){
+  function isPh(n){ var t=String(n||"").trim(); return t===""||t.indexOf("公式未公開")>=0||t.indexOf("要確認")===0||t==="未定"||t==="未公開"; }
+  var artists=(ev._perfList||[]).filter(function(n){ return !isPh(n); });
+  var price=String(ev.price||"");
+  var hasAmount=/¥|￥|円/.test(price);
+  var imgs=[]; try{ imgs=eventImageList(ev); }catch(e){}
+  return {
+    noDescription: gxDescIsEmpty(ev),
+    noPerformers: artists.length===0 && !ev.performersNone,
+    priceUnconfirmed: price.trim()===""||price.indexOf("要確認")>=0,
+    noImage: !imgs.length,
+    noTimetable: gxTtRowCount(ev.description)===0,
+    paidNoTicket: price.trim()!==""&&hasAmount&&price.indexOf("無料")<0&&price.indexOf("フリー")<0&&price.indexOf("要確認")<0&&!String(ev.linkTicket||"").trim(),
+    noOfficialLinks: !String(ev.linkWeb||"").trim()&&!String(ev.linkX||"").trim()&&!String(ev.linkInstagram||"").trim(),
+    noOrganizer: !String(ev.organizerName||"").trim(),
+    noStartTime: ev.startMin==null
+  };
+}
+var GX_GAP_LABELS=[["noDescription","説明なし"],["noPerformers","出演者なし"],["priceUnconfirmed","料金未確認"],["noImage","画像なし"],["noTimetable","タイムテーブルなし"],["paidNoTicket","有料なのにチケットリンクなし"],["noOfficialLinks","公式リンクなし"],["noOrganizer","主催者なし"],["noStartTime","時刻未定"]];
+function gxTopCounts(fn, limit){
+  var counts={};
+  (window.allEvents||[]).forEach(function(ev){ var k=fn(ev); if(k==null) return; counts[k]=(counts[k]||0)+1; });
+  return Object.keys(counts).map(function(k){ return [k, counts[k]]; }).sort(function(a,b){ return b[1]-a[1]; }).slice(0, limit||15);
+}
+function gxCsvDownload(name, text){
+  var blob=new Blob(["\ufeff"+text], { type:"text/csv;charset=utf-8" });
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(blob); a.download=name;
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function openAnalytics(){ if(!kgAdminOn()) return; admOpenSheet("gxSheet"); renderAnalytics(); }
+function renderAnalytics(){
+  var p=document.getElementById("gxPanel"); if(!p) return;
+  var evs=window.allEvents||[];
+  var h='<div class="chg-head"><h3>データ・分析</h3><button type="button" class="dc-x" data-adm-close="gxSheet" aria-label="閉じる">×</button></div>';
+  h+='<p class="chg-note">掲載件数の内訳と情報の欠けです（スペース版のデータ・分析と同じ集計・判定）。公開中のイベントは現在 <strong>'+evs.length+'</strong> 件です。</p>';
+  var gapCounts={};
+  GX_GAP_LABELS.forEach(function(g){ gapCounts[g[0]]=0; });
+  evs.forEach(function(ev){ var g=gxGaps(ev); GX_GAP_LABELS.forEach(function(gl){ if(g[gl[0]]) gapCounts[gl[0]]++; }); });
+  h+='<h4 style="margin:12px 0 6px">情報の欠け（タップでイベント管理の絞り込みへ）</h4>';
+  GX_GAP_LABELS.forEach(function(gl){ h+='<button type="button" class="set-row" data-gx-gap="'+gl[0]+'"><span>'+gl[1]+'<span class="set-sub">'+gapCounts[gl[0]]+'件</span></span></button>'; });
+  function topSection(title, rows){
+    var s='<h4 style="margin:14px 0 6px">'+title+'</h4>';
+    rows.forEach(function(r){ s+='<div style="display:flex;justify-content:space-between;font-size:13.5px;padding:3px 0;border-bottom:1px solid var(--line)"><span>'+pdEsc(r[0])+'</span><span>'+r[1]+'件</span></div>'; });
+    return s;
+  }
+  h+=topSection("カテゴリ別", gxTopCounts(function(ev){ return ev.category||"（未設定）"; }));
+  h+=topSection("都道府県別", gxTopCounts(function(ev){ return ev.prefecture||"未設定"; }));
+  h+=topSection("月別", gxTopCounts(function(ev){ return ev.date? ev.date.slice(0,7): null; }, 12));
+  h+=topSection("料金区分別", gxTopCounts(function(ev){ return ev.priceClass==="free"? "無料": ev.priceClass==="drink"? "ドリンク代のみ": ev.priceClass==="partial"? "一部無料": ev.priceClass==="paid"? "有料": "未確認"; }));
+  h+=topSection("会場別（上位）", gxTopCounts(function(ev){ return ev.venue||"未設定"; }));
+  h+='<h4 style="margin:14px 0 6px">CSV書き出し</h4>';
+  h+='<button type="button" class="set-row" data-gx-csv="events"><span>イベント全件CSV<span class="set-sub">ID・日付・タイトル・会場・カテゴリ・料金・出演者</span></span></button>';
+  h+='<button type="button" class="set-row" data-gx-csv="gaps"><span>情報の欠けCSV<span class="set-sub">欠けの種類ごとの件数</span></span></button>';
+  h+='<p class="chg-note" style="margin-top:10px">アクセス集計（閲覧数など）は「利用状況」（アカウント画面の管理者モード）で見られます。</p>';
+  p.innerHTML=h;
+  p.querySelectorAll("[data-gx-gap]").forEach(function(b){ b.onclick=function(){
+    var k=b.getAttribute("data-gx-gap");
+    admCloseSheet("gxSheet");
+    dfFilter=k; dfMode="defects"; dfScope="all"; dfQuery="";
+    openDefectCheck();
+  }; });
+  p.querySelectorAll("[data-gx-csv]").forEach(function(b){ b.onclick=function(){
+    if(b.getAttribute("data-gx-csv")==="events"){
+      var lines=["id,date,title,venue,category,prefecture,price,performers"];
+      function q(v){ return '"'+String(v==null?"":v).replace(/"/g,'""')+'"'; }
+      evs.forEach(function(ev){ lines.push([ev.id, ev.date||"", q(ev.title), q(ev.venue), q(ev.category), q(ev.prefecture), q(ev.price), q((ev._perfList||[]).join("、"))].join(",")); });
+      gxCsvDownload("events.csv", lines.join("\n"));
+    } else {
+      var lines2=["gap,count"];
+      GX_GAP_LABELS.forEach(function(gl){ lines2.push(gl[1]+","+gapCounts[gl[0]]); });
+      gxCsvDownload("gaps.csv", lines2.join("\n"));
+    }
+  }; });
+}
+/* ---- チェック管理（非公開）: チェック台帳タブと連動 ---- */
+var chkRows=null, chkLoading=false, chkQuery="";
+function loadCheckLedger(force, done){
+  if(chkLoading) return;
+  if(chkRows && !force){ if(done) done(); return; }
+  chkLoading=true;
+  var cbName="__kgChkCb"+(++loadSeq);
+  var settled=false;
+  var script=document.createElement("script");
+  var timer=setTimeout(function(){ finish(); }, 30000);
+  function finish(){ if(settled) return; settled=true; chkLoading=false; clearTimeout(timer); try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); if(done) done(); }
+  window[cbName]=function(resp){
+    try{
+      var rows=(resp && resp.table && resp.table.rows)||[];
+      var out=[];
+      rows.forEach(function(r){
+        if(!r||!r.c) return;
+        function cv(j){ var c=r.c[j]; return (c&&c.v!=null)? String(c.v):""; }
+        var kind=cv(0).trim(), name=cv(1).trim();
+        if(!kind||!name||kind==="種別") return;
+        out.push({ kind:kind, name:name, aliases:cv(2), last:cv(3), source:cv(4) });
+      });
+      chkRows=out;
+    }catch(e){}
+    finish();
+  };
+  script.onerror=function(){ finish(); };
+  script.async=true;
+  script.src=sheetJsonpBase("チェック台帳")+cbName+"&_="+Date.now();
+  document.head.appendChild(script);
+}
+function chkFind(kind, name){
+  if(!chkRows) return null;
+  var want=String(name||"").trim();
+  for(var i=0;i<chkRows.length;i++){
+    var r=chkRows[i];
+    if(r.kind!==kind) continue;
+    if(r.name===want) return r;
+    var als=(r.aliases||"").split(/[、,]/).map(function(x){ return x.trim(); });
+    if(als.indexOf(want)>=0) return r;
+  }
+  return null;
+}
+function openCheckAdmin(){ if(!kgAdminOn()) return; admOpenSheet("chkSheet"); renderCheckAdmin(); loadCheckLedger(false, renderCheckAdmin); }
+function renderCheckAdmin(){
+  var p=document.getElementById("chkPanel"); if(!p) return;
+  var h='<div class="chg-head"><h3>チェック管理（非公開）</h3><button type="button" class="dc-x" data-adm-close="chkSheet" aria-label="閉じる">×</button></div>';
+  h+='<p class="chg-note">チェック対象台帳です。対象の名前に対する登録で、イベントや日付には紐づきません。イベント詳細とこの画面から「今日確認済みにする」で最終確認日を更新できます。台帳はシートの「チェック台帳」タブにあります。</p>';
+  h+='<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0"><input id="chkQ" type="search" placeholder="名前で検索" value="'+pdEsc(chkQuery)+'" style="flex:1;min-width:140px;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:0 10px"><button type="button" class="mini-btn" id="chkSearch">検索</button><button type="button" class="mini-btn" id="chkReload">再読み込み</button></div>';
+  h+='<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0"><select id="chkKind" style="min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)"><option>アーティスト</option><option>会場</option><option>主催者</option></select><input id="chkName" type="text" placeholder="台帳へ追加する名前" style="flex:1;min-width:140px;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:0 10px"><button type="button" class="mini-btn" id="chkAdd">台帳に追加</button></div>';
+  if(!chkRows) h+='<p style="font-size:13.5px;color:var(--muted)">読み込み中…（台帳がまだ無い場合は空です。追加すると作られます）</p>';
+  else {
+    var list=chkRows.filter(function(r){ return !chkQuery || r.name.indexOf(chkQuery)>=0 || (r.aliases||"").indexOf(chkQuery)>=0; });
+    if(!list.length) h+='<p style="font-size:13.5px;color:var(--muted)">台帳に表示する対象がありません。</p>';
+    list.slice(0,300).forEach(function(r){
+      h+='<div style="display:flex;gap:8px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0 0 6px"><span style="flex:1;min-width:0"><strong style="font-size:14px">'+pdEsc(r.name)+'</strong> <span style="font-size:12px;color:var(--muted)">'+pdEsc(r.kind)+(r.last? " ・ 最終確認 "+pdEsc(r.last)+(r.source? "（"+pdEsc(r.source)+"）":""): " ・ 未確認")+'</span></span><button type="button" class="mini-btn" data-chk-mark="'+pdEsc(r.kind)+'" data-chk-name="'+pdEsc(r.name)+'">今日確認済みにする</button></div>';
+    });
+    if(list.length>300) h+='<p style="font-size:12.5px;color:var(--muted)">先頭300件まで表示しています（全'+list.length+'件）。検索で絞ってください。</p>';
+  }
+  p.innerHTML=h;
+  var q=document.getElementById("chkQ");
+  function applyQ(){ chkQuery=q? q.value.trim(): ""; renderCheckAdmin(); var nq=document.getElementById("chkQ"); if(nq){ nq.focus(); nq.setSelectionRange(nq.value.length, nq.value.length); } }
+  var sb=document.getElementById("chkSearch"); if(sb) sb.onclick=applyQ;
+  if(q) q.addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); applyQ(); } });
+  var rl=document.getElementById("chkReload"); if(rl) rl.onclick=function(){ loadCheckLedger(true, renderCheckAdmin); };
+  var ad=document.getElementById("chkAdd");
+  if(ad) ad.onclick=async function(){
+    var kind=document.getElementById("chkKind").value, name=document.getElementById("chkName").value.trim();
+    if(!name){ toast("名前を入力してください"); return; }
+    var ok=await tagSendPayload({ kind:"checkAdd", targetKind:kind, name:name, submitter:"admin", _subject:name });
+    toast(ok? "台帳への追加を送信しました。反映まで数分かかります": "送信できませんでした");
+    if(ok){ if(!chkRows) chkRows=[]; chkRows.push({ kind:kind, name:name, aliases:"", last:"", source:"" }); renderCheckAdmin(); }
+  };
+  p.querySelectorAll("[data-chk-mark]").forEach(function(b){ b.onclick=async function(){
+    var ok=await tagSendPayload({ kind:"checkMark", targetKind:b.getAttribute("data-chk-mark"), name:b.getAttribute("data-chk-name"), source:"スマホ管理画面", submitter:"admin", _subject:b.getAttribute("data-chk-name") });
+    toast(ok? "確認済みの送信をしました": "送信できませんでした");
+    if(ok){ var r=chkFind(b.getAttribute("data-chk-mark"), b.getAttribute("data-chk-name")); if(r){ r.last=pdTodayStr(); r.source="スマホ管理画面"; } renderCheckAdmin(); if(typeof currentEv!=="undefined" && currentEv) fillModalCheck(currentEv); }
+  }; });
+}
+/* イベント詳細内のチェック管理（管理者・非公開） */
+function fillModalCheck(ev){
+  var box=document.getElementById("modalChk");
+  if(!box) return;
+  if(!kgAdminOn()){ box.innerHTML=""; return; }
+  function render(){
+    var targets=[];
+    if(ev.venue) targets.push({ kind:"会場", name:ev.venue });
+    if(ev.organizerName) targets.push({ kind:"主催者", name:ev.organizerName });
+    (ev._perfList||[]).forEach(function(n){ targets.push({ kind:"アーティスト", name:n }); });
+    if(!targets.length){ box.innerHTML=""; return; }
+    var h='<div style="margin-top:18px;border:1px solid var(--teal);border-radius:12px;padding:10px 12px"><p style="font-weight:800;font-size:14px;margin:0">チェック管理（非公開）</p>';
+    h+='<p style="font-size:12px;color:var(--muted);line-height:1.6;margin:4px 0 8px">チェック対象台帳と連動しています。登録は対象の名前に対するもので、このイベントや日付には紐づきません。今後の公演の掲載チェックは、各対象の公式経路を確認してから押してください。</p>';
+    targets.forEach(function(t){
+      var r=chkRows? chkFind(t.kind, t.name): null;
+      h+='<div style="display:flex;gap:8px;align-items:center;padding:5px 0;border-top:1px solid var(--line)"><span style="flex:1;min-width:0;font-size:13.5px"><strong>'+pdEsc(t.name)+'</strong> <span style="color:var(--muted);font-size:12px">'+pdEsc(t.kind)+(chkRows? (r? " ・ 最終確認 "+(r.last||"未確認")+(r.source? "（"+pdEsc(r.source)+"）":""): " ・ 台帳に未登録"): " ・ 読み込み中")+'</span></span>';
+      if(chkRows) h+='<button type="button" class="mini-btn" data-mchk="'+(r?"mark":"add")+'" data-mchk-kind="'+pdEsc(t.kind)+'" data-mchk-name="'+pdEsc(t.name)+'">'+(r? "今日確認済みにする": "台帳に追加")+'</button>';
+      h+='</div>';
+    });
+    h+='</div>';
+    box.innerHTML=h;
+    box.querySelectorAll("[data-mchk]").forEach(function(b){ b.onclick=async function(){
+      var mode=b.getAttribute("data-mchk"), kind=b.getAttribute("data-mchk-kind"), name=b.getAttribute("data-mchk-name");
+      var ok=await tagSendPayload({ kind:(mode==="mark"? "checkMark": "checkAdd"), targetKind:kind, name:name, source:"スマホ管理画面", submitter:"admin", _subject:name });
+      toast(ok? (mode==="mark"? "確認済みにしました（送信済み）": "台帳に追加しました（送信済み）"): "送信できませんでした");
+      if(ok){ loadCheckLedger(true, function(){ render(); }); }
+    }; });
+  }
+  if(chkRows) render();
+  else { box.innerHTML='<div style="margin-top:18px;font-size:12.5px;color:var(--muted)">チェック管理を読み込み中…</div>'; loadCheckLedger(false, render); }
+}
+
 /* ---- 承認待ち ---- */
 var holdRows=null, holdLoading=false;
 function loadHolds(force){
@@ -14450,6 +14766,9 @@ else if(act==="chglog") openChangeLog();
 else if(act==="holds") openHolds();
 else if(act==="notices") openNoticesAdmin();
 else if(act==="dict") openDictAdmin();
+else if(act==="pending") openPendingDetails();
+else if(act==="analytics") openAnalytics();
+else if(act==="check") openCheckAdmin();
 else if(act==="new"){ var b=document.getElementById("kg-editor-open"); if(b) b.click();}
 else if(act==="account"){ var ab=document.getElementById("kg-account-open"); if(ab) ab.click();}
 else if(act==="tags" || act==="profiles"){ toast(act==="tags"? "イベントの詳細を開くと「みんなのタグ」に管理ボタンが出ます": "アーティスト／会場DBの詳細から編集を開いてください");}
@@ -14546,6 +14865,38 @@ loadTagNg();
 loadPopularity();
 loadStamps();
 loadDetailsTba();
+/* 「完結イベント」タブ（v656）: 完結・完了の印が付いたイベントIDの一覧。
+   詳細未確定リストの除外と編集フォームの初期値に使う */
+var kgClosedSet=new Set(), kgClosedLoaded=false, closedStarted=false;
+function loadDetailsClosed(){
+  if(closedStarted) return; closedStarted=true;
+  var cbName="__kgClosedCb"+(++loadSeq);
+  var settled=false;
+  var script=document.createElement("script");
+  var timer=setTimeout(function(){ finish(); }, 30000);
+  function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); }
+  window[cbName]=function(resp){
+    try{
+      if(resp && resp.table){
+        var rows=(resp.table && resp.table.rows)||[];
+        var out=new Set();
+        rows.forEach(function(r){
+          if(!r || !r.c) return;
+          var c=r.c[0]; var eid=(c && c.v!=null)? String(c.v).trim() : "";
+          if(!eid || eid==="イベントID") return;
+          out.add(eid);
+        });
+        kgClosedSet=out; kgClosedLoaded=true; window.kgClosedSet=kgClosedSet; window.kgClosedLoaded=true;
+      }
+    }catch(e){}
+    finish();
+  };
+  script.onerror=function(){ finish(); };
+  script.async=true;
+  script.src=sheetJsonpBase("完結イベント")+cbName+"&_="+Date.now();
+  document.head.appendChild(script);
+}
+loadDetailsClosed();
 loadAdminStats();
 loadProfileImages();
 /* プロフィールの自動反映（v92）: シートの artists / venues / readings タブを読み、
@@ -15267,11 +15618,11 @@ var DF_META=[
  {k:'noTimeInfo',l:'時刻なし',s:0},{k:'performersUndecided',l:'出演者未定',s:0},{k:'noTicketLink',l:'チケットリンクなし',s:0},
  {k:'confirmationLeft',l:'要確認残り',s:0},{k:'noVenueProfile',l:'会場プロフィール未登録',s:0},{k:'noArea',l:'エリア未設定',s:0},
  {k:'noEndTime',l:'終了時刻未設定',s:0},{k:'noLinkWeb',l:'公式サイトなし',s:0},{k:'noLinkX',l:'Xなし',s:0},
- {k:'noLinkInstagram',l:'Instagramなし',s:0},{k:'noDescription',l:'詳細・備考なし',s:0},{k:'performerProfileMissing',l:'出演者プロフィール未登録',s:0},
+ {k:'noLinkInstagram',l:'Instagramなし',s:0},{k:'noDescription',l:'詳細・備考なし',s:0},{k:'noOrganizer',l:'主催者なし',s:0},{k:'performerProfileMissing',l:'出演者プロフィール未登録',s:0},
  {k:'duplicateSuspect',l:'重複疑い',s:0}
 ];
 /* 不備の印 → 編集フォームの該当欄（スペース版の管理テーブルと同じ導線） */
-var DF_FIELD={ noImage:'ke-images', noPerformers:'ke-performers', performersUndecided:'ke-performers', performerProfileMissing:'ke-performers', noTimetable:'ke-tt', priceUnconfirmed:'ke-price', noStartTime:'ke-start', noEndTime:'ke-end', noTimeInfo:'ke-time', paidNoTicket:'ke-ticket', noTicketLink:'ke-ticket', photoUnconfirmed:'ke-photonote', noOfficialLinks:'ke-linkweb', noLinkWeb:'ke-linkweb', noLinkX:'ke-linkx', noLinkInstagram:'ke-linkig', noVenueProfile:'ke-venue', noArea:'ke-venue', noDescription:'ke-desc', confirmationLeft:'ke-notes', duplicateSuspect:'' };
+var DF_FIELD={ noImage:'ke-images', noPerformers:'ke-performers', performersUndecided:'ke-performers', performerProfileMissing:'ke-performers', noTimetable:'ke-tt', priceUnconfirmed:'ke-price', noStartTime:'ke-start', noEndTime:'ke-end', noTimeInfo:'ke-time', paidNoTicket:'ke-ticket', noTicketLink:'ke-ticket', photoUnconfirmed:'ke-photonote', noOfficialLinks:'ke-linkweb', noLinkWeb:'ke-linkweb', noLinkX:'ke-linkx', noLinkInstagram:'ke-linkig', noVenueProfile:'ke-venue', noArea:'ke-venue', noDescription:'ke-desc', noOrganizer:'ke-organizer', confirmationLeft:'ke-notes', duplicateSuspect:'' };
 var dfFilter='';
 var dfMode='defects', dfQuery='', dfScope='recent';
 function dfPerfNames(ev){
@@ -15311,6 +15662,7 @@ function dfFlags(ev, dupSet){
   if(/要確認/.test(String(ev.title||'')) || /要確認/.test(String(ev.notes||''))) f.push('confirmationLeft');
   if(ev.venue && !(typeof venueProfiles!=='undefined' && venueProfiles && venueProfiles[ev.venue])) f.push('noVenueProfile');
   if(!ev.area) f.push('noArea');
+  if(!ev.organizerName) f.push('noOrganizer');
   if(ev.endMin==null) f.push('noEndTime');
   if(!ev.linkWeb) f.push('noLinkWeb');
   if(!ev.linkX) f.push('noLinkX');
@@ -24382,6 +24734,7 @@ window.KGEditorBridge = {
           viewingOptions: (Array.isArray(ev.viewingOptions) ? ev.viewingOptions : []).slice(),
           relatedIds: (Array.isArray(ev.relatedIds) ? ev.relatedIds : []).slice(),
           detailsTba: (typeof kgTbaLoaded!=="undefined" && kgTbaLoaded) ? kgTbaSet.has(String(ev.id)) : undefined,
+          detailsClosed: (typeof kgClosedLoaded!=="undefined" && kgClosedLoaded) ? kgClosedSet.has(String(ev.id)) : undefined,
           imageUrls: (function(){ try { return eventImageList(ev).slice(); } catch(e) { return ev.imageUrl ? [ev.imageUrl] : []; } })(),
           imageUrl: ev.imageUrl || ''
         };

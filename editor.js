@@ -929,6 +929,7 @@ function normalizeTimeLabel(s) {
     $('ke-isfree').checked = !!ev.isFree;
     updatePcAuto();
     if (typeof ev.detailsTba === 'boolean') { keTbaKnown = true; $('ke-tba').checked = ev.detailsTba; } else { keTbaKnown = false; $('ke-tba').checked = false; }
+    if (typeof ev.detailsClosed === 'boolean') $('ke-closed').checked = ev.detailsClosed;
     $('ke-next-title').value = ev.title || ''; $('ke-next-venue').value = ev.venue || '';
     $('ke-next-date').value = ''; $('ke-next-dateend').value = ''; $('ke-next-image').value = ''; $('ke-next-inherit').checked = false;
     loadedEventId = String(ev.id); ttTouched = false; noteTouched = false;
