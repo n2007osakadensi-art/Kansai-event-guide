@@ -1390,16 +1390,25 @@ function normalizeTimeLabel(s) {
   }
   /* フォーム経路には容量上限があり（実測: 送信データ約36KBは可、約51KBは
      Google側で拒否）、超えるとイベント自体の送信まで届かなくなる。
-     添付画像は上限に収まる分だけ同梱し、残りは落として件数を返す */
+     添付画像は上限に収まる分だけ同梱する。元の画質で入らない画像は、
+     添付時に作っておいた縮小版（im.small）で送る——送れないより、
+     画質を落としてでも保存する方がよいという判断（2026-12-09）。
+     ゲートウェイ接続後は元の画質のまま送れるため縮小版は使わない */
   var ATTACH_JSON_BUDGET = 32000;
   function fitAttachImages(list) {
-    var inL = [], outL = [];
+    var inL = [], outL = [], shrunk = 0;
     (list || []).forEach(function (im) {
       if (inL.length >= 3) { outL.push(im); return; }
       var trial = buildEventPayload(inL.concat([im]));
-      if (JSON.stringify(trial).length <= ATTACH_JSON_BUDGET) inL.push(im); else outL.push(im);
+      if (JSON.stringify(trial).length <= ATTACH_JSON_BUDGET) { inL.push(im); return; }
+      if (im.small) {
+        var sm = { name: im.name, mime: 'image/jpeg', b64: im.small.b64, dataUrl: im.small.dataUrl, shrunk: true };
+        var trial2 = buildEventPayload(inL.concat([sm]));
+        if (JSON.stringify(trial2).length <= ATTACH_JSON_BUDGET) { inL.push(sm); shrunk++; return; }
+      }
+      outL.push(im);
     });
-    return { in: inL, out: outL };
+    return { in: inL, out: outL, shrunk: shrunk };
   }
   /* フォーム全体から送信ペイロードを組み立てる（保存・次回簡易登録で共用）。
      関連イベントは自分自身・重複を除き最大50件にそろえる */
@@ -1468,7 +1477,7 @@ function normalizeTimeLabel(s) {
         + '<div>日付: ' + escT(date) + ($('ke-dateend').value ? ' 〜 ' + escT($('ke-dateend').value) : '') + '</div>'
         + '<div>会場: ' + escT($('ke-venue').value.trim() || '（未入力）') + '</div>'
         + '<div>カテゴリ: ' + escT(([$('ke-category').value.trim()].concat(lines('ke-categories')).filter(Boolean).join('、')) || '（未選択）') + '</div>'
-        + (stagedImages.length ? '<div>添付画像: ' + (cfg.uploadEndpoint ? stagedImages.length + '枚（アップロードして登録します）' : (function () { var f2 = fitAttachImages(stagedImages); return f2.out.length ? stagedImages.length + '枚中' + f2.in.length + '枚まで送信できます（フォームの容量制限のため、残り' + f2.out.length + '枚は送られません）' : stagedImages.length + '枚'; })()) + '</div>' : '')
+        + (stagedImages.length ? '<div>添付画像: ' + (cfg.uploadEndpoint ? stagedImages.length + '枚（アップロードして登録します）' : (function () { var f2 = fitAttachImages(stagedImages); if (!f2.out.length && !f2.shrunk) return stagedImages.length + '枚'; var t2 = stagedImages.length + '枚中' + f2.in.length + '枚を送信します'; if (f2.shrunk) t2 += '（うち' + f2.shrunk + '枚は容量制限のため画質を落として送ります）'; if (f2.out.length) t2 += '（残り' + f2.out.length + '枚は容量制限で送れません）'; return t2; })()) + '</div>' : '')
         + (warns.length ? '<div style="color:#c26900;font-weight:700;margin-top:6px">' + warns.map(function (w) { return escT(w); }).join('<br>') + '</div>' : '');
       var cpanel = $('ke-confirm');
       if (cpanel) { cpanel.style.display = ''; cpanel.scrollIntoView({ block: 'center', behavior: 'smooth' }); var csb = $('ke-confirm-send'); if (csb) { try { csb.focus({ preventScroll: true }); } catch (e) {} } }
@@ -1502,6 +1511,7 @@ function normalizeTimeLabel(s) {
        収まる分に絞る */
     var fit = attachFailed.length ? (cfg.uploadEndpoint ? { in: attachFailed.slice(0, 20), out: attachFailed.slice(20) } : fitAttachImages(attachFailed)) : { in: [], out: [] };
     var attachDropped = fit.out.length;
+    var attachShrunk = fit.shrunk || 0;
     var payload = buildEventPayload(fit.in);
     if (payload.kind === 'edit' && loadedEventId !== '' && unloadedSnapshot) {
       var nowState = unloadedState(), dropped = [];
@@ -1521,7 +1531,7 @@ function normalizeTimeLabel(s) {
       var timer = ctl ? setTimeout(function () { ctl.abort(); }, 25000) : null;
       var okSend = await kgSendPayload(payload, ctl);
       if (timer) clearTimeout(timer);
-      if (okSend) { savePending(payload); sentOk = true; status('送信しました。確認のうえガイドへ反映されます。この端末では「反映待ち」として、送信した内容をそのまま表示しています。' + (attachDropped ? (cfg.uploadEndpoint ? ' ※添付画像' + attachDropped + '枚は同梱上限を超えたため送れませんでした。' : ' ※添付画像' + attachDropped + '枚は容量制限で送れませんでした（画像URLで入れるか、ゲートウェイ設置後に貼り付けで送れます）。') : '')); keScheduleAutoVerify(payload); }
+      if (okSend) { savePending(payload); sentOk = true; status('送信しました。確認のうえガイドへ反映されます。この端末では「反映待ち」として、送信した内容をそのまま表示しています。' + (attachShrunk ? ' ※添付画像' + attachShrunk + '枚は容量制限のため画質を落として保存しました（ゲートウェイ接続後は元の画質で保存できます）。' : '') + (attachDropped ? (cfg.uploadEndpoint ? ' ※添付画像' + attachDropped + '枚は同梱上限を超えたため送れませんでした。' : ' ※添付画像' + attachDropped + '枚は容量制限で送れませんでした（画像URLで入れるか、ゲートウェイ設置後に貼り付けで送れます）。') : '')); keScheduleAutoVerify(payload); }
       else { status('送信できませんでした。時間をおいてお試しください。'); }
     } catch (e) { status('送信の確認ができませんでした（受付からの応答がありませんでした）。受付に届いている場合があるので、少し時間をおき、届いていないときだけ再送してください。'); }
     finally { sendBtn.disabled = false; if (contBtn) contBtn.disabled = false; }
@@ -3100,7 +3110,24 @@ function normalizeTimeLabel(s) {
       var cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
       cv.getContext('2d').drawImage(img, 0, 0, cw, ch);
       var dataUrl = cv.toDataURL('image/jpeg', 0.88);
-      stagedImages.push({ name: file.name || 'image.jpg', mime: 'image/jpeg', b64: dataUrl.split(',')[1] || '', dataUrl: dataUrl });
+      /* フォーム経路の容量上限に収まる縮小版も一緒に作っておく
+         （ゲートウェイ未接続の間、貼り付け画像を落とさず保存するため）。
+         幅と画質を段階的に下げ、base64 が約2万字に収まる版を採る */
+      var small = null;
+      var swList = [720, 600, 512, 448, 384, 320], sqList = [0.7, 0.6, 0.5];
+      for (var sxi = 0; sxi < swList.length && !small; sxi++) {
+        var sw2 = swList[sxi];
+        if (sw2 >= w) continue;
+        var sh2 = Math.max(1, Math.round(h * sw2 / w));
+        var scv = document.createElement('canvas'); scv.width = sw2; scv.height = sh2;
+        scv.getContext('2d').drawImage(img, 0, 0, sw2, sh2);
+        for (var sqi = 0; sqi < sqList.length; sqi++) {
+          var sdu = scv.toDataURL('image/jpeg', sqList[sqi]);
+          var sb64 = sdu.split(',')[1] || '';
+          if (sb64.length <= 20000) { small = { b64: sb64, dataUrl: sdu }; break; }
+        }
+      }
+      stagedImages.push({ name: file.name || 'image.jpg', mime: 'image/jpeg', b64: dataUrl.split(',')[1] || '', dataUrl: dataUrl, small: small });
       renderStaged();
       keImgStatus('画像を添付しました（送信時に一緒に送られます）。');
     };
