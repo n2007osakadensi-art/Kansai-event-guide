@@ -195,6 +195,7 @@
     '<label class="chk"><input id="ke-carry-venue" type="checkbox" checked> 会場・府県・エリア</label>' +
     '<label class="chk"><input id="ke-carry-cat" type="checkbox" checked> カテゴリ</label></div>' +
     '<div id="ke-confirm" style="display:none;border:1.5px solid var(--accent,#333);border-radius:12px;padding:12px;margin-top:12px"><p style="font-weight:800;margin:0 0 6px">保存の確認</p><div id="ke-confirm-body" style="font-size:13.5px;line-height:1.6"></div><p style="margin:10px 0 0"><button id="ke-confirm-send" type="button">この内容で保存する</button> <button id="ke-confirm-back" type="button">戻って直す</button></p></div>' +
+    '<p id="kg-editor-status2" role="status" style="font-size:13px;margin:10px 0 0;line-height:1.5"></p>' +
     '<div class="kg-sendbar"><button id="ke-cancel" type="button">保存せずに戻る</button><button id="ke-draft-save" type="button">下書き保存</button><button id="ke-send-cont" type="button">保存して続けて登録</button><button id="ke-send" type="button">保存する</button></div>';
   document.body.appendChild(dlg);
   /* ---------- v164: カテゴリのチップ選択・節の折りたたみ・送信済み一覧 ---------- */
@@ -386,7 +387,7 @@
     if (show) renderSubs();
   });
   syncChipsFromFields();
-  function status(t) { $('kg-editor-status').textContent = t; }
+  function status(t) { var s1 = $('kg-editor-status'); if (s1) s1.textContent = t; var s2 = $('kg-editor-status2'); if (s2) s2.textContent = t; }
   function lines(id) { return $(id).value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean); }
   function setLines(id, arr) { $(id).value = (arr || []).join('\n'); }
   /* ---------- タイムテーブル構造化編集 ---------- */
@@ -944,7 +945,7 @@ function normalizeTimeLabel(s) {
         + '<div>カテゴリ: ' + escT($('ke-category').value.trim() || '（未選択）') + '</div>'
         + (warns.length ? '<div style="color:#c26900;font-weight:700;margin-top:6px">' + warns.map(function (w) { return escT(w); }).join('<br>') + '</div>' : '');
       var cpanel = $('ke-confirm');
-      if (cpanel) { cpanel.style.display = ''; cpanel.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+      if (cpanel) { cpanel.style.display = ''; cpanel.scrollIntoView({ block: 'center', behavior: 'smooth' }); var csb = $('ke-confirm-send'); if (csb) { try { csb.focus({ preventScroll: true }); } catch (e) {} } }
       status('内容を確認して「この内容で保存する」を押してください。');
       return;
     }
@@ -1048,6 +1049,16 @@ function normalizeTimeLabel(s) {
       }
     }
   }
+  /* keDoSend は async のため、途中で例外が出ると呼び出し側に伝わらず
+     「ボタンを押しても何も起きない」状態になる。必ずこのラッパー経由で
+     呼び、エラーはステータス表示に出す（v646） */
+  function keDoSendSafe(continueAfter) {
+    keDoSend(continueAfter).catch(function (e) {
+      try { status('保存処理でエラーが発生しました（' + (e && e.message ? e.message : e) + '）。入力内容は送信されていません。'); } catch (_) {}
+      var sb = $('ke-send'); if (sb) sb.disabled = false;
+      var cb2 = $('ke-send-cont'); if (cb2) cb2.disabled = false;
+    });
+  }
   function keEvIncomplete(ev) {
     var noImg = !ev.imageUrl && !(ev.imageUrls && ev.imageUrls.length) && !(ev.images && ev.images.length);
     var noPerf = !(ev._perfList && ev._perfList.length) && !String(ev.performers || '').trim() && !ev.performersNone;
@@ -1104,8 +1115,8 @@ function normalizeTimeLabel(s) {
       status(hit ? '反映を確認しました（ID ' + hit.id + ' として掲載されています）。' : 'まだ反映されていません。数分おいてからもう一度押してください。');
     }
   }
-  $('ke-send').onclick = function () { keDoSend(false); };
-  $('ke-send-cont').onclick = function () { keDoSend(true); };
+  $('ke-send').onclick = function () { keDoSendSafe(false); };
+  $('ke-send-cont').onclick = function () { keDoSendSafe(true); };
   /* ================= パリティ第3弾（v626、2026-12-08） =================
      スペース版との差分表（editor-parity-spec）のうち、シート列や GAS の
      追加を要しないもの: ジャンプバー＋必須進捗／下書き（自動保存と再開）／
@@ -1536,7 +1547,7 @@ function normalizeTimeLabel(s) {
   var confirmSendBtn = $('ke-confirm-send'), confirmBackBtn = $('ke-confirm-back');
   if (confirmSendBtn) confirmSendBtn.addEventListener('click', function () {
     $('ke-confirm').style.display = 'none';
-    keDoSend(pendingContinue);
+    keDoSendSafe(pendingContinue);
   });
   if (confirmBackBtn) confirmBackBtn.addEventListener('click', function () {
     $('ke-confirm').style.display = 'none';
@@ -1566,8 +1577,8 @@ function normalizeTimeLabel(s) {
   if (prevEvBtn) prevEvBtn.addEventListener('click', function () { navEvent(-1); });
   if (nextEvBtn) nextEvBtn.addEventListener('click', function () { navEvent(1); });
   var sendNextBtn = $('ke-send-next'), sendNextIncBtn = $('ke-send-nextinc'), verifyBtn = $('ke-verify');
-  if (sendNextBtn) sendNextBtn.addEventListener('click', function () { keSendModeWanted = 'next'; keDoSend(false); });
-  if (sendNextIncBtn) sendNextIncBtn.addEventListener('click', function () { keSendModeWanted = 'nextIncomplete'; keDoSend(false); });
+  if (sendNextBtn) sendNextBtn.addEventListener('click', function () { keSendModeWanted = 'next'; keDoSendSafe(false); });
+  if (sendNextIncBtn) sendNextIncBtn.addEventListener('click', function () { keSendModeWanted = 'nextIncomplete'; keDoSendSafe(false); });
   if (verifyBtn) verifyBtn.addEventListener('click', function () { keVerifyReflected(); });
   /* ---------- 下書き保存ボタン／節トグルの整理 ---------- */
   var draftSaveBtn = $('ke-draft-save');
