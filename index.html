@@ -1900,7 +1900,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v665';
+  window.__kgShell='v666';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2949,6 +2949,11 @@
 #dfPanel{padding:14px 14px 30px}
 .df-chip{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 12px;font-size:13px;min-height:36px;cursor:pointer}
 .df-chip.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+.kg-day-btns{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;-webkit-overflow-scrolling:touch}
+.kg-day-list{display:flex;flex-direction:column;gap:6px;margin:0 0 6px}
+.kg-day-list .df-chip{text-align:left;border-radius:12px}
+.kg-day-menu-list{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.kg-day-menu-list .df-chip{text-align:left;border-radius:12px}
 .df-flag{font-size:11px;border-radius:6px;padding:2px 6px;margin:2px 4px 0 0;display:inline-block}
 .df-flag.crit{background:#fde8e8;color:#a11}
 .df-flag.minor{background:var(--surface);color:var(--muted);border:1px solid var(--line)}
@@ -9787,17 +9792,47 @@ function dayBodyHTML(dev){
   h+='<div style="margin-top:10px"><button type="button" class="mini-btn" data-dayopen="'+esc(String(dev.id))+'">この日の公演を単独で開く</button></div></div>';
   return h;
 }
+function dayKeyOf(d2){ return d2._synthetic? ("date:"+d2.date): String(d2.id); }
+function dayEntryByKey(ev, key){
+  if(!key) return null;
+  var found=null;
+  dayEventsOf(ev).forEach(function(x){ if(dayKeyOf(x)===key) found=x; });
+  return found;
+}
 function daySwitchHTML(ev){
   var days=dayEventsOf(ev);
   if(!days.length) return "";
-  var opts='<option value="">まとめ（全日程）</option>'+days.map(function(d2){
-    var lbl=fmtDate(d2.date)+((d2._perfList&&d2._perfList.length)?'　'+d2._perfList[0]:"");
-    return '<option value="'+esc(d2._synthetic? ("date:"+d2.date): String(d2.id))+'">'+esc(lbl)+'</option>';
-  }).join("");
+  var style=(typeof myttEffStyle==="function")? myttEffStyle(): "dropdown";
+  var cur=ev._daySelKey||"";
+  function lbl(d2){ return fmtDate(d2.date)+((d2._perfList&&d2._perfList.length)?'　'+d2._perfList[0]:""); }
+  var ctl="";
+  if(style==="dropdown"){
+    ctl='<select id="kgDaySel" style="width:100%;min-height:44px;font-size:14px"><option value="">まとめ（全日程）</option>'+days.map(function(d2){
+      return '<option value="'+esc(dayKeyOf(d2))+'"'+(dayKeyOf(d2)===cur? " selected": "")+'>'+esc(lbl(d2))+'</option>';
+    }).join("")+'</select>';
+  } else if(style==="menu"){
+    var curLbl= cur? lbl(dayEntryByKey(ev, cur)||days[0]): "まとめ（全日程）";
+    ctl='<div><button type="button" class="mini-btn" data-daymenu="1" style="width:100%;min-height:44px;text-align:left">'+esc(curLbl)+' ▾</button>'
+      + '<div class="kg-day-menu-list" data-daymenu-list hidden>'
+      + '<button type="button" class="df-chip'+(cur===""?" on":"")+'" data-daykey="">まとめ（全日程）</button>'
+      + days.map(function(d2){ return '<button type="button" class="df-chip'+(dayKeyOf(d2)===cur?" on":"")+'" data-daykey="'+esc(dayKeyOf(d2))+'">'+esc(lbl(d2))+'</button>'; }).join("")
+      + '</div></div>';
+  } else if(style==="list"){
+    ctl='<div class="kg-day-list">'
+      + '<button type="button" class="df-chip'+(cur===""?" on":"")+'" data-daykey="">まとめ（全日程）</button>'
+      + days.map(function(d2){ return '<button type="button" class="df-chip'+(dayKeyOf(d2)===cur?" on":"")+'" data-daykey="'+esc(dayKeyOf(d2))+'">'+esc(lbl(d2))+'</button>'; }).join("")
+      + '</div>';
+  } else {
+    /* buttons / tabs / swipe（PCではボタン形）: 横並びのチップ列 */
+    ctl='<div class="kg-day-btns">'
+      + '<button type="button" class="df-chip'+(cur===""?" on":"")+'" data-daykey="">まとめ</button>'
+      + days.map(function(d2){ return '<button type="button" class="df-chip'+(dayKeyOf(d2)===cur?" on":"")+'" data-daykey="'+esc(dayKeyOf(d2))+'">'+esc(fmtDate(d2.date))+'</button>'; }).join("")
+      + '</div>';
+  }
   return '<h3 style="margin:20px 0 8px;font-size:15px">日程ごとの内容</h3>'
-    + '<p style="font-size:12.5px;color:var(--muted);margin:0 0 8px">日付を選ぶと、その日の出演者・詳細・タイムテーブルを表示します。</p>'
-    + '<select id="kgDaySel" style="width:100%;min-height:44px;font-size:14px">'+opts+'</select>'
-    + '<div id="kgDayBody">'+dayBodyHTML(null)+'</div>';
+    + '<p style="font-size:12.5px;color:var(--muted);margin:0 0 8px">日付を選ぶと、その日の出演者・詳細・タイムテーブルを表示します。左右スワイプでも日付を切り替えられます。</p>'
+    + '<div id="kgDaySwitchWrap">'+ctl
+    + '<div id="kgDayBody">'+dayBodyHTML(dayEntryByKey(ev, cur))+'</div></div>';
 }
 document.addEventListener("click", function(e){
   var b=e.target && e.target.closest ? e.target.closest("[data-dayopen]") : null;
@@ -9977,13 +10012,37 @@ function openModal(ev){
   document.body.style.overflow="hidden";
   if(/^\d+$/.test(String(ev.id))) kgSetPageHash("#/event/"+ev.id);
   document.getElementById("modalClose").addEventListener("click", closeModal);
-  var kgDaySel=document.getElementById("kgDaySel");
-  if(kgDaySel) kgDaySel.addEventListener("change", function(){
-    var body=document.getElementById("kgDayBody"); if(!body) return;
-    var dev=null;
-    if(kgDaySel.value) dayEventsOf(ev).forEach(function(x){ if(x._synthetic? ("date:"+x.date)===kgDaySel.value : String(x.id)===kgDaySel.value) dev=x; });
-    body.innerHTML=dayBodyHTML(dev);
-  });
+  var kgDayWrap=document.getElementById("kgDaySwitchWrap");
+  if(kgDayWrap){
+    var applyDay=function(key){
+      ev._daySelKey=key;
+      var body=document.getElementById("kgDayBody"); if(!body) return;
+      body.innerHTML=dayBodyHTML(dayEntryByKey(ev, key));
+      kgDayWrap.querySelectorAll("[data-daykey]").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-daykey")===key); });
+      var sel=kgDayWrap.querySelector("#kgDaySel"); if(sel) sel.value=key;
+    };
+    var kgDaySel=kgDayWrap.querySelector("#kgDaySel");
+    if(kgDaySel) kgDaySel.addEventListener("change", function(){ applyDay(kgDaySel.value); });
+    kgDayWrap.querySelectorAll("[data-daykey]").forEach(function(b){ b.addEventListener("click", function(){
+      applyDay(b.getAttribute("data-daykey"));
+      var ml=kgDayWrap.querySelector("[data-daymenu-list]"); if(ml) ml.hidden=true;
+    }); });
+    var dmb=kgDayWrap.querySelector("[data-daymenu]");
+    if(dmb) dmb.addEventListener("click", function(){ var ml=kgDayWrap.querySelector("[data-daymenu-list]"); if(ml) ml.hidden=!ml.hidden; });
+    /* 左右スワイプで前後の日付へ（方式によらず常時有効） */
+    var swX=null, swY=null;
+    kgDayWrap.addEventListener("touchstart", function(e){ if(e.touches.length===1){ swX=e.touches[0].clientX; swY=e.touches[0].clientY; } }, { passive:true });
+    kgDayWrap.addEventListener("touchend", function(e){
+      if(swX==null) return;
+      var t=e.changedTouches[0], dx=t.clientX-swX, dy=t.clientY-swY; swX=null;
+      if(Math.abs(dx)<56 || Math.abs(dx)<Math.abs(dy)*1.4) return;
+      var keys=[""].concat(dayEventsOf(ev).map(dayKeyOf));
+      var idx=keys.indexOf(ev._daySelKey||"");
+      var nx= dx<0? idx+1: idx-1;
+      if(nx<0 || nx>=keys.length) return;
+      applyDay(keys[nx]);
+    }, { passive:true });
+  }
   var mbb=document.getElementById("modalBackBar"); if(mbb) mbb.addEventListener("click", closeModal);
   document.getElementById("modalFav").addEventListener("click", function(){ toggleFav(String(ev.id)); openModal(ev); render(); });
   els.modal.querySelectorAll("[data-heat]").forEach(function(b){ b.addEventListener("click", function(){ var lv=Number(b.getAttribute("data-heat")); setHeat(ev.id, heatOf(ev.id)===lv? 0 : lv); openModal(ev); render(); }); });
