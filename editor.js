@@ -340,17 +340,25 @@
     $('ke-category').value = selCats[0] || '';
     setLines('ke-categories', selCats.slice(1));
   }
+  var catChipBtns = {};
   function renderCatChips() {
     var box = $('ke-cat-chips'); if (!box) return;
-    box.innerHTML = '';
+    /* タップのたびに全ボタンを作り直すと、実機では再描画のずれで
+       別のチップにタップが流れることがあるため、ボタンは作り直さず
+       同じボタンの見た目だけを更新する（2026-12-09 カテゴリ選択バグ対策） */
     CATS28.forEach(function (c) {
+      var b = catChipBtns[c];
+      if (!b) {
+        b = chipBtn(c, false, function () {
+          var i = selCats.indexOf(c);
+          if (i >= 0) selCats.splice(i, 1); else selCats.push(c);
+          syncCatFieldsFromSel(); renderCatChips(); renderSubChips();
+        });
+        catChipBtns[c] = b; box.appendChild(b);
+      }
       var idx = selCats.indexOf(c);
-      var b = chipBtn(idx === 0 ? c + '（主）' : c, idx >= 0, function () {
-        var i = selCats.indexOf(c);
-        if (i >= 0) selCats.splice(i, 1); else selCats.push(c);
-        syncCatFieldsFromSel(); renderCatChips(); renderSubChips();
-      });
-      box.appendChild(b);
+      b.className = 'ke-chip' + (idx >= 0 ? ' on' : '');
+      b.textContent = idx === 0 ? c + '（主）' : c;
     });
   }
   function renderCatsChips() { /* 単一チップ群へ統合済み（renderCatChips が両方を描く） */ }
@@ -1445,7 +1453,7 @@ function normalizeTimeLabel(s) {
         + '<div>タイトル: ' + escT(title) + '</div>'
         + '<div>日付: ' + escT(date) + ($('ke-dateend').value ? ' 〜 ' + escT($('ke-dateend').value) : '') + '</div>'
         + '<div>会場: ' + escT($('ke-venue').value.trim() || '（未入力）') + '</div>'
-        + '<div>カテゴリ: ' + escT($('ke-category').value.trim() || '（未選択）') + '</div>'
+        + '<div>カテゴリ: ' + escT(([$('ke-category').value.trim()].concat(lines('ke-categories')).filter(Boolean).join('、')) || '（未選択）') + '</div>'
         + (warns.length ? '<div style="color:#c26900;font-weight:700;margin-top:6px">' + warns.map(function (w) { return escT(w); }).join('<br>') + '</div>' : '');
       var cpanel = $('ke-confirm');
       if (cpanel) { cpanel.style.display = ''; cpanel.scrollIntoView({ block: 'center', behavior: 'smooth' }); var csb = $('ke-confirm-send'); if (csb) { try { csb.focus({ preventScroll: true }); } catch (e) {} } }
