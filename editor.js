@@ -1244,7 +1244,7 @@ function normalizeTimeLabel(s) {
     $('ke-view-delayed').checked = vopts.indexOf('delayedViewing') >= 0;
     $('ke-view-paid').checked = vopts.indexOf('paidStreaming') >= 0 || vopts.indexOf('paidStream') >= 0;
     $('ke-view-free').checked = vopts.indexOf('freeStreaming') >= 0 || vopts.indexOf('freeStream') >= 0;
-    setLines('ke-venues', ev.venuesList || []);
+    setLines('ke-venues', (ev.venuesList || []).filter(function (v) { return v !== (ev.venue || ''); }));
     buildVenueRows();
     $('ke-linkx').value = ev.linkX || '';
     $('ke-linkig').value = ev.linkInstagram || '';
@@ -1351,7 +1351,7 @@ function normalizeTimeLabel(s) {
       title: title, date: date, dateEnd: $('ke-dateend').value,
       timeLabel: normalizeTimeLabel($('ke-time').value.trim()),
       startMin: timeToMin($('ke-start').value), endMin: timeToMin($('ke-end').value),
-      venue: $('ke-venue').value.trim(), venues: lines('ke-venues'), venueSpaceNote: $('ke-venuespace').value.trim(),
+      venue: $('ke-venue').value.trim(), venues: lines('ke-venues').filter(function (v, i2, a2) { return v !== $('ke-venue').value.trim() && a2.indexOf(v) === i2; }), venueSpaceNote: $('ke-venuespace').value.trim(),
       prefecture: $('ke-pref').value, area: $('ke-area').value.trim(),
       category: $('ke-category').value.trim(), categories: lines('ke-categories').filter(function (c) { return c !== $('ke-category').value.trim(); }), subCategories: lines('ke-subcategories'),
       price: $('ke-price').value.trim(), priceClass: priceClass, isFree: $('ke-isfree').checked,
@@ -2634,6 +2634,7 @@ function normalizeTimeLabel(s) {
         venueRow(val); existing.push(val);
       }
     });
+    venueRowsBox.querySelectorAll('.venue-row-input').forEach(function (i) { if (mainVal && i.value.trim() === mainVal) { var rw = i.closest('.ttrow'); if (rw) rw.remove(); } });
     syncVenuesFromRows(); scheduleDraftSave();
     status('会場を' + parts.length + '件に分割しました（会場DBと紐付け ' + solved + '件' + (unsolved.length ? '／未解決: ' + unsolved.join('、') + ' ― 候補から選び直すか、そのまま保存できます' : '') + '）');
   }
