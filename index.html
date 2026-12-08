@@ -17,6 +17,9 @@
 <meta property="og:url" content="https://n2007osakadensi-art.github.io/Kansai-event-guide/">
 <meta name="twitter:card" content="summary">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"関西イベントガイド","url":"https://n2007osakadensi-art.github.io/Kansai-event-guide/","description":"関西6府県のライブ・イベント情報を公式の発表もとに掲載するガイド","inLanguage":"ja"}</script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="./assets/kg-circuit-map.js"></script>
 <style>
   :root{
     --bg:#f6f6f4; --surface:#ffffff; --surface2:#f0efec; --ink:#1a1d21; --muted:#5f666e; --line:#e2e0db;
@@ -1896,7 +1899,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v634';
+  window.__kgShell='v635';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -9474,6 +9477,68 @@ function viewingChipsHTML(ev){
   if(!keys.length) return "";
   return '<div class="view-opt-row">'+keys.map(function(k){ return '<span class="view-opt-chip">'+VIEWING_LABELS[k]+'</span>'; }).join("")+'</div>';
 }
+/* ---------- 会場マップ（v635・KGCircuitMap連携） ----------
+   モジュールは ev.venues（配列）を読むが、アプリの結合済みイベントでは
+   複数会場は ev.venuesList にあるため、呼び出し側で venues へ詰め替えて渡す。
+   venuesMap は venues.json 由来の venueProfiles（会場名 -> {n,al,lt,lg,ad,ac,cp,ws}）で
+   モジュールの期待形式と一致する */
+var kgCmapEl=null;
+function kgCmapConcurrentVenues(ev){
+  var out=[], seen={};
+  function addV(nm){ nm=String(nm||"").trim(); if(nm && !seen[nm]){ seen[nm]=1; out.push(nm); } }
+  var d1=ev.date||"", d2=ev.dateEnd||ev.date||"";
+  relatedEventsOf(ev).forEach(function(e2){
+    var a=e2.date||"", b=e2.dateEnd||e2.date||"";
+    if(!a || a>d2 || d1>b) return;
+    addV(e2.venue); (e2.venuesList||[]).forEach(addV);
+  });
+  var own={}; own[String(ev.venue||"").trim()]=1; (ev.venuesList||[]).forEach(function(v){ own[String(v||"").trim()]=1; });
+  return out.filter(function(nm){ return !own[nm]; });
+}
+function kgCmapHubVenue(ev){
+  var text=String(ev.description||"")+" "+String(ev.notes||"");
+  if(text.indexOf("リストバンド")<0) return "";
+  var names=[]; if(ev.venue) names.push(ev.venue); (ev.venuesList||[]).forEach(function(v){ names.push(v); });
+  for(var i=0;i<names.length;i++){ if(names[i] && text.indexOf(names[i])>=0) return names[i]; }
+  return "";
+}
+function kgCmapRouteStages(ev){
+  var out=[], seen={};
+  function addV(nm){ nm=String(nm||"").trim(); if(nm && !seen[nm]){ seen[nm]=1; out.push(nm); } }
+  var day=allEvents.filter(function(e2){ return planIds.has(String(e2.id)) && e2.date && ev.date && e2.date<=(ev.dateEnd||ev.date) && ev.date<=(e2.dateEnd||e2.date); });
+  day.sort(function(a,b){ var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin; return as-bs; });
+  day.forEach(function(e2){ addV(e2.venue); (e2.venuesList||[]).forEach(addV); });
+  return out;
+}
+function kgMountCircuitMap(ev){
+  var el=document.getElementById("event-circuit-map");
+  if(!el || typeof KGCircuitMap==="undefined") return;
+  if(kgCmapEl && kgCmapEl!==el){ try{ KGCircuitMap.unmount(kgCmapEl); }catch(e){} }
+  kgCmapEl=el;
+  var conc=kgCmapConcurrentVenues(ev);
+  var wrap=document.getElementById("kgCmapConcWrap");
+  var chk=document.getElementById("kgCmapConc");
+  if(wrap && conc.length) wrap.style.display="block";
+  function doMount(){
+    var evMap={};
+    for(var k in ev) evMap[k]=ev[k];
+    if(ev.venuesList && ev.venuesList.length) evMap.venues=ev.venuesList.slice();
+    if(chk && chk.checked && conc.length) evMap._concurrentVenues=conc.slice();
+    try{
+      KGCircuitMap.mount(el, {event:evMap, venuesMap:(typeof venueProfiles!=="undefined"? venueProfiles : {}), hubVenue:kgCmapHubVenue(ev)||undefined, routeStages:kgCmapRouteStages(ev)});
+    }catch(e){}
+  }
+  if(chk) chk.onchange=doMount;
+  doMount();
+}
+function kgUnmountCircuitMap(){
+  if(typeof KGCircuitMap!=="undefined"){
+    var el=document.getElementById("event-circuit-map");
+    if(el){ try{ KGCircuitMap.unmount(el); }catch(e){} }
+    if(kgCmapEl && kgCmapEl!==el){ try{ KGCircuitMap.unmount(kgCmapEl); }catch(e){} }
+  }
+  kgCmapEl=null;
+}
 function openModal(ev){
   currentEv=ev;
   /* 画像の追加・差し替えの反映を早める（v615）: 詳細を開くたびに、
@@ -9550,6 +9615,8 @@ function openModal(ev){
     + (ev.appearingMembers?'<dt>出演メンバー</dt><dd>'+esc(ev.appearingMembers)+'</dd>':"")
     + (ev.absentMembers?'<dt>欠席メンバー</dt><dd>'+esc(ev.absentMembers)+'</dd>':"")
     + '</dl>'
+    + '<label id="kgCmapConcWrap" style="display:none;margin:14px 0 0;font-size:13px"><input type="checkbox" id="kgCmapConc"> 同日開催の関連イベント会場も表示</label>'
+    + '<div id="event-circuit-map" style="margin-top:12px"></div>'
     + (links? '<h3 style="margin:20px 0 8px;font-size:15px">チケット・公式リンク</h3><div class="link-row" style="margin-top:0">'+links+'</div>':"")
     + viewingChipsHTML(ev)
     + (ev._perfList.length? '<h3 style="margin:20px 0 8px;font-size:15px">出演者</h3><div class="perf-list">'
@@ -10132,12 +10199,14 @@ function openModal(ev){
       planPartsSave(); openModal(ev); render();
     });
   });
+  kgMountCircuitMap(ev);
   els.modal.scrollTop=0;
   /* 出演中表示は開いている間だけ1分ごとに静かに更新する（アニメーションなし） */
   if(ttNowTimer){ clearInterval(ttNowTimer); ttNowTimer=null; }
   if(desc) ttNowTimer=setInterval(refreshTtNow, 60000);
 }
 function closeModal(){
+  kgUnmountCircuitMap();
   if(ttNowTimer){ clearInterval(ttNowTimer); ttNowTimer=null; }
   els.overlay.classList.remove("open");
   if(!(typeof profSheetState!=="undefined" && profSheetState.open)) kgClearPageHash();

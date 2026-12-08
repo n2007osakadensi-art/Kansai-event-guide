@@ -9,7 +9,7 @@
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v634';
+var CACHE_NAME=CACHE_PREFIX+'v635';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
@@ -29,7 +29,8 @@ var SHELL_FILES=[
   './assets/readings.json',
   './assets/venue-supp.json',
   './assets/seasonal-2026.json',
-  './assets/qrcode.js'
+  './assets/qrcode.js',
+  './assets/kg-circuit-map.js'
 ];
 var SCOPE_URL=new URL(self.registration.scope);
 function absolute(path){return new URL(path,SCOPE_URL).href;}
