@@ -512,11 +512,18 @@
       + '<select class="tt-label"><option value="">区分なし</option><option>開場</option><option>開演</option><option>終演</option><option>物販</option><option>特典会</option><option>その他</option></select>'
       + '<input class="tt-text" type="text" placeholder="内容・出演者" value="">'
       + '<button type="button" class="tt-paren" title="括弧内の物販・特典会を、物販の時間割へ分ける">括弧→物販</button>'
+      + '<button type="button" class="tt-ins" title="この行の下に1行挿入">＋</button>'
       + '<button type="button" class="tt-del" aria-label="行を削除">×</button>';
     row.querySelector('.tt-time').value = data.time || '';
     if (data.label) row.querySelector('.tt-label').value = data.label;
     row.querySelector('.tt-text').value = data.text || data.performer || '';
     row.querySelector('.tt-del').onclick = function () { row.remove(); };
+    row.querySelector('.tt-ins').onclick = function () {
+      var nr = ttRow(null, block);
+      if (row.nextSibling) row.parentNode.insertBefore(nr, row.nextSibling);
+      var ti2 = nr.querySelector('.tt-time'); if (ti2) ti2.focus();
+      ttTouched = true; if (typeof scheduleDraftSave === 'function') scheduleDraftSave();
+    };
     row.querySelector('.tt-paren').onclick = function () { ttParenToMerch(row); };
     block.querySelector('.ttrows').appendChild(row);
     return row;
@@ -1289,7 +1296,7 @@ function normalizeTimeLabel(s) {
       prefecture: $('ke-pref').value, area: $('ke-area').value.trim(),
       category: $('ke-category').value.trim(), categories: lines('ke-categories').filter(function (c) { return c !== $('ke-category').value.trim(); }), subCategories: lines('ke-subcategories'),
       price: $('ke-price').value.trim(), priceClass: priceClass, isFree: $('ke-isfree').checked,
-      performers: $('ke-perf-none').checked ? [] : perfList(), performersNone: $('ke-perf-none').checked, timetableRows: ttMergedPairs(ttStagesFromRows(ttRows())), timetableStages: ttCleanStages(ttStagesFromRows(ttRows())), description: $('ke-desc').value.trim(),
+      performers: $('ke-perf-none').checked ? [] : perfList(), performersNone: $('ke-perf-none').checked, timetableRows: ttMergedPairs(ttStagesFromBlocks()), timetableStages: ttCleanStages(ttStagesFromBlocks()), description: $('ke-desc').value.trim(),
       appearingMembers: $('ke-appearing').value.trim(), absentMembers: $('ke-absent').value.trim(),
       descriptionUnchanged: ($('ke-kind').value === 'edit' && loadedEventId !== '' && !ttTouched && !noteTouched),
       organizerName: $('ke-organizer').value.trim(), organizerWeb: $('ke-orgweb').value.trim(), organizerX: $('ke-orgx').value.trim(), organizerInstagram: $('ke-orgig').value.trim(),
@@ -1630,7 +1637,7 @@ function normalizeTimeLabel(s) {
   var DRAFT_KEY = 'kg_editor_draft_v1';
   var draftTimer = null;
   function collectFormState() {
-    var st = { v: 1, ts: Date.now(), fields: {}, checks: {}, tt: ttRows() };
+    var st = { v: 1, ts: Date.now(), fields: {}, checks: {}, tt: ttRows(), ttStages: ttStagesFromBlocks() };
     ['ke-kind', 'ke-target', 'ke-paste', 'ke-images', 'ke-title', 'ke-date', 'ke-dateend', 'ke-time', 'ke-start', 'ke-end', 'ke-venue', 'ke-venuespace', 'ke-venues', 'ke-performers', 'ke-appearing', 'ke-absent', 'ke-category', 'ke-categories', 'ke-subcategories', 'ke-area', 'ke-price', 'ke-ticket', 'ke-tickets', 'ke-linkweb', 'ke-linkx', 'ke-linkig', 'ke-linkeventpage', 'ke-photonote', 'ke-desc', 'ke-organizer', 'ke-orgweb', 'ke-orgx', 'ke-orgig', 'ke-notes', 'ke-related', 'ke-next-title', 'ke-next-date', 'ke-next-dateend', 'ke-next-venue', 'ke-next-image'].forEach(function (id) { var el = $(id); if (el) st.fields[id] = el.value; });
     ['ke-isfree', 'ke-collab', 'ke-closed', 'ke-tba', 'ke-next-inherit', 'ke-perf-none', 'ke-view-live', 'ke-view-delayed', 'ke-view-paid', 'ke-view-free'].forEach(function (id) { var el = $(id); if (el) st.checks[id] = !!el.checked; });
     st.pref = $('ke-pref').value; st.source = $('ke-source').value;
@@ -1642,7 +1649,7 @@ function normalizeTimeLabel(s) {
     Object.keys(st.checks || {}).forEach(function (id) { var el = $(id); if (el) el.checked = !!st.checks[id]; });
     if (st.pref) $('ke-pref').value = st.pref;
     if (st.source) $('ke-source').value = st.source;
-    ttWriteStages(ttStagesFromRows(st.tt || []));
+    if (st.ttStages && st.ttStages.length) ttWriteStages(st.ttStages); else ttWriteStages(ttStagesFromRows(st.tt || []));
     imagesTouched = !!((st.fields || {})['ke-images'] || '').trim();
     loadedEventId = ''; ttTouched = true; noteTouched = true;
     syncChipsFromFields(); applyPerfNoneLock(); perfPreview(); imgPreview(); updatePcAuto(); keDateCheck(); openFilledSections(); renderRelChips(); jumpProgress(); buildVenueRows(); buildTicketRows();
@@ -2092,6 +2099,30 @@ function normalizeTimeLabel(s) {
     });
     return order.map(function (k) { return byKey[k]; });
   }
+  /* ブロック単位でステージを読む: 同じ名前・同じ会場のブロックでも
+     絶対にまとめない（スペース版と同じく、ブロック=ステージの単位）。
+     ttStagesFromRows は行しか無いデータ（旧形式・下書きなし読み込み）用 */
+  function ttStagesFromBlocks() {
+    var out = [];
+    ttBox.querySelectorAll('.ttstage').forEach(function (block) {
+      var rows = [];
+      block.querySelectorAll('.ttrow').forEach(function (row) {
+        rows.push({ time: row.querySelector('.tt-time').value, act: ttActOf({ label: row.querySelector('.tt-label').value, text: row.querySelector('.tt-text').value }) });
+      });
+      out.push({ name: block.querySelector('.ts-name').value.trim(), venue: block.querySelector('.ts-venue').value.trim(), kind: block.querySelector('.ts-kind').value === 'merch' ? 'merch' : 'stage', rows: rows });
+    });
+    return out;
+  }
+  function ttStageKeyOfObj(s) { return s.kind === 'merch' ? (s.name ? '物販：' + s.name : '物販') : s.name; }
+  function ttAppendRowsToStageKey(key, srows) {
+    var stages = ttStagesFromBlocks();
+    var ti = -1;
+    stages.forEach(function (st, i) { if (ti < 0 && ttStageKeyOfObj(st) === key) ti = i; });
+    var objs = (srows || []).map(function (sr) { return { time: sr.time || '', act: sr.act || '' }; });
+    if (ti < 0) stages.push({ name: key.indexOf('物販') === 0 ? key.replace(/^物販：?/, '') : key, venue: '', kind: key.indexOf('物販') === 0 ? 'merch' : 'stage', rows: objs });
+    else stages[ti].rows = stages[ti].rows.concat(objs);
+    ttWriteStages(stages);
+  }
   function ttRowFromStageRow(stageKey, sr) {
     var act = String(sr.act || '');
     var label = '', text = act;
@@ -2231,7 +2262,7 @@ function normalizeTimeLabel(s) {
       return { time: ttFmtMin(s) + ' - ' + ttFmtMin(s + dur), act: name };
     });
     var targetKey = $('ke-gen-stage').value;
-    var targetStage = ttStagesFromRows(ttRows()).filter(function (s) { var k = s.kind === 'merch' ? (s.name ? '物販：' + s.name : '物販') : s.name; return k === targetKey; })[0];
+    var targetStage = ttStagesFromBlocks().filter(function (s) { return ttStageKeyOfObj(s) === targetKey; })[0];
     var hasRows = targetStage && targetStage.rows.some(function (r) { return r.time.trim() !== '' || r.act.trim() !== ''; });
     if (hasRows) {
       ttGenPending = { rows: genRows, targetKey: targetKey };
@@ -2246,10 +2277,14 @@ function normalizeTimeLabel(s) {
     genRows = genRows || (ttGenPending && ttGenPending.rows);
     targetKey = targetKey != null ? targetKey : (ttGenPending && ttGenPending.targetKey);
     if (!genRows) return;
-    var rows = ttRows();
-    if (mode === 'replace') rows = rows.filter(function (r) { return ttStageKeyOf(r.stage).key !== targetKey; });
-    genRows.forEach(function (gr) { rows.push(ttRowFromStageRow(targetKey, gr)); });
-    ttWriteStages(ttStagesFromRows(rows));
+    var stages = ttStagesFromBlocks();
+    var ti = -1;
+    stages.forEach(function (st, i) { if (ti < 0 && ttStageKeyOfObj(st) === targetKey) ti = i; });
+    var objs = genRows.map(function (gr) { return { time: gr.time || '', act: gr.act || '' }; });
+    if (ti < 0) stages.push({ name: targetKey.indexOf('物販') === 0 ? targetKey.replace(/^物販：?/, '') : targetKey, venue: '', kind: targetKey.indexOf('物販') === 0 ? 'merch' : 'stage', rows: objs });
+    else if (mode === 'replace') stages[ti].rows = objs;
+    else stages[ti].rows = stages[ti].rows.concat(objs);
+    ttWriteStages(stages);
     ttGenPending = null;
     $('ke-gen-pending').style.display = 'none';
     ttTouched = true; refreshTtStageSelects(); scheduleDraftSave();
@@ -2262,7 +2297,7 @@ function normalizeTimeLabel(s) {
     var msg = $('ke-fix-msg');
     var opts = ttFixOpts();
     if (!opts.unify && !opts.complete) { msg.textContent = '「表記を統一する」か「開始時刻だけの行を補完する」のどちらかにチェックを入れてください。'; return; }
-    var res = ttFixStages(ttStagesFromRows(ttRows()), opts);
+    var res = ttFixStages(ttStagesFromBlocks(), opts);
     ttWriteStages(res.stages);
     ttTouched = true; scheduleDraftSave();
     msg.textContent = '一括修正しました（全ステージ・物販が対象）：表記を直した行 ' + res.changedRows + '件、開始時刻だけの行を補完した行 ' + res.completedRows + '件。開場・開演・終演などの行は補完していません。各行は今まで通り手動でも直せます。';
@@ -2275,7 +2310,7 @@ function normalizeTimeLabel(s) {
     var rowIdx = Number($('ke-shift-row').value || 0);
     var tm = /^(\d{1,2}):(\d{2})$/.exec(($('ke-shift-time').value || '').trim());
     if (!tm) { msg.textContent = 'ずらす先の開始時刻を入力してください。'; return; }
-    var stages = ttStagesFromRows(ttRows());
+    var stages = ttStagesFromBlocks();
     var si = -1;
     stages.forEach(function (s, i) { var k = s.kind === 'merch' ? (s.name ? '物販：' + s.name : '物販') : s.name; if (k === key) si = i; });
     if (si < 0) { msg.textContent = '対象のステージがありません。'; return; }
@@ -2319,13 +2354,8 @@ function normalizeTimeLabel(s) {
     if (!ttImportPending) return;
     if (mode === 'replace') { ttWriteStages(ttImportPending); }
     else {
-      var rows = ttRows();
-      ttImportPending.forEach(function (s) {
-        var key = s.kind === 'merch' ? (s.name ? '物販：' + s.name : '物販') : (s.name || '');
-        if (s.venue) ttStageVenues[key] = s.venue;
-        s.rows.forEach(function (sr) { rows.push(ttRowFromStageRow(key, sr)); });
-      });
-      ttWriteStages(ttStagesFromRows(rows));
+      /* 追加はブロックの連結: 既存ブロックと同名・同会場でもまとめない */
+      ttWriteStages(ttStagesFromBlocks().concat(ttImportPending));
       refreshTtStageSelects();
     }
     ttImportPending = null;
@@ -2411,18 +2441,12 @@ function normalizeTimeLabel(s) {
     if (!converted.length) { $('ke-tt-paste-msg').textContent = '適用できる行がありませんでした（すべての行が除外されています）。'; return; }
     if (mode === 'replace') { ttWriteStages(converted); }
     else if (!ttPasteHasHeaders && converted.length === 1) {
-      var targetKey = $('ke-paste-target').value;
-      var rows2 = ttRows();
-      converted[0].rows.forEach(function (sr) { rows2.push(ttRowFromStageRow(targetKey, sr)); });
-      ttWriteStages(ttStagesFromRows(rows2));
+      /* ヘッダーなしの貼り付けは、選んだステージのブロックへ行だけ足す */
+      ttAppendRowsToStageKey($('ke-paste-target').value, converted[0].rows);
       refreshTtStageSelects();
     } else {
-      var rows3 = ttRows();
-      converted.forEach(function (s) {
-        var key = s.kind === 'merch' ? (s.name ? '物販：' + s.name : '物販') : (s.name || '');
-        s.rows.forEach(function (sr) { rows3.push(ttRowFromStageRow(key, sr)); });
-      });
-      ttWriteStages(ttStagesFromRows(rows3));
+      /* ヘッダーありはブロックの連結: 同名・同会場でも既存とまとめない */
+      ttWriteStages(ttStagesFromBlocks().concat(converted));
       refreshTtStageSelects();
     }
     ttPastePending = null;
