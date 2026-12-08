@@ -176,13 +176,13 @@
     '<p class="mini">全行の時刻をまとめてずらす：<input id="ke-tt-shift" type="number" value="10" style="width:84px;display:inline-block;min-height:36px"> 分 <button id="ke-tt-shift-btn" type="button">全行の時刻をずらす</button></p>' +
     '<p><button id="ke-tt-fix" type="button">表記統一・一括修正</button> <span class="mini">時刻の表記を整え、開始だけの行は同じステージの次の行の開始時刻までを終了にします（最後の行は30分）。</span></p>' +
     '<p class="mini">時刻／ステージ／区分（開場・開演・終演など）／内容・出演者の順で1行ずつ。ステージが違うだけでは公演を分けず、この表にステージ別で書きます。送信時にステージごとに開始時刻順へ並べ替えます。</p>' +
-    field('説明文（補足）', '<textarea id="ke-desc"></textarea>') +
     sec('12 主催') +
     field('主催者名', '<input id="ke-organizer" type="text">') +
     field('主催 公式サイト', '<input id="ke-orgweb" type="url">') +
     field('主催 X', '<input id="ke-orgx" type="url">') +
     field('主催 Instagram', '<input id="ke-orgig" type="url">') +
-    sec('13 備考') +
+    sec('13 説明文・備考') +
+    field('説明文（補足）', '<textarea id="ke-desc"></textarea>') +
     field('備考（注意事項）', '<textarea id="ke-notes"></textarea>') +
     field('出典種別', '<select id="ke-source"><option value="primary">一次情報</option><option value="summary">まとめのみ</option><option value="unconfirmed">要確認</option></select>') +
     sec('14 関連イベント') +
@@ -431,6 +431,7 @@
   var SEP_RE = /[\n\r、,，;；・\/／|｜•]/;
   var dictNames = [];
   var venueKeys = [];
+  var venueProfByKey = {};
   function sortDictNames() {
     var seen = {}, out = [];
     dictNames.forEach(function (n) { if (n && n.length >= 2 && !seen[n]) { seen[n] = 1; out.push(n); } });
@@ -448,6 +449,7 @@
     }).catch(function () {});
     fetch('assets/venues.json').then(function (r) { return r.json(); }).then(function (j) {
       venueKeys = Object.keys(j);
+      venueProfByKey = j || {};
     }).catch(function () {});
   }
   function protectTokens(work, names, hold) {
@@ -554,9 +556,40 @@
   venueInput.addEventListener('input', showVenueSug);
   venueInput.addEventListener('focus', showVenueSug);
   venueInput.addEventListener('blur', function () { setTimeout(hideVenueSug, 150); });
+  /* 会場が決まったら、エリア（正式キーの市区町村）と都道府県（会場DBの住所の冒頭）を自動入力する。
+     住所が無い会場は、市区町村→都道府県の対応表（住所のある会場から自動生成。同じ市区町村名が
+     複数の府県に出るものは誤入力防止のため使わない）で補う */
+  var muniPrefMap = null;
+  function buildMuniPrefMap() {
+    var sets = {};
+    Object.keys(venueProfByKey).forEach(function (k) {
+      var mm = /（([^（）]+)）\s*$/.exec(k);
+      var pp = venueProfByKey[k];
+      var aa = pp && pp.ad ? /^(大阪府|京都府|兵庫県|滋賀県|奈良県|和歌山県)/.exec(String(pp.ad)) : null;
+      if (mm && aa) { (sets[mm[1]] = sets[mm[1]] || {})[aa[1]] = 1; }
+    });
+    muniPrefMap = {};
+    Object.keys(sets).forEach(function (m) { var ps = Object.keys(sets[m]); if (ps.length === 1) muniPrefMap[m] = ps[0]; });
+  }
+  function applyVenueArea(key) {
+    var m = /（([^（）]+)）\s*$/.exec(String(key || ''));
+    if (m) $('ke-area').value = m[1];
+    var prof = venueProfByKey[key];
+    var ad = prof && prof.ad ? String(prof.ad) : '';
+    var pm = /^(大阪府|京都府|兵庫県|滋賀県|奈良県|和歌山県)/.exec(ad);
+    if (pm) { $('ke-pref').value = pm[1]; return; }
+    if (m) {
+      if (!muniPrefMap) buildMuniPrefMap();
+      if (muniPrefMap[m[1]]) $('ke-pref').value = muniPrefMap[m[1]];
+    }
+  }
   venueSug.addEventListener('mousedown', function (ev2) {
     var b = ev2.target.closest('[data-vsug]');
-    if (b) { venueInput.value = b.getAttribute('data-vsug'); hideVenueSug(); }
+    if (b) { venueInput.value = b.getAttribute('data-vsug'); hideVenueSug(); applyVenueArea(venueInput.value); }
+  });
+  venueInput.addEventListener('change', function () {
+    var v = venueInput.value.trim();
+    if (venueProfByKey[v]) applyVenueArea(v);
   });
   $('ke-split').onclick = function () {
     var list = splitPerformers($('ke-performers').value);
