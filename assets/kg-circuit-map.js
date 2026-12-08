@@ -159,9 +159,11 @@
 
     var selected = venues[0];
     var hubName = (opts && opts.hubVenue) ? String(opts.hubVenue).trim() : '';
+    /* 拠点が指定されたときだけ拠点として扱う。未指定なら先頭会場を拠点とみなさず、
+       「拠点」「リストバンド引換・拠点会場」の表示も、拠点起点の徒歩表示も出さない */
     var hubVenue = hubName
-      ? (venues.find(function (v) { return v.name === hubName || v.rawName.indexOf(hubName) >= 0; }) || venues[0])
-      : venues[0];
+      ? (venues.find(function (v) { return v.name === hubName || v.rawName.indexOf(hubName) >= 0; }) || null)
+      : null;
     var map = null;
     var markerLayer = null;
     var routeLayer = null;
