@@ -143,6 +143,8 @@
     field('サブカテゴリ', '<div id="ke-subs-chips" class="ke-chips"></div><textarea id="ke-subcategories" style="display:none"></textarea><p class="mini">サブカテゴリは、スポーツ・ダンス・舞台・その他・お笑い・地域まつりを選んだときだけ出ます（親ごとに1つまで）。</p>') +
     '<label class="chk"><input id="ke-collab" type="checkbox"> コラボカフェ</label>' +
     '<label class="chk"><input id="ke-closed" type="checkbox"> 完結・完了（詳細はこれで確定）</label>' +
+    '<label class="chk"><input id="ke-tba" type="checkbox"> 詳細未発表（詳細は後日発表）</label>' +
+    '<p class="mini">開催は告知済みでも出演者・時刻・料金などの詳細が未発表のときにON。ONの間は詳細が無くても情報不備扱いにならず、詳細には「詳細は後日発表」と表示されます。</p>' +
     sec('7 エリア・都道府県') +
     '<div class="row2">' +
     field('府県', '<select id="ke-pref"><option>大阪府</option><option>京都府</option><option>兵庫県</option><option>滋賀県</option><option>奈良県</option><option>和歌山県</option></select>') +
@@ -194,6 +196,18 @@
     '<label class="chk"><input id="ke-carry-date" type="checkbox" checked> 日付</label>' +
     '<label class="chk"><input id="ke-carry-venue" type="checkbox" checked> 会場・府県・エリア</label>' +
     '<label class="chk"><input id="ke-carry-cat" type="checkbox" checked> カテゴリ</label></div>' +
+    '<div id="ke-next" style="border:1.5px solid var(--line,#bbb);border-radius:12px;padding:12px;margin-top:14px"><p style="font-weight:800;margin:0 0 6px">次回開催を簡易登録</p>' +
+    '<p class="mini">次回分の日付だけ分かっている段階で、先に次回分の掲載を作って、このイベントと関連イベントに結びます。作った次回分には「詳細未発表」が付くので、出演者・時刻・料金が未定でも情報不備扱いになりません。時間・出演者・タイムテーブルは空で始まります。保存すると相手側にも相互に登録されます。</p>' +
+    field('次回分のタイトル', '<input id="ke-next-title" type="text">') +
+    '<div class="row2">' +
+    field('次回分の開催日', '<input id="ke-next-date" type="date">') +
+    field('終了日（任意）', '<input id="ke-next-dateend" type="date">') +
+    '</div>' +
+    field('次回分の会場', '<input id="ke-next-venue" type="text">') +
+    field('告知画像のURL（任意）', '<input id="ke-next-image" type="url" placeholder="https://">') +
+    '<label class="chk"><input id="ke-next-inherit" type="checkbox"> 前回の情報を引き継ぐ（会場補足・追加会場・料金・リンク・撮影メモ・備考・無料／出演者なし）</label>' +
+    '<p style="margin:10px 0 0"><button id="ke-next-create" type="button">次回開催を簡易登録する</button></p>' +
+    '<p class="mini">府県・エリア・カテゴリ・主催者は引き継ぎの有無にかかわらず次回分へ入ります。使えるのは、修正でイベントを読み込んだときだけです（このイベント自体の変更は先に保存してください）。</p></div>' +
     '<div id="ke-confirm" style="display:none;border:1.5px solid var(--accent,#333);border-radius:12px;padding:12px;margin-top:12px"><p style="font-weight:800;margin:0 0 6px">保存の確認</p><div id="ke-confirm-body" style="font-size:13.5px;line-height:1.6"></div><p style="margin:10px 0 0"><button id="ke-confirm-send" type="button">この内容で保存する</button> <button id="ke-confirm-back" type="button">戻って直す</button></p></div>' +
     '<p id="kg-editor-status2" role="status" style="font-size:13px;margin:10px 0 0;line-height:1.5"></p>' +
     '<div class="kg-sendbar"><button id="ke-cancel" type="button">保存せずに戻る</button><button id="ke-draft-save" type="button">下書き保存</button><button id="ke-send-cont" type="button">保存して続けて登録</button><button id="ke-send" type="button">保存する</button></div>';
@@ -614,15 +628,41 @@
     return '';
   }
   var PC_LABEL = { free: '無料', drink: 'ドリンク代のみ', partial: '一部無料', paid: '有料', '': '未区分' };
+  /* 無料の自動判別（スペース版 priceTextClearlyFree の鏡像）: 「無料」を含み、
+     ドリンク代を除いた金額がすべて0なら、その公演は無料イベント */
+  function priceTextClearlyFree(price) {
+    var t = String(price || '').normalize('NFKC');
+    if (t.indexOf('無料') < 0) return false;
+    var stripped = t.replace(/(?:ドリンク代|ドリンク|1D|2D)[^0-9]{0,6}?[0-9][0-9,]*\s*円/g, '');
+    var re = /(?:¥|￥)\s*([0-9][0-9,]*)|([0-9][0-9,]*)\s*円/g, m;
+    while ((m = re.exec(stripped))) {
+      var v = parseInt((m[1] || m[2] || '0').replace(/,/g, ''), 10);
+      if (v > 0) return false;
+    }
+    return true;
+  }
   function updatePcAuto() {
     var el = $('ke-pc-auto'); if (!el) return;
+    /* 無料と自動判別できたら「無料イベント」に自動でチェックを入れる
+       （スペース版の取り込み時と同じ挙動。外す方向の自動変更はしない） */
+    if (priceTextClearlyFree($('ke-price').value) && !$('ke-isfree').checked) $('ke-isfree').checked = true;
     var pc = judgePriceClass($('ke-price').value, $('ke-isfree').checked);
     el.textContent = '料金区分（参考表示）: ' + (PC_LABEL[pc] || '未区分') + ' — 保存時にガイド側で自動判定されます（編集はできません）。';
   }
   $('ke-price').addEventListener('input', updatePcAuto);
   $('ke-isfree').addEventListener('change', updatePcAuto);
+  /* 時刻の表示文: 入力欄を離れた時点で表記を自動統一し（OPEN→開場など）、
+     開始・終了時刻が空なら表示文から自動入力する（手入力済みは上書きしない） */
+  $('ke-time').addEventListener('blur', function () {
+    var norm = normalizeTimeLabel($('ke-time').value.trim());
+    if (norm && norm !== $('ke-time').value) $('ke-time').value = norm;
+    if (!norm) return;
+    var sm = norm.match(/開演\s*(\d{1,2}):(\d{2})/), em = norm.match(/終演\s*(\d{1,2}):(\d{2})/);
+    if (sm && !$('ke-start').value) $('ke-start').value = ('0' + sm[1]).slice(-2) + ':' + sm[2];
+    if (em && !$('ke-end').value) $('ke-end').value = ('0' + em[1]).slice(-2) + ':' + em[2];
+  });
   /* ---------- タイムテーブルの変更検知（未編集なら元の説明文を保持） ---------- */
-  var ttTouched = false, noteTouched = false, loadedEventId = '', dupArmKey = '', pastArmKey = '';
+  var ttTouched = false, noteTouched = false, loadedEventId = '', dupArmKey = '', pastArmKey = '', keTbaKnown = true;
   $('ke-tt').addEventListener('input', function () { ttTouched = true; });
   $('ke-tt').addEventListener('click', function () { ttTouched = true; });
   $('ke-desc').addEventListener('input', function () { noteTouched = true; });
@@ -799,6 +839,9 @@ function normalizeTimeLabel(s) {
     $('ke-price').value = ev.price || '';
     $('ke-isfree').checked = !!ev.isFree;
     updatePcAuto();
+    if (typeof ev.detailsTba === 'boolean') { keTbaKnown = true; $('ke-tba').checked = ev.detailsTba; } else { keTbaKnown = false; $('ke-tba').checked = false; }
+    $('ke-next-title').value = ev.title || ''; $('ke-next-venue').value = ev.venue || '';
+    $('ke-next-date').value = ''; $('ke-next-dateend').value = ''; $('ke-next-image').value = ''; $('ke-next-inherit').checked = false;
     loadedEventId = String(ev.id); ttTouched = false; noteTouched = false;
     var perfs = ev.performers;
     if (typeof perfs === 'string') perfs = perfs ? perfs.split(/[、,]/).map(function (s) { return s.trim(); }).filter(Boolean) : [];
@@ -919,6 +962,54 @@ function normalizeTimeLabel(s) {
     await fetch(cfg.formAction, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString(), signal: ctl ? ctl.signal : undefined });
     return true;
   }
+  function currentSubmitter() {
+    var submitter = '未ログイン';
+    try { if (localStorage.getItem('kg_admin_mode_v1') === '1') submitter = 'admin'; } catch (_) {}
+    if (submitter === '未ログイン') { try { if (localStorage.getItem('kg_guest_mode_v1') === '1') submitter = 'guest'; } catch (_) {} }
+    if (submitter === '未ログイン') { try { var s = JSON.parse(localStorage.getItem('kg_member_session_v2') || 'null'); if (s && s.acct) submitter = 'member:' + s.acct.slice(0, 12); } catch (_) {} }
+    return submitter;
+  }
+  /* フォーム全体から送信ペイロードを組み立てる（保存・次回簡易登録で共用）。
+     関連イベントは自分自身・重複を除き最大50件にそろえる */
+  function buildEventPayload(attachFailed) {
+    var title = $('ke-title').value.trim(), date = $('ke-date').value;
+    var priceClass = judgePriceClass($('ke-price').value, $('ke-isfree').checked);
+    var selfId = $('ke-kind').value === 'edit' ? $('ke-target').value.trim() : '';
+    var relIds = relatedIds().filter(function (x, i, arr) { return x !== selfId && arr.indexOf(x) === i; }).slice(0, 50);
+    var payload = {
+      kind: $('ke-kind').value, targetId: $('ke-target').value.trim(),
+      title: title, date: date, dateEnd: $('ke-dateend').value,
+      timeLabel: normalizeTimeLabel($('ke-time').value.trim()),
+      startMin: timeToMin($('ke-start').value), endMin: timeToMin($('ke-end').value),
+      venue: $('ke-venue').value.trim(), venues: lines('ke-venues'), venueSpaceNote: $('ke-venuespace').value.trim(),
+      prefecture: $('ke-pref').value, area: $('ke-area').value.trim(),
+      category: $('ke-category').value.trim(), categories: lines('ke-categories').filter(function (c) { return c !== $('ke-category').value.trim(); }), subCategories: lines('ke-subcategories'),
+      price: $('ke-price').value.trim(), priceClass: priceClass, isFree: $('ke-isfree').checked,
+      performers: $('ke-perf-none').checked ? [] : perfList(), performersNone: $('ke-perf-none').checked, timetableRows: sortTtRows(ttRows()), description: $('ke-desc').value.trim(),
+      appearingMembers: $('ke-appearing').value.trim(), absentMembers: $('ke-absent').value.trim(),
+      descriptionUnchanged: ($('ke-kind').value === 'edit' && loadedEventId !== '' && !ttTouched && !noteTouched),
+      organizerName: $('ke-organizer').value.trim(), organizerWeb: $('ke-orgweb').value.trim(), organizerX: $('ke-orgx').value.trim(), organizerInstagram: $('ke-orgig').value.trim(),
+      linkWeb: $('ke-linkweb').value.trim(), linkTicket: $('ke-ticket').value.trim(), linkX: $('ke-linkx').value.trim(), linkInstagram: $('ke-linkig').value.trim(), linkEventPage: $('ke-linkeventpage').value.trim(),
+      ticketLinks: lines('ke-tickets').slice(0, 10),
+      relatedEventIds: relIds,
+      imagesTouched: imagesTouched,
+      viewingOptions: [['ke-view-live', 'liveViewing'], ['ke-view-delayed', 'delayedViewing'], ['ke-view-paid', 'paidStreaming'], ['ke-view-free', 'freeStreaming']].filter(function (p) { return $(p[0]).checked; }).map(function (p) { return p[1]; }),
+      importImageUrls: lines('ke-images').slice(0, 30),
+      collabCafe: $('ke-collab').checked, detailsClosed: $('ke-closed').checked,
+      sourceType: $('ke-source').value, photoNote: $('ke-photonote').value.trim(), notes: $('ke-notes').value.trim(),
+      submitter: currentSubmitter(),
+      _subject: '【編集入力】' + ($('ke-kind').value === 'new' ? '新規登録' : '修正') + '：' + title, _template: 'table', _captcha: 'false'
+    };
+    /* 詳細未発表: 新規は常時、修正は読み込み時に状態が判明したときだけ送る
+       （不明なまま送ると、ガイド側の既存の印を消してしまうため） */
+    if ($('ke-kind').value === 'new' || keTbaKnown) payload.detailsTba = $('ke-tba').checked;
+    if (attachFailed && attachFailed.length) {
+      payload.attachedImages = attachFailed.slice(0, 3).map(function (im) { return { name: im.name, mime: im.mime, b64: im.b64 }; });
+      payload.imagesTouched = true;
+      if (attachFailed.length > 3) payload.attachNote = '添付画像' + attachFailed.length + '件中3件のみ同梱（上限）';
+    }
+    return payload;
+  }
   async function keDoSend(continueAfter) {
     var title = $('ke-title').value.trim(), date = $('ke-date').value;
     if (!title || !date) { status('タイトルと日付は必須です。'); return; }
@@ -971,40 +1062,7 @@ function normalizeTimeLabel(s) {
         if (!doneUp) attachFailed.push(simg);
       }
     }
-    var submitter = '未ログイン';
-    try { if (localStorage.getItem('kg_admin_mode_v1') === '1') submitter = 'admin'; } catch (_) {}
-    if (submitter === '未ログイン') { try { if (localStorage.getItem('kg_guest_mode_v1') === '1') submitter = 'guest'; } catch (_) {} }
-    if (submitter === '未ログイン') { try { var s = JSON.parse(localStorage.getItem('kg_member_session_v2') || 'null'); if (s && s.acct) submitter = 'member:' + s.acct.slice(0, 12); } catch (_) {} }
-    var priceClass = judgePriceClass($('ke-price').value, $('ke-isfree').checked);
-    var payload = {
-      kind: $('ke-kind').value, targetId: $('ke-target').value.trim(),
-      title: title, date: date, dateEnd: $('ke-dateend').value,
-      timeLabel: normalizeTimeLabel($('ke-time').value.trim()),
-      startMin: timeToMin($('ke-start').value), endMin: timeToMin($('ke-end').value),
-      venue: $('ke-venue').value.trim(), venues: lines('ke-venues'), venueSpaceNote: $('ke-venuespace').value.trim(),
-      prefecture: $('ke-pref').value, area: $('ke-area').value.trim(),
-      category: $('ke-category').value.trim(), categories: lines('ke-categories').filter(function (c) { return c !== $('ke-category').value.trim(); }), subCategories: lines('ke-subcategories'),
-      price: $('ke-price').value.trim(), priceClass: priceClass, isFree: $('ke-isfree').checked,
-      performers: $('ke-perf-none').checked ? [] : perfList(), performersNone: $('ke-perf-none').checked, timetableRows: sortTtRows(ttRows()), description: $('ke-desc').value.trim(),
-      appearingMembers: $('ke-appearing').value.trim(), absentMembers: $('ke-absent').value.trim(),
-      descriptionUnchanged: ($('ke-kind').value === 'edit' && loadedEventId !== '' && !ttTouched && !noteTouched),
-      organizerName: $('ke-organizer').value.trim(), organizerWeb: $('ke-orgweb').value.trim(), organizerX: $('ke-orgx').value.trim(), organizerInstagram: $('ke-orgig').value.trim(),
-      linkWeb: $('ke-linkweb').value.trim(), linkTicket: $('ke-ticket').value.trim(), linkX: $('ke-linkx').value.trim(), linkInstagram: $('ke-linkig').value.trim(), linkEventPage: $('ke-linkeventpage').value.trim(),
-      ticketLinks: lines('ke-tickets').slice(0, 10),
-      relatedEventIds: $('ke-related').value.split(/[、,\s]+/).map(function (x) { return x.trim(); }).filter(function (x) { return /^\d+$/.test(x); }),
-      imagesTouched: imagesTouched,
-      viewingOptions: [['ke-view-live', 'liveViewing'], ['ke-view-delayed', 'delayedViewing'], ['ke-view-paid', 'paidStreaming'], ['ke-view-free', 'freeStreaming']].filter(function (p) { return $(p[0]).checked; }).map(function (p) { return p[1]; }),
-      importImageUrls: lines('ke-images').slice(0, 30),
-      collabCafe: $('ke-collab').checked, detailsClosed: $('ke-closed').checked,
-      sourceType: $('ke-source').value, photoNote: $('ke-photonote').value.trim(), notes: $('ke-notes').value.trim(),
-      submitter: submitter,
-      _subject: '【編集入力】' + ($('ke-kind').value === 'new' ? '新規登録' : '修正') + '：' + title, _template: 'table', _captcha: 'false'
-    };
-    if (attachFailed.length) {
-      payload.attachedImages = attachFailed.slice(0, 3).map(function (im) { return { name: im.name, mime: im.mime, b64: im.b64 }; });
-      payload.imagesTouched = true;
-      if (attachFailed.length > 3) payload.attachNote = '添付画像' + attachFailed.length + '件中3件のみ同梱（上限）';
-    }
+    var payload = buildEventPayload(attachFailed);
     if (payload.kind === 'edit' && loadedEventId !== '' && unloadedSnapshot) {
       var nowState = unloadedState(), dropped = [];
       Object.keys(unloadedSnapshot).forEach(function (k) {
@@ -1151,8 +1209,8 @@ function normalizeTimeLabel(s) {
   var draftTimer = null;
   function collectFormState() {
     var st = { v: 1, ts: Date.now(), fields: {}, checks: {}, tt: ttRows() };
-    ['ke-kind', 'ke-target', 'ke-paste', 'ke-images', 'ke-title', 'ke-date', 'ke-dateend', 'ke-time', 'ke-start', 'ke-end', 'ke-venue', 'ke-venuespace', 'ke-venues', 'ke-performers', 'ke-appearing', 'ke-absent', 'ke-category', 'ke-categories', 'ke-subcategories', 'ke-area', 'ke-price', 'ke-ticket', 'ke-tickets', 'ke-linkweb', 'ke-linkx', 'ke-linkig', 'ke-linkeventpage', 'ke-photonote', 'ke-desc', 'ke-organizer', 'ke-orgweb', 'ke-orgx', 'ke-orgig', 'ke-notes', 'ke-related'].forEach(function (id) { var el = $(id); if (el) st.fields[id] = el.value; });
-    ['ke-isfree', 'ke-collab', 'ke-closed', 'ke-perf-none', 'ke-view-live', 'ke-view-delayed', 'ke-view-paid', 'ke-view-free'].forEach(function (id) { var el = $(id); if (el) st.checks[id] = !!el.checked; });
+    ['ke-kind', 'ke-target', 'ke-paste', 'ke-images', 'ke-title', 'ke-date', 'ke-dateend', 'ke-time', 'ke-start', 'ke-end', 'ke-venue', 'ke-venuespace', 'ke-venues', 'ke-performers', 'ke-appearing', 'ke-absent', 'ke-category', 'ke-categories', 'ke-subcategories', 'ke-area', 'ke-price', 'ke-ticket', 'ke-tickets', 'ke-linkweb', 'ke-linkx', 'ke-linkig', 'ke-linkeventpage', 'ke-photonote', 'ke-desc', 'ke-organizer', 'ke-orgweb', 'ke-orgx', 'ke-orgig', 'ke-notes', 'ke-related', 'ke-next-title', 'ke-next-date', 'ke-next-dateend', 'ke-next-venue', 'ke-next-image'].forEach(function (id) { var el = $(id); if (el) st.fields[id] = el.value; });
+    ['ke-isfree', 'ke-collab', 'ke-closed', 'ke-tba', 'ke-next-inherit', 'ke-perf-none', 'ke-view-live', 'ke-view-delayed', 'ke-view-paid', 'ke-view-free'].forEach(function (id) { var el = $(id); if (el) st.checks[id] = !!el.checked; });
     st.pref = $('ke-pref').value; st.source = $('ke-source').value;
     return st;
   }
@@ -1284,6 +1342,17 @@ function normalizeTimeLabel(s) {
   }
   /* ---------- 関連イベント（検索チップ） ---------- */
   function relatedIds() { return $('ke-related').value.split(/[、,\s]+/).map(function (x) { return x.trim(); }).filter(function (x) { return /^\d+$/.test(x); }); }
+  /* 関連イベントへの追加（スペース版と同じガード: 自分自身・重複・最大50件） */
+  function addRelatedId(id) {
+    id = String(id);
+    var selfId = $('ke-kind').value === 'edit' ? $('ke-target').value.trim() : '';
+    if (selfId && id === selfId) { status('編集中のイベント自身は関連イベントにできません。'); return false; }
+    var ids = relatedIds();
+    if (ids.indexOf(id) >= 0) { status('そのイベントは既に関連イベントに追加されています。'); return false; }
+    if (ids.length >= 50) { status('関連イベントは最大50件までです。'); return false; }
+    ids.push(id); $('ke-related').value = ids.join(', '); renderRelChips(); scheduleDraftSave();
+    return true;
+  }
   function renderRelChips() {
     var box = $('ke-rel-chips'); if (!box) return;
     box.innerHTML = relatedIds().map(function (id) {
@@ -1312,12 +1381,45 @@ function normalizeTimeLabel(s) {
       b.style.cssText = 'display:block;width:100%;text-align:left;margin-top:6px;padding:10px 12px;font-size:14px';
       b.textContent = '「' + h.title + '」 ' + (h.date || '') + (h.venue ? ' ＠ ' + h.venue : '') + '（ID ' + h.id + '）';
       b.onclick = function () {
-        var ids = relatedIds();
-        if (ids.indexOf(String(h.id)) < 0) { ids.push(String(h.id)); $('ke-related').value = ids.join(', '); renderRelChips(); scheduleDraftSave(); }
+        addRelatedId(h.id);
         relList.innerHTML = '';
       };
       relList.appendChild(b);
     });
+  });
+  /* ---------- 次回開催の簡易登録 ---------- */
+  var nextCreateBtn = $('ke-next-create');
+  if (nextCreateBtn) nextCreateBtn.addEventListener('click', async function () {
+    try {
+      if ($('ke-kind').value !== 'edit' || !$('ke-target').value.trim() || !loadedEventId) { status('次回開催の簡易登録は、修正でイベントを読み込んでから使ってください。'); return; }
+      var nTitle = $('ke-next-title').value.trim() || $('ke-title').value.trim();
+      var nDate = $('ke-next-date').value;
+      var nEnd = $('ke-next-dateend').value;
+      var nVenue = $('ke-next-venue').value.trim() || $('ke-venue').value.trim();
+      if (!nTitle || !nDate) { status('次回分のタイトルと開催日を入力してください。'); return; }
+      if (nEnd && nEnd < nDate) { status('次回分の終了日は開始日以降の日付にしてください。'); return; }
+      if (relatedIds().length >= 50) { status('関連イベントは最大50件までです。'); return; }
+      if (!kgLoggedIn()) { applyEditorGate(); status('ログインが必要です。ログインしてから送信してください。'); return; }
+      if (!cfg.formAction) { status('送信先が未設定です（受付の準備中）。'); return; }
+      var payload = {
+        kind: 'nextEvent',
+        baseTargetId: $('ke-target').value.trim(),
+        snapshot: buildEventPayload([]),
+        nextTitle: nTitle, nextDate: nDate, nextDateEnd: nEnd, nextVenue: nVenue,
+        nextInherit: $('ke-next-inherit').checked,
+        nextImageUrl: $('ke-next-image').value.trim(),
+        submitter: currentSubmitter(),
+        _subject: '【編集入力】次回開催の簡易登録：' + nTitle, _template: 'table', _captcha: 'false'
+      };
+      nextCreateBtn.disabled = true;
+      status('次回分を送信しています…');
+      await kgSendPayload(payload, null);
+      status('次回分（' + nDate + '「' + nTitle + '」）の簡易登録を送信しました。少し待つとガイドに「詳細未発表」で掲載され、このイベントと相互に関連付けられます。');
+    } catch (e) {
+      status('次回開催の簡易登録でエラーが発生しました（' + (e && e.message ? e.message : e) + '）。入力内容は送信されていません。');
+    } finally {
+      nextCreateBtn.disabled = false;
+    }
   });
   /* ---------- 複製して新規作成 ---------- */
   var dupBtn = $('ke-duplicate');
@@ -1902,10 +2004,10 @@ function normalizeTimeLabel(s) {
      誰が見えても掲載に直接は影響しない。「ログイン・同期」ダイアログの中からも開ける。 */
   /* 開くたびに前回の入力を残さない（下書き扱いはしない） */
   function resetEditorForm() {
-    ['ke-target', 'ke-pick-q', 'ke-paste', 'ke-images', 'ke-title', 'ke-time', 'ke-venue', 'ke-venuespace', 'ke-venues', 'ke-performers', 'ke-appearing', 'ke-absent', 'ke-category', 'ke-categories', 'ke-subcategories', 'ke-area', 'ke-price', 'ke-ticket', 'ke-tickets', 'ke-linkweb', 'ke-linkx', 'ke-linkig', 'ke-photonote', 'ke-desc', 'ke-organizer', 'ke-orgweb', 'ke-orgx', 'ke-orgig', 'ke-linkeventpage', 'ke-notes', 'ke-related', 'ke-start', 'ke-end', 'ke-rel-q', 'ke-ttpaste'].forEach(function (id) { var el = $(id); if (el) el.value = ''; });
+    ['ke-target', 'ke-pick-q', 'ke-paste', 'ke-images', 'ke-title', 'ke-time', 'ke-venue', 'ke-venuespace', 'ke-venues', 'ke-performers', 'ke-appearing', 'ke-absent', 'ke-category', 'ke-categories', 'ke-subcategories', 'ke-area', 'ke-price', 'ke-ticket', 'ke-tickets', 'ke-linkweb', 'ke-linkx', 'ke-linkig', 'ke-photonote', 'ke-desc', 'ke-organizer', 'ke-orgweb', 'ke-orgx', 'ke-orgig', 'ke-linkeventpage', 'ke-notes', 'ke-related', 'ke-start', 'ke-end', 'ke-rel-q', 'ke-ttpaste', 'ke-next-title', 'ke-next-date', 'ke-next-dateend', 'ke-next-venue', 'ke-next-image'].forEach(function (id) { var el = $(id); if (el) el.value = ''; });
     $('ke-kind').value = 'new';
     $('ke-date').value = ''; $('ke-dateend').value = '';
-    $('ke-isfree').checked = false; $('ke-collab').checked = false; $('ke-closed').checked = false;
+    $('ke-isfree').checked = false; $('ke-collab').checked = false; $('ke-closed').checked = false; $('ke-tba').checked = false; keTbaKnown = true; $('ke-next-inherit').checked = false;
     ['ke-view-live', 'ke-view-delayed', 'ke-view-paid', 'ke-view-free'].forEach(function (id) { var el = $(id); if (el) el.checked = false; });
     var upSt = $('ke-img-up-status'); if (upSt) upSt.textContent = '';
     imagesTouched = false;

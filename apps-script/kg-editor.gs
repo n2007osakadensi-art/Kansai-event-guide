@@ -1,4 +1,4 @@
-// version: 2026-12-08b
+// version: 2026-12-08c
 /**
  * 関西イベントガイド: 編集入力とフォーム送信の自動反映（Apps Script）
  *
@@ -100,7 +100,11 @@ function kgProcessEditor() {
         } else if (kind === 'delete') {
           var del = kgDeleteEvent_(ss, v('対象ID'), v('タイトル'), v('日付'));
           setEditorStatus_(sh, rowNum, head, del.ok ? '削除済み' : '保留：' + del.reason);
-        } else if (kind === 'artist' || kind === 'venue' || kind === 'organizer') {
+        } else if (kind === 'nextEvent') {
+    // 次回開催の簡易登録: 次回分を詳細未発表で新規作成し、前回分と相互リンクする
+    if (submitter !== 'admin') return;
+    kgCreateNextEvent_(ss, payload);
+  } else if (kind === 'artist' || kind === 'venue' || kind === 'organizer') {
           var prof = kgProfileUpsert_(ss, kind, v('タイトル'), {
             description: v('説明'), linkWeb: v('公式リンク'), notes: v('備考')
           });
@@ -473,7 +477,8 @@ function kgHandleFormResponse_(ss, resp) {
     kgApplyStamp_(ss, payload);
   } else if (kind === 'delete') {
     if (submitter !== 'admin') return;
-    kgDeleteEvent_(ss, payload.targetId, payload.title, payload.date);
+    var delRes = kgDeleteEvent_(ss, payload.targetId, payload.title, payload.date);
+    if (delRes && delRes.ok) kgSetDetailsTba_(ss, delRes.id, false);
   } else if (kind === 'tag-add' || kind === 'tag-remove') {
     kgApplyTag_(ss, payload, submitter, kind === 'tag-add');
   } else if (kind === 'notice') {
@@ -484,34 +489,14 @@ function kgHandleFormResponse_(ss, resp) {
     // 'event' だけを見ていたため、フォームからの新規・修正が全件無言で落ちていた（2026-12-08 修正）
     if (submitter !== 'admin') return;
     var attachedUrls = kgSaveAttachedImages_(payload);
-    var evRes = kgApplyEvent_(ss, {
-      title: payload.title || '', date: payload.date || '', dateEnd: payload.dateEnd || '',
-      timeLabel: payload.timeLabel || '', startMin: payload.startMin, endMin: payload.endMin,
-      venue: payload.venue || '',
-      venues: payload.venues || [],
-      prefecture: payload.prefecture || '', area: payload.area || '',
-      category: payload.category || '', categories: payload.categories || [],
-      performers: (payload.performers || []).join('\n'),
-      performersNone: !!payload.performersNone,
-      timetable: (payload.timetable || []).join('\n'),
-      timetableRows: payload.timetableRows || null,
-      price: payload.price || '', priceClass: payload.priceClass || '',
-      organizerName: payload.organizer || payload.organizerName || '',
-      linkWeb: payload.linkOfficial || payload.linkWeb || '',
-      linkTicket: payload.linkTicket || '',
-      ticketLinks: payload.ticketLinks || [],
-      linkX: payload.linkX || '', linkInstagram: payload.linkInstagram || '',
-      linkEventPage: payload.linkEventPage || '',
-      viewingOptions: payload.viewingOptions || [],
-      imageUrls: (payload.imageUrls || payload.importImageUrls || []).concat(attachedUrls),
-      imagesTouched: !!payload.imagesTouched || attachedUrls.length > 0,
-      relatedEventIds: payload.relatedEventIds || [],
-      appearingMembers: Array.isArray(payload.appearingMembers) ? payload.appearingMembers.join('、') : (payload.appearingMembers || ''),
-      absentMembers: Array.isArray(payload.absentMembers) ? payload.absentMembers.join('、') : (payload.absentMembers || ''),
-      description: payload.description || '', notes: payload.notes || '',
-      descriptionUnchanged: !!payload.descriptionUnchanged,
-      venueSpaceNote: payload.venueSpaceNote || ''
-    }, payload.targetId || '');
+    var prevRelated = kgReadRelatedIds_(ss, parseInt(payload.targetId || '', 10));
+    var evRes = kgApplyEvent_(ss, kgFieldsFromPayload_(payload, attachedUrls), payload.targetId || '');
+    if (evRes && evRes.ok) {
+      // 詳細未発表の印は「詳細未発表」タブで管理する（payload に項目があるときだけ付け外し）
+      if (typeof payload.detailsTba === 'boolean') kgSetDetailsTba_(ss, evRes.id, payload.detailsTba);
+      // 関連イベントは相手側にも相互に反映する（追加・解除の両方向）
+      kgSyncRelatedReverse_(ss, evRes.id, prevRelated, payload.relatedEventIds || []);
+    }
     // 主催者の公式リンクが一緒に送られてきたら、主催者プロフィールへも反映する
     if (evRes && evRes.ok && payload.organizerName &&
         (payload.organizerWeb || payload.organizerX || payload.organizerInstagram)) {
@@ -747,4 +732,151 @@ function kgApplyNotice_(ss, payload) {
   }
   sh.appendRow([new Date(), title, String(payload.body || ''), url, String(payload.urlLabel || ''), embed]);
   logChange_(ss, 'お知らせ', 'admin', 'お知らせ', '', title, '');
+}
+
+// ===== v2026-12-08c: 詳細未発表／関連の相互反映／次回開催の簡易登録 =====
+// フォームのペイロード → kgApplyEvent_ の fields への変換（保存・次回簡易登録で共用）
+function kgFieldsFromPayload_(payload, attachedUrls) {
+  attachedUrls = attachedUrls || [];
+  return {
+    title: payload.title || '', date: payload.date || '', dateEnd: payload.dateEnd || '',
+    timeLabel: payload.timeLabel || '', startMin: payload.startMin, endMin: payload.endMin,
+    venue: payload.venue || '',
+    venues: payload.venues || [],
+    prefecture: payload.prefecture || '', area: payload.area || '',
+    category: payload.category || '', categories: payload.categories || [],
+    performers: (payload.performers || []).join('\n'),
+    performersNone: !!payload.performersNone,
+    timetable: (payload.timetable || []).join('\n'),
+    timetableRows: payload.timetableRows || null,
+    price: payload.price || '', priceClass: payload.priceClass || '',
+    organizerName: payload.organizer || payload.organizerName || '',
+    linkWeb: payload.linkOfficial || payload.linkWeb || '',
+    linkTicket: payload.linkTicket || '',
+    ticketLinks: payload.ticketLinks || [],
+    linkX: payload.linkX || '', linkInstagram: payload.linkInstagram || '',
+    linkEventPage: payload.linkEventPage || '',
+    viewingOptions: payload.viewingOptions || [],
+    imageUrls: (payload.imageUrls || payload.importImageUrls || []).concat(attachedUrls),
+    imagesTouched: !!payload.imagesTouched || attachedUrls.length > 0,
+    relatedEventIds: payload.relatedEventIds || [],
+    appearingMembers: Array.isArray(payload.appearingMembers) ? payload.appearingMembers.join('、') : (payload.appearingMembers || ''),
+    absentMembers: Array.isArray(payload.absentMembers) ? payload.absentMembers.join('、') : (payload.absentMembers || ''),
+    description: payload.description || '', notes: payload.notes || '',
+    descriptionUnchanged: !!payload.descriptionUnchanged,
+    venueSpaceNote: payload.venueSpaceNote || ''
+  };
+}
+
+// イベントの現在の関連ID一覧（events タブの relatedEventIds 列）
+function kgReadRelatedIds_(ss, id) {
+  if (isNaN(id)) return [];
+  var sh = ss.getSheetByName('events');
+  if (!sh) return [];
+  var head = headerIndex(sh);
+  if (head['id'] == null || head['relatedEventIds'] == null) return [];
+  var data = sh.getDataRange().getValues();
+  for (var r = 1; r < data.length; r++) {
+    if (parseInt(data[r][head['id']], 10) === id) {
+      return String(data[r][head['relatedEventIds']] || '').split(/[、,\s]+/).map(function (x) { return parseInt(x, 10); }).filter(function (n) { return !isNaN(n); });
+    }
+  }
+  return [];
+}
+
+// 関連イベントの相互反映: 自分のリストを正本として書き直し（全解除も反映）、
+// 追加した相手には自分のIDを足し、外した相手からは自分のIDを外す
+function kgSyncRelatedReverse_(ss, selfId, oldIds, newIds) {
+  selfId = parseInt(selfId, 10);
+  if (isNaN(selfId)) return;
+  function clean(arr) {
+    var out = [], seen = {};
+    (arr || []).forEach(function (x) {
+      var n = parseInt(x, 10);
+      if (!isNaN(n) && n !== selfId && !seen[n]) { seen[n] = 1; out.push(n); }
+    });
+    return out.slice(0, 50);
+  }
+  var newList = clean(newIds), oldList = clean(oldIds);
+  var targetSet = {};
+  oldList.forEach(function (n) { targetSet[n] = 1; });
+  newList.forEach(function (n) { targetSet[n] = 1; });
+  targetSet[selfId] = 1;
+  var targets = Object.keys(targetSet).map(function (k) { return parseInt(k, 10); });
+  [ss.getSheetByName('events'), ss.getSheetByName('events_lite')].forEach(function (sh) {
+    if (!sh) return;
+    var head = headerIndex(sh);
+    if (head['id'] == null || head['relatedEventIds'] == null) return;
+    var data = sh.getDataRange().getValues();
+    for (var r = 1; r < data.length; r++) {
+      var id = parseInt(data[r][head['id']], 10);
+      if (isNaN(id) || targets.indexOf(id) < 0) continue;
+      var cur = String(data[r][head['relatedEventIds']] || '').split(/[、,\s]+/).map(function (x) { return parseInt(x, 10); }).filter(function (n) { return !isNaN(n); });
+      var next;
+      if (id === selfId) next = newList;
+      else if (newList.indexOf(id) >= 0) next = cur.indexOf(selfId) >= 0 ? cur : cur.concat([selfId]);
+      else next = cur.filter(function (n) { return n !== selfId; });
+      if (next.join(',') !== cur.join(',')) sh.getRange(r + 1, head['relatedEventIds'] + 1).setValue(next.join(','));
+    }
+  });
+}
+
+// 「詳細未発表」タブの付け外し（タブが無ければ作る）
+function kgSetDetailsTba_(ss, id, on) {
+  id = parseInt(id, 10);
+  if (isNaN(id)) return;
+  var sh = ss.getSheetByName('詳細未発表');
+  if (!sh) {
+    sh = ss.insertSheet('詳細未発表');
+    sh.getRange(1, 1, 1, 2).setValues([['イベントID', '更新日時']]);
+  }
+  var data = sh.getDataRange().getValues();
+  for (var r = 1; r < data.length; r++) {
+    if (parseInt(data[r][0], 10) === id) {
+      if (!on) sh.deleteRow(r + 1);
+      return;
+    }
+  }
+  if (on) sh.appendRow([String(id), nowLabel_()]);
+}
+
+// 次回開催の簡易登録: フォームの現在値（snapshot）から次回分を作る。
+// 引き継ぎ規則はスペース版と同じ: 府県・エリア・カテゴリ・主催者は常時、
+// 会場補足・追加会場・料金・リンク・備考・無料/出演者なしは任意（nextInherit）、
+// 時刻・出演者・タイムテーブル・画像は空（告知画像URLだけ任意で付く）。
+// 詳細未発表を付け、前回分と相互リンクする
+function kgCreateNextEvent_(ss, payload) {
+  var snap = payload.snapshot || {};
+  var baseId = parseInt(payload.baseTargetId || '', 10);
+  var fields = kgFieldsFromPayload_(snap, []);
+  fields.title = String(payload.nextTitle || '').trim();
+  fields.date = String(payload.nextDate || '').trim();
+  fields.dateEnd = String(payload.nextDateEnd || '').trim();
+  fields.venue = String(payload.nextVenue || '').trim();
+  if (!fields.title || !fields.date || !fields.venue) return { ok: false, reason: '次回分の必須不足（タイトル・日付・会場）' };
+  fields.timeLabel = ''; fields.startMin = null; fields.endMin = null;
+  fields.performers = ''; fields.performersNone = false;
+  fields.timetable = []; fields.timetableRows = null;
+  fields.description = ''; fields.descriptionUnchanged = false;
+  fields.appearingMembers = ''; fields.absentMembers = '';
+  fields.viewingOptions = [];
+  var img = String(payload.nextImageUrl || '').trim();
+  fields.imageUrls = img ? [img] : [];
+  fields.imagesTouched = true;
+  if (!payload.nextInherit) {
+    fields.venueSpaceNote = ''; fields.venues = [];
+    fields.price = ''; fields.priceClass = '';
+    fields.notes = '';
+    fields.linkWeb = ''; fields.linkEventPage = ''; fields.linkX = ''; fields.linkInstagram = '';
+    fields.linkTicket = ''; fields.ticketLinks = [];
+    fields.performersNone = false;
+  }
+  fields.relatedEventIds = !isNaN(baseId) ? [baseId] : [];
+  var res = kgApplyEvent_(ss, fields, '');
+  if (res && res.ok) {
+    kgSetDetailsTba_(ss, res.id, true);
+    if (!isNaN(baseId)) kgSyncRelatedReverse_(ss, res.id, [], [baseId]);
+    logChange_(ss, '編集入力', 'admin', '次回簡易登録', res.id, fields.title, '詳細未発表' + (!isNaN(baseId) ? '・前回ID ' + baseId + ' と相互リンク' : ''));
+  }
+  return res;
 }

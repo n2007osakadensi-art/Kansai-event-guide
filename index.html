@@ -1899,7 +1899,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v646';
+  window.__kgShell='v647';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -6003,6 +6003,38 @@ function loadStamps(){
   script.src=sheetJsonpBase("スタンプ")+cbName+"&_="+Date.now();
   document.head.appendChild(script);
 }
+/* 「詳細未発表」タブ（v647）: 詳細未発表の印が付いたイベントIDの一覧。
+   編集フォームの保存（GAS）が付け外しし、表示側はこの集合で判定する */
+var kgTbaSet=new Set(), kgTbaLoaded=false, tbaStarted=false;
+function loadDetailsTba(){
+  if(tbaStarted) return; tbaStarted=true;
+  var cbName="__kgTbaCb"+(++loadSeq);
+  var settled=false;
+  var script=document.createElement("script");
+  var timer=setTimeout(function(){ finish(); }, 30000);
+  function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); }
+  window[cbName]=function(resp){
+    try{
+      if(resp && resp.table){
+        var rows=(resp.table && resp.table.rows)||[];
+        var out=new Set();
+        rows.forEach(function(r){
+          if(!r || !r.c) return;
+          var c=r.c[0]; var eid=(c && c.v!=null)? String(c.v).trim() : "";
+          if(!eid || eid==="イベントID") return;
+          out.add(eid);
+        });
+        kgTbaSet=out; kgTbaLoaded=true; window.kgTbaSet=kgTbaSet; window.kgTbaLoaded=true;
+        if(allEvents.length) render();
+      }
+    }catch(e){}
+    finish();
+  };
+  script.onerror=function(){ finish(); };
+  script.async=true;
+  script.src=sheetJsonpBase("詳細未発表")+cbName+"&_="+Date.now();
+  document.head.appendChild(script);
+}
 async function stampSendSetting(ev, val){
   var submitter=tagLoggedIn();
   if(submitter!=="admin") return false;
@@ -9290,6 +9322,9 @@ function relatedEventsOf(ev){
    や無料（isFree／料金区分あり）は「未定」ではないので最小限に数えない */
 function relIsMinimal(ev2){
   if(!ev2) return false;
+  /* 「詳細未発表」の印が付いたイベントは、内容の有無にかかわらず最小限
+     レコードとして扱う（シートの「詳細未発表」タブが正本、v647） */
+  if(typeof kgTbaSet!=="undefined" && kgTbaSet && kgTbaSet.has(String(ev2.id))) return true;
   var perfMissing=!ev2.performersNone && !String(ev2.performers||"").trim();
   var priceMissing=!String(ev2.price||"").trim() && !ev2.isFree && !ev2.priceClass;
   return ev2.startMin==null && perfMissing && priceMissing && eventImageList(ev2).length===0;
@@ -14070,6 +14105,7 @@ loadProvisionalIntake();
 loadTagNg();
 loadPopularity();
 loadStamps();
+loadDetailsTba();
 loadAdminStats();
 loadProfileImages();
 /* プロフィールの自動反映（v92）: シートの artists / venues / readings タブを読み、
@@ -14808,6 +14844,12 @@ function dfHasTT(ev){
 }
 function dfFlags(ev, dupSet){
   var f=[];
+  /* 詳細未発表のイベントは、詳細の不足を不備に数えない（重複疑いだけは
+     データ衛生として残す）。シートの「詳細未発表」タブが正本（v647） */
+  if(typeof kgTbaSet!=="undefined" && kgTbaSet && kgTbaSet.has(String(ev.id))){
+    if(dupSet && dupSet[ev.id]) f.push('duplicateSuspect');
+    return f;
+  }
   var imgs=[]; try{ imgs=eventImageList(ev); }catch(e){}
   var perfs=dfPerfNames(ev);
   var hasTT=dfHasTT(ev);
@@ -23837,6 +23879,7 @@ window.KGEditorBridge = {
           venuesList: (Array.isArray(ev.venuesList) ? ev.venuesList : []).slice(),
           viewingOptions: (Array.isArray(ev.viewingOptions) ? ev.viewingOptions : []).slice(),
           relatedIds: (Array.isArray(ev.relatedIds) ? ev.relatedIds : []).slice(),
+          detailsTba: (typeof kgTbaLoaded!=="undefined" && kgTbaLoaded) ? kgTbaSet.has(String(ev.id)) : undefined,
           imageUrls: (function(){ try { return eventImageList(ev).slice(); } catch(e) { return ev.imageUrl ? [ev.imageUrl] : []; } })(),
           imageUrl: ev.imageUrl || ''
         };
