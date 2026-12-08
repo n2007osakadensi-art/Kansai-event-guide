@@ -1900,7 +1900,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v673';
+  window.__kgShell='v674';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -16459,11 +16459,11 @@ function myttStripDatePrefix(n){
   return s||String(n||"").trim();
 }
 function myttParseActText(tx){
-  var m=String(tx||"").match(/^(.*?)[（(]([^（）()]*(?:特典会|物販)[^（）()]*)[）)]\s*$/);
-  if(!m) return {name:myttStripDatePrefix(tx), tkText:"", tkLabel:"", ts:null, te:null};
+  var m=String(tx||"").match(/^(.*?)[（(]([^（）()]*(?:特典会|物販)[^（）()]*|並行[^（）()]*)[）)]\s*$/);
+  if(!m) return {name:myttStripDatePrefix(tx), tkText:"", tkLabel:"", ts:null, te:null, par:false};
   var inner=m[2].trim(); var ts=rfTimesOf(inner);
   var label=inner.replace(/\d{1,2}[:：]\d{2}\s*[-〜~–]\s*\d{1,2}[:：]\d{2}/,"").trim();
-  return {name:myttStripDatePrefix(m[1]), tkText:inner, tkLabel:label||"特典会", ts:(ts.length?ts[0]:null), te:(ts.length>1?ts[1]:null)};
+  return {name:myttStripDatePrefix(m[1]), tkText:inner, tkLabel:label||"特典会", ts:(ts.length?ts[0]:null), te:(ts.length>1?ts[1]:null), par:/並行/.test(inner)};
 }
 function myttIsDateHead(n){ n=String(n||"").trim(); return /^\d{4}年\d{1,2}月\d{1,2}日/.test(n) || /^\d{1,2}月\d{1,2}日/.test(n) || /^\d{1,2}\/\d{1,2}/.test(n); }
 function myttActsOf(ev){
@@ -16516,10 +16516,10 @@ function myttActsOf(ev){
   var out={};
   slots.forEach(function(sl){
     var pa=myttParseActText(sl.tx);
-    /* 並行物販はマイTTに反映しない（Kota指示 2026-12-03）: 特典会スロットとして
-       扱わず、出演としてだけ認識する。出演情報デザイン側の物販抽出は
-       myttParseActText を直接使うため影響しない */
-    if(pa.tkText && /並行/.test(pa.tkText)){ pa.tkText=""; pa.tkLabel=""; pa.ts=null; pa.te=null; }
+    /* 並行物販の時間はタイマー・マイTTの並びには使わない（Kota指示 2026-12-03／
+       2026-12-09再確認）: ただし情報自体は消さず、par 印つきで保持する。
+       回し側（kgArtistSlots の物販抽出など）が参照して活かすため */
+
     if(!pa.name || isNonPerfAct(pa.name)) return;
     var actDays;
     if(!isPeriod){ actDays=[ev.date||""]; }
@@ -16531,7 +16531,7 @@ function myttActsOf(ev){
     }
     actDays.forEach(function(ad){
       var key=isPeriod? (String(ev.id)+"|"+ad+"|"+sl.stage+"|"+sl.s+"|"+pa.name) : (String(ev.id)+"|"+sl.stage+"|"+sl.s+"|"+pa.name);
-      out[isPeriod? (sl.i+"@"+ad) : sl.i]={key:key, evId:String(ev.id), evTitle:ev.title||"", date:ad, stage:sl.stage, name:pa.name, s:sl.s, e:sl.e, tkText:pa.tkText, tkLabel:pa.tkLabel, ts:pa.ts, te:pa.te, tk:false};
+      out[isPeriod? (sl.i+"@"+ad) : sl.i]={key:key, evId:String(ev.id), evTitle:ev.title||"", date:ad, stage:sl.stage, name:pa.name, s:sl.s, e:sl.e, tkText:pa.tkText, tkLabel:pa.tkLabel, ts:pa.ts, te:pa.te, par:!!pa.par, tk:false};
     });
   });
   return out;
@@ -16568,7 +16568,7 @@ function myttEntries(date){
   var entries=[];
   picks.forEach(function(p){
     entries.push({s:p.s, e:p.e, label:myttStripDatePrefix(p.name), stage:p.stage, evTitle:p.evTitle, evId:p.evId, kind:"live", key:p.key, tkLabel:""});
-    if(p.tk){
+    if(p.tk && !p.par){
       /* 特典会・物販：記載があればその時間、無ければ出演終了から60分を
          基本として扱う（v328、Kota指示）。参加時間の短縮指定（tkMin）が
          あれば、その分だけを参加として切り上げる */
@@ -23517,6 +23517,10 @@ function kgArtistSlots(ev, name){
           }
         }
         return;
+      }
+      if(!res.goods && pa && pa.par && pa.ts!=null && nmMatch(pa.name)){
+        var suf2=(pa.tkText.match(/並行\s*([A-ZＡ-Ｚ])/)||[])[1]||"";
+        res.goods={label:"並行物販"+suf2, s:pa.ts, e:pa.te};
       }
       if(res.perf) return;
       var ts=rfTimesOf(pp.time); if(!ts.length) ts=rfTimesOf(tx); if(!ts.length) return;
