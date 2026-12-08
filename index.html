@@ -1896,7 +1896,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v633';
+  window.__kgShell='v634';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7284,38 +7284,6 @@ window.addEventListener("online", function(){ kgNetBarRender(); kgTryReconnectRe
 window.addEventListener("offline", function(){ kgNetBarRender(); });
 document.addEventListener("visibilitychange", function(){ if(!document.hidden){ kgNetBarRender(); kgTryReconnectRefresh(); } });
 kgNetBarRender();
-/* 画面状態の復元（v633）: iPhoneのPWAは裏に回るとOSに終了され、戻ったときに
-   再読み込みになる（アプリ側では防げない）。せめて「どこを見ていたか」
-   （画面・検索語・スクロール位置）を端末に残し、再起動時に復元して
-   「繋がったまま」の体感に近づける。保存は3時間まで、URL指定がある
-   起動では復元しない */
-var KG_UI_STATE_KEY="kg_ui_state_v1";
-var KG_UI_VIEWS=["home","all","calendar","artists","oshi","fav","seasonal","specials","expo","christmas","lists","list","theme"];
-var kgUiRestored=false;
-function kgSaveUiState(){
-  try{
-    if(KG_UI_VIEWS.indexOf(view)<0) return;
-    localStorage.setItem(KG_UI_STATE_KEY, JSON.stringify({v:view, q:query||"", y:window.scrollY||0, at:Date.now()}));
-  }catch(e){}
-}
-window.addEventListener("pagehide", kgSaveUiState);
-document.addEventListener("visibilitychange", function(){ if(document.hidden) kgSaveUiState(); });
-var kgScrollSaveT=0;
-window.addEventListener("scroll", function(){ var n=Date.now(); if(n-kgScrollSaveT>2000){ kgScrollSaveT=n; kgSaveUiState(); } }, {passive:true});
-function kgMaybeRestoreUiState(){
-  if(kgUiRestored) return; kgUiRestored=true;
-  try{
-    if(location.search || (location.hash && location.hash.length>1)) return;
-    var st=JSON.parse(localStorage.getItem(KG_UI_STATE_KEY)||"null");
-    if(!st || !st.at || Date.now()-st.at>3*3600*1000) return;
-    if(KG_UI_VIEWS.indexOf(st.v)<0) return;
-    var changed=false;
-    if(st.v && st.v!==view){ view=st.v; changed=true; }
-    if(st.q && st.q!==query){ query=st.q; exactTarget=null; if(els.searchInput) els.searchInput.value=st.q; if(els.clearSearch) els.clearSearch.style.display="block"; changed=true; }
-    if(changed) render();
-    if(st.y>0){ var y=st.y; setTimeout(function(){ window.scrollTo(0,y); }, 80); }
-  }catch(e){}
-}
 function loadEventImages(){
   if(eventImagesLoaded) return Promise.resolve();
   if(eventImagesLoading) return eventImagesLoading;
@@ -13014,7 +12982,7 @@ function load(force){
       detailsState = cached.lite ? "pending" : "merged";
       try{ applyData(cached.events, cached.savedAt, cached.slim, cached.lite); }
       catch(e){ evCacheDelete(); startNetworkLoad(false); return; }
-      window.__kgDataAt=cached.savedAt||0; kgNetBarRender(); kgMaybeRestoreUiState();
+      window.__kgDataAt=cached.savedAt||0; kgNetBarRender();
       var ageMin=(Date.now()-(cached.savedAt||0))/60000;
       var conn=navigator.connection||{};
       var et=conn.effectiveType||"";
@@ -13037,7 +13005,6 @@ function load(force){
         detailsState="pending";
         try{ applyData(slimSnap.events, slimSnap.savedAt, true, true); }
         catch(e){ startNetworkLoad(false); return; }
-        kgMaybeRestoreUiState();
         startNetworkLoad(true);
       }else{
         startNetworkLoad(false);
