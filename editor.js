@@ -136,9 +136,10 @@
     sec('4 会場') +
     field('会場（会場DBの正式キー「名称（自治体）」。入力すると候補が出ます）', '<span class="ke-venue-wrap"><input id="ke-venue" type="text" autocomplete="off"><span id="ke-venue-sug" class="ke-sug"></span></span>') +
     field('会場補足（会場内のスペース・階など）', '<input id="ke-venuespace" type="text">') +
-    '<div><span style="font-size:13px">追加の会場（複数会場のとき）</span><div id="ke-venue-rows"></div><p><button id="ke-venue-add" type="button">＋ 会場を追加</button></p><textarea id="ke-venues" style="display:none"></textarea></div>' +
+    '<div><span style="font-size:13px">追加の会場（複数会場のとき）</span><div id="ke-venue-rows"></div><p><button id="ke-venue-add" type="button">＋ 会場を追加</button></p><textarea id="ke-venues" style="display:none"></textarea>'
+    + '<textarea id="ke-venue-bulk" rows="2" placeholder="複数会場をまとめて貼り付け（例：心斎橋SUNHALL / アメリカ村DROP / …）。/ ・ 、・改行で区切って分割し、会場DBの正式キーに自動で直します"></textarea><p><button id="ke-venue-bulk-btn" type="button">分割して会場に追加</button></p></div>' +
     sec('5 出演者') +
-    field('出演者（1行に1組。まとめて貼って「一括分割」も使えます）', '<span class="ke-venue-wrap"><textarea id="ke-performers"></textarea><span id="ke-perf-sug" class="ke-sug"></span></span>') +
+    field('出演者（1行に1組。まとめて貼って「一括分割」も使えます）', '<div style="display:flex;gap:6px;margin-bottom:6px"><span class="ke-venue-wrap" style="flex:1"><input id="ke-perf-add" type="text" placeholder="アーティスト名を入力（候補から選ぶと正しい名前で入ります）" autocomplete="off"><span id="ke-perf-add-sug" class="ke-sug"></span></span><button id="ke-perf-add-btn" type="button">1組追加</button></div><span class="ke-venue-wrap"><textarea id="ke-performers"></textarea><span id="ke-perf-sug" class="ke-sug"></span></span>') +
     '<label class="chk"><input id="ke-perf-none" type="checkbox"> 出演者なし確定（ゲスト出演・ステージイベントがない）</label>' +
     '<p class="mini" id="ke-perf-none-note" style="display:none">出演者なし確定中は、出演者を入力できません。ステージやゲストがある場合は、このチェックを外す（解除）と入力できるようになります。</p>' +
     '<p><button id="ke-split" type="button">一括分割（改行・、・／・｜などで区切る）</button></p>' +
@@ -596,6 +597,51 @@
       if (nvi && nvi.value.trim()) nvi.dispatchEvent(new Event('input'));
     }).catch(function () { venuesLoading = false; });
   }
+  /* 会場名→会場DB正式キーの解決（表記ゆれの自動修正つき）。
+     完全一致→名称部の一致→空白・大小を無視した一致→検索辞書の別名→
+     前方一致→末尾一致→英数字の骨格の末尾一致→編集距離1の順で当たり、
+     候補が複数あるときは「名称（自治体）」の素直な形を優先する */
+  var venueAlias = {};
+  function venueNamePart(k) { var m = /^(.*)（[^（）]+）$/.exec(String(k || '')); return m ? m[1] : String(k || ''); }
+  function normVenueName(x) { return String(x || '').replace(/[\s　]/g, '').toLowerCase(); }
+  function prefPickVenue(list) {
+    if (!list.length) return '';
+    if (list.length === 1) return list[0];
+    var clean = list.filter(function (k) { var m = /（([^（）]+)）$/.exec(k); return m && !/[・／]/.test(m[1]) && k.indexOf('要確認') < 0; });
+    var pool = clean.length ? clean : list;
+    if (pool.length === 1) return pool[0];
+    pool = pool.slice().sort(function (a, b) { return a.length - b.length; });
+    return pool[0].length === pool[1].length && pool[0] !== pool[1] ? '' : pool[0];
+  }
+  function venueSkel(x) { return normVenueName(x).replace(/[^a-z0-9]/g, ''); }
+  function venueLev(a, b) {
+    var m = a.length, n = b.length; if (Math.abs(m - n) > 1) return 99;
+    var dp = []; for (var i = 0; i <= m; i++) dp.push([i]);
+    for (var j = 1; j <= n; j++) dp[0][j] = j;
+    for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return dp[m][n];
+  }
+  function resolveVenueKey(name) {
+    var q = String(name || '').trim(); if (!q || !venueKeys.length) return '';
+    if (venueKeys.indexOf(q) >= 0) return q;
+    var np = venueNamePart(q), nq = normVenueName(np);
+    var r = prefPickVenue(venueKeys.filter(function (k) { return venueNamePart(k) === np; })); if (r) return r;
+    r = prefPickVenue(venueKeys.filter(function (k) { return normVenueName(venueNamePart(k)) === nq; })); if (r) return r;
+    var fs2 = venueAlias[nq] || [];
+    for (var fi = 0; fi < fs2.length; fi++) { r = prefPickVenue(venueKeys.filter(function (k) { return venueNamePart(k) === fs2[fi] || k === fs2[fi]; })); if (r) return r; }
+    r = prefPickVenue(venueKeys.filter(function (k) { return normVenueName(venueNamePart(k)).indexOf(nq) === 0; })); if (r) return r;
+    r = prefPickVenue(venueKeys.filter(function (k) { var p2 = normVenueName(venueNamePart(k)); return p2 && nq.length > p2.length && nq.slice(nq.length - p2.length) === p2; })); if (r) return r;
+    var sq = venueSkel(np);
+    if (sq.length >= 3) { r = prefPickVenue(venueKeys.filter(function (k) { var sk = venueSkel(venueNamePart(k)); return sk && sk.slice(sk.length - sq.length) === sq; })); if (r) return r; }
+    r = prefPickVenue(venueKeys.filter(function (k) { return normVenueName(venueNamePart(k)).indexOf(nq) >= 0; })); if (r) return r;
+    if (nq.length >= 4) {
+      var best = 99, bestKs = [];
+      venueKeys.forEach(function (k) { var d = venueLev(nq, normVenueName(venueNamePart(k))); if (d < best) { best = d; bestKs = [k]; } else if (d === best) { bestKs.push(k); } });
+      if (best <= 1 && bestKs.length) { r = prefPickVenue(bestKs); if (r) return r; }
+    }
+    return '';
+  }
+  function splitVenueText(t) { return String(t || '').split(/[\/／、\n]+/).map(function (x) { return x.trim(); }).filter(function (x) { return !!x; }); }
   function loadDictNames() {
     if (loadDictNames.done) return; loadDictNames.done = true;
     fetch('assets/artists.json').then(function (r) { return r.json(); }).then(function (j) {
@@ -603,7 +649,13 @@
       sortDictNames();
     }).catch(function () {});
     fetch('assets/dict.json').then(function (r) { return r.json(); }).then(function (j) {
-      Object.keys(j).forEach(function (k) { dictNames.push(k); });
+      Object.keys(j).forEach(function (k) {
+        dictNames.push(k);
+        [k].concat(j[k] || []).forEach(function (a) {
+          var nk = normVenueName(a);
+          (venueAlias[nk] = venueAlias[nk] || []).push(k);
+        });
+      });
       sortDictNames();
     }).catch(function () {});
     loadVenues();
@@ -651,6 +703,8 @@
   function applyPerfNoneLock() {
     var on = $('ke-perf-none').checked;
     $('ke-performers').disabled = on;
+    var pa = $('ke-perf-add'); if (pa) pa.disabled = on;
+    var pb = $('ke-perf-add-btn'); if (pb) pb.disabled = on;
     var sp = $('ke-split'); if (sp) sp.disabled = on;
     var note = $('ke-perf-none-note'); if (note) note.style.display = on ? '' : 'none';
     if (on) { $('ke-perf-preview').textContent = ''; } else { perfPreview(); }
@@ -710,6 +764,11 @@
     venueSug.innerHTML = hits.map(function (k) { return '<button type="button" data-vsug="' + k.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '">' + k.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</button>'; }).join('');
     venueSug.classList.add('show');
   }
+  venueInput.addEventListener('paste', function (e) {
+    var cd = e.clipboardData || window.clipboardData;
+    var txt = cd ? cd.getData('text') : '';
+    if (txt && splitVenueText(txt).length >= 2) { e.preventDefault(); distributeVenues(txt); }
+  });
   venueInput.addEventListener('input', showVenueSug);
   venueInput.addEventListener('focus', showVenueSug);
   venueInput.addEventListener('blur', function () { setTimeout(hideVenueSug, 150); });
@@ -1750,6 +1809,52 @@ function normalizeTimeLabel(s) {
       hidePerfSug(); perfPreview(); scheduleDraftSave();
     });
   }
+  /* 1アーティストずつ候補で追加する入力（従来のテキストエリアはそのまま残す） */
+  var perfAddInput = $('ke-perf-add'), perfAddSug = $('ke-perf-add-sug'), perfAddBtn = $('ke-perf-add-btn');
+  function hidePerfAddSug() { if (perfAddSug) { perfAddSug.classList.remove('show'); perfAddSug.innerHTML = ''; } }
+  function resolveArtistName(name) {
+    var q = String(name || '').trim(); if (!q) return '';
+    if (dictNames.indexOf(q) >= 0) return q;
+    var pre = dictNames.filter(function (n) { return n.indexOf(q) === 0; });
+    if (pre.length === 1) return pre[0];
+    var inc = dictNames.filter(function (n) { return n.indexOf(q) >= 0; });
+    if (inc.length === 1) return inc[0];
+    return q;
+  }
+  function addPerformerLine(name) {
+    name = String(name || '').trim(); if (!name) return;
+    if ($('ke-perf-none') && $('ke-perf-none').checked) { status('「出演者なし確定」がオンのため追加できません。先にチェックを外してください。'); return; }
+    if (perfList().indexOf(name) >= 0) { status('「' + name + '」は既に出演者に入っています。'); return; }
+    var ta = $('ke-performers');
+    var cur = ta.value.replace(/\n+$/, '');
+    ta.value = (cur ? cur + '\n' : '') + name + '\n';
+    perfPreview(); scheduleDraftSave();
+  }
+  function addPerformerFromInput() {
+    if (!perfAddInput) return;
+    var raw = perfAddInput.value.trim(); if (!raw) return;
+    addPerformerLine(resolveArtistName(raw));
+    perfAddInput.value = ''; hidePerfAddSug(); perfAddInput.focus();
+  }
+  if (perfAddInput && perfAddSug) {
+    perfAddInput.addEventListener('input', function () {
+      if (!dictNames.length) loadDictNames();
+      var q = perfAddInput.value.trim();
+      if (!q || !dictNames.length) { hidePerfAddSug(); return; }
+      var hits = [];
+      for (var ai = 0; ai < dictNames.length && hits.length < 8; ai++) { if (dictNames[ai].indexOf(q) >= 0 && dictNames[ai] !== q) hits.push(dictNames[ai]); }
+      if (!hits.length) { hidePerfAddSug(); return; }
+      sugButtons(perfAddSug, hits, 'asug');
+    });
+    perfAddInput.addEventListener('blur', function () { setTimeout(hidePerfAddSug, 150); });
+    perfAddInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addPerformerFromInput(); } });
+    perfAddSug.addEventListener('mousedown', function (e) {
+      var b = e.target.closest('[data-asug]'); if (!b) return;
+      addPerformerLine(b.getAttribute('data-asug'));
+      perfAddInput.value = ''; hidePerfAddSug(); perfAddInput.focus();
+    });
+    if (perfAddBtn) perfAddBtn.addEventListener('click', addPerformerFromInput);
+  }
   var titleInput = $('ke-title'), titleSug = $('ke-title-sug');
   function hideTitleSug() { if (titleSug) { titleSug.classList.remove('show'); titleSug.innerHTML = ''; } }
   function showTitleSug() {
@@ -2477,13 +2582,67 @@ function normalizeTimeLabel(s) {
   function venueRow(val) {
     var row = document.createElement('div');
     row.className = 'ttrow';
-    row.innerHTML = '<input class="tt-text venue-row-input" type="text" placeholder="会場名（名称（自治体））" value=""><button type="button" class="tt-del" aria-label="会場を削除">×</button>';
-    row.querySelector('input').value = val || '';
+    row.innerHTML = '<span class="ke-venue-wrap" style="flex:1"><input class="tt-text venue-row-input" type="text" placeholder="会場名（名称（自治体））。入力すると候補が出ます" value="" autocomplete="off"><span class="ke-sug venue-row-sug"></span></span><button type="button" class="tt-del" aria-label="会場を削除">×</button>';
+    var inp = row.querySelector('input'), sug = row.querySelector('.venue-row-sug');
+    inp.value = val || '';
     row.querySelector('.tt-del').onclick = function () { row.remove(); syncVenuesFromRows(); };
-    row.querySelector('input').addEventListener('input', syncVenuesFromRows);
+    function hideSug() { sug.classList.remove('show'); sug.innerHTML = ''; }
+    function showSug() {
+      var q = inp.value.trim();
+      if (!venueKeys.length) loadVenues();
+      if (!q || !venueKeys.length) { hideSug(); return; }
+      var hits = [];
+      for (var vi = 0; vi < venueKeys.length && hits.length < 8; vi++) { if (venueKeys[vi].indexOf(q) >= 0) hits.push(venueKeys[vi]); }
+      if (!hits.length) { hideSug(); return; }
+      sug.innerHTML = hits.map(function (k) { return '<button type="button" data-vsug="' + escA(k) + '">' + escT(k) + '</button>'; }).join('');
+      sug.classList.add('show');
+    }
+    inp.addEventListener('input', function () { syncVenuesFromRows(); showSug(); });
+    inp.addEventListener('focus', showSug);
+    inp.addEventListener('blur', function () { setTimeout(hideSug, 150); });
+    sug.addEventListener('mousedown', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-vsug]') : null;
+      if (!b) return;
+      inp.value = b.getAttribute('data-vsug'); hideSug(); syncVenuesFromRows(); scheduleDraftSave();
+    });
+    /* 入力が終わったら、会場DBの正式キーへ自動修正する */
+    inp.addEventListener('change', function () {
+      var key = resolveVenueKey(inp.value);
+      if (key && key !== inp.value) { inp.value = key; syncVenuesFromRows(); scheduleDraftSave(); }
+    });
     venueRowsBox.appendChild(row);
     return row;
   }
+  /* 複数会場の表記を分割して、会場DBに紐付けて振り分ける */
+  function distributeVenues(text) {
+    var parts = splitVenueText(text);
+    if (!parts.length) return;
+    if (!venueKeys.length) { status('会場DBを読み込み中です。少し待ってからもう一度お試しください。'); loadVenues(); return; }
+    if (!Object.keys(venueAlias).length) loadDictNames();
+    var solved = 0, unsolved = [];
+    var mainVal = $('ke-venue').value.trim();
+    var existing = [];
+    venueRowsBox.querySelectorAll('.venue-row-input').forEach(function (i) { var v = i.value.trim(); if (v) existing.push(v); });
+    parts.forEach(function (part, idx) {
+      var key = resolveVenueKey(part);
+      var val = key || part;
+      if (key) solved++; else unsolved.push(part);
+      if (idx === 0 && !mainVal) {
+        $('ke-venue').value = val; mainVal = val;
+        if (key) applyVenueArea(key);
+      } else if (val !== mainVal && existing.indexOf(val) < 0) {
+        venueRow(val); existing.push(val);
+      }
+    });
+    syncVenuesFromRows(); scheduleDraftSave();
+    status('会場を' + parts.length + '件に分割しました（会場DBと紐付け ' + solved + '件' + (unsolved.length ? '／未解決: ' + unsolved.join('、') + ' ― 候補から選び直すか、そのまま保存できます' : '') + '）');
+  }
+  var venueBulkBtn = $('ke-venue-bulk-btn');
+  if (venueBulkBtn) venueBulkBtn.addEventListener('click', function () {
+    var t = $('ke-venue-bulk').value;
+    if (!splitVenueText(t).length) { status('分割する会場表記を貼り付けてください。'); return; }
+    distributeVenues(t); $('ke-venue-bulk').value = '';
+  });
   function buildVenueRows() {
     if (!venueRowsBox) return;
     venueRowsBox.innerHTML = '';
