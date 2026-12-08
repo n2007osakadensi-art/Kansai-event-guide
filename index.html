@@ -1900,7 +1900,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v674';
+  window.__kgShell='v675';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -20118,6 +20118,17 @@ function adsBuppan_(gap){
   if(gap>=70) return {total:70, mins:60};
   return {total:40, mins:30};
 }
+/* 物販の占有: 出番に並行物販の明記（並行A 15:00-16:00 など）があれば、
+   独自の計算式の推定ではなく明記された時間枠を使う（Kota指示 2026-12-09）。
+   total は「前の出番の終了から物販終了まで」に換算して返す */
+function adsBuppanFor(prevEn, gap){
+  var a=prevEn && prevEn.act;
+  if(a && a.par && a.ts!=null && a.te!=null && gap!=null){
+    var from=(prevEn.end!=null? prevEn.end : prevEn.start);
+    if(from!=null && a.te>from) return {total:a.te-from, mins:a.te-a.ts, explicit:true, ws:a.ts, we:a.te};
+  }
+  return adsBuppan_(gap);
+}
 /* 今日表示のときの現在フェーズ（出演中／物販／移動／開始前／終了） */
 function adsNowInfo(entries){
   var now=new Date(); var nm=now.getHours()*60+now.getMinutes();
@@ -20133,8 +20144,9 @@ function adsNowInfo(entries){
     if(pi>=0){
       var p=entries[pi]; var pend=p.end!=null? p.end : p.start;
       if(pend!=null && nm>=pend){
-        var bp=adsBuppan_(entries[info.next].start-pend);
+        var bp=adsBuppanFor(entries[pi], entries[info.next].start-pend);
         info.buppanEnd=pend+bp.total;
+        info.buppanExplicit=!!bp.explicit;
         info.phase= nm<info.buppanEnd? "buppan" : "move";
       } else info.phase="before";
     } else info.phase="before";
@@ -20154,7 +20166,7 @@ function adsTimerHTML(info, entries){
     if(info.next>=0) h+='<br>'+nextTxt();
     return h;
   }
-  if(info.phase==="buppan") return '物販の時間帯です（〜'+esc(adsFmtMin(info.buppanEnd))+' 想定）<br>'+nextTxt();
+  if(info.phase==="buppan") return '物販の時間帯です（〜'+esc(adsFmtMin(info.buppanEnd))+(info.buppanExplicit? '':' 想定')+'）<br>'+nextTxt();
   if(info.phase==="move") return '移動の時間帯です<br>'+nextTxt();
   if(info.phase==="before" && info.next>=0){
     var en2=entries[info.next];
@@ -20277,10 +20289,11 @@ function renderAds(){
           if(gap<0){
             h+='<div class="ads-gap2"><span class="ads-tight">前の公演と時間が重なっています</span></div>';
           } else {
-            var bp=adsBuppan_(gap), move=gap-bp.total;
+            var bp=adsBuppanFor(prev, gap), move=gap-bp.total;
             var sameV=!!(prev.ev.venue && ev.venue && prev.ev.venue===ev.venue);
             h+='<div class="ads-gap2"><span class="ads-gap-main">次まで'+esc(adsFmtGap(gap))+'</span>'
-              +(bp.total>0? '<span>物販'+bp.mins+'分＋準備10分（〜'+esc(adsFmtMin(from+bp.total))+'）</span>' : '<span>物販なし</span>')
+              +(bp.explicit? '<span>物販（並行の明記 '+esc(adsFmtMin(bp.ws))+'-'+esc(adsFmtMin(bp.we))+'）</span>'
+                : (bp.total>0? '<span>物販'+bp.mins+'分＋準備10分（〜'+esc(adsFmtMin(from+bp.total))+'）</span>' : '<span>物販なし</span>'))
               +(sameV? '<span>同じ会場（移動なし）</span>'
                 : (move>0? '<span class="'+(move<15? 'ads-tight':'')+'">移動に使えるのは'+esc(adsFmtGap(move))+'</span>'
                           : '<span class="ads-tight">移動の余裕なし</span>'))
@@ -20304,7 +20317,7 @@ function renderAds(){
     });
     h+='</div>';
   }
-  h+='<p class="perf-hint" style="margin-top:10px">時刻は出番を優先し、無い公演は開演時刻です。物販は出番の後60分（間隔が短いとき30分）＋準備10分として計算しています。行をタップすると公演の詳細が開きます。</p>';
+  h+='<p class="perf-hint" style="margin-top:10px">時刻は出番を優先し、無い公演は開演時刻です。物販は出番の後60分（間隔が短いとき30分）＋準備10分として計算しています。並行物販の時間の明記がある出番では、その明記の時間を使います。行をタップすると公演の詳細が開きます。</p>';
   h+='</div>';
   panel.innerHTML=h;
   panel.scrollTop=0;
