@@ -46,7 +46,7 @@
     + '<div class="kp-scroll"><div id="kp-fields"></div>'
     + '<p class="kp-note">現在のプロフィール値を表示しています。直す箇所だけ変更して送信してください。空欄にした項目は「未設定への変更」として送られます。送信内容は受付で確認され、ガイド本体のプロフィールに反映されます。反映後にこの画面を開き直すと新しい値で確認できます。</p>'
     + '<p class="kp-status" id="kp-status"></p></div>'
-    + '<div class="kp-sendbar"><button type="button" class="kp-send" id="kp-send">送信する</button><button type="button" class="kp-cancel" id="kp-cancel">閉じる</button></div>'
+    + '<div class="kp-sendbar"><button type="button" class="kp-send" id="kp-send">送信する</button><button type="button" class="kp-cancel" id="kp-delete" style="color:#b92b37;display:none">このプロフィールを削除</button><button type="button" class="kp-cancel" id="kp-cancel">閉じる</button></div>'
     + '</div>';
   document.body.appendChild(ov);
   function $(id) { return ov.querySelector('#' + id); }
@@ -206,6 +206,8 @@
     }
     var sb2 = $('kp-send'); sb2.disabled = false; sb2.style.opacity = '';
     cur = { kind: kind, name: name };
+    var db = $('kp-delete');
+    if (db) { db.style.display = (name && (function () { try { return localStorage.getItem('kg_admin_mode_v1') === '1'; } catch (e) { return false; } })()) ? '' : 'none'; db.textContent = 'このプロフィールを削除'; db.dataset.armed = ''; }
     imgState = {};
     var data = kind === 'artist' ? bridge.getArtistProfile(name) : bridge.getVenueProfile(name);
     var p = data.profile || {};
@@ -324,6 +326,17 @@
   $('kp-cancel').addEventListener('click', close);
   ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
   function val(id) { var el = $(id); return el ? el.value.trim() : ''; }
+  $('kp-delete').addEventListener('click', async function () {
+    var db2 = $('kp-delete');
+    if (!cur.name) return;
+    if (db2.dataset.armed !== '1') { db2.dataset.armed = '1'; db2.textContent = '本当に削除しますか？（もう一度押すと送信します）'; return; }
+    db2.dataset.armed = '';
+    var payload = { kind: 'profileDelete', profileKind: cur.kind, name: cur.name, submitter: 'admin', _subject: '【プロフィール削除】' + cur.name, _template: 'table' };
+    $('kp-status').textContent = '削除を送信しています…';
+    await kgSendPayload(payload);
+    $('kp-status').textContent = '削除を送信しました。参照中のイベントがある場合は削除されず、更新履歴に理由が残ります。反映まで数分かかります。';
+    db2.textContent = 'このプロフィールを削除';
+  });
   $('kp-send').addEventListener('click', async function () {
     if (!kpLoggedIn()) { $('kp-status').textContent = 'ログインが必要です。ログインしてから送信してください。'; return; }
     var status = function (t) { $('kp-status').textContent = t; };
