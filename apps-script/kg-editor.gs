@@ -1,4 +1,4 @@
-// version: 2026-12-08a
+// version: 2026-12-08b
 /**
  * 関西イベントガイド: 編集入力とフォーム送信の自動反映（Apps Script）
  *
@@ -398,6 +398,29 @@ function kgProfileUpsert_(ss, kind, name, fields) {
 }
 
 // ===== フォーム回答の処理（スタンプ・タグ・お知らせ・削除など） =====
+// スマホ編集フォームの添付画像（ペイロード内 base64）をドライブへ保存し、
+// 表示用URLを返す（kg-intake.gs の imageFolder_ を使う。2026-12-08b）
+function kgSaveAttachedImages_(payload) {
+  var out = [];
+  var list = payload && payload.attachedImages;
+  if (!Array.isArray(list) || !list.length) return out;
+  if (typeof imageFolder_ !== 'function') return out;
+  var folder = imageFolder_();
+  list.slice(0, 5).forEach(function (a) {
+    try {
+      if (!a || !a.b64) return;
+      var mime = String(a.mime || 'image/jpeg').toLowerCase();
+      if (['image/jpeg', 'image/png', 'image/gif', 'image/webp'].indexOf(mime) < 0) return;
+      var bytes = Utilities.base64Decode(a.b64);
+      if (!bytes.length || bytes.length > 15 * 1024 * 1024) return;
+      var name = String(a.name || 'image.jpg').replace(/[^\w.\-]+/g, '_').slice(0, 80) || 'image.jpg';
+      var file = folder.createFile(Utilities.newBlob(bytes, mime, 'editor-att-' + new Date().getTime() + '-' + name));
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      out.push('https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w4096');
+    } catch (e) {}
+  });
+  return out;
+}
 function kgProcessForm() {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(1000)) return;
@@ -460,6 +483,7 @@ function kgHandleFormResponse_(ss, resp) {
     // スマホ編集フォームは kind が 'new' / 'edit' で届く（'event' は編集入力タブ側の種別）。
     // 'event' だけを見ていたため、フォームからの新規・修正が全件無言で落ちていた（2026-12-08 修正）
     if (submitter !== 'admin') return;
+    var attachedUrls = kgSaveAttachedImages_(payload);
     var evRes = kgApplyEvent_(ss, {
       title: payload.title || '', date: payload.date || '', dateEnd: payload.dateEnd || '',
       timeLabel: payload.timeLabel || '', startMin: payload.startMin, endMin: payload.endMin,
@@ -479,8 +503,8 @@ function kgHandleFormResponse_(ss, resp) {
       linkX: payload.linkX || '', linkInstagram: payload.linkInstagram || '',
       linkEventPage: payload.linkEventPage || '',
       viewingOptions: payload.viewingOptions || [],
-      imageUrls: payload.imageUrls || payload.importImageUrls || [],
-      imagesTouched: !!payload.imagesTouched,
+      imageUrls: (payload.imageUrls || payload.importImageUrls || []).concat(attachedUrls),
+      imagesTouched: !!payload.imagesTouched || attachedUrls.length > 0,
       relatedEventIds: payload.relatedEventIds || [],
       appearingMembers: Array.isArray(payload.appearingMembers) ? payload.appearingMembers.join('、') : (payload.appearingMembers || ''),
       absentMembers: Array.isArray(payload.absentMembers) ? payload.absentMembers.join('、') : (payload.absentMembers || ''),

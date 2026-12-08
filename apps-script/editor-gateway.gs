@@ -1,4 +1,4 @@
-// version: 2026-12-08a
+// version: 2026-12-08b
 /* 関西イベントガイド 編集用ゲートウェイ（Webアプリ）
  *
  * 役割（2026-12-07 変更）: スマホ対応版の編集フォームから貼り付け・
@@ -24,6 +24,30 @@
 function doPost(e) {
   try {
     var data = JSON.parse(e.postData.contents);
+    if (data.kind === 'fetchPage') {
+      var fpToken = PropertiesService.getScriptProperties().getProperty('KG_UPLOAD_TOKEN');
+      if (fpToken && data.token !== fpToken) {
+        return kgGatewayJson_({ ok: false, error: 'unauthorized' });
+      }
+      var pageUrl = String(data.url || '');
+      if (!/^https?:\/\//i.test(pageUrl)) {
+        return kgGatewayJson_({ ok: false, error: 'url required' });
+      }
+      var resp = UrlFetchApp.fetch(pageUrl, { muteHttpExceptions: true, followRedirects: true, headers: { 'User-Agent': 'Mozilla/5.0 (kansai-event-guide editor import)' } });
+      if (resp.getResponseCode() >= 400) {
+        return kgGatewayJson_({ ok: false, error: 'http ' + resp.getResponseCode() });
+      }
+      var html = resp.getContentText();
+      var metaProp = function (name) {
+        var mm = html.match(new RegExp('<meta[^>]+(?:property|name)=["\']' + name + '["\'][^>]*>', 'i'));
+        if (!mm) return '';
+        var cc = mm[0].match(/content=["']([^"']*)["']/i);
+        return cc ? cc[1].replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>') : '';
+      };
+      var titleM = html.match(/<title[^>]*>([^<]*)<\/title>/i);
+      var pageText = html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').slice(0, 12000);
+      return kgGatewayJson_({ ok: true, title: metaProp('og:title') || (titleM ? titleM[1].trim() : ''), image: metaProp('og:image'), description: metaProp('og:description') || metaProp('description'), text: pageText, url: pageUrl });
+    }
     if (data.kind !== 'imageUpload') {
       return kgGatewayJson_({ ok: false, error: 'unsupported kind' });
     }
@@ -70,5 +94,5 @@ function kgGatewayJson_(obj) {
 }
 
 function doGet() {
-  return kgGatewayJson_({ ok: true, service: 'editor-gateway', role: 'image-upload' });
+  return kgGatewayJson_({ ok: true, service: 'editor-gateway', role: 'image-upload+fetch' });
 }
