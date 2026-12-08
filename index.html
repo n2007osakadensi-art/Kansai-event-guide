@@ -1900,7 +1900,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v666';
+  window.__kgShell='v667';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -4568,7 +4568,7 @@ function cardHTML(ev){
   var stateBadge = ended ? '<span class="badge-ended">終了</span>' : (ongoing && ev.dateEnd ? '<span class="badge-now">開催中</span>' : (ongoing ? '<span class="badge-now">本日開催</span>' : ""));
   var pc=priceClassOf(ev);
   var exL=evExtras(ev);
-  return '<article class="card'+(oshi?" has-oshi":"")+'" data-id="'+esc(ev.id)+'" tabindex="0" role="button" aria-label="'+esc(ev.title)+' の詳細を開く">'
+  return '<article class="card'+(oshi?" has-oshi":"")+'" data-id="'+esc(ev.id)+'"'+(ev._segDate?' data-segdate="'+esc(ev._segDate)+'"':"")+' tabindex="0" role="button" aria-label="'+esc(ev.title)+' の詳細を開く">'
     + '<div class="card-media">'+media
     + (ev.imageUrl?'<button class="zoom-btn" type="button" data-zoom="'+esc(ev.id)+'" aria-label="'+esc(ev.title)+' の画像を拡大表示">拡大</button>':"")
     + (oshi?'<span class="oshi-badge">★ 推し出演</span>':"")
@@ -8384,6 +8384,7 @@ function renderInner(){
     soundInfo={split:0, total:sndR.list.length};
     list=sndR.list;
   }
+  if(typeof prefs!=="undefined" && prefs.periodStyle==="split") list=expandSplitDays(list);
   currentList=list;
   currentGuideBadges={};
   var epQbadge=episodeQueryOf(query);
@@ -9766,6 +9767,30 @@ function synthDayEvents(ev){
     d._perfList=(ev._perfList||[]).filter(function(n){ return n && joined.indexOf(n)>=0; });
   });
   return order;
+}
+/* 表示の設定「日ごとに分けて表示」（v667、Kota指示）: 期間イベントを
+   一覧の中で日ごとのカードに展開する。データは1件のままで、展開は
+   表示だけ。検索で日にちが絞られているときは、その日だけを出す */
+function expandSplitDays(list){
+  var out=[];
+  list.forEach(function(ev){
+    var syn=dayEventsOf(ev).filter(function(d){ return d._synthetic; });
+    if(!syn.length){ out.push(ev); return; }
+    var hit=ev._segHit;
+    var pushed=0;
+    syn.forEach(function(d){
+      if(hit && hit.indexOf(d.date)<0) return;
+      var copy={};
+      for(var k in ev) copy[k]=ev[k];
+      copy.date=d.date; copy.dateEnd=""; copy._segDate=d.date;
+      if(d._perfList && d._perfList.length) copy._perfList=d._perfList;
+      var tm=/^(\d{1,2}):(\d{2})/.exec(d.timeLabel||"");
+      if(tm){ copy.startMin=(+tm[1])*60+(+tm[2]); copy.timeLabel=d.timeLabel; }
+      out.push(copy); pushed++;
+    });
+    if(!pushed) out.push(ev);
+  });
+  return out;
 }
 function dayBodyHTML(dev){
   if(!dev) return '<p style="color:var(--muted)">まとめ（全日程）の内容は上の「詳細・タイムテーブル」にあります。日付を選ぶと、その日の公演内容を表示します。</p>';
@@ -11486,7 +11511,7 @@ function renderListPicker(){
    おすすめはスコア式で、適用先はホームの棚「あなたへのおすすめ」と
    並び替え「おすすめ順」だけ。一覧の並び順・絞り込みの初期値には干渉しない */
 var LS_PREFS="kg_trial_prefs_v1", LS_LEARN="kg_trial_learn_v1";
-function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true}; }
+function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", periodStyle:"single", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true}; }
 function loadPrefs(){
   try{
     var o=JSON.parse(localStorage.getItem(LS_PREFS)||"null");
@@ -11509,7 +11534,7 @@ function loadPrefs(){
       p.tlFollowSort = o.tlFollowSort==="new" ? "new" : "date";
       /* マイTTの設定（v451で許可リスト入り。入れないと再読み込み・同期のたびに消える） */
       p.myttViewDefault = o.myttViewDefault==="time" ? "time" : "venue";
-      p.myttSwitchStyle = ["swipe","buttons","dropdown","menu"].indexOf(o.myttSwitchStyle)>=0 ? o.myttSwitchStyle : "dropdown";
+      p.myttSwitchStyle = ["swipe","buttons","dropdown","menu"].indexOf(o.myttSwitchStyle)>=0 ? o.myttSwitchStyle : "dropdown"; p.periodStyle = o.periodStyle==="split" ? "split" : "single";
       p.myttTkMinDefault = (typeof o.myttTkMinDefault==="number") ? o.myttTkMinDefault : null;
       p.myttMarginMin = (typeof o.myttMarginMin==="number") ? o.myttMarginMin : null;
       p.myttNoticesOff=!!o.myttNoticesOff; p.myttGuideOff=!!o.myttGuideOff; p.myttGapOff=!!o.myttGapOff; p.myttCdOff=!!o.myttCdOff; p.myttTkDefault=!!o.myttTkDefault; p.myttShareTk=!!o.myttShareTk; p.myttAllVenuesOff=!!o.myttAllVenuesOff; p.mpMergeFlow=!!o.mpMergeFlow; p.myttSwipeJump=(o.myttSwipeJump!==false);
@@ -11944,6 +11969,10 @@ function renderPrefsView(){
     + '<button type="button" data-pf-band="week" class="'+(prefs.topBand==="week"?"on":"")+'" aria-pressed="'+(prefs.topBand==="week")+'">週間カレンダーのみ</button>'
     + '<button type="button" data-pf-band="none" class="'+(prefs.topBand==="none"?"on":"")+'" aria-pressed="'+(prefs.topBand==="none")+'">両方出さない</button>'
     + '</div><p class="pf-sv-note">トップページ上部の帯です。週間カレンダーは今週の件数と自分の予定の印が出て、タップするとその日のカレンダーが開きます。</p></div>'
+    + '<div class="pf-startview"><span class="pf-sv-label">期間イベントの表示</span><div class="cal-scope pf-sv-scope" role="group" aria-label="期間イベントの表示の切り替え">'
+    + '<button type="button" data-pf-period="single" class="'+(prefs.periodStyle!=="split"?"on":"")+'" aria-pressed="'+(prefs.periodStyle!=="split")+'">1件にまとめて表示</button>'
+    + '<button type="button" data-pf-period="split" class="'+(prefs.periodStyle==="split"?"on":"")+'" aria-pressed="'+(prefs.periodStyle==="split")+'">日ごとに分けて表示</button>'
+    + '</div><p class="pf-sv-note">数日間にわたる公演の、一覧での出し方です。「1件にまとめて表示」は期間のカード1件で出て、詳細の中で日付を切り替えます。「日ごとに分けて表示」は開催日ごとにカードが並び、その日の出演者が出ます。掲載データ自体はどちらも1件です。</p></div>'
     + '<div class="pf-startview"><span class="pf-sv-label">最初のページ</span><div class="cal-scope pf-sv-scope" role="group" aria-label="最初のページの切り替え">'
     + '<button type="button" data-pf-start="list" class="'+(prefs.startView!=="feed"?"on":"")+'" aria-pressed="'+(prefs.startView!=="feed")+'">通常（イベント一覧）</button>'
     + '<button type="button" data-pf-start="feed" class="'+(prefs.startView==="feed"?"on":"")+'" aria-pressed="'+(prefs.startView==="feed")+'">タイムライン</button>'
@@ -12032,6 +12061,7 @@ document.getElementById("prefsBody").addEventListener("click", function(e){
   var dsp=e.target.closest("[data-pf-disp]"); if(dsp){ var dk=dsp.getAttribute("data-pf-disp"); if(dk==="reco") prefs.recoOff=!prefs.recoOff; else if(dk==="feat") prefs.featOff=!prefs.featOff; savePrefs(); renderPrefsView(); render(); return; }
   var svw=e.target.closest("[data-pf-start]"); if(svw){ prefs.startView = svw.getAttribute("data-pf-start")==="feed" ? "feed" : "list"; savePrefs(); renderPrefsView(); toast(prefs.startView==="feed" ? "最初のページをタイムラインにしました" : "最初のページを通常（イベント一覧）にしました"); return; }
   var bd=e.target.closest("[data-pf-band]"); if(bd){ var bv=bd.getAttribute("data-pf-band"); prefs.topBand=["both","ticker","week","none"].indexOf(bv)>=0? bv : "both"; savePrefs(); renderPrefsView(); render(); toast("トップページの帯を変更しました"); return; }
+  var pd2=e.target.closest("[data-pf-period]"); if(pd2){ prefs.periodStyle= pd2.getAttribute("data-pf-period")==="split"? "split": "single"; savePrefs(); renderPrefsView(); render(); toast("期間イベントの表示を変更しました"); return; }
   var svs=e.target.closest("[data-pf-svstyle]"); if(svs){ prefs.svStyle = svs.getAttribute("data-pf-svstyle")==="board" ? "board" : "flow"; savePrefs(); renderPrefsView(); toast("スクリーンセーバの表示を切り替えました"); return; }
   var sva=e.target.closest("[data-pf-svauto]"); if(sva){ var av=parseInt(sva.getAttribute("data-pf-svauto"),10); prefs.svAuto=[0,3,5,10].indexOf(av)>=0? av:0; savePrefs(); renderPrefsView(); if(typeof svResetIdle==="function") svResetIdle(); toast(prefs.svAuto? "操作がないと"+prefs.svAuto+"分でスクリーンセーバを開始します" : "スクリーンセーバの自動開始をやめました"); return; }
   var tm=e.target.closest("[data-pf-tickermode]"); if(tm){ var tv=tm.getAttribute("data-pf-tickermode"); prefs.tickerMode=["mix","mine","hot","fresh"].indexOf(tv)>=0? tv:"mix"; savePrefs(); tickerCache=null; renderPrefsView(); toast("流れる文字の内容を切り替えました"); return; }
@@ -12345,13 +12375,13 @@ els.grid.addEventListener("click", function(e){
   var fb=e.target.closest("[data-fav]");
   if(fb){ e.stopPropagation(); toggleFav(fb.getAttribute("data-fav")); render(); return; }
   var card=e.target.closest(".card");
-  if(card){ var ev=allEvents.concat(specialEvents).find(function(x){ return String(x.id)===card.getAttribute("data-id"); }); if(ev) openModal(ev); }
+  if(card){ var ev=allEvents.concat(specialEvents).find(function(x){ return String(x.id)===card.getAttribute("data-id"); }); if(ev){ var sg=card.getAttribute("data-segdate"); if(sg) ev._daySelKey="date:"+sg; openModal(ev); } }
 });
 els.grid.addEventListener("keydown", function(e){
   if(e.key!=="Enter"&&e.key!==" ") return;
   var card=e.target.closest(".card"); if(!card) return;
   e.preventDefault();
-  var ev=allEvents.concat(specialEvents).find(function(x){ return String(x.id)===card.getAttribute("data-id"); }); if(ev) openModal(ev);
+  var ev=allEvents.concat(specialEvents).find(function(x){ return String(x.id)===card.getAttribute("data-id"); }); if(ev){ var sg=card.getAttribute("data-segdate"); if(sg) ev._daySelKey="date:"+sg; openModal(ev); }
 });
 els.catChips.addEventListener("click", function(e){
   var b=e.target.closest("[data-cat]"); if(!b) return; activeCat=b.getAttribute("data-cat"); render();
