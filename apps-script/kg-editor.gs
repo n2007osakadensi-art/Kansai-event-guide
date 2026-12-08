@@ -1,4 +1,4 @@
-// version: 2026-12-09b
+// version: 2026-12-09c
 /**
  * 関西イベントガイド: 編集入力とフォーム送信の自動反映（Apps Script）
  *
@@ -414,7 +414,7 @@ function kgSaveAttachedImages_(payload) {
   if (!Array.isArray(list) || !list.length) return out;
   if (typeof imageFolder_ !== 'function') return out;
   var folder = imageFolder_();
-  list.slice(0, 5).forEach(function (a) {
+  list.slice(0, 20).forEach(function (a) {
     try {
       if (!a || !a.b64) return;
       var mime = String(a.mime || 'image/jpeg').toLowerCase();

@@ -1436,7 +1436,7 @@ function normalizeTimeLabel(s) {
        （不明なまま送ると、ガイド側の既存の印を消してしまうため） */
     if ($('ke-kind').value === 'new' || keTbaKnown) payload.detailsTba = $('ke-tba').checked;
     if (attachFailed && attachFailed.length) {
-      payload.attachedImages = attachFailed.slice(0, 3).map(function (im) { return { name: im.name, mime: im.mime, b64: im.b64 }; });
+      payload.attachedImages = attachFailed.slice(0, 20).map(function (im) { return { name: im.name, mime: im.mime, b64: im.b64 }; });
       payload.imagesTouched = true;
       if (attachFailed.length > 3) payload.attachNote = '添付画像' + attachFailed.length + '件中3件のみ同梱（上限）';
     }
@@ -1498,9 +1498,9 @@ function normalizeTimeLabel(s) {
       }
     }
     /* ゲートウェイ直接送信にはフォームの容量上限がないため、同梱上限
-       （buildEventPayload 側で最大3枚）までそのまま送る。フォーム経路の
-       ときだけ容量に収まる分に絞る */
-    var fit = attachFailed.length ? (cfg.uploadEndpoint ? { in: attachFailed.slice(0, 3), out: attachFailed.slice(3) } : fitAttachImages(attachFailed)) : { in: [], out: [] };
+       （最大20枚）までそのまま送る。フォーム経路のときだけ容量に
+       収まる分に絞る */
+    var fit = attachFailed.length ? (cfg.uploadEndpoint ? { in: attachFailed.slice(0, 20), out: attachFailed.slice(20) } : fitAttachImages(attachFailed)) : { in: [], out: [] };
     var attachDropped = fit.out.length;
     var payload = buildEventPayload(fit.in);
     if (payload.kind === 'edit' && loadedEventId !== '' && unloadedSnapshot) {
@@ -3089,7 +3089,7 @@ function normalizeTimeLabel(s) {
   });
   function stageImageFile(file) {
     if (!file || !/^image\//.test(file.type)) return;
-    if (stagedImages.length >= 5) { keImgStatus('添付画像は5件までです。'); return; }
+    if (stagedImages.length >= 20) { keImgStatus('添付画像は20件までです。'); return; }
     var url = URL.createObjectURL(file);
     var img = new Image();
     img.onload = function () {
