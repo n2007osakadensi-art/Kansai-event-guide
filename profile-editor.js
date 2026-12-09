@@ -364,6 +364,11 @@
   $('kp-send').addEventListener('click', async function () {
     if (!kpLoggedIn()) { $('kp-status').textContent = 'ログインが必要です。ログインしてから送信してください。'; return; }
     var status = function (t) { $('kp-status').textContent = t; };
+    var gid = kpGuideId();
+    if (gid && window.KGProfileEditorData && KGProfileEditorData.guideIdTaken) {
+      var takenBy = KGProfileEditorData.guideIdTaken(gid, cur.kind, cur.name);
+      if (takenBy) { status('そのガイドIDは既に使われています（' + takenBy + '）。別のIDにしてください'); return; }
+    }
     var payload;
     if (cur.kind === 'artist') {
       var srcMembers = (mTextManual && $('kp-f-mtext')) ? parseMemberLines($('kp-f-mtext').value) : rowsToMembers();
