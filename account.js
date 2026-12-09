@@ -772,6 +772,8 @@
         cals[i].artists=udUnion(cals[i].artists,row.artists);
         cals[i].venues=udUnion(cals[i].venues,row.venues);
         cals[i].organizers=udUnion(cals[i].organizers,row.organizers);
+        cals[i].events=udUnion((cals[i].events||[]).map(String),(row.events||[]).map(String));
+        if(cals[i].conds || row.conds){ var lc=cals[i].conds||{}, rc=row.conds||{}; cals[i].conds={cats:udUnion(lc.cats,rc.cats), kw:lc.kw||rc.kw||"", free:(lc.free||rc.free)?1:0, multi:(lc.multi||rc.multi)?1:0}; }
         ['fav','want','int','plan','oshiAll','intAll'].forEach(function(k){ cals[i][k]=!!(cals[i][k]||row[k])? 1:0; });
         if(!cals[i].name && row.name) cals[i].name=row.name;
       }
