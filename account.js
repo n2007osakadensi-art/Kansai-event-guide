@@ -200,8 +200,15 @@
   /* タブストア（v253）: 管理者が公開したタブの一覧は誰でも読める。
      書き換えは入口側で管理者の Google ログインかどうかを照合する */
   window.kgTabStore = {
-    get: async function(){ var j=await kvCall({op:'storeget'}); return (j && j.found && j.value && Array.isArray(j.value.tabs)) ? j.value.tabs : []; },
-    set: async function(tabs){ var t=await idToken(); if(!t) throw new Error('not signed in'); await kvCall({op:'storeset', token:t, value:{tabs:tabs}}); }
+    get: async function(){ var j=await kvCall({op:'storeget'}); window.kgTabStoreFollows=(j && j.follows) || {}; return (j && j.found && j.value && Array.isArray(j.value.tabs)) ? j.value.tabs : []; },
+    set: async function(tabs){ var t=await idToken(); if(!t) throw new Error('not signed in'); await kvCall({op:'storeset', token:t, value:{tabs:tabs}}); },
+    /* 一般公開とフォロー（2026-12-10）: ログイン中の利用者が自分のタブだけを
+       公開・取り消しでき、他人のタブをフォロー登録できる（入口側で所有者照合） */
+    signedIn: function(){ return !!fbUser; },
+    ownerHash: async function(){ return fbUser ? await sha256hex('kg-store-owner:' + fbUser.uid) : null; },
+    publish: async function(entry){ var t=await idToken(); if(!t) throw new Error('not signed in'); var j=await kvCall({op:'storepub', token:t, entry:entry}); if(!j || !j.ok) throw new Error((j && j.error) || 'publish failed'); return j.entry || entry; },
+    unpublish: async function(id){ var t=await idToken(); if(!t) throw new Error('not signed in'); var j=await kvCall({op:'storeunpub', token:t, id:id}); if(!j || !j.ok) throw new Error((j && j.error) || 'unpublish failed'); },
+    follow: async function(id, on){ var t=await idToken(); if(!t) throw new Error('not signed in'); var j=await kvCall({op:'storefollow', token:t, id:id, on:!!on}); if(!j || !j.ok) throw new Error((j && j.error) || 'follow failed'); return (typeof j.count==='number') ? j.count : null; }
   };
   /* アカウント文書の短期キャッシュ（v156）: ログイン直後は同じ文書
      （m:/g:）を お気に入り取得・userdata取得・書き戻し判定で何度も読む。

@@ -14,6 +14,7 @@ var MAX_VALUE = 900000;
 // 書き込み（storeset）は、このハッシュに一致するログインだけ許可する。
 var ADMIN_EMAIL_HASH = '57214438aece9c683a3ab3120651fe8828ae6230cf855af1acbca324d37b26a3';
 var STORE_KEY = 'store:tabs';
+var STORE_FOLLOWS_KEY = 'store:follows';
 // Firebase ウェブ API キー（サイト側 account-config.js と同じ公開キー）。
 // トークン検証を tokeninfo から Firebase Auth 本体の照会へ切り替えるために使う。
 var FIREBASE_API_KEY = 'AIzaSyAeqWGn1jg4LpErCcxA8ERqgMF9F0AFxpA';
@@ -27,12 +28,77 @@ function doPost(e) {
     var req = JSON.parse(e.postData.contents);
     var op = String(req.op || '');
     var key = String(req.key || '');
-    // タブストア（2026-11-28）: 読み取りは公開、書き換えは管理者だけ。
-    // 通常の鍵チェックとは別系統で処理する
+    // タブストア（2026-11-28、2026-12-10 改訂）: 読み取りは公開。
+    // 書き換えは従来の管理者一括（storeset）に加え、ログインした利用者が
+    // 自分のタブだけを公開・取り消しできる個別操作（storepub/storeunpub）と、
+    // フォロー登録（storefollow）を追加した。通常の鍵チェックとは別系統で処理する
     if (op === 'storeget') {
       var sh0 = sheet_();
       var sv = getVal_(sh0, findRow_(sh0, STORE_KEY));
-      return json_({ ok: true, found: sv !== null, value: sv });
+      var fv0 = getVal_(sh0, findRow_(sh0, STORE_FOLLOWS_KEY));
+      var fcounts = {};
+      if (fv0 && typeof fv0 === 'object') {
+        Object.keys(fv0).forEach(function(k) { if (fv0[k] && fv0[k].length) fcounts[k] = fv0[k].length; });
+      }
+      return json_({ ok: true, found: sv !== null, value: sv, follows: fcounts });
+    }
+    if (op === 'storepub' || op === 'storeunpub' || op === 'storefollow') {
+      var tokenS = String(req.token || '');
+      if (!tokenS) throw new Error('token required');
+      var guS = verifyGoogleUser_(tokenS);
+      if (!guS || !guS.uid) throw new Error('invalid token');
+      var ownerS = sha256hex_('kg-store-owner:' + guS.uid);
+      var isAdminS = !!guS.email && sha256hex_(String(guS.email).trim().toLowerCase()) === ADMIN_EMAIL_HASH;
+      var lockP = LockService.getScriptLock();
+      lockP.waitLock(15000);
+      try {
+        var shP = sheet_();
+        var svP = getVal_(shP, findRow_(shP, STORE_KEY));
+        var tabsP = (svP && svP.tabs && Object.prototype.toString.call(svP.tabs) === '[object Array]') ? svP.tabs : [];
+        if (op === 'storepub') {
+          var ent = sanitizeStoreEntry_(req.entry || {});
+          if (!ent) throw new Error('bad entry');
+          ent.owner = ownerS;
+          var foundP = -1;
+          for (var i1 = 0; i1 < tabsP.length; i1++) { if (tabsP[i1] && tabsP[i1].id === ent.id) { foundP = i1; break; } }
+          if (foundP >= 0) {
+            if (tabsP[foundP].owner !== ownerS && !isAdminS) throw new Error('not owner');
+            ent.publishedAt = tabsP[foundP].publishedAt || Date.now();
+            tabsP[foundP] = ent;
+          } else {
+            if (tabsP.length >= 200) throw new Error('too many tabs');
+            ent.publishedAt = Date.now();
+            tabsP.push(ent);
+          }
+          setVal_(shP, findRow_(shP, STORE_KEY), STORE_KEY, { tabs: tabsP, updatedAt: Date.now() });
+          return json_({ ok: true, entry: ent });
+        }
+        if (op === 'storeunpub') {
+          var idU = String(req.id || '');
+          var foundU = -1;
+          for (var i2 = 0; i2 < tabsP.length; i2++) { if (tabsP[i2] && tabsP[i2].id === idU) { foundU = i2; break; } }
+          if (foundU < 0) return json_({ ok: true, removed: false });
+          if (tabsP[foundU].owner !== ownerS && !isAdminS) throw new Error('not owner');
+          tabsP.splice(foundU, 1);
+          setVal_(shP, findRow_(shP, STORE_KEY), STORE_KEY, { tabs: tabsP, updatedAt: Date.now() });
+          var fvU = getVal_(shP, findRow_(shP, STORE_FOLLOWS_KEY)) || {};
+          if (fvU[idU]) { delete fvU[idU]; setVal_(shP, findRow_(shP, STORE_FOLLOWS_KEY), STORE_FOLLOWS_KEY, fvU); }
+          return json_({ ok: true, removed: true });
+        }
+        // storefollow
+        var idF = String(req.id || '');
+        if (!idF) throw new Error('bad id');
+        var fvF = getVal_(shP, findRow_(shP, STORE_FOLLOWS_KEY)) || {};
+        var listF = (fvF[idF] && Object.prototype.toString.call(fvF[idF]) === '[object Array]') ? fvF[idF] : [];
+        var ixF = listF.indexOf(ownerS);
+        if (req.on) { if (ixF < 0) { if (listF.length >= 5000) throw new Error('too many followers'); listF.push(ownerS); } }
+        else if (ixF >= 0) listF.splice(ixF, 1);
+        fvF[idF] = listF;
+        setVal_(shP, findRow_(shP, STORE_FOLLOWS_KEY), STORE_FOLLOWS_KEY, fvF);
+        return json_({ ok: true, count: listF.length });
+      } finally {
+        lockP.releaseLock();
+      }
     }
     if (op === 'storeset') {
       var token0 = String(req.token || '');
@@ -75,6 +141,32 @@ function doPost(e) {
 
 function json_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// タブストアへ公開されるタブの形を整える（2026-12-10）。知らない項目は捨て、
+// 文字列・件数に上限を付ける。不正な形なら null を返して呼び出し側で弾く
+function sanitizeStoreEntry_(e) {
+  var id = String(e.id || '');
+  if (!/^[a-zA-Z0-9_-]{1,40}$/.test(id)) return null;
+  var name = String(e.name || '').slice(0, 60);
+  if (!name) return null;
+  function strArr(v, max) {
+    if (!v || Object.prototype.toString.call(v) !== '[object Array]') return [];
+    var out = [];
+    for (var i = 0; i < v.length && out.length < max; i++) {
+      var s = String(v[i] == null ? '' : v[i]).slice(0, 100);
+      if (s) out.push(s);
+    }
+    return out;
+  }
+  var conds = null;
+  if (e.conds && typeof e.conds === 'object') {
+    conds = { cats: strArr(e.conds.cats, 30), kw: String(e.conds.kw || '').slice(0, 100), free: e.conds.free ? 1 : 0, multi: e.conds.multi ? 1 : 0 };
+    if (!conds.cats.length && !conds.kw && !conds.free && !conds.multi) conds = null;
+  }
+  var out = { id: id, srcId: String(e.srcId || '').slice(0, 40), name: name, artists: strArr(e.artists, 200), venues: strArr(e.venues, 200), organizers: strArr(e.organizers, 200), events: strArr(e.events, 200), conds: conds };
+  ['fav', 'want', 'int', 'plan', 'oshiAll', 'intAll'].forEach(function(k) { out[k] = e[k] ? 1 : 0; });
+  return out;
 }
 
 function sheet_() {
@@ -238,4 +330,102 @@ function handleWrite_(req, key) {
     return { ok: true };
   }
   throw new Error('unknown op');
+}
+
+// ---------- 利用データの匿名集計（2026-12-03 追加、保険の二重化の片方） ----------
+// 役割: kv の利用者文書を集計し、個人が特定されない合算値だけを公開シートの
+// 「集計」タブへ書く。スマホ版はそのタブを読んで「みんなの注目」を表示に反映する。
+// もう一方の経路は VM 上のスクリプト aggregate_usage.py（同じタブ・同じ形式）。
+// どちらが書いても結果は同じになるよう、集計の定義を揃えてある。
+// 使い方: デプロイ後に setupAnalyticsTriggers() を1回手動実行すると、
+// 6時間ごとの時間主導トリガーが登録される。
+// 注意: このファイルの再デプロイは Kota の Google 再ログイン待ち（2026-11-28〜）。
+var ANALYTICS_PUBLIC_SID = '1oUuy1PvoQgNa5f1HoXqMHgLUfdPW_ctVNxyHih0cNbw';
+var ANALYTICS_TAB = '集計';
+var ANALYTICS_MIN_USERS = 3;
+
+function aggregateAnalytics() {
+  var sh = sheet_();
+  var last = sh.getLastRow();
+  var ev = {};    // id -> {users:{}, want, fav, heatN, heatSum}
+  var names = {}; // kind:name -> count
+  var nUsers = 0;
+  if (last >= 2) {
+    var ncols = Math.max(sh.getMaxColumns(), 3);
+    var all = sh.getRange(2, 1, last - 1, ncols).getValues();
+    for (var r = 0; r < all.length; r++) {
+      var cells = all[r];
+      var key = String(cells[0] || '');
+      if (!/^[mcrg]:[a-f0-9]{64}$/.test(key)) continue;
+      var s = cells[1] ? String(cells[1]) : '';
+      if (!s) continue;
+      for (var i = 3; i < cells.length; i++) { if (!cells[i]) break; s += String(cells[i]); }
+      var doc = null;
+      try { doc = JSON.parse(s); } catch (e) { continue; }
+      if (!doc || typeof doc !== 'object') continue;
+      var ud = doc.userdata || {};
+      var fav = doc.favorites || {};
+      if (!Object.keys(ud).length && !Object.keys(fav).length) continue;
+      var uidx = 'u' + r;
+      nUsers++;
+      function evrec(eid) {
+        eid = String(eid);
+        if (!ev[eid]) ev[eid] = { users: {}, want: 0, fav: 0, heatN: 0, heatSum: 0 };
+        return ev[eid];
+      }
+      var seenWant = {};
+      (ud.want || []).concat(ud.interest || []).forEach(function (eid) { seenWant[String(eid)] = 1; });
+      Object.keys(seenWant).forEach(function (eid) { var rec = evrec(eid); rec.want++; rec.users[uidx] = 1; });
+      var seenFav = {};
+      (fav.event || []).forEach(function (eid) { seenFav[String(eid)] = 1; });
+      Object.keys(seenFav).forEach(function (eid) { var rec = evrec(eid); rec.fav++; rec.users[uidx] = 1; });
+      var heat = (ud.heat && typeof ud.heat === 'object') ? ud.heat : {};
+      Object.keys(heat).forEach(function (eid) {
+        var lv = Number(heat[eid]);
+        if (lv >= 1 && lv <= 5) { var rec = evrec(eid); rec.heatN++; rec.heatSum += lv; rec.users[uidx] = 1; }
+      });
+      function bump(kind, arr) {
+        var seen = {};
+        (arr || []).forEach(function (nm) { nm = String(nm || ''); if (nm) seen[nm] = 1; });
+        Object.keys(seen).forEach(function (nm) { var k = kind + ':' + nm; names[k] = (names[k] || 0) + 1; });
+      }
+      bump('artist', fav.artist);
+      var fol = ud.follows || {};
+      bump('venue', fol.venues);
+      bump('organizer', fol.organizers);
+    }
+  }
+  var rows = [['kind', 'key', 'users', 'want', 'fav', 'heatN', 'heatSum', 'follows']];
+  var evRows = [];
+  Object.keys(ev).forEach(function (eid) {
+    var rec = ev[eid];
+    var u = Object.keys(rec.users).length;
+    if (u >= ANALYTICS_MIN_USERS) evRows.push(['event', eid, u, rec.want, rec.fav, rec.heatN, rec.heatSum, 0]);
+  });
+  evRows.sort(function (a, b) { return (b[2] - a[2]) || (b[4] - a[4]) || (a[1] < b[1] ? -1 : 1); });
+  rows = rows.concat(evRows);
+  var nRows = [];
+  Object.keys(names).forEach(function (k) {
+    var c = names[k];
+    if (c >= ANALYTICS_MIN_USERS) {
+      var p = k.indexOf(':');
+      nRows.push([k.slice(0, p), k.slice(p + 1), c, 0, 0, 0, 0, c]);
+    }
+  });
+  nRows.sort(function (a, b) { return (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0) || (b[2] - a[2]) || (a[1] < b[1] ? -1 : 1); });
+  rows = rows.concat(nRows);
+  var ss = SpreadsheetApp.openById(ANALYTICS_PUBLIC_SID);
+  var out = ss.getSheetByName(ANALYTICS_TAB);
+  if (!out) out = ss.insertSheet(ANALYTICS_TAB);
+  var prevN = out.getLastRow();
+  out.getRange(1, 1, rows.length, 8).setValues(rows);
+  if (prevN > rows.length) out.getRange(rows.length + 1, 1, prevN - rows.length, 8).clearContent();
+  Logger.log('aggregateAnalytics: users=' + nUsers + ' rows=' + (rows.length - 1));
+}
+
+function setupAnalyticsTriggers() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'aggregateAnalytics') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('aggregateAnalytics').timeBased().everyHours(6).create();
 }
