@@ -783,6 +783,9 @@
         cals[i].events=udUnion((cals[i].events||[]).map(String),(row.events||[]).map(String));
         if(cals[i].conds || row.conds){ var lc=cals[i].conds||{}, rc=row.conds||{}; cals[i].conds={cats:udUnion(lc.cats,rc.cats), kw:lc.kw||rc.kw||"", free:(lc.free||rc.free)?1:0, multi:(lc.multi||rc.multi)?1:0}; }
         ['fav','want','int','plan','oshiAll','intAll'].forEach(function(k){ cals[i][k]=!!(cals[i][k]||row[k])? 1:0; });
+        /* タブに出す・出さないは端末側の表示の好みとして扱い、この端末で
+           決めた値があればそれを優先する（v722） */
+        if(cals[i].tabHide==null && row.tabHide!=null) cals[i].tabHide=row.tabHide? 1:0;
         if(!cals[i].name && row.name) cals[i].name=row.name;
       }
       else cals.push(udClone(row));
