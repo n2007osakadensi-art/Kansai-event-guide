@@ -1,4 +1,4 @@
-// version: 2026-12-08a
+// version: 2026-12-09e（案内文に自分のプロフィールの直接編集を追加。統合版 kg-all と同一内容）
 /**
  * 関西イベントガイド: 会員コード発行の GAS 化（完成版・未稼働）
  *
@@ -48,9 +48,9 @@
 
 // ===== 設定 =====
 var KG_ISSUE_CONFIG = {
-  FORM_ID: '',          // 申し込みフォームのID（未作成。運営者が作成して記入する）
+  FORM_ID: '1DLSWKn3vjkExhYv_7kKh5zcKlfaO0HRPWL4MfaDBkiw', // 申し込みフォーム（2026-12-09 作成済み）
   // アカウント同期の入口URL（account-config.js の syncEndpoint と同じもの）
-  SYNC_ENDPOINT: 'https://script.google.com/macros/s/AKfycbyaX1mOCsrG8twoHqEIG33nQLbQEosVs_nZb0W-NCvCHpqCU-4IKbNhWLpn3wOIFzYFxw/exec',
+  SYNC_ENDPOINT: 'https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec',
   ISSUE_ENABLED: false, // true にするまで発行・下書き作成は行わない（有効化は運営者の判断）
   SITE_URL: 'https://n2007osakadensi-art.github.io/Kansai-event-guide/',
   ACCOUNT_SHEET_ID: '1Rwvlts_kS6RmwRN_0cWMt1fDyVnltzvi0QZz4jIdDBs', // アカウント用シート（非公開）
@@ -338,8 +338,10 @@ function kgIssueDraftReply_(app, code) {
     'ログイン方法: 画面右上の「未ログイン / 同期」ボタンから、会員コードを入力してください。\n' +
     '初回のみ Google 本人確認があり、コードがその Google アカウントに紐づきます。\n' +
     'コードは他人に教えないでください。\n' +
-    '現時点でこのコードに特別な編集権限はありません。イベントの登録・修正は、' +
-    '従来どおりサイトのフォームからお送りください。';
+    'このコードでログインすると、関西イベントガイドの中で、ご自身が関係するイベント（出演する公演／主催する公演／会場で開催される公演）の新規登録・修正を直接行えます。' +
+    '関係のないイベントは編集できません。既に登録されている公演は、新規登録ではなく、その公演を開いて修正してください。' +
+    'ご自身のプロフィール（紹介文や公式リンクなど）も、プロフィール画面の「プロフィールの追加・修正」から直接編集できます。' +
+    '登録・修正した内容は、確認のため運営が後からチェックします。';
   // 即時送信はせず、下書きを作るだけ（人が確認してから送る）
   GmailApp.createDraft(app.email, '関西イベントガイド アカウント登録のご案内', body);
 }
