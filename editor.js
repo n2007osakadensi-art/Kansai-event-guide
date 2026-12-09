@@ -147,7 +147,7 @@
     field('出演メンバー（グループの一部だけ出る場合のみ。「、」区切り）', '<input id="ke-appearing" type="text">') +
     field('欠席メンバー（告知で欠席が分かっている場合のみ。「、」区切り）', '<input id="ke-absent" type="text">') +
     sec('6 カテゴリ') +
-    field('カテゴリ（複数選択可）', '<div id="ke-cat-chips" class="ke-chips"></div><input id="ke-category" type="hidden">') +
+    field('カテゴリ（複数選択可。主は選び直さず「主にする」で変更できます）', '<div id="ke-cat-chips" class="ke-chips"></div><input id="ke-category" type="hidden">') +
     '<p class="mini">追加カテゴリも上のチップで選べます（最初に選んだものが主カテゴリ、残りが追加カテゴリになります）。</p><textarea id="ke-categories" style="display:none"></textarea><div id="ke-cats-chips" style="display:none"></div>' +
     field('サブカテゴリ', '<div id="ke-subs-chips" class="ke-chips"></div><textarea id="ke-subcategories" style="display:none"></textarea><p class="mini">サブカテゴリは、スポーツ・ダンス・舞台・その他・お笑い・地域まつりを選んだときだけ出ます（親ごとに1つまで）。</p>') +
     '<label class="chk"><input id="ke-collab" type="checkbox"> コラボカフェ</label>' +
@@ -361,11 +361,26 @@
           if (i >= 0) selCats.splice(i, 1); else selCats.push(c);
           syncCatFieldsFromSel(); renderCatChips(); renderSubChips();
         });
+        /* 選択を変えずに主だけを入れ替えるための「主にする」を内蔵する
+           （2026-12-09 Kota指摘: 主を変えるのに選び直しが必要だった） */
+        b.textContent = '';
+        var lab = document.createElement('span'); lab.textContent = c;
+        var prom = document.createElement('span');
+        prom.textContent = '主にする';
+        prom.style.cssText = 'font-size:11px;margin-left:7px;padding:1px 7px;border:1px solid currentColor;border-radius:999px;opacity:.85';
+        prom.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var i = selCats.indexOf(c);
+          if (i > 0) { selCats.splice(i, 1); selCats.unshift(c); syncCatFieldsFromSel(); renderCatChips(); renderSubChips(); }
+        });
+        b.appendChild(lab); b.appendChild(prom);
+        b._catLab = lab; b._catProm = prom;
         catChipBtns[c] = b; box.appendChild(b);
       }
       var idx = selCats.indexOf(c);
       b.className = 'ke-chip' + (idx >= 0 ? ' on' : '');
-      b.textContent = idx === 0 ? c + '（主）' : c;
+      if (b._catLab) b._catLab.textContent = idx === 0 ? c + '（主）' : c;
+      if (b._catProm) b._catProm.style.display = idx > 0 ? '' : 'none';
     });
   }
   function renderCatsChips() { /* 単一チップ群へ統合済み（renderCatChips が両方を描く） */ }
