@@ -1946,7 +1946,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v720';
+  window.__kgShell='v721';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -20794,6 +20794,7 @@ function closeTimeline(){
   if(mg && mg.classList.contains("cal-mgr-in-tl")){ mg.hidden=true; calMgrRestoreHome(); }
   tlState.open=false;
   var tcp2=tlEl("tlCalPanel"); if(tcp2) tcp2.classList.add("hidden");
+  var sg2=document.getElementById("tlSuggest"); if(sg2){ sg2.classList.remove("show"); sg2.innerHTML=""; }
   if(typeof syncBnav==="function") syncBnav();
   if(tlState.timer) clearTimeout(tlState.timer);
   if(tlState.clockTimer) clearInterval(tlState.clockTimer);
@@ -20854,6 +20855,7 @@ function tlCalRender(){
   } else list.innerHTML="";
 }
 function tlCalOpenPanel(){
+  var sg=document.getElementById("tlSuggest"); if(sg){ sg.classList.remove("show"); sg.innerHTML=""; }
   var cur=(tlState.items||[])[tlState.idx];
   var base=(cur && cur.date)? cur.date : todayStr();
   tlCalAnchor=base.slice(0,8)+"01";
@@ -25771,6 +25773,17 @@ function refreshTlLogin(){
     var b=e.target.closest("[data-tl-suggest]"); if(!b) return;
     tlApplySuggest(b.getAttribute("data-tl-suggest"), b.getAttribute("data-tl-suggest-kind"));
   });
+  /* 候補が開いたまま他の操作を邪魔しないよう、検索まわり以外のタップと
+     フィードのスクロールで閉じる（v721。本体の検索と同じ考え方で、
+     閉じるのは pointerdown の時点にする。候補に覆われた場所への
+     タップも1回で届くようにするため） */
+  document.addEventListener("pointerdown", function(e){
+    if(!tlSug || !tlSug.classList.contains("show")) return;
+    if(e.target && e.target.closest && e.target.closest("#tlSearch")) return;
+    tlHideSuggest();
+  });
+  var tlFeedEl=tlEl("tlFeed");
+  if(tlFeedEl) tlFeedEl.addEventListener("scroll", function(){ if(document.activeElement!==tsi) tlHideSuggest(); }, {passive:true});
   function tlZeroGuideHTML(){
     var qraw=String(tlQuery||"").trim(); if(!qraw) return "";
     if(tlExactTarget) return ""; /* 候補選択中は案内を出さない（本体と同じ） */
