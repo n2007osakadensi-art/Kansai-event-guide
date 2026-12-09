@@ -1900,7 +1900,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v688';
+  window.__kgShell='v689';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2969,6 +2969,14 @@
 .kg-day-list .df-chip{text-align:left;border-radius:12px}
 .kg-day-menu-list{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .kg-day-menu-list .df-chip{text-align:left;border-radius:12px}
+.kg-day-tabs{display:flex;gap:2px;overflow-x:auto;border-bottom:2px solid var(--line);-webkit-overflow-scrolling:touch}
+.kg-day-tabs .df-chip{border-radius:10px 10px 0 0;border-bottom:none;white-space:nowrap}
+.kg-day-tabs .df-chip.on{background:var(--surface);color:var(--accent);border-color:var(--line);box-shadow:inset 0 -3px 0 var(--accent)}
+.kg-day-slide{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 10px;-webkit-overflow-scrolling:touch}
+.kg-day-card{scroll-snap-align:center;flex:0 0 46%;text-align:left;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;padding:10px 12px;min-height:56px;cursor:pointer;font-size:13px}
+.kg-day-card.on{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent);font-weight:700}
+.kg-day-card .dc-d{display:block;font-size:14px;font-weight:700}
+.kg-day-card .dc-p{display:block;color:var(--muted);font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .df-flag{font-size:11px;border-radius:6px;padding:2px 6px;margin:2px 4px 0 0;display:inline-block}
 .df-flag.crit{background:#fde8e8;color:#a11}
 .df-flag.minor{background:var(--surface);color:var(--muted);border:1px solid var(--line)}
@@ -5637,6 +5645,12 @@ function searchHay(ev){
   /* 検索対象は イベント名・出演者・会場・主催（＋辞書・読み・メンバー名）に限る。
      説明文（文章）からは引っ掛けない（Kota指示 2026-11-29、v285で除外）。 */
   perfHayParts(ev).forEach(function(x){ parts.push(x); });
+  /* 日付行の日別内容（v689）: 日替わりの出演は出演者相当として検索に含める。
+     これが無いと、その日にしか出ない出演者名では公演自体がヒットしない。
+     segDatesForQuery が日を絞る側を担う。日付行オフ設定では含めない */
+  if(ev.dateEnd && ev.dateEnd>ev.date && !(typeof prefs!=="undefined" && prefs && prefs.periodDateRows==="off")){
+    try{ dayEventsOf(ev).forEach(function(dv){ if(dv._synthetic && dv._texts && dv._texts.length) parts.push(dv._texts.join(" ")); }); }catch(e){}
+  }
   if(searchSettings.desc && ev.description) parts.push(ev.description);
   tagsOf(ev).forEach(function(t){ parts.push(t.tag); });
   var tdw=hayDictWords(ev.title); if(tdw.length) parts.push(tdw.join(" "));
@@ -9838,6 +9852,68 @@ function expandSplitDays(list){
   });
   return out;
 }
+/* 詳細の日付切替の配線（v689で openModal から抽出。切替方法を詳細内で
+   変更したときも、同じ配線でセクションを作り直せるようにするため） */
+function wireDaySwitch(ev){
+  var kgDayWrap=document.getElementById("kgDaySwitchWrap");
+  if(!kgDayWrap) return;
+  var applyDay=function(key){
+    ev._daySelKey=key;
+    var body=document.getElementById("kgDayBody"); if(!body) return;
+    body.innerHTML=dayBodyHTML(dayEntryByKey(ev, key));
+    kgDayWrap.querySelectorAll("[data-daykey]").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-daykey")===key); });
+    var sel=kgDayWrap.querySelector("#kgDaySel"); if(sel) sel.value=key;
+    var sc=kgDayWrap.querySelector(".kg-day-slide");
+    if(sc){ var on=sc.querySelector(".kg-day-card.on"); if(on) on.scrollIntoView({inline:"center", block:"nearest", behavior:"smooth"}); }
+  };
+  var kgDaySel=kgDayWrap.querySelector("#kgDaySel");
+  if(kgDaySel) kgDaySel.addEventListener("change", function(){ applyDay(kgDaySel.value); });
+  kgDayWrap.querySelectorAll("[data-daykey]").forEach(function(b){ b.addEventListener("click", function(){
+    applyDay(b.getAttribute("data-daykey"));
+    var ml=kgDayWrap.querySelector("[data-daymenu-list]"); if(ml) ml.hidden=true;
+  }); });
+  var dmb=kgDayWrap.querySelector("[data-daymenu]");
+  if(dmb) dmb.addEventListener("click", function(){ var ml=kgDayWrap.querySelector("[data-daymenu-list]"); if(ml) ml.hidden=!ml.hidden; });
+  /* 切替方法をその場で変更（マイTT設定と共通の prefs を書き、セクションを作り直す） */
+  var styleSel=document.getElementById("kgDayStyleSel");
+  if(styleSel) styleSel.addEventListener("change", function(){
+    prefs.myttSwitchStyle=styleSel.value; savePrefs();
+    var sec=document.getElementById("kgDaySection");
+    if(sec){ var tmp=document.createElement("div"); tmp.innerHTML=daySwitchHTML(ev); if(tmp.firstElementChild) sec.replaceWith(tmp.firstElementChild); wireDaySwitch(ev); }
+    toast("日付の切替方法を変更しました");
+  });
+  /* スライド方式: 横スクロールの落ち着き先に合わせて日を選ぶ */
+  var slideEl=kgDayWrap.querySelector(".kg-day-slide");
+  if(slideEl){
+    var slideTimer=null;
+    slideEl.addEventListener("scroll", function(){
+      if(slideTimer) clearTimeout(slideTimer);
+      slideTimer=setTimeout(function(){
+        var mid=slideEl.getBoundingClientRect().left + slideEl.clientWidth/2, best=null, bestD=1e9;
+        slideEl.querySelectorAll(".kg-day-card").forEach(function(c){
+          var r=c.getBoundingClientRect(), d=Math.abs((r.left + r.width/2) - mid);
+          if(d<bestD){ bestD=d; best=c; }
+        });
+        if(best){ var k=best.getAttribute("data-daykey"); if(k!==(ev._daySelKey||"")) applyDay(k); }
+      }, 120);
+    }, { passive:true });
+  }
+  /* 左右スワイプで前後の日付へ（方式によらず常時有効。
+     ただしスライド方式のカード列の中は横スクロールを優先する） */
+  var swX=null, swY=null;
+  kgDayWrap.addEventListener("touchstart", function(e){ if(e.touches.length===1){ swX=e.touches[0].clientX; swY=e.touches[0].clientY; } }, { passive:true });
+  kgDayWrap.addEventListener("touchend", function(e){
+    if(swX==null) return;
+    var t=e.changedTouches[0], dx=t.clientX-swX, dy=t.clientY-swY; swX=null;
+    if(e.target && e.target.closest && e.target.closest(".kg-day-slide")) return;
+    if(Math.abs(dx)<56 || Math.abs(dx)<Math.abs(dy)*1.4) return;
+    var keys=[""].concat(dayEventsOf(ev).map(dayKeyOf));
+    var idx=keys.indexOf(ev._daySelKey||"");
+    var nx= dx<0? idx+1: idx-1;
+    if(nx<0 || nx>=keys.length) return;
+    applyDay(keys[nx]);
+  }, { passive:true });
+}
 function dayBodyHTML(dev){
   if(!dev) return '<p style="color:var(--muted)">まとめ（全日程）の内容は上の「詳細・タイムテーブル」にあります。日付を選ぶと、その日の公演内容を表示します。</p>';
   var h='<div style="margin-top:10px"><div style="font-weight:700">'+esc(fmtDate(dev.date))+(dev.timeLabel?'　'+esc(dev.timeLabel):'')+'</div>';
@@ -9893,17 +9969,34 @@ function daySwitchHTML(ev){
       + '<button type="button" class="df-chip'+(cur===""?" on":"")+'" data-daykey="">まとめ（全日程）</button>'
       + days.map(function(d2){ return '<button type="button" class="df-chip'+(dayKeyOf(d2)===cur?" on":"")+'" data-daykey="'+esc(dayKeyOf(d2))+'">'+esc(lbl(d2))+'</button>'; }).join("")
       + '</div>';
+  } else if(style==="tabs"){
+    ctl='<div class="kg-day-tabs" role="tablist">'
+      + '<button type="button" class="df-chip'+(cur===""?" on":"")+'" data-daykey="">まとめ</button>'
+      + days.map(function(d2){ return '<button type="button" class="df-chip'+(dayKeyOf(d2)===cur?" on":"")+'" data-daykey="'+esc(dayKeyOf(d2))+'">'+esc(fmtDate(d2.date))+'</button>'; }).join("")
+      + '</div>';
+  } else if(style==="slide"){
+    function card(d2, key, sub){
+      return '<button type="button" class="kg-day-card'+(key===cur?" on":"")+'" data-daykey="'+esc(key)+'"><span class="dc-d">'+esc(d2? fmtDate(d2.date) : "まとめ")+'</span><span class="dc-p">'+esc(sub||"")+'</span></button>';
+    }
+    ctl='<div class="kg-day-slide">'
+      + card(null, "", "全日程")
+      + days.map(function(d2){ var sub=(d2._perfList&&d2._perfList[0]) || (d2._texts&&d2._texts[0]) || ""; return card(d2, dayKeyOf(d2), sub); }).join("")
+      + '</div>';
   } else {
-    /* buttons / tabs / swipe（PCではボタン形）: 横並びのチップ列 */
+    /* buttons / swipe（PCではボタン形）: 横並びのチップ列 */
     ctl='<div class="kg-day-btns">'
       + '<button type="button" class="df-chip'+(cur===""?" on":"")+'" data-daykey="">まとめ</button>'
       + days.map(function(d2){ return '<button type="button" class="df-chip'+(dayKeyOf(d2)===cur?" on":"")+'" data-daykey="'+esc(dayKeyOf(d2))+'">'+esc(fmtDate(d2.date))+'</button>'; }).join("")
       + '</div>';
   }
-  return '<h3 style="margin:20px 0 8px;font-size:15px">日程ごとの内容</h3>'
-    + '<p style="font-size:12.5px;color:var(--muted);margin:0 0 8px">日付を選ぶと、その日の出演者・詳細・タイムテーブルを表示します。左右スワイプでも日付を切り替えられます。</p>'
+  var styleOpts=[["dropdown","ドロップダウン"],["menu","メニュー"],["buttons","ボタン"],["list","リスト"],["tabs","タブ"],["slide","スライド"],["swipe","スワイプ"]];
+  return '<div id="kgDaySection"><div style="display:flex;align-items:center;gap:8px;margin:20px 0 8px"><h3 style="font-size:15px;margin:0">日程ごとの内容</h3>'
+    + '<label style="margin-left:auto;font-size:12px;color:var(--muted)">切替方法 <select id="kgDayStyleSel" style="min-height:32px;font-size:12.5px">'
+    + styleOpts.map(function(o){ return '<option value="'+o[0]+'"'+(myttSwitchStyle()===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")
+    + '</select></label></div>'
+    + '<p style="font-size:12.5px;color:var(--muted);margin:0 0 8px">日付を選ぶと、その日の出演者・詳細・タイムテーブルを表示します。左右スワイプでも日付を切り替えられます。切替方法はマイタイムテーブルの設定と共通です。</p>'
     + '<div id="kgDaySwitchWrap">'+ctl
-    + '<div id="kgDayBody">'+dayBodyHTML(dayEntryByKey(ev, cur))+'</div></div>';
+    + '<div id="kgDayBody">'+dayBodyHTML(dayEntryByKey(ev, cur))+'</div></div></div>';
 }
 document.addEventListener("click", function(e){
   var b=e.target && e.target.closest ? e.target.closest("[data-dayopen]") : null;
@@ -10084,37 +10177,7 @@ function openModal(ev){
   document.body.style.overflow="hidden";
   if(/^\d+$/.test(String(ev.id))) kgSetPageHash("#/event/"+ev.id);
   document.getElementById("modalClose").addEventListener("click", closeModal);
-  var kgDayWrap=document.getElementById("kgDaySwitchWrap");
-  if(kgDayWrap){
-    var applyDay=function(key){
-      ev._daySelKey=key;
-      var body=document.getElementById("kgDayBody"); if(!body) return;
-      body.innerHTML=dayBodyHTML(dayEntryByKey(ev, key));
-      kgDayWrap.querySelectorAll("[data-daykey]").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-daykey")===key); });
-      var sel=kgDayWrap.querySelector("#kgDaySel"); if(sel) sel.value=key;
-    };
-    var kgDaySel=kgDayWrap.querySelector("#kgDaySel");
-    if(kgDaySel) kgDaySel.addEventListener("change", function(){ applyDay(kgDaySel.value); });
-    kgDayWrap.querySelectorAll("[data-daykey]").forEach(function(b){ b.addEventListener("click", function(){
-      applyDay(b.getAttribute("data-daykey"));
-      var ml=kgDayWrap.querySelector("[data-daymenu-list]"); if(ml) ml.hidden=true;
-    }); });
-    var dmb=kgDayWrap.querySelector("[data-daymenu]");
-    if(dmb) dmb.addEventListener("click", function(){ var ml=kgDayWrap.querySelector("[data-daymenu-list]"); if(ml) ml.hidden=!ml.hidden; });
-    /* 左右スワイプで前後の日付へ（方式によらず常時有効） */
-    var swX=null, swY=null;
-    kgDayWrap.addEventListener("touchstart", function(e){ if(e.touches.length===1){ swX=e.touches[0].clientX; swY=e.touches[0].clientY; } }, { passive:true });
-    kgDayWrap.addEventListener("touchend", function(e){
-      if(swX==null) return;
-      var t=e.changedTouches[0], dx=t.clientX-swX, dy=t.clientY-swY; swX=null;
-      if(Math.abs(dx)<56 || Math.abs(dx)<Math.abs(dy)*1.4) return;
-      var keys=[""].concat(dayEventsOf(ev).map(dayKeyOf));
-      var idx=keys.indexOf(ev._daySelKey||"");
-      var nx= dx<0? idx+1: idx-1;
-      if(nx<0 || nx>=keys.length) return;
-      applyDay(keys[nx]);
-    }, { passive:true });
-  }
+  wireDaySwitch(ev);
   var mbb=document.getElementById("modalBackBar"); if(mbb) mbb.addEventListener("click", closeModal);
   document.getElementById("modalFav").addEventListener("click", function(){ toggleFav(String(ev.id)); openModal(ev); render(); });
   els.modal.querySelectorAll("[data-heat]").forEach(function(b){ b.addEventListener("click", function(){ var lv=Number(b.getAttribute("data-heat")); setHeat(ev.id, heatOf(ev.id)===lv? 0 : lv); openModal(ev); render(); }); });
@@ -11581,7 +11644,7 @@ function loadPrefs(){
       p.tlFollowSort = o.tlFollowSort==="new" ? "new" : "date";
       /* マイTTの設定（v451で許可リスト入り。入れないと再読み込み・同期のたびに消える） */
       p.myttViewDefault = o.myttViewDefault==="time" ? "time" : "venue";
-      p.myttSwitchStyle = ["swipe","buttons","dropdown","menu"].indexOf(o.myttSwitchStyle)>=0 ? o.myttSwitchStyle : "dropdown"; p.periodStyle = o.periodStyle==="split" ? "split" : "single"; p.listStyle = ["rows","calendar"].indexOf(o.listStyle)>=0 ? o.listStyle : "cards";
+      p.myttSwitchStyle = ["swipe","buttons","dropdown","menu","list","tabs","slide"].indexOf(o.myttSwitchStyle)>=0 ? o.myttSwitchStyle : "dropdown"; p.periodStyle = o.periodStyle==="split" ? "split" : "single"; p.listStyle = ["rows","calendar"].indexOf(o.listStyle)>=0 ? o.listStyle : "cards";
       p.myttTkMinDefault = (typeof o.myttTkMinDefault==="number") ? o.myttTkMinDefault : null;
       p.myttMarginMin = (typeof o.myttMarginMin==="number") ? o.myttMarginMin : null;
       p.myttNoticesOff=!!o.myttNoticesOff; p.myttGuideOff=!!o.myttGuideOff; p.myttGapOff=!!o.myttGapOff; p.myttCdOff=!!o.myttCdOff; p.myttTkDefault=!!o.myttTkDefault; p.myttShareTk=!!o.myttShareTk; p.myttAllVenuesOff=!!o.myttAllVenuesOff; p.mpMergeFlow=!!o.mpMergeFlow; p.myttSwipeJump=(o.myttSwipeJump!==false);
@@ -16362,7 +16425,7 @@ function myttSettingsHTML(){
   h+='<button type="button" class="mytt-setrow" data-mytt-set-toggle="cd"><span>カウントダウン表示（秒まで動く）</span><span class="ms-state">'+(prefs.myttCdOff?"オフ":"オン")+'</span></button>';
   h+='<div class="mytt-setlabel">カスタマイズ</div>';
   h+=myttOptRow("表を開いたときの表示", "view", [{v:"venue",t:"会場別"},{v:"time",t:"時間順"}], prefs.myttViewDefault==="time"?"time":"venue");
-  h+=myttOptRow("日付・会場・ステージの切り替え方法", "switch", [{v:"dropdown",t:"ドロップダウン"},{v:"menu",t:"メニュー"},{v:"buttons",t:"ボタン"},{v:"list",t:"リスト"},{v:"tabs",t:"タブ"},{v:"swipe",t:"スワイプ"}], myttSwitchStyle());
+  h+=myttOptRow("日付・会場・ステージの切り替え方法", "switch", [{v:"dropdown",t:"ドロップダウン"},{v:"menu",t:"メニュー"},{v:"buttons",t:"ボタン"},{v:"list",t:"リスト"},{v:"tabs",t:"タブ"},{v:"slide",t:"スライド"},{v:"swipe",t:"スワイプ"}], myttSwitchStyle());
   h+='<p class="ms-note">スワイプでの切り替え操作は、どの方式でも常に使えます。「スワイプ」方式は、スマホでは切り替え部品を隠してスワイプだけで切り替える形です（PCではボタン形になります）。</p>';
   h+='<button type="button" class="mytt-setrow" data-mytt-set-toggle="tkdef"><span>特典会・物販を最初から入れる</span><span class="ms-state">'+(prefs.myttTkDefault?"オン":"オフ")+'</span></button>';
   h+=myttOptRow("物販の既定の参加時間", "tkmin", [{v:"",t:"最後まで"},{v:"15",t:"15分"},{v:"30",t:"30分"},{v:"45",t:"45分"},{v:"60",t:"60分"}], (prefs.myttTkMinDefault==null?"":String(prefs.myttTkMinDefault)));
@@ -16383,7 +16446,7 @@ function myttSettingsHTML(){
    自体が邪魔なので出さない。切り替えは1つのコントロールに集約し、方式は
    ドロップダウン（既定）／ボタン（‹ ›）／スワイプ（ラベルのみ）から設定で選ぶ。
    スワイプ操作自体は全方式で併用できる。チップ列は方式としても持たない */
-function myttSwitchStyle(){ var s=prefs.myttSwitchStyle; return (s==="buttons"||s==="dropdown"||s==="menu"||s==="list"||s==="tabs"||s==="swipe")? s : "dropdown"; }
+function myttSwitchStyle(){ var s=prefs.myttSwitchStyle; return (s==="buttons"||s==="dropdown"||s==="menu"||s==="list"||s==="tabs"||s==="slide"||s==="swipe")? s : "dropdown"; }
 /* スワイプ方式の実効形（v452、Kota 2026-12-02 21:52）: スワイプ操作自体は全方式で常時有効。
    「スワイプ」方式はスマホでは切り替え部品を完全に隠すスワイプ専用。PCはスワイプできないのでボタン形で出す */
 function myttCoarsePointer(){ try{ return !!(window.matchMedia && window.matchMedia("(pointer:coarse)").matches); }catch(e){ return false; } }
