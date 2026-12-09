@@ -1900,7 +1900,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v696';
+  window.__kgShell='v697';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7439,6 +7439,18 @@ function kgNetBarRender(){
     : "オフライン中です。まだ保存された情報がないため、接続できる状態で一度開いてください。";
   bar.classList.remove("hidden");
 }
+/* 自分の保存のあとは自動で読み直す（v697）: GAS処理は1分周期だが、アプリ側の
+   再取得は従来「前面復帰時・データが20分以上古いとき」しかなく、自分の更新が
+   止まったように見える主因だった。保存のたびに古さゲートを外し、45秒・2分・
+   4分後に背景で読み直す（GAS処理＋シート側の反映待ちを吸収する3回） */
+window.__kgOwnSaveTimers=[];
+window.kgAfterOwnSave=function(){
+  window.__kgDataAt=0;
+  window.__kgOwnSaveTimers.forEach(function(t){ clearTimeout(t); });
+  window.__kgOwnSaveTimers=[45000, 120000, 240000].map(function(ms){
+    return setTimeout(function(){ if(navigator.onLine) startNetworkLoad(true); }, ms);
+  });
+};
 function kgTryReconnectRefresh(){
   if(!navigator.onLine) return;
   if(!allEvents || !allEvents.length) return;
@@ -14423,7 +14435,7 @@ async function tagSendPayload(payload){
 var cfg=window.KG_EDITOR_CONFIG||{}; if(!cfg.formAction && !cfg.uploadEndpoint) return false;
 var ctl=("AbortController" in window)? new AbortController():null;
 var timer=ctl? setTimeout(function(){ ctl.abort();},25000):null;
-try{ var r=await window.KGSendPayload(payload,ctl); return !!(r && (r.ok || r.uncertain)); }
+try{ var r=await window.KGSendPayload(payload,ctl); var okSend=!!(r && (r.ok || r.uncertain)); if(okSend){ try{ window.kgAfterOwnSave(); }catch(_){} } return okSend; }
 catch(e){ return false;}
 finally{ if(timer) clearTimeout(timer);}
 }

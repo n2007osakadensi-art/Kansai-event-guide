@@ -1412,7 +1412,9 @@ function normalizeTimeLabel(s) {
   async function kgSendPayload(payload, ctl) {
     var res = await window.KGSendPayload(payload, ctl);
     window.__kgLastSend = res;
-    return !!(res && (res.ok || res.uncertain));
+    var okSend = !!(res && (res.ok || res.uncertain));
+    if (okSend) { try { if (window.kgAfterOwnSave) window.kgAfterOwnSave(); } catch (_) {} }
+    return okSend;
   }
   function currentSubmitter() {
     var submitter = '未ログイン';
