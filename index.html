@@ -1923,7 +1923,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v713';
+  window.__kgShell='v714';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -3873,6 +3873,7 @@ function perfDayDetailHTML(ev, date){
   }).join("")+'</div>';
 }
 function detailCalHidden(ev){
+  if(typeof detailDaySwitchMode==="function" && detailDaySwitchMode(ev)==="single") return true;
   var m=(typeof prefs!=="undefined" && prefs.detailCalMode) || (typeof prefs!=="undefined" && prefs.detailCalOff? "hide":"show");
   if(m==="hide") return true;
   if(m==="hideSwitch") return perfShowsOf(ev).length>0;
@@ -9915,18 +9916,30 @@ function kgUnmountCircuitMap(){
    データは関連イベントとして登録された日別公演から読む（日別公演が
    それぞれ独立した掲載として併存する方式と対になる）。日別公演が無い
    期間イベントには出ない */
+/* イベントごとの日程の切り替え指定（v714）: "split"=日にちで分ける、
+   "single"=1つにまとめる、無指定=今まで通り（データの形で自動判定） */
+function detailDaySwitchMode(ev){
+  if(!ev || typeof prefs==="undefined" || !prefs || !prefs.detailDaySwitchModes) return "";
+  var v=prefs.detailDaySwitchModes[String(ev.id)];
+  return (v==="split"||v==="single")? v : "";
+}
 function dayEventsOf(ev){
   if(!ev) return [];
   var mode=(typeof prefs!=="undefined" && prefs && prefs.periodDateRows) || "legacy";
-  if(ev._dayEvs!==undefined && ev._dayEvsMode===mode) return ev._dayEvs;
-  if(!ev.dateEnd || ev.dateEnd<=ev.date){ ev._dayEvs=[]; ev._dayEvsMode=mode; return ev._dayEvs; }
+  var dsm=detailDaySwitchMode(ev);
+  var dkey=mode+"|"+dsm;
+  if(ev._dayEvs!==undefined && ev._dayEvsMode===dkey) return ev._dayEvs;
+  if(!ev.dateEnd || ev.dateEnd<=ev.date){ ev._dayEvs=[]; ev._dayEvsMode=dkey; return ev._dayEvs; }
+  if(dsm==="single"){ ev._dayEvs=[]; ev._dayEvsMode=dkey; return ev._dayEvs; }
   var out=relatedEventsOf(ev).filter(function(e2){
     return e2.date>=ev.date && e2.date<=ev.dateEnd && (!e2.dateEnd || e2.dateEnd<ev.dateEnd || e2.date>ev.date);
   });
   /* 日付行の解釈オフ（v688）: 関連イベント方式の日別は残し、日付行からの組み立てだけ止める */
   if(!out.length && mode!=="off") out=synthDayEvents(ev);
+  /* 「日にちで分ける」と指定した公演（v714）: 日ごとの内訳が無い形でも、開催日ごとの切り替えを作る */
+  if(!out.length && dsm==="split") out=synthSelectedDayEvents(ev);
   out.sort(function(a,b){ if(a.date!==b.date) return a.date<b.date?-1:1; var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin; return as-bs; });
-  ev._dayEvs=out; ev._dayEvsMode=mode;
+  ev._dayEvs=out; ev._dayEvsMode=dkey;
   return out;
 }
 /* 日別公演を持たない期間イベントでは、タイムテーブル内の日付入り行
@@ -9994,6 +10007,32 @@ function synthStageDayEvents(ev){
   });
   out.sort(function(a,b){ return a.date<b.date? -1 : a.date>b.date? 1:0; });
   return out.length>=2? out : [];
+}
+/* 設定で指定した公演の日程（v714）: 日ごとの内訳データが無い期間イベントでも、
+   設定（表示 › 期間イベント・日付の切り替え）で指定された公演には開催日ごとの
+   切り替えを作る。各日の内容は公演全体のタイムテーブル・出演者をそのまま使う
+   （日ごとの内訳が無いこと自体は詳細側の注記で明示する） */
+function synthSelectedDayEvents(ev){
+  var days=[], d=ev.date, guard=0;
+  while(d && ev.dateEnd && d<=ev.dateEnd && guard++<31){ days.push(d); d=addDays(d,1); }
+  if(days.length<2) return [];
+  var texts=[], perfs=(ev._perfList||[]).slice();
+  var pd=parseDesc(ev.description);
+  if(pd && Array.isArray(pd.rows)){
+    pd.rows.forEach(function(r){
+      var pp=descRowParts(r);
+      var tx=(pp.label&&pp.text)? (pp.label+" "+pp.text) : (pp.text||pp.label||"");
+      if(ttIsDateOnlyRow(pp, tx)) return;
+      if(pp.time) tx=pp.time+" "+tx;
+      tx=String(tx||"").trim(); if(tx) texts.push(tx);
+    });
+  }
+  if(!texts.length && ev.description && String(ev.description).charAt(0)!=="{"){
+    String(ev.description).split(/\n/).forEach(function(x){ x=String(x||"").trim(); if(x) texts.push(x); });
+  }
+  if(!texts.length && ev.timeLabel) texts.push(ev.timeLabel);
+  if(!texts.length) texts.push("公演");
+  return days.map(function(date){ return { id:"", _synthetic:true, _selected:true, date:date, timeLabel:ev.timeLabel||"", _perfList:perfs.slice(), _texts:texts.slice(), description:"" }; });
 }
 /* 表示の設定「日ごとに分けて表示」（v667、Kota指示）: 期間イベントを
    一覧の中で日ごとのカードに展開する。データは1件のままで、展開は
@@ -10149,7 +10188,9 @@ function daySwitchHTML(ev){
     + '<label style="margin-left:auto;font-size:12px;color:var(--muted)">切替方法 <select id="kgDayStyleSel" style="min-height:32px;font-size:12.5px">'
     + styleOpts.map(function(o){ return '<option value="'+o[0]+'"'+(myttSwitchStyle()===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")
     + '</select></label></div>'
-    + '<p style="font-size:12.5px;color:var(--muted);margin:0 0 8px">日付を選ぶと、その日の出演者・詳細・タイムテーブルを表示します。左右スワイプでも日付を切り替えられます。切替方法は設定→表示とマイタイムテーブルの設定と共通です。</p>'
+    + (days.every(function(d2){ return d2._selected; })
+      ? '<p style="font-size:12.5px;color:var(--muted);margin:0 0 8px">設定で指定した公演です。日ごとの内訳データが無いため、各日に公演全体の内容を表示します。左右スワイプでも日付を切り替えられます。</p>'
+      : '<p style="font-size:12.5px;color:var(--muted);margin:0 0 8px">日付を選ぶと、その日の出演者・詳細・タイムテーブルを表示します。左右スワイプでも日付を切り替えられます。切替方法は設定→表示とマイタイムテーブルの設定と共通です。</p>')
     + '<div id="kgDaySwitchWrap">'+ctl
     + '<div id="kgDayBody">'+dayBodyHTML(dayEntryByKey(ev, cur))+'</div></div></div>';
 }
@@ -11777,7 +11818,7 @@ function renderListPicker(){
    おすすめはスコア式で、適用先はホームの棚「あなたへのおすすめ」と
    並び替え「おすすめ順」だけ。一覧の並び順・絞り込みの初期値には干渉しない */
 var LS_PREFS="kg_trial_prefs_v1", LS_LEARN="kg_trial_learn_v1";
-function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", tlAcctHead:true, psFeedCards:true, startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", periodStyle:"single", listStyle:"cards", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true, detailMapOff:false, detailMapProvider:"leaflet", mawariOff:false, periodDateRows:"legacy", detailTtOff:false, detailViewChipsOff:false, detailRelatedOff:false, detailPerfOff:false, detailCalOff:false, detailCalMode:"show", detailLognoteOff:false}; }
+function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", tlAcctHead:true, psFeedCards:true, startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", periodStyle:"single", listStyle:"cards", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true, detailMapOff:false, detailMapProvider:"leaflet", mawariOff:false, periodDateRows:"legacy", detailTtOff:false, detailViewChipsOff:false, detailRelatedOff:false, detailPerfOff:false, detailCalOff:false, detailCalMode:"show", detailLognoteOff:false, detailDaySwitchModes:{}}; }
 function loadPrefs(){
   try{
     var o=JSON.parse(localStorage.getItem(LS_PREFS)||"null");
@@ -11810,6 +11851,7 @@ function loadPrefs(){
       p.detailMapOff=!!o.detailMapOff; p.detailMapProvider=["google","yahoo"].indexOf(o.detailMapProvider)>=0? o.detailMapProvider : "leaflet"; p.mawariOff=!!o.mawariOff;
       p.periodDateRows=["on","off"].indexOf(o.periodDateRows)>=0? o.periodDateRows : "legacy";
       p.detailTtOff=!!o.detailTtOff; p.detailViewChipsOff=!!o.detailViewChipsOff; p.detailRelatedOff=!!o.detailRelatedOff; p.detailPerfOff=!!o.detailPerfOff; p.detailCalOff=!!o.detailCalOff; p.detailCalMode=["show","hideSwitch","hide"].indexOf(o.detailCalMode)>=0? o.detailCalMode : (p.detailCalOff? "hide":"show"); p.detailLognoteOff=!!o.detailLognoteOff;
+      p.detailDaySwitchModes={}; if(o.detailDaySwitchModes && typeof o.detailDaySwitchModes==="object"){ Object.keys(o.detailDaySwitchModes).slice(0,100).forEach(function(k){ var v=o.detailDaySwitchModes[k]; if(v==="split"||v==="single") p.detailDaySwitchModes[String(k)]=v; }); }
       return p;
     }
   }catch(e){}
@@ -18009,6 +18051,7 @@ var SETTINGS_INDEX=[
 {t:"視聴オプションを表示", s:"設定 › 表示 › イベント詳細に表示するもの", kw:"視聴 配信 ライブビューイング ディレイ", j:["tog","detailview"]},
 {t:"出演者を表示", s:"設定 › 表示 › イベント詳細に表示するもの", kw:"出演者 詳細", j:["tog","detailperf"]},
 {t:"公演カレンダーの出し方", s:"設定 › 表示 › イベント詳細に表示するもの", kw:"カレンダー 期間 詳細 日付行 隠す", j:["txt","公演カレンダー"]},
+{t:"日程の切り替え（イベントごと）", s:"設定 › 表示 › 期間イベント・日付の切り替え", kw:"日付 切り替え 指定 イベント 期間 日程 分ける まとめる", j:["txt","日程の切り替え（イベントごと）"]},
 {t:"関連イベントを表示", s:"設定 › 表示 › イベント詳細に表示するもの", kw:"関連イベント 詳細", j:["tog","detailrelated"]},
 {t:"推し活ノートを表示", s:"設定 › 表示 › イベント詳細に表示するもの", kw:"推し活ノート 記録 行った 見た 物販 チェキ 詳細", j:["tog","detailnote"]},
 {t:"イベント詳細に表示する地図の種類", s:"設定 › 表示 › イベント詳細に表示するもの", kw:"地図 種類 Google Yahoo リーフレット マップ", j:["txt","アプリ内地図"]},
@@ -18069,6 +18112,37 @@ function setJumpTo(e){
   else { panel.querySelectorAll(".set-row").forEach(function(x){ if(!el && x.textContent.indexOf(arg)>=0) el=x; }); }
   if(el){ el.scrollIntoView({block:"center"}); el.classList.add("set-flash"); setTimeout(function(){ el.classList.remove("set-flash"); }, 2000); }
 }
+var setDaySwitchQuery="";
+function setDaySwitchEventById(id){ var f=null; (typeof allEvents!=="undefined"? allEvents : []).forEach(function(x){ if(String(x.id)===String(id)) f=x; }); return f; }
+function setDaySwitchModeBtns(id, cur){
+  return '<span style="display:inline-flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">'
+    + '<button type="button" data-set-dayswitch-set="split" data-set-dayswitch-id="'+esc(String(id))+'"'+(cur==="split"? ' disabled style="font-weight:700"':"")+'>日にちで分ける</button>'
+    + '<button type="button" data-set-dayswitch-set="single" data-set-dayswitch-id="'+esc(String(id))+'"'+(cur==="single"? ' disabled style="font-weight:700"':"")+'>1つにまとめる</button>'
+    + (cur? '<button type="button" data-set-dayswitch-remove="'+esc(String(id))+'">今まで通りに戻す</button>' : "")
+    + '</span>';
+}
+function setDaySwitchResultsHTML(){
+  var q=calMgrNorm(setDaySwitchQuery||"");
+  if(!q) return '<p style="font-size:12px;color:var(--muted);margin:6px 0 0">複数日開催の公演から探せます。指定しなければ今まで通り（データの形で自動）です。</p>';
+  var modes=(prefs.detailDaySwitchModes||{});
+  var hits=(typeof allEvents!=="undefined"? allEvents : []).filter(function(ev){ return ev.dateEnd && ev.dateEnd>ev.date && calMgrNorm((ev.title||"")+" "+(ev.venue||"")).indexOf(q)>=0; });
+  hits.sort(function(a,b){ return a.date<b.date? -1 : a.date>b.date? 1 : 0; });
+  if(!hits.length) return '<p style="font-size:12px;color:var(--muted);margin:6px 0 0">合う公演が見つかりませんでした。</p>';
+  return hits.slice(0,30).map(function(ev){
+    var cur=modes[String(ev.id)]||"";
+    return '<div class="cal-mgr-row"><span class="nm">'+esc(ev.title||"")+'<span style="display:block;font-size:11.5px;color:var(--muted);font-weight:400">'+esc(fmtDate(ev.date)+"〜"+fmtDate(ev.dateEnd))+'　'+esc(ev.venue||"")+(cur? "　／　指定中："+(cur==="split"? "日にちで分ける":"1つにまとめる") : "")+'</span></span>'+setDaySwitchModeBtns(ev.id, cur)+'</div>';
+  }).join("");
+}
+function setDaySwitchSelectedHTML(){
+  var modes=(prefs.detailDaySwitchModes||{});
+  var ids=Object.keys(modes);
+  if(!ids.length) return "";
+  return '<div style="margin-top:6px">'+ids.map(function(id){
+    var ev=setDaySwitchEventById(id);
+    var label=ev? (esc(ev.title||"")+'<span style="display:block;font-size:11.5px;color:var(--muted);font-weight:400">'+esc(fmtDate(ev.date)+"〜"+fmtDate(ev.dateEnd||ev.date))+'　'+esc(ev.venue||"")+'</span>') : ("ID "+esc(String(id)));
+    return '<div class="cal-mgr-row"><span class="nm">'+label+'</span>'+setDaySwitchModeBtns(id, modes[id])+'</div>';
+  }).join("")+'</div>';
+}
 function renderSettings(){
   var panel=document.getElementById("setPanel"); if(!panel) return;
   function togRow(key, main, sub, on){
@@ -18123,6 +18197,8 @@ function renderSettings(){
   [["legacy","そのまま（従来どおり）","「13日〜25日」のような日付範囲の行は日付行として扱いません"],["on","日付行を使う","「2026-12-13」のような日付行で日ごとに分けます"],["off","日付行を使わない","日付行があっても期間全体をまとめて扱います"]].forEach(function(o){
     h+='<button type="button" class="set-row" data-set-daterows="'+o[0]+'"><span>日付行の扱い：'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+((prefs.periodDateRows||"legacy")===o[0]?'<span class="set-state on">選択中</span>':"")+'</button>';
   });
+  h+='<div class="set-row" style="cursor:default"><span>日程の切り替え（イベントごと）<span class="set-sub">指定しなければ今まで通り（日ごとの内訳がある公演は自動で切り替えが出ます）。公演ごとに「日にちで分ける」「1つにまとめる」も選べます</span></span><span class="set-state'+(Object.keys(prefs.detailDaySwitchModes||{}).length? " on":"")+'">'+Object.keys(prefs.detailDaySwitchModes||{}).length+'件</span></div>';
+  h+='<div style="padding:2px 2px 8px"><input type="search" id="setDaySwitchSearch" placeholder="イベント名・会場で探して指定" value="'+esc(setDaySwitchQuery)+'" style="width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--ink);font-size:14px"><div id="setDaySwitchResults">'+setDaySwitchResultsHTML()+'</div><div id="setDaySwitchSelected">'+setDaySwitchSelectedHTML()+'</div></div>';
   h+=goRow("navedit", "上部タブの編集", "トップ・イベントは固定。その他のタブの並び替えと表示・非表示");
   h+=goRow("bnavedit", "下部ナビの編集", "トップ・使い方・設定は固定。真ん中のボタンは置き換え・並び替え・非表示ができます");
   h+=togRow("ended", "終了したイベントも表示", "一覧に終了済みのイベントも含めます", !!showEnded);
@@ -21119,7 +21195,7 @@ function closeProfSheet(){
   var sh=document.getElementById("setSheet"); if(!sh) return;
   sh.addEventListener("click", function(e){ if(e.target===sh) closeSettings(); });
   var panel=document.getElementById("setPanel"); if(!panel) return;
-  panel.addEventListener("input", function(e){ if(e.target && e.target.id==="setSearchInput"){ setSearchQuery=e.target.value; var r=document.getElementById("setSearchResults"); if(r) r.innerHTML=setSearchResultsHTML(setSearchQuery); } });
+  panel.addEventListener("input", function(e){ if(e.target && e.target.id==="setSearchInput"){ setSearchQuery=e.target.value; var r=document.getElementById("setSearchResults"); if(r) r.innerHTML=setSearchResultsHTML(setSearchQuery); } if(e.target && e.target.id==="setDaySwitchSearch"){ setDaySwitchQuery=e.target.value; var r3=document.getElementById("setDaySwitchResults"); if(r3) r3.innerHTML=setDaySwitchResultsHTML(); } });
   panel.addEventListener("click", function(e){
     var sj=e.target.closest("[data-setjump]");
     if(sj){ setJumpTo(SETTINGS_INDEX[Number(sj.getAttribute("data-setjump"))]); return; }
@@ -21137,6 +21213,10 @@ function closeProfSheet(){
     if(dps){ prefs.periodStyle=dps.getAttribute("data-set-periodstyle")==="split"? "split" : "single"; savePrefs(); renderSettings(); render(); return; }
     var ddr=e.target.closest("[data-set-daterows]");
     if(ddr){ var dv3=ddr.getAttribute("data-set-daterows"); prefs.periodDateRows=["legacy","on","off"].indexOf(dv3)>=0? dv3 : "legacy"; savePrefs(); renderSettings(); return; }
+    var dss=e.target.closest("[data-set-dayswitch-set]");
+    if(dss){ var mid=dss.getAttribute("data-set-dayswitch-id"), mmode=dss.getAttribute("data-set-dayswitch-set"); prefs.detailDaySwitchModes=prefs.detailDaySwitchModes||{}; prefs.detailDaySwitchModes[String(mid)]=(mmode==="single"? "single":"split"); savePrefs(); var evx=setDaySwitchEventById(mid); if(evx){ evx._dayEvs=undefined; evx._dayEvsMode=""; } renderSettings(); return; }
+    var dsr=e.target.closest("[data-set-dayswitch-remove]");
+    if(dsr){ var rid=dsr.getAttribute("data-set-dayswitch-remove"); if(prefs.detailDaySwitchModes) delete prefs.detailDaySwitchModes[String(rid)]; savePrefs(); var evy=setDaySwitchEventById(rid); if(evy){ evy._dayEvs=undefined; evy._dayEvsMode=""; } renderSettings(); return; }
     var tg=e.target.closest("[data-set-tog]");
     if(tg){
       var k=tg.getAttribute("data-set-tog");

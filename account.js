@@ -744,6 +744,7 @@
     var lp=local.prefs||{}, cp=cloud.prefs||{}, prefs=udClone(cp);
     Object.keys(lp).forEach(function(k){ prefs[k]=lp[k]; });
     ['cats','artists','prefs','areas','dismissed'].forEach(function(k){ prefs[k]=udUnion(lp[k],cp[k]); });
+    prefs.detailDaySwitchModes=Object.assign({}, (cp.detailDaySwitchModes||{}), (lp.detailDaySwitchModes||{}));
     ['onboarded','free','weekend','collab'].forEach(function(k){ prefs[k]=!!(lp[k]||cp[k]); });
     out.prefs=prefs;
     var profs=(local.profiles||[]).map(udClone);
