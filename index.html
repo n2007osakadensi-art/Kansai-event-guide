@@ -1900,7 +1900,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v692';
+  window.__kgShell='v693';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -17806,6 +17806,83 @@ function closeSettings(){
   var sh=document.getElementById("setSheet"); if(sh) sh.classList.remove("open");
   if(!((typeof profSheetState!=="undefined" && profSheetState.open) || (els.overlay && els.overlay.classList.contains("open")) || (typeof myttState!=="undefined" && myttState.open))) document.body.style.overflow="";
 }
+/* 設定検索（v693）: 項目名・キーワードから設定の場所へ案内する索引。
+   j はジャンプ方法: ["tog",キー] 設定シート内のトグル行 / ["txt",文字列] 行の文字列 /
+   ["sec",節名] 節見出し / ["act",キー] settingsAction / ["pf",節名] 好みタブの節 */
+var SETTINGS_INDEX=[
+{t:"最初のページ", s:"設定 › 起動", kw:"起動 start ホーム トップ 最初 開く", j:["sec","起動"]},
+{t:"マイタイムテーブルの細かな設定", s:"設定 › マイタイムテーブル", kw:"mytt マイTT 細かな設定 お知らせ 案内", j:["act","myttset"]},
+{t:"マイタイムテーブルを開く", s:"設定 › マイタイムテーブル", kw:"mytt マイTT 開く", j:["act","mytt"]},
+{t:"お知らせ（重なり・移動）を表示", s:"設定 › マイタイムテーブル", kw:"お知らせ 重なり 移動 マイTT", j:["tog","myttNotices"]},
+{t:"当日の案内を表示", s:"設定 › マイタイムテーブル", kw:"案内 リストバンド ドリンク マイTT", j:["tog","myttGuide"]},
+{t:"検索の設定", s:"設定 › 検索", kw:"検索 OR 読み 略称 辞書 当て方", j:["act","search"]},
+{t:"あなたへのおすすめを表示", s:"設定 › 表示", kw:"おすすめ レコメンド トップ", j:["tog","reco"]},
+{t:"特集バナーを表示", s:"設定 › 表示", kw:"特集 バナー トップ", j:["tog","feat"]},
+{t:"イベント詳細に地図を表示", s:"設定 › 表示 › イベント詳細に表示するもの", kw:"地図 マップ 詳細", j:["tog","detailmap"]},
+{t:"「その日の回し（次の出演）」を表示", s:"設定 › 表示 › イベント詳細に表示するもの", kw:"回し 次の出演 詳細", j:["tog","mawari"]},
+{t:"タイムテーブルを表示", s:"設定 › 表示 › イベント詳細に表示するもの", kw:"タイムテーブル TT 詳細", j:["tog","detailtt"]},
+{t:"視聴オプションを表示", s:"設定 › 表示 › イベント詳細に表示するもの", kw:"視聴 配信 ライブビューイング ディレイ", j:["tog","detailview"]},
+{t:"出演者を表示", s:"設定 › 表示 › イベント詳細に表示するもの", kw:"出演者 詳細", j:["tog","detailperf"]},
+{t:"公演カレンダーを表示", s:"設定 › 表示 › イベント詳細に表示するもの", kw:"カレンダー 期間 詳細", j:["tog","detailcal"]},
+{t:"関連イベントを表示", s:"設定 › 表示 › イベント詳細に表示するもの", kw:"関連イベント 詳細", j:["tog","detailrelated"]},
+{t:"イベント詳細に表示する地図の種類", s:"設定 › 表示 › イベント詳細に表示するもの", kw:"地図 種類 Google Yahoo リーフレット マップ", j:["txt","アプリ内地図"]},
+{t:"日付の切替方法", s:"設定 › 表示 › 期間イベント・日付の切り替え", kw:"切替 切り替え ドロップダウン リスト タブ スライド 日付 期間", j:["txt","日付の切替方法"]},
+{t:"期間イベントの表示", s:"設定 › 表示 › 期間イベント・日付の切り替え", kw:"期間 まとめて 日ごと 分けて 分割", j:["txt","期間イベントの表示"]},
+{t:"日付行の扱い", s:"設定 › 表示 › 期間イベント・日付の切り替え", kw:"日付行 FM802 期間 日ごと", j:["txt","日付行の扱い"]},
+{t:"上部タブの編集", s:"設定 › 表示", kw:"タブ 並び替え 表示 非表示 特集 ショートカット", j:["act","navedit"]},
+{t:"特集のショートカット（上部タブ）", s:"設定 › 表示 › 上部タブの編集", kw:"特集 好きな特集 タブ 追加 クリスマス 生誕祭 ワンマン 周年 万博", j:["act","navedit"]},
+{t:"下部ナビの編集", s:"設定 › 表示", kw:"ドック ナビ 並び替え 特集 ショートカット", j:["act","bnavedit"]},
+{t:"特集のショートカット（下部ドック）", s:"設定 › 表示 › 下部ナビの編集", kw:"特集 好きな特集 ドック 追加 クリスマス 生誕祭 ワンマン 周年 万博", j:["act","bnavedit"]},
+{t:"終了したイベントも表示", s:"設定 › 表示", kw:"終了 過去 一覧", j:["tog","ended"]},
+{t:"スクリーンセーバ・流れる文字", s:"設定 › スクリーンセーバ・流れる文字", kw:"スクリーンセーバ 流れる文字 ティッカー 速報 時報", j:["sec","スクリーンセーバ・流れる文字"]},
+{t:"ガイド速報を出す", s:"設定 › スクリーンセーバ・流れる文字", kw:"速報 スクリーンセーバ", j:["tog","svnews"]},
+{t:"時報を出す", s:"設定 › スクリーンセーバ・流れる文字", kw:"時報 スクリーンセーバ", j:["tog","svjihou"]},
+{t:"スクリーンセーバを開始", s:"設定 › スクリーンセーバ・流れる文字", kw:"スクリーンセーバ 開始 全画面", j:["act","svstart"]},
+{t:"ログイン / 同期", s:"設定 › アカウント", kw:"ログイン 同期 会員コード Google アカウント", j:["act","account"]},
+{t:"好みタブを開く", s:"設定 › 好み", kw:"好み ジャンル アーティスト エリア", j:["act","prefs"]},
+{t:"データを再読み込み", s:"設定 › データ", kw:"再読み込み 更新 リロード データ 最新", j:["act","reload"]},
+{t:"管理画面（管理者）", s:"設定 › 管理（管理者）", kw:"管理 管理者 承認 お知らせ 辞書 タグ", j:["act","adminhub"], adm:1},
+{t:"当日チェック（管理者）", s:"設定 › 管理（管理者）", kw:"当日チェック 管理 管理者 件数", j:["act","daycheck"], adm:1},
+{t:"更新履歴（管理者）", s:"設定 › 管理（管理者）", kw:"更新履歴 管理 管理者 外部AI 第三者", j:["act","chglog"], adm:1},
+{t:"管理トークン（管理者）", s:"設定 › 管理（管理者）", kw:"管理トークン ゲートウェイ 鍵 管理 管理者", j:["act","admintoken"], adm:1},
+{t:"イベント管理（管理者）", s:"設定 › 管理（管理者）", kw:"イベント管理 編集 不備 管理 管理者", j:["act","defects"], adm:1},
+{t:"使い方を開く", s:"設定 › 案内", kw:"使い方 ヘルプ 説明 案内", j:["act","help"]},
+{t:"画像スタジオ", s:"設定 › 案内", kw:"画像 スケジュール画像 スタジオ 作成", j:["act","imghub"]},
+{t:"ドルヲタ用語集", s:"設定 › 案内", kw:"用語集 言葉 意味 ドルヲタ", j:["act","glossary"]},
+{t:"好きなジャンル", s:"好み", kw:"ジャンル カテゴリ 好み", j:["pf","好きなジャンル"]},
+{t:"気になるアーティスト", s:"好み", kw:"アーティスト 推し 好み", j:["pf","気になるアーティスト"]},
+{t:"よく行くエリア", s:"好み", kw:"エリア 地域 好み", j:["pf","よく行くエリア"]},
+{t:"こだわり", s:"好み", kw:"こだわり 条件 好み", j:["pf","こだわり"]},
+{t:"表示の設定", s:"好み", kw:"表示 一覧 形式 期間 トップ帯 最初のページ 好み", j:["pf","表示の設定"]},
+{t:"マイタイムテーブル（好み）", s:"好み", kw:"マイTT マイタイムテーブル 好み", j:["pf","マイタイムテーブル"]},
+{t:"撮影した枠", s:"好み", kw:"撮影 枠 画像 好み", j:["pf","撮影した枠"]},
+{t:"画像の共有", s:"好み", kw:"画像 共有 SNS 好み", j:["pf","画像の共有"]}
+];
+var setSearchQuery="";
+function setSearchResultsHTML(q){
+  q=String(q||"").trim(); if(!q) return "";
+  var nq=normSearch(q);
+  var hits=SETTINGS_INDEX.filter(function(e){ if(e.adm && !(typeof kgAdminOn==="function" && kgAdminOn())) return false; return normSearch(e.t+" "+(e.kw||"")).indexOf(nq)>=0; }).slice(0, 12);
+  if(!hits.length) return '<p style="font-size:13px;color:var(--muted);margin:8px 2px">見つかりませんでした。言葉を変えて試してください。</p>';
+  return hits.map(function(e){ var i=SETTINGS_INDEX.indexOf(e); return '<button type="button" class="set-row" data-setjump="'+i+'"><span>'+esc(e.t)+'<span class="set-sub">'+esc(e.s)+'</span></span><span class="set-go">›</span></button>'; }).join("");
+}
+function setJumpTo(e){
+  if(!e) return;
+  var kind=e.j[0], arg=e.j[1];
+  if(kind==="act"){ settingsAction(arg); return; }
+  if(kind==="pf"){
+    closeSettings();
+    var pt=document.querySelector('.view-tab[data-view="prefs"]'); if(pt) pt.click();
+    setTimeout(function(){ var secs=document.querySelectorAll(".pf-sec"); for(var i=0; i<secs.length; i++){ var h3=secs[i].querySelector("h3"); if(h3 && h3.textContent.indexOf(arg)===0){ secs[i].scrollIntoView({block:"start"}); secs[i].classList.add("set-flash"); (function(el){ setTimeout(function(){ el.classList.remove("set-flash"); }, 2000); })(secs[i]); break; } } }, 350);
+    return;
+  }
+  var panel=document.getElementById("setPanel"); if(!panel) return;
+  var el=null;
+  if(kind==="tog") el=panel.querySelector('[data-set-tog="'+arg+'"]');
+  else if(kind==="sec"){ panel.querySelectorAll(".set-sec").forEach(function(x){ if(!el && x.textContent===arg) el=x; }); }
+  else { panel.querySelectorAll(".set-row").forEach(function(x){ if(!el && x.textContent.indexOf(arg)>=0) el=x; }); }
+  if(el){ el.scrollIntoView({block:"center"}); el.classList.add("set-flash"); setTimeout(function(){ el.classList.remove("set-flash"); }, 2000); }
+}
 function renderSettings(){
   var panel=document.getElementById("setPanel"); if(!panel) return;
   function togRow(key, main, sub, on){
@@ -17816,6 +17893,7 @@ function renderSettings(){
   }
   var h='<div class="ps-closebar"><button type="button" class="ps-close" data-set-back aria-label="前のページに戻る" style="width:auto;min-width:64px;height:36px;border-radius:999px;font-size:13px;font-weight:700;padding:0 12px">← 戻る</button><span style="font-weight:700;padding:8px 4px">設定</span><button type="button" class="ps-close" data-set-close aria-label="閉じる">✕</button></div>';
   h+='<div style="padding:4px 16px 20px">';
+  h+='<div style="margin:2px 0 10px"><input type="search" id="setSearchInput" placeholder="設定を探す（例: 地図、特集、切替、日付行）" value="'+esc(setSearchQuery)+'" style="width:100%;padding:11px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--ink);font-size:15px"><div id="setSearchResults">'+setSearchResultsHTML(setSearchQuery)+'</div></div>';
   h+='<div class="set-sec">起動</div>';
   var svCur=prefs.startView||"list"; if(svCur==="feed") svCur="timeline"; if(svCur==="home") svCur="list";
   [["list","トップ（通常）","いつもの最初の画面で開きます"],["all","イベント","イベント一覧で開きます"],["oshi","推しが出る","推しが出る公演で開きます"],["timeline","タイムライン","タイムラインで開きます"],["calendar","カレンダー","カレンダーで開きます"],["plan","回しプラン","回しプランで開きます"],["mytt","マイタイムテーブル","マイタイムテーブルで開きます"],["lognote","推し活ノート","推し活ノートで開きます"]].forEach(function(o){
@@ -20793,7 +20871,10 @@ function closeProfSheet(){
   var sh=document.getElementById("setSheet"); if(!sh) return;
   sh.addEventListener("click", function(e){ if(e.target===sh) closeSettings(); });
   var panel=document.getElementById("setPanel"); if(!panel) return;
+  panel.addEventListener("input", function(e){ if(e.target && e.target.id==="setSearchInput"){ setSearchQuery=e.target.value; var r=document.getElementById("setSearchResults"); if(r) r.innerHTML=setSearchResultsHTML(setSearchQuery); } });
   panel.addEventListener("click", function(e){
+    var sj=e.target.closest("[data-setjump]");
+    if(sj){ setJumpTo(SETTINGS_INDEX[Number(sj.getAttribute("data-setjump"))]); return; }
     if(e.target.closest("[data-set-back]")){ closeSettings(); if(kgSetPrevView && kgSetPrevView!==view){ var bt=document.querySelector('.view-tab[data-view="'+kgSetPrevView+'"]'); if(bt) bt.click(); } return; }
     if(e.target.closest("[data-set-close]")){ closeSettings(); return; }
     var svw2=e.target.closest("[data-set-startview]");
