@@ -1140,6 +1140,20 @@
   async function roleRegistryRead(){ if(!syncReady()) throw backendMissing(); var v=await kvGet(await roleRegistryKey()); return (v && Array.isArray(v.accounts)) ? v.accounts : []; }
   async function roleRegistryWrite(accounts){ await kvSet(await roleRegistryKey(), {accounts:accounts, updatedAt:Date.now()}); }
   function roleLabel(role){ return role==='artist'? 'アーティスト' : role==='venue'? '会場' : '主催者'; }
+  /* コード発行・再発行・無効化に合わせて、ガイド側プロフィールの「公認」
+     フラグ（vf）を GAS（kg-editor の profileVerify）へ依頼する。
+     失敗しても発行処理自体は止めない（2026-12-09）。 */
+  function notifyProfileVerify(role, linkName, on){
+    try {
+      if (typeof window.KGSendPayload !== 'function' || !linkName) return;
+      var p = window.KGSendPayload({
+        kind: 'profileVerify', profileKind: role, targetName: linkName,
+        verified: on ? 1 : 0, submitter: 'admin',
+        _subject: '【公認フラグ】' + linkName, _template: 'table', _captcha: 'false'
+      });
+      if (p && p.catch) p.catch(function () {});
+    } catch (e) { /* フラグの失敗で発行は止めない */ }
+  }
   async function issueRoleCode(role, linkName, email){
     var accounts=await roleRegistryRead();
     var dup=accounts.find(function(a){ return a.status==='active' && a.role===role && a.linkName===linkName; });
@@ -1149,6 +1163,7 @@
     await idxSet('c:', ch, acct);
     accounts.push({acct:acct, role:role, linkName:linkName, contactEmail:email||'', issuedAt:now, status:'active'});
     await roleRegistryWrite(accounts);
+    notifyProfileVerify(role, linkName, true);
     return code;
   }
   async function changeRoleLink(entry, newName){
@@ -1157,6 +1172,10 @@
     var accounts=await roleRegistryRead();
     accounts.forEach(function(a){ if(a.acct===entry.acct) a.linkName=newName; });
     await roleRegistryWrite(accounts);
+    if (entry.status === 'active' && entry.linkName && entry.linkName !== newName) {
+      notifyProfileVerify(entry.role, entry.linkName, false);
+      notifyProfileVerify(entry.role, newName, true);
+    }
   }
   async function revokeRoleCode(entry){
     var d=await memberDoc(entry.acct);
@@ -1166,6 +1185,7 @@
     var accounts=await roleRegistryRead();
     accounts.forEach(function(a){ if(a.acct===entry.acct) a.status='revoked'; });
     await roleRegistryWrite(accounts);
+    notifyProfileVerify(entry.role, entry.linkName, false);
   }
   async function reissueRoleCode(entry){
     await memberSetMeta(entry.acct, {roleStatus:'active'});
@@ -1173,6 +1193,7 @@
     var accounts=await roleRegistryRead(); var now=Date.now();
     accounts.forEach(function(a){ if(a.acct===entry.acct){ a.status='active'; a.issuedAt=now; } });
     await roleRegistryWrite(accounts);
+    notifyProfileVerify(entry.role, entry.linkName, true);
     return code;
   }
   function fmtDay(t){ if(!t) return '—'; var d=new Date(t); return d.getFullYear()+'/'+(d.getMonth()+1)+'/'+d.getDate(); }

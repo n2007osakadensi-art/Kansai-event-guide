@@ -219,12 +219,12 @@
     var sb2 = $('kp-send'); sb2.disabled = false; sb2.style.opacity = '';
     cur = { kind: kind, name: name };
     var db = $('kp-delete');
-    if (db) { db.style.display = (name && (function () { try { return localStorage.getItem('kg_admin_mode_v1') === '1'; } catch (e) { return false; } })()) ? '' : 'none'; db.textContent = 'このプロフィールを削除'; db.dataset.armed = ''; }
+    if (db) { db.style.display = (name && kind !== 'organizer' && (function () { try { return localStorage.getItem('kg_admin_mode_v1') === '1'; } catch (e) { return false; } })()) ? '' : 'none'; db.textContent = 'このプロフィールを削除'; db.dataset.armed = ''; }
     imgState = {};
-    var data = kind === 'artist' ? bridge.getArtistProfile(name) : bridge.getVenueProfile(name);
+    var data = kind === 'artist' ? bridge.getArtistProfile(name) : (kind === 'organizer' ? bridge.getOrganizerProfile(name) : bridge.getVenueProfile(name));
     var p = data.profile || {};
     var ownProf = kpOwnRole(kind, name);
-    $('kp-title').textContent = ownProf ? '自分のプロフィールを編集' : (kind === 'artist' ? 'アーティスト' : '会場') + 'プロフィールの追加・修正';
+    $('kp-title').textContent = ownProf ? '自分のプロフィールを編集' : (kind === 'artist' ? 'アーティスト' : (kind === 'organizer' ? '主催者' : '会場')) + 'プロフィールの追加・修正';
     var mn = $('kp-mainnote'); if (mn) mn.textContent = ownProf ? KP_NOTE_OWN : KP_NOTE_DEFAULT;
     var sb3 = $('kp-send'); if (sb3) sb3.textContent = ownProf ? '保存する' : '送信する';
     var h = '<p style="margin:6px 0 0;font-size:15px;font-weight:700">' + esc(name) + '</p>';
@@ -249,6 +249,11 @@
         + '<textarea id="kp-f-mtext">' + esc((p.m || []).map(memberLine).join('\n')) + '</textarea>'
         + '<div class="kp-mbtns"><button type="button" id="kp-m2rows">テキストを行形式に反映</button><button type="button" id="kp-m2text">行形式をテキストに書き出す</button></div>'
         + '<p class="kp-note">1行に1人「名前 | 役割 | X | Instagram | 所属グループ」の形式です。テンプレートを作って貼り付けるのに使えます。テキストを書き換えた場合は、そのまま送信するとテキスト側の内容が優先されます。</p>';
+    } else if (kind === 'organizer') {
+      h += field('公式サイト', 'kp-f-w', p.w || '');
+      h += field('X', 'kp-f-x', p.x || '');
+      h += field('Instagram', 'kp-f-i', p.i || '');
+      h += field('紹介文', 'kp-f-p', p.p || '', true);
     } else {
       h += imgWidgetHTML('header', 'ヘッダー画像', p.hi || '', false, false);
       h += field('住所', 'kp-f-ad', p.ad || '');
@@ -372,6 +377,13 @@
       };
       var avIns = imgInstruction('avatar');
       if (avIns) payload.avatarImage = avIns;
+    } else if (cur.kind === 'organizer') {
+      payload = {
+        kind: 'organizerProfile', targetName: cur.name,
+        linkWeb: val('kp-f-w'), linkX: val('kp-f-x'),
+        linkInstagram: val('kp-f-i'), profileText: val('kp-f-p'),
+        source: val('kp-f-src'), notes: val('kp-f-note')
+      };
     } else {
       payload = {
         kind: 'venueProfile', targetName: cur.name,
@@ -384,7 +396,7 @@
       if (hdIns) payload.headerImage = hdIns;
     }
     payload.submitter = (function () { try { if (localStorage.getItem('kg_admin_mode_v1') === '1') return 'admin'; var s = JSON.parse(localStorage.getItem('kg_member_session_v2') || 'null'); if (s && s.acct) return 'member:' + String(s.acct).slice(0, 12); } catch (e) {} return 'guest'; })();
-    payload._subject = '【プロフィール修正】' + (cur.kind === 'artist' ? 'アーティスト' : '会場') + '：' + cur.name;
+    payload._subject = '【プロフィール修正】' + (cur.kind === 'artist' ? 'アーティスト' : (cur.kind === 'organizer' ? '主催者' : '会場')) + '：' + cur.name;
     payload._template = 'table';
     payload._captcha = 'false';
     /* 送信の実経路（2026-12-09）: イベント編集と同じ共通経路
