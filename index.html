@@ -1948,7 +1948,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v723';
+  window.__kgShell='v724';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -20318,16 +20318,31 @@ function tlHandleOf(prof, kind){
   return "";
 }
 function tlAccountOf(ev){
-  var perfs = ev._perfList || [];
-  for (var i = 0; i < perfs.length; i++) {
-    var ap = artistProfileFor(perfs[i]);
-    if (ap) return { kind: "artist", name: perfs[i], prof: ap };
+  /* 表示アカウントは「見る人との関係の強さ」で選ぶ（v724、Kota指摘）。
+     以前は出演者リストの先頭のプロフィール持ちをそのまま出していて、
+     複数出演の公演では関係の薄いアカウントが投稿者のように見えた。
+     優先順: 推し出演 → フォロー中の会場・主催者 → よく見ている出演者
+     （裏側で積み上がる学習カウント） → 先頭の出演者 → 会場・主催者 */
+  var best=null;
+  function consider(kind, name, prof, score){
+    if(!prof) return;
+    if(!best || score>best.score) best={kind:kind, name:name, prof:prof, score:score};
   }
-  if (ev.venue) {
-    var vp = venueProfileFor(ev.venue);
-    if (vp) return { kind: "venue", name: ev.venue, prof: vp };
+  var perfs=ev._perfList||[];
+  for(var i=0;i<perfs.length;i++){
+    var p=perfs[i], ap=artistProfileFor(p);
+    if(!ap) continue;
+    var lc=(typeof learn!=="undefined" && learn && learn.artists)? (learn.artists[p]||0) : 0;
+    var sc=100-Math.min(i,90);
+    if(lc>0) sc=Math.max(sc, 300+Math.min(lc,50));
+    if(oshiNameHit(p)) sc=1000+Math.min(lc,50);
+    consider("artist", p, ap, sc);
   }
-  return null;
+  if(ev.venue) consider("venue", ev.venue, venueProfileFor(ev.venue), followHas("venue", ev.venue)? 700 : 50);
+  if(ev.organizerName && typeof organizerProfiles!=="undefined" && organizerProfiles){
+    consider("organizer", ev.organizerName, organizerProfiles[ev.organizerName]||null, followHas("organizer", ev.organizerName)? 700 : 40);
+  }
+  return best? {kind:best.kind, name:best.name, prof:best.prof} : null;
 }
 function tlAcctHeadOn(){
   return !(typeof prefs !== "undefined" && prefs && prefs.tlAcctHead === false);
