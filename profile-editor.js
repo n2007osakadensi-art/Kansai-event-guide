@@ -232,6 +232,7 @@
       h += imgWidgetHTML('avatar', 'アイコン画像', p.av || '', true, true);
       h += '<label for="kp-f-cat">カテゴリ</label><select id="kp-f-cat"><option value="">（未設定）</option>' + ['アイドル','メンズアイドル','メンズ地下アイドル','ユニドル','音楽','バンド','ガールズバンド','ダンス','ダンスボーカル','食フェス','バル','マルシェ','ハンドメイド','学祭','文化祭','お笑い','地域まつり','舞台・その他','スポーツ','イルミネーション','展示・展覧会','体験・ワークショップ','コスプレ','DJ','アニクラ','歌い手','踊り手','ファッションショー','撮影会'].map(function (c) { return '<option value="' + c + '"' + (c === (p.c || data.cat || '') ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select>';
       h += field('読み（カタカナ）', 'kp-f-rd', data.reading || '');
+      h += field('ガイドID（@の後ろ。半角英数字と _ . のみ）', 'kp-f-h', p.h || '');
       h += field('公式サイト', 'kp-f-w', p.w || '');
       h += field('X', 'kp-f-x', p.x || '');
       h += field('Instagram', 'kp-f-i', p.i || '');
@@ -250,6 +251,7 @@
         + '<div class="kp-mbtns"><button type="button" id="kp-m2rows">テキストを行形式に反映</button><button type="button" id="kp-m2text">行形式をテキストに書き出す</button></div>'
         + '<p class="kp-note">1行に1人「名前 | 役割 | X | Instagram | 所属グループ」の形式です。テンプレートを作って貼り付けるのに使えます。テキストを書き換えた場合は、そのまま送信するとテキスト側の内容が優先されます。</p>';
     } else if (kind === 'organizer') {
+      h += field('ガイドID（@の後ろ。半角英数字と _ . のみ）', 'kp-f-h', p.h || '');
       h += field('公式サイト', 'kp-f-w', p.w || '');
       h += field('X', 'kp-f-x', p.x || '');
       h += field('Instagram', 'kp-f-i', p.i || '');
@@ -259,6 +261,7 @@
       h += field('住所', 'kp-f-ad', p.ad || '');
       h += field('ジャンル', 'kp-f-gn', p.gn || '');
       h += field('施設種別', 'kp-f-tp', p.tp || '');
+      h += field('ガイドID（@の後ろ。半角英数字と _ . のみ）', 'kp-f-h', p.h || '');
       h += field('公式サイト', 'kp-f-ws', p.ws || '');
       h += field('X', 'kp-f-x', p.x || '');
       h += field('Instagram', 'kp-f-ig', p.ig || '');
@@ -346,6 +349,7 @@
   $('kp-cancel').addEventListener('click', close);
   ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
   function val(id) { var el = $(id); return el ? el.value.trim() : ''; }
+  function kpGuideId() { return val('kp-f-h').replace(/^@+/, '').replace(/[^A-Za-z0-9_.]/g, ''); }
   $('kp-delete').addEventListener('click', async function () {
     var db2 = $('kp-delete');
     if (!cur.name) return;
@@ -366,7 +370,7 @@
       var members = srcMembers.map(function (mb) { var o = { name: mb.n, role: mb.r, x: mb.x, instagram: mb.i, group: mb.g }; if (mb.iconImg) o.iconImage = mb.iconImg; return o; });
       var membersText = members.map(function (mb) { return [mb.name, mb.role, mb.x, mb.instagram, mb.group].join('｜'); }).join('\n');
       payload = {
-        kind: 'artistProfile', targetName: cur.name,
+        kind: 'artistProfile', targetName: cur.name, guideId: kpGuideId(),
         category: val('kp-f-cat'), linkWeb: val('kp-f-w'), linkX: val('kp-f-x'),
         linkInstagram: val('kp-f-i'), linkTikTok: val('kp-f-t'), profileText: val('kp-f-p'),
         aliases: val('kp-f-al') ? val('kp-f-al').split(/[、,，]/).map(function (x) { return x.trim(); }).filter(Boolean) : [],
@@ -379,14 +383,14 @@
       if (avIns) payload.avatarImage = avIns;
     } else if (cur.kind === 'organizer') {
       payload = {
-        kind: 'organizerProfile', targetName: cur.name,
+        kind: 'organizerProfile', targetName: cur.name, guideId: kpGuideId(),
         linkWeb: val('kp-f-w'), linkX: val('kp-f-x'),
         linkInstagram: val('kp-f-i'), profileText: val('kp-f-p'),
         source: val('kp-f-src'), notes: val('kp-f-note')
       };
     } else {
       payload = {
-        kind: 'venueProfile', targetName: cur.name,
+        kind: 'venueProfile', targetName: cur.name, guideId: kpGuideId(),
         address: val('kp-f-ad'), genre: val('kp-f-gn'), type: val('kp-f-tp'),
         linkWeb: val('kp-f-ws'), linkX: val('kp-f-x'), linkInstagram: val('kp-f-ig'),
         access: val('kp-f-ac'), capacity: val('kp-f-cp'), hours: val('kp-f-hr'),
