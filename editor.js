@@ -147,7 +147,7 @@
     field('出演メンバー（グループの一部だけ出る場合のみ。「、」区切り）', '<input id="ke-appearing" type="text">') +
     field('欠席メンバー（告知で欠席が分かっている場合のみ。「、」区切り）', '<input id="ke-absent" type="text">') +
     sec('6 カテゴリ') +
-    field('カテゴリ（複数選択可。主は選び直さず「主にする」で変更できます）', '<div id="ke-cat-chips" class="ke-chips"></div><input id="ke-category" type="hidden">') +
+    field('カテゴリ（複数選択可。主は選び直さず「主へ」で変更できます）', '<div id="ke-cat-chips" class="ke-chips"></div><input id="ke-category" type="hidden">') +
     '<p class="mini">追加カテゴリも上のチップで選べます（最初に選んだものが主カテゴリ、残りが追加カテゴリになります）。</p><textarea id="ke-categories" style="display:none"></textarea><div id="ke-cats-chips" style="display:none"></div>' +
     field('サブカテゴリ', '<div id="ke-subs-chips" class="ke-chips"></div><textarea id="ke-subcategories" style="display:none"></textarea><p class="mini">サブカテゴリは、スポーツ・ダンス・舞台・その他・お笑い・地域まつりを選んだときだけ出ます（親ごとに1つまで）。</p>') +
     '<label class="chk"><input id="ke-collab" type="checkbox"> コラボカフェ</label>' +
@@ -291,8 +291,8 @@
   /* ---------- v164: カテゴリのチップ選択・節の折りたたみ・送信済み一覧 ---------- */
   var style3 = document.createElement('style');
   style3.textContent = '#kg-editor .ke-chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 4px}'
-    + '#kg-editor .ke-chip{border:1px solid var(--line,#bbb);background:var(--surface,#fff);color:var(--ink,#222);border-radius:999px;padding:6px 12px;font-size:13.5px;min-height:36px;cursor:pointer}'
-    + '#kg-editor .ke-chip.on{background:var(--accent,#333);color:var(--accent-ink,#fff);border-color:var(--accent,#333);font-weight:700}'
+    + '#kg-editor .ke-chip{border:1px solid var(--line,#bbb);background:var(--surface,#fff);color:var(--ink,#222);border-radius:999px;padding:6px 12px;font-size:13.5px;min-height:36px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}'
+    + '#kg-editor .ke-chip.on{background:var(--accent,#333);color:var(--accent-ink,#fff);border-color:var(--accent,#333)}'
     + '#kg-editor .ke-sec-body{display:none}'
     + '#kg-editor .ke-sec-body.open{display:block;background:var(--surface,#fff);border:1px solid var(--line,#ddd);border-radius:14px;padding:4px 14px 14px;margin-top:8px}'
     + '#kg-editor .ke-jumpbar{position:sticky;top:44px;z-index:4;background:var(--bg,#f6f6f4);padding:6px 0;border-bottom:1px solid var(--line,#ddd)}'
@@ -361,27 +361,39 @@
           if (i >= 0) selCats.splice(i, 1); else selCats.push(c);
           syncCatFieldsFromSel(); renderCatChips(); renderSubChips();
         });
-        /* 選択を変えずに主だけを入れ替えるための「主にする」を内蔵する
-           （2026-12-09 Kota指摘: 主を変えるのに選び直しが必要だった） */
+        /* 選択を変えずに主だけを入れ替えるための「主へ」を内蔵する
+           （2026-12-09 Kota指摘: 主を変えるのに選び直しが必要だった）。
+           ラベル・主印・「主へ」は常に同じ幅で置き、表示/非表示は
+           visibility で切り替える。選択状態でチップの幅が変わると
+           並びが組み替わり、連続タップが別のチップに流れて誤選択に
+           なる（アイドルが勝手に選ばれる不具合の主因）ため、幅を
+           状態で変えないことが対策になる */
         b.textContent = '';
         var lab = document.createElement('span'); lab.textContent = c;
+        var mark = document.createElement('span');
+        mark.textContent = '主';
+        mark.style.cssText = 'display:inline-block;min-width:20px;text-align:center;font-size:11px;margin-left:6px;padding:1px 0;border:1px solid currentColor;border-radius:999px;visibility:hidden';
         var prom = document.createElement('span');
-        prom.textContent = '主にする';
-        prom.style.cssText = 'font-size:11px;margin-left:7px;padding:1px 7px;border:1px solid currentColor;border-radius:999px;opacity:.85';
+        prom.textContent = '主へ';
+        prom.title = '主カテゴリにする';
+        prom.style.cssText = 'font-size:11px;margin-left:6px;padding:1px 7px;border:1px solid currentColor;border-radius:999px;opacity:.85;visibility:hidden';
         prom.addEventListener('click', function (e) {
           e.stopPropagation();
           var i = selCats.indexOf(c);
           if (i > 0) { selCats.splice(i, 1); selCats.unshift(c); syncCatFieldsFromSel(); renderCatChips(); renderSubChips(); }
         });
-        b.appendChild(lab); b.appendChild(prom);
-        b._catLab = lab; b._catProm = prom;
+        b.appendChild(lab); b.appendChild(mark); b.appendChild(prom);
+        b._catLab = lab; b._catMark = mark; b._catProm = prom;
         catChipBtns[c] = b; box.appendChild(b);
       }
       var idx = selCats.indexOf(c);
       b.className = 'ke-chip' + (idx >= 0 ? ' on' : '');
-      if (b._catLab) b._catLab.textContent = idx === 0 ? c + '（主）' : c;
-      if (b._catProm) b._catProm.style.display = idx > 0 ? '' : 'none';
+      if (b._catMark) b._catMark.style.visibility = idx === 0 ? 'visible' : 'hidden';
+      if (b._catProm) b._catProm.style.visibility = idx > 0 ? 'visible' : 'hidden';
     });
+    /* 自己点検（対策）: フィールドと選択状態がずれていたら、
+       選択状態（selCats）を正としてフィールドを書き直す */
+    if ($('ke-category') && ($('ke-category').value !== (selCats[0] || '') || lines('ke-categories').join('\n') !== selCats.slice(1).join('\n'))) syncCatFieldsFromSel();
   }
   function renderCatsChips() { /* 単一チップ群へ統合済み（renderCatChips が両方を描く） */ }
   function renderSubChips() {
