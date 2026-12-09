@@ -1900,7 +1900,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v691';
+  window.__kgShell='v692';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -9958,13 +9958,6 @@ function daySwitchHTML(ev){
     ctl='<select id="kgDaySel" style="width:100%;min-height:44px;font-size:14px"><option value="">まとめ（全日程）</option>'+days.map(function(d2){
       return '<option value="'+esc(dayKeyOf(d2))+'"'+(dayKeyOf(d2)===cur? " selected": "")+'>'+esc(lbl(d2))+'</option>';
     }).join("")+'</select>';
-  } else if(style==="menu"){
-    var curLbl= cur? lbl(dayEntryByKey(ev, cur)||days[0]): "まとめ（全日程）";
-    ctl='<div><button type="button" class="mini-btn" data-daymenu="1" style="width:100%;min-height:44px;text-align:left">'+esc(curLbl)+' ▾</button>'
-      + '<div class="kg-day-menu-list" data-daymenu-list hidden>'
-      + '<button type="button" class="df-chip'+(cur===""?" on":"")+'" data-daykey="">まとめ（全日程）</button>'
-      + days.map(function(d2){ return '<button type="button" class="df-chip'+(dayKeyOf(d2)===cur?" on":"")+'" data-daykey="'+esc(dayKeyOf(d2))+'">'+esc(lbl(d2))+'</button>'; }).join("")
-      + '</div></div>';
   } else if(style==="list"){
     ctl='<div class="kg-day-list">'
       + '<button type="button" class="df-chip'+(cur===""?" on":"")+'" data-daykey="">まとめ（全日程）</button>'
@@ -9975,7 +9968,8 @@ function daySwitchHTML(ev){
       + '<button type="button" class="df-chip'+(cur===""?" on":"")+'" data-daykey="">まとめ</button>'
       + days.map(function(d2){ return '<button type="button" class="df-chip'+(dayKeyOf(d2)===cur?" on":"")+'" data-daykey="'+esc(dayKeyOf(d2))+'">'+esc(fmtDate(d2.date))+'</button>'; }).join("")
       + '</div>';
-  } else if(style==="slide"){
+  } else {
+    /* スライド（旧ボタン・スワイプを統合）: 日付カードを横に滑らせて選ぶ */
     function card(d2, key, sub){
       return '<button type="button" class="kg-day-card'+(key===cur?" on":"")+'" data-daykey="'+esc(key)+'"><span class="dc-d">'+esc(d2? fmtDate(d2.date) : "まとめ")+'</span><span class="dc-p">'+esc(sub||"")+'</span></button>';
     }
@@ -9983,19 +9977,13 @@ function daySwitchHTML(ev){
       + card(null, "", "全日程")
       + days.map(function(d2){ var sub=(d2._perfList&&d2._perfList[0]) || (d2._texts&&d2._texts[0]) || ""; return card(d2, dayKeyOf(d2), sub); }).join("")
       + '</div>';
-  } else {
-    /* buttons / swipe（PCではボタン形）: 横並びのチップ列 */
-    ctl='<div class="kg-day-btns">'
-      + '<button type="button" class="df-chip'+(cur===""?" on":"")+'" data-daykey="">まとめ</button>'
-      + days.map(function(d2){ return '<button type="button" class="df-chip'+(dayKeyOf(d2)===cur?" on":"")+'" data-daykey="'+esc(dayKeyOf(d2))+'">'+esc(fmtDate(d2.date))+'</button>'; }).join("")
-      + '</div>';
   }
-  var styleOpts=[["dropdown","ドロップダウン"],["menu","メニュー"],["buttons","ボタン"],["list","リスト"],["tabs","タブ"],["slide","スライド"],["swipe","スワイプ"]];
+  var styleOpts=[["dropdown","ドロップダウン"],["list","リスト"],["tabs","タブ"],["slide","スライド"]];
   return '<div id="kgDaySection"><div style="display:flex;align-items:center;gap:8px;margin:20px 0 8px"><h3 style="font-size:15px;margin:0">日程ごとの内容</h3>'
     + '<label style="margin-left:auto;font-size:12px;color:var(--muted)">切替方法 <select id="kgDayStyleSel" style="min-height:32px;font-size:12.5px">'
     + styleOpts.map(function(o){ return '<option value="'+o[0]+'"'+(myttSwitchStyle()===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")
     + '</select></label></div>'
-    + '<p style="font-size:12.5px;color:var(--muted);margin:0 0 8px">日付を選ぶと、その日の出演者・詳細・タイムテーブルを表示します。左右スワイプでも日付を切り替えられます。切替方法はマイタイムテーブルの設定と共通です。</p>'
+    + '<p style="font-size:12.5px;color:var(--muted);margin:0 0 8px">日付を選ぶと、その日の出演者・詳細・タイムテーブルを表示します。左右スワイプでも日付を切り替えられます。切替方法は設定→表示とマイタイムテーブルの設定と共通です。</p>'
     + '<div id="kgDaySwitchWrap">'+ctl
     + '<div id="kgDayBody">'+dayBodyHTML(dayEntryByKey(ev, cur))+'</div></div></div>';
 }
@@ -11645,7 +11633,7 @@ function loadPrefs(){
       p.tlFollowSort = o.tlFollowSort==="new" ? "new" : "date";
       /* マイTTの設定（v451で許可リスト入り。入れないと再読み込み・同期のたびに消える） */
       p.myttViewDefault = o.myttViewDefault==="time" ? "time" : "venue";
-      p.myttSwitchStyle = ["swipe","buttons","dropdown","menu","list","tabs","slide"].indexOf(o.myttSwitchStyle)>=0 ? o.myttSwitchStyle : "dropdown"; p.periodStyle = o.periodStyle==="split" ? "split" : "single"; p.listStyle = ["rows","calendar"].indexOf(o.listStyle)>=0 ? o.listStyle : "cards";
+      p.myttSwitchStyle = o.myttSwitchStyle==="menu" ? "list" : (o.myttSwitchStyle==="buttons"||o.myttSwitchStyle==="swipe") ? "slide" : (["dropdown","list","tabs","slide"].indexOf(o.myttSwitchStyle)>=0 ? o.myttSwitchStyle : "dropdown"); p.periodStyle = o.periodStyle==="split" ? "split" : "single"; p.listStyle = ["rows","calendar"].indexOf(o.listStyle)>=0 ? o.listStyle : "cards";
       p.myttTkMinDefault = (typeof o.myttTkMinDefault==="number") ? o.myttTkMinDefault : null;
       p.myttMarginMin = (typeof o.myttMarginMin==="number") ? o.myttMarginMin : null;
       p.myttNoticesOff=!!o.myttNoticesOff; p.myttGuideOff=!!o.myttGuideOff; p.myttGapOff=!!o.myttGapOff; p.myttCdOff=!!o.myttCdOff; p.myttTkDefault=!!o.myttTkDefault; p.myttShareTk=!!o.myttShareTk; p.myttAllVenuesOff=!!o.myttAllVenuesOff; p.mpMergeFlow=!!o.mpMergeFlow; p.myttSwipeJump=(o.myttSwipeJump!==false);
@@ -16428,7 +16416,7 @@ function myttSettingsHTML(){
   h+='<button type="button" class="mytt-setrow" data-mytt-set-toggle="cd"><span>カウントダウン表示（秒まで動く）</span><span class="ms-state">'+(prefs.myttCdOff?"オフ":"オン")+'</span></button>';
   h+='<div class="mytt-setlabel">カスタマイズ</div>';
   h+=myttOptRow("表を開いたときの表示", "view", [{v:"venue",t:"会場別"},{v:"time",t:"時間順"}], prefs.myttViewDefault==="time"?"time":"venue");
-  h+=myttOptRow("日付・会場・ステージの切り替え方法", "switch", [{v:"dropdown",t:"ドロップダウン"},{v:"menu",t:"メニュー"},{v:"buttons",t:"ボタン"},{v:"list",t:"リスト"},{v:"tabs",t:"タブ"},{v:"slide",t:"スライド"},{v:"swipe",t:"スワイプ"}], myttSwitchStyle());
+  h+=myttOptRow("日付・会場・ステージの切り替え方法", "switch", [{v:"dropdown",t:"ドロップダウン"},{v:"list",t:"リスト"},{v:"tabs",t:"タブ"},{v:"slide",t:"スライド"}], myttSwitchStyle());
   h+='<p class="ms-note">スワイプでの切り替え操作は、どの方式でも常に使えます。「スワイプ」方式は、スマホでは切り替え部品を隠してスワイプだけで切り替える形です（PCではボタン形になります）。</p>';
   h+='<button type="button" class="mytt-setrow" data-mytt-set-toggle="tkdef"><span>特典会・物販を最初から入れる</span><span class="ms-state">'+(prefs.myttTkDefault?"オン":"オフ")+'</span></button>';
   h+=myttOptRow("物販の既定の参加時間", "tkmin", [{v:"",t:"最後まで"},{v:"15",t:"15分"},{v:"30",t:"30分"},{v:"45",t:"45分"},{v:"60",t:"60分"}], (prefs.myttTkMinDefault==null?"":String(prefs.myttTkMinDefault)));
@@ -16449,11 +16437,11 @@ function myttSettingsHTML(){
    自体が邪魔なので出さない。切り替えは1つのコントロールに集約し、方式は
    ドロップダウン（既定）／ボタン（‹ ›）／スワイプ（ラベルのみ）から設定で選ぶ。
    スワイプ操作自体は全方式で併用できる。チップ列は方式としても持たない */
-function myttSwitchStyle(){ var s=prefs.myttSwitchStyle; return (s==="buttons"||s==="dropdown"||s==="menu"||s==="list"||s==="tabs"||s==="slide"||s==="swipe")? s : "dropdown"; }
+function myttSwitchStyle(){ var s=prefs.myttSwitchStyle; if(s==="menu") s="list"; if(s==="buttons"||s==="swipe") s="slide"; return (s==="dropdown"||s==="list"||s==="tabs"||s==="slide")? s : "dropdown"; }
 /* スワイプ方式の実効形（v452、Kota 2026-12-02 21:52）: スワイプ操作自体は全方式で常時有効。
    「スワイプ」方式はスマホでは切り替え部品を完全に隠すスワイプ専用。PCはスワイプできないのでボタン形で出す */
 function myttCoarsePointer(){ try{ return !!(window.matchMedia && window.matchMedia("(pointer:coarse)").matches); }catch(e){ return false; } }
-function myttEffStyle(){ var s=myttSwitchStyle(); if(s==="swipe" && !myttCoarsePointer()) return "buttons"; return s; }
+function myttEffStyle(){ return myttSwitchStyle(); }
 function myttSwipeOnlyTouch(){ return myttSwitchStyle()==="swipe" && myttCoarsePointer(); }
 function myttOptRow(label, key, options, cur){
   return '<div class="mytt-optrow"><span class="mo-label">'+label+'</span><span class="mo-opts">'+options.map(function(o){ return '<button type="button" class="mytt-opt'+(String(cur)===String(o.v)?" on":"")+'" data-mytt-set-choice="'+key+':'+o.v+'">'+o.t+'</button>'; }).join("")+'</span></div>';
@@ -17003,10 +16991,7 @@ function renderMytt(){
       if(evOrder.length>1){
         if(myttEffStyle()==="dropdown"){
           h+='<div class="mytt-evday" data-mytt-evgopager="'+esc(evid)+'"><div class="ed-ctl"><select class="mytt-pgsel" data-mytt-evgo-sel aria-label="この日のイベントを選ぶ">'+evOrder.map(function(xid){ var xe=allEvents.find(function(y){ return String(y.id)===String(xid); }); return '<option value="'+esc(xid)+'"'+(String(xid)===String(evid)?" selected":"")+'>'+esc(xe?xe.title:xid)+'</option>'; }).join("")+'</select></div></div>';
-        } else if(myttEffStyle()==="menu"){
-          h+='<div class="mytt-evday" data-mytt-evgopager="'+esc(evid)+'"><div class="ed-ctl"><button type="button" class="mini-btn" data-mytt-menubtn="evgo-'+esc(evid)+'">🎪 イベントを選ぶ ▾</button></div></div>';
-          h+='<div class="mytt-menu hidden" data-mytt-menu="evgo-'+esc(evid)+'">'+evOrder.map(function(xid){ var xe=allEvents.find(function(y){ return String(y.id)===String(xid); }); return '<button type="button" class="'+(String(xid)===String(evid)?"on":"")+'" data-mytt-evgo-jump="'+esc(xid)+'">'+esc(xe?xe.title:xid)+'</button>'; }).join("")+'</div>';
-        } else if(myttEffStyle()==="buttons"){
+        } else if(myttEffStyle()==="slide"){
           h+='<div class="mytt-evday" data-mytt-evgopager="'+esc(evid)+'"><div class="ed-ctl"><button type="button" class="mytt-pgbtn" data-mytt-evgo="-1" data-mytt-evgo-cur="'+esc(evid)+'" aria-label="前のイベント">‹</button><span class="mytt-pglabel mytt-pglabel-ev">'+esc(g.title)+'</span><button type="button" class="mytt-pgbtn" data-mytt-evgo="1" data-mytt-evgo-cur="'+esc(evid)+'" aria-label="次のイベント">›</button></div></div>';
         } else if(myttEffStyle()==="list"){
           h+='<div class="mytt-optlist">'+evOrder.map(function(xid){ var xe=allEvents.find(function(y){ return String(y.id)===String(xid); }); return '<button type="button" class="'+(String(xid)===String(evid)?"on":"")+'" data-mytt-evgo-jump="'+esc(xid)+'">'+esc(xe?xe.title:xid)+'</button>'; }).join("")+'</div>';
@@ -17205,8 +17190,7 @@ function myttStagePagerHTML(ev, evid, date, st, gateIdx){
   if(allSt.length<2) return "";
   var pinned=myttVenuePins()[evid]===st; var pinBtn='<button type="button" class="vsp-pin'+(pinned?" on":"")+'" data-mytt-vpin="'+esc(evid)+'" data-mytt-vpin-stage="'+esc(st)+'">'+(pinned?"📌 固定中":"📌 固定")+'</button>';
   if(myttEffStyle()==="dropdown") return '<span class="tk-pager"><select class="mytt-pgsel" data-mytt-stagesel="'+esc(evid)+'" aria-label="会場・ステージを選ぶ">'+allSt.map(function(s2){ return '<option value="'+esc(s2)+'"'+(s2===st?" selected":"")+'>'+esc(s2)+'</option>'; }).join("")+'</select>'+pinBtn+'</span>';
-  if(myttEffStyle()==="buttons") return '<span class="tk-pager"><button type="button" class="vsp-btn" data-mytt-tprev="'+esc(evid)+'" aria-label="前の会場">‹</button><span class="tk-pager-n">'+((gateIdx||0)+1)+'/'+allSt.length+'</span><button type="button" class="vsp-btn" data-mytt-tnext="'+esc(evid)+'" aria-label="次の会場">›</button>'+pinBtn+'</span>';
-  if(myttEffStyle()==="menu") return '<span class="tk-pager"><button type="button" class="mini-btn" data-mytt-menubtn="stage-'+esc(evid)+'">'+esc(st)+' ▾</button>'+pinBtn+'</span><span class="mytt-menu hidden" data-mytt-menu="stage-'+esc(evid)+'">'+allSt.map(function(s2){ return '<button type="button" class="'+(s2===st?"on":"")+'" data-mytt-stage="'+esc(evid+"|"+s2)+'">'+esc(s2)+'</button>'; }).join("")+'</span>';
+  if(myttEffStyle()==="slide") return '<span class="tk-pager"><button type="button" class="vsp-btn" data-mytt-tprev="'+esc(evid)+'" aria-label="前の会場">‹</button><span class="tk-pager-n">'+((gateIdx||0)+1)+'/'+allSt.length+'</span><button type="button" class="vsp-btn" data-mytt-tnext="'+esc(evid)+'" aria-label="次の会場">›</button>'+pinBtn+'</span>';
   if(myttEffStyle()==="list") return '<div class="mytt-optlist">'+allSt.map(function(s2){ return '<button type="button" class="'+(s2===st?"on":"")+'" data-mytt-stage="'+esc(evid+"|"+s2)+'">'+esc(s2)+'</button>'; }).join("")+'</div><div style="text-align:center">'+pinBtn+'</div>';
   if(myttEffStyle()==="tabs") return '<div class="mytt-opttabs">'+allSt.map(function(s2){ return '<button type="button" class="'+(s2===st?"on":"")+'" data-mytt-stage="'+esc(evid+"|"+s2)+'">'+esc(s2)+'</button>'; }).join("")+'</div><div style="text-align:center">'+pinBtn+'</div>';
   return '<span class="tk-pager"><span class="tk-pager-n">'+((gateIdx||0)+1)+'/'+allSt.length+'</span>'+pinBtn+'</span>';
@@ -17858,6 +17842,16 @@ function renderSettings(){
   h+='<div class="set-sub" style="padding:8px 2px 2px">イベント詳細に表示する地図の種類</div>';
   [["leaflet","アプリ内地図","いまの地図です（拠点・移動ルートつき）"],["google","Googleマップ","詳細の中でGoogleマップを表示します"],["yahoo","Yahoo!マップ","会場ごとにYahoo!マップを開きます"]].forEach(function(o){
     h+='<button type="button" class="set-row" data-set-mapprov="'+o[0]+'"><span>'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+(((prefs.detailMapProvider||"leaflet")===o[0])?'<span class="set-state on">選択中</span>':"")+'</button>';
+  });
+  h+='<div class="set-sub" style="padding:10px 2px 2px;font-weight:700">期間イベント・日付の切り替え</div>';
+  [["dropdown","ドロップダウン","選ぶ欄から日付を選びます"],["list","リスト","日付を縦に並べて選びます"],["tabs","タブ","タブで日付を切り替えます"],["slide","スライド","日付カードを横に滑らせて選びます"]].forEach(function(o){
+    h+='<button type="button" class="set-row" data-set-daystyle="'+o[0]+'"><span>日付の切替方法：'+o[1]+'<span class="set-sub">'+o[2]+'（イベント詳細とマイタイムテーブルで共通）</span></span>'+(myttSwitchStyle()===o[0]?'<span class="set-state on">選択中</span>':"")+'</button>';
+  });
+  [["single","1件にまとめて表示","期間全体を1件の公演として一覧に出します"],["split","日ごとに分けて表示","開催日ごとに分けて一覧に出します"]].forEach(function(o){
+    h+='<button type="button" class="set-row" data-set-periodstyle="'+o[0]+'"><span>期間イベントの表示：'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+((prefs.periodStyle||"single")===o[0]?'<span class="set-state on">選択中</span>':"")+'</button>';
+  });
+  [["legacy","そのまま（従来どおり）","「13日〜25日」のような日付範囲の行は日付行として扱いません"],["on","日付行を使う","「2026-12-13」のような日付行で日ごとに分けます"],["off","日付行を使わない","日付行があっても期間全体をまとめて扱います"]].forEach(function(o){
+    h+='<button type="button" class="set-row" data-set-daterows="'+o[0]+'"><span>日付行の扱い：'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+((prefs.periodDateRows||"legacy")===o[0]?'<span class="set-state on">選択中</span>':"")+'</button>';
   });
   h+=goRow("navedit", "上部タブの編集", "トップ・イベントは固定。その他のタブの並び替えと表示・非表示");
   h+=goRow("bnavedit", "下部ナビの編集", "トップ・使い方・設定は固定。真ん中のボタンは置き換え・並び替え・非表示ができます");
@@ -20806,6 +20800,12 @@ function closeProfSheet(){
     if(svw2){ prefs.startView=svw2.getAttribute("data-set-startview"); savePrefs(); renderSettings(); return; }
     var mpv=e.target.closest("[data-set-mapprov]");
     if(mpv){ prefs.detailMapProvider=mpv.getAttribute("data-set-mapprov"); savePrefs(); renderSettings(); return; }
+    var dsy=e.target.closest("[data-set-daystyle]");
+    if(dsy){ prefs.myttSwitchStyle=dsy.getAttribute("data-set-daystyle"); savePrefs(); renderSettings(); return; }
+    var dps=e.target.closest("[data-set-periodstyle]");
+    if(dps){ prefs.periodStyle=dps.getAttribute("data-set-periodstyle")==="split"? "split" : "single"; savePrefs(); renderSettings(); render(); return; }
+    var ddr=e.target.closest("[data-set-daterows]");
+    if(ddr){ var dv3=ddr.getAttribute("data-set-daterows"); prefs.periodDateRows=["legacy","on","off"].indexOf(dv3)>=0? dv3 : "legacy"; savePrefs(); renderSettings(); return; }
     var tg=e.target.closest("[data-set-tog]");
     if(tg){
       var k=tg.getAttribute("data-set-tog");
