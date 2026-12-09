@@ -1900,7 +1900,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v695';
+  window.__kgShell='v696';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -10166,7 +10166,7 @@ function openModal(ev){
     + '<div class="memo-box"><div class="heat-title">メモ（自分だけが見えます）</div>'
     + '<textarea id="modalMemo" class="memo-input" rows="2" placeholder="行く理由・行かない理由など（例：仕事で行けない／推しの生誕と重なった）">'+esc(memoOf(ev.id))+'</textarea>'
     + '<div class="memo-row"><button type="button" class="mini-btn" id="modalMemoSave">メモを保存</button></div></div>'
-    + framesSectionHTML(ev) + (prefs.detailLognoteOff? "" : logSectionHTML(ev))
+    + framesSectionHTML(ev) + (prefs.detailLognoteOff? logSectionStubHTML(ev) : logSectionHTML(ev))
     + '<div class="mini-acts-row">'
     + '<button class="mini-btn'+(isFav?" on":"")+'" type="button" id="modalFav">'+(isFav?"♥ お気に入り中":"♡ お気に入り")+'</button>'
     + '<button class="mini-btn" type="button" id="modalShare">共有</button>'
@@ -15847,6 +15847,20 @@ function evLogSave(o){ try{ kgSafeSet(LS_EVLOG, JSON.stringify(o)); window.dispa
 function evLogOf(id){ var o=evLogLoad(); return o[id] || {w:0, seen:[], goods:[]}; }
 function evLogEmpty(lg){ return !lg || (!lg.w && !(lg.seen||[]).length && !(lg.goods||[]).length && !Object.keys(lg.cheki||{}).some(function(k){ return lg.cheki[k]>0; })); }
 function evLogUpdate(id, fn){ var o=evLogLoad(); var cur=o[id] || {w:0, seen:[], goods:[]}; fn(cur); cur.u=Date.now(); if(evLogEmpty(cur)){ /* 取り消しは「空の記録＋時刻」で残す（v586）。消してしまうとアカウント同期の和集合マージで復活してしまうため、取り消し自体を同期で伝える */ o[id]={w:0, seen:[], goods:[], cheki:{}, u:cur.u}; } else o[id]=cur; var cut=Date.now()-180*24*60*60*1000; Object.keys(o).forEach(function(k){ if(evLogEmpty(o[k]) && (Number(o[k].u)||0) && Number(o[k].u)<cut) delete o[k]; }); evLogSave(o); }
+/* 推し活ノートの折りたたみ表示（v696）: 設定でオフのときも記録は保持され、
+   詳細のこの入口からその場で開いて確認・編集できる */
+function logSectionStubHTML(ev){
+  if(!ev || !ev.date || ev.date>todayStr()) return "";
+  var lg=evLogOf(ev.id);
+  var bits=[];
+  if(lg.w) bits.push("行った ✓");
+  if((lg.seen||[]).length) bits.push("見た "+(lg.seen||[]).length+"組");
+  var ck=0; Object.keys(lg.cheki||{}).forEach(function(k){ ck+=Number(lg.cheki[k])||0; });
+  if(ck) bits.push("チェキ "+ck+"枚");
+  return '<div class="log-sec" id="logSection"><h4>推し活ノート</h4>'
+    + '<button type="button" class="log-chip" data-log-expand="'+ev.id+'">記録を開く'+(bits.length? "（"+bits.join("・")+"）":"")+'</button>'
+    + '<p style="margin:8px 0 0;font-size:12px;color:var(--muted)">設定でオフのため折りたたんでいます。記録は保持され、ここから開いて確認・変更できます。</p></div>';
+}
 function logSectionHTML(ev){
   if(!ev || !ev.date || ev.date>todayStr()) return "";
   var lg=evLogOf(ev.id);
@@ -15877,6 +15891,8 @@ function logRerender(evId){
   if(tmp.firstChild) box.replaceWith(tmp.firstChild);
 }
 document.addEventListener("click", function(e){
+  var ex=e.target.closest("[data-log-expand]");
+  if(ex){ var idX=ex.getAttribute("data-log-expand"); var evX=null; for(var xi=0; xi<allEvents.length; xi++){ if(String(allEvents[xi].id)===String(idX)){ evX=allEvents[xi]; break; } } var boxX=document.getElementById("logSection"); if(evX && boxX){ var tX=document.createElement("div"); tX.innerHTML=logSectionHTML(evX); if(tX.firstChild) boxX.replaceWith(tX.firstChild); } return; }
   var w=e.target.closest("[data-log-went]");
   if(w){ var id=w.getAttribute("data-log-went"); evLogUpdate(id, function(cur){ cur.w=cur.w? 0:1; }); logRerender(id); return; }
   var lc=e.target.closest("[data-log-clear]");
@@ -17937,7 +17953,7 @@ function renderSettings(){
   h+=togRow("detailperf", "出演者を表示", "イベント詳細の出演者リストです", !prefs.detailPerfOff);
   h+=togRow("detailcal", "公演カレンダーを表示", "期間イベントの日別公演カレンダーです", !prefs.detailCalOff);
   h+=togRow("detailrelated", "関連イベントを表示", "イベント詳細の関連イベントです", !prefs.detailRelatedOff);
-  h+=togRow("detailnote", "推し活ノートを表示", "終了した公演の詳細に出る、行った・見た・物販・チェキの記録です", !prefs.detailLognoteOff);
+  h+=togRow("detailnote", "推し活ノートを表示", "終了した公演の詳細に出る、行った・見た・物販・チェキの記録です。オフでも記録は残り、詳細の小さなボタンから開けます", !prefs.detailLognoteOff);
   h+='<div class="set-sub" style="padding:8px 2px 2px">イベント詳細に表示する地図の種類</div>';
   [["leaflet","アプリ内地図","いまの地図です（拠点・移動ルートつき）"],["google","Googleマップ","詳細の中でGoogleマップを表示します"],["yahoo","Yahoo!マップ","会場ごとにYahoo!マップを開きます"]].forEach(function(o){
     h+='<button type="button" class="set-row" data-set-mapprov="'+o[0]+'"><span>'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+(((prefs.detailMapProvider||"leaflet")===o[0])?'<span class="set-state on">選択中</span>':"")+'</button>';
