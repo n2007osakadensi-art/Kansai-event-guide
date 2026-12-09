@@ -1339,6 +1339,12 @@ function normalizeTimeLabel(s) {
     unloadedSnapshot = unloadedState();
     syncChipsFromFields(); openFilledSections();
     status('読み込みました。直す箇所だけ変更して送信してください。このサイトの表示データに無い項目は、変更していなければガイド側の既存値が保持されます。');
+    var rs0 = keRoleScope();
+    if (rs0) {
+      var lp = ev.performers;
+      if (typeof lp === 'string') lp = lp ? lp.split(/[、,\n]/).map(function (s) { return s.trim(); }).filter(Boolean) : [];
+      if (!keRoleLinked(rs0, lp || [], ev.organizerName || '', ev.venue || '')) status(keRoleBlockMsg(rs0, false) + '読み込むことはできますが、送信はできません。');
+    }
   }
   $('ke-load').onclick = loadTarget;
   /* タイトル検索ピッカー: 候補をタップすると ID が入り、そのまま読み込む */
@@ -1423,6 +1429,47 @@ function normalizeTimeLabel(s) {
     if (submitter === '未ログイン') { try { var s = JSON.parse(localStorage.getItem('kg_member_session_v2') || 'null'); if (s && s.acct) submitter = 'member:' + s.acct.slice(0, 12); } catch (_) {} }
     return submitter;
   }
+  /* 役割アカウント（アーティスト・主催者・会場）の更新範囲（2026-12-09、Kota決定）:
+     編集できるのは本人が関係するイベントだけ（アーティスト=出演する公演、
+     主催者=主催する公演、会場=自分の会場で開かれる公演）。新規登録も
+     アカウントの紐づけ先と関係する公演だけ。管理者と通常会員は対象外
+     （通常会員は従来どおり自動適用されない）。GAS側でも同じ判定をする。 */
+  function keRoleScope() {
+    try { if (localStorage.getItem('kg_admin_mode_v1') === '1') return null; } catch (_) {}
+    try {
+      var s = JSON.parse(localStorage.getItem('kg_member_session_v2') || 'null');
+      if (s && s.role && s.linkName && ['artist', 'organizer', 'venue'].indexOf(s.role) >= 0) return { role: s.role, linkName: String(s.linkName) };
+    } catch (_) {}
+    return null;
+  }
+  function keNameEq(a, b) { return String(a || '').replace(/\s+/g, '') === String(b || '').replace(/\s+/g, ''); }
+  function keRoleLinked(scope, perfNames, organizerName, venueName) {
+    var link = scope.linkName;
+    if (scope.role === 'venue') return keNameEq(venueName, link);
+    if (scope.role === 'organizer') return keNameEq(organizerName, link);
+    var names = (perfNames || []).map(function (x) { return String(x || ''); });
+    for (var i = 0; i < names.length; i++) { if (keNameEq(names[i], link)) return true; }
+    var B = window.KGEditorBridge;
+    if (B && B.getArtistProfile) {
+      try {
+        var own = B.getArtistProfile(link);
+        var aliases = (own && own.profile && own.profile.al) || [];
+        var hitAlias = function (n) { return aliases.some(function (a) { return keNameEq(a, n); }); };
+        for (var j = 0; j < names.length; j++) {
+          if (hitAlias(names[j])) return true;
+          var gp = B.getArtistProfile(names[j]);
+          var mem = (gp && gp.profile && gp.profile.m) || [];
+          if (mem.some(function (mb) { return keNameEq(mb.n, link) || hitAlias(mb.n); })) return true;
+        }
+      } catch (_) {}
+    }
+    return false;
+  }
+  function keRoleBlockMsg(scope, isNew) {
+    var what = scope.role === 'artist' ? 'が出演する' : scope.role === 'organizer' ? 'が主催する' : 'で開催される';
+    var kindJa = scope.role === 'artist' ? 'アーティスト' : scope.role === 'organizer' ? '主催者' : '会場';
+    return 'このアカウント（' + kindJa + '：' + scope.linkName + '）で' + (isNew ? '登録' : '編集') + 'できるのは、' + scope.linkName + what + 'イベントだけです。関係のないイベントは' + (isNew ? '登録' : '編集') + 'できません。';
+  }
   /* フォーム経路には容量上限があり（実測: 送信データ約36KBは可、約51KBは
      Google側で拒否）、超えるとイベント自体の送信まで届かなくなる。
      添付画像は上限に収まる分だけ同梱する。元の画質で入らない画像は、
@@ -1491,6 +1538,23 @@ function normalizeTimeLabel(s) {
     if (!title || !date) { status('タイトルと日付は必須です。'); return; }
     var catEl = $('ke-category');
     if (!catEl || !String(catEl.value || '').trim()) { status('カテゴリは必須です。カテゴリを選んでください。'); var sec = document.querySelector('[data-ke-sec="6"]') || catEl; if (sec) sec.scrollIntoView({ block: 'center' }); return; }
+    /* 役割アカウントの更新範囲チェック（2026-12-09）: 修正は対象イベントの
+       現在の登録内容で判定し、新規登録は入力内容で判定する */
+    var roleScope = keRoleScope();
+    if (roleScope) {
+      var isNewEv = $('ke-kind').value === 'new';
+      var linked;
+      if (isNewEv) {
+        linked = keRoleLinked(roleScope, lines('ke-performers'), $('ke-organizer').value.trim(), $('ke-venue').value.trim());
+      } else {
+        var curEv = (window.KGEditorBridge && window.KGEditorBridge.getById) ? window.KGEditorBridge.getById($('ke-target').value.trim()) : null;
+        if (!curEv) { status('対象イベントを読み込めていないため、更新範囲の確認ができません。再読み込みしてからお試しください。'); return; }
+        var cp = curEv.performers;
+        if (typeof cp === 'string') cp = cp ? cp.split(/[、,\n]/).map(function (s) { return s.trim(); }).filter(Boolean) : [];
+        linked = keRoleLinked(roleScope, cp || [], curEv.organizerName || '', curEv.venue || '');
+      }
+      if (!linked) { status(keRoleBlockMsg(roleScope, isNewEv)); return; }
+    }
     /* 保存前の確認（パリティ第4弾: スペース版の保存前警告→確認ダイアログと
        同じ流れ）。過去日・重複候補・会場の表記ゆれを警告としてまとめ、
        要約と一緒に確認パネルへ出す。「この内容で保存する」で送信される */
@@ -1499,6 +1563,8 @@ function normalizeTimeLabel(s) {
     if ($('ke-kind').value === 'new') {
       var cands2 = (window.KGEditorBridge && window.KGEditorBridge.findOnDate) ? window.KGEditorBridge.findOnDate(date) : [];
       var venueVal2 = $('ke-venue').value.trim();
+      var exact2 = cands2.filter(function (c) { return c.title === title && venueVal2 && c.venue === venueVal2; });
+      if (exact2.length) warns.push('この公演は既に登録されています（ID ' + exact2[0].id + '）。修正したい場合は、その公演を開いて編集してください。このまま保存すると重複登録になります。');
       var hits2 = cands2.filter(function (c) { return c.title === title || (venueVal2 && c.venue === venueVal2); });
       if (hits2.length) warns.push('同じ日付でタイトルまたは会場が一致する既存イベントがあります: ' + hits2.slice(0, 5).map(function (c) { return '「' + c.title + '」(' + (c.venue || '会場未定') + '/ID ' + c.id + ')'; }).join('、') + '。1部・2部や別公演であれば別件として登録できます。');
     }
