@@ -44,7 +44,7 @@
   ov.innerHTML = '<div class="kp-box" role="dialog" aria-modal="true">'
     + '<div class="kp-top"><strong id="kp-title">プロフィールの追加・修正</strong><button type="button" class="kp-x" id="kp-close" aria-label="閉じる">✕</button></div>'
     + '<div class="kp-scroll"><div id="kp-fields"></div>'
-    + '<p class="kp-note">現在のプロフィール値を表示しています。直す箇所だけ変更して送信してください。空欄にした項目は「未設定への変更」として送られます。送信内容は受付で確認され、ガイド本体のプロフィールに反映されます。反映後にこの画面を開き直すと新しい値で確認できます。</p>'
+    + '<p class="kp-note" id="kp-mainnote">現在のプロフィール値を表示しています。直す箇所だけ変更して送信してください。空欄にした項目は「未設定への変更」として送られます。送信内容は受付で確認され、ガイド本体のプロフィールに反映されます。反映後にこの画面を開き直すと新しい値で確認できます。</p>'
     + '<p class="kp-status" id="kp-status"></p></div>'
     + '<div class="kp-sendbar"><button type="button" class="kp-send" id="kp-send">送信する</button><button type="button" class="kp-cancel" id="kp-delete" style="color:#b92b37;display:none">このプロフィールを削除</button><button type="button" class="kp-cancel" id="kp-cancel">閉じる</button></div>'
     + '</div>';
@@ -183,6 +183,18 @@
         || !!localStorage.getItem('kg_account_selected_user_v1');
     } catch (e) { return false; }
   }
+  /* ログイン中の役割アカウントが、このプロフィール本人かどうか */
+  function kpOwnRole(kind, name) {
+    try {
+      if (localStorage.getItem('kg_admin_mode_v1') === '1') return false;
+      var s = JSON.parse(localStorage.getItem('kg_member_session_v2') || 'null');
+      if (!s || !s.role || !s.linkName) return false;
+      if (s.role !== kind) return false;
+      return String(s.linkName).replace(/\s+/g, '') === String(name || '').replace(/\s+/g, '');
+    } catch (e) { return false; }
+  }
+  var KP_NOTE_DEFAULT = '現在のプロフィール値を表示しています。直す箇所だけ変更して送信してください。空欄にした項目は「未設定への変更」として送られます。送信内容は受付で確認され、ガイド本体のプロフィールに反映されます。反映後にこの画面を開き直すと新しい値で確認できます。';
+  var KP_NOTE_OWN = 'あなた本人のプロフィールです。保存すると、そのままガイドに反映されます（反映まで少し時間がかかることがあります）。更新した内容は、運営が後から確認します。空欄にした項目は「未設定への変更」として送られます。';
   function open(kind, name) {
     var bridge = window.KGEditorBridge;
     if (!bridge) return;
@@ -211,7 +223,10 @@
     imgState = {};
     var data = kind === 'artist' ? bridge.getArtistProfile(name) : bridge.getVenueProfile(name);
     var p = data.profile || {};
-    $('kp-title').textContent = (kind === 'artist' ? 'アーティスト' : '会場') + 'プロフィールの追加・修正';
+    var ownProf = kpOwnRole(kind, name);
+    $('kp-title').textContent = ownProf ? '自分のプロフィールを編集' : (kind === 'artist' ? 'アーティスト' : '会場') + 'プロフィールの追加・修正';
+    var mn = $('kp-mainnote'); if (mn) mn.textContent = ownProf ? KP_NOTE_OWN : KP_NOTE_DEFAULT;
+    var sb3 = $('kp-send'); if (sb3) sb3.textContent = ownProf ? '保存する' : '送信する';
     var h = '<p style="margin:6px 0 0;font-size:15px;font-weight:700">' + esc(name) + '</p>';
     if (kind === 'artist') {
       h += imgWidgetHTML('avatar', 'アイコン画像', p.av || '', true, true);
@@ -368,7 +383,7 @@
       var hdIns = imgInstruction('header');
       if (hdIns) payload.headerImage = hdIns;
     }
-    payload.submitter = (function () { try { return localStorage.getItem('kg_admin_mode_v1') === '1' ? 'admin' : 'guest'; } catch (e) { return 'guest'; } })();
+    payload.submitter = (function () { try { if (localStorage.getItem('kg_admin_mode_v1') === '1') return 'admin'; var s = JSON.parse(localStorage.getItem('kg_member_session_v2') || 'null'); if (s && s.acct) return 'member:' + String(s.acct).slice(0, 12); } catch (e) {} return 'guest'; })();
     payload._subject = '【プロフィール修正】' + (cur.kind === 'artist' ? 'アーティスト' : '会場') + '：' + cur.name;
     payload._template = 'table';
     payload._captcha = 'false';
