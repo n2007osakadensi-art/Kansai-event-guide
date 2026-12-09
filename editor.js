@@ -144,8 +144,8 @@
     '<p class="mini" id="ke-perf-none-note" style="display:none">出演者なし確定中は、出演者を入力できません。ステージやゲストがある場合は、このチェックを外す（解除）と入力できるようになります。</p>' +
     '<p><button id="ke-split" type="button">一括分割（改行・、・／・｜などで区切る）</button></p>' +
     '<div id="ke-perf-preview" class="mini"></div>' +
-    field('出演メンバー（グループの一部だけ出る場合のみ。「、」区切り）', '<input id="ke-appearing" type="text">') +
-    field('欠席メンバー（告知で欠席が分かっている場合のみ。「、」区切り）', '<input id="ke-absent" type="text">') +
+    field('出演メンバー（グループの一部だけ出る場合のみ。「、」区切り。詳細では所属グループ名が自動で付きます）', '<input id="ke-appearing" type="text">') +
+    field('欠席メンバー（告知で欠席が分かっている場合のみ。「、」区切り。詳細では所属グループ名が自動で付きます）', '<input id="ke-absent" type="text">') +
     sec('6 カテゴリ') +
     field('カテゴリ（複数選択可。主は選び直さず「主へ」で変更できます）', '<div id="ke-cat-chips" class="ke-chips"></div><input id="ke-category" type="hidden">') +
     '<p class="mini">追加カテゴリも上のチップで選べます（最初に選んだものが主カテゴリ、残りが追加カテゴリになります）。</p><textarea id="ke-categories" style="display:none"></textarea><div id="ke-cats-chips" style="display:none"></div>' +

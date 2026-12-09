@@ -1900,7 +1900,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v694';
+  window.__kgShell='v695';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7154,6 +7154,27 @@ function isOskRelated(ev, name){
 }
 /* グループのメンバー名（プロフィールのメンバー欄）。メンバー名でも
    グループの公演を探せるようにするための照合用データ */
+/* 出演・欠席メンバーの表示（v695）: 名前を出演グループの名簿と照合し、
+   所属が分かる名前は「グループ名：名前」でまとめて出す。名簿に無い名前は
+   そのまま末尾に並べる。照合は空白の有無を吸収する */
+function memberGroupsHTML(ev, text){
+  var names=String(text||"").split(/[、,・\n]+/).map(function(x){ return x.trim(); }).filter(Boolean);
+  if(!names.length) return esc(text||"");
+  var perf=(ev._perfList && ev._perfList.length)? ev._perfList : splitPerfs(ev.performers||"");
+  function norm(x){ return String(x||"").replace(/\s+/g, ""); }
+  var groupOf={};
+  perf.forEach(function(g){ groupMembers(g).forEach(function(m){ var k=norm(m); if(!(k in groupOf)) groupOf[k]=g; }); });
+  var byGroup={}, order=[], rest=[];
+  names.forEach(function(n){
+    var g=groupOf[norm(n)];
+    if(g){ if(!byGroup[g]){ byGroup[g]=[]; order.push(g); } byGroup[g].push(n); }
+    else rest.push(n);
+  });
+  if(!order.length) return esc(text);
+  var parts=order.map(function(g){ return esc(g)+"："+byGroup[g].map(esc).join("、"); });
+  if(rest.length) parts.push(rest.map(esc).join("、"));
+  return parts.join("<br>");
+}
 function groupMembers(p){
   var ap=artistProfileFor(p);
   if(!ap || !ap.m || !ap.m.length) return [];
@@ -10125,8 +10146,8 @@ function openModal(ev){
     + '<dt>カテゴリ</dt><dd>'+esc(evCategories(ev).join("、")||"—")+'</dd>'
     + (ev.price||pc?'<dt>料金</dt><dd>'+esc(ev.price||"")+(pc?(ev.price?" ":"")+'<span class="badge-long">'+PRICE_LABELS[pc]+'</span>':"")+'</dd>':"")+extrasHTML(ev)
     + (ev.organizerName?'<dt>主催</dt><dd><button type="button" class="venue-link" data-org-open="'+esc(ev.organizerName)+'">'+esc(ev.organizerName)+'</button></dd>':"")
-    + (ev.appearingMembers?'<dt>出演メンバー</dt><dd>'+esc(ev.appearingMembers)+'</dd>':"")
-    + (ev.absentMembers?'<dt>欠席メンバー</dt><dd>'+esc(ev.absentMembers)+'</dd>':"")
+    + (ev.appearingMembers?'<dt>出演メンバー</dt><dd>'+memberGroupsHTML(ev, ev.appearingMembers)+'</dd>':"")
+    + (ev.absentMembers?'<dt>欠席メンバー</dt><dd>'+memberGroupsHTML(ev, ev.absentMembers)+'</dd>':"")
     + '</dl>'
     + '<label id="kgCmapConcWrap" style="display:none;margin:14px 0 0;font-size:13px"><input type="checkbox" id="kgCmapConc"> 同日開催の関連イベント会場も表示</label>'
     + '<div id="event-circuit-map" style="margin-top:12px"></div>'
@@ -10145,7 +10166,7 @@ function openModal(ev){
     + '<div class="memo-box"><div class="heat-title">メモ（自分だけが見えます）</div>'
     + '<textarea id="modalMemo" class="memo-input" rows="2" placeholder="行く理由・行かない理由など（例：仕事で行けない／推しの生誕と重なった）">'+esc(memoOf(ev.id))+'</textarea>'
     + '<div class="memo-row"><button type="button" class="mini-btn" id="modalMemoSave">メモを保存</button></div></div>'
-    + framesSectionHTML(ev) + logSectionHTML(ev)
+    + framesSectionHTML(ev) + (prefs.detailLognoteOff? "" : logSectionHTML(ev))
     + '<div class="mini-acts-row">'
     + '<button class="mini-btn'+(isFav?" on":"")+'" type="button" id="modalFav">'+(isFav?"♥ お気に入り中":"♡ お気に入り")+'</button>'
     + '<button class="mini-btn" type="button" id="modalShare">共有</button>'
@@ -11608,7 +11629,7 @@ function renderListPicker(){
    おすすめはスコア式で、適用先はホームの棚「あなたへのおすすめ」と
    並び替え「おすすめ順」だけ。一覧の並び順・絞り込みの初期値には干渉しない */
 var LS_PREFS="kg_trial_prefs_v1", LS_LEARN="kg_trial_learn_v1";
-function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", periodStyle:"single", listStyle:"cards", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true, detailMapOff:false, detailMapProvider:"leaflet", mawariOff:false, periodDateRows:"legacy", detailTtOff:false, detailViewChipsOff:false, detailRelatedOff:false, detailPerfOff:false, detailCalOff:false}; }
+function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", periodStyle:"single", listStyle:"cards", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true, detailMapOff:false, detailMapProvider:"leaflet", mawariOff:false, periodDateRows:"legacy", detailTtOff:false, detailViewChipsOff:false, detailRelatedOff:false, detailPerfOff:false, detailCalOff:false, detailLognoteOff:false}; }
 function loadPrefs(){
   try{
     var o=JSON.parse(localStorage.getItem(LS_PREFS)||"null");
@@ -11638,7 +11659,7 @@ function loadPrefs(){
       /* 詳細表示と期間イベントの日付行（v688）: 許可リストに入れないと再読み込み・同期で消える（E-2の欠陥修正を含む） */
       p.detailMapOff=!!o.detailMapOff; p.detailMapProvider=["google","yahoo"].indexOf(o.detailMapProvider)>=0? o.detailMapProvider : "leaflet"; p.mawariOff=!!o.mawariOff;
       p.periodDateRows=["on","off"].indexOf(o.periodDateRows)>=0? o.periodDateRows : "legacy";
-      p.detailTtOff=!!o.detailTtOff; p.detailViewChipsOff=!!o.detailViewChipsOff; p.detailRelatedOff=!!o.detailRelatedOff; p.detailPerfOff=!!o.detailPerfOff; p.detailCalOff=!!o.detailCalOff;
+      p.detailTtOff=!!o.detailTtOff; p.detailViewChipsOff=!!o.detailViewChipsOff; p.detailRelatedOff=!!o.detailRelatedOff; p.detailPerfOff=!!o.detailPerfOff; p.detailCalOff=!!o.detailCalOff; p.detailLognoteOff=!!o.detailLognoteOff;
       return p;
     }
   }catch(e){}
@@ -13346,7 +13367,7 @@ function loadViaJsonp(sheetName, done, fail, opts){
    集まるため、失敗すると最新分が丸ごと見えなくなっていた）。
    失敗は失敗として呼び出し側へ返し、表示は端末内の控えのまま、
    自動再試行に委ねる */
-var KG_CHUNK_TABS={"events":"AB","events_lite":"U","events_details":"J"};
+var KG_CHUNK_TABS={"events":"AB","events_lite":"U","events_details":"O"};
 function kgGvizTableFromText(text){
   var s=text.indexOf("{"), e=text.lastIndexOf("}");
   if(s<0||e<s) throw new Error("想定外の応答形式でした");
@@ -17823,6 +17844,7 @@ var SETTINGS_INDEX=[
 {t:"出演者を表示", s:"設定 › 表示 › イベント詳細に表示するもの", kw:"出演者 詳細", j:["tog","detailperf"]},
 {t:"公演カレンダーを表示", s:"設定 › 表示 › イベント詳細に表示するもの", kw:"カレンダー 期間 詳細", j:["tog","detailcal"]},
 {t:"関連イベントを表示", s:"設定 › 表示 › イベント詳細に表示するもの", kw:"関連イベント 詳細", j:["tog","detailrelated"]},
+{t:"推し活ノートを表示", s:"設定 › 表示 › イベント詳細に表示するもの", kw:"推し活ノート 記録 行った 見た 物販 チェキ 詳細", j:["tog","detailnote"]},
 {t:"イベント詳細に表示する地図の種類", s:"設定 › 表示 › イベント詳細に表示するもの", kw:"地図 種類 Google Yahoo リーフレット マップ", j:["txt","アプリ内地図"]},
 {t:"日付の切替方法", s:"設定 › 表示 › 期間イベント・日付の切り替え", kw:"切替 切り替え ドロップダウン リスト タブ スライド 日付 期間", j:["txt","日付の切替方法"]},
 {t:"期間イベントの表示", s:"設定 › 表示 › 期間イベント・日付の切り替え", kw:"期間 まとめて 日ごと 分けて 分割", j:["txt","期間イベントの表示"]},
@@ -17915,6 +17937,7 @@ function renderSettings(){
   h+=togRow("detailperf", "出演者を表示", "イベント詳細の出演者リストです", !prefs.detailPerfOff);
   h+=togRow("detailcal", "公演カレンダーを表示", "期間イベントの日別公演カレンダーです", !prefs.detailCalOff);
   h+=togRow("detailrelated", "関連イベントを表示", "イベント詳細の関連イベントです", !prefs.detailRelatedOff);
+  h+=togRow("detailnote", "推し活ノートを表示", "終了した公演の詳細に出る、行った・見た・物販・チェキの記録です", !prefs.detailLognoteOff);
   h+='<div class="set-sub" style="padding:8px 2px 2px">イベント詳細に表示する地図の種類</div>';
   [["leaflet","アプリ内地図","いまの地図です（拠点・移動ルートつき）"],["google","Googleマップ","詳細の中でGoogleマップを表示します"],["yahoo","Yahoo!マップ","会場ごとにYahoo!マップを開きます"]].forEach(function(o){
     h+='<button type="button" class="set-row" data-set-mapprov="'+o[0]+'"><span>'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+(((prefs.detailMapProvider||"leaflet")===o[0])?'<span class="set-state on">選択中</span>':"")+'</button>';
@@ -20897,6 +20920,7 @@ function closeProfSheet(){
       else if(k==="detailperf"){ prefs.detailPerfOff=!prefs.detailPerfOff; savePrefs(); }
       else if(k==="detailcal"){ prefs.detailCalOff=!prefs.detailCalOff; savePrefs(); }
       else if(k==="detailrelated"){ prefs.detailRelatedOff=!prefs.detailRelatedOff; savePrefs(); }
+      else if(k==="detailnote"){ prefs.detailLognoteOff=!prefs.detailLognoteOff; savePrefs(); }
       else if(k==="ended"){ var cb=document.getElementById("showEndedChk"); if(cb) cb.click(); }
       else if(k==="myttNotices"){ prefs.myttNoticesOff=!prefs.myttNoticesOff; savePrefs(); }
       else if(k==="myttGuide"){ prefs.myttGuideOff=!prefs.myttGuideOff; savePrefs(); }
