@@ -1,5 +1,6 @@
 /*
  * PWA shell cache for the Kansai Event Guide.
+* v712 build refresh (2026-12-10).
  * It caches the application shell and same-origin assets. Event data itself
  * lives in the app's IndexedDB cache, not here. Event images from the known
  * image hosts are kept in a separate runtime cache (v382) so events the user
