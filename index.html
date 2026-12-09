@@ -1900,7 +1900,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v690';
+  window.__kgShell='v691';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -22490,7 +22490,8 @@ var NAV_DEFHIDDEN={imghub:1, mytt:1, timeline:1, lognote:1};
 function navCfgLoad(){
   var d={order:NAV_TABS.map(function(x){ return x[0]; }), hidden:NAV_TABS.filter(function(x){ return NAV_DEFHIDDEN[x[0]]; }).map(function(x){ return x[0]; }), specials:[]};
   try{ var c=JSON.parse(localStorage.getItem("kg_nav_cfg_v1")||"null");
-    if(c && Array.isArray(c.order)){ var o=c.order.filter(function(k){ return NAV_TABS.some(function(x){ return x[0]===k; }); }); var hd=(c.hidden||[]).filter(function(k){ return NAV_TABS.some(function(x){ return x[0]===k; }); }); NAV_TABS.forEach(function(x){ if(o.indexOf(x[0])<0){ o.push(x[0]); if(NAV_DEFHIDDEN[x[0]] && hd.indexOf(x[0])<0) hd.push(x[0]); } }); d.order=o; d.hidden=hd; if(Array.isArray(c.specials)) d.specials=c.specials.filter(function(k){ return SPECIAL_TABS.some(function(x){ return x[0]===k; }); }); }
+    if(c){ if(Array.isArray(c.specials)) d.specials=c.specials.filter(function(k){ return SPECIAL_TABS.some(function(x){ return x[0]===k; }); });
+    if(Array.isArray(c.order)){ var o=c.order.filter(function(k){ return NAV_TABS.some(function(x){ return x[0]===k; }) || (k.indexOf("sp:")===0 && d.specials.indexOf(k.slice(3))>=0); }); var hd=(c.hidden||[]).filter(function(k){ return NAV_TABS.some(function(x){ return x[0]===k; }); }); NAV_TABS.forEach(function(x){ if(o.indexOf(x[0])<0){ o.push(x[0]); if(NAV_DEFHIDDEN[x[0]] && hd.indexOf(x[0])<0) hd.push(x[0]); } }); d.specials.forEach(function(k){ var sk="sp:"+k; if(o.indexOf(sk)<0){ var si=o.indexOf("specials"); if(si>=0) o.splice(si+1, 0, sk); else o.push(sk); } }); d.order=o; d.hidden=hd; } }
   }catch(e){}
   try{ if(!localStorage.getItem("kg_nav_imghub_def_v1")){ if(d.hidden.indexOf("imghub")<0) d.hidden.push("imghub"); localStorage.setItem("kg_nav_imghub_def_v1", "1"); } }catch(e){}
   return d;
@@ -22502,18 +22503,17 @@ function kgNavApply(){
   var bar=document.querySelector(".view-tabs"); if(!bar) return;
   var tabs={};
   bar.querySelectorAll(".view-tab[data-view]").forEach(function(t){ tabs[t.getAttribute("data-view")]=t; });
-  ["home", "all"].concat(cfg.order).forEach(function(k){ var t=tabs[k]; if(t) bar.appendChild(t); });
-  Object.keys(tabs).forEach(function(k){ if(NAV_FIXED[k]) return; tabs[k].style.display= cfg.hidden.indexOf(k)>=0? "none" : ""; });
-  /* 特集のショートカットタブ（v690）: 特集タブの直後に差し込む */
+  /* 特集のショートカットタブ（v691）: order の sp: キーの位置に並ぶ */
   bar.querySelectorAll(".view-tab[data-specialtab]").forEach(function(t){ t.remove(); });
-  var anchorTab=tabs["specials"]||null;
+  var spTabs={};
   (cfg.specials||[]).forEach(function(k){
     var b=document.createElement("button");
     b.type="button"; b.className="view-tab"; b.setAttribute("role","tab"); b.setAttribute("data-specialtab", k); b.setAttribute("aria-selected","false");
     b.textContent=specialLabel(k);
-    if(anchorTab && anchorTab.parentNode===bar){ bar.insertBefore(b, anchorTab.nextSibling); anchorTab=b; }
-    else { bar.appendChild(b); anchorTab=b; }
+    spTabs[k]=b;
   });
+  ["home", "all"].concat(cfg.order).forEach(function(k){ var t= k.indexOf("sp:")===0? spTabs[k.slice(3)] : tabs[k]; if(t) bar.appendChild(t); });
+  Object.keys(tabs).forEach(function(k){ if(NAV_FIXED[k]) return; tabs[k].style.display= cfg.hidden.indexOf(k)>=0? "none" : ""; });
   var active=bar.querySelector('.view-tab[aria-selected="true"]');
   if(active && active.style.display==="none" && tabs["home"]) tabs["home"].click();
 }
@@ -22524,11 +22524,13 @@ function renderNavEditor(){
   var cfg=navCfgLoad();
   var h='<div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">上部タブの編集</span><button type="button" class="ps-close" data-navclose="1" aria-label="閉じる">✕</button></div><div style="padding:6px 18px 22px"><p style="font-size:13px;color:var(--muted);margin:0 0 6px">トップ・イベントは固定です。その他のタブは並び替えと表示・非表示ができます。</p>';
   cfg.order.forEach(function(k, i){
+    if(k.indexOf("sp:")===0){ var fk=k.slice(3); var lbS=""; SPECIAL_TABS.forEach(function(x){ if(x[0]===fk) lbS=x[2]; });
+      h+='<div class="tlmm-row"><span class="tlmm-name">⭐ '+lbS+'</span><button type="button" class="tlmm-btn" data-navmove="'+k+':-1"'+(i===0? " disabled":"")+'>↑</button><button type="button" class="tlmm-btn" data-navmove="'+k+':1"'+(i===cfg.order.length-1? " disabled":"")+'>↓</button><button type="button" class="tlmm-btn" data-navspecial-tog="'+fk+'">外す</button></div>'; return; }
     var lb=""; NAV_TABS.forEach(function(x){ if(x[0]===k) lb=x[1]; });
     var hid=cfg.hidden.indexOf(k)>=0;
     h+='<div class="tlmm-row"><span class="tlmm-name">'+lb+'</span><button type="button" class="tlmm-btn" data-navmove="'+k+':-1"'+(i===0? " disabled":"")+'>↑</button><button type="button" class="tlmm-btn" data-navmove="'+k+':1"'+(i===cfg.order.length-1? " disabled":"")+'>↓</button><button type="button" class="tlmm-btn'+(hid? "" : " on")+'" data-navtog="'+k+'">'+(hid? "非表示" : "表示中")+'</button></div>';
   });
-  h+='<p style="font-size:13px;color:var(--muted);margin:14px 0 6px">特集のショートカット（好きな特集だけをタブに追加できます。特集タブの後ろに並びます）</p>';
+  h+='<p style="font-size:13px;color:var(--muted);margin:14px 0 6px">特集のショートカット（好きな特集だけをタブに追加できます。追加した特集は上のリストに入り、他のタブと混ぜて並び替えできます）</p>';
   SPECIAL_TABS.forEach(function(x){ var on=(cfg.specials||[]).indexOf(x[0])>=0; h+='<div class="tlmm-row"><span class="tlmm-name">'+x[2]+'</span><button type="button" class="tlmm-btn'+(on? " on":"")+'" data-navspecial-tog="'+x[0]+'">'+(on? "表示中" : "追加")+'</button></div>'; });
   h+='<div style="margin-top:12px"><button type="button" class="tlmm-btn" data-navreset="1">初期設定に戻す</button></div>';
   h+='</div>';
@@ -22543,7 +22545,8 @@ var BNAV_LINK_URL={mix:"static/mix.html", call:"static/call.html", wotagei:"stat
 function bnavCfgLoad(){
   var d={order:BNAV_ITEMS.map(function(x){ return x[0]; }), hidden:BNAV_ITEMS.filter(function(x){ return !BNAV_DEFVIS[x[0]]; }).map(function(x){ return x[0]; }), icons:{}, oshi:[], links:[], specials:[]};
   try{ var c=JSON.parse(localStorage.getItem("kg_bnav_cfg_v1")||"null");
-    if(c && Array.isArray(c.order)){ var o=c.order.filter(function(k){ return BNAV_ITEMS.some(function(x){ return x[0]===k; }); }); BNAV_ITEMS.forEach(function(x){ if(o.indexOf(x[0])<0) o.push(x[0]); }); d.order=o; d.hidden=(c.hidden||[]).filter(function(k){ return BNAV_ITEMS.some(function(x){ return x[0]===k; }); }); if(c.icons && typeof c.icons==="object"){ Object.keys(c.icons).forEach(function(k){ if(typeof c.icons[k]==="string" && c.icons[k]) d.icons[k]=c.icons[k]; }); } if(Array.isArray(c.oshi)) d.oshi=c.oshi.filter(function(x){ return typeof x==="string" && !!x; }).slice(0, 8); if(Array.isArray(c.links)) d.links=c.links.filter(function(x){ return BNAV_LINKS.some(function(L){ return L[0]===x; }); }); if(Array.isArray(c.specials)) d.specials=c.specials.filter(function(k){ return SPECIAL_TABS.some(function(x){ return x[0]===k; }); }); }
+    if(c){ if(Array.isArray(c.specials)) d.specials=c.specials.filter(function(k){ return SPECIAL_TABS.some(function(x){ return x[0]===k; }); });
+    if(Array.isArray(c.order)){ var o=c.order.filter(function(k){ return BNAV_ITEMS.some(function(x){ return x[0]===k; }) || (k.indexOf("sp:")===0 && d.specials.indexOf(k.slice(3))>=0); }); BNAV_ITEMS.forEach(function(x){ if(o.indexOf(x[0])<0) o.push(x[0]); }); d.specials.forEach(function(k){ var sk="sp:"+k; if(o.indexOf(sk)<0){ var si=o.indexOf("specials"); if(si>=0) o.splice(si+1, 0, sk); else o.push(sk); } }); d.order=o; d.hidden=(c.hidden||[]).filter(function(k){ return BNAV_ITEMS.some(function(x){ return x[0]===k; }); }); if(c.icons && typeof c.icons==="object"){ Object.keys(c.icons).forEach(function(k){ if(typeof c.icons[k]==="string" && c.icons[k]) d.icons[k]=c.icons[k]; }); } if(Array.isArray(c.oshi)) d.oshi=c.oshi.filter(function(x){ return typeof x==="string" && !!x; }).slice(0, 8); if(Array.isArray(c.links)) d.links=c.links.filter(function(x){ return BNAV_LINKS.some(function(L){ return L[0]===x; }); }); } }
   }catch(e){}
   return d;
 }
@@ -22551,6 +22554,9 @@ function bnavCfgSave(c){ try{ localStorage.setItem("kg_bnav_cfg_v1", JSON.string
 function kgBnavApply(){
   var cfg=bnavCfgLoad();
   var bar=document.getElementById("bnav"); if(!bar) return;
+  /* 特集ボタン（v691）: data-bnav="sp:キー" で order の並び替え・表示枠に加わる */
+  bar.querySelectorAll("button[data-bnavspecial]").forEach(function(b){ b.remove(); });
+  (cfg.specials||[]).forEach(function(k){ var b=document.createElement("button"); b.type="button"; b.setAttribute("data-bnav", "sp:"+k); b.setAttribute("data-bnavspecial", k); b.innerHTML='<span class="bnav-emoji">⭐</span><span class="bnav-lbl">'+esc(specialLabel(k))+'</span>'; bar.appendChild(b); });
   var btns={};
   bar.querySelectorAll("button[data-bnav]").forEach(function(b){ btns[b.getAttribute("data-bnav")]=b; });
   ["home"].concat(cfg.order).concat(["help", "settings"]).forEach(function(k){ var b=btns[k]; if(b) bar.appendChild(b); });
@@ -22563,14 +22569,13 @@ function kgBnavApply(){
   try{ kgBnavExtraApply(bar, btns, cfg); }catch(e){}
 }
 function kgBnavExtraApply(bar, btns, cfg){
-  bar.querySelectorAll("button[data-bnavlink], button[data-bnavoshi], button[data-bnavspecial]").forEach(function(b){ b.remove(); });
+  bar.querySelectorAll("button[data-bnavlink], button[data-bnavoshi]").forEach(function(b){ b.remove(); });
   var anchor=btns["help"]||null;
   function addBtn(attr, val, inner){ var b=document.createElement("button"); b.type="button"; b.setAttribute(attr, val); b.innerHTML=inner; bar.insertBefore(b, anchor); return b; }
   (cfg.links||[]).forEach(function(k){ var L=null; BNAV_LINKS.forEach(function(x){ if(x[0]===k) L=x; }); if(!L) return; addBtn("data-bnavlink", k, '<span class="bnav-emoji">'+L[2]+'</span><span class="bnav-lbl">'+L[1]+'</span>'); });
-  (cfg.specials||[]).forEach(function(k){ addBtn("data-bnavspecial", k, '<span class="bnav-emoji">⭐</span><span class="bnav-lbl">'+esc(specialLabel(k))+'</span>'); });
   (cfg.oshi||[]).forEach(function(name){ var pr=(typeof artistProfiles!=="undefined" && artistProfiles)? artistProfiles[name] : null; var av=pr? (pr.av||"") : ""; var inner= av? '<img class="bnav-oshi-img" src="'+esc(av)+'" alt="">' : '<span class="bnav-oshi-ini">'+esc(name.slice(0,1))+'</span>'; inner+='<span class="bnav-lbl">'+esc(name)+'</span>'; addBtn("data-bnavoshi", name, inner); });
 }
-function kgBnavIconApply(btns, cfg){ Object.keys(btns).forEach(function(k){ var b=btns[k]; if(!b) return; if(b.dataset.picto===undefined){ var sv0=b.querySelector("svg"); b.dataset.picto= sv0? sv0.outerHTML : ""; } var em=(cfg.icons && cfg.icons[k]) || ""; var sv=b.querySelector("svg"); var es=b.querySelector(".bnav-emoji"); if(em){ if(sv) sv.remove(); if(!es){ es=document.createElement("span"); es.className="bnav-emoji"; b.insertBefore(es, b.firstChild); } es.textContent=em; } else { if(es) es.remove(); if(!b.querySelector("svg") && b.dataset.picto){ b.insertAdjacentHTML("afterbegin", b.dataset.picto); } } }); }
+function kgBnavIconApply(btns, cfg){ Object.keys(btns).forEach(function(k){ var b=btns[k]; if(!b) return; if(b.hasAttribute("data-bnavspecial")) return; if(b.dataset.picto===undefined){ var sv0=b.querySelector("svg"); b.dataset.picto= sv0? sv0.outerHTML : ""; } var em=(cfg.icons && cfg.icons[k]) || ""; var sv=b.querySelector("svg"); var es=b.querySelector(".bnav-emoji"); if(em){ if(sv) sv.remove(); if(!es){ es=document.createElement("span"); es.className="bnav-emoji"; b.insertBefore(es, b.firstChild); } es.textContent=em; } else { if(es) es.remove(); if(!b.querySelector("svg") && b.dataset.picto){ b.insertAdjacentHTML("afterbegin", b.dataset.picto); } } }); }
 var bnavIconKey=null;
 var bnavOshiQuery="";
 function bnavOshiResultsHTML(){
@@ -22587,6 +22592,8 @@ function renderBnavEditor(){
   var cfg=bnavCfgLoad();
   var h='<div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">下部ナビの編集</span><button type="button" class="ps-close" data-bnavclose="1" aria-label="閉じる">✕</button></div><div style="padding:6px 18px 22px"><p style="font-size:13px;color:var(--muted);margin:0 0 6px">トップ・使い方・設定は固定です。真ん中のボタンは置き換え（表示・非表示）と並び替えができます。表示できるのはスマホで8個まで、PCで10個までで、並び順の前のものから表示されます。</p>';
   cfg.order.forEach(function(k, i){
+    if(k.indexOf("sp:")===0){ var fk2=k.slice(3); var lbB=""; SPECIAL_TABS.forEach(function(x){ if(x[0]===fk2) lbB=x[2]; });
+      h+='<div class="tlmm-row"><span class="tlmm-name">⭐ '+lbB+'</span><button type="button" class="tlmm-btn" data-bnavmove="'+k+':-1"'+(i===0? " disabled":"")+'>↑</button><button type="button" class="tlmm-btn" data-bnavmove="'+k+':1"'+(i===cfg.order.length-1? " disabled":"")+'>↓</button><button type="button" class="tlmm-btn" data-bnavspecial-tog="'+fk2+'">外す</button></div>'; return; }
     if(k==="admin" && !(typeof kgAdminOn==="function" && kgAdminOn())) return;
     var lb=""; BNAV_ITEMS.forEach(function(x){ if(x[0]===k) lb=x[1]; });
     var hid=cfg.hidden.indexOf(k)>=0;
@@ -22597,7 +22604,7 @@ function renderBnavEditor(){
   [["home","トップ"],["help","使い方"],["settings","設定"]].forEach(function(x){ var em2=(cfg.icons&&cfg.icons[x[0]])||""; h+='<div class="tlmm-row"><span class="tlmm-name">'+x[1]+'</span><button type="button" class="tlmm-btn" data-bnavicon="'+x[0]+'">'+(em2||"アイコン")+'</button></div>'; });
   h+='<p style="font-size:13px;color:var(--muted);margin:14px 0 6px">ページのショートカット（ドックに追加できます）</p>';
   BNAV_LINKS.forEach(function(L){ var on=(cfg.links||[]).indexOf(L[0])>=0; h+='<div class="tlmm-row"><span class="tlmm-name">'+L[2]+' '+L[1]+'</span><button type="button" class="tlmm-btn'+(on? " on":"")+'" data-bnavlink-tog="'+L[0]+'">'+(on? "表示中" : "追加")+'</button></div>'; });
-  h+='<p style="font-size:13px;color:var(--muted);margin:14px 0 6px">特集のショートカット（好きな特集だけをドックに追加できます）</p>';
+  h+='<p style="font-size:13px;color:var(--muted);margin:14px 0 6px">特集のショートカット（好きな特集だけをドックに追加できます。追加した特集は上のリストに入り、他のボタンと混ぜて並び替えできます）</p>';
   SPECIAL_TABS.forEach(function(x){ var on=(cfg.specials||[]).indexOf(x[0])>=0; h+='<div class="tlmm-row"><span class="tlmm-name">⭐ '+x[2]+'</span><button type="button" class="tlmm-btn'+(on? " on":"")+'" data-bnavspecial-tog="'+x[0]+'">'+(on? "表示中" : "追加")+'</button></div>'; });
   h+='<p style="font-size:13px;color:var(--muted);margin:14px 0 6px">推しのショートカット（8件まで。アイコンはSNSのプロフィール画像で、タップするとその推しのページが開きます）</p>';
   (cfg.oshi||[]).forEach(function(nm){ h+='<div class="tlmm-row"><span class="tlmm-name">'+esc(nm)+'</span><button type="button" class="tlmm-btn" data-bnavoshi-del="'+esc(nm)+'">外す</button></div>'; });
@@ -22629,7 +22636,7 @@ document.addEventListener("click", function(e){
   var spt=e.target && e.target.closest && e.target.closest("[data-specialtab]");
   if(spt){ openSpecial(spt.getAttribute("data-specialtab")); return; }
   var nst=e.target && e.target.closest && e.target.closest("[data-navspecial-tog]");
-  if(nst){ var cfgS=navCfgLoad(); cfgS.specials=cfgS.specials||[]; var kS=nst.getAttribute("data-navspecial-tog"); var ixS=cfgS.specials.indexOf(kS); if(ixS>=0) cfgS.specials.splice(ixS, 1); else cfgS.specials.push(kS); navCfgSave(cfgS); kgNavApply(); renderNavEditor(); return; }
+  if(nst){ var cfgS=navCfgLoad(); cfgS.specials=cfgS.specials||[]; cfgS.order=cfgS.order||[]; var kS=nst.getAttribute("data-navspecial-tog"); var ixS=cfgS.specials.indexOf(kS); if(ixS>=0){ cfgS.specials.splice(ixS, 1); cfgS.order=cfgS.order.filter(function(x){ return x!=="sp:"+kS; }); } else { cfgS.specials.push(kS); if(cfgS.order.indexOf("sp:"+kS)<0){ var siS=cfgS.order.indexOf("specials"); if(siS>=0) cfgS.order.splice(siS+1, 0, "sp:"+kS); else cfgS.order.push("sp:"+kS); } } navCfgSave(cfgS); kgNavApply(); renderNavEditor(); return; }
   var ntg=e.target && e.target.closest && e.target.closest("[data-navtog]");
   if(ntg){ var cfgA=navCfgLoad(); var kA=ntg.getAttribute("data-navtog"); var ixA=cfgA.hidden.indexOf(kA); if(ixA>=0) cfgA.hidden.splice(ixA, 1); else cfgA.hidden.push(kA); navCfgSave(cfgA); kgNavApply(); renderNavEditor(); return; }
   var nmv=e.target && e.target.closest && e.target.closest("[data-navmove]");
@@ -22647,7 +22654,7 @@ document.addEventListener("click", function(e){
   var bif=e.target && e.target.closest && e.target.closest("[data-bnavico-free]");
   if(bif && bnavIconKey){ var inp=document.getElementById("bnavIcoInput"); var tv=inp? inp.value.trim() : ""; if(tv){ var cfgF=bnavCfgLoad(); cfgF.icons=cfgF.icons||{}; cfgF.icons[bnavIconKey]=tv; bnavCfgSave(cfgF); kgBnavApply(); renderBnavEditor(); } return; }
   var bst=e.target && e.target.closest && e.target.closest("[data-bnavspecial-tog]");
-  if(bst){ var cfgT=bnavCfgLoad(); cfgT.specials=cfgT.specials||[]; var lk4=bst.getAttribute("data-bnavspecial-tog"); var ixT=cfgT.specials.indexOf(lk4); if(ixT>=0) cfgT.specials.splice(ixT, 1); else cfgT.specials.push(lk4); bnavCfgSave(cfgT); kgBnavApply(); renderBnavEditor(); return; }
+  if(bst){ var cfgT=bnavCfgLoad(); cfgT.specials=cfgT.specials||[]; cfgT.order=cfgT.order||[]; var lk4=bst.getAttribute("data-bnavspecial-tog"); var ixT=cfgT.specials.indexOf(lk4); if(ixT>=0){ cfgT.specials.splice(ixT, 1); cfgT.order=cfgT.order.filter(function(x){ return x!=="sp:"+lk4; }); } else { cfgT.specials.push(lk4); if(cfgT.order.indexOf("sp:"+lk4)<0){ var siT=cfgT.order.indexOf("specials"); if(siT>=0) cfgT.order.splice(siT+1, 0, "sp:"+lk4); else cfgT.order.push("sp:"+lk4); } } bnavCfgSave(cfgT); kgBnavApply(); renderBnavEditor(); return; }
   var blt=e.target && e.target.closest && e.target.closest("[data-bnavlink-tog]");
   if(blt){ var cfgG=bnavCfgLoad(); cfgG.links=cfgG.links||[]; var lk3=blt.getAttribute("data-bnavlink-tog"); var ixG=cfgG.links.indexOf(lk3); if(ixG>=0) cfgG.links.splice(ixG, 1); else cfgG.links.push(lk3); bnavCfgSave(cfgG); kgBnavApply(); renderBnavEditor(); return; }
   var boa=e.target && e.target.closest && e.target.closest("[data-bnavoshi-add]");
