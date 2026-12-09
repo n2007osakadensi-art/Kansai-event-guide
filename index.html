@@ -1923,7 +1923,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v712';
+  window.__kgShell='v713';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -9934,7 +9934,7 @@ function dayEventsOf(ev){
    掲載は親イベント1件だけで、日付の切り替えはこの中で完結する */
 function synthDayEvents(ev){
   var shows=perfShowsOf(ev);
-  if(!shows.length) return [];
+  if(!shows.length) return synthStageDayEvents(ev);
   var byDate={}, order=[];
   shows.forEach(function(sh){
     var d=byDate[sh.date];
@@ -9947,6 +9947,53 @@ function synthDayEvents(ev){
     d._perfList=(ev._perfList||[]).filter(function(n){ return n && joined.indexOf(n)>=0; });
   });
   return order;
+}
+/* ステージ分けで日ごとの内訳が入っている期間イベント（v713）:
+   日付行が無くても、説明文JSONの stages が日ごとのまとまりになっていれば
+   日程ごとの内容を組み立てる。ステージの見出し（会場欄・名前）に
+   日付があればそれを使い、ステージ数と開催日数が一致するときは
+   並び順に割り当てる（見出しの日付が重複・誤りのデータでも崩れない） */
+function synthStageDayEvents(ev){
+  var pd=parseDesc(ev.description);
+  if(!pd || !Array.isArray(pd.stages)) return [];
+  var stages=pd.stages.filter(function(s){ return s && Array.isArray(s.rows) && s.rows.length; });
+  if(stages.length<2) return [];
+  var days=[], d=ev.date, guard=0;
+  while(d && ev.dateEnd && d<=ev.dateEnd && guard++<31){ days.push(d); d=addDays(d,1); }
+  if(days.length<2) return [];
+  function stageDate(s){
+    var t=String((s&&s.venue)||"")+" "+String((s&&s.name)||"");
+    var m=t.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+    if(m) return m[1]+"-"+String(m[2]).padStart(2,"0")+"-"+String(m[3]).padStart(2,"0");
+    m=t.match(/(\d{1,2})月(\d{1,2})日/) || t.match(/(\d{1,2})\/(\d{1,2})/);
+    if(m){ var hit=days.filter(function(x){ return (+x.slice(5,7))===(+m[1]) && (+x.slice(8,10))===(+m[2]); }); if(hit.length) return hit[0]; }
+    return "";
+  }
+  var assign=[];
+  if(stages.length===days.length){ stages.forEach(function(s,i){ assign.push(days[i]); }); }
+  else {
+    var used={};
+    stages.forEach(function(s){ var dt=stageDate(s); if(dt && days.indexOf(dt)>=0 && !used[dt]){ used[dt]=1; assign.push(dt); } else assign.push(""); });
+    var rest=days.filter(function(x){ return !used[x]; });
+    assign=assign.map(function(x){ return x || rest.shift() || ""; });
+  }
+  var out=[];
+  stages.forEach(function(s,i){
+    var date=assign[i]; if(!date) return;
+    var texts=[], perfs=[];
+    s.rows.forEach(function(r){
+      var pp=descRowParts(r);
+      var tx=(pp.label&&pp.text)? (pp.label+" "+pp.text) : (pp.text||pp.label||"");
+      if(pp.time) tx=pp.time+" "+tx;
+      tx=String(tx).trim(); if(!tx) return;
+      texts.push(tx);
+      var nm=String(pp.text||"").replace(/（[^）]*）\s*$/,"").replace(/\([^)]*\)\s*$/,"").trim();
+      if(nm && perfs.indexOf(nm)<0) perfs.push(nm);
+    });
+    if(texts.length) out.push({ id:"", _synthetic:true, date:date, timeLabel:"", _perfList:perfs, _texts:texts, description:"" });
+  });
+  out.sort(function(a,b){ return a.date<b.date? -1 : a.date>b.date? 1:0; });
+  return out.length>=2? out : [];
 }
 /* 表示の設定「日ごとに分けて表示」（v667、Kota指示）: 期間イベントを
    一覧の中で日ごとのカードに展開する。データは1件のままで、展開は
