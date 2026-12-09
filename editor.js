@@ -223,8 +223,14 @@
     '<p id="ke-shift-msg" class="mini" style="margin:6px 0 0"></p>' +
     '</div>' +
     '<div style="border-top:1px solid var(--line,#ccc);margin-top:10px;padding-top:10px">' +
+    '<p style="font-weight:700;margin:0 0 4px">部分け・会場／ステージ分割</p>' +
+    '<p class="mini" style="margin:0 0 6px">1つの表にまとまっているタイムテーブルを、区切り行で自動で分けます。「第1部」「2部」のような部の見出し行、「〜ステージ」「物販」の見出し行、会場名だけの行（時刻なし）が区切りになります。区切り行は新しいブロックの名前・会場になり、行としては残りません。</p>' +
+    '<p style="margin:8px 0 0"><button id="ke-tt-split-run" type="button">区切りで分割する</button></p>' +
+    '<p id="ke-tt-split-msg" class="mini" style="margin:6px 0 0"></p>' +
+    '</div>' +
+    '<div style="border-top:1px solid var(--line,#ccc);margin-top:10px;padding-top:10px">' +
     '<p style="font-weight:700;margin:0 0 4px">テキストから取り込む</p>' +
-    '<p class="mini" style="margin:0 0 6px">他のAIが画像を文字起こししたテキストや、SNSに書かれたタイムテーブルを貼り付けると、構造化した行に変換して候補として表示します。1行に「時刻 内容」、「# ステージ名」の行でステージ分け、「# 物販」の行で物販の時間割になります。〜表記は統一され、「開始時刻だけの行を補完する」にチェックがあるときは補完も変換時に行われます。候補は下書き扱いで、確認して「追加する」「置き換える」を押すまで、いまの表は上書きされません。</p>' +
+    '<p class="mini" style="margin:0 0 6px">他のAIが画像を文字起こししたテキストや、SNSに書かれたタイムテーブルを貼り付けると、構造化した行に変換して候補として表示します。1行に「時刻 内容」、「# ステージ名」の行でステージ分け、「# 物販」の行で物販の時間割になります。「第1部」のような部の見出し行や、会場名だけの行でも自動で分かれます。〜表記は統一され、「開始時刻だけの行を補完する」にチェックがあるときは補完も変換時に行われます。候補は下書き扱いで、確認して「追加する」「置き換える」を押すまで、いまの表は上書きされません。</p>' +
     '<textarea id="ke-tt-import" rows="6" placeholder="18:00 開場\n18:20-18:40 てんぽぷりも (※並行特典会 18:45-19:45)\n18:40-19:00 COzMICぱれーど\n# 物販\n13:00-14:00 全組グッズ販売"></textarea>' +
     '<p style="margin:6px 0 0"><button id="ke-tt-import-run" type="button">変換して候補を表示</button> <button id="ke-tt-template-copy" type="button">他のAIへの指示文をコピー（タイムテーブル用）</button></p>' +
     '<p id="ke-tt-import-msg" class="mini" style="margin:6px 0 0"></p>' +
@@ -2184,6 +2190,13 @@ function normalizeTimeLabel(s) {
         stages.push(cur);
         return;
       }
+      /* 記号なしの見出し行（第N部・〜ステージ・物販）でも分ける */
+      var ph = ttPasteHeaderOf(line);
+      if (ph) {
+        cur = { name: ph.name, venue: '', kind: ph.kind, rows: [] };
+        stages.push(cur);
+        return;
+      }
       var stage = ensure();
       var m = /^([０-９\d]{1,2})[:：]([０-９\d]{2})(?:\s*[〜～~\-－―–—]\s*([０-９\d]{1,2})[:：]([０-９\d]{2}))?\s*(.*)$/.exec(line);
       if (m) {
@@ -2192,6 +2205,13 @@ function normalizeTimeLabel(s) {
         if (m[3] != null && m[4] != null) time = ttFormatTimeCell(start, Number(ttHalfDigits(m[3])) * 60 + Number(ttHalfDigits(m[4])));
         stage.rows.push({ time: time, act: ttNormalizeActNotes((m[5] || '').trim()) });
       } else {
+        /* 会場名だけの行は、次のブロックの会場として分ける */
+        var vk = resolveVenueKey(line);
+        if (vk) {
+          cur = { name: '', venue: vk, kind: 'stage', rows: [] };
+          stages.push(cur);
+          return;
+        }
         stage.rows.push({ time: '', act: line });
       }
     });
@@ -2246,8 +2266,11 @@ function normalizeTimeLabel(s) {
       if (!line) return;
       var header = ttPasteHeaderOf(line);
       if (header) { hasHeaders = true; cur = { name: header.name, kind: header.kind, rows: [] }; stages.push(cur); return; }
-      var stage = ensure();
       var work = line.replace(/^[■□◆●・\-*※]+\s*/, '');
+      /* 会場名だけの行は、次のブロックの会場として分ける */
+      var vk2 = resolveVenueKey(work);
+      if (vk2) { hasHeaders = true; cur = { name: '', venue: vk2, kind: 'stage', rows: [] }; stages.push(cur); return; }
+      var stage = ensure();
       var after = /^終演後[\s　]*(.*)$/.exec(work);
       if (after) { stage.rows.push({ time: '終演後', act: ttPasteNormalizeActNotes((after[1] || '').trim()), unconverted: false, include: true }); return; }
       var m = TT_PASTE_TIME_ROW_RE.exec(work);
@@ -2302,6 +2325,43 @@ function normalizeTimeLabel(s) {
       out.push({ name: block.querySelector('.ts-name').value.trim(), venue: block.querySelector('.ts-venue').value.trim(), kind: block.querySelector('.ts-kind').value === 'merch' ? 'merch' : 'stage', rows: rows });
     });
     return out;
+  }
+  /* 1つのブロックにまとまったタイムテーブルを、区切り行で分割する。
+     区切りとみなす行:
+     - 見出し行（第N部・N部・漢数字の部／物販／「…ステージ」で終わる名前。
+       ttPasteHeaderOf の規則をそのまま使う）
+     - 会場名だけの行（時刻が無く、会場DBの正式キーに解決できる行）
+       → 新しいブロックの会場にその会場を設定する
+     区切り行そのものは行として残さない。ブロックの先頭にある区切りは、
+     空のブロックを作らず、そのブロックの名前・会場として取り込む */
+  function ttSplitStages(stages) {
+    var out = [], splits = 0, absorbed = 0;
+    (stages || []).forEach(function (st) {
+      var cur = { name: st.name || '', venue: st.venue || '', kind: st.kind === 'merch' ? 'merch' : 'stage', rows: [] };
+      var started = false;
+      (st.rows || []).forEach(function (r) {
+        var act = String(r.act || '').trim();
+        var header = act ? ttPasteHeaderOf(act) : null;
+        var venueKey = '';
+        if (!header && act && !String(r.time || '').trim()) venueKey = resolveVenueKey(act);
+        if (header || venueKey) {
+          var named = header ? { name: header.name, venue: '', kind: header.kind } : { name: '', venue: venueKey, kind: 'stage' };
+          if (!started && !cur.name && !cur.venue) {
+            cur.name = named.name; if (named.venue) cur.venue = named.venue; cur.kind = named.kind;
+            started = true; absorbed++;
+          } else {
+            out.push(cur);
+            cur = { name: named.name, venue: named.venue, kind: named.kind, rows: [] };
+            started = true; splits++;
+          }
+          return;
+        }
+        cur.rows.push({ time: r.time || '', act: r.act || '' });
+        started = true;
+      });
+      out.push(cur);
+    });
+    return { stages: out.filter(function (s) { return s.rows.length || s.name || s.venue; }), splits: splits, absorbed: absorbed };
   }
   function ttStageKeyOfObj(s) { return s.kind === 'merch' ? (s.name ? '物販：' + s.name : '物販') : s.name; }
   function ttAppendRowsToStageKey(key, srows) {
@@ -2515,6 +2575,16 @@ function normalizeTimeLabel(s) {
     ttTouched = true; scheduleDraftSave();
     msg.textContent = res.delta === 0 ? '時刻が変わらないため、変更はありません。' : ((res.delta > 0 ? '+' : '') + res.delta + '分ずらしました（選んだ行と、それ以降の行の時刻をすべて連動しました。各行の長さと行間の間隔はそのままです）。');
   });
+  /* ---------- 部分け・会場／ステージ分割 ---------- */
+  $('ke-tt-split-run').addEventListener('click', function () {
+    var msg = $('ke-tt-split-msg');
+    var res = ttSplitStages(ttStagesFromBlocks());
+    if (!res.splits && !res.absorbed) { msg.textContent = '分割できる区切りが見つかりませんでした。「第1部」「2部」のような部の見出し行、「〜ステージ」「物販」の見出し行、会場名だけの行（時刻なし）が区切りになります。'; return; }
+    ttWriteStages(res.stages);
+    refreshTtStageSelects();
+    ttTouched = true; scheduleDraftSave();
+    msg.textContent = (res.splits ? res.splits + 'か所で区切り、' : '') + res.stages.length + 'ブロックに分かれました。各ブロックの名前・会場はそのまま手直しできます。保存するまで公開されません。';
+  });
   /* ---------- テキストから取り込む（候補方式） ---------- */
   var ttImportPending = null;
   $('ke-tt-import-run').addEventListener('click', function () {
@@ -2530,7 +2600,7 @@ function normalizeTimeLabel(s) {
     res.stages.forEach(function (s) {
       var h = document.createElement('p');
       h.style.cssText = 'font-weight:700;font-size:13px;margin:6px 0 2px';
-      h.textContent = s.kind === 'merch' ? (s.name ? '物販「' + s.name + '」' : '物販') : (s.name ? 'ステージ「' + s.name + '」' : 'ステージ');
+      h.textContent = (s.kind === 'merch' ? (s.name ? '物販「' + s.name + '」' : '物販') : (s.name ? 'ステージ「' + s.name + '」' : 'ステージ')) + (s.venue ? '（会場：' + s.venue + '）' : '');
       box.appendChild(h);
       s.rows.forEach(function (r) {
         var d = document.createElement('div');
@@ -2577,9 +2647,9 @@ function normalizeTimeLabel(s) {
     var stages = res.stages;
     var opts = ttFixOpts();
     if (opts.complete) {
-      var fixed = ttFixStages(stages.map(function (s) { return { name: s.name, venue: '', kind: s.kind, rows: s.rows.map(function (r) { return { time: r.time, act: r.act }; }) }; }), { unify: true, complete: true, mode: opts.mode, durationMin: opts.durationMin, useGap: opts.useGap, gapMin: opts.gapMin });
+      var fixed = ttFixStages(stages.map(function (s) { return { name: s.name, venue: s.venue || '', kind: s.kind, rows: s.rows.map(function (r) { return { time: r.time, act: r.act }; }) }; }), { unify: true, complete: true, mode: opts.mode, durationMin: opts.durationMin, useGap: opts.useGap, gapMin: opts.gapMin });
       stages = stages.map(function (s, si) {
-        return { name: s.name, kind: s.kind, rows: s.rows.map(function (r, ri) { var fr = fixed.stages[si] && fixed.stages[si].rows[ri]; return fr ? { time: fr.time, act: fr.act, unconverted: r.unconverted, include: r.include } : r; }) };
+        return { name: s.name, venue: s.venue || '', kind: s.kind, rows: s.rows.map(function (r, ri) { var fr = fixed.stages[si] && fixed.stages[si].rows[ri]; return fr ? { time: fr.time, act: fr.act, unconverted: r.unconverted, include: r.include } : r; }) };
       });
     }
     ttPastePending = stages;
@@ -2595,7 +2665,7 @@ function normalizeTimeLabel(s) {
     (ttPastePending || []).forEach(function (s, si) {
       var h = document.createElement('p');
       h.style.cssText = 'font-weight:700;font-size:13px;margin:6px 0 2px';
-      h.textContent = s.kind === 'merch' ? (s.name ? '物販「' + s.name + '」' : '物販') : (s.name ? 'ステージ「' + s.name + '」' : 'ステージ');
+      h.textContent = (s.kind === 'merch' ? (s.name ? '物販「' + s.name + '」' : '物販') : (s.name ? 'ステージ「' + s.name + '」' : 'ステージ')) + (s.venue ? '（会場：' + s.venue + '）' : '');
       box.appendChild(h);
       s.rows.forEach(function (r, ri) {
         var d = document.createElement('div');
@@ -2630,7 +2700,7 @@ function normalizeTimeLabel(s) {
     var converted = [];
     ttPastePending.forEach(function (s) {
       var rows = s.rows.filter(function (r) { return !r.unconverted || r.include; }).map(function (r) { return { time: r.time, act: r.act }; });
-      if (rows.length) converted.push({ name: s.name, venue: '', kind: s.kind, rows: rows });
+      if (rows.length) converted.push({ name: s.name, venue: s.venue || '', kind: s.kind, rows: rows });
     });
     if (!converted.length) { $('ke-tt-paste-msg').textContent = '適用できる行がありませんでした（すべての行が除外されています）。'; return; }
     if (mode === 'replace') { ttWriteStages(converted); }
