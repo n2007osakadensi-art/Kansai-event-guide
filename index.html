@@ -1948,7 +1948,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v722';
+  window.__kgShell='v723';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -13097,6 +13097,20 @@ function collectSuggestItems(text){
       seenE[ev.title]=1;
       var tst=titleStats[ev.title]||{count:1,min:ev.date,max:ev.dateEnd||ev.date};
       var dupT=tst.count>1;
+      if(dupT){
+        /* 「全N件」は、タップ後のタイトル検索（タイトルに含む全件、
+           exactTarget eventTitle の照合）と同じ数え方にする（v723）。
+           以前は同名タイトルの件数だけで、検索結果と数がずれていた */
+        var nTitle=normSearch(ev.title), cIn=0, mnIn="", mxIn="";
+        allEvents.forEach(function(e2){
+          if(normSearch(e2.title).indexOf(nTitle)<0) return;
+          cIn++;
+          var eEnd2=e2.dateEnd||e2.date;
+          if(e2.date && (!mnIn || e2.date<mnIn)) mnIn=e2.date;
+          if(eEnd2 && (!mxIn || eEnd2>mxIn)) mxIn=eEnd2;
+        });
+        tst={count:cIn, min:mnIn, max:mxIn};
+      }
       events.push({kind: dupT?"eventTitle":"event", klabel:"イベント", color:"var(--accent)", label:ev.title, value:ev.title,
         sub: dupT ? ("全"+tst.count+"件・"+tst.min+"〜"+tst.max) : (tst.min||""),
         score:score(ev.title)});
@@ -20142,10 +20156,12 @@ window.KG_SAVER={open:openScreensaver, close:closeScreensaver, rows:svBoardRows,
 var TL_INTERVAL=8000;
 var tlState={open:false, idx:0, items:[], timer:null, clockTimer:null, suspended:false, feedScroll:0, baseView:null};
 function tlEl(id){ return document.getElementById(id); }
+var _tlTodayCache={d:"",t:0};
+function tlTodayStr(){ var now=Date.now(); if(now-_tlTodayCache.t>30000){ _tlTodayCache={d:todayStr(), t:now}; } return _tlTodayCache.d; }
 function tlByDate(a,b){
   /* 日時順のキーは本体一覧の「近い順」と同じ max(開始日, 今日)（v216）。
      開催中の長期イベントが開始日の古さで先頭に来ないようにする */
-  var t=todayStr();
+  var t=tlTodayStr();
   var ka=a.date<t? t : a.date, kb=b.date<t? t : b.date;
   if(ka!==kb) return ka<kb?-1:1;
   var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin;
@@ -20777,9 +20793,37 @@ function renderTlSort(){
     + '<button type="button" data-tlpast="1" class="'+(tlShowPast?"on":"")+'">過去の公演も表示</button>';
 }
 function tlApplySort(arr){
-  if(prefs.tlFollowSort==="new") arr.sort(function(a,b){ return tlIdNum(b)-tlIdNum(a); });
-  else if(tlShowPast) arr.sort(function(a,b){ var ea=isEnded(a)?1:0, eb=isEnded(b)?1:0; if(ea!==eb) return ea-eb; if(ea){ var da=a.dateEnd||a.date||"", db=b.dateEnd||b.date||""; if(da!==db) return da<db? 1 : -1; } return tlByDate(a,b); });
-  else arr.sort(tlByDate);
+  /* 並び替えキーはイベントごとに1回だけ計算する（v723 高速化）。
+     以前は比較のたびに todayStr() の生成や isEnded の再計算が走り、
+     全件（1万件超）の並べ替えで数秒止まって見えた。並び順そのものは不変 */
+  if(prefs.tlFollowSort==="new"){
+    var dn=arr.map(function(ev){ return {ev:ev, n:tlIdNum(ev)}; });
+    dn.sort(function(x,y){ return y.n-x.n; });
+    dn.forEach(function(d,i){ arr[i]=d.ev; });
+    return arr;
+  }
+  var t0=tlTodayStr();
+  if(tlShowPast){
+    var dp=arr.map(function(ev){ return {ev:ev, e:isEnded(ev)?1:0, end:ev.dateEnd||ev.date||"", ka:(ev.date<t0? t0 : ev.date), sm:(ev.startMin==null?99999:ev.startMin), dt:ev.date||""}; });
+    dp.sort(function(x,y){
+      if(x.e!==y.e) return x.e-y.e;
+      if(x.e && x.end!==y.end) return x.end<y.end? 1 : -1;
+      if(x.ka!==y.ka) return x.ka<y.ka? -1 : 1;
+      if(x.sm!==y.sm) return x.sm-y.sm;
+      if(x.dt!==y.dt) return x.dt<y.dt? -1 : 1;
+      return 0;
+    });
+    dp.forEach(function(d,i){ arr[i]=d.ev; });
+    return arr;
+  }
+  var dd=arr.map(function(ev){ return {ev:ev, ka:(ev.date<t0? t0 : ev.date), sm:(ev.startMin==null?99999:ev.startMin), dt:ev.date||""}; });
+  dd.sort(function(x,y){
+    if(x.ka!==y.ka) return x.ka<y.ka? -1 : 1;
+    if(x.sm!==y.sm) return x.sm-y.sm;
+    if(x.dt!==y.dt) return x.dt<y.dt? -1 : 1;
+    return 0;
+  });
+  dd.forEach(function(d,i){ arr[i]=d.ev; });
   return arr;
 }
 function openTimeline(){
@@ -20881,8 +20925,13 @@ function tlCalRender(){
 }
 function tlCalOpenPanel(){
   var sg=document.getElementById("tlSuggest"); if(sg){ sg.classList.remove("show"); sg.innerHTML=""; }
-  var cur=(tlState.items||[])[tlState.idx];
-  var base=(cur && cur.date)? cur.date : todayStr();
+  var items=tlState.items||[];
+  var cur=items[tlState.idx];
+  var td=todayStr();
+  var base=null;
+  if(cur && cur.date && cur.date>=td) base=cur.date;
+  if(!base){ for(var ci=0; ci<items.length; ci++){ if(items[ci].date && items[ci].date>=td){ base=items[ci].date; break; } } }
+  if(!base) base=(cur && cur.date)? cur.date : td;
   tlCalAnchor=base.slice(0,8)+"01";
   tlCalSel=base;
   tlCalRender();
@@ -20898,6 +20947,16 @@ function tlCalMove(dir){
   var parts=tlCalAnchor.split("-"); var yy=+parts[0], mm=(+parts[1]-1)+dir;
   while(mm<0){ mm+=12; yy--; } while(mm>11){ mm-=12; yy++; }
   tlCalAnchor=yy+"-"+String(mm+1).padStart(2,"0")+"-01";
+  /* 選択日も表示月へ移す（v723）。以前は前月の選択日が残り、日別リストが
+     月を変えても更新されなかった。その月の今日→その月の最初の開催日→
+     その月の1日の順で選ぶ */
+  var prefix=tlCalAnchor.slice(0,7), tdM=todayStr();
+  if(tdM.slice(0,7)===prefix) tlCalSel=tdM;
+  else {
+    var bkM=tlCalBuckets();
+    var daysM=Object.keys(bkM.counts).filter(function(d){ return d.slice(0,7)===prefix; }).sort();
+    tlCalSel=daysM.length? daysM[0] : tlCalAnchor;
+  }
   tlCalRender();
 }
 function tlOpenPost(){
