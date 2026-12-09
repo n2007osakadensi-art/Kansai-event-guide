@@ -1900,7 +1900,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v699';
+  window.__kgShell='v700';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -3078,6 +3078,7 @@
   </div>
 </div></div>
 <div class="psheet" id="imgHubSheet" role="dialog" aria-modal="true" aria-label="画像スタジオ" style="z-index:165"><div class="psheet-panel" id="imgHubPanel"></div></div>
+<div class="psheet" id="dayImgSheet" role="dialog" aria-modal="true" aria-label="その日のイベント画像" style="z-index:166"><div class="psheet-panel" id="dayImgPanel"></div></div>
 <div class="psheet" id="rirekiSheet" role="dialog" aria-modal="true" aria-label="推し履歴書ジェネレーター" style="z-index:168"><div class="psheet-panel" id="rirekiPanel"></div></div>
 <div class="psheet" id="profBookSheet" role="dialog" aria-modal="true" aria-label="プロフィール帳ジェネレーター" style="z-index:168"><div class="psheet-panel" id="profBookPanel"></div></div>
 <div class="psheet" id="imgShareOverlay" role="dialog" aria-modal="true" aria-label="画像で共有" style="z-index:170"><div class="psheet-panel" style="top:auto">
@@ -17897,7 +17898,7 @@ var SETTINGS_INDEX=[
 {t:"管理トークン（管理者）", s:"設定 › 管理（管理者）", kw:"管理トークン ゲートウェイ 鍵 管理 管理者", j:["act","admintoken"], adm:1},
 {t:"イベント管理（管理者）", s:"設定 › 管理（管理者）", kw:"イベント管理 編集 不備 管理 管理者", j:["act","defects"], adm:1},
 {t:"使い方を開く", s:"設定 › 案内", kw:"使い方 ヘルプ 説明 案内", j:["act","help"]},
-{t:"画像スタジオ", s:"設定 › 案内", kw:"画像 スケジュール画像 スタジオ 作成", j:["act","imghub"]},
+{t:"画像スタジオ", s:"設定 › 案内", kw:"画像 スケジュール画像 スタジオ 作成 その日 イベント数 まとめ SNS", j:["act","imghub"]},
 {t:"ドルヲタ用語集", s:"設定 › 案内", kw:"用語集 言葉 意味 ドルヲタ", j:["act","glossary"]},
 {t:"好きなジャンル", s:"好み", kw:"ジャンル カテゴリ 好み", j:["pf","好きなジャンル"]},
 {t:"気になるアーティスト", s:"好み", kw:"アーティスト 推し 好み", j:["pf","気になるアーティスト"]},
@@ -22189,6 +22190,7 @@ function openImgHub(){
     +'<p style="font-size:13px;color:var(--muted);margin:0 0 10px">画像の作成と保存はここから。デザインや色などの設定は、どの画像でも共通です。</p>'
     + btn("oshi", "推しのスケジュール画像", "選んだ推しの予定を1枚に。SNSのQR帯も付けられます")
     + btn("artists", "アーティストのスケジュール画像", "データベースでアーティストを選んで、その人の予定画像を作ります")
+    + btn("day", "その日のイベント画像", "日付とカテゴリで絞り込んだ、その日の件数と一覧をSNS向けの1枚に")
     + btn("mytt", "マイタイムテーブルの画像", "選んだ出演のタイムテーブルを画像で共有")
     + btn("plan", "回しプランの画像", "回しプランを画像で共有")
     + btn("recap", "ふりかえり画像", "あなたの1年・今月を1枚に")
@@ -22199,6 +22201,128 @@ function openImgHub(){
   sh.classList.add("open"); p.scrollTop=0;
 }
 function closeImgHub(){ var sh=document.getElementById("imgHubSheet"); if(sh) sh.classList.remove("open"); }
+/* ---------- その日のイベント画像（v700、Kota発案 2026-12-09） ----------
+   決まった日のイベント件数と一覧を1枚にまとめるSNS向け画像。
+   日付＋カテゴリで絞り込み、デザイン・色・フォントは共通の画像設定を使う */
+var dayImgState={date:"", cats:[]};
+function dayImgEvents(){
+  var ds=dayImgState.date||todayStr();
+  var evs=(window.allEvents||[]).filter(function(ev){ return ev.date<=ds && (ev.dateEnd||ev.date)>=ds; });
+  if(dayImgState.cats.length){
+    evs=evs.filter(function(ev){
+      var cs=String(ev.categories||ev.category||"").split(/[、,]/).map(function(s){ return s.trim(); });
+      return dayImgState.cats.some(function(c){ return cs.indexOf(c)>=0; });
+    });
+  }
+  evs.sort(function(a,b){ var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin; if(as!==bs) return as-bs; return String(a.title||"")<String(b.title||"")?-1:1; });
+  return evs;
+}
+function dayImgCatBreak(evs){
+  var cc={}; evs.forEach(function(ev){ var c=(ev.category||"").trim()||"その他"; cc[c]=(cc[c]||0)+1; });
+  return Object.keys(cc).map(function(k){ return [k, cc[k]]; }).sort(function(a,b){ return b[1]-a[1]; });
+}
+function openDayImg(){
+  if(!dayImgState.date) dayImgState.date=todayStr();
+  var sh=document.getElementById("dayImgSheet"); if(!sh) return;
+  renderDayImgPanel();
+  sh.classList.add("open");
+}
+function closeDayImg(){ var sh=document.getElementById("dayImgSheet"); if(sh) sh.classList.remove("open"); }
+function renderDayImgPanel(){
+  var p=document.getElementById("dayImgPanel"); if(!p) return;
+  var evs=dayImgEvents();
+  var chips=CAT_ORDER.map(function(c){ var on=dayImgState.cats.indexOf(c)>=0; return '<button type="button" class="mytt-vchip'+(on?" on":"")+'" data-day-cat="'+esc(c)+'">'+esc(c)+'</button>'; }).join("");
+  p.innerHTML='<div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">その日のイベント画像</span><button type="button" class="ps-close" id="dayImgClose" aria-label="閉じる">✕</button></div>'
+   +'<div style="padding:6px 18px 22px">'
+   +'<p style="font-size:13px;color:var(--muted);margin:0 0 10px">日付とカテゴリで絞り込んだ、その日のイベントの件数と一覧を1枚の画像にします。デザインや色は共通の画像設定が効きます。</p>'
+   +'<p style="font-weight:700;margin:10px 0 6px">日付</p><input type="date" id="dayImgDate" value="'+esc(dayImgState.date)+'" style="font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)">'
+   +'<p style="font-weight:700;margin:14px 0 6px">カテゴリ（未選択 = 全て）</p><div style="display:flex;flex-wrap:wrap;gap:6px">'+chips+'</div>'
+   +'<p style="margin:14px 0 8px;font-size:14px">'+esc(fmtDate(dayImgState.date))+' のイベント: <strong>'+evs.length+'件</strong></p>'
+   +'<button type="button" id="dayImgGo" style="width:100%;padding:12px;border:0;border-radius:12px;background:var(--accent);color:#fff;font:inherit;font-weight:700">この内容で画像を作る</button>'
+   +'</div>';
+  var cl=document.getElementById("dayImgClose"); if(cl) cl.addEventListener("click", closeDayImg);
+  var di=document.getElementById("dayImgDate"); if(di) di.addEventListener("change", function(){ dayImgState.date=di.value||todayStr(); renderDayImgPanel(); });
+  p.querySelectorAll("[data-day-cat]").forEach(function(b){ b.addEventListener("click", function(){ var c=b.getAttribute("data-day-cat"); var i=dayImgState.cats.indexOf(c); if(i>=0) dayImgState.cats.splice(i,1); else dayImgState.cats.push(c); renderDayImgPanel(); }); });
+  var go=document.getElementById("dayImgGo"); if(go) go.addEventListener("click", function(){ closeDayImg(); openImgShare("その日のイベント", "day-events.png", dayEventsCanvas, dayEventsText); });
+}
+function dayEventsCanvas(design){
+  var evs=dayImgEvents();
+  if(!evs.length) return null;
+  var ds=dayImgState.date||todayStr();
+  var P=kgImgPalette(design, "#e5484d");
+  var IO=kgImgOpts();
+  var BG=kgImgBgSpec(); if(BG){ P.ink=BG.ink; P.sub=BG.sub; P.line=BG.line; }
+  kgImgApplyBg(P, BG, kgImgDesign());
+  var W=1080, pad=52, headH=176, footH=64;
+  var rowH=(IO.layout==="compact")? 50:58;
+  var MAXR=24;
+  var shown=evs.slice(0, MAXR);
+  var rest=evs.length-shown.length;
+  var cbl=dayImgCatBreak(evs).slice(0, 6);
+  var breakH=cbl.length? 56:0;
+  var H=headH+breakH+shown.length*rowH+(rest>0? rowH:0)+footH;
+  var cv=document.createElement("canvas"); cv.width=W; cv.height=H;
+  var cx=cv.getContext("2d");
+  kgImgFontify(cx);
+  kgImgPaintBg(cx, W, H, P, BG);
+  cx.fillStyle=P.head; cx.fillRect(0, 0, W, headH);
+  cx.fillStyle=P.headSub; cx.font=kgFF(700, 26);
+  cx.fillText(dayImgState.cats.length? dayImgState.cats.join("・") : "関西のイベント", pad, 48);
+  cx.fillStyle=P.headInk; cx.font=kgFF(900, 58);
+  cx.fillText(fmtDate(ds), pad, 112);
+  cx.font=kgFF(800, 40);
+  cx.fillText("イベント 全"+evs.length+"件", pad, 162);
+  var y=headH;
+  if(cbl.length){
+    cx.fillStyle=P.sub; cx.font=kgFF(700, 26);
+    var bl=cbl.map(function(p){ return p[0]+" "+p[1]+"件"; }).join("　・　");
+    while(cx.measureText(bl).width>W-pad*2 && bl.length>4) bl=bl.slice(0, -2);
+    cx.fillText(bl, pad, y+38);
+    y+=breakH;
+  }
+  shown.forEach(function(ev){
+    if(IO.highlight!=="none"){
+      var bc=(IO.highlight==="special" && !kgImgSp(ev))? "#cfc9ba" : catColor(ev.category||"");
+      if(IO.highlight==="all" && kgImgSp(ev)) bc=kgImgSpColor(catColor(ev.category||""));
+      cx.fillStyle=bc; cx.fillRect(pad+2, y+10, 7, rowH-20);
+    }
+    var tm= ev.startMin!=null? myttFmt(ev.startMin) : "時刻未定";
+    cx.fillStyle=P.ink; cx.font=kgFF(800, 27);
+    cx.fillText(tm, pad+26, y+40);
+    var ti=String(ev.title||"");
+    cx.font=kgFF(800, 29);
+    var maxW=W-pad-26-190-(IO.showVenue? 250:0);
+    while(cx.measureText(ti).width>maxW && ti.length>4) ti=ti.slice(0, -2);
+    cx.fillStyle=(IO.highlight==="all")? kgImgSpColor(catColor(ev.category||"")) : (IO.highlight==="special" && kgImgSp(ev))? kgImgSpColor(catColor(ev.category||"")) : P.ink;
+    if(IO.highlight==="special" && !kgImgSp(ev)) cx.fillStyle=P.sub;
+    cx.fillText(ti, pad+216, y+40);
+    if(IO.showVenue){
+      cx.fillStyle=P.sub; cx.font=kgFF(700, 24);
+      var vn=String(ev.venue||""); while(cx.measureText(vn).width>240 && vn.length>3) vn=vn.slice(0, -2);
+      cx.fillText(vn, W-pad-cx.measureText(vn).width, y+40);
+    }
+    cx.fillStyle=P.line; cx.fillRect(pad, y+rowH-2, W-pad*2, 1);
+    y+=rowH;
+  });
+  if(rest>0){
+    cx.fillStyle=P.sub; cx.font=kgFF(700, 27);
+    cx.fillText("…ほか "+rest+"件（全"+evs.length+"件）", pad+26, y+40);
+    y+=rowH;
+  }
+  cx.fillStyle=P.sub; cx.font=kgFF(700, 24);
+  cx.fillText(IO.heading? IO.heading : "関西イベントガイド", pad, H-24);
+  if(IO.asof){ cx.textAlign="right"; cx.fillText(kgAsOfText(), W-pad, H-24); cx.textAlign="left"; }
+  return cv;
+}
+function dayEventsText(){
+  var evs=dayImgEvents();
+  var ds=dayImgState.date||todayStr();
+  var cbl=dayImgCatBreak(evs).slice(0, 6);
+  var L=["【"+fmtDate(ds)+"の関西イベント】全"+evs.length+"件"];
+  if(cbl.length) L.push(cbl.map(function(p){ return p[0]+" "+p[1]+"件"; }).join(" ・ "));
+  L.push(KG_ORIGIN);
+  return {plain:L.join("\n"), subject:fmtDate(ds)+"の関西イベント"};
+}
 /* ---------- 推し履歴書ジェネレーター（v580、Kota提示パターン 2026-12-05） ----------
 時期ごとの推しを自分で編集して履歴書様式の画像にするジェネレーター。
 「画像として保存」ではなく「ジェネレーターで作って、保存が画像」という位置づけ。
@@ -22805,6 +22929,7 @@ document.addEventListener("click", function(e){
   closeImgHub();
   if(k==="oshi") openOshiSchedImg();
   else if(k==="artists"){ var t=document.querySelector('.view-tab[data-view="artists"]'); if(t) t.click(); }
+  else if(k==="day") openDayImg();
   else if(k==="mytt") openMytt(todayStr());
   else if(k==="plan") openImgShare("回しプランを画像で共有", "mawari-plan.png", planShareCanvas, function(){ return {plain: planText(), subject: "回しプラン"}; });
   else if(k==="recap") openRecap();
