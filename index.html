@@ -1923,7 +1923,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v714';
+  window.__kgShell='v715';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2424,10 +2424,11 @@
         <button type="button" class="btn" id="calMgrSave" style="flex:1">この内容で保存</button>
         <button type="button" class="cal-chip" id="calMgrNew">新規（入力を空に）</button>
       </div>
+      <p id="calMgrCount" style="font-size:13px;margin:8px 0 0;color:var(--muted)"></p>
       <div class="cal-mgr-sec">マイタブストア（管理者が公開したタブ）</div>
       <div id="calMgrStore"><p style="font-size:12.5px;color:var(--muted);margin:4px 0">読み込み中…</p></div>
       <button type="button" class="cal-panel-close" id="calMgrCloseB">閉じる</button>
-      <p class="cal-mgr-note">選んだ対象・条件に合うイベントと、イベントから直接選んだものが集まります。この設定はカレンダーとタイムラインのマイタブで共通です（タイムラインの「マイタブを追加・編集」からも、タイムラインを離れずに開けます）。端末に保存され、ログイン中はアカウントにも同期されます。</p>
+      <p class="cal-mgr-note">選んだ対象・条件に合うイベントと、イベントから直接選んだものが集まります。1つのマイタブは、カレンダー・通常表示（イベント一覧の絞り込み）・タイムラインの3つの形で使えます（一覧の行のボタンで切り替えます）。端末に保存され、ログイン中はアカウントにも同期されます。</p>
     </div>
     <div id="calCondRow" class="cal-cond" hidden><span>検索・絞り込みの条件に合う件数で表示中です</span><button type="button" id="calCondClear">条件を外す</button></div>
     <div class="cal-legend" id="calLegend" hidden>
@@ -3281,6 +3282,7 @@
       <button type="button" class="fopt" id="wantOnlyBtn" aria-pressed="false">行きたいのみ</button>
       <button type="button" class="fopt" id="intOnlyBtn" aria-pressed="false">気になるのみ</button>
       <button type="button" class="fopt" id="oshiOnlyBtn" aria-pressed="false">★ 推し出演のみ</button>
+      <label class="fopt" style="gap:6px">マイタブ <select id="listCalSel" style="min-height:32px;font-size:13px;max-width:190px"><option value="">マイタブで絞り込まない</option></select></label>
     </div>
     <p class="fnotes">長期開催は通常、開催中バッジ付きで一覧に含まれます。「隠す」をONにするとすべてのリストと検索から除外されます。</p>
   </div>
@@ -6255,6 +6257,10 @@ function selPerfKeys(){
 }
 function contentPass(ev, opts){
   opts=opts||{};
+  /* マイタブ（カスタムカレンダー）専用（v715）: 対象の判定は calCustomKinds だけにし、
+     通常の検索・絞り込み条件は効かせない（条件が残っているとマイタブが静かに
+     絞られて0件に見える事故の対策）。終了済みの扱いだけは呼び出し側に従う */
+  if(opts.calOnly){ if(!opts.ignoreEnded && !showEnded && isEnded(ev)) return false; return true; }
   /* タイムライン内検索もこの関数と filtered() をそのまま使う（v139で
      専用の複製ロジックを廃止し、本体の検索と完全に同一にした） */
   var exact=exactTarget;
@@ -6413,6 +6419,8 @@ function filtered(){
   var passWith=function(ev, opts){
     if(tagFilter && !tagsOf(ev).some(function(t){ return t.tag===tagFilter; })) return false;
     if(listSet && !listSet.has(String(ev.id))) return false;
+    var lcObj=(view==="all"||view==="home")? listCalObj() : null;
+    if(lcObj && !calCustomKinds(ev, lcObj).length) return false;
     if(view==="fav" && !favEvents.has(String(ev.id))) return false;
     if(view==="oshi" && !hasOshi(ev)) return false;
     if(view==="oshi" && oshiFocus && !oshiFocusHit(ev, oshiFocus)) return false;
@@ -6542,6 +6550,7 @@ function activeFilterCount(){
   if(wantOnly) n++;
   if(intOnly) n++;
   if(oshiOnly) n++;
+  if(listCalObj()) n++;
   return n;
 }
 
@@ -6566,6 +6575,7 @@ function optsHTML(values, set, attr){
   }).join("");
 }
 function renderFilterOpts(){
+  syncListCalSel();
   /* パネル内をスクロールした位置で条件をタップしても、再描画で先頭に
      跳ばないよう、スクロール領域の位置を保持して復元する */
   var panelST=(els.filterScroll?els.filterScroll.scrollTop:0)||0;
@@ -6708,7 +6718,9 @@ var MYCAL_KINDS=[
   {key:"int", label:"気になる"},
   {key:"oshi", label:"★ 推し出演"},
   {key:"plan", label:"回しプラン"},
-  {key:"follow", label:"フォロー中"}
+  {key:"follow", label:"フォロー中"},
+  {key:"pick", label:"選んだイベント"},
+  {key:"cond", label:"条件"}
 ];
 function myCalKinds(ev){
   var id=String(ev.id), kinds=[];
@@ -6742,7 +6754,7 @@ function calCustomKinds(ev, cal){
   var org=(ev.organizerName||"").trim();
   var fhit=false;
   if(cal.venues && cal.venues.length && cal.venues.some(function(f){ return sameVenueFacility(ev.venue, f); })) fhit=true;
-  if(!fhit && org && cal.organizers && cal.organizers.indexOf(org)>=0) fhit=true;
+  if(!fhit && org && cal.organizers && (cal.organizers.indexOf(org)>=0 || cal.organizers.some(function(o){ return calMgrNorm(o)===calMgrNorm(org); }))) fhit=true;
   if(fhit) kinds.push("follow");
   if(cal.fav && favEvents.has(id)) kinds.push("fav");
   if(cal.want && wantEvents.has(id)) kinds.push("want");
@@ -6751,6 +6763,21 @@ function calCustomKinds(ev, cal){
   if(cal.events && cal.events.length && cal.events.map(String).indexOf(id)>=0) kinds.push("pick");
   if(cal.conds && calCondHit(ev, cal.conds)) kinds.push("cond");
   return kinds;
+}
+/* 通常表示（イベント一覧）へのマイタブ適用（v715）: 1つのマイタブを
+   カレンダー・通常表示・タイムラインの3形式で使い回す */
+function listCalObj(){
+  var id=(typeof prefs!=="undefined" && prefs && prefs.listCalId)||"";
+  if(!id) return null;
+  var f=null; myCalendars.forEach(function(c){ if(c.id===id) f=c; });
+  return f;
+}
+function syncListCalSel(){
+  var sel=document.getElementById("listCalSel"); if(!sel) return;
+  var cur=(typeof prefs!=="undefined" && prefs && prefs.listCalId)||"";
+  if(cur && !listCalObj()){ prefs.listCalId=""; savePrefs(); cur=""; }
+  sel.innerHTML='<option value="">マイタブで絞り込まない</option>'+myCalendars.map(function(c){ return '<option value="'+esc(c.id)+'"'+(c.id===cur? " selected":"")+'>'+esc(c.name||"（無題）")+'</option>'; }).join("");
+  sel.value=cur;
 }
 function renderCalChips(){
   var box=document.getElementById("calCustomChips"); if(!box) return;
@@ -6840,10 +6867,28 @@ function calCondHit(ev, c){
   if(c.multi){ any=true; if(!(ev.dateEnd && ev.dateEnd!==ev.date)) return false; }
   return any;
 }
+/* 管理画面の対象件数プレビュー（v715）: 編集中の下書きのまま判定し、
+   0件なら保存前に気づけるようにする */
+function calDraftAsCal(){
+  var f={};
+  document.querySelectorAll("#calMgr [data-cal-flag]").forEach(function(cb){ f[cb.getAttribute("data-cal-flag")]=cb.checked; });
+  return { name:calDraft.name||"", artists:Array.from(calDraft.artists), venues:Array.from(calDraft.venues), organizers:Array.from(calDraft.organizers), events:Array.from(calDraft.events), conds:(calDraft.condcats.size||calDraft.condKw||calDraft.condFree||calDraft.condMulti)? {cats:Array.from(calDraft.condcats), kw:calDraft.condKw, free:calDraft.condFree?1:0, multi:calDraft.condMulti?1:0} : null, fav:!!f.fav, want:!!f.want, int:!!f.int, plan:!!f.plan, oshiAll:!!f.oshiAll, intAll:!!f.intAll };
+}
+function calPreviewCountOf(cal){
+  var t=todayStr(), n=0;
+  (typeof allEvents!=="undefined"? allEvents : []).forEach(function(ev){ if(ev.date && effectiveEnd(ev)>=t && calCustomKinds(ev, cal).length) n++; });
+  return n;
+}
+function calMgrPreviewCount(){
+  var el=document.getElementById("calMgrCount"); if(!el) return;
+  var n=calPreviewCountOf(calDraftAsCal());
+  el.textContent="現在の選択で対象になるイベント: "+n+"件（今日以降）"+(n? "" : " — 0件です。対象や条件の選び方を確認してください");
+  el.style.color= n? "var(--muted)" : "#c0392b";
+}
 function calMgrRender(){
   var list=document.getElementById("calMgrList"); if(!list) return;
   list.innerHTML=myCalendars.length? myCalendars.map(function(c){
-    return '<div class="cal-mgr-row"><span class="nm">'+esc(c.name)+'</span><button type="button" data-cal-edit="'+esc(c.id)+'">編集</button><button type="button" data-cal-del="'+esc(c.id)+'">削除</button>'
+    return '<div class="cal-mgr-row"><span class="nm">'+esc(c.name)+'</span><button type="button" data-cal-view="cal" data-cal-id="'+esc(c.id)+'">カレンダー</button><button type="button" data-cal-view="list" data-cal-id="'+esc(c.id)+'">通常表示</button><button type="button" data-cal-view="tl" data-cal-id="'+esc(c.id)+'">タイムライン</button><button type="button" data-cal-edit="'+esc(c.id)+'">編集</button><button type="button" data-cal-del="'+esc(c.id)+'">削除</button>'
       + ((typeof kgAdminOn==="function" && kgAdminOn())? '<button type="button" data-cal-pub="'+esc(c.id)+'">'+(calStorePublishedSrc[c.id]? "公開中（取り消す）":"ストアに公開")+'</button>' : '')
       + '</div>';
   }).join("") : '<p style="font-size:13px;color:var(--muted);margin:4px 0">まだカレンダーがありません。下のフォームで作れます。</p>';
@@ -6856,7 +6901,7 @@ function calMgrRender(){
   var frEl=document.getElementById("calMgrFree"); if(frEl && calDraft) frEl.checked=!!calDraft.condFree;
   var muEl=document.getElementById("calMgrMulti"); if(muEl && calDraft) muEl.checked=!!calDraft.condMulti;
   document.querySelectorAll("[data-cal-flag]").forEach(function(cb){ var k=cb.getAttribute("data-cal-flag"); cb.checked=!!(cur && cur[k]); });
-  calStoreRender();
+  calStoreRender(); calMgrPreviewCount();
 }
 /* タブストア（v253）: 管理者が公開したタブを読み、保存できるようにする。
    書き換え（公開・取り消し）は入口側で管理者照合される */
@@ -6989,9 +7034,10 @@ function renderCalendar(){
   var anyFilter = activeFilterCount()>0 || activeCat!=="すべて" || (query||"").trim();
   var condRow=document.getElementById("calCondRow"); if(condRow) condRow.hidden = (mine||follow||custom) || !anyFilter;
   var counts={}, dayKinds={}, myRangeIds={}, myCounts={};
+  var customTotal=0;
   var calSeen={};
   allEvents.forEach(function(ev){
-    if(!contentPass(ev,{ignoreEnded:true})) return;
+    if(!contentPass(ev,{ignoreEnded:true, calOnly:!!custom})) return;
     if(!ev.date) return;
     var idk=String(ev.id); if(calSeen[idk]) return; calSeen[idk]=1;
     var end=effectiveEnd(ev), ds=ev.date, guard=0;
@@ -7001,6 +7047,7 @@ function renderCalendar(){
       var kinds=custom? calCustomKinds(ev, customCal) : myCalKinds(ev);
       if(follow) kinds=kinds.filter(function(k){ return k==="oshi"||k==="follow"; });
       if(!kinds.length) return;
+      if(custom) customTotal++;
       if(ev.date<=rangeEnd && end>=rangeStart) myRangeIds[idk]=1;
       while(ds<=end && guard++<400){
         if(ds>=rangeStart && ds<=rangeEnd){ var dk=dayKinds[ds]||(dayKinds[ds]={}); kinds.forEach(function(k){ dk[k]=1; }); counts[ds]=(counts[ds]||0)+1; }
@@ -7038,11 +7085,11 @@ function renderCalendar(){
     while(cur<=rangeEnd){ var cp=cur.split("-"); html+=calDayCell(cur, +cp[2], counts, dayKinds, mine, today, myCounts); cur=addDays(cur,1); }
   }
   els.calGrid.innerHTML=html;
-  els.calNote.textContent = mine ? "色の丸は、その日に付いている印・予定の種類です。自分の予定は、印（お気に入り・行きたい・気になる）、推しの出演、フォロー中の会場・主催者のイベント、回しプランから自動で集まります（長期開催も含みます）。" : mix ? "登録されている全イベントの件数です（長期開催も含みます）。色の丸は、その日の自分の予定の種類です。日付をタップすると、その日の全イベントと自分の予定が一緒に見られます。" : follow ? "フォロー中の推し・会場・主催者のイベントだけを表示しています。色の丸は、その日の種類（推し出演／フォロー）です。" : custom ? "マイカレンダー「"+customCal.name+"」に選んだ対象のイベントだけを表示しています。色の丸は、その日の種類です。" : (anyFilter ? "各日の件数は、現在の検索・絞り込み条件に合うイベントの件数です（公演データのある長期公演は公演日だけに数え、それ以外の長期開催（7日以上）は除きます。複数日開催は開催日ごとに数えます）。過去の日は「終了したイベントも表示」の設定に関係なく選べます。" : "日付をタップすると、その日のイベント一覧が表示されます（公演データのある長期公演は公演日だけに表示され、それ以外の長期開催（7日以上）は除きます。複数日開催は開催日ごとに数えます）。");
+  els.calNote.textContent = mine ? "色の丸は、その日に付いている印・予定の種類です。自分の予定は、印（お気に入り・行きたい・気になる）、推しの出演、フォロー中の会場・主催者のイベント、回しプランから自動で集まります（長期開催も含みます）。" : mix ? "登録されている全イベントの件数です（長期開催も含みます）。色の丸は、その日の自分の予定の種類です。日付をタップすると、その日の全イベントと自分の予定が一緒に見られます。" : follow ? "フォロー中の推し・会場・主催者のイベントだけを表示しています。色の丸は、その日の種類（推し出演／フォロー）です。" : custom ? ("マイカレンダー「"+customCal.name+"」の対象だけを表示しています（通常の検索・絞り込み条件は効きません）。対象は全期間で"+customTotal+"件です。"+(customTotal? "色の丸は、その日の種類です。" : "対象が0件です。対象の選び直しは「カレンダーを作る・管理」からできます。")) : (anyFilter ? "各日の件数は、現在の検索・絞り込み条件に合うイベントの件数です（公演データのある長期公演は公演日だけに数え、それ以外の長期開催（7日以上）は除きます。複数日開催は開催日ごとに数えます）。過去の日は「終了したイベントも表示」の設定に関係なく選べます。" : "日付をタップすると、その日のイベント一覧が表示されます（公演データのある長期公演は公演日だけに表示され、それ以外の長期開催（7日以上）は除きます。複数日開催は開催日ごとに数えます）。");
   if(calSel){
     var daySeen={}, daySeenTV={};
     var dayEvents=allEvents.filter(function(ev){
-      if(!contentPass(ev,{ignoreEnded:true})) return false;
+      if(!contentPass(ev,{ignoreEnded:true, calOnly:!!custom})) return false;
       if(!mine && !mix && isLongRun(ev)){
         var pd467=perfDaysOf(ev);
         if(!(pd467.length>=3 && pd467.indexOf(calSel)>=0)) return false;
@@ -11818,7 +11865,7 @@ function renderListPicker(){
    おすすめはスコア式で、適用先はホームの棚「あなたへのおすすめ」と
    並び替え「おすすめ順」だけ。一覧の並び順・絞り込みの初期値には干渉しない */
 var LS_PREFS="kg_trial_prefs_v1", LS_LEARN="kg_trial_learn_v1";
-function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", tlAcctHead:true, psFeedCards:true, startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", periodStyle:"single", listStyle:"cards", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true, detailMapOff:false, detailMapProvider:"leaflet", mawariOff:false, periodDateRows:"legacy", detailTtOff:false, detailViewChipsOff:false, detailRelatedOff:false, detailPerfOff:false, detailCalOff:false, detailCalMode:"show", detailLognoteOff:false, detailDaySwitchModes:{}}; }
+function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", tlAcctHead:true, psFeedCards:true, startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", periodStyle:"single", listStyle:"cards", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true, detailMapOff:false, detailMapProvider:"leaflet", mawariOff:false, periodDateRows:"legacy", detailTtOff:false, detailViewChipsOff:false, detailRelatedOff:false, detailPerfOff:false, detailCalOff:false, detailCalMode:"show", detailLognoteOff:false, detailDaySwitchModes:{}, listCalId:""}; }
 function loadPrefs(){
   try{
     var o=JSON.parse(localStorage.getItem(LS_PREFS)||"null");
@@ -11852,6 +11899,7 @@ function loadPrefs(){
       p.periodDateRows=["on","off"].indexOf(o.periodDateRows)>=0? o.periodDateRows : "legacy";
       p.detailTtOff=!!o.detailTtOff; p.detailViewChipsOff=!!o.detailViewChipsOff; p.detailRelatedOff=!!o.detailRelatedOff; p.detailPerfOff=!!o.detailPerfOff; p.detailCalOff=!!o.detailCalOff; p.detailCalMode=["show","hideSwitch","hide"].indexOf(o.detailCalMode)>=0? o.detailCalMode : (p.detailCalOff? "hide":"show"); p.detailLognoteOff=!!o.detailLognoteOff;
       p.detailDaySwitchModes={}; if(o.detailDaySwitchModes && typeof o.detailDaySwitchModes==="object"){ Object.keys(o.detailDaySwitchModes).slice(0,100).forEach(function(k){ var v=o.detailDaySwitchModes[k]; if(v==="split"||v==="single") p.detailDaySwitchModes[String(k)]=v; }); }
+      p.listCalId=typeof o.listCalId==="string"? o.listCalId : "";
       return p;
     }
   }catch(e){}
@@ -18707,6 +18755,7 @@ els.favOnlyBtn.addEventListener("click", function(){ favOnly=!favOnly; render();
 els.wantOnlyBtn.addEventListener("click", function(){ wantOnly=!wantOnly; render(); });
 els.intOnlyBtn.addEventListener("click", function(){ intOnly=!intOnly; render(); });
 els.oshiOnlyBtn.addEventListener("click", function(){ oshiOnly=!oshiOnly; render(); });
+var listCalSelEl=document.getElementById("listCalSel"); if(listCalSelEl) listCalSelEl.addEventListener("change", function(){ prefs.listCalId=listCalSelEl.value||""; savePrefs(); render(); });
 els.sortSel.addEventListener("change", function(){ sortMode=els.sortSel.value; render(); });
 if(els.calScopeAll) els.calScopeAll.addEventListener("click", function(){ if(calScope!=="all"){ calScope="all"; renderCalendar(); } });
 if(els.calScopeMine) els.calScopeMine.addEventListener("click", function(){ if(calScope!=="mine"){ calScope="mine"; renderCalendar(); } });
@@ -18738,6 +18787,12 @@ if(els.calScopeFollow) els.calScopeFollow.addEventListener("click", function(){ 
   var closeBtnB=document.getElementById("calMgrCloseB");
   if(closeBtnB && mgr) closeBtnB.addEventListener("click", function(){ mgr.hidden=true; if(mgr.classList.contains("cal-mgr-in-tl")) calMgrRestoreHome(); });
   if(mgr) mgr.addEventListener("click", function(e){
+    var vw=e.target.closest("[data-cal-view]");
+    if(vw){ var vid=vw.getAttribute("data-cal-id"), vk2=vw.getAttribute("data-cal-view"); mgr.hidden=true; if(mgr.classList.contains("cal-mgr-in-tl")) calMgrRestoreHome();
+      if(vk2==="cal"){ calScope="custom"; calActiveId=vid; view="calendar"; render(); window.scrollTo({top:0,behavior:"smooth"}); }
+      else if(vk2==="list"){ prefs.listCalId=vid; savePrefs(); syncListCalSel(); view="all"; render(); window.scrollTo({top:0,behavior:"smooth"}); toast("通常表示をマイタブで絞り込みました。外すときは絞り込みパネルの「マイタブ」から"); }
+      else if(vk2==="tl"){ tlPendingCalId=vid; openTimeline(); }
+      return; }
     var pub=e.target.closest("[data-cal-pub]");
     if(pub){ calStoreTogglePublish(pub.getAttribute("data-cal-pub")); return; }
     var sv=e.target.closest("[data-store-save]");
@@ -18768,6 +18823,7 @@ if(els.calScopeFollow) els.calScopeFollow.addEventListener("click", function(){ 
   var newBtn=document.getElementById("calMgrNew");
   if(newBtn) newBtn.addEventListener("click", function(){ calEditId=""; calDraft=null; ["calMgrArtistSearch","calMgrVenueSearch","calMgrOrgSearch","calMgrEvSearch","calMgrKw"].forEach(function(i){ var el=document.getElementById(i); if(el) el.value=""; }); calMgrRender(); });
   if(mgr) mgr.addEventListener("change", function(e){
+    calMgrPreviewCount();
     var cb=e.target.closest("[data-cal-pick]"); if(!cb || !calDraft) return;
     var kind=cb.getAttribute("data-cal-pick");
     if(cb.checked) calDraft[kind].add(cb.value); else calDraft[kind].delete(cb.value);
@@ -18779,11 +18835,11 @@ if(els.calScopeFollow) els.calScopeFollow.addEventListener("click", function(){ 
   var evInp=document.getElementById("calMgrEvSearch");
   if(evInp) evInp.addEventListener("input", function(){ calMgrEventRender(); });
   var kwInp=document.getElementById("calMgrKw");
-  if(kwInp) kwInp.addEventListener("input", function(){ if(calDraft) calDraft.condKw=kwInp.value; });
+  if(kwInp) kwInp.addEventListener("input", function(){ if(calDraft) calDraft.condKw=kwInp.value; calMgrPreviewCount(); });
   var frInp=document.getElementById("calMgrFree");
-  if(frInp) frInp.addEventListener("change", function(){ if(calDraft) calDraft.condFree=frInp.checked; });
+  if(frInp) frInp.addEventListener("change", function(){ if(calDraft) calDraft.condFree=frInp.checked; calMgrPreviewCount(); });
   var muInp=document.getElementById("calMgrMulti");
-  if(muInp) muInp.addEventListener("change", function(){ if(calDraft) calDraft.condMulti=muInp.checked; });
+  if(muInp) muInp.addEventListener("change", function(){ if(calDraft) calDraft.condMulti=muInp.checked; calMgrPreviewCount(); });
   var saveBtn=document.getElementById("calMgrSave");
   if(saveBtn) saveBtn.addEventListener("click", function(){
     var name=(document.getElementById("calMgrName").value||"").trim();
@@ -18795,6 +18851,7 @@ if(els.calScopeFollow) els.calScopeFollow.addEventListener("click", function(){ 
     var conds={ cats:Array.from(calDraft.condcats), kw:String(calDraft.condKw||"").trim(), free:calDraft.condFree?1:0, multi:calDraft.condMulti?1:0 };
     data.conds=(conds.cats.length||conds.kw||conds.free||conds.multi)? conds : null;
     if(!data.artists.length && !data.venues.length && !data.organizers.length && !data.fav && !data.want && !data.int && !data.plan && !data.oshiAll && !data.intAll && !data.events.length && !data.conds){ toast("対象を1つ以上選んでください"); return; }
+    if(!calPreviewCountOf(data) && !window.confirm("現在の選択で対象になるイベントは0件（今日以降）です。このまま保存しますか？")) return;
     var cur=null; myCalendars.forEach(function(c){ if(c.id===calEditId) cur=c; });
     if(cur){ Object.keys(data).forEach(function(k){ cur[k]=data[k]; }); }
     else { data.id="cal"+Date.now().toString(36); myCalendars.push(data); calEditId=data.id; }
