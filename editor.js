@@ -65,7 +65,11 @@
        右側のパネルとして出し、背後のページを見ながら編集できるようにする。
        スマホでは従来どおり全画面（スマホへの拡張は Kota 指示で取りやめ） */
     + '@media(min-width:700px){'
-    + '#kg-editor.ke-popup{left:auto;right:12px;top:12px;bottom:auto;width:min(680px,calc(100vw - 24px));height:calc(100dvh - 24px);max-height:none;border:1px solid #bbb;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.35);padding:14px 16px calc(14px + env(safe-area-inset-bottom))}'
+    + '#kg-editor.ke-popup{left:auto;right:6vw;top:7dvh;bottom:auto;width:min(760px,94vw);height:84dvh;max-height:84dvh;border:1px solid #999;border-radius:12px;box-shadow:0 24px 70px rgba(0,0,0,.45);padding:0 16px calc(14px + env(safe-area-inset-bottom))}'
+    /* ウィンドウのタイトルバー（閉じるバーをバーの形にし、題名を出す） */
+    + '#kg-editor.ke-popup .kg-closebar{top:0;margin:0 -16px;padding:6px 10px;background:var(--surface,#fff);border-bottom:1px solid var(--line,#ccc);border-radius:12px 12px 0 0;text-align:right}'
+    + '#kg-editor.ke-popup .kg-closebar::before{content:"イベントの新規登録・修正";position:absolute;left:14px;top:50%;transform:translateY(-50%);font-weight:700;font-size:14px;color:var(--ink,#222)}'
+    + '#kg-editor.ke-popup h2{display:none}'
     + '#kg-editor.ke-popup>*{max-width:none}'
     + '#kg-editor.ke-popup::backdrop{background:rgba(0,0,0,0)}'
     + '#kg-editor.ke-popup{z-index:1000}'
