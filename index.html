@@ -1327,6 +1327,15 @@
   .cal-perf-line{font-size:13px;font-weight:700;color:var(--accent);background:var(--surface);border:1px solid var(--line);border-bottom:none;border-radius:12px 12px 0 0;padding:7px 10px 3px}
   .cal-perf-item .card{border-radius:0 0 12px 12px}
   .cal-plan-link{display:inline-block;margin:0 0 10px;border:1.5px solid var(--accent);color:var(--accent);background:transparent;border-radius:999px;padding:8px 14px;font-weight:800;font-size:13.5px;min-height:40px;cursor:pointer;font-family:inherit}
+  .cal-day.hassched{box-shadow:inset 0 -3px 0 var(--accent)}
+  .cal-sched-box{border:1.5px dashed var(--accent);border-radius:12px;padding:10px 12px;margin:0 0 12px}
+  .cal-sched-head{font-size:12.5px;font-weight:700;color:var(--accent);margin-bottom:6px}
+  .cal-sched-row{display:flex;gap:8px;align-items:baseline;padding:4px 0;font-size:14px}
+  .cal-sched-chip{flex:0 0 auto;font-size:11px;font-weight:800;border:1.5px solid var(--accent);color:var(--accent);border-radius:999px;padding:1px 8px}
+  .cal-sched-place{color:var(--muted);font-size:12.5px}
+  .cal-sched-mgr-row{display:flex;justify-content:space-between;gap:8px;align-items:center;border:1px solid var(--border);border-radius:8px;padding:6px 10px;margin:4px 0;font-size:13px}
+  .cal-mgr-sched-form{display:grid;gap:6px;margin-top:6px}
+  .cal-mgr-sched-form input{width:100%;box-sizing:border-box}
   .cal-overlap{margin:6px 0 0;border-radius:8px;background:#fef3c7;color:#92400e;padding:6px 10px;font-size:12.5px;font-weight:700}
   .cal-day.hasmine{box-shadow:inset 0 0 0 2px var(--gold)}
   .cal-day .cmy{display:block;font-size:10.5px;font-weight:800;color:#b45309}
@@ -1991,7 +2000,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v757';
+  window.__kgShell='v758';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -2480,6 +2489,16 @@
       <div class="cal-mgr-sec">イベントから選ぶ（検索で追加）</div>
       <input type="text" class="cal-mgr-search" id="calMgrEvSearch" placeholder="イベント名・会場名で検索して追加" aria-label="イベント名で検索">
       <div class="cal-mgr-opts" id="calMgrEvents"></div>
+      <div class="cal-mgr-sec">スケジュール（日程だけの予定・遠征など）</div>
+      <p style="font-size:12.5px;color:var(--muted);margin:2px 0 6px">ガイドのイベントには載せず、このタブのカレンダーとアーティストページの中だけで見える予定です。日付だけでも載せられます。会場や詳細が決まったら、通常のイベント登録に進んでください。</p>
+      <div id="calMgrSched"></div>
+      <div class="cal-mgr-sched-form">
+        <input type="date" id="calSchedDate" aria-label="予定の日付">
+        <input type="text" id="calSchedTitle" placeholder="タイトル（例：〇〇ツアー 東京公演）" aria-label="予定のタイトル">
+        <input type="text" id="calSchedPlace" placeholder="場所（例：東京・Zepp Haneda／未定）" aria-label="予定の場所">
+        <input type="text" id="calSchedArtist" placeholder="アーティスト名（そのアーティストのページにも出ます）" aria-label="予定のアーティスト名">
+        <button type="button" class="cal-chip" id="calSchedAdd">予定を追加</button>
+      </div>
       <div class="cal-mgr-sec">まとめて対象にする・印とプラン</div>
       <div class="cal-mgr-opts">
         <label><input type="checkbox" data-cal-flag="oshiAll"> 推し全員</label>
@@ -7093,8 +7112,42 @@ function calDraftSync(){
   var cur=null; myCalendars.forEach(function(c){ if(c.id===calEditId) cur=c; });
   calDraft={ artists:new Set(cur? (cur.artists||[]):[]), venues:new Set(cur? (cur.venues||[]):[]), organizers:new Set(cur? (cur.organizers||[]):[]),
     events:new Set(cur? (cur.events||[]).map(String):[]), condcats:new Set(cur&&cur.conds? (cur.conds.cats||[]):[]),
-    condKw:(cur&&cur.conds&&cur.conds.kw)||"", condFree:!!(cur&&cur.conds&&cur.conds.free), condMulti:!!(cur&&cur.conds&&cur.conds.multi) };
+    condKw:(cur&&cur.conds&&cur.conds.kw)||"", condFree:!!(cur&&cur.conds&&cur.conds.free), condMulti:!!(cur&&cur.conds&&cur.conds.multi),
+    schedules:(cur? (cur.schedules||[]):[]).map(function(s){ return { id:s.id||"", date:s.date||"", title:s.title||"", place:s.place||"", artist:s.artist||"" }; }) };
   calDraftFor=calEditId;
+}
+/* タブのスケジュール（v758、Kota指示）: ガイドのイベントではなく、
+   そのタブのカレンダーとアーティストページの中だけで見える軽い予定。
+   遠征や、日程だけ決まっている公演を柔軟に載せるための置き場。
+   ストア公開の対象には含めない（公開エントリには載せない） */
+function calSchedulesOf(cal){ return (cal && Array.isArray(cal.schedules))? cal.schedules : []; }
+function tabSchedulesForDate(cal, ds){ return calSchedulesOf(cal).filter(function(s){ return s && s.date===ds; }); }
+function calSchedDayHTML(cal, ds){
+  var rows=tabSchedulesForDate(cal, ds);
+  if(!rows.length) return "";
+  return '<div class="cal-sched-box"><div class="cal-sched-head">スケジュール（このタブだけの予定）</div>'+rows.map(function(s){
+    return '<div class="cal-sched-row"><span class="cal-sched-chip">予定</span><span>'+esc(s.title||"（タイトル未定）")+(s.place? ' <span class="cal-sched-place">＠ '+esc(s.place)+'</span>':"")+(s.artist? ' <span class="cal-sched-place">'+esc(s.artist)+'</span>':"")+'</span></div>';
+  }).join("")+'</div>';
+}
+function artistTabSchedules(name){
+  var nn=calMgrNorm(name), t=todayStr(), out=[];
+  myCalendars.forEach(function(c){ calSchedulesOf(c).forEach(function(s){ if(s && s.date && s.date>=t && s.artist && calMgrNorm(s.artist)===nn) out.push({cal:c, s:s}); }); });
+  out.sort(function(a,b){ return a.s.date<b.s.date? -1 : a.s.date>b.s.date? 1 : 0; });
+  return out;
+}
+function artistSchedHTML(name){
+  var rows=artistTabSchedules(name);
+  if(!rows.length) return "";
+  return '<div class="cal-sched-box" style="margin-top:10px"><div class="cal-sched-head">スケジュール（マイタブの予定）</div>'+rows.map(function(x){
+    return '<div class="cal-sched-row"><span class="cal-sched-chip">予定</span><span>'+esc(fmtDate(x.s.date))+' '+esc(x.s.title||"（タイトル未定）")+(x.s.place? ' <span class="cal-sched-place">＠ '+esc(x.s.place)+'</span>':"")+' <span class="cal-sched-place">（'+esc(x.cal.name)+'）</span></span></div>';
+  }).join("")+'</div>';
+}
+function calMgrSchedRender(){
+  var box=document.getElementById("calMgrSched"); if(!box || !calDraft) return;
+  var arr=calDraft.schedules||[];
+  box.innerHTML= arr.length? arr.map(function(s, i){
+    return '<div class="cal-sched-mgr-row"><span>'+esc(s.date||"")+' '+esc(s.title||"（タイトル未定）")+(s.place? ' ＠ '+esc(s.place):"")+(s.artist? '（'+esc(s.artist)+'）':"")+'</span><button type="button" data-sched-del="'+i+'">削除</button></div>';
+  }).join("") : '<p style="font-size:12.5px;color:var(--muted);margin:2px 0">まだ予定はありません。</p>';
 }
 function calMgrPoolRender(kind){
   var boxId=kind==="artists"? "calMgrArtists" : kind==="venues"? "calMgrVenues" : "calMgrOrgs";
@@ -7180,7 +7233,7 @@ function calMgrRender(){
   var cur=null; myCalendars.forEach(function(c){ if(c.id===calEditId) cur=c; });
   document.getElementById("calMgrName").value=cur? cur.name : "";
   calMgrPoolRender("artists"); calMgrPoolRender("venues"); calMgrPoolRender("organizers");
-  calMgrCondRender(); calMgrEventRender();
+  calMgrCondRender(); calMgrEventRender(); calMgrSchedRender();
   var kwEl=document.getElementById("calMgrKw"); if(kwEl && calDraft) kwEl.value=calDraft.condKw||"";
   var frEl=document.getElementById("calMgrFree"); if(frEl && calDraft) frEl.checked=!!calDraft.condFree;
   var muEl=document.getElementById("calMgrMulti"); if(muEl && calDraft) muEl.checked=!!calDraft.condMulti;
@@ -7379,6 +7432,7 @@ async function listStoreTogglePublish(listId){
 }
 function calModeNow(){ return (typeof prefs!=="undefined" && ["month","week","2week"].indexOf(prefs.calMode)>=0) ? prefs.calMode : "month"; }
 function calWsNow(){ return (typeof prefs!=="undefined" && prefs.weekStart===1) ? 1 : 0; }
+var calSchedDateSet=null;
 function calDayCell(ds, dnum, counts, dayKinds, mine, today, myCounts){
   var c=counts[ds]||0;
   var mc=(myCounts&&myCounts[ds])||0;
@@ -7387,7 +7441,7 @@ function calDayCell(ds, dnum, counts, dayKinds, mine, today, myCounts){
     var dk2=dayKinds[ds];
     dotsHtml='<span class="dots">'+MYCAL_KINDS.filter(function(k){ return dk2[k.key]; }).map(function(k){ return '<i class="cdot '+k.key+'"></i>'; }).join("")+'</span>';
   }
-  return '<button type="button" class="cal-day'+(ds===today?" today":"")+(ds===calSel?" sel":"")+(ds<today?" past":"")+(mc?" hasmine":"")+'" data-day="'+ds+'"><span class="n">'+dnum+'</span>'+dotsHtml+'<span class="c'+(c?"":" zero")+'">'+(c?c+"件":"—")+'</span>'+(mc?'<span class="cmy">自分'+mc+'</span>':"")+'</button>';
+  return '<button type="button" class="cal-day'+(ds===today?" today":"")+(ds===calSel?" sel":"")+(ds<today?" past":"")+(mc?" hasmine":"")+((calSchedDateSet && calSchedDateSet.has(ds))?" hassched":"")+'" data-day="'+ds+'"><span class="n">'+dnum+'</span>'+dotsHtml+'<span class="c'+(c?"":" zero")+'">'+(c?c+"件":"—")+'</span>'+(mc?'<span class="cmy">自分'+mc+'</span>':"")+'</button>';
 }
 /* カレンダーの全件走査キャッシュ（2026-12-10・軽量化）:
    「全イベント」と「マイタブ」表示では、データ・範囲・選択日・絞り込みが
@@ -7543,6 +7597,7 @@ function renderCalendar(){
   if(calCacheKey){ calScanCache={ key:calCacheKey, src:allEvents, counts:counts, dayKinds:dayKinds, myCounts:myCounts, myRangeIds:myRangeIds, customTotal:customTotal, dayEvents:dayEvents, dayKindsOf:dayKindsOf }; }
   }
   var today=todayStr();
+  calSchedDateSet = custom? new Set(calSchedulesOf(customCal).map(function(s){ return s.date; })) : null;
   var dowNames=["日","月","火","水","木","金","土"];
   var html="";
   for(var oi=0; oi<7; oi++) html+='<div class="cal-dow">'+dowNames[(ws+oi)%7]+'</div>';
@@ -7576,6 +7631,7 @@ function renderCalendar(){
       var emptyHint = mine? '別の日を選ぶか、イベントの詳細で「お気に入り」「行きたい」「気になる」を付けてみてください。' : follow? '別の日を選ぶか、アーティスト・会場・主催者のページでフォローしてみてください。' : '別の日を選ぶか、カレンダー管理で対象を増やしてみてください。';
       els.calDayList.innerHTML='<h3 style="margin:16px 0 10px;font-size:16px">'+esc(fmtDateFull(calSel))+headTxt+dayEvents.length+'件）</h3>'
         + planBtn
+        + (custom? calSchedDayHTML(customCal, calSel) : "")
         + (dayEvents.length? '<div class="grid">'+dayEvents.map(function(ev){
             var lk=dayKindsOf[String(ev.id)] || (custom? calKindsCached(ev, customCal) : myCalKinds(ev)); if(follow) lk=lk.filter(function(k){ return k==="oshi"||k==="follow"; });
             var labels=lk.map(function(k){ var def=null; MYCAL_KINDS.forEach(function(x){ if(x.key===k) def=x; }); return '<span class="mycal-label '+k+'">'+(def?def.label:k)+'</span>'; }).join("");
@@ -8543,6 +8599,7 @@ function renderDetailInner(){
       +'<div style="display:flex;align-items:center;gap:12px;margin-top:8px">'+(aprof0&&aprof0.av?'<img class="artist-avatar" src="'+esc(aprof0.av)+'" alt="" onerror="this.style.display=\'none\'">':"")+'<h2 style="margin:0">'+esc(name)+'</h2></div>'
       + profStatsHTML("artist", evs, upcoming)
       + (upcoming.length? '<button type="button" class="next-ev" data-next-ev="'+esc(String(upcoming[0].id))+'"><span class="next-label">次の出演</span><span class="next-main">'+esc(fmtDate(upcoming[0].date))+(upcoming[0].timeLabel?' '+esc(upcoming[0].timeLabel):"")+'「'+esc(upcoming[0].title)+'」</span><span class="next-sub">'+esc(upcoming[0].venue||"")+'</span></button>' : "")
+      + artistSchedHTML(name)
       +'<div style="margin-top:10px"><button class="modal-fav'+(isOshi?" on":"")+'" type="button" id="detailOshiBtn" style="border-color:var(--oshi);color:'+(isOshi?"#fff":"var(--oshi)")+';'+(isOshi?"background:var(--oshi)":"")+'">'+(isOshi?"★ 推し登録中":"☆ 推しに登録")+'</button></div>'
       +'<p class="prof-note">推し登録が、このアーティストのフォローです。タイムラインの「フォロー中」に公演が流れます。</p>'
       +'<div style="margin-top:10px"><button class="modal-fav" type="button" id="detailListBtn">リストに追加</button></div>'
@@ -19460,6 +19517,20 @@ if(els.calScopeFollow) els.calScopeFollow.addEventListener("click", function(){ 
   if(frInp) frInp.addEventListener("change", function(){ if(calDraft) calDraft.condFree=frInp.checked; calMgrPreviewCount(); });
   var muInp=document.getElementById("calMgrMulti");
   if(muInp) muInp.addEventListener("change", function(){ if(calDraft) calDraft.condMulti=muInp.checked; calMgrPreviewCount(); });
+  var schedAdd=document.getElementById("calSchedAdd");
+  if(schedAdd) schedAdd.addEventListener("click", function(){
+    if(!calDraft || calDraftFor!==calEditId) calDraftSync();
+    var dEl=document.getElementById("calSchedDate");
+    var d=(dEl? dEl.value : "").trim();
+    if(!d){ toast("日付を入れてください"); return; }
+    var gv=function(i){ var el=document.getElementById(i); return el? el.value.trim() : ""; };
+    calDraft.schedules.push({ id:"s"+Date.now().toString(36), date:d, title:gv("calSchedTitle"), place:gv("calSchedPlace"), artist:gv("calSchedArtist") });
+    calDraft.schedules.sort(function(x,y){ return x.date<y.date? -1 : x.date>y.date? 1 : 0; });
+    ["calSchedTitle","calSchedPlace","calSchedArtist"].forEach(function(i){ var el=document.getElementById(i); if(el) el.value=""; });
+    calMgrSchedRender();
+  });
+  var schedBox=document.getElementById("calMgrSched");
+  if(schedBox) schedBox.addEventListener("click", function(e){ var b=e.target.closest("[data-sched-del]"); if(!b || !calDraft) return; calDraft.schedules.splice(Number(b.getAttribute("data-sched-del")), 1); calMgrSchedRender(); });
   var saveBtn=document.getElementById("calMgrSave");
   if(saveBtn) saveBtn.addEventListener("click", function(){
     var name=(document.getElementById("calMgrName").value||"").trim();
@@ -19468,10 +19539,11 @@ if(els.calScopeFollow) els.calScopeFollow.addEventListener("click", function(){ 
     var data={ name:name, artists:Array.from(calDraft.artists), venues:Array.from(calDraft.venues), organizers:Array.from(calDraft.organizers) };
     document.querySelectorAll("[data-cal-flag]").forEach(function(cb){ data[cb.getAttribute("data-cal-flag")]=cb.checked? 1:0; });
     data.events=Array.from(calDraft.events);
+    data.schedules=(calDraft.schedules||[]).filter(function(s){ return s && s.date; });
     var conds={ cats:Array.from(calDraft.condcats), kw:String(calDraft.condKw||"").trim(), free:calDraft.condFree?1:0, multi:calDraft.condMulti?1:0 };
     data.conds=(conds.cats.length||conds.kw||conds.free||conds.multi)? conds : null;
-    if(!data.artists.length && !data.venues.length && !data.organizers.length && !data.fav && !data.want && !data.int && !data.plan && !data.oshiAll && !data.intAll && !data.events.length && !data.conds){ toast("対象を1つ以上選んでください"); return; }
-    if(!calPreviewCountOf(data) && !window.confirm("現在の選択で対象になるイベントは0件（今日以降）です。このまま保存しますか？")) return;
+    if(!data.artists.length && !data.venues.length && !data.organizers.length && !data.fav && !data.want && !data.int && !data.plan && !data.oshiAll && !data.intAll && !data.events.length && !data.conds && !data.schedules.length){ toast("対象を1つ以上選ぶか、スケジュールを1つ以上入れてください"); return; }
+    if(!calPreviewCountOf(data) && !data.schedules.length && !window.confirm("現在の選択で対象になるイベントは0件（今日以降）です。このまま保存しますか？")) return;
     var cur=null; myCalendars.forEach(function(c){ if(c.id===calEditId) cur=c; });
     if(cur){ Object.keys(data).forEach(function(k){ cur[k]=data[k]; }); }
     else { data.id="cal"+Date.now().toString(36); myCalendars.push(data); calEditId=data.id; }
