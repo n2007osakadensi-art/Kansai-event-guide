@@ -199,6 +199,7 @@
   async function kvDel(key, token){ var body={op:'del', key:key}; if(token) body.token=token; await kvCall(body); }
   /* ストア（v253）: 管理者が公開したタブの一覧は誰でも読める。
      書き換えは入口側で管理者の Google ログインかどうかを照合する */
+  window.kgAcctCall = kvCall;
   window.kgTabStore = {
     get: async function(){ var j=await kvCall({op:'storeget'}); window.kgTabStoreFollows=(j && j.follows) || {}; return (j && j.found && j.value && Array.isArray(j.value.tabs)) ? j.value.tabs : []; },
     set: async function(tabs){ var t=await idToken(); if(!t) throw new Error('not signed in'); await kvCall({op:'storeset', token:t, value:{tabs:tabs}}); },

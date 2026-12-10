@@ -2012,7 +2012,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v765';
+  window.__kgShell='v766';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -3180,6 +3180,7 @@
 <div class="psheet" id="dfSheet" role="dialog" aria-modal="true" aria-label="イベント管理" style="z-index:158"><div class="psheet-panel" id="dfPanel"></div></div>
 <div class="psheet" id="chgSheet" role="dialog" aria-modal="true" aria-label="更新履歴" style="z-index:158"><div class="psheet-panel" id="chgPanel"></div></div>
 <div class="psheet" id="admSheet" role="dialog" aria-modal="true" aria-label="管理画面" style="z-index:158"><div class="psheet-panel" id="admPanel"></div></div>
+<div class="psheet" id="ciSheet" role="dialog" aria-modal="true" aria-label="カレンダー一括取り込み" style="z-index:158"><div class="psheet-panel" id="ciPanel"></div></div>
 <div class="psheet" id="holdSheet" role="dialog" aria-modal="true" aria-label="承認待ち" style="z-index:159"><div class="psheet-panel" id="holdPanel"></div></div>
 <div class="psheet" id="ntcSheet" role="dialog" aria-modal="true" aria-label="お知らせ管理" style="z-index:159"><div class="psheet-panel" id="ntcPanel"></div></div>
 <div class="psheet" id="dictSheet" role="dialog" aria-modal="true" aria-label="検索辞書マネージャ" style="z-index:159"><div class="psheet-panel" id="dictPanel"></div></div>
@@ -15504,6 +15505,7 @@ var rows=[
 ["defects","イベント管理（全イベント）","全イベントを検索して編集。不備のある公演には印が付きます"],
 ["new","イベントを新規登録","編集フォーム（新規登録・修正）を開きます"],
 ["holds","承認待ち（外部AI入力の保留）","保留になっている提出を見て、取り込み再開・却下ができます"],
+["calintake","カレンダー一括取り込み","公開カレンダー（ICS）のURLから候補を読み込み、ガイドと照合して登録します"],
 ["notices","お知らせ管理","お知らせの投稿・削除ができます"],
 ["pending","詳細未確定イベント","本日以降で詳細が未確定の公演と、非公開の作業メモです"],
 ["analytics","データ・分析","掲載件数の内訳と情報の欠け、CSV書き出しができます"],
@@ -16113,6 +16115,123 @@ h+='<div class="chg-item"><div class="chg-top"><span class="chg-kind">'+admEsc(r
 p.innerHTML=h;
 }
 function openHolds(){ if(!kgAdminOn()) return; renderHolds(); admOpenSheet("holdSheet"); loadHolds(true);}
+/* ===== カレンダー一括取り込み（v766）: 読み込み→照合→登録→登録後の一覧 =====
+   読み込みは GAS（calfetch）が ICS を読む。照合はこの端末の掲載データと
+   三点照合。登録は外部AI入力への提出（kg-editor の intakeBulk）。
+   登録後の一覧は外部AI入力を読み戻して処理状況を見せる */
+var ciCands=[], ciMsg="", ciBusy=false, ciSubmitted=null, ciListBusy=false;
+function openCalIntake(){ if(!kgAdminOn()) return; renderCalIntake(); admOpenSheet("ciSheet"); }
+function ciMatchStatus(c){
+  var t=normSearch(c.title||""), v=normSearch(c.venue||"");
+  var near=null;
+  for(var i=0;i<allEvents.length;i++){
+    var ev=allEvents[i];
+    var d1=ev.date||"", d2=ev.dateEnd||ev.date||"";
+    if(!(d1 && c.date>=d1 && c.date<=d2)) continue;
+    var gt=normSearch(ev.title||""), gv=normSearch(ev.venue||"");
+    var th=t && gt && (t.indexOf(gt)>=0 || gt.indexOf(t)>=0);
+    var vh=v && gv && (v.indexOf(gv)>=0 || gv.indexOf(v)>=0);
+    if(th && (vh || !v)) return {st:"matched", g:ev};
+    if(th || (vh && t.slice(0,4) && gt.indexOf(t.slice(0,4))>=0)) near=near||ev;
+  }
+  if(near) return {st:"near", g:near};
+  var kansai=/大阪|京都|兵庫|神戸|滋賀|奈良|和歌山/.test((c.venue||"")+(c.title||""));
+  return {st: kansai? "new" : "unknown"};
+}
+function renderCalIntake(){
+  var p=document.getElementById("ciPanel"); if(!p) return;
+  var h='<div class="chg-head"><h3>カレンダー一括取り込み</h3><button type="button" class="dc-x" data-adm-close="ciSheet" aria-label="閉じる">×</button></div>';
+  h+='<p class="chg-note">公開カレンダーの ICS フィードURL（Googleカレンダーの iCal 形式の URL など）を読み込み、ガイドと照合してから登録します。登録は外部AI入力への提出で、実際の掲載は処理側の一次確認の後に行われます。TimeTree の公開カレンダーは、この画面からは読めません（Muse 側の取り込みで対応します）。</p>';
+  h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0"><input id="ciUrl" type="url" placeholder="https://… .ics" style="flex:1;min-width:220px;padding:9px 11px;border:1.5px solid var(--line);border-radius:10px;background:transparent;color:inherit;font-size:14px;font-family:inherit"><button type="button" class="mini-btn" data-ci-fetch="1"'+(ciBusy?' disabled':'')+'>読み込む</button></div>';
+  if(ciMsg) h+='<p class="chg-note">'+admEsc(ciMsg)+'</p>';
+  if(ciCands.length){
+    var cnt={new:0,near:0,unknown:0,matched:0};
+    ciCands.forEach(function(c){ cnt[c._st]++; });
+    h+='<p class="chg-note">候補 '+ciCands.length+'件（新規 '+cnt.new+'／近い掲載あり '+cnt.near+'／地域不明 '+cnt.unknown+'／掲載済み '+cnt.matched+'）</p>';
+    ciCands.forEach(function(c, i){
+      var chip=c._st==="new"? "新規" : c._st==="near"? "近い掲載あり" : c._st==="unknown"? "地域不明" : "掲載済み";
+      var dis=c._st==="matched"? " disabled" : "";
+      var chk=c._st==="new"? " checked" : "";
+      h+='<div class="chg-item"><label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-ci-idx="'+i+'"'+chk+dis+' style="margin-top:3px"><span><span class="chg-kind">'+admEsc(c.date||"")+' '+admEsc(c.time||"")+'</span> <span class="chg-kind">'+chip+'</span><br><span class="chg-title">'+admEsc(c.title||"")+'</span><br><span class="chg-meta">'+admEsc(c.venue||"")+(c._g? "／近い掲載: "+admEsc(c._g.title||"") : "")+'</span></span></label></div>';
+    });
+    h+='<div style="margin:10px 0"><button type="button" class="mini-btn" data-ci-submit="1">選んだ候補を登録する</button></div>';
+  }
+  h+='<div style="margin:12px 0 6px"><button type="button" class="mini-btn" data-ci-list="1">登録後の一覧を見る</button></div>';
+  if(ciListBusy) h+='<p class="chg-note">読み込み中…</p>';
+  else if(ciSubmitted){
+    if(!ciSubmitted.length) h+='<p class="chg-note">この取り込みでの提出はまだありません。</p>';
+    else ciSubmitted.forEach(function(r){
+      h+='<div class="chg-item"><div class="chg-top"><span class="chg-kind">'+admEsc(r.date||"")+'</span><span>'+admEsc(r.status||"未処理")+'</span></div><div class="chg-title">'+admEsc(r.title||"")+'</div><div class="chg-meta">'+admEsc(r.venue||"")+(r.memo? "／"+admEsc(r.memo):"")+'</div></div>';
+    });
+  }
+  p.innerHTML=h;
+}
+async function ciFetch(){
+  var inp=document.getElementById("ciUrl");
+  var url=inp? inp.value.trim() : "";
+  if(!url){ toast("URLを入力してください"); return; }
+  if(!window.kgAcctCall){ toast("読み込み機能に接続できませんでした"); return; }
+  ciBusy=true; ciMsg="読み込み中…"; renderCalIntake();
+  try{
+    var j=await window.kgAcctCall({op:"calfetch", url:url});
+    if(!j || !j.ok) throw new Error("bad");
+    ciCands=(j.events||[]).map(function(e){
+      var m=ciMatchStatus(e);
+      e._st=m.st; e._g=m.g||null;
+      return e;
+    });
+    ciMsg="読み込みました（"+ciCands.length+"件"+(j.recurring? "、繰り返し予定 "+j.recurring+"件は初回分のみ":"")+"）。内容を確認して、登録する候補を選んでください。";
+  }catch(e){
+    ciCands=[];
+    ciMsg="読み込めませんでした。URLが ICS フィードか確認してください。";
+  }
+  ciBusy=false; renderCalIntake();
+}
+async function ciSubmit(){
+  var boxes=document.querySelectorAll("[data-ci-idx]");
+  var picked=[];
+  boxes.forEach(function(b){ if(b.checked) picked.push(ciCands[Number(b.getAttribute("data-ci-idx"))]); });
+  if(!picked.length){ toast("候補が選ばれていません"); return; }
+  if(!window.confirm(picked.length+"件を外部AI入力へ提出しますか？")) return;
+  var src="ICS";
+  try{ src=new URL(document.getElementById("ciUrl").value.trim()).hostname; }catch(e){}
+  var sent=0;
+  for(var i=0;i<picked.length;i+=12){
+    var chunk=picked.slice(i, i+12).map(function(c){ return {title:c.title, date:c.date, time:c.time||"", venue:c.venue||"", url:c.url||"", image:c.image||"", description:c.description||""}; });
+    var ok=await tagSendPayload({ kind:"intakeBulk", rows:chunk, source:src, submitter:"admin", _subject:"カレンダー一括取り込み" });
+    if(!ok){ toast("送信できませんでした（"+sent+"件まで送信済み）"); return; }
+    sent+=chunk.length;
+  }
+  toast(sent+"件を提出しました。処理側の確認後に掲載されます");
+  ciCands=[]; ciMsg=sent+"件を提出しました。状況は「登録後の一覧」で見られます。";
+  renderCalIntake();
+}
+function ciLoadList(){
+  ciListBusy=true; renderCalIntake();
+  var cbName="__kgCiCb"+(++loadSeq);
+  var settled=false;
+  var script=document.createElement("script");
+  var timer=setTimeout(function(){ finish(); }, 30000);
+  function finish(){ if(settled) return; settled=true; ciListBusy=false; clearTimeout(timer); try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); renderCalIntake(); }
+  window[cbName]=function(resp){
+    try{
+      var rows=(resp && resp.table && resp.table.rows)||[];
+      var out=[];
+      rows.forEach(function(r){
+        if(!r || !r.c) return;
+        function cv(j){ var c=r.c[j]; return (c && c.v!=null)? String(c.v): ""; }
+        if(cv(17)!=="スマホ一括取り込み") return;
+        out.push({ status:cv(0), title:cv(2), date:cv(3), venue:cv(6), memo:cv(19) });
+      });
+      ciSubmitted=out.reverse();
+    }catch(e){}
+    finish();
+  };
+  script.onerror=function(){ finish(); };
+  script.async=true;
+  script.src=sheetJsonpBase("外部AI入力")+cbName+"&_="+Date.now();
+  document.head.appendChild(script);
+}
 /* ---- お知らせ管理 ---- */
 var ntcRows=null, ntcLoading=false;
 function loadNoticesAdmin(force){
@@ -16248,6 +16367,7 @@ else if(act==="dict") openDictAdmin();
 else if(act==="admintoken") openAdminToken();
 else if(act==="pending") openPendingDetails();
 else if(act==="analytics") openAnalytics();
+else if(act==="calintake") openCalIntake();
 else if(act==="check") openCheckAdmin();
 else if(act==="new"){ var b=document.getElementById("kg-editor-open"); if(b) b.click();}
 else if(act==="account"){ var ab=document.getElementById("kg-account-open"); if(ab) ab.click();}
@@ -16264,6 +16384,9 @@ toast(ok? "送信しました。反映まで数分かかります": "送信で�
 if(ok){ ha.disabled=true; ha.textContent="送信済み";}
 return;
 }
+var cif=e.target.closest("[data-ci-fetch]"); if(cif){ ciFetch(); return; }
+var cis=e.target.closest("[data-ci-submit]"); if(cis){ ciSubmit(); return; }
+var cil=e.target.closest("[data-ci-list]"); if(cil){ ciLoadList(); return; }
 var np=e.target.closest("[data-ntc-post]");
 if(np){
 var t=document.getElementById("ntcTitle"), b=document.getElementById("ntcBody"), u=document.getElementById("ntcUrl");
