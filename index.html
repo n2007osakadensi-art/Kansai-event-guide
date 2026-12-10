@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v807';
+  window.__kgShell='v808';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -12948,7 +12948,7 @@ function hasPrefSelection(){ return prefs.cats.length>0||prefs.artists.length>0|
    シート側に同じ内容が現れたら（新規＝タイトル・日付・会場の一致、修正＝対象IDの
    主要項目が送信内容と一致）反映済みとして自動で外す。30日を過ぎたものも外す */
 var LS_PENDING="kg_trial_pending_events_v1";
-var PENDING_TTL_MS=3*24*3600*1000;
+var PENDING_TTL_MS=30*24*3600*1000;
 function loadPendings(){
   try{ var o=JSON.parse(localStorage.getItem(LS_PENDING)||"[]"); return Array.isArray(o)?o:[]; }catch(e){ return []; }
 }
@@ -13032,7 +13032,7 @@ function mergePendingEvents(sheetEvents){
     if(!p || !p.ev || !p.ts || (now-p.ts)>PENDING_TTL_MS){ pruned=true; return; }
     if(p.kind==="delete" && p.targetId){
       var dStill=sheetEvents.some(function(ev2){ return String(ev2.id)===String(p.targetId); });
-      if(!dStill){ pruned=true; return; }
+      if(!dStill){ kept.push(p); return; }
       kept.push(p);
       if(!out) out=sheetEvents.slice();
       out=out.filter(function(ev2){ return String(ev2.id)!==String(p.targetId); });
@@ -13041,7 +13041,7 @@ function mergePendingEvents(sheetEvents){
     if(p.kind==="edit" && p.targetId){
       var base=null;
       for(var i=0;i<sheetEvents.length;i++){ if(String(sheetEvents[i].id)===String(p.targetId)){ base=sheetEvents[i]; break; } }
-      if(!base){ pruned=true; return; }
+      if(!base){ kept.push(p); return; }
       if(pendingEditReflected(base, p.ev)){ pruned=true; return; }
       kept.push(p);
       if(!out) out=sheetEvents.slice();
