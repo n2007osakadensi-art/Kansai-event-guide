@@ -2012,7 +2012,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v774';
+  window.__kgShell='v775';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7184,6 +7184,33 @@ document.addEventListener("click", function(e){
 /* どこからでも追加・更新できる浮動ボタン（v765、Kota指示）:
    管理者と、更新できる役割アカウントのときだけ出す。邪魔にならないよう
    右下の丸ボタン1つにまとめ、押したときだけメニューを開く */
+/* ＋ボタン（ランチャー）の項目。設定で出し分けできる（Kota 2026-12-10）。
+   admin:true の項目は管理者のときだけメニューに出る */
+var KG_FAB_ITEMS=[
+  {id:"event", label:"イベントを新規登録・修正"},
+  {id:"template", label:"テンプレート・前回開催から呼び出す"},
+  {id:"sched", label:"スケジュールを投稿・編集"},
+  {id:"prof", label:"プロフィールを編集"},
+  {id:"admin", label:"管理画面を開く", admin:true},
+  {id:"calintake", label:"カレンダー一括取り込み", admin:true},
+  {id:"holds", label:"承認待ち（外部AI入力の保留）", admin:true},
+  {id:"check", label:"チェック管理", admin:true},
+  {id:"store", label:"ストアを開く"},
+  {id:"settings", label:"設定を開く"}
+];
+window.KG_FAB_ITEMS=KG_FAB_ITEMS;
+function kgFabItemsOn(){
+  var cfg=null;
+  try{ cfg=JSON.parse(localStorage.getItem('kg_trial_prefs_v1')||'{}').fabItems; }catch(e){}
+  if(!cfg||typeof cfg!=="object") cfg={event:true,sched:true,prof:true};
+  var admin=false; try{ admin=localStorage.getItem('kg_admin_mode_v1')==='1'; }catch(e){}
+  return KG_FAB_ITEMS.filter(function(it){ return cfg[it.id] && (!it.admin || admin); });
+}
+function kgFabMenuRender(){
+  var menu=document.getElementById("kgFabMenu"); if(!menu) return;
+  var items=kgFabItemsOn();
+  menu.innerHTML=items.length? items.map(function(it){ return '<button type="button" data-fab-act="'+it.id+'">'+it.label+'</button>'; }).join("") : '<p style="margin:4px 8px;font-size:13px;color:var(--muted)">項目がありません。設定で追加できます。</p>';
+}
 function kgCanUpdate(){
   /* kgAdminOn は別のスコープの関数で、ここからは見えない（v770で判明。
      typeof ガードが常に偽になり、管理者にはボタンが出なかった）。
@@ -7217,14 +7244,32 @@ function kgPickRender(q){
 }
 (function(){
   var fab=document.getElementById("kgFab"), menu=document.getElementById("kgFabMenu");
-  if(fab) fab.addEventListener("click", function(){ if(menu) menu.classList.toggle("open"); });
+  if(fab) fab.addEventListener("click", function(){ kgFabMenuRender(); if(menu) menu.classList.toggle("open"); });
   if(menu) menu.addEventListener("click", function(e){
     var b=e.target.closest("[data-fab-act]"); if(!b) return;
     menu.classList.remove("open");
     var act=b.getAttribute("data-fab-act");
     if(act==="event"){ var ob=document.getElementById("kg-editor-open"); if(ob) ob.click(); }
+    else if(act==="template"){
+      var ob2=document.getElementById("kg-editor-open"); if(ob2) ob2.click();
+      setTimeout(function(){
+        var tp=document.getElementById("ke-tmpl"), tb=document.getElementById("ke-tmpl-open");
+        if(tp && tp.style.display==="none" && tb) tb.click();
+        if(tp) tp.scrollIntoView({block:"nearest"});
+      }, 400);
+    }
     else if(act==="sched") kgPickOpen("sched");
     else if(act==="prof") kgPickOpen("prof");
+    else if(act==="admin"){ if(window.kgOpenAdminHub) window.kgOpenAdminHub(); }
+    else if(act==="calintake"||act==="holds"||act==="check"){
+      if(window.kgOpenAdminHub){ window.kgOpenAdminHub(); var row=document.querySelector('[data-adm="'+act+'"]'); if(row) row.click(); }
+    }
+    else if(act==="store"){
+      var ov=document.getElementById("tlOverlay");
+      if(ov && ov.classList.contains("open")){ var tc=document.getElementById("tlClose"); if(tc) tc.click(); }
+      var stb=document.querySelector('.view-tab[data-view="store"]'); if(stb) stb.click();
+    }
+    else if(act==="settings"){ if(window.kgOpenSettings) window.kgOpenSettings(); }
   });
   var inp=document.getElementById("kgPickInput");
   if(inp) inp.addEventListener("input", function(){ kgPickRender(inp.value); });
@@ -12567,7 +12612,7 @@ function renderListPicker(){
    おすすめはスコア式で、適用先はホームの棚「あなたへのおすすめ」と
    並び替え「おすすめ順」だけ。一覧の並び順・絞り込みの初期値には干渉しない */
 var LS_PREFS="kg_trial_prefs_v1", LS_LEARN="kg_trial_learn_v1";
-function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", tlAcctHead:true, psFeedCards:true, startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", periodStyle:"single", listStyle:"cards", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true, detailMapOff:false, detailMapProvider:"leaflet", mawariOff:false, periodDateRows:"legacy", detailTtOff:false, detailViewChipsOff:false, detailRelatedOff:false, detailPerfOff:false, detailCalOff:false, detailCalMode:"show", ttBand:"accent", tlPcStyle:"popup", editorPcStyle:"popup", pcOpenMode:"full", pcWinPip:"pip", phoneWinBoot:false, editorTtTools:false, theme:"auto", bright:100, detailLognoteOff:false, detailDaySwitchModes:{}, listCalId:"", stab750:false}; }
+function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", tlAcctHead:true, psFeedCards:true, startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", periodStyle:"single", listStyle:"cards", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true, detailMapOff:false, detailMapProvider:"leaflet", mawariOff:false, periodDateRows:"legacy", detailTtOff:false, detailViewChipsOff:false, detailRelatedOff:false, detailPerfOff:false, detailCalOff:false, detailCalMode:"show", ttBand:"accent", tlPcStyle:"popup", editorPcStyle:"popup", pcOpenMode:"full", pcWinPip:"pip", phoneWinBoot:false, editorTtTools:false, fabItems:{event:true,sched:true,prof:true}, theme:"auto", bright:100, detailLognoteOff:false, detailDaySwitchModes:{}, listCalId:"", stab750:false}; }
 function loadPrefs(){
   try{
     var o=JSON.parse(localStorage.getItem(LS_PREFS)||"null");
@@ -12599,7 +12644,7 @@ function loadPrefs(){
       /* 詳細表示と期間イベントの日付行（v688）: 許可リストに入れないと再読み込み・同期で消える（E-2の欠陥修正を含む） */
       p.detailMapOff=!!o.detailMapOff; p.detailMapProvider=["google","yahoo"].indexOf(o.detailMapProvider)>=0? o.detailMapProvider : "leaflet"; p.mawariOff=!!o.mawariOff;
       p.periodDateRows=["on","off"].indexOf(o.periodDateRows)>=0? o.periodDateRows : "legacy";
-      p.detailTtOff=!!o.detailTtOff; p.detailViewChipsOff=!!o.detailViewChipsOff; p.detailRelatedOff=!!o.detailRelatedOff; p.detailPerfOff=!!o.detailPerfOff; p.detailCalOff=!!o.detailCalOff; p.detailCalMode=["show","hideSwitch","hide"].indexOf(o.detailCalMode)>=0? o.detailCalMode : (p.detailCalOff? "hide":"show"); p.detailLognoteOff=!!o.detailLognoteOff; p.ttBand=["accent","red","blue","green","purple","gray","dark"].indexOf(o.ttBand)>=0? o.ttBand:"accent"; p.tlPcStyle=(o.tlPcStyle==="full")? "full":((o.tlPcStyle==="window")? "window":"popup"); p.editorPcStyle=(o.editorPcStyle==="full")? "full":"popup"; p.pcOpenMode=["window","panel","full"].indexOf(o.pcOpenMode)>=0? o.pcOpenMode : (((o.tlPcStyle==="full")||(o.editorPcStyle==="full"))? "full":"window"); p.pcWinPip=(o.pcWinPip==="plain")? "plain":"pip"; p.phoneWinBoot=!!o.phoneWinBoot; p.editorTtTools=!!o.editorTtTools; p.theme=(["light","dark"].indexOf(o.theme)>=0)? o.theme:"auto"; p.bright=([70,85,100,115].indexOf(o.bright)>=0)? o.bright:100;
+      p.detailTtOff=!!o.detailTtOff; p.detailViewChipsOff=!!o.detailViewChipsOff; p.detailRelatedOff=!!o.detailRelatedOff; p.detailPerfOff=!!o.detailPerfOff; p.detailCalOff=!!o.detailCalOff; p.detailCalMode=["show","hideSwitch","hide"].indexOf(o.detailCalMode)>=0? o.detailCalMode : (p.detailCalOff? "hide":"show"); p.detailLognoteOff=!!o.detailLognoteOff; p.ttBand=["accent","red","blue","green","purple","gray","dark"].indexOf(o.ttBand)>=0? o.ttBand:"accent"; p.tlPcStyle=(o.tlPcStyle==="full")? "full":((o.tlPcStyle==="window")? "window":"popup"); p.editorPcStyle=(o.editorPcStyle==="full")? "full":"popup"; p.pcOpenMode=["window","panel","full"].indexOf(o.pcOpenMode)>=0? o.pcOpenMode : (((o.tlPcStyle==="full")||(o.editorPcStyle==="full"))? "full":"window"); p.pcWinPip=(o.pcWinPip==="plain")? "plain":"pip"; p.phoneWinBoot=!!o.phoneWinBoot; p.editorTtTools=!!o.editorTtTools; p.fabItems=(o.fabItems&&typeof o.fabItems==="object")?o.fabItems:{event:true,sched:true,prof:true}; p.theme=(["light","dark"].indexOf(o.theme)>=0)? o.theme:"auto"; p.bright=([70,85,100,115].indexOf(o.bright)>=0)? o.bright:100;
       p.detailDaySwitchModes={}; if(o.detailDaySwitchModes && typeof o.detailDaySwitchModes==="object"){ Object.keys(o.detailDaySwitchModes).slice(0,100).forEach(function(k){ var v=o.detailDaySwitchModes[k]; if(v==="split"||v==="single") p.detailDaySwitchModes[String(k)]=v; }); }
       p.listCalId=typeof o.listCalId==="string"? o.listCalId : "";
       return p;
@@ -15569,6 +15614,7 @@ rows.forEach(function(r){ h+='<button type="button" class="set-row" data-adm="'+
 p.innerHTML=h;
 }
 function openAdminHub(){ if(!kgAdminOn()) return; renderAdminHub(); admOpenSheet("admSheet");}
+window.kgOpenAdminHub=openAdminHub;
 /* ===== v656: 詳細未確定／データ・分析／チェック管理（スペース版 管理画面の移植） ===== */
 function pdEsc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 function pdTodayStr(){ var d=new Date(); return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2); }
@@ -18974,6 +19020,7 @@ function openSettings(){
   document.body.style.overflow="hidden";
   renderSettings();
 }
+window.kgOpenSettings=openSettings;
 function closeSettings(){
   var sh=document.getElementById("setSheet"); if(sh) sh.classList.remove("open");
   if(!((typeof profSheetState!=="undefined" && profSheetState.open) || (els.overlay && els.overlay.classList.contains("open")) || (typeof myttState!=="undefined" && myttState.open))) document.body.style.overflow="";
@@ -19160,6 +19207,10 @@ function renderSettings(){
   h+=togRow("psfeed", "プロフィールに投稿カード表示", "アーティスト・会場・主催者のプロフィールで、開催予定の公演をSNSの投稿のようなカード（画像つき）で出します。オフにすると今まで通りの行表示です", prefs.psFeedCards!==false);
   h+='<div class="set-sub" style="padding:10px 2px 2px;font-weight:700">編集画面</div>';
   h+=togRow("editortttools", "タイムテーブルの一括修正・連動シフトを表示", "編集画面のタイムテーブル欄に「表記統一・一括修正」と「連動シフト」の道具を出します。オフでも各行の手動編集は今まで通り使えます", !!prefs.editorTtTools);
+  h+='<div class="set-sub" style="padding:10px 2px 2px;font-weight:700">＋ボタン（ランチャー）の項目</div>';
+  (window.KG_FAB_ITEMS||[]).forEach(function(it){
+    h+=togRow("fab:"+it.id, it.label, it.admin? "管理者のときだけメニューに出ます" : "", !!(prefs.fabItems&&prefs.fabItems[it.id]));
+  });
   h+='<div class="set-sub" style="padding:8px 2px 2px">イベント詳細に表示する地図の種類</div>';
   [["leaflet","アプリ内地図","いまの地図です（拠点・移動ルートつき）"],["google","Googleマップ","詳細の中でGoogleマップを表示します"],["yahoo","Yahoo!マップ","会場ごとにYahoo!マップを開きます"]].forEach(function(o){
     h+='<button type="button" class="set-row" data-set-mapprov="'+o[0]+'"><span>'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+(((prefs.detailMapProvider||"leaflet")===o[0])?'<span class="set-state on">選択中</span>':"")+'</button>';
@@ -22410,6 +22461,7 @@ function closeProfSheet(){
       else if(k==="tlacct"){ prefs.tlAcctHead=!(prefs.tlAcctHead!==false); savePrefs(); }
       else if(k==="psfeed"){ prefs.psFeedCards=!(prefs.psFeedCards!==false); savePrefs(); }
       else if(k==="editortttools"){ prefs.editorTtTools=!prefs.editorTtTools; savePrefs(); }
+      else if(k.indexOf("fab:")===0){ var fid=k.slice(4); if(!prefs.fabItems||typeof prefs.fabItems!=="object") prefs.fabItems={event:true,sched:true,prof:true}; prefs.fabItems[fid]=!prefs.fabItems[fid]; savePrefs(); }
       else if(k==="ended"){ var cb=document.getElementById("showEndedChk"); if(cb) cb.click(); }
       else if(k==="myttNotices"){ prefs.myttNoticesOff=!prefs.myttNoticesOff; savePrefs(); }
       else if(k==="myttGuide"){ prefs.myttGuideOff=!prefs.myttGuideOff; savePrefs(); }
