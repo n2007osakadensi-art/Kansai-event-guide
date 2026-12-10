@@ -101,6 +101,14 @@
     '<p><button id="ke-load" type="button">現在の内容を読み込む（修正のとき）</button></p>' +
     '<p><button id="ke-duplicate" type="button">複製して新規作成（修正のとき）</button> <button id="ke-delete" type="button" style="color:#b92b37">このイベントを削除する（修正のとき）</button></p>' +
     '<p class="mini" id="ke-delete-note" style="display:none;color:#b92b37;font-weight:700">削除は取り消せません。もう一度「このイベントを削除する」を押すと送信されます。</p>' +
+    '<div id="ke-days-box" style="border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0">' +
+    '<p style="font-weight:700;margin:0 0 4px">日程の複製・日別に分割（管理者のみ・修正のとき）</p>' +
+    '<p class="mini" style="margin:0 0 8px">複製は、この公演を別の日付へそのまま複製します。分割は、期間イベントを日ごとの公演に分けます（初日はこの公演を直し、残りは新規作成され、全日程が関連イベントとして結ばれます）。</p>' +
+    '<p style="margin:0 0 6px"><input type="date" id="ke-dup-date"> <button id="ke-dup-add" type="button">日付を追加</button> <span id="ke-dup-list"></span></p>' +
+    '<p style="margin:0 0 10px"><button id="ke-dup-send" type="button">選んだ日付へ複製を送信</button></p>' +
+    '<div id="ke-split-rows"></div>' +
+    '<p style="margin:0"><button id="ke-split-prep" type="button">日別に分割の準備をする</button> <button id="ke-split-send" type="button" style="display:none">分割を送信</button></p>' +
+    '<p class="mini" id="ke-days-status" style="margin:6px 0 0"></p></div>' +
     '<p><button id="ke-prev-ev" type="button">← 前のイベント</button> <button id="ke-next-ev" type="button">次のイベント →</button></p>' +
     '<p><button id="ke-send-next" type="button">保存して次へ</button> <button id="ke-send-nextinc" type="button">保存して次の未完了へ</button> <button id="ke-verify" type="button">反映を確認</button></p>' +
     '<div id="ke-verify-result" style="font-size:12px;line-height:1.7;color:var(--muted,#666)"></div>' +
@@ -1645,7 +1653,7 @@ function normalizeTimeLabel(s) {
       var okSend = await kgSendPayload(payload, ctl);
       if (timer) clearTimeout(timer);
       if (okSend) { savePending(payload); sentOk = true; status('送信しました。確認のうえガイドへ反映されます。この端末では「反映待ち」として、送信した内容をそのまま表示しています。' + (attachShrunk ? ' ※添付画像' + attachShrunk + '枚は容量制限のため画質を落として保存しました（ゲートウェイ接続後は元の画質で保存できます）。' : '') + (attachDropped ? (cfg.uploadEndpoint ? ' ※添付画像' + attachDropped + '枚は同梱上限を超えたため送れませんでした。' : ' ※添付画像' + attachDropped + '枚は容量制限で送れませんでした（画像URLで入れるか、ゲートウェイ設置後に貼り付けで送れます）。') : '')); keScheduleAutoVerify(payload); }
-      else { status('送信できませんでした。時間をおいてお試しください。'); }
+      else { var sendErr = (window.__kgLastSend && window.__kgLastSend.error) || ''; status(sendErr ? ('送信できませんでした：' + sendErr) : '送信できませんでした。時間をおいてお試しください。'); }
     } catch (e) { status('送信の確認ができませんでした（受付からの応答がありませんでした）。受付に届いている場合があるので、少し時間をおき、届いていないときだけ再送してください。'); }
     finally { sendBtn.disabled = false; if (contBtn) contBtn.disabled = false; }
     if (sentOk) {
@@ -2181,7 +2189,8 @@ function normalizeTimeLabel(s) {
     delBtn.disabled = true;
     status('削除を送信しています…');
     try {
-      await kgSendPayload(payload, null);
+      var delOk = await kgSendPayload(payload, null);
+      if (!delOk) { var delErr = (window.__kgLastSend && window.__kgLastSend.error) || ''; status(delErr ? ('削除を送信できませんでした：' + delErr) : '削除を送信できませんでした。'); return; }
       try {
         var key = 'kg_trial_pending_events_v1';
         var list = JSON.parse(localStorage.getItem(key) || '[]'); if (!Array.isArray(list)) list = [];
@@ -2199,6 +2208,117 @@ function normalizeTimeLabel(s) {
      {time, stage, label, text}、ステージ文字列は「名前」か
      「物販」「物販：名前」で種別を表す（保存形式はスペース版の
      buildDescription と同一: {rows, note, stages}）。 */
+  /* ---------- 日程の複製・日別に分割（2026-12-10、GAS kg-editor の
+     duplicateDates / splitDays への送信 UI） ---------- */
+  var dupDates = [];
+  function daysStatus(t) { var el = $('ke-days-status'); if (el) el.textContent = t; }
+  function renderDupList() {
+    var box = $('ke-dup-list'); if (!box) return;
+    box.innerHTML = '';
+    dupDates.forEach(function (d, i) {
+      var chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.textContent = d + ' ';
+      var x = document.createElement('button');
+      x.type = 'button'; x.textContent = '×'; x.title = 'この日付を外す';
+      x.addEventListener('click', function () { dupDates.splice(i, 1); renderDupList(); });
+      chip.appendChild(x);
+      box.appendChild(chip);
+    });
+  }
+  var dupAddBtn = $('ke-dup-add');
+  if (dupAddBtn) dupAddBtn.addEventListener('click', function () {
+    var v = ($('ke-dup-date') && $('ke-dup-date').value) || '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) { daysStatus('複製先の日付を選んでください。'); return; }
+    if (dupDates.indexOf(v) >= 0) { daysStatus('その日付は既に追加されています。'); return; }
+    dupDates.push(v); renderDupList(); daysStatus('');
+  });
+  function daysRequireEdit() {
+    if ($('ke-kind').value !== 'edit' || !$('ke-target').value.trim()) { daysStatus('修正でイベントを読み込んでから使ってください。'); return false; }
+    if (currentSubmitter() !== 'admin') { daysStatus('複製・分割は管理者だけが適用されます。'); return false; }
+    if (!kgLoggedIn()) { applyEditorGate(); daysStatus('ログインが必要です。'); return false; }
+    return true;
+  }
+  var dupSendBtn = $('ke-dup-send');
+  if (dupSendBtn) dupSendBtn.addEventListener('click', async function () {
+    if (!daysRequireEdit()) return;
+    if (!dupDates.length) { daysStatus('複製先の日付を追加してください。'); return; }
+    var payload = { kind: 'duplicateDates', targetId: $('ke-target').value.trim(), dates: dupDates.slice(), submitter: currentSubmitter(), _subject: '【編集入力】複数日程へ複製：' + $('ke-title').value.trim(), _template: 'table', _captcha: 'false' };
+    dupSendBtn.disabled = true; daysStatus('複製を送信しています…');
+    var ok = await kgSendPayload(payload, null);
+    dupSendBtn.disabled = false;
+    if (ok) { daysStatus('複製を送信しました。確認のうえ反映されます（同じタイトル・同じ日の掲載がある日付は飛ばされます）。'); dupDates = []; renderDupList(); }
+    else { var er = (window.__kgLastSend && window.__kgLastSend.error) || ''; daysStatus(er ? ('送信できませんでした：' + er) : '送信できませんでした。時間をおいてお試しください。'); }
+  });
+  function keDayAdd(dateStr, n) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr); if (!m) return '';
+    var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + n);
+    function p2(x) { return ('0' + x).slice(-2); }
+    return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+  }
+  function keDayDiff(a, b) {
+    var pa = /^(\d{4})-(\d{2})-(\d{2})$/.exec(a), pb = /^(\d{4})-(\d{2})-(\d{2})$/.exec(b);
+    if (!pa || !pb) return 0;
+    return Math.round((Date.UTC(+pb[1], +pb[2] - 1, +pb[3]) - Date.UTC(+pa[1], +pa[2] - 1, +pa[3])) / 86400000);
+  }
+  function keMinOf(v) {
+    var m = /^(\d{1,2}):(\d{2})$/.exec(String(v || '').trim());
+    return m ? (Number(m[1]) * 60 + Number(m[2])) : null;
+  }
+  var splitPrepBtn = $('ke-split-prep'), splitSendBtn = $('ke-split-send');
+  if (splitPrepBtn) splitPrepBtn.addEventListener('click', function () {
+    if (!daysRequireEdit()) return;
+    var d0 = $('ke-date').value, d1 = $('ke-dateend').value;
+    var total = keDayDiff(d0, d1) + 1;
+    if (!d0 || !d1 || total < 2) { daysStatus('分割は、開始日と終了日のある期間イベントで使えます（日付と終了日を確認してください）。'); return; }
+    if (total > 31) { daysStatus('分割は31日までです。'); return; }
+    var box = $('ke-split-rows'); box.innerHTML = '';
+    var perf0 = lines('ke-performers').join('、');
+    var price0 = ($('ke-price') ? $('ke-price').value : '');
+    for (var i = 0; i < total; i++) {
+      var dt = keDayAdd(d0, i);
+      var row = document.createElement('div');
+      row.className = 'ke-day-row';
+      row.setAttribute('data-date', dt);
+      row.style.cssText = 'border-top:1px dashed var(--line);padding:8px 0';
+      row.innerHTML = '<p style="margin:0 0 4px"><strong>' + dt + '</strong> <label><input type="checkbox" class="kd-conf"> この日の内容を確認した</label></p>'
+        + '<p style="margin:0 0 4px"><input type="text" class="kd-title" placeholder="タイトル" style="width:100%"></p>'
+        + '<p style="margin:0 0 4px">開始 <input type="text" class="kd-start" placeholder="18:00" size="6"> 終了 <input type="text" class="kd-end" placeholder="20:00" size="6"> 料金 <input type="text" class="kd-price" placeholder="料金"></p>'
+        + '<p style="margin:0"><input type="text" class="kd-perf" placeholder="出演者（、区切り）" style="width:100%"></p>';
+      row.querySelector('.kd-title').value = $('ke-title').value;
+      row.querySelector('.kd-perf').value = perf0;
+      row.querySelector('.kd-price').value = price0;
+      box.appendChild(row);
+    }
+    if (splitSendBtn) splitSendBtn.style.display = '';
+    daysStatus('各日の内容を確認し、確認チェックを入れてから「分割を送信」を押してください。全日そろっていないと送信できません。');
+  });
+  if (splitSendBtn) splitSendBtn.addEventListener('click', async function () {
+    if (!daysRequireEdit()) return;
+    var rows = $('ke-split-rows').querySelectorAll('.ke-day-row');
+    if (!rows.length) { daysStatus('先に「日別に分割の準備をする」を押してください。'); return; }
+    var days = [], bad = '';
+    rows.forEach(function (row) {
+      var dt = row.getAttribute('data-date');
+      if (!row.querySelector('.kd-conf').checked) { bad = dt; return; }
+      var day = { date: dt, confirmed: true, title: row.querySelector('.kd-title').value.trim() };
+      var sm = keMinOf(row.querySelector('.kd-start').value), em = keMinOf(row.querySelector('.kd-end').value);
+      if (sm != null) day.startMin = sm;
+      if (em != null) day.endMin = em;
+      var pf = row.querySelector('.kd-perf').value.trim(); if (pf) day.performers = pf;
+      var pr = row.querySelector('.kd-price').value.trim(); if (pr) day.price = pr;
+      days.push(day);
+    });
+    if (bad) { daysStatus(bad + ' の確認チェックが入っていません。全日確認してから送信してください。'); return; }
+    var payload = { kind: 'splitDays', targetId: $('ke-target').value.trim(), days: days, submitter: currentSubmitter(), _subject: '【編集入力】日別に分割：' + $('ke-title').value.trim(), _template: 'table', _captcha: 'false' };
+    splitSendBtn.disabled = true; daysStatus('分割を送信しています…');
+    var ok = await kgSendPayload(payload, null);
+    splitSendBtn.disabled = false;
+    if (ok) daysStatus('分割を送信しました。確認のうえ反映されます。反映後は、この公演は初日の公演として残り、残りの日は別公演になります。');
+    else { var er2 = (window.__kgLastSend && window.__kgLastSend.error) || ''; daysStatus(er2 ? ('送信できませんでした：' + er2) : '送信できませんでした。時間をおいてお試しください。'); }
+  });
+
+
   /* TT-PARITY-BEGIN */
   function ttFmtMin(m) { return Math.floor(m / 60) + ':' + ('0' + (m % 60)).slice(-2); }
   var TT_RANGE_RE2 = /(\d{1,2})[:：](\d{2})\s*[〜～~\-－―–—]\s*(\d{1,2})[:：](\d{2})/g;

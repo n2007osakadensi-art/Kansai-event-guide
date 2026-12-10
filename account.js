@@ -1367,6 +1367,16 @@
     }catch(_){}
     return false;
   }
+  /* 編集送信の管理者本人確認用（2026-12-10）: ログイン中 Google の ID トークンを返す */
+  window.kgCurrentIdToken = async function () {
+    try {
+      var u = fbUser || (client && client.auth ? client.auth.currentUser : null);
+      if (!u) return '';
+      if (typeof u.getIdToken === 'function') return await u.getIdToken();
+      if (typeof auth !== 'undefined' && auth && typeof auth.getIdToken === 'function') return await auth.getIdToken(u);
+    } catch (e) {}
+    return '';
+  };
   function renderAdmin(){ var on=adminOn(); var offEl=$('kg-admin-off'), onEl=$('kg-admin-on'); if(offEl) offEl.hidden=on; if(onEl) onEl.hidden=!on; if(on && !user && !member) text('管理者モード（この端末）です。管理者モードだけでは情報は同期されません。他の端末と共有するには、会員コードでログインしてください（管理者モードと両立できます）。'); if(on && !roleAdminLoaded) renderRoleAdmin(); renderState(); }
   /* パスフレーズ方式は廃止（Kota指示 2026-11-27）。管理者の有効化は
      管理者本人のGoogleログインによる自動判定（noteAdminAccount）だけ。

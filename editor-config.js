@@ -39,6 +39,17 @@ window.kgAdminToken = function () {
 
 window.KGSendPayload = async function (payload, ctl) {
   var cfg = window.KG_EDITOR_CONFIG || {};
+  /* 管理者の本人確認（2026-12-10）: submitter が admin の送信には、ログイン中の
+     Google の ID トークンを添付する。GAS 側はトークンを照合し、管理者本人の
+     ものでなければ適用しない（フォームの宛先が公開されていても、「admin と
+     名乗るだけ」の送信は通らない）。トークンが取れない（Google 未ログインの）
+     場合は、無言で落ちる送信になる前に、理由を返して止める */
+  if (payload && payload.submitter === 'admin' && !payload.idToken) {
+    var idTok = '';
+    try { if (typeof window.kgCurrentIdToken === 'function') idTok = await window.kgCurrentIdToken(); } catch (e) {}
+    if (!idTok) return { ok: false, via: 'form', error: '管理者の保存には Google ログイン（本人確認）が必要です。アカウント画面でログインしてから送ってください。' };
+    payload.idToken = idTok;
+  }
   if (cfg.uploadEndpoint) {
     try {
       var bodyObj = {};
