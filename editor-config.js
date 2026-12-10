@@ -65,9 +65,13 @@ window.KGSendPayload = async function (payload, ctl) {
       return { ok: false, via: 'gateway', uncertain: true };
     }
   }
+  var payloadJson = JSON.stringify(payload);
+  if (payloadJson.length > 34000) {
+    return { ok: false, via: 'form', error: '送信データが大きすぎてフォーム経路では送れません（' + Math.round(payloadJson.length / 1024) + 'KB）。画像を減らすか、時間を置いて再送してください。' };
+  }
   var body = new URLSearchParams();
   body.set(cfg.formSubjectEntry, payload._subject || '【編集入力】');
-  body.set(cfg.formPayloadEntry, JSON.stringify(payload));
+  body.set(cfg.formPayloadEntry, payloadJson);
   await fetch(cfg.formAction, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString(), signal: ctl ? ctl.signal : undefined });
   return { ok: true, via: 'form' };
 };
