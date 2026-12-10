@@ -1061,7 +1061,7 @@
 function normalizeTimeLabel(s) {
     if (!s) return s;
     var t = String(s).replace(/[Ａ-Ｚａ-ｚ０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/：/g, ':');
-    t = t.replace(/開場時間/g, '開場').replace(/開演時間/g, '開演').replace(/終演時間/g, '終演');
+    t = t.replace(/開場(時間|時刻)/g, '開場').replace(/開演(時間|時刻)/g, '開演').replace(/終演(時間|時刻)/g, '終演');
     t = t.replace(/OPEN(?=\s*\d{1,2}:\d{2})/gi, '開場').replace(/START(?=\s*\d{1,2}:\d{2})/gi, '開演')
          .replace(/CLOSE(?=\s*\d{1,2}:\d{2})/gi, '終演').replace(/END(?=\s*\d{1,2}:\d{2})/gi, '終演');
     t = t.replace(/\bOP(?=\s*\d{1,2}:\d{2})/gi, '開場').replace(/\bST(?=\s*\d{1,2}:\d{2})/gi, '開演');
