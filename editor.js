@@ -3672,7 +3672,7 @@ function normalizeTimeLabel(s) {
      未設定時は旧 editorPcStyle から互換で決める） */
   function keEditorMode() {
     try {
-      if (keInEditorWin()) return 'full';
+      if (keInEditorWin() || /[?&]kgpanel=/.test(location.search || '')) return 'full';
       if (!window.matchMedia || !window.matchMedia('(min-width:700px)').matches) return 'full';
       var p = JSON.parse(localStorage.getItem('kg_trial_prefs_v1') || '{}');
       if (p.pcOpenMode === 'window' || p.pcOpenMode === 'panel' || p.pcOpenMode === 'full') return p.pcOpenMode;
@@ -3769,6 +3769,7 @@ function normalizeTimeLabel(s) {
   }
   function openEditor() {
     if (keEditorMode() === 'window') { keOpenInBrowserWindow(null, function () { openEditorInPage(true); }); return; }
+    if (keEditorMode() === 'panel' && window.kgPanelOpen && kgPanelOpen({ kind: 'editor', title: 'イベントの新規登録・修正' })) return;
     openEditorInPage(false);
   }
   function openEditorInPage(forcePanel) {
@@ -3777,6 +3778,7 @@ function normalizeTimeLabel(s) {
   /* 詳細モーダルからの導線: 対象イベントがセット済みの状態で開く */
   window.KGEditorOpenWithId = function (id, focusId) {
     if (keEditorMode() === 'window') { keOpenInBrowserWindow(id, function () { KGEditorOpenWithIdInPage(id, focusId, true); }); return; }
+    if (keEditorMode() === 'panel' && window.kgPanelOpen && kgPanelOpen({ kind: 'editor', id: id, title: 'イベントの編集' })) return;
     KGEditorOpenWithIdInPage(id, focusId, false);
   };
   function KGEditorOpenWithIdInPage(id, focusId, forcePanel) {
@@ -3797,6 +3799,13 @@ function normalizeTimeLabel(s) {
       setTimeout(function () { el.style.outline = ''; }, 2600);
     }, 400);
   };
+  if (/[?&]kgpanel=editor/.test(location.search || '')) {
+    var kgPanelTarget = new URLSearchParams(location.search).get('target');
+    setTimeout(function () {
+      if (kgPanelTarget) KGEditorOpenWithIdInPage(kgPanelTarget, null, false);
+      else openEditorInPage(false);
+    }, 600);
+  }
   if (keInEditorWin()) {
     /* 窓の役割: kg-view-win は閲覧用（タイムライン・詳細）、それ以外は編集用。
        郵便受けの target が自分の役割と違うものは受け取らない（窓が複数あるときの誤作動防止） */
