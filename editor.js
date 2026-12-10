@@ -784,15 +784,100 @@
     return '';
   }
   function splitVenueText(t) { return String(t || '').split(/[\/／、\n]+/).map(function (x) { return x.trim(); }).filter(function (x) { return !!x; }); }
+  /* 出演者の正しい表記（v788・Kota指示）: アーティストDB（本体の最新プロフィール＋
+     静的データ＋検索辞書）の正式名・別名・メンバー名から、入力表記を正式表記へ
+     寄せる。別名・表記ゆれの完全一致は自動で正式表記に直し、近いだけのものは
+     「もしかして」候補として出し、勝手には書き換えない */
+  var perfCanon = {};      /* 正規化キー -> 正式名 */
+  var perfCanonVia = {};   /* 正規化キー -> 経由した別名 */
+  var perfCanonNames = []; /* 正式名一覧 */
+  function normPerfName(x) {
+    var t = String(x || '').normalize('NFKC').toLowerCase();
+    t = t.replace(/[ァ-ヶ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); });
+    t = t.replace(/[ぁぃぅぇぉっゃゅょゎ]/g, function (c) { return { 'ぁ': 'あ', 'ぃ': 'い', 'ぅ': 'う', 'ぇ': 'え', 'ぉ': 'お', 'っ': 'つ', 'ゃ': 'や', 'ゅ': 'ゆ', 'ょ': 'よ', 'ゎ': 'わ' }[c] || c; });
+    t = t.replace(/ヂ/g, 'じ').replace(/ヅ/g, 'ず');
+    return t.replace(/[\s　・･\-ー〜~～_\/／|｜:：;；,.。、'"“”‘’()（）\[\]【】!！?？♡♥☆★♪&＆+＋=＝<＜>＞]/g, '');
+  }
+  function perfLev(a, b) {
+    if (Math.abs(a.length - b.length) > 2) return 99;
+    var prev = [], i, j;
+    for (j = 0; j <= b.length; j++) prev[j] = j;
+    for (i = 1; i <= a.length; i++) {
+      var cur = [i];
+      for (j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1));
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+  function registerPerfCanon(canonical, aliases) {
+    if (!canonical) return;
+    if (perfCanonNames.indexOf(canonical) < 0) perfCanonNames.push(canonical);
+    [canonical].concat(aliases || []).forEach(function (a) {
+      if (!a) return;
+      var nk = normPerfName(a);
+      if (nk && !perfCanon[nk]) { perfCanon[nk] = canonical; if (a !== canonical) perfCanonVia[nk] = a; }
+      if (dictNames.indexOf(a) < 0) dictNames.push(a);
+    });
+  }
+  function perfCanonOf(name) {
+    var q = String(name || '').trim(); if (!q) return '';
+    if (perfCanonNames.indexOf(q) >= 0) return q;
+    return perfCanon[normPerfName(q)] || '';
+  }
+  function perfSuggestions(q, limit) {
+    q = String(q || '').trim(); if (!q) return [];
+    var nq = normPerfName(q), out = [], seen = {};
+    function push(name, via, score) {
+      if (!name || name === q || seen[name]) return;
+      seen[name] = 1; out.push({ name: name, via: via || '', score: score });
+    }
+    if (perfCanon[nq]) push(perfCanon[nq], perfCanonVia[nq] || '', 0);
+    perfCanonNames.forEach(function (name) {
+      var nn = normPerfName(name);
+      if (nn.indexOf(nq) === 0) push(name, '', 1);
+      else if (nn.indexOf(nq) >= 0) push(name, '', 2);
+    });
+    Object.keys(perfCanon).forEach(function (nk) {
+      if (nk !== nq && nk.indexOf(nq) === 0) push(perfCanon[nk], perfCanonVia[nk] || '', 3);
+    });
+    if (nq.length >= 3) {
+      var fuzzy = [];
+      perfCanonNames.forEach(function (name) {
+        var d = perfLev(nq, normPerfName(name));
+        if (d <= (nq.length >= 6 ? 2 : 1)) fuzzy.push({ name: name, d: d });
+      });
+      fuzzy.sort(function (a, b) { return a.d - b.d; });
+      fuzzy.slice(0, 4).forEach(function (f) { push(f.name, '', 4 + f.d); });
+    }
+    out.sort(function (a, b) { return a.score - b.score || a.name.length - b.name.length; });
+    return out.slice(0, limit || 8);
+  }
+  function brushPerformers() {
+    var ta = $('ke-performers'); if (!ta || !perfCanonNames.length) return;
+    var list = perfList(), changed = false;
+    var out = list.map(function (name) {
+      var c = perfCanonOf(name);
+      if (c && c !== name) { changed = true; return c; }
+      return name;
+    });
+    if (changed) { setLines('ke-performers', out); perfPreview(); scheduleDraftSave(); }
+  }
   function loadDictNames() {
     if (loadDictNames.done) return; loadDictNames.done = true;
+    try {
+      var snap = window.KGEditorBridge && window.KGEditorBridge.artistSnapshot ? window.KGEditorBridge.artistSnapshot() : null;
+      if (snap) Object.keys(snap).forEach(function (k) { registerPerfCanon(k, (snap[k].al || []).concat(snap[k].m || [])); });
+    } catch (eSnap) {}
     fetch('assets/artists.json').then(function (r) { return r.json(); }).then(function (j) {
-      Object.keys(j).forEach(function (k) { dictNames.push(k); ((j[k] && j[k].m) || []).forEach(function (m) { if (m && m.n) dictNames.push(m.n); }); });
-      sortDictNames();
+      Object.keys(j).forEach(function (k) {
+        registerPerfCanon(k, ((j[k] && j[k].al) || []).concat(((j[k] && j[k].m) || []).map(function (m) { return m && m.n; }).filter(Boolean)));
+      });
+      sortDictNames(); perfPreview();
     }).catch(function () {});
     fetch('assets/dict.json').then(function (r) { return r.json(); }).then(function (j) {
       Object.keys(j).forEach(function (k) {
         dictNames.push(k);
+        registerPerfCanon(k, j[k] || []);
         [k].concat(j[k] || []).forEach(function (a) {
           var nk = normVenueName(a);
           (venueAlias[nk] = venueAlias[nk] || []).push(k);
@@ -836,10 +921,33 @@
   }
   function perfList() { return splitPerformers($('ke-performers').value); }
   function perfPreview() {
+    var box = $('ke-perf-preview'); if (!box) return;
     var list = perfList();
-    $('ke-perf-preview').textContent = list.length ? '出演者 ' + list.length + '組：' + list.join(' / ') : '';
+    if (!list.length) { box.innerHTML = ''; return; }
+    var h = '出演者 ' + list.length + '組：' + list.map(function (name) {
+      var c = perfCanonOf(name);
+      if (c === name) return escT(name);
+      if (c) return escT(name) + '（正式表記：' + escT(c) + '）';
+      return escT(name) + '（DB未登録）';
+    }).join(' / ');
+    list.forEach(function (name) {
+      if (perfCanonOf(name)) return;
+      var sug = perfSuggestions(name, 3);
+      if (sug.length) h += '<br>「' + escT(name) + '」はもしかして：' + sug.map(function (sg) {
+        return '<button type="button" data-perf-fix="' + escA(name) + '" data-perf-to="' + escA(sg.name) + '" style="min-height:30px;margin:2px 2px 0 0">' + escT(sg.name) + (sg.via ? '（別名：' + escT(sg.via) + '）' : '') + '</button>';
+      }).join('');
+    });
+    box.innerHTML = h;
+    box.querySelectorAll('[data-perf-fix]').forEach(function (b) {
+      b.onclick = function () {
+        var from = b.getAttribute('data-perf-fix'), to = b.getAttribute('data-perf-to');
+        setLines('ke-performers', perfList().map(function (n) { return n === from ? to : n; }));
+        perfPreview(); scheduleDraftSave();
+      };
+    });
   }
   $('ke-performers').addEventListener('input', perfPreview);
+  $('ke-performers').addEventListener('blur', function () { brushPerformers(); });
   /* 出演者なし確定（本体ガイドと同仕様）: チェック中は出演者入力をロックする。
      チェックを外す＝解除で、その場で出演者を入力・登録できる */
   function applyPerfNoneLock() {
@@ -1545,7 +1653,7 @@ function normalizeTimeLabel(s) {
       prefecture: $('ke-pref').value, area: $('ke-area').value.trim(),
       category: $('ke-category').value.trim(), categories: lines('ke-categories').filter(function (c) { return c !== $('ke-category').value.trim(); }), subCategories: lines('ke-subcategories'),
       price: priceText, priceClass: priceClass, isFree: $('ke-isfree').checked,
-      performers: $('ke-perf-none').checked ? [] : perfList(), performersNone: $('ke-perf-none').checked, timetableRows: ttMergedPairs(ttStagesFromBlocks()), timetableStages: ttCleanStages(ttStagesFromBlocks()), description: $('ke-desc').value.trim(),
+      performers: $('ke-perf-none').checked ? [] : perfList().map(function (n) { return perfCanonOf(n) || n; }), performersNone: $('ke-perf-none').checked, timetableRows: ttMergedPairs(ttStagesFromBlocks()), timetableStages: ttCleanStages(ttStagesFromBlocks()), description: $('ke-desc').value.trim(),
       appearingMembers: $('ke-appearing').value.trim(), absentMembers: $('ke-absent').value.trim(),
       descriptionUnchanged: ($('ke-kind').value === 'edit' && loadedEventId !== '' && !ttTouched && !noteTouched),
       organizerName: $('ke-organizer').value.trim(), organizerWeb: $('ke-orgweb').value.trim(), organizerX: $('ke-orgx').value.trim(), organizerInstagram: $('ke-orgig').value.trim(),
@@ -2018,8 +2126,7 @@ function normalizeTimeLabel(s) {
     var parts = perfInput.value.split('\n');
     var cur = (parts[parts.length - 1] || '').trim();
     if (!cur) { hidePerfSug(); return; }
-    var hits = [];
-    for (var pi = 0; pi < dictNames.length && hits.length < 8; pi++) { if (dictNames[pi].indexOf(cur) === 0 && dictNames[pi] !== cur) hits.push(dictNames[pi]); }
+    var hits = perfSuggestions(cur, 8).map(function (sg) { return sg.name; });
     if (!hits.length) { hidePerfSug(); return; }
     sugButtons(perfSug, hits, 'psug');
   }
@@ -2039,6 +2146,7 @@ function normalizeTimeLabel(s) {
   function hidePerfAddSug() { if (perfAddSug) { perfAddSug.classList.remove('show'); perfAddSug.innerHTML = ''; } }
   function resolveArtistName(name) {
     var q = String(name || '').trim(); if (!q) return '';
+    var canon = perfCanonOf(q); if (canon) return canon;
     if (dictNames.indexOf(q) >= 0) return q;
     var pre = dictNames.filter(function (n) { return n.indexOf(q) === 0; });
     if (pre.length === 1) return pre[0];
@@ -2066,8 +2174,7 @@ function normalizeTimeLabel(s) {
       if (!dictNames.length) loadDictNames();
       var q = perfAddInput.value.trim();
       if (!q || !dictNames.length) { hidePerfAddSug(); return; }
-      var hits = [];
-      for (var ai = 0; ai < dictNames.length && hits.length < 8; ai++) { if (dictNames[ai].indexOf(q) >= 0 && dictNames[ai] !== q) hits.push(dictNames[ai]); }
+      var hits = perfSuggestions(q, 8).map(function (sg) { return sg.name; });
       if (!hits.length) { hidePerfAddSug(); return; }
       sugButtons(perfAddSug, hits, 'asug');
     });
@@ -3458,15 +3565,25 @@ function normalizeTimeLabel(s) {
     try {
       var page = await fetchPageForImport(url);
       var cands = [];
-      if (page.title) cands.push(mkCand('title', 'タイトル', page.title, {}, 'ke-title'));
-      if (page.image) cands.push(mkCand('image', '画像', page.image, {}, 'ke-images'));
+      var st2 = page.structured || {};
+      if (st2.title || page.title) cands.push(mkCand('title', 'タイトル', st2.title || page.title, {}, 'ke-title'));
+      if (st2.image || page.image) cands.push(mkCand('image', '画像', st2.image || page.image, {}, 'ke-images'));
+      if (st2.date) cands.push(mkCand('date', '日付', st2.date + (st2.dateEnd ? ' 〜 ' + st2.dateEnd : ''), { date: st2.date, dateEnd: st2.dateEnd || '' }, 'ke-date'));
+      if (st2.timeLabel) cands.push(mkCand('time', '時間', st2.timeLabel, { label: st2.timeLabel, start: st2.start || '', end: st2.end || '' }, 'ke-time'));
+      if (st2.venue) cands.push(mkCand('venue', '会場', st2.venue, {}, 'ke-venue'));
+      if (st2.price) cands.push(mkCand('price', '料金', st2.price, {}, 'ke-price'));
+      if (st2.performers) cands.push(mkCand('performers', '出演者', st2.performers, {}, 'ke-performers'));
+      if (st2.organizer) cands.push(mkCand('organizerName', '主催者名', st2.organizer, {}, 'ke-organizer'));
       var have = {}; cands.forEach(function (c) { have[c.key] = 1; });
       parseImportText(page.text || '').forEach(function (c) { if (!have[c.key]) { cands.push(c); have[c.key] = 1; } });
+      if (!have['linkTicket'] && /livepocket|tiget|eplus|ticketdive|pia\.jp|l-tike|zaiko|peatix|passmarket|confetti|rakuten|ticketboard|fany|cnplayguide|emtg|bitfan|fanmily|stageplus|gettiis|teket|ticketpay|eventernote/i.test(url)) {
+        cands.push(mkCand('linkTicket', 'チケットURL', url, {}, 'ke-ticket'));
+      }
       if (page.description && !have['desc']) cands.push(mkCand('desc', '説明文', page.description, {}, 'ke-desc'));
       if (st) st.textContent = '';
       showCandidates(cands, 'URL取り込み');
     } catch (e) {
-      if (st) st.textContent = '読み取れませんでした。多くのサイトはブラウザから直接読めないため、ゲートウェイ（editor-gateway）の設置後に使えるようになります。';
+      if (st) st.textContent = '読み取れませんでした。サーバー側の読み込み（アカウント同期GASの pagefetch）がまだ有効になっていない可能性があります。GASの貼り替え＋新しいバージョンでの再デプロイが必要です。';
     }
   });
   /* ---------- 画像OCR ---------- */
