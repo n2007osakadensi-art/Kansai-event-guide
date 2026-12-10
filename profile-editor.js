@@ -355,7 +355,7 @@
     if (!cur.name) return;
     if (db2.dataset.armed !== '1') { db2.dataset.armed = '1'; db2.textContent = '本当に削除しますか？（もう一度押すと送信します）'; return; }
     db2.dataset.armed = '';
-    var payload = { kind: 'profileDelete', profileKind: cur.kind, name: cur.name, submitter: 'admin', _subject: '【プロフィール削除】' + cur.name, _template: 'table' };
+    var payload = { kind: 'profileDelete', profileKind: cur.kind, name: cur.name, submitter: (function () { try { if (localStorage.getItem('kg_admin_mode_v1') === '1') return 'admin'; var s = JSON.parse(localStorage.getItem('kg_member_session_v2') || 'null'); if (s && s.acct) return 'member:' + String(s.acct).slice(0, 12); } catch (e) {} return 'guest'; })(), _subject: '【プロフィール削除】' + cur.name, _template: 'table' };
     $('kp-status').textContent = '削除を送信しています…';
     await kgSendPayload(payload);
     $('kp-status').textContent = '削除を送信しました。参照中のイベントがある場合は削除されず、更新履歴に理由が残ります。反映まで数分かかります。';

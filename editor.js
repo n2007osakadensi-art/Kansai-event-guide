@@ -555,12 +555,24 @@
       + '<select class="tt-label"><option value="">区分なし</option><option>開場</option><option>開演</option><option>終演</option><option>物販</option><option>特典会</option><option>その他</option></select>'
       + '<input class="tt-text" type="text" placeholder="内容・出演者" value="">'
       + '<button type="button" class="tt-paren" title="括弧内の物販・特典会を、物販の時間割へ分ける">括弧→物販</button>'
+      + '<button type="button" class="tt-up" title="この行を上へ並び替え">↑</button>'
+      + '<button type="button" class="tt-down" title="この行を下へ並び替え">↓</button>'
       + '<button type="button" class="tt-ins" title="この行の下に1行挿入">＋</button>'
       + '<button type="button" class="tt-del" aria-label="行を削除">×</button>';
     row.querySelector('.tt-time').value = data.time || '';
     if (data.label) row.querySelector('.tt-label').value = data.label;
     row.querySelector('.tt-text').value = data.text || data.performer || '';
     row.querySelector('.tt-del').onclick = function () { row.remove(); };
+    row.querySelector('.tt-up').onclick = function () {
+      var p = row.parentNode; if (!p || !row.previousElementSibling) return;
+      p.insertBefore(row, row.previousElementSibling);
+      ttTouched = true; if (typeof scheduleDraftSave === 'function') scheduleDraftSave();
+    };
+    row.querySelector('.tt-down').onclick = function () {
+      var p = row.parentNode; if (!p || !row.nextElementSibling) return;
+      p.insertBefore(row.nextElementSibling, row);
+      ttTouched = true; if (typeof scheduleDraftSave === 'function') scheduleDraftSave();
+    };
     row.querySelector('.tt-ins').onclick = function () {
       var nr = ttRow(null, block);
       if (row.nextSibling) row.parentNode.insertBefore(nr, row.nextSibling);

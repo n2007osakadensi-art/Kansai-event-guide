@@ -786,6 +786,12 @@
   .tt-row{display:flex;gap:12px;padding:9px 13px;font-size:14.5px;border-bottom:1px solid var(--line)}
   .tt-row:last-child{border-bottom:0}
   .tt-row.tt-head{background:var(--accent);color:var(--accent-ink);font-weight:800;letter-spacing:.02em}
+  .tt.ttband-red .tt-row.tt-head{background:#c0392b;color:#fff}
+  .tt.ttband-blue .tt-row.tt-head{background:#2563eb;color:#fff}
+  .tt.ttband-green .tt-row.tt-head{background:#1e8e4f;color:#fff}
+  .tt.ttband-purple .tt-row.tt-head{background:#7c3aed;color:#fff}
+  .tt.ttband-gray .tt-row.tt-head{background:#5b6068;color:#fff}
+  .tt.ttband-dark .tt-row.tt-head{background:#26282d;color:#fff}
   .tt-row.tt-head-link{width:100%;border:0;border-bottom:1px solid var(--line);font:inherit;text-align:left;cursor:pointer}
   .tt-head-go{margin-left:auto;font-size:12px;font-weight:700;opacity:.85;white-space:nowrap}
   .venue-multi .venue-link{display:block;margin:3px 0}
@@ -1795,6 +1801,7 @@
      スライド表示と縦フィード表示を切り替えられ、選択は端末内に保持する */
   .tl-overlay{position:fixed;inset:0;z-index:120;background:#0e0f12;color:#f4f2ec;display:none;flex-direction:column}
   .tl-overlay.open{display:flex}
+  @media(min-width:700px){.tl-overlay{left:50%;right:auto;width:520px;transform:translateX(-50%);box-shadow:0 0 90px rgba(0,0,0,.65)}}
   /* タイムライン内カレンダー（v720）: タイムラインを閉じずにその場で
      カレンダーを見て触れるパネル。タイムライン表示中のイベントを
      月間グリッド＋日別リストで出す */
@@ -1948,7 +1955,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v725';
+  window.__kgShell='v726';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -10443,8 +10450,9 @@ function ttRowHTML(ev, r, ri, myActs, myPicked, nowInfo, stripPrefix){
 var pp=descRowParts(r); var tx=(pp.label&&pp.text)?(pp.label+" "+pp.text):(pp.text||pp.label);
 if(ttIsDateOnlyRow(pp, tx)) return "";
 if(stripPrefix && tx.indexOf(stripPrefix)===0) tx=tx.slice(stripPrefix.length);
-if(!pp.time &&!pp.label && /^]+】$/.test(tx)){ var svk=stageVenueKey(ev, tx.slice(1,-1)); if(svk) return '<button type="button" class="tt-row tt-head tt-head-link" data-venue-open="'+esc(svk)+'" data-tt-row="'+ri+'"><span>'+esc(tx)+'</span><span class="tt-head-go">会場DB ›</span></button>'; return '<div class="tt-row tt-head" data-tt-row="'+ri+'"><span>'+esc(tx)+'</span></div>';}
-var ma=myActs[ri]; var mpk=ma&&myPicked[ma.key]; tx=myttStripDatePrefix(tx);
+var ma=myActs[ri]; var mpk=ma&&myPicked[ma.key];
+if(!pp.time &&!pp.label && tx && (/^【.+】$/.test(tx) || (!ma && tx.length<=24))){ if(/^【.+】$/.test(tx)){ var svk=stageVenueKey(ev, tx.slice(1,-1)); if(svk) return '<button type="button" class="tt-row tt-head tt-head-link" data-venue-open="'+esc(svk)+'" data-tt-row="'+ri+'"><span>'+esc(tx)+'</span><span class="tt-head-go">会場DB ›</span></button>'; } return '<div class="tt-row tt-head" data-tt-row="'+ri+'"><span>'+esc(tx)+'</span></div>'; }
+tx=myttStripDatePrefix(tx);
 return '<div class="tt-row'+(nowInfo.rows[ri]?" now":"")+(mpk?" picked":"")+'" data-tt-row="'+ri+'"><span class="tt-time">'+esc(pp.time||"")+'</span><span>'+ttLinkNamesHTML(ev, tx)+'<span class="tt-now-badge">出演中</span></span>'+(ma?'<button type="button" class="tt-add'+(mpk?" on":"")+'" data-mytt-add="'+ri+'">'+(mpk?"✓ マイTT":"＋ マイTT")+'</button>':"")+'</div>';
 }
 function ttStageHeadHTML(ev, s){
@@ -10454,11 +10462,12 @@ var vk=(s.venue? stageVenueKey(ev, s.venue): "") || (s.name? stageVenueKey(ev, s
 if(vk) return '<button type="button" class="tt-row tt-head tt-head-link" data-venue-open="'+esc(vk)+'"><span>'+esc(label)+'</span><span class="tt-head-go">会場DB ›</span></button>';
 return '<div class="tt-row tt-head"><span>'+esc(label)+'</span></div>';
 }
+function ttBandCls(){ var b=(typeof prefs!=="undefined" && prefs.ttBand) || "accent"; return (b && b!=="accent")? " ttband-"+b : ""; }
 function ttDetailHTML(ev, desc, myActs, myPicked, nowInfo){
 var stages=(desc.stages && desc.stages.length)? desc.stages: null;
-if(!stages) return '<div class="tt">'+desc.rows.map(function(r, ri){ return ttRowHTML(ev, r, ri, myActs, myPicked, nowInfo, "");}).join("")+'</div>';
+if(!stages) return '<div class="tt'+ttBandCls()+'">'+desc.rows.map(function(r, ri){ return ttRowHTML(ev, r, ri, myActs, myPicked, nowInfo, "");}).join("")+'</div>';
 var total=0; stages.forEach(function(s){ total+=(s.rows||[]).length;});
-var html='<div class="tt">';
+var html='<div class="tt'+ttBandCls()+'">';
 if(total===desc.rows.length){
 var idx=0;
 stages.forEach(function(s){
@@ -10472,6 +10481,7 @@ html+=ttStageHeadHTML(ev, s);
 var pp=descRowParts(r); var tx=(pp.label&&pp.text)?(pp.label+" "+pp.text):(pp.text||pp.label);
 if(ttIsDateOnlyRow(pp, tx)) return;
 tx=myttStripDatePrefix(tx);
+if(!pp.time && !pp.label && tx && tx.length<=24){ html+='<div class="tt-row tt-head"><span>'+esc(tx)+'</span></div>'; return; }
 html+='<div class="tt-row"><span class="tt-time">'+esc(pp.time||"")+'</span><span>'+ttLinkNamesHTML(ev, tx)+'</span></div>';
 });
 });
@@ -12036,7 +12046,7 @@ function renderListPicker(){
    おすすめはスコア式で、適用先はホームの棚「あなたへのおすすめ」と
    並び替え「おすすめ順」だけ。一覧の並び順・絞り込みの初期値には干渉しない */
 var LS_PREFS="kg_trial_prefs_v1", LS_LEARN="kg_trial_learn_v1";
-function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", tlAcctHead:true, psFeedCards:true, startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", periodStyle:"single", listStyle:"cards", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true, detailMapOff:false, detailMapProvider:"leaflet", mawariOff:false, periodDateRows:"legacy", detailTtOff:false, detailViewChipsOff:false, detailRelatedOff:false, detailPerfOff:false, detailCalOff:false, detailCalMode:"show", detailLognoteOff:false, detailDaySwitchModes:{}, listCalId:""}; }
+function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", tlAcctHead:true, psFeedCards:true, startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", periodStyle:"single", listStyle:"cards", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true, detailMapOff:false, detailMapProvider:"leaflet", mawariOff:false, periodDateRows:"legacy", detailTtOff:false, detailViewChipsOff:false, detailRelatedOff:false, detailPerfOff:false, detailCalOff:false, detailCalMode:"show", ttBand:"accent", detailLognoteOff:false, detailDaySwitchModes:{}, listCalId:""}; }
 function loadPrefs(){
   try{
     var o=JSON.parse(localStorage.getItem(LS_PREFS)||"null");
@@ -12068,7 +12078,7 @@ function loadPrefs(){
       /* 詳細表示と期間イベントの日付行（v688）: 許可リストに入れないと再読み込み・同期で消える（E-2の欠陥修正を含む） */
       p.detailMapOff=!!o.detailMapOff; p.detailMapProvider=["google","yahoo"].indexOf(o.detailMapProvider)>=0? o.detailMapProvider : "leaflet"; p.mawariOff=!!o.mawariOff;
       p.periodDateRows=["on","off"].indexOf(o.periodDateRows)>=0? o.periodDateRows : "legacy";
-      p.detailTtOff=!!o.detailTtOff; p.detailViewChipsOff=!!o.detailViewChipsOff; p.detailRelatedOff=!!o.detailRelatedOff; p.detailPerfOff=!!o.detailPerfOff; p.detailCalOff=!!o.detailCalOff; p.detailCalMode=["show","hideSwitch","hide"].indexOf(o.detailCalMode)>=0? o.detailCalMode : (p.detailCalOff? "hide":"show"); p.detailLognoteOff=!!o.detailLognoteOff;
+      p.detailTtOff=!!o.detailTtOff; p.detailViewChipsOff=!!o.detailViewChipsOff; p.detailRelatedOff=!!o.detailRelatedOff; p.detailPerfOff=!!o.detailPerfOff; p.detailCalOff=!!o.detailCalOff; p.detailCalMode=["show","hideSwitch","hide"].indexOf(o.detailCalMode)>=0? o.detailCalMode : (p.detailCalOff? "hide":"show"); p.detailLognoteOff=!!o.detailLognoteOff; p.ttBand=["accent","red","blue","green","purple","gray","dark"].indexOf(o.ttBand)>=0? o.ttBand:"accent";
       p.detailDaySwitchModes={}; if(o.detailDaySwitchModes && typeof o.detailDaySwitchModes==="object"){ Object.keys(o.detailDaySwitchModes).slice(0,100).forEach(function(k){ var v=o.detailDaySwitchModes[k]; if(v==="split"||v==="single") p.detailDaySwitchModes[String(k)]=v; }); }
       p.listCalId=typeof o.listCalId==="string"? o.listCalId : "";
       return p;
@@ -18418,6 +18428,10 @@ function renderSettings(){
   [["show","公演カレンダーを表示","日付行のある期間イベントの詳細に出します"],["hideSwitch","日付行がある公演では公演カレンダーを隠す","日付の切り替えで見られる公演では出しません"],["hide","公演カレンダーを表示しない","どの公演にも出しません"]].forEach(function(o){
     h+='<button type="button" class="set-row" data-set-calmode="'+o[0]+'"><span>'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+(((prefs.detailCalMode||(prefs.detailCalOff?"hide":"show"))===o[0])?'<span class="set-state on">選択中</span>':"")+'</button>';
   });
+  h+='<div class="set-sub" style="padding:8px 2px 2px">タイムテーブルの帯（見出し）の色</div>';
+  [["accent","テーマの色","アプリのアクセント色（今まで通り）"],["red","赤",""],["blue","青",""],["green","緑",""],["purple","紫",""],["gray","グレー",""],["dark","黒に近いグレー",""]].forEach(function(o){
+    h+='<button type="button" class="set-row" data-set-ttband="'+o[0]+'"><span>'+o[1]+(o[2]?'<span class="set-sub">'+o[2]+'</span>':"")+'</span>'+(((prefs.ttBand||"accent")===o[0])?'<span class="set-state on">選択中</span>':"")+'</button>';
+  });
   h+=togRow("detailrelated", "関連イベントを表示", "イベント詳細の関連イベントです", !prefs.detailRelatedOff);
   h+=togRow("detailnote", "推し活ノートを表示", "終了した公演の詳細に出る、行った・見た・物販・チェキの記録です。オフでも記録は残り、詳細の小さなボタンから開けます", !prefs.detailLognoteOff);
   h+=togRow("tlacct", "タイムラインにアカウント表示", "タイムラインの各イベントの上に、出演者・会場のアカウント（アイコン・名前・@ID）を出します", prefs.tlAcctHead!==false);
@@ -21607,6 +21621,8 @@ function closeProfSheet(){
     if(svw2){ prefs.startView=svw2.getAttribute("data-set-startview"); savePrefs(); renderSettings(); return; }
     var mpv=e.target.closest("[data-set-mapprov]");
     if(mpv){ prefs.detailMapProvider=mpv.getAttribute("data-set-mapprov"); savePrefs(); renderSettings(); return; }
+    var tbv=e.target.closest("[data-set-ttband]");
+    if(tbv){ var tb=tbv.getAttribute("data-set-ttband"); prefs.ttBand=["accent","red","blue","green","purple","gray","dark"].indexOf(tb)>=0? tb:"accent"; savePrefs(); renderSettings(); return; }
     var cmv=e.target.closest("[data-set-calmode]");
     if(cmv){ var cm=cmv.getAttribute("data-set-calmode"); prefs.detailCalMode=["show","hideSwitch","hide"].indexOf(cm)>=0? cm:"show"; prefs.detailCalOff=(prefs.detailCalMode==="hide"); savePrefs(); renderSettings(); return; }
     var dsy=e.target.closest("[data-set-daystyle]");
