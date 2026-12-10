@@ -1991,7 +1991,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v754';
+  window.__kgShell='v755';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -4109,7 +4109,7 @@ function evCategories(ev){
    登録名そのもの／同一プロフィール（別名・正式名）／グループとメンバーの相互展開 */
 var oshiExpCache=null, oshiExpKey="";
 function ensureOshiExpanded(){
-  var key=Array.from(favPerfs).sort().join("\u0001")+"|"+(profilesLoaded?Object.keys(artistProfiles).length:0);
+  var key=Array.from(favPerfs).sort().join("\u0001")+"|"+(profilesLoaded?profGen:0);
   if(oshiExpCache && oshiExpKey===key) return oshiExpCache;
   var names=new Set(favPerfs), profs=new Set();
   favPerfs.forEach(function(f){
@@ -7009,13 +7009,24 @@ function calCustomKinds(ev, cal){
    Map にし、以降は引くだけにする。再計算の条件は、データの差し替えと、
    お気に入り等の件数変化と、10分の経過（保険）（v749） */
 var calKindsWM=(typeof WeakMap!=="undefined")? new WeakMap() : null;
+/* 署名は「件数の合計」ではなく中身で作る（v755）: 以前は合計だけだったため、
+   同じ件数のまま中身を入れ替えると（例: 推しを1組外して別の1組を入れる）
+   最大10分、古い照合結果が残った。照合は calCustomKinds の入力すべて
+   （各ID集合・推し・気になるアーティスト設定・プロフィール世代）から作る。
+   1回の描画では何千回も呼ばれるため、100ms以内の再計算は使い回す
+   （ユーザー操作の反映は次の描画で必ず効く） */
+var calKindsSigMemo={at:0, sig:""};
 function calKindsSig_(){
-  var s=0;
+  var now=Date.now();
+  if(calKindsSigMemo.sig && (now-calKindsSigMemo.at)<100) return calKindsSigMemo.sig;
+  function ss(set){ try{ return Array.from(set).sort().join(","); }catch(e){ return ""; } }
+  var s="";
   try{
-    s+=(favEvents&&favEvents.size)||0; s+=(wantEvents&&wantEvents.size)||0;
-    s+=(intEvents&&intEvents.size)||0; s+=(planIds&&planIds.size)||0;
-    s+=(typeof favPerfs!=="undefined"&&favPerfs&&favPerfs.size)||0;
+    s=ss(favEvents)+"#"+ss(wantEvents)+"#"+ss(intEvents)+"#"+ss(planIds)+"#"+ss(favPerfs)
+      +"#"+(((typeof prefs!=="undefined" && prefs && prefs.artists)||[]).join(","))
+      +"#"+(typeof profGen!=="undefined"? profGen : 0);
   }catch(e){}
+  calKindsSigMemo={at:now, sig:s};
   return s;
 }
 function calKindsCached(ev, cal){
@@ -7345,9 +7356,23 @@ function calFilterSig_(){
     (maxPrice==null? "":maxPrice), noExtras?1:0, imgOnly?1:0, ticketOnly?1:0, ongoingOnly?1:0, cancelOnly?1:0, webOnly?1:0, xOnly?1:0, igOnly?1:0, descOnly?1:0, favOnly?1:0, wantOnly?1:0, favSig,
     Object.keys(artistProfiles).length, Object.keys(venueProfiles).length].join("|");
 }
+/* 自分の予定・ミックス・フォローの走査は myCalKinds の入力（お気に入り・
+   行きたい・気になる・プラン・推し・フォロー会場/主催者・保存ワード・
+   プロフィール世代）で決まる。その全部を署名に入れる（v755）。
+   これらが変わればキーが変わり、古い集計は使われない */
+function calMySig_(){
+  function ss(set){ try{ return Array.from(set).sort().join(","); }catch(e){ return ""; } }
+  function sa(arr){ try{ return (arr||[]).slice().sort().join(","); }catch(e){ return ""; } }
+  var sw=""; try{ sw=savedWords.map(function(x){ return (x.on?1:0)+":"+x.w; }).join(","); }catch(e){}
+  return [ss(favEvents), ss(wantEvents), ss(intEvents), ss(planIds), ss(favPerfs),
+    sa(follows.venues), sa(follows.organizers), sw, profGen].join("|");
+}
 function calScanKey_(scope, customCal, rangeStart, rangeEnd, calSel){
   if(scope==="custom"){
     return "custom|"+JSON.stringify(customCal||{})+"|"+Object.keys(artistProfiles).length+"/"+Object.keys(venueProfiles).length+"/"+Object.keys(organizerProfiles).length+"|"+rangeStart+"|"+rangeEnd+"|"+(calSel||"");
+  }
+  if(scope==="mine" || scope==="mix" || scope==="follow"){
+    return scope+"|"+calFilterSig_()+"|"+calMySig_()+"|"+rangeStart+"|"+rangeEnd+"|"+(calSel||"");
   }
   return "all|"+calFilterSig_()+"|"+rangeStart+"|"+rangeEnd+"|"+(calSel||"");
 }
@@ -7405,7 +7430,7 @@ function renderCalendar(){
      会場）と対象外の判定は、従来の一覧側フィルタと同一に保つ */
   var dayEvents=[], daySeen={}, daySeenTV={}, dayKindsOf={};
   var calCacheKey=null, calCacheHit=false;
-  if(calScope==="all" || (calScope==="custom" && customCal)){
+  if(calScope==="all" || calScope==="mine" || calScope==="mix" || calScope==="follow" || (calScope==="custom" && customCal)){
     try{ calCacheKey=calScanKey_(calScope, customCal, rangeStart, rangeEnd, calSel); }catch(e){ calCacheKey=null; }
     if(calCacheKey && calScanCache && calScanCache.key===calCacheKey && calScanCache.src===allEvents){
       counts=calScanCache.counts; dayKinds=calScanCache.dayKinds; myCounts=calScanCache.myCounts; myRangeIds=calScanCache.myRangeIds; customTotal=calScanCache.customTotal; dayEvents=calScanCache.dayEvents; dayKindsOf=calScanCache.dayKindsOf; calCacheHit=true;
@@ -7696,11 +7721,19 @@ function memberGroupsHTML(ev, text){
   if(rest.length) parts.push(rest.map(esc).join("、"));
   return parts.join("<br>");
 }
+/* メンバー一覧はプロフィールだけで決まるため、プロフィール世代ごとに
+   覚える（v755・軽量化）: 検索候補や絞り込みの描画で、同じ名前に対して
+   配列を作り直し続けていた */
+var groupMembersMemo={gen:-1, map:{}};
 function groupMembers(p){
+  if(groupMembersMemo.gen!==profGen){ groupMembersMemo={gen:profGen, map:{}}; }
+  if(Object.prototype.hasOwnProperty.call(groupMembersMemo.map, p)) return groupMembersMemo.map[p];
   var ap=artistProfileFor(p);
-  if(!ap || !ap.m || !ap.m.length) return [];
   var out=[];
-  ap.m.forEach(function(mb){ var n=(mb && mb.n) ? String(mb.n).trim() : ""; if(n && out.indexOf(n)<0) out.push(n); });
+  if(ap && ap.m && ap.m.length){
+    ap.m.forEach(function(mb){ var n=(mb && mb.n) ? String(mb.n).trim() : ""; if(n && out.indexOf(n)<0) out.push(n); });
+  }
+  groupMembersMemo.map[p]=out;
   return out;
 }
 /* その名前をメンバーに持つグループ（出演者として載っている名前）の一覧 */
@@ -8641,7 +8674,9 @@ function renderCountsOnly(){
 }
 /* クリスマス特集の見出し・統計・種類チップ・通常一覧上のバナーを描く */
 function renderXmasChrome(){
-  var base=xmasBaseList();
+  /* バナー（トップ）と特集ビューのときだけ全件から集める（v755・軽量化）。
+     以前はどの画面の描画でも毎回、全件にクリスマス判定をしていた */
+  var base=(view==="home" || view==="christmas")? xmasBaseList() : [];
   if(els.xmasBanner){
     els.xmasBanner.classList.toggle("hidden", !(view==="home" && base.length>0 && !prefs.featOff));
     if(els.xmasBannerText) els.xmasBannerText.textContent="イルミネーション・クリスマスマーケット・クリスマスのライブなど "+base.length.toLocaleString()+"件を掲載中";
@@ -13334,15 +13369,21 @@ function collectSuggestItems(text){
      候補はタイトル単位で1つにまとめるが、個別IDは持たせない：
      同名が複数ある候補はタップで「タイトル検索」（含む全件）になり、
      同名が1件だけの候補は従来どおりそのイベントのみを返す */
-  var titleStats={};
-  allEvents.forEach(function(ev){
-    var st=titleStats[ev.title];
-    if(!st){ st=titleStats[ev.title]={count:0,min:"",max:""}; }
-    st.count++;
-    var eEnd=ev.dateEnd||ev.date;
-    if(ev.date && (!st.min || ev.date<st.min)) st.min=ev.date;
-    if(eEnd && (!st.max || eEnd>st.max)) st.max=eEnd;
-  });
+  /* タイトル別の件数・期間はデータだけで決まるため、データが差し替わる
+     まで使い回す（v755・軽量化）: 以前はキーを打つたびに全件から作り直していた */
+  if(!collectSuggestItems._ts || collectSuggestItems._tsSrc!==allEvents || collectSuggestItems._tsLen!==allEvents.length){
+    var tsBuild={};
+    allEvents.forEach(function(ev){
+      var st=tsBuild[ev.title];
+      if(!st){ st=tsBuild[ev.title]={count:0,min:"",max:""}; }
+      st.count++;
+      var eEnd=ev.dateEnd||ev.date;
+      if(ev.date && (!st.min || ev.date<st.min)) st.min=ev.date;
+      if(eEnd && (!st.max || eEnd>st.max)) st.max=eEnd;
+    });
+    collectSuggestItems._ts=tsBuild; collectSuggestItems._tsSrc=allEvents; collectSuggestItems._tsLen=allEvents.length;
+  }
+  var titleStats=collectSuggestItems._ts;
   var artists=[], venues=[], events=[], seenA={}, seenV={}, seenE={};
   allEvents.forEach(function(ev){
     ev._perfList.forEach(function(p){
