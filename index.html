@@ -1989,7 +1989,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v751';
+  window.__kgShell='v752';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -4140,17 +4140,21 @@ function oshiIn(ev){ return (ev._perfList||[]).filter(oshiNameHit); }
    読み込まれるたびに件数が変わるので、件数を世代として持ち、世代が
    変わったらメモを捨てる。全イベント走査（カレンダー・タイムライン・
    検索）で同じペアが何度も照合されるため、ここが効くと全体が軽くなる */
-var pnmCache={gen:"", m:{}};
+/* プロフィール世代カウンタ（v752）: プロフィールの読み込み・差し替えが
+   あった場所（loadProfiles / loadSheetProfiles）だけで進める。照合キャッシュの
+   無効化はこの数値だけで判定する。以前は照合のたびに Object.keys(全プロフィール)
+   で件数を数え直しており、全件走査と組み合わさって端末が固まる主因だった */
+var profGen=0;
+var pnmCache={gen:-1, m:{}, n:0};
 function perfNameMatch(p, name){
   if(!p || !name) return false;
   if(p===name) return true;
-  var gen=Object.keys(artistProfiles).length+"/"+Object.keys(venueProfiles).length+"/"+Object.keys(organizerProfiles).length;
-  if(pnmCache.gen!==gen) pnmCache={gen:gen, m:{}};
+  if(pnmCache.gen!==profGen) pnmCache={gen:profGen, m:{}, n:0};
   var key=p+"\u0001"+name, hit=pnmCache.m[key];
   if(hit!==undefined) return hit;
   var r=perfNameMatchCalc(p, name);
-  if(Object.keys(pnmCache.m).length>20000) pnmCache.m={};
-  pnmCache.m[key]=r;
+  if(pnmCache.n>20000){ pnmCache.m={}; pnmCache.n=0; }
+  pnmCache.m[key]=r; pnmCache.n++;
   return r;
 }
 function perfNameMatchCalc(p, name){
@@ -4838,8 +4842,11 @@ function hwKana(s){
   }
   return out;
 }
+var normSearchCache=(typeof Map!=="undefined")? new Map() : null;
 function normSearch(s){
-  return hwKana(String(s||"")).toLowerCase()
+  var strIn=String(s||"");
+  if(normSearchCache){ var nsHit=normSearchCache.get(strIn); if(nsHit!==undefined) return nsHit; }
+  var nsOut=hwKana(strIn).toLowerCase()
     .replace(/[Ａ-Ｚａ-ｚ０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0)-0xFEE0); })
     .replace(/[ァ-ヶ]/g, function(c){ return String.fromCharCode(c.charCodeAt(0)-0x60); })
     .replace(/[ぁぃぅぇぉゃゅょっゎゕゖ]/g, function(c){ return "あいうえおやゆよつわかけ".charAt("ぁぃぅぇぉゃゅょっゎゕゖ".indexOf(c)); })
@@ -4848,6 +4855,8 @@ function normSearch(s){
     .replace(/[ー〜~～]/g, "")
     .replace(/\s/g, "")
     .replace(/[^0-9a-zぁ-ゖァ-ヶ一-鿿㐀-䶿々]/g, "");
+  if(normSearchCache){ if(normSearchCache.size>60000) normSearchCache.clear(); normSearchCache.set(strIn, nsOut); }
+  return nsOut;
 }
 /* スペースを残す正規化（姓名のスペース違いの扱い用、v303）。normSearch と同じ折り畳みだが、
    空白は1つに畳んで残す。「堀内 玲」と「堀内玲」はここでは別のキーになる */
@@ -5413,17 +5422,16 @@ function addrTextMatch(ad, rawText){
    または6文字以上の形の包含（例:「みのおキューズモール 箕面市立かやの広場」と
    「箕面市立かやの広場」は同じ施設）でも同一とみなす */
 /* 会場同一判定のメモ（v720・高速化）: perfNameMatch と同じ世代方式 */
-var svfCache={gen:"", m:{}};
+var svfCache={gen:-1, m:{}, n:0};
 function sameVenueFacility(a, b){
   if(!a || !b) return false;
   if(a===b) return true;
-  var gen=Object.keys(venueProfiles).length+"/"+Object.keys(artistProfiles).length;
-  if(svfCache.gen!==gen) svfCache={gen:gen, m:{}};
+  if(svfCache.gen!==profGen) svfCache={gen:profGen, m:{}, n:0};
   var key=a+"\u0001"+b, hit=svfCache.m[key];
   if(hit!==undefined) return hit;
   var r=sameVenueFacilityCalc(a, b);
-  if(Object.keys(svfCache.m).length>20000) svfCache.m={};
-  svfCache.m[key]=r;
+  if(svfCache.n>20000){ svfCache.m={}; svfCache.n=0; }
+  svfCache.m[key]=r; svfCache.n++;
   return r;
 }
 function sameVenueFacilityCalc(a, b){
@@ -6950,7 +6958,8 @@ function calPrepFor(cal){
   var key=(cal.artists||[]).length+"/"+(cal.venues||[]).length+"/"+(cal.organizers||[]).length+"/"+(cal.events||[]).length+"/"+JSON.stringify(cal.conds||null);
   var prep=calPrepMap? calPrepMap.get(cal) : cal._prep;
   if(prep && prep.key===key) return prep;
-  prep={key:key, evSet:null, orgNorms:null, kwNorm:""};
+  prep={key:key, evSet:null, orgNorms:null, kwNorm:"", artistNorms:null};
+  if(cal.artists && cal.artists.length){ prep.artistNorms=new Set(); cal.artists.forEach(function(n){ var nn=normSearch(n); if(nn) prep.artistNorms.add(nn); }); }
   if(cal.events && cal.events.length){ prep.evSet=new Set(); cal.events.forEach(function(x){ prep.evSet.add(String(x)); }); }
   if(cal.organizers && cal.organizers.length){ prep.orgNorms=new Set(); cal.organizers.forEach(function(o){ prep.orgNorms.add(calMgrNorm(o)); }); }
   if(cal.conds && cal.conds.kw) prep.kwNorm=normSearch(cal.conds.kw);
@@ -6962,7 +6971,11 @@ function calCustomKinds(ev, cal){
   var prep=calPrepFor(cal);
   var kinds=[], id=String(ev.id);
   if(cal.artists && cal.artists.length && ev._perfList && ev._perfList.length){
-    var ahit=cal.artists.some(function(n){ return ev._perfList.some(function(pp){ return perfNameMatch(pp, n); }); });
+    /* 正規化一致は perfNameMatch の最初の判定そのものなので、先に集合で
+       当てて、外れた分だけ従来の照合（プロフィール・グループ展開）に回す（v752）。
+       判定結果は従来と同一で、速さだけが変わる */
+    var ahit=prep.artistNorms? ev._perfList.some(function(pp){ return prep.artistNorms.has(normSearch(pp)); }) : false;
+    if(!ahit) ahit=cal.artists.some(function(n){ return ev._perfList.some(function(pp){ return perfNameMatch(pp, n); }); });
     if(ahit) kinds.push("oshi");
   }
   /* 動的ソース（v249）: 推し全員・気になるアーティスト全員 */
@@ -8037,6 +8050,7 @@ function loadProfiles(){
     if(detailCtx) renderDetail();
     if(res[5]){ artistCats=res[5]; }
     artistCatCache={};
+    profGen++;
     profilesLoaded=true; profilesLoading=null;
     try{ kgBnavApply(); }catch(e){}
     if(!kgHashOpened) kgOpenHashTarget();
@@ -16141,6 +16155,7 @@ function loadSheetProfiles(){
   var pending=4, changed=false;
   function step(){
     if(--pending>0 || !changed) return;
+    profGen++;
     indexVenueProfiles();
     try{ applyProfileImages(); }catch(e){}
     perfIndex=null; artistResolveCache=null; artistProfCache={};
