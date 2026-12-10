@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v810';
+  window.__kgShell='v811';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7231,7 +7231,8 @@ function kgFabItemsOn(){
 function kgFabMenuRender(){
   var menu=document.getElementById("kgFabMenu"); if(!menu) return;
   var items=kgFabItemsOn();
-  menu.innerHTML=items.length? items.map(function(it){ return '<button type="button" data-fab-act="'+it.id+'">'+it.label+'</button>'; }).join("") : '<p style="margin:4px 8px;font-size:13px;color:var(--muted)">項目がありません。設定で追加できます。</p>';
+  var pendCount=0; try{ pendCount=loadPendings().length; }catch(e){}
+  menu.innerHTML=items.length? items.map(function(it){ return '<button type="button" data-fab-act="'+it.id+'">'+it.label+(it.id==="pending"&&pendCount?'（'+pendCount+'件）':"")+'</button>'; }).join("") : '<p style="margin:4px 8px;font-size:13px;color:var(--muted)">項目がありません。設定で追加できます。</p>';
 }
 function kgCanUpdate(){
   /* kgAdminOn は別のスコープの関数で、ここからは見えない（v770で判明。
@@ -11186,6 +11187,7 @@ function kgPendingRender(body){
       +'<div style="font-size:12.5px;color:var(--muted)">'+esc((p.ev&&p.ev.date)||"")+' '+esc((p.ev&&p.ev.venue)||"")+'／送信 '+(d.getMonth()+1)+'/'+d.getDate()+' '+("0"+d.getHours()).slice(-2)+':'+("0"+d.getMinutes()).slice(-2)+'</div>'
       +'<div style="display:flex;gap:6px;align-items:center;margin-top:5px;flex-wrap:wrap"><span style="font-size:12.5px;font-weight:800;color:'+(done?"#1a7f37":"#b26a00")+'">'+(done?"反映済み":"反映待ち")+'</span>'
       +(p.targetId? '<button type="button" data-pend-open="'+esc(String(p.targetId))+'" style="min-height:34px">開く</button><button type="button" data-pend-edit="'+esc(String(p.targetId))+'" style="min-height:34px">編集</button>' : "")
+      +(p.payload && !done? '<button type="button" data-pend-resend="'+(p.ts||0)+'" style="min-height:34px">再送</button>' : "")
       +'<button type="button" data-pend-cancel="'+(p.ts||0)+'" style="min-height:34px">表示を取り消す</button></div></div>';
   });
   h+='<p style="font-size:12px;color:var(--muted);line-height:1.6">「表示を取り消す」はこの端末の反映待ち表示だけを取り消します。受付へ送った内容そのものは取り消せません。</p>';
@@ -11194,6 +11196,15 @@ function kgPendingRender(body){
   if(rb) rb.onclick=function(){ rb.disabled=true; rb.textContent="確認中…"; try{ startNetworkLoad(true); }catch(e){} setTimeout(function(){ kgPendingRender(body); },5000); };
   body.querySelectorAll("[data-pend-open]").forEach(function(b){ b.onclick=function(){ var ev=allEvents.find(function(x){ return String(x.id)===b.getAttribute("data-pend-open"); }); if(ev) openModal(ev); }; });
   body.querySelectorAll("[data-pend-edit]").forEach(function(b){ b.onclick=function(){ if(window.KGEditorOpenWithId) KGEditorOpenWithId(b.getAttribute("data-pend-edit")); }; });
+  body.querySelectorAll("[data-pend-resend]").forEach(function(b){ b.onclick=async function(){
+    var ts=Number(b.getAttribute("data-pend-resend"));
+    var entry=loadPendings().find(function(x){ return (x.ts||0)===ts; });
+    if(!entry || !entry.payload || !window.KGSendPayload) return;
+    b.disabled=true; b.textContent="再送中…";
+    var res=await window.KGSendPayload(JSON.parse(JSON.stringify(entry.payload)));
+    if(res && res.ok){ b.textContent="再送済み"; try{ startNetworkLoad(true); }catch(e){} setTimeout(function(){ kgPendingRender(body); },4000); }
+    else { b.disabled=false; b.textContent="再送"; if(typeof toast==="function") toast("再送できませんでした："+((res&&res.error)||"不明")); }
+  }; });
   body.querySelectorAll("[data-pend-cancel]").forEach(function(b){ b.onclick=function(){
     var ts=Number(b.getAttribute("data-pend-cancel"));
     savePendings(loadPendings().filter(function(x){ return (x.ts||0)!==ts; }));

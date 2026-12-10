@@ -1556,11 +1556,13 @@ function normalizeTimeLabel(s) {
         linkWeb: payload.linkWeb || '', linkTicket: payload.linkTicket || '', linkX: payload.linkX || '', linkInstagram: payload.linkInstagram || '',
         organizerName: payload.organizerName || '', isFree: !!payload.isFree, priceClass: payload.priceClass || ''
       };
+      var storedPayload = {};
+      Object.keys(payload).forEach(function (k) { if (k !== 'idToken' && k !== 'attachedImages') storedPayload[k] = payload[k]; });
       if (payload.kind === 'edit' && payload.targetId) {
         list = list.filter(function (p) { return !(p.kind === 'edit' && String(p.targetId) === String(payload.targetId)); });
-        list.push({ kind: 'edit', targetId: String(payload.targetId), ts: Date.now(), ev: ev });
+        list.push({ kind: 'edit', targetId: String(payload.targetId), ts: Date.now(), ev: ev, payload: storedPayload });
       } else {
-        list.push({ kind: 'new', ts: Date.now(), ev: ev });
+        list.push({ kind: 'new', ts: Date.now(), ev: ev, payload: storedPayload });
       }
       localStorage.setItem(key, JSON.stringify(list));
       window.dispatchEvent(new CustomEvent('kg:pending-change'));
