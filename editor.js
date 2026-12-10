@@ -60,7 +60,15 @@
     + '#ke-img-preview img{width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #bbb;background:#f3f3f3;display:block}'
     + '#ke-img-preview figcaption{font-size:11px;color:#666;margin-top:3px;text-align:center;line-height:1.4}'
     + '#ke-img-preview figure.bad img{border-color:#c0392b;opacity:.4}'
-    + '#ke-img-preview figure.bad figcaption{color:#c0392b}';
+    + '#ke-img-preview figure.bad figcaption{color:#c0392b}'
+    /* 新規作成・編集のポップアップ表示（2026-12-10、PCのみ・設定で切替）。
+       右側に固定したパネルとして出し、背後のページや詳細を見ながら
+       編集できるようにする。スマホでは従来どおり全画面 */
+    + '@media(min-width:700px){'
+    + '#kg-editor.ke-popup{left:auto;right:0;top:0;bottom:0;width:min(640px,94vw);height:100dvh;max-height:100dvh;border-left:1px solid #bbb;box-shadow:-18px 0 50px rgba(0,0,0,.30);padding:14px 16px calc(14px + env(safe-area-inset-bottom))}'
+    + '#kg-editor.ke-popup>*{max-width:none}'
+    + '#kg-editor.ke-popup::backdrop{background:rgba(0,0,0,0)}'
+    + '}';
   document.head.appendChild(style2);
   var dlg = document.createElement('dialog');
   dlg.id = 'kg-editor';
@@ -3537,10 +3545,20 @@ function normalizeTimeLabel(s) {
       });
     }
   }
-  function openEditor() { loadDictNames(); resetEditorForm(); applyEditorGate(); refreshDraftBar(); jumpProgress(); if (!dlg.open) dlg.showModal(); }
+  /* ポップアップ表示の判定（PC幅＋設定。設定はガイド本体の prefs と同じ
+     localStorage を読む。未設定・スマホでは従来どおり全画面） */
+  function kePopupMode() {
+    try {
+      if (!window.matchMedia || !window.matchMedia('(min-width:700px)').matches) return false;
+      var p = JSON.parse(localStorage.getItem('kg_trial_prefs_v1') || '{}');
+      return p.editorPcStyle !== 'full';
+    } catch (err) { return false; }
+  }
+  function keApplyPopupClass() { dlg.classList.toggle('ke-popup', kePopupMode()); }
+  function openEditor() { loadDictNames(); resetEditorForm(); applyEditorGate(); refreshDraftBar(); jumpProgress(); keApplyPopupClass(); if (!dlg.open) dlg.showModal(); }
   /* 詳細モーダルからの導線: 対象イベントがセット済みの状態で開く */
   window.KGEditorOpenWithId = function (id, focusId) {
-    loadDictNames(); resetEditorForm(); applyEditorGate(); refreshDraftBar();
+    loadDictNames(); resetEditorForm(); applyEditorGate(); refreshDraftBar(); keApplyPopupClass();
     $('ke-kind').value = 'edit';
     $('ke-target').value = String(id == null ? '' : id);
     if (!dlg.open) dlg.showModal();
