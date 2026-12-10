@@ -3692,13 +3692,18 @@ function normalizeTimeLabel(s) {
           return;
         }
         if (req.kind === 'event') {
-          keWinLastTs = req.ts; keWinDone = true;
+          /* 詳細が実際に開くまで完了にしない。データ読み込み前や前面ダイアログに
+             阻まれて開けなかった場合も、再試行で開き直す（v743） */
           if (req.id != null) { try { location.hash = '#/event/' + req.id; } catch (err) {} }
+          var eov = document.getElementById('overlay');
+          if (eov && eov.classList.contains('open')) { keWinLastTs = req.ts; keWinDone = true; }
+          else if (req.id != null && typeof window.kgOpenHashTarget === 'function') { try { window.kgOpenHashTarget({ kind: 'event', value: String(req.id) }); } catch (err) {} }
           return;
         }
-        /* 編集（従来形式 {id} も含む） */
-        keWinLastTs = req.ts; keWinDone = true;
+        /* 編集（従来形式 {id} も含む）: 編集ダイアログが実際に開くまで再試行する（v743） */
         if (req.id == null) openEditor(); else window.KGEditorOpenWithId(req.id);
+        var edlg = document.getElementById('kg-editor');
+        if (edlg && edlg.open) { keWinLastTs = req.ts; keWinDone = true; }
       } catch (err) {}
     };
     window.addEventListener('storage', function (ev2) { if (ev2.key === KG_EDITOR_WIN_REQ) keWinProcess(); });
