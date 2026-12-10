@@ -502,8 +502,9 @@
   .cal-cell.empty{background:transparent}
   .overlay.open{display:flex}
   @media(min-width:700px){.overlay{align-items:center;padding:20px}}
-  /* 詳細のパネル表示（PC・設定「画面内に並べて表示」）: 右側にスマホ幅のパネルを並べる */
-  @media(min-width:700px){.overlay.kg-panel{justify-content:flex-end;align-items:stretch;padding:0}.overlay.kg-panel .modal{max-width:520px;width:520px;height:100dvh;max-height:100dvh;border-radius:0}}
+  /* 詳細のパネル表示（PC・設定「画面内に並べて表示」）: 画面を左右に分け、右に詳細・左に元の画面を並べる（v747で本当の並列表示に） */
+  @media(min-width:700px){.overlay.kg-panel{justify-content:flex-end;align-items:stretch;padding:0;background:transparent;pointer-events:none}.overlay.kg-panel .modal{max-width:520px;width:520px;height:100dvh;max-height:100dvh;border-radius:0;pointer-events:auto;box-shadow:-12px 0 32px rgba(0,0,0,.18)}}
+  @media(min-width:1100px){body.kg-split .wrap{margin-right:520px}}
   .modal{background:var(--surface);color:var(--ink);width:100%;max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;border-radius:18px 18px 0 0;padding:0 0 28px}
   @media(min-width:700px){.modal{max-width:640px;border-radius:18px}}
   /* タイムラインから開いた詳細: スマホでは全画面＋戻るバー（v131） */
@@ -1973,7 +1974,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v746';
+  window.__kgShell='v747';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -10668,8 +10669,8 @@ function openModal(ev){
      既に開いている詳細の再描画は除く） */
   if(ev && !ev._keepInPage && !window.__kgInWin && (typeof prefs!=="undefined" && prefs.pcOpenMode==="window") && window.innerWidth>=700 && !(currentEv && String(currentEv.id)===String(ev.id) && els.overlay && els.overlay.classList.contains("open")) && window.kgOpenViewWindow && kgOpenViewWindow({kind:"event", id:ev.id}, function(){ ev._keepInPage=true; openModal(ev); ev._keepInPage=false; })) return;
   currentEv=ev;
-  /* パネルモード（PC）: 詳細を右側のパネルとして画面内に並べて表示する */
-  try{ els.overlay.classList.toggle("kg-panel", (typeof prefs!=="undefined" && prefs.pcOpenMode==="panel") && window.innerWidth>=700); }catch(e){}
+  /* パネルモード（PC）: 画面を左右に分けて詳細を右側に並べ、左の元の画面もそのまま操作できる */
+  try{ var kgPanelOn=(typeof prefs!=="undefined" && prefs.pcOpenMode==="panel") && window.innerWidth>=700; els.overlay.classList.toggle("kg-panel", kgPanelOn); document.body.classList.toggle("kg-split", kgPanelOn); }catch(e){}
   /* 画像の追加・差し替えの反映を早める（v615）: 詳細を開くたびに、
      5分あいていれば複数画像タブを取り直す（内部でスロットル済み。
      増えた場合は applyEventImages が開いている詳細を作り直す） */
@@ -11348,6 +11349,7 @@ function closeModal(){
   els.overlay.classList.remove("tl-full");
   els.overlay.classList.remove("kg-full");
   els.overlay.classList.remove("kg-panel");
+  document.body.classList.remove("kg-split");
   els.overlay.classList.remove("prof-above");
   currentEv=null;
   /* プロフィールシートやタイムラインの上に重ねていた場合は、その側のスクロールロックを保つ */
@@ -18652,7 +18654,7 @@ function renderSettings(){
     h+='<button type="button" class="set-row" data-set-bright="'+o[0]+'"><span>'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+(((prefs.bright||100)===o[0])?'<span class="set-state on">選択中</span>':"")+'</button>';
   });
   h+='<div class="set-sub" style="padding:8px 2px 2px">PCでの画面の開き方（詳細・新規作成／編集）</div>';
-  [["window","ウィンドウで開く","ブラウザの別ウィンドウで開きます。下の「ウィンドウを手前に固定」がオンのときは、対応ブラウザ（Chrome・Edge）で常に手前に浮く小窓になります"],["panel","画面内に並べて表示","ページの中に窓のようなパネルで開き、元の画面と並べて使えます"],["full","従来の表示","画面いっぱいの従来の表示で開きます"]].forEach(function(o){
+  [["window","ウィンドウで開く","ブラウザの別ウィンドウで開きます。下の「ウィンドウを手前に固定」がオンのときは、対応ブラウザ（Chrome・Edge）で常に手前に浮く小窓になります"],["panel","画面内に並べて表示","画面を左右に分けて開き、元の画面と並べて両方使えます"],["full","従来の表示","画面いっぱいの従来の表示で開きます"]].forEach(function(o){
     h+='<button type="button" class="set-row" data-set-pcopenmode="'+o[0]+'"><span>'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+(((prefs.pcOpenMode||"window")===o[0])?'<span class="set-state on">選択中</span>':"")+'</button>';
   });
   h+='<div class="set-sub" style="padding:8px 2px 2px">ウィンドウを手前に固定（PCのみ）</div>';

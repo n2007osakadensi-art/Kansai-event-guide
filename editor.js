@@ -65,9 +65,9 @@
        右側のパネルとして出し、背後のページを見ながら編集できるようにする。
        スマホでは従来どおり全画面（スマホへの拡張は Kota 指示で取りやめ） */
     + '@media(min-width:700px){'
-    + '#kg-editor.ke-popup{left:auto;right:6vw;top:7dvh;bottom:auto;width:min(760px,94vw);height:84dvh;max-height:84dvh;border:1px solid #999;border-radius:12px;box-shadow:0 24px 70px rgba(0,0,0,.45);padding:0 16px calc(14px + env(safe-area-inset-bottom))}'
+    + '#kg-editor.ke-popup{left:auto;right:0;top:0;bottom:auto;width:min(640px,94vw);height:100dvh;max-height:100dvh;border:1px solid #999;border-right:0;border-top:0;border-bottom:0;border-radius:0;box-shadow:-12px 0 32px rgba(0,0,0,.25);padding:0 16px calc(14px + env(safe-area-inset-bottom))}'
     /* ウィンドウのタイトルバー（閉じるバーをバーの形にし、題名を出す） */
-    + '#kg-editor.ke-popup .kg-closebar{top:0;margin:0 -16px;padding:6px 10px;background:var(--surface,#fff);border-bottom:1px solid var(--line,#ccc);border-radius:12px 12px 0 0;text-align:right}'
+    + '#kg-editor.ke-popup .kg-closebar{top:0;margin:0 -16px;padding:6px 10px;background:var(--surface,#fff);border-bottom:1px solid var(--line,#ccc);border-radius:0;text-align:right}'
     + '#kg-editor.ke-popup .kg-closebar::before{content:"イベントの新規登録・修正";position:absolute;left:14px;top:50%;transform:translateY(-50%);font-weight:700;font-size:14px;color:var(--ink,#222)}'
     + '#kg-editor.ke-popup h2{display:none}'
     + '#kg-editor.ke-popup>*{max-width:none}'
@@ -75,7 +75,9 @@
     + '#kg-editor.ke-popup{z-index:1000}'
     + '#kg-editor.ke-popup .kg-closebar{cursor:move;touch-action:none}'
     + '#kg-editor.ke-popup h2{cursor:move}'
-    + '}';
+    + '}'
+    /* 並べて表示（v747）: 編集を右にドックしたとき、元の画面を左へ寄せる */
+    + '@media(min-width:1100px){body.kg-split-e .wrap{margin-right:min(640px,94vw)}}';
   document.head.appendChild(style2);
   var dlg = document.createElement('dialog');
   dlg.id = 'kg-editor';
@@ -3614,6 +3616,9 @@ function normalizeTimeLabel(s) {
   function keApplyPopupClass(forcePanel) {
     var on = forcePanel || kePopupMode();
     dlg.classList.toggle('ke-popup', on);
+    /* 並べて表示（v747）: 広い画面では元の画面を左へ寄せ、右の編集と左右に並べる。
+       ドラッグで動かし始めたら寄せは解除して浮動表示にする */
+    try { document.body.classList.toggle('kg-split-e', !!on && window.innerWidth >= 1100); } catch (err) {}
     /* 全画面に戻すときは、ドラッグで付けた位置指定を消す */
     if (!on) { dlg.style.left = ''; dlg.style.top = ''; dlg.style.right = ''; dlg.style.bottom = ''; }
   }
@@ -3629,6 +3634,7 @@ function normalizeTimeLabel(s) {
     if (t.closest('button') || t.closest('select') || t.closest('input') || t.closest('textarea') || t.closest('a') || t.closest('label')) return;
     if (!(t.closest('.kg-closebar') || t.closest('h2'))) return;
     var r = dlg.getBoundingClientRect();
+    try { document.body.classList.remove('kg-split-e'); } catch (err) {}
     keDrag = { dx: ev.clientX - r.left, dy: ev.clientY - r.top };
     dlg.style.left = r.left + 'px'; dlg.style.top = r.top + 'px'; dlg.style.right = 'auto'; dlg.style.bottom = 'auto';
     ev.preventDefault();
@@ -3641,6 +3647,7 @@ function normalizeTimeLabel(s) {
     dlg.style.left = x + 'px'; dlg.style.top = y + 'px';
   });
   window.addEventListener('pointerup', function () { keDrag = null; });
+  dlg.addEventListener('close', function () { try { document.body.classList.remove('kg-split-e'); } catch (err) {} });
   function keShowDialog(forcePanel) {
     keApplyPopupClass(forcePanel);
     if (dlg.open) return;
