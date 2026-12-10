@@ -3702,8 +3702,11 @@ function normalizeTimeLabel(s) {
       } catch (err) {}
     };
     window.addEventListener('storage', function (ev2) { if (ev2.key === KG_EDITOR_WIN_REQ) keWinProcess(); });
+    window.addEventListener('focus', keWinProcess);
+    /* データ読み込みが遅い環境ではタイムライン等の処理が間に合わないため、
+       起動後の再試行は長めに取り、フォーカス時にも処理する（v740） */
     var keWinTries = 0;
-    var keWinBoot = function () { keWinTries++; keWinProcess(); if (!keWinDone && keWinTries < 14) setTimeout(keWinBoot, 700); };
+    var keWinBoot = function () { keWinTries++; keWinProcess(); if (!keWinDone && keWinTries < 60) setTimeout(keWinBoot, 750); };
     setTimeout(keWinBoot, 600);
   }
   var headerBtn = document.getElementById('kg-editor-open');
