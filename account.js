@@ -1443,6 +1443,6 @@
       if(auth.getRedirectResult){ auth.getRedirectResult(client.auth).catch(function(err){ text('ログインできませんでした（'+((err&&err.code)||'不明なエラー')+'）。もう一度お試しください。'); }); }
       bootMember();
       renderAdmin();
-    } catch(e){ if(!syncReady()){ parts(true,false,false,false); text('ログイン機能を読み込めませんでした（'+((e&&e.message)||'エラー')+'）。通信と設定をご確認ください。'); } }
+    } catch(e){ if(!syncReady()){ parts(true,false,false,false); text('ログイン機能を読み込めませんでした（'+((e&&e.message)||'エラー')+'）。通信と設定をご確認ください。'); } else { text('ログイン機能を読み込めませんでした（'+((e&&e.message)||'エラー')+'）。通信をご確認のうえ、ページを再読み込みしてもう一度開いてください。'); } }
   })();
 })();
