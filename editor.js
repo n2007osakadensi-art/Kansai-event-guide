@@ -2421,6 +2421,36 @@ function normalizeTimeLabel(s) {
     return { stage: { name: stage.name, venue: stage.venue || '', kind: stage.kind, rows: rows }, delta: delta };
   }
   function ttHalfDigits(s) { return String(s).replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }); }
+  /* 貼り付け変換の整え（Kota 2026-12-10）: 開始時刻だけの行は、次の行の開始時刻までを
+     終了時刻として補う（18:30〜 ELEVYZ / 19:10〜 CANTOY → 18:30 - 19:10 ELEVYZ）。
+     開場・開演・終演・休憩の行は補わない。並行物販・並行特典会の行は書かれた時刻を
+     そのまま残し、前の行の終了時刻の基準にもしない。OPEN/START/CLOSE/END の行は
+     開場・開演・終演に統一する */
+  function ttArrangeRows(rows) {
+    var NONSLOT = /^(開場|開演|終演|閉場|休憩)$/;
+    var PARALLEL = /^並行(物販|特典会)/;
+    (rows || []).forEach(function (r) {
+      var a = String(r.act || '').trim();
+      if (/^OPEN$/i.test(a)) r.act = '開場';
+      else if (/^START$/i.test(a)) r.act = '開演';
+      else if (/^(CLOSE|END)$/i.test(a)) r.act = '終演';
+    });
+    var starts = (rows || []).map(function (r) { var p = ttParseTimeCell(r.time); return p ? p.start : null; });
+    for (var i = 0; i < (rows || []).length; i++) {
+      var p = ttParseTimeCell(rows[i].time);
+      if (!p || p.end != null) continue;
+      var act = String(rows[i].act || '').trim();
+      if (!act || NONSLOT.test(act) || PARALLEL.test(act)) continue;
+      var end = null;
+      for (var j = i + 1; j < rows.length; j++) {
+        if (starts[j] == null) continue;
+        if (PARALLEL.test(String(rows[j].act || '').trim())) continue;
+        end = starts[j]; break;
+      }
+      if (end != null && end > p.start) rows[i].time = ttFormatTimeCell(p.start, end);
+    }
+    return rows;
+  }
   function ttParseImportText(text) {
     var stages = [], cur = null;
     function ensure() { if (!cur) { cur = { name: '', venue: '', kind: 'stage', rows: [] }; stages.push(cur); } return cur; }
@@ -2444,7 +2474,15 @@ function normalizeTimeLabel(s) {
         return;
       }
       var stage = ensure();
-      var m = /^([０-９\d]{1,2})[:：]([０-９\d]{2})(?:\s*[〜～~\-－―–—]\s*([０-９\d]{1,2})[:：]([０-９\d]{2}))?\s*(.*)$/.exec(line);
+      var par0 = /^並行(物販|特典会)[\s　]*([０-９\d]{1,2})[:：]([０-９\d]{2})(?:\s*[〜～~\-－―–—−]\s*([０-９\d]{1,2})[:：]([０-９\d]{2}))?[\s　]*(.*)$/.exec(line);
+      if (par0) {
+        var ps0 = Number(ttHalfDigits(par0[2])) * 60 + Number(ttHalfDigits(par0[3]));
+        var pe0 = par0[4] != null ? Number(ttHalfDigits(par0[4])) * 60 + Number(ttHalfDigits(par0[5])) : null;
+        var prest0 = ttNormalizeActNotes((par0[6] || '').trim());
+        stage.rows.push({ time: pe0 != null ? ttFormatTimeCell(ps0, pe0) : ttFmtMin(ps0), act: '並行' + par0[1] + (prest0 ? ' ' + prest0 : '') });
+        return;
+      }
+      var m = /^([０-９\d]{1,2})[:：]([０-９\d]{2})(?:\s*[〜～~\-－―–—−]\s*([０-９\d]{1,2})[:：]([０-９\d]{2})|\s*[〜～~]\s*)?[\s　]*(.*)$/.exec(line);
       if (m) {
         var start = Number(ttHalfDigits(m[1] || '0')) * 60 + Number(ttHalfDigits(m[2] || '0'));
         var time = ttFmtMin(start);
@@ -2461,6 +2499,7 @@ function normalizeTimeLabel(s) {
         stage.rows.push({ time: '', act: line });
       }
     });
+    stages.forEach(function (s) { ttArrangeRows(s.rows); });
     return stages.filter(function (s) { return s.rows.length > 0; });
   }
   /* --- ttPaste.ts の移植（貼り付け変換） --- */
@@ -2519,6 +2558,17 @@ function normalizeTimeLabel(s) {
       var stage = ensure();
       var after = /^終演後[\s　]*(.*)$/.exec(work);
       if (after) { stage.rows.push({ time: '終演後', act: ttPasteNormalizeActNotes((after[1] || '').trim()), unconverted: false, include: true }); return; }
+      /* 並行物販・並行特典会だけの行は、書かれた時刻のまま行にする（残す） */
+      var par = /^並行(物販|特典会)[\s　]*([０-９\d]{1,2})[:：]([０-９\d]{2})(?:\s*[〜～~\-－―–—−]\s*([０-９\d]{1,2})[:：]([０-９\d]{2}))?[\s　]*(.*)$/.exec(work);
+      if (par) {
+        var ps = ttPasteClockMinutes(par[2], par[3]);
+        var pe = par[4] != null ? ttPasteClockMinutes(par[4], par[5]) : null;
+        if (ps != null && (par[4] == null || pe != null)) {
+          var prest = ttPasteNormalizeActNotes((par[6] || '').trim());
+          stage.rows.push({ time: pe != null ? ttFmtMin(ps) + ' - ' + ttFmtMin(pe) : ttFmtMin(ps), act: '並行' + par[1] + (prest ? ' ' + prest : ''), unconverted: false, include: true });
+          return;
+        }
+      }
       var m = TT_PASTE_TIME_ROW_RE.exec(work);
       if (m) {
         var start = ttPasteClockMinutes(m[1] || '', m[2] || '');
@@ -2530,6 +2580,7 @@ function normalizeTimeLabel(s) {
       }
       stage.rows.push({ time: '', act: line, unconverted: true, include: true });
     });
+    stages.forEach(function (s) { ttArrangeRows(s.rows); });
     return { stages: stages.filter(function (s) { return s.rows.length > 0; }), hasHeaders: hasHeaders };
   }
   var TT_AI_TEMPLATE_STR = 'タイムテーブル（フライヤー画像やSNS投稿の文字起こし）を、次の形式で出力してください。書かれている内容だけを書いてください。分からない部分は推測で埋めないでください。\n\n- 1行に1枠、「開始時刻 - 終了時刻 内容」の形で書いてください（例：18:20 - 18:40 てんぽぷりも）。\n- 終了時刻が書かれていない枠は、開始時刻だけを書いてください（例：19:25 Break the Limit）。\n- 開場・開演・終演なども、そのまま1行で書いてください（例：18:00 開場）。\n- 並行特典会などの注記は、行の末尾に括弧で入れてください（例：18:20 - 18:40 てんぽぷりも（※並行特典会 18:45 - 19:45））。\n- 複数ステージの場合は、ステージごとに「# ステージ名」の行を入れて区切ってください（例：# BLUE STAGE）。\n- 物販（グッズ販売）の時間割がある場合は、「# 物販」の行を入れて、物販の行だけをその下に書いてください。\n- 時刻は24時間表記（18:20 のように）で書いてください。';
