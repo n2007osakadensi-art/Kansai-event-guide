@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v811';
+  window.__kgShell='v812';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -16491,7 +16491,11 @@ order.forEach(function(cat){
     h+='<div class="chg-item"><div class="chg-top"><span class="chg-kind">'+admEsc(r.date||"日付未定")+'</span><span>'+admEsc(r.venue||"")+'</span>'+futMark+'</div>'
     +'<div class="chg-title">'+admEsc(r.title||"（タイトルなし）")+'</div>'
     +'<div class="chg-meta">'+admEsc(r.memo||"")+(r.submitter? "／記入者 "+admEsc(r.submitter):"")+'</div>'
-    +'<div style="margin-top:6px;display:flex;gap:8px"><button type="button" class="mini-btn" data-hold-act="release" data-row="'+r.row+'">取り込む</button><button type="button" class="mini-btn" data-hold-act="reject" data-row="'+r.row+'">削除（却下）</button></div></div>';
+    +'<div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap">'
+    +(cat.indexOf("多重")===0
+      ? '<button type="button" class="mini-btn" data-hold-act="merge" data-row="'+r.row+'">統合して削除</button><button type="button" class="mini-btn" data-hold-act="reject" data-row="'+r.row+'">統合せず削除</button>'
+      : '<button type="button" class="mini-btn" data-hold-act="release" data-row="'+r.row+'">取り込む</button><button type="button" class="mini-btn" data-hold-act="reject" data-row="'+r.row+'">削除（却下）</button>')
+    +'</div></div>';
   });
 });
 }
@@ -16762,7 +16766,8 @@ var ha=e.target.closest("[data-hold-act]");
 if(ha){
 var row=ha.getAttribute("data-row"), act2=ha.getAttribute("data-hold-act");
 if(act2==="reject" &&!window.confirm("この提出を削除（却下）しますか？スプレッドシートから消えます")) return;
-var ok=await tagSendPayload({ kind:(act2==="release"?"intakeRelease":"intakeReject"), row:Number(row), submitter:"admin", _subject:"行"+row});
+if(act2==="merge" &&!window.confirm("掲載済みイベントへ不足分を統合して、この提出を削除しますか？")) return;
+var ok=await tagSendPayload({ kind:(act2==="release"?"intakeRelease":act2==="merge"?"intakeMerge":"intakeReject"), row:Number(row), submitter:"admin", _subject:"行"+row});
 toast(ok? "送信しました。反映まで数分かかります": "送信できませんでした");
 if(ok){ ha.disabled=true; ha.textContent="送信済み";}
 return;
