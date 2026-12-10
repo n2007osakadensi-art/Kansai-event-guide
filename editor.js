@@ -770,6 +770,15 @@
   function resolveVenueKeyRaw(name) {
     var q = String(name || '').trim(); if (!q || !venueKeys.length) return '';
     if (venueKeys.indexOf(q) >= 0) return q;
+    /* 会場キー名前だけ移行（2026-12-10）: 二段改名（名前（修飾）（市町村）→
+       名前（修飾）→名前）の旧文字列も、サフィックスを繰り返し外して解決する */
+    var stripped = q;
+    for (var si = 0; si < 3; si++) {
+      var next = stripped.replace(/（[^（）]+）\s*$/, '').trim();
+      if (!next || next === stripped) break;
+      stripped = next;
+      if (venueKeys.indexOf(stripped) >= 0) return stripped;
+    }
     var np = venueNamePart(q), nq = normVenueName(np);
     var r = prefPickVenue(venueKeys.filter(function (k) { return venueNamePart(k) === np; })); if (r) return r;
     r = prefPickVenue(venueKeys.filter(function (k) { return normVenueName(venueNamePart(k)) === nq; })); if (r) return r;
