@@ -2012,7 +2012,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v766';
+  window.__kgShell='v767';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7235,6 +7235,34 @@ function kgPickRender(q){
   kgFabSync();
   window.addEventListener("focus", kgFabSync);
 })();
+/* ===== スマホモードのウィンドウ（v767、PCのみ） =====
+   スマホ幅の別ウィンドウでガイドを開く。詳細などを開かなくても
+   設定から直接立ち上げられる。起動時オープン（prefs.phoneWinBoot）は
+   ブラウザのポップアップブロックで止まることがあるため、その場合は
+   最初のクリックで開くよう控え、バナーでも知らせる */
+function kgOpenPhoneWin(){
+  var w=null;
+  try{ w=window.open(location.href, "kg-phone-win", "width=430,height=900,resizable=yes,scrollbars=yes"); }catch(e){}
+  if(w){ try{ w.focus(); }catch(e){} var bar=document.getElementById("kgPhoneWinBar"); if(bar) bar.remove(); }
+  return !!w;
+}
+window.kgOpenPhoneWin=kgOpenPhoneWin;
+function kgPhoneWinBootTry(){
+  try{
+    if(!prefs || !prefs.phoneWinBoot) return;
+    if(window.innerWidth<700 || window.name==="kg-phone-win") return;
+    if(kgOpenPhoneWin()) return;
+    if(document.getElementById("kgPhoneWinBar")) return;
+    var bar=document.createElement("div");
+    bar.id="kgPhoneWinBar";
+    bar.setAttribute("style","position:fixed;top:0;left:0;right:0;z-index:130;display:flex;gap:10px;align-items:center;justify-content:center;padding:8px 12px;background:var(--card,#fff);color:var(--ink,#222);border-bottom:1.5px solid var(--line,#ddd);font-size:13px");
+    bar.innerHTML='<span>スマホモードのウィンドウがブラウザにブロックされました</span><button type="button" style="padding:5px 12px;border-radius:999px;border:1.5px solid var(--line,#ccc);background:transparent;color:inherit;font:inherit;cursor:pointer">スマホモードで開く</button>';
+    bar.querySelector("button").addEventListener("click", function(){ kgOpenPhoneWin(); });
+    document.body.appendChild(bar);
+    var arm=function(){ window.removeEventListener("pointerdown", arm, true); kgOpenPhoneWin(); };
+    window.addEventListener("pointerdown", arm, true);
+  }catch(e){}
+}
 function calMgrSchedRender(){
   var box=document.getElementById("calMgrSched"); if(!box || !calDraft) return;
   var arr=calDraft.schedules||[];
@@ -12525,7 +12553,7 @@ function renderListPicker(){
    おすすめはスコア式で、適用先はホームの棚「あなたへのおすすめ」と
    並び替え「おすすめ順」だけ。一覧の並び順・絞り込みの初期値には干渉しない */
 var LS_PREFS="kg_trial_prefs_v1", LS_LEARN="kg_trial_learn_v1";
-function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", tlAcctHead:true, psFeedCards:true, startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", periodStyle:"single", listStyle:"cards", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true, detailMapOff:false, detailMapProvider:"leaflet", mawariOff:false, periodDateRows:"legacy", detailTtOff:false, detailViewChipsOff:false, detailRelatedOff:false, detailPerfOff:false, detailCalOff:false, detailCalMode:"show", ttBand:"accent", tlPcStyle:"popup", editorPcStyle:"popup", pcOpenMode:"full", pcWinPip:"pip", theme:"auto", bright:100, detailLognoteOff:false, detailDaySwitchModes:{}, listCalId:"", stab750:false}; }
+function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", tlAcctHead:true, psFeedCards:true, startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", periodStyle:"single", listStyle:"cards", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true, detailMapOff:false, detailMapProvider:"leaflet", mawariOff:false, periodDateRows:"legacy", detailTtOff:false, detailViewChipsOff:false, detailRelatedOff:false, detailPerfOff:false, detailCalOff:false, detailCalMode:"show", ttBand:"accent", tlPcStyle:"popup", editorPcStyle:"popup", pcOpenMode:"full", pcWinPip:"pip", phoneWinBoot:false, theme:"auto", bright:100, detailLognoteOff:false, detailDaySwitchModes:{}, listCalId:"", stab750:false}; }
 function loadPrefs(){
   try{
     var o=JSON.parse(localStorage.getItem(LS_PREFS)||"null");
@@ -12557,7 +12585,7 @@ function loadPrefs(){
       /* 詳細表示と期間イベントの日付行（v688）: 許可リストに入れないと再読み込み・同期で消える（E-2の欠陥修正を含む） */
       p.detailMapOff=!!o.detailMapOff; p.detailMapProvider=["google","yahoo"].indexOf(o.detailMapProvider)>=0? o.detailMapProvider : "leaflet"; p.mawariOff=!!o.mawariOff;
       p.periodDateRows=["on","off"].indexOf(o.periodDateRows)>=0? o.periodDateRows : "legacy";
-      p.detailTtOff=!!o.detailTtOff; p.detailViewChipsOff=!!o.detailViewChipsOff; p.detailRelatedOff=!!o.detailRelatedOff; p.detailPerfOff=!!o.detailPerfOff; p.detailCalOff=!!o.detailCalOff; p.detailCalMode=["show","hideSwitch","hide"].indexOf(o.detailCalMode)>=0? o.detailCalMode : (p.detailCalOff? "hide":"show"); p.detailLognoteOff=!!o.detailLognoteOff; p.ttBand=["accent","red","blue","green","purple","gray","dark"].indexOf(o.ttBand)>=0? o.ttBand:"accent"; p.tlPcStyle=(o.tlPcStyle==="full")? "full":((o.tlPcStyle==="window")? "window":"popup"); p.editorPcStyle=(o.editorPcStyle==="full")? "full":"popup"; p.pcOpenMode=["window","panel","full"].indexOf(o.pcOpenMode)>=0? o.pcOpenMode : (((o.tlPcStyle==="full")||(o.editorPcStyle==="full"))? "full":"window"); p.pcWinPip=(o.pcWinPip==="plain")? "plain":"pip"; p.theme=(["light","dark"].indexOf(o.theme)>=0)? o.theme:"auto"; p.bright=([70,85,100,115].indexOf(o.bright)>=0)? o.bright:100;
+      p.detailTtOff=!!o.detailTtOff; p.detailViewChipsOff=!!o.detailViewChipsOff; p.detailRelatedOff=!!o.detailRelatedOff; p.detailPerfOff=!!o.detailPerfOff; p.detailCalOff=!!o.detailCalOff; p.detailCalMode=["show","hideSwitch","hide"].indexOf(o.detailCalMode)>=0? o.detailCalMode : (p.detailCalOff? "hide":"show"); p.detailLognoteOff=!!o.detailLognoteOff; p.ttBand=["accent","red","blue","green","purple","gray","dark"].indexOf(o.ttBand)>=0? o.ttBand:"accent"; p.tlPcStyle=(o.tlPcStyle==="full")? "full":((o.tlPcStyle==="window")? "window":"popup"); p.editorPcStyle=(o.editorPcStyle==="full")? "full":"popup"; p.pcOpenMode=["window","panel","full"].indexOf(o.pcOpenMode)>=0? o.pcOpenMode : (((o.tlPcStyle==="full")||(o.editorPcStyle==="full"))? "full":"window"); p.pcWinPip=(o.pcWinPip==="plain")? "plain":"pip"; p.phoneWinBoot=!!o.phoneWinBoot; p.theme=(["light","dark"].indexOf(o.theme)>=0)? o.theme:"auto"; p.bright=([70,85,100,115].indexOf(o.bright)>=0)? o.bright:100;
       p.detailDaySwitchModes={}; if(o.detailDaySwitchModes && typeof o.detailDaySwitchModes==="object"){ Object.keys(o.detailDaySwitchModes).slice(0,100).forEach(function(k){ var v=o.detailDaySwitchModes[k]; if(v==="split"||v==="single") p.detailDaySwitchModes[String(k)]=v; }); }
       p.listCalId=typeof o.listCalId==="string"? o.listCalId : "";
       return p;
@@ -14263,6 +14291,7 @@ function applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite){
     }
   }catch(e){}
   if(window.__kgBootMarkOk) window.__kgBootMarkOk();
+  setTimeout(kgPhoneWinBootTry, 1200);
 }
 function showError(err){
   els.loadingState.hidden=true; els.errorState.hidden=false;
@@ -19099,6 +19128,9 @@ function renderSettings(){
   [["pip","手前に固定する","「ウィンドウで開く」のとき、詳細・編集・タイムラインを常に手前に浮く小窓で開きます。専用ソフトは不要で、サイトの機能だけで実現しています"],["plain","固定しない","通常の別ウィンドウで開きます。メイン画面を触ると裏側に回ることがあります"]].forEach(function(o){
     h+='<button type="button" class="set-row" data-set-pcwinpip="'+o[0]+'"><span>'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+(((prefs.pcWinPip||"pip")===o[0])?'<span class="set-state on">選択中</span>':"")+'</button>';
   });
+  h+='<div class="set-sub" style="padding:8px 2px 2px">スマホモード（PCのみ）</div>';
+  h+='<button type="button" class="set-row" data-set-phonewin="open"><span>スマホモードのウィンドウを開く<span class="set-sub">スマホ幅の別ウィンドウでガイドを開きます。詳細などを開かなくても、ここから直接立ち上げられます</span></span></button>';
+  h+='<button type="button" class="set-row" data-set-phonewin="boot"><span>起動時にスマホモードで開く<span class="set-sub">PCで開いたとき、スマホモードのウィンドウも一緒に開きます。ブラウザにブロックされたときは、最初のクリックで開きます</span></span>'+(prefs.phoneWinBoot?'<span class="set-state on">オン</span>':'<span class="set-state">オフ</span>')+'</button>';
   h+='<div class="set-sub" style="padding:8px 2px 2px">タイムラインの表示（PCのみ）</div>';
   [["popup","ポップアップ","画面の中央に幅を絞って出します（今の形式）"],["window","ウィンドウで開く","ブラウザの別ウィンドウで開きます"],["full","全画面（従来）","画面いっぱいに広げて出します"]].forEach(function(o){
     h+='<button type="button" class="set-row" data-set-tlpcstyle="'+o[0]+'"><span>'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+(((prefs.tlPcStyle||"popup")===o[0])?'<span class="set-state on">選択中</span>':"")+'</button>';
@@ -22320,6 +22352,8 @@ function closeProfSheet(){
     if(pom){ var pomv=pom.getAttribute("data-set-pcopenmode"); prefs.pcOpenMode=(["window","panel","full"].indexOf(pomv)>=0)? pomv:"window"; prefs.editorPcStyle=(prefs.pcOpenMode==="full")? "full":"popup"; savePrefs(); renderSettings(); return; }
     var pwp=e.target.closest("[data-set-pcwinpip]");
     if(pwp){ prefs.pcWinPip=(pwp.getAttribute("data-set-pcwinpip")==="plain")? "plain":"pip"; savePrefs(); renderSettings(); return; }
+    var phw=e.target.closest("[data-set-phonewin]");
+    if(phw){ var phv=phw.getAttribute("data-set-phonewin"); if(phv==="open"){ kgOpenPhoneWin(); } else { prefs.phoneWinBoot=!prefs.phoneWinBoot; savePrefs(); renderSettings(); if(prefs.phoneWinBoot) kgOpenPhoneWin(); } return; }
     var thm=e.target.closest("[data-set-theme]");
     if(thm){ var thv=thm.getAttribute("data-set-theme"); prefs.theme=(["light","dark"].indexOf(thv)>=0)? thv:"auto"; savePrefs(); kgApplyDisplay(); renderSettings(); return; }
     var brt=e.target.closest("[data-set-bright]");
