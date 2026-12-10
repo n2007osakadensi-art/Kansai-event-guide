@@ -181,7 +181,7 @@
     '<p class="mini">開催は告知済みでも出演者・時刻・料金などの詳細が未発表のときにON。ONの間は詳細が無くても情報不備扱いにならず、詳細には「詳細は後日発表」と表示されます。</p>' +
     sec('7 エリア・都道府県') +
     '<div class="row2">' +
-    field('府県', '<select id="ke-pref"><option>大阪府</option><option>京都府</option><option>兵庫県</option><option>滋賀県</option><option>奈良県</option><option>和歌山県</option></select>') +
+    field('府県', '<select id="ke-pref"><option value="">（府県を選択）</option><option>大阪府</option><option>京都府</option><option>兵庫県</option><option>滋賀県</option><option>奈良県</option><option>和歌山県</option></select>') +
     field('エリア（市区町村）', '<input id="ke-area" type="text">') +
     '</div>' +
     sec('8 料金・チケット') +
@@ -664,19 +664,34 @@
     dictNames = out.sort(function (a, b) { return b.length - a.length; });
   }
   var venuesLoading = false;
+  var venueSource = '';
+  function setVenueData(j, source) {
+    venueKeys = Object.keys(j || {});
+    venueProfByKey = j || {};
+    venueSource = source || '';
+    muniPrefMap = null;
+    buildVenueCanon();
+    var vi = $('ke-venue');
+    if (vi && vi.value.trim()) brushVenueInput();
+    var nvi = $('ke-next-venue');
+    if (nvi && nvi.value.trim()) nvi.dispatchEvent(new Event('input'));
+  }
+  function bridgeVenueData() {
+    try {
+      var snap = window.KGEditorBridge && window.KGEditorBridge.venueSnapshot ? window.KGEditorBridge.venueSnapshot() : null;
+      return snap && Object.keys(snap).length ? snap : null;
+    } catch (e) { return null; }
+  }
   function loadVenues() {
+    /* 会場DBはシート側が正本（v782）: 本体が読み込んだ最新プロフィールを先に使い、
+       まだ無ければ静的スナップショットで代用し、後から最新へ差し替える */
+    var snap = bridgeVenueData();
+    if (snap && (venueSource !== 'bridge' || Object.keys(snap).length !== venueKeys.length)) { setVenueData(snap, 'bridge'); return; }
     if (venuesLoading || venueKeys.length) return;
     venuesLoading = true;
     fetch('assets/venues.json').then(function (r) { return r.json(); }).then(function (j) {
-      venueKeys = Object.keys(j || {});
-      venueProfByKey = j || {};
-      buildVenueCanon();
       venuesLoading = false;
-      // 読み込みが終わった時点で会場欄に文字があれば、候補を出し直す
-      var vi = $('ke-venue');
-      if (vi && vi.value.trim() && typeof showVenueSug === 'function') showVenueSug();
-      var nvi = $('ke-next-venue');
-      if (nvi && nvi.value.trim()) nvi.dispatchEvent(new Event('input'));
+      if (venueSource !== 'bridge') setVenueData(j, 'static');
     }).catch(function () { venuesLoading = false; });
   }
   /* 会場名→会場DB正式キーの解決（表記ゆれの自動修正つき）。
@@ -735,9 +750,14 @@
   }
   function venueSugHits(q) {
     var hits = [], seen = {};
+    var nq = normVenueName(q);
     for (var vi = 0; vi < venueKeys.length && hits.length < 8; vi++) {
-      if (venueKeys[vi].indexOf(q) < 0) continue;
-      var ck = canonVenueKey(venueKeys[vi]);
+      var k = venueKeys[vi];
+      var prof = venueProfByKey[k] || {};
+      var hit = k.indexOf(q) >= 0 || (nq && normVenueName(k).indexOf(nq) >= 0) ||
+        (prof.al || []).some(function (a) { return String(a).indexOf(q) >= 0 || (nq && normVenueName(a).indexOf(nq) >= 0); });
+      if (!hit) continue;
+      var ck = canonVenueKey(k);
       if (!seen[ck]) { seen[ck] = 1; hits.push(ck); }
     }
     return hits;
@@ -875,6 +895,7 @@
     if (files.length) { e.preventDefault(); keUploadFiles(files); }
   });
   var venueInput = $('ke-venue'), venueSug = $('ke-venue-sug');
+  var lastResolvedVenue = '';
   function hideVenueSug() { venueSug.classList.remove('show'); venueSug.innerHTML = ''; }
   function showVenueSug() {
     var q = venueInput.value.trim();
@@ -931,32 +952,57 @@
     muniPrefMap = {};
     Object.keys(sets).forEach(function (m) { var ps = Object.keys(sets[m]); if (ps.length === 1) muniPrefMap[m] = ps[0]; });
   }
-  function applyVenueArea(key) {
-    var m = /（([^（）]+)）\s*$/.exec(String(key || ''));
-    if (m) $('ke-area').value = m[1];
-    var prof = venueProfByKey[key];
-    var ad = prof && prof.ad ? String(prof.ad) : '';
-    var pm = /^(大阪府|京都府|兵庫県|滋賀県|奈良県|和歌山県)/.exec(ad);
-    if (pm) { $('ke-pref').value = pm[1]; return; }
-    if (m) {
-      if (!muniPrefMap) buildMuniPrefMap();
-      if (muniPrefMap[m[1]]) $('ke-pref').value = muniPrefMap[m[1]];
+  function venueAreaPref(key) {
+    var prof = venueProfByKey[key] || {};
+    var ad = String(prof.ad || '').replace(/^〒?\s*\d{3}-\d{4}\s*/, '').trim();
+    var prefFull = { '大阪': '大阪府', '京都': '京都府', '兵庫': '兵庫県', '奈良': '奈良県', '滋賀': '滋賀県', '和歌山': '和歌山県' };
+    var pref = prefFull[String(prof.pr || '').trim()] || String(prof.pr || '').trim();
+    if (!/^(大阪府|京都府|兵庫県|滋賀県|奈良県|和歌山県)$/.test(pref)) {
+      var pm = /(大阪府|京都府|兵庫県|滋賀県|奈良県|和歌山県)/.exec(ad);
+      pref = pm ? pm[1] : '';
     }
+    var m = /（([^（）]+)）\s*$/.exec(String(key || ''));
+    var area = String(prof.ar || '').trim() || (m ? m[1] : '');
+    if (!area && ad) {
+      var rest = pref && ad.indexOf(pref) >= 0 ? ad.slice(ad.indexOf(pref) + pref.length) : ad;
+      var am = /^(.+?市.+?区|.+?[市区町村])/.exec(rest);
+      if (am) area = am[1];
+    }
+    if (!pref && area) {
+      if (!muniPrefMap) buildMuniPrefMap();
+      pref = muniPrefMap[area] || '';
+    }
+    return { area: area, prefecture: pref };
+  }
+  function applyVenueArea(key) {
+    var d = venueAreaPref(key);
+    var changed = key !== lastResolvedVenue;
+    if (d.area) $('ke-area').value = d.area;
+    else if (changed) $('ke-area').value = '';
+    if (d.prefecture) $('ke-pref').value = d.prefecture;
+    else if (changed) $('ke-pref').value = '';
+    lastResolvedVenue = key;
+    return d;
+  }
+  /* 会場表記のブラッシュアップ（v782）: 別名・名称のみ・表記ゆれでも
+     正式キーへ直し、エリア・府県をその会場のものへそろえる */
+  function brushVenueInput() {
+    var v = venueInput.value.trim();
+    if (!v) return '';
+    if (!venueKeys.length) { loadVenues(); return ''; }
+    var resolved = resolveVenueKey(v);
+    if (resolved) {
+      venueInput.value = resolved;
+      applyVenueArea(resolved);
+    }
+    return resolved;
   }
   venueSug.addEventListener('mousedown', function (ev2) {
     var b = ev2.target.closest('[data-vsug]');
     if (b) { venueInput.value = b.getAttribute('data-vsug'); hideVenueSug(); applyVenueArea(venueInput.value); }
   });
-  venueInput.addEventListener('change', function () {
-    var v = venueInput.value.trim();
-    if (!v) return;
-    if (venueProfByKey[v]) { applyVenueArea(v); return; }
-    // 正式キーが一意に定まる書き方（名称のみ・前方一致）なら、正式キーへ補完してエリアも入れる
-    if (!venueKeys.length) { loadVenues(); return; }
-    var cands = venueKeys.filter(function (k) { return k.split('（')[0] === v || k.indexOf(v) === 0; });
-    cands = cands.map(function (k) { return canonVenueKey(k); }).filter(function (k, i, a) { return a.indexOf(k) === i; });
-    if (cands.length === 1) { venueInput.value = cands[0]; applyVenueArea(cands[0]); }
-  });
+  venueInput.addEventListener('change', function () { brushVenueInput(); });
+  venueInput.addEventListener('blur', function () { brushVenueInput(); });
   $('ke-split').onclick = function () {
     var list = splitPerformers($('ke-performers').value);
     setLines('ke-performers', list);
@@ -1328,8 +1374,9 @@ function normalizeTimeLabel(s) {
     $('ke-start').value = minToTime(ev.startMin);
     $('ke-end').value = minToTime(ev.endMin);
     $('ke-venue').value = ev.venue || '';
+    lastResolvedVenue = resolveVenueKey(ev.venue || '') || (ev.venue || '');
     $('ke-venuespace').value = ev.venueSpaceNote || '';
-    $('ke-pref').value = ev.prefecture || '大阪府';
+    $('ke-pref').value = ev.prefecture || '';
     $('ke-area').value = ev.area || '';
     $('ke-category').value = ev.category || '';
     setLines('ke-categories', (ev.categories || []).filter(function (c) { return String(c).trim() !== String(ev.category || '').trim(); }));
@@ -1547,6 +1594,7 @@ function normalizeTimeLabel(s) {
   /* フォーム全体から送信ペイロードを組み立てる（保存・次回簡易登録で共用）。
      関連イベントは自分自身・重複を除き最大50件にそろえる */
   function buildEventPayload(attachFailed) {
+    brushVenueInput();
     var title = $('ke-title').value.trim(), date = $('ke-date').value;
     var priceText = normalizePriceText($('ke-price').value.trim());
     var priceClass = judgePriceClass(priceText, $('ke-isfree').checked);
@@ -1557,7 +1605,7 @@ function normalizeTimeLabel(s) {
       title: title, date: date, dateEnd: $('ke-dateend').value,
       timeLabel: normalizeTimeLabel($('ke-time').value.trim()),
       startMin: timeToMin($('ke-start').value), endMin: timeToMin($('ke-end').value),
-      venue: $('ke-venue').value.trim(), venues: lines('ke-venues').filter(function (v, i2, a2) { return v !== $('ke-venue').value.trim() && a2.indexOf(v) === i2; }), venueSpaceNote: $('ke-venuespace').value.trim(),
+      venue: $('ke-venue').value.trim(), venues: lines('ke-venues').map(function (v) { return resolveVenueKey(v) || v; }).filter(function (v, i2, a2) { return v !== $('ke-venue').value.trim() && a2.indexOf(v) === i2; }), venueSpaceNote: $('ke-venuespace').value.trim(),
       prefecture: $('ke-pref').value, area: $('ke-area').value.trim(),
       category: $('ke-category').value.trim(), categories: lines('ke-categories').filter(function (c) { return c !== $('ke-category').value.trim(); }), subCategories: lines('ke-subcategories'),
       price: priceText, priceClass: priceClass, isFree: $('ke-isfree').checked,
@@ -1704,7 +1752,7 @@ function normalizeTimeLabel(s) {
         var useDate = $('ke-carry-date').checked, useVenue = $('ke-carry-venue').checked, useCat = $('ke-carry-cat').checked;
         resetEditorForm();
         if (useDate) { $('ke-date').value = carry.date; $('ke-dateend').value = carry.dateEnd; }
-        if (useVenue) { $('ke-venue').value = carry.venue; $('ke-venuespace').value = carry.venueSpace; $('ke-pref').value = carry.pref; $('ke-area').value = carry.area; }
+        if (useVenue) { $('ke-venue').value = carry.venue; lastResolvedVenue = resolveVenueKey(carry.venue || '') || (carry.venue || ''); $('ke-venuespace').value = carry.venueSpace; $('ke-pref').value = carry.pref; $('ke-area').value = carry.area; }
         if (useCat) { $('ke-category').value = carry.category; setLines('ke-categories', carry.categories); setLines('ke-subcategories', carry.subCategories); }
         syncChipsFromFields(); keDateCheck(); jumpProgress();
         status('送信しました。引き継ぎ項目を残して、次の登録を続けられます。');
@@ -3399,7 +3447,7 @@ function normalizeTimeLabel(s) {
       case 'title': $('ke-title').value = v; break;
       case 'date': $('ke-date').value = c.extra.date || ''; $('ke-dateend').value = c.extra.dateEnd || ''; keDateCheck(); break;
       case 'time': $('ke-time').value = normalizeTimeLabel(v); if (c.extra.start) $('ke-start').value = c.extra.start; if (c.extra.end) $('ke-end').value = c.extra.end; break;
-      case 'venue': $('ke-venue').value = v; break;
+      case 'venue': $('ke-venue').value = v; brushVenueInput(); break;
       case 'price': $('ke-price').value = normalizePriceText(v); updatePcAuto(); break;
       case 'performers': setLines('ke-performers', splitPerformers(v)); perfPreview(); break;
       case 'linkTicket': $('ke-ticket').value = v; break;
