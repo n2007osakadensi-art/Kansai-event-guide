@@ -69,8 +69,11 @@
     + '#kg-editor.ke-popup::backdrop{background:rgba(0,0,0,0)}'
     + '#kg-editor.ke-popup .kg-closebar{cursor:move;touch-action:none}'
     + '#kg-editor.ke-popup h2{cursor:move}'
+    /* PCでもスマホと同じ「浮いたパネル」の形に統一する（2026-12-10 Kota指摘:
+       端末ごとに別の見た目にせず、ポップアップは1つの仕組みで揃える）。
+       右上に余白を空けて浮かせ、幅だけPC向けに少し広げる */
     + '@media(min-width:700px){'
-    + '#kg-editor.ke-popup{left:auto;right:0;top:0;bottom:0;width:min(640px,94vw);height:100dvh;max-height:100dvh;border:none;border-left:1px solid #bbb;border-radius:0;box-shadow:-18px 0 50px rgba(0,0,0,.30);padding:14px 16px calc(14px + env(safe-area-inset-bottom))}'
+    + '#kg-editor.ke-popup{left:auto;right:12px;top:12px;width:min(680px,calc(100vw - 24px));height:calc(100dvh - 24px);max-height:none;padding:14px 16px calc(14px + env(safe-area-inset-bottom))}'
     + '}';
   document.head.appendChild(style2);
   var dlg = document.createElement('dialog');
