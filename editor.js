@@ -1092,9 +1092,17 @@ function normalizeTimeLabel(s) {
   function normalizePriceText(s) {
     if (!s) return s;
     var t = String(s).replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
+    /* ADV/DOOR 表記を前売り/当日へ（Kota 2026-12-10）。価格が続くときだけ
+       変換し、区切りは／に統一する */
+    t = t.replace(/\bADV(?=[\s　]*[:：.]?[\s　]*[¥￥]?[\s　]*\d)/gi, '前売り');
+    t = t.replace(/アドバンス(?=[\s　]*[:：.]?[\s　]*[¥￥]?[\s　]*\d)/g, '前売り');
+    t = t.replace(/\bDOOR(?=[\s　]*[:：.]?[\s　]*[¥￥]?[\s　]*\d)/gi, '当日');
+    t = t.replace(/(前売り|当日)[\s　]*[:：.][\s　]*(?=[¥￥]?\d)/g, '$1 ');
     t = t.replace(/[¥￥]\s*([0-9][0-9,]*)\s*円?/g, function (_, n) { return commaNum(n) + '円'; });
     t = t.replace(/([0-9][0-9,]*)\s*(?:yen|YEN|Yen)\s*円?/g, function (_, n) { return commaNum(n) + '円'; });
     t = t.replace(/(\d{1,3}(?:,\d{3})+|\d{3,})(?![0-9円年])/g, function (n) { return commaNum(n) + '円'; });
+    t = t.replace(/[\s　]*[\/／][\s　]*(?=(?:前売り|当日))/g, '／');
+    t = t.replace(/(円)[\s　]*(?=(?:前売り|当日)[\s　]*\d)/g, '$1／');
     return t;
   }
   (function () {
