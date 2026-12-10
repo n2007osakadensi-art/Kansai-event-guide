@@ -68,6 +68,41 @@
       + imgWidgetHTML('mem-' + idx, 'アイコン画像', mb.ic || '', true, true)
       + '</div>';
   }
+  /* スケジュール（プロフィール側、v759）: そのアーティスト／主催者自身の
+     スケジュール。ガイドのイベントには載らず、そのページにだけ出る。
+     プロフィールJSON では sc: [{d, t, p}] として保持される */
+  function schedRow(s, idx) {
+    s = s || {};
+    return '<div class="kp-mrow kp-srow">'
+      + '<div class="kp-mhead"><span>予定' + (idx + 1) + '</span><button type="button" class="kp-mdel kp-sdel">削除</button></div>'
+      + '<label>日付<input type="date" class="kp-s-d" value="' + esc(s.d || '') + '"></label>'
+      + '<label>タイトル<input type="text" class="kp-s-t" value="' + esc(s.t || '') + '" placeholder="例：〇〇ツアー 東京公演"></label>'
+      + '<label>場所<input type="text" class="kp-s-p" value="' + esc(s.p || '') + '" placeholder="例：東京・Zepp Haneda／未定"></label>'
+      + '</div>';
+  }
+  function schedBlockHTML(p) {
+    return '<label>スケジュール（日程だけの予定・遠征など。ガイドのイベントには載らず、このページにだけ出ます）</label><div id="kp-scheds">'
+      + (p.sc || []).map(function (s, i) { return schedRow(s, i); }).join('')
+      + '</div><button type="button" class="kp-madd" id="kp-sadd">＋ 予定を追加</button>';
+  }
+  function renumberScheds() {
+    var rows = ov.querySelectorAll('.kp-srow');
+    for (var i = 0; i < rows.length; i++) {
+      var sp = rows[i].querySelector('.kp-mhead span');
+      if (sp) sp.textContent = '予定' + (i + 1);
+    }
+  }
+  function rowsToSchedules() {
+    var out = [];
+    ov.querySelectorAll('.kp-srow').forEach(function (row) {
+      function rv(cls) { var el = row.querySelector(cls); return el ? el.value.trim() : ''; }
+      var d = rv('.kp-s-d');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+      out.push({ date: d, title: rv('.kp-s-t'), place: rv('.kp-s-p') });
+    });
+    out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+    return out;
+  }
   var mTextManual = false;
   function parseMemberLines(text) {
     return String(text || '').split('\n').map(function (line) {
@@ -238,6 +273,7 @@
       h += field('Instagram', 'kp-f-i', p.i || '');
       h += field('TikTok', 'kp-f-t', p.t || '');
       h += field('紹介文', 'kp-f-p', p.p || '', true);
+      h += schedBlockHTML(p);
       h += field('別名（、区切り）', 'kp-f-al', (p.al || []).join('、'));
       h += field('略称（、区切り）', 'kp-f-ab', '');
       h += field('ファンネーム（、区切り）', 'kp-f-fn', '');
@@ -256,6 +292,7 @@
       h += field('X', 'kp-f-x', p.x || '');
       h += field('Instagram', 'kp-f-i', p.i || '');
       h += field('紹介文', 'kp-f-p', p.p || '', true);
+      h += schedBlockHTML(p);
     } else {
       h += imgWidgetHTML('header', 'ヘッダー画像', p.hi || '', false, false);
       h += field('住所', 'kp-f-ad', p.ad || '');
@@ -304,6 +341,18 @@
         if (!link) { setNote('先に' + (act === 'x' ? 'X' : 'Instagram') + 'のリンクを入力してください'); return; }
         imgSetState(iid, { mode: act });
       }
+      return;
+    }
+    if (e.target && e.target.id === 'kp-sadd') {
+      var sbox = $('kp-scheds'); if (!sbox) return;
+      sbox.insertAdjacentHTML('beforeend', schedRow({}, sbox.querySelectorAll('.kp-srow').length));
+      renumberScheds();
+      return;
+    }
+    var sdel = e.target && e.target.closest ? e.target.closest('.kp-sdel') : null;
+    if (sdel) {
+      var srow = sdel.closest('.kp-srow');
+      if (srow) { srow.remove(); renumberScheds(); }
       return;
     }
     if (e.target && e.target.id === 'kp-madd') {
@@ -382,7 +431,9 @@
         reading: val('kp-f-rd'),
         abbreviations: val('kp-f-ab') ? val('kp-f-ab').split(/[、,，]/).map(function (x) { return x.trim(); }).filter(Boolean) : [],
         fanNames: val('kp-f-fn') ? val('kp-f-fn').split(/[、,，]/).map(function (x) { return x.trim(); }).filter(Boolean) : [],
-        members: members, membersText: membersText, source: val('kp-f-src'), notes: val('kp-f-note')
+        members: members, membersText: membersText, source: val('kp-f-src'), notes: val('kp-f-note'),
+        schedules: rowsToSchedules(),
+        schedulesText: rowsToSchedules().map(function (s) { return [s.date, s.title, s.place].join('｜'); }).join('\n')
       };
       var avIns = imgInstruction('avatar');
       if (avIns) payload.avatarImage = avIns;
@@ -391,7 +442,9 @@
         kind: 'organizerProfile', targetName: cur.name, guideId: kpGuideId(),
         linkWeb: val('kp-f-w'), linkX: val('kp-f-x'),
         linkInstagram: val('kp-f-i'), profileText: val('kp-f-p'),
-        source: val('kp-f-src'), notes: val('kp-f-note')
+        source: val('kp-f-src'), notes: val('kp-f-note'),
+        schedules: rowsToSchedules(),
+        schedulesText: rowsToSchedules().map(function (s) { return [s.date, s.title, s.place].join('｜'); }).join('\n')
       };
     } else {
       payload = {
