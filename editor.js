@@ -1223,7 +1223,7 @@ function normalizeTimeLabel(s) {
       var door=null;
       doors.forEach(function(d){ if(d.key===key) door=d; });
       if(door) edits.push({start:door.amtStart,end:door.amtEnd,text:amountText});
-      else edits.push({start:base.end,end:base.end,text:(base.cat?base.cat:'')+'当日'+amountText+'円'});
+      else edits.push({start:base.end,end:base.end,text:(base.cat?' '+base.cat:'')+'当日'+amountText+'円'});
     }
     edits.sort(function(a,b){return b.start-a.start;}).forEach(function(e){
       t=t.slice(0,e.start)+e.text+t.slice(e.end);
