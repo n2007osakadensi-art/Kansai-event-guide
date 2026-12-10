@@ -704,8 +704,12 @@
   function prefPickVenue(list) {
     if (!list.length) return '';
     if (list.length === 1) return list[0];
+    /* 会場キー名前だけ移行（v791）: 裸キー（名前だけ）があればそちらを正とする。
+       移行前後どちらでも、市町村つき旧キーは別名として解決される */
+    var bare = list.filter(function (k) { return !/（[^（）]+）$/.test(k); });
+    if (bare.length === 1) return bare[0];
     var clean = list.filter(function (k) { var m = /（([^（）]+)）$/.exec(k); return m && !/[・／]/.test(m[1]) && k.indexOf('要確認') < 0; });
-    var pool = clean.length ? clean : list;
+    var pool = bare.length ? bare : (clean.length ? clean : list);
     if (pool.length === 1) return pool[0];
     pool = pool.slice().sort(function (a, b) { return a.length - b.length; });
     return pool[0].length === pool[1].length && pool[0] !== pool[1] ? '' : pool[0];
@@ -729,9 +733,9 @@
     venueKeys.forEach(function (k) { var al = (venueProfByKey[k] && venueProfByKey[k].al) || []; al.forEach(function (a) { if (!(a in aliasOwner)) aliasOwner[a] = k; }); });
     venueKeys.forEach(function (k) { var o = aliasOwner[venueNamePart(k)]; if (o && o !== k) venueCanon[k] = o; });
     venueKeys.forEach(function (k) {
-      if (venueCanon[k] || /（[^（）]+）$/.test(k)) return;
-      var cands = venueKeys.filter(function (c) { return c !== k && venueNamePart(c) === k; });
-      var r = prefPickVenue(cands); if (r) venueCanon[k] = r;
+      if (venueCanon[k] || !/（[^（）]+）$/.test(k)) return;
+      var bareName = venueNamePart(k);
+      if (venueKeys.indexOf(bareName) >= 0) venueCanon[k] = bareName;
     });
     var byMuni = {};
     venueKeys.forEach(function (k) { var m = /（([^（）]+)）$/.exec(k); if (m) (byMuni[m[1]] = byMuni[m[1]] || []).push(k); });
