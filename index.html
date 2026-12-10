@@ -1974,7 +1974,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v748';
+  window.__kgShell='v749';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -6972,15 +6972,24 @@ function calCustomKinds(ev, cal){
 /* マイタブ判定の結果を定義ごとに丸ごと覚える（v746）: カレンダー・週表示・
    タイムライン・通常表示の各所が全イベント×照合を繰り返すと、作ったタブを
    選んだ瞬間に固まる。定義とデータが同じ間は、最初の1回だけ全件を照合して
-   Map にし、以降は引くだけにする。お気に入り等の利用者データの変化は
-   30秒で自然に再計算される（カレンダーの再描画はその前に走る） */
+   Map にし、以降は引くだけにする。再計算の条件は、データの差し替えと、
+   お気に入り等の件数変化と、10分の経過（保険）（v749） */
 var calKindsWM=(typeof WeakMap!=="undefined")? new WeakMap() : null;
+function calKindsSig_(){
+  var s=0;
+  try{
+    s+=(favEvents&&favEvents.size)||0; s+=(wantEvents&&wantEvents.size)||0;
+    s+=(intEvents&&intEvents.size)||0; s+=(planIds&&planIds.size)||0;
+    s+=(typeof favPerfs!=="undefined"&&favPerfs&&favPerfs.size)||0;
+  }catch(e){}
+  return s;
+}
 function calKindsCached(ev, cal){
   if(!cal) return [];
   var ent=calKindsWM? calKindsWM.get(cal) : cal._kindsEnt;
-  var now=Date.now();
-  if(!ent || ent.src!==allEvents || ent.len!==allEvents.length || (now-ent.at)>30000){
-    ent={src:allEvents, len:allEvents.length, at:now, map:new Map()};
+  var now=Date.now(), sig=calKindsSig_();
+  if(!ent || ent.src!==allEvents || ent.len!==allEvents.length || ent.sig!==sig || (now-ent.at)>600000){
+    ent={src:allEvents, len:allEvents.length, sig:sig, at:now, map:new Map()};
     allEvents.forEach(function(e2){ ent.map.set(String(e2.id), calCustomKinds(e2, cal)); });
     if(calKindsWM) calKindsWM.set(cal, ent); else cal._kindsEnt=ent;
   }
@@ -13794,7 +13803,7 @@ function kgOpenHashTarget(forceT){
   var t=forceT||kgPageHash(); if(!t) return;
   if(t.kind==="event"){
     var ev=allEvents.find(function(x){ return String(x.id)===String(t.value); });
-    if(ev){ kgHashOpened=true; openModal(ev); }
+    if(ev){ kgHashOpened=true; /* 子ウィンドウでは、開いたままのタイムラインの後ろに詳細が隠れないよう先に閉じる（v749） */ if(window.__kgInWin && typeof tlState!=="undefined" && tlState.open && typeof closeTimeline==="function") closeTimeline(); openModal(ev); }
   } else if(t.kind==="artist"){
     var rn=resolveArtistName(t.value);
     if(artistProfileFor(rn) || artistEvents(rn).length){ kgHashOpened=true; openDirDetail("artist", rn); }
