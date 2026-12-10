@@ -950,7 +950,18 @@
       }
       if(before!==udLastSig && !sessionStorage.getItem('kg_ud_reloaded')){
         sessionStorage.setItem('kg_ud_reloaded','1');
-        location.reload();
+        /* 起動完了前の読み直しは、起動ガード（kg_boot_guard_v1）の
+           「短時間に終わらなかった起動」扱いを増やし、キャッシュ全消し＋
+           読み直しの繰り返し（PWAで固まって見える状態）を招くため、
+           起動完了（__kgBooted）を待ってから読み直す（v725）。
+           20秒待っても起動が終わらなければ読み直し自体をやめる
+           （統合結果は端末内に保存済みで、次回起動でそのまま反映される） */
+        var kgWaitBoot=function(n){
+          if(window.__kgBooted){ location.reload(); return; }
+          if(n<=0) return;
+          setTimeout(function(){ kgWaitBoot(n-1); }, 500);
+        };
+        kgWaitBoot(40);
       }
     }catch(e){ noteCloudFail(e); /* 読めなくても端末内データで継続する。詰まりで失敗した場合は少し待って1回だけ自動でやり直す（v154） */ if(!udPullMerge.retried){ udPullMerge.retried=true; setTimeout(function(){ udPullMerge(); }, 30000); } }
   }
