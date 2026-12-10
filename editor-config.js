@@ -16,7 +16,7 @@ window.KG_EDITOR_CONFIG = {
      画像アップロード先も兼ねる。editor-gateway.gs をウェブアプリとして
      デプロイしたら、そのURLをここへ入れる。空の間は送信が Google
      フォーム経由（予備経路）になり、画像の貼り付けは容量制限を受ける */
-  uploadEndpoint: '',
+  uploadEndpoint: 'https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec',
   /* アップロード用トークン。GAS側のスクリプトプロパティ KG_UPLOAD_TOKEN と
      同じ値を入れた場合のみ照合される（両方空なら照合なし） */
   uploadToken: ''
