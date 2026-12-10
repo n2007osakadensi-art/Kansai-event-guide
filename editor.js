@@ -1753,14 +1753,17 @@ function normalizeTimeLabel(s) {
         var simg = stagedImages[si];
         var doneUp = false;
         if (cfg.uploadEndpoint) {
-          try {
-            var upUrl = await uploadStagedImage(simg);
-            if (upUrl) {
-              var curImgs = lines('ke-images');
-              if (curImgs.indexOf(upUrl) < 0 && curImgs.length < 30) { curImgs.push(upUrl); setLines('ke-images', curImgs); }
-              imagesTouched = true; doneUp = true;
-            }
-          } catch (e) {}
+          status('添付画像をアップロードしています（' + (si + 1) + '/' + stagedImages.length + '）…');
+          for (var attempt = 0; attempt < 3 && !doneUp; attempt++) {
+            try {
+              var upUrl = await uploadStagedImage(simg);
+              if (upUrl) {
+                var curImgs = lines('ke-images');
+                if (curImgs.indexOf(upUrl) < 0 && curImgs.length < 30) { curImgs.push(upUrl); setLines('ke-images', curImgs); }
+                imagesTouched = true; doneUp = true;
+              }
+            } catch (e) { if (attempt === 2) { status('添付画像' + (si + 1) + '枚目のアップロードに失敗しました。画像を減らすか、時間をおいて再送してください。入力内容は送信されていません。'); return; } }
+          }
         }
         if (!doneUp) attachFailed.push(simg);
       }
@@ -3653,12 +3656,16 @@ function normalizeTimeLabel(s) {
     var img = new Image();
     img.onload = function () {
       URL.revokeObjectURL(url);
-      var w = img.naturalWidth, h = img.naturalHeight, max = 2048;
+      var w = img.naturalWidth, h = img.naturalHeight, max = 1600;
       var scale = Math.min(1, max / Math.max(w, h));
       var cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
       var cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
       cv.getContext('2d').drawImage(img, 0, 0, cw, ch);
-      var dataUrl = cv.toDataURL('image/jpeg', 0.88);
+      var dataUrl = cv.toDataURL('image/jpeg', 0.85);
+      var qualitySteps = [0.78, 0.7, 0.62, 0.54];
+      for (var qi = 0; qi < qualitySteps.length && dataUrl.length > 900000; qi++) {
+        dataUrl = cv.toDataURL('image/jpeg', qualitySteps[qi]);
+      }
       /* フォーム経路の容量上限に収まる縮小版も一緒に作っておく
          （ゲートウェイ未接続の間、貼り付け画像を落とさず保存するため）。
          幅と画質を段階的に下げ、base64 が約2万字に収まる版を採る */
