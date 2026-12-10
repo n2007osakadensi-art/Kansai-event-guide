@@ -1991,7 +1991,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v756';
+  window.__kgShell='v757';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7217,6 +7217,14 @@ function calStoreRefreshFollows(tabs){
     if(JSON.stringify(c.conds||null)!==JSON.stringify(t.conds||null)){ c.conds=t.conds||null; changed=true; }
     ["fav","want","int","plan","oshiAll","intAll"].forEach(function(k){ var nv=t[k]? 1:0; if((c[k]? 1:0)!==nv){ c[k]=nv; changed=true; } });
   });
+  var listChanged=false;
+  myLists.forEach(function(c){
+    if(!c.fromStore) return;
+    var t=null; tabs.forEach(function(x){ if(x.id===c.fromStore) t=x; });
+    if(!t) return;
+    ["artists","venues","organizers","events"].forEach(function(k){ var nv=(t[k]||[]).map(String); if(JSON.stringify(c[k]||[])!==JSON.stringify(nv)){ c[k]=nv; listChanged=true; } });
+  });
+  if(listChanged) saveMyLists();
   if(changed){ saveMyCalendars(); if(typeof renderCalendar==="function") renderCalendar(); tlRefreshIfOpen(); }
 }
 async function calStoreRender(){
@@ -7224,16 +7232,25 @@ async function calStoreRender(){
   var tabs=await calStoreLoad(false);
   if(!tabs){ box.innerHTML='<p style="font-size:12.5px;color:var(--muted);margin:4px 0">ストアを読み込めませんでした。通信を確認して、開き直してください。</p>'; return; }
   document.querySelectorAll("[data-cal-pub]").forEach(function(b){ var cid=b.getAttribute("data-cal-pub"); b.textContent=calStorePublishedSrc[cid]? "公開中（取り消す）" : "ストアに公開"; });
+  document.querySelectorAll("[data-lists-pub]").forEach(function(b){ var lid=b.getAttribute("data-lists-pub"); b.textContent=calStorePublishedSrc[lid]? "公開中（取り消す）" : "ストアに公開"; });
   if(!tabs.length){ box.innerHTML='<p style="font-size:12.5px;color:var(--muted);margin:4px 0">まだ公開されたマイタブがありません。ログインすると、自分のマイタブも公開できます。</p>'; return; }
   box.innerHTML=calStoreRowsHTML(tabs);
 }
 /* ストアの一覧の行（管理画面内とストア画面で共通の見た目にする） */
+function storeEntryIsList(t){
+  /* リスト由来の公開かどうか（v757）。GAS更新前は kind が落ちるため、
+     srcId の接頭辞（リストは "l" 始まり、タブは "cal" 始まり）でも判定する */
+  return !!(t && (t.kind==="list" || (t.srcId && t.srcId.charAt(0)==="l")));
+}
 function calStoreRowsHTML(tabs){
   var followsMap=window.kgTabStoreFollows||{};
   return tabs.map(function(t){
     var savedCal=null; myCalendars.forEach(function(c){ if(c.fromStore && c.fromStore===t.id) savedCal=c; });
+    var savedList=null; myLists.forEach(function(c){ if(c.fromStore && c.fromStore===t.id) savedList=c; });
+    var isList=storeEntryIsList(t);
     var mine=(calStoreMyHash && t.owner===calStoreMyHash) || (!t.owner && typeof kgAdminOn==="function" && kgAdminOn());
     var bits=[];
+    if(isList) bits.push("リスト");
     if(t.oshiAll) bits.push("推し全員");
     if(t.intAll) bits.push("気になるアーティスト全員");
     if(t.artists && t.artists.length) bits.push("アーティスト"+t.artists.length+"件");
@@ -7246,9 +7263,9 @@ function calStoreRowsHTML(tabs){
     if(t.int) bits.push("気になる");
     if(t.plan) bits.push("回しプラン");
     /* フォロー人数（≒ダウンロード数）は管理者だけに表示する（Kota指示 2026-12-10） */
-    var sub=(bits.join("・")||"対象なし")+(((typeof kgAdminOn==="function" && kgAdminOn()))? "　／　フォロー"+(followsMap[t.id]||0)+"人" : "")+(mine? "　／　自分のタブ":"");
-    var btn= mine? '<button type="button" disabled>自分のタブ</button>'
-      : savedCal? '<button type="button" data-store-unfollow="'+esc(t.id)+'">フォローをやめる</button>'
+    var sub=(bits.join("・")||"対象なし")+(((typeof kgAdminOn==="function" && kgAdminOn()))? "　／　フォロー"+(followsMap[t.id]||0)+"人" : "")+(mine? (isList? "　／　自分のリスト":"　／　自分のタブ"):"");
+    var btn= mine? '<button type="button" disabled>'+(isList? "自分のリスト":"自分のタブ")+'</button>'
+      : (savedCal||savedList)? '<button type="button" data-store-unfollow="'+esc(t.id)+'">フォローをやめる</button>'
       : '<button type="button" data-store-save="'+esc(t.id)+'">フォローする</button>';
     return '<div class="cal-mgr-row"><span class="nm">'+esc(t.name||"（無題）")+'<span style="display:block;font-size:11.5px;color:var(--muted);font-weight:400">'+esc(sub)+'</span></span>'
       + btn
@@ -7258,6 +7275,8 @@ function calStoreRowsHTML(tabs){
 async function calStoreUnfollow(storeId){
   myCalendars.forEach(function(c){ if(c.fromStore===storeId) c.fromStore=""; });
   saveMyCalendars();
+  myLists.forEach(function(c){ if(c.fromStore===storeId) c.fromStore=""; });
+  saveMyLists();
   if(window.kgTabStore && window.kgTabStore.signedIn()){
     try{ var n=await window.kgTabStore.follow(storeId, false); if(typeof n==="number"){ window.kgTabStoreFollows=window.kgTabStoreFollows||{}; window.kgTabStoreFollows[storeId]=n; } }catch(e){}
   }
@@ -7287,6 +7306,18 @@ async function renderStoreView(){
 function calStoreSave(storeId){
   var t=null; (calStoreCache||[]).forEach(function(x){ if(x.id===storeId) t=x; });
   if(!t) return;
+  if(storeEntryIsList(t)){
+    /* リスト由来の公開は、マイタブではなくマイリストとして取り込む（v757） */
+    if(myLists.some(function(c){ return c.fromStore===storeId; })){ toast("すでに保存済みです"); return; }
+    var nl={ id:"l"+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36), name:t.name||"ストアのリスト", events:(t.events||[]).map(String), artists:(t.artists||[]).slice(), venues:(t.venues||[]).slice(), organizers:(t.organizers||[]).slice(), createdAt:Date.now(), fromStore:storeId };
+    myLists.push(nl);
+    saveMyLists();
+    if(window.kgTabStore && window.kgTabStore.signedIn()){
+      window.kgTabStore.follow(storeId, true).then(function(n){ if(typeof n==="number"){ window.kgTabStoreFollows=window.kgTabStoreFollows||{}; window.kgTabStoreFollows[storeId]=n; } calStoreRender(); }).catch(function(){});
+    }
+    toast("リスト「"+nl.name+"」をフォローしました");
+    return;
+  }
   if(myCalendars.some(function(c){ return c.fromStore===storeId; })){ toast("すでに保存済みです"); return; }
   var data={ id:"cal"+Date.now().toString(36), name:t.name||"マイタブストアのタブ", artists:(t.artists||[]).slice(), venues:(t.venues||[]).slice(), organizers:(t.organizers||[]).slice(), events:(t.events||[]).map(String), conds:(t.conds||null), fromStore:storeId };
   ["fav","want","int","plan","oshiAll","intAll"].forEach(function(k){ data[k]=t[k]? 1:0; });
@@ -7323,6 +7354,27 @@ async function calStoreTogglePublish(calId){
     }
     calStoreCacheAt=Date.now();
     calMgrRender();
+  }catch(e){ toast("公開に失敗しました（"+((e&&e.message)||"エラー")+"）。Googleログインが必要です"); }
+}
+async function listStoreTogglePublish(listId){
+  if(!window.kgTabStore){ toast("ストアに接続できませんでした"); return; }
+  var l=findList(listId); if(!l) return;
+  var pubId=calStorePublishedSrc[listId];
+  try{
+    if(pubId){
+      await window.kgTabStore.unpublish(pubId);
+      calStoreCache=(calStoreCache||[]).filter(function(t){ return t.id!==pubId; });
+      delete calStorePublishedSrc[listId];
+      toast("リストのストア公開を取り消しました");
+    } else {
+      var entry={ id:"store"+Date.now().toString(36), srcId:l.id, kind:"list", name:l.name||"（無題）", artists:(l.artists||[]).slice(), venues:(l.venues||[]).slice(), organizers:(l.organizers||[]).slice(), events:(l.events||[]).map(String), conds:null };
+      var saved=await window.kgTabStore.publish(entry);
+      calStoreCache=(calStoreCache||[]).concat([saved]);
+      calStorePublishedSrc[listId]=saved.id;
+      toast("リスト「"+(l.name||"")+"」をストアに公開しました");
+    }
+    calStoreCacheAt=Date.now();
+    renderListsBar();
   }catch(e){ toast("公開に失敗しました（"+((e&&e.message)||"エラー")+"）。Googleログインが必要です"); }
 }
 function calModeNow(){ return (typeof prefs!=="undefined" && ["month","week","2week"].indexOf(prefs.calMode)>=0) ? prefs.calMode : "month"; }
@@ -12141,7 +12193,7 @@ function renderListsBar(){
     bar.innerHTML='<h2 class="lists-title">マイリスト</h2>'
       + '<div class="lists-tabs" role="tablist" aria-label="マイリストの切り替え">'+presetTabsHTML()+'</div>'
       + '<p class="lists-empty-note">まだリストがありません。気になるイベントや推しをまとめる「リスト」を作ると、ここで切り替えて見られます。<br>作り方：下のボタンで新規作成するか、イベント詳細の「＋ リスト」、アーティスト・会場・主催の各ページの「リストに追加」から入れられます。会場や主催を入れると、その会場・主催のイベントが自動で集まります。</p>'
-      + '<div class="lists-actions"><button type="button" class="btn-accent" data-lists-new="1">＋ 新規リスト</button></div>'
+      + '<div class="lists-actions"><button type="button" class="btn-accent" data-lists-new="1">＋ 新規リスト</button><button type="button" class="btn-ghost" data-lists-store="1">タブストを開く</button></div>'
       + listsEditHTML();
     return;
   }
@@ -12165,6 +12217,9 @@ function renderListsBar(){
     + ((l.organizers||[]).length ? '<div class="lists-artists"><span class="lists-artists-label">このリストの主催：</span>'
         + l.organizers.map(function(o){ return '<button type="button" class="lists-artist" data-lists-org="'+esc(o)+'">'+esc(o)+'</button>'; }).join("") + '</div>' : "")
     + '<div class="lists-actions"><button type="button" class="btn-ghost" data-lists-rename="1">名前を変更</button><button type="button" class="btn-ghost" data-lists-delete="1">このリストを削除</button></div>'
+    + '<div class="lists-actions"><button type="button" class="btn-ghost" data-lists-store="1">タブストを開く</button>'
+    + (((typeof kgAdminOn==="function" && kgAdminOn()) || (window.kgTabStore && window.kgTabStore.signedIn()))? '<button type="button" class="btn-ghost" data-lists-pub="'+esc(l.id)+'">'+(calStorePublishedSrc[l.id]? "公開中（取り消す）":"ストアに公開")+'</button>' : '')
+    + '</div>'
     + listsEditHTML();
 }
 function renderListsBarFocus(){
@@ -12276,6 +12331,9 @@ function renderListPicker(){
       if(e.target.closest("[data-lists-create]")){ confirmListName("new"); return; }
       if(e.target.closest("[data-lists-renamed]")){ confirmListName("rename"); return; }
       if(e.target.closest("[data-lists-deleted]")){ doDeleteList(); return; }
+      var lpub=e.target.closest("[data-lists-pub]");
+      if(lpub){ listStoreTogglePublish(lpub.getAttribute("data-lists-pub")); return; }
+      if(e.target.closest("[data-lists-store]")){ var stb=document.querySelector('.view-tab[data-view="store"]'); if(stb) stb.click(); return; }
       var a=e.target.closest("[data-lists-artist]");
       if(a){ openDirDetail("artist", a.getAttribute("data-lists-artist")); return; }
       var vv=e.target.closest("[data-lists-venue]");
