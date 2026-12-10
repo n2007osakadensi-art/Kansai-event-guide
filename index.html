@@ -2000,7 +2000,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v761';
+  window.__kgShell='v762';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -23993,7 +23993,7 @@ function renderNavEditor(){
 }
 try{ kgNavApply(); }catch(e){}
 var BNAV_ITEMS=[["all","イベント"],["timeline","タイムライン"],["calendar","カレンダー"],["plan","回しプラン"],["mytt","マイTT"],["imghub","画像スタジオ"],["specials","特集"],["store","タブスト"],["artists","アーティスト"],["fav","お気に入り"],["oshi","推しが出る"],["lists","リスト"],["lognote","推し活ノート"],["prefs","好み"],["admin","管理画面"]];
-var BNAV_DEFVIS={all:1, timeline:1, calendar:1, plan:1, mytt:1};
+var BNAV_DEFVIS={all:1, timeline:1, calendar:1, plan:1, mytt:1, store:1, lists:1};
 var BNAV_EMOJI={all:["🎫","🎟️","📋"], timeline:["▶️","🎬","🕐"], calendar:["📅","🗓️"], plan:["🔀","🗺️","🧭"], mytt:["⏰","🎤","📝"], imghub:["🖼️","🎨","📸"], specials:["⭐","🌟","🎉"], store:["🛍️","🏪","🛒"], artists:["🎤","🎸","🎵"], fav:["❤️","📌"], oshi:["🌟","💖","🎀"], lists:["📋","🗂️","📝"], lognote:["📓","📔","💗"], prefs:["🎚️","⚙️","💡"], admin:["🛠️","🔧","🗝️"], home:["🏠"], help:["📖","❓"], settings:["⚙️","🔧"]};
 var BNAV_LINKS=[["glossary","用語集","📖"],["mix","MIX","🔥"],["call","コール","📣"],["wotagei","ヲタ芸","✨"]];
 var BNAV_LINK_URL={mix:"static/mix.html", call:"static/call.html", wotagei:"static/wotagei.html"};
@@ -24002,6 +24002,16 @@ function bnavCfgLoad(){
   try{ var c=JSON.parse(localStorage.getItem("kg_bnav_cfg_v1")||"null");
     if(c){ if(Array.isArray(c.specials)) d.specials=c.specials.filter(function(k){ return SPECIAL_TABS.some(function(x){ return x[0]===k; }); });
     if(Array.isArray(c.order)){ var o=c.order.filter(function(k){ return BNAV_ITEMS.some(function(x){ return x[0]===k; }) || (k.indexOf("sp:")===0 && d.specials.indexOf(k.slice(3))>=0); }); var newKeys=[]; BNAV_ITEMS.forEach(function(x){ if(o.indexOf(x[0])<0){ o.push(x[0]); newKeys.push(x[0]); } }); d.specials.forEach(function(k){ var sk="sp:"+k; if(o.indexOf(sk)<0){ var si=o.indexOf("specials"); if(si>=0) o.splice(si+1, 0, sk); else o.push(sk); } }); d.order=o; d.hidden=(c.hidden||[]).filter(function(k){ return BNAV_ITEMS.some(function(x){ return x[0]===k; }); }); newKeys.forEach(function(k){ if(!BNAV_DEFVIS[k] && d.hidden.indexOf(k)<0) d.hidden.push(k); }); if(c.icons && typeof c.icons==="object"){ Object.keys(c.icons).forEach(function(k){ if(typeof c.icons[k]==="string" && c.icons[k]) d.icons[k]=c.icons[k]; }); } if(Array.isArray(c.oshi)) d.oshi=c.oshi.filter(function(x){ return typeof x==="string" && !!x; }).slice(0, 8); if(Array.isArray(c.links)) d.links=c.links.filter(function(x){ return BNAV_LINKS.some(function(L){ return L[0]===x; }); }); } }
+  }catch(e){}
+  /* v762: タブストとリストは初期設定で隠れていて入口に辿り着けなかったため、
+     保存済み設定でも一度だけ表示側へ戻す（戻した後に隠すのは自由） */
+  try{
+    if(!localStorage.getItem("kg_bnav_fix762_v1")){
+      var before=d.hidden.length;
+      d.hidden=d.hidden.filter(function(k){ return k!=="store" && k!=="lists"; });
+      if(d.hidden.length!==before) bnavCfgSave(d);
+      localStorage.setItem("kg_bnav_fix762_v1", "1");
+    }
   }catch(e){}
   return d;
 }
@@ -24015,7 +24025,7 @@ function kgBnavApply(){
   var btns={};
   bar.querySelectorAll("button[data-bnav]").forEach(function(b){ btns[b.getAttribute("data-bnav")]=b; });
   ["home"].concat(cfg.order).concat(["help", "settings"]).forEach(function(k){ var b=btns[k]; if(b) bar.appendChild(b); });
-  var maxMid=7; try{ if(window.matchMedia && window.matchMedia("(max-width: 720px)").matches) maxMid=5; }catch(e){}
+  var maxMid=7;
   var shownMid=0;
   cfg.order.forEach(function(k){ var b=btns[k]; if(!b) return; if(cfg.hidden.indexOf(k)>=0){ b.style.display="none"; return; } shownMid++; b.style.display= shownMid>maxMid? "none" : ""; });
   Object.keys(btns).forEach(function(k){ if(k==="home"||k==="help"||k==="settings") btns[k].style.display=""; });
