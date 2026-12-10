@@ -222,6 +222,7 @@
     '<div id="ke-gen-pending" style="display:none;margin-top:6px"><button id="ke-gen-replace" type="button">既存の行を置き換える</button> <button id="ke-gen-append" type="button">末尾に追加する</button> <button id="ke-gen-cancel" type="button">やめる</button></div>' +
     '</div>' +
     '<div style="border:1px solid var(--line,#ccc);border-radius:12px;padding:10px 12px;margin:10px 0">' +
+    '<div id="ke-tt-fixbox">' +
     '<p style="font-weight:700;margin:0 0 4px">表記統一・一括修正（全ステージ・物販共通）</p>' +
     '<p class="mini" style="margin:0 0 6px">1か所直せば全体に反映する自動修正です。各行の手動編集も今まで通り使えます（自動修正は、チェックした項目だけを実行したときだけ書き換えます）。</p>' +
     '<label style="display:block;margin:4px 0"><input id="ke-fix-unify" type="checkbox" checked> 表記を統一する（18:20〜18:40 → 18:20 - 18:40。括弧内の注記の時刻も同じ表記にします）</label>' +
@@ -237,7 +238,8 @@
     '</div>' +
     '<p style="margin:8px 0 0"><button id="ke-fix-run" type="button">一括修正を実行</button></p>' +
     '<p id="ke-fix-msg" class="mini" style="margin:6px 0 0"></p>' +
-    '<div style="border-top:1px solid var(--line,#ccc);margin-top:10px;padding-top:10px">' +
+    '</div>' +
+    '<div id="ke-tt-shiftbox" style="border-top:1px solid var(--line,#ccc);margin-top:10px;padding-top:10px">' +
     '<p style="font-weight:700;margin:0 0 6px">連動シフト（1行直すと以降が全部ついてくる）</p>' +
     '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">' +
     '<span>ステージ<br><select id="ke-shift-stage"></select></span>' +
@@ -3649,6 +3651,13 @@ function normalizeTimeLabel(s) {
   window.addEventListener('pointerup', function () { keDrag = null; });
   dlg.addEventListener('close', function () { try { document.body.classList.remove('kg-split-e'); } catch (err) {} });
   function keShowDialog(forcePanel) {
+    /* 表記統一・一括修正と連動シフトは設定でオンのときだけ出す（既定オフ、Kota 2026-12-10） */
+    try {
+      var ttOn = false;
+      try { ttOn = JSON.parse(localStorage.getItem('kg_trial_prefs_v1') || '{}').editorTtTools === true; } catch (e2) {}
+      var fb = document.getElementById('ke-tt-fixbox'); if (fb) fb.style.display = ttOn ? '' : 'none';
+      var sb = document.getElementById('ke-tt-shiftbox'); if (sb) sb.style.display = ttOn ? '' : 'none';
+    } catch (err) {}
     keApplyPopupClass(forcePanel);
     if (dlg.open) return;
     if (forcePanel || kePopupMode()) dlg.show(); else dlg.showModal();
