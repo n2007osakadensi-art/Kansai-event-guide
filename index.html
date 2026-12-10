@@ -513,6 +513,7 @@
   #kgPanelDock .kg-panel-head .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #kgPanelDock .kg-panel-head button{border:0;background:transparent;font-size:15px;cursor:pointer;color:inherit;padding:2px 6px}
   #kgPanelDock iframe{flex:1;width:100%;border:0;min-height:0}
+  body.kg-dock-open .bnav{left:12px;transform:none;max-width:calc(100vw - var(--kg-dock-w,55vw) - 24px)}
   @media(min-width:1100px){body.kg-dock .wrap{margin-right:var(--kg-dock-w,55vw)}}
   .modal{background:var(--surface);color:var(--ink);width:100%;max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;border-radius:18px 18px 0 0;padding:0 0 28px}
   @media(min-width:700px){.modal{max-width:640px;border-radius:18px}}
@@ -2021,7 +2022,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v788';
+  window.__kgShell='v789';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -11107,6 +11108,7 @@ function kgPanelApplyLayout(){
   else { dock.style.gridTemplateColumns="repeat("+Math.max(n,1)+",minmax(0,1fr))"; dock.style.gridTemplateRows="1fr"; }
   dock.classList.toggle("open",n>0);
   document.body.classList.toggle("kg-dock",n>0 && window.innerWidth>=1100);
+  document.body.classList.toggle("kg-dock-open",n>0);
 }
 function kgPanelOpen(spec){
   if(window.innerWidth<700) return false;
@@ -14422,6 +14424,17 @@ function kgOpenHashTarget(forceT){
   } else if(t.kind==="organizer"){
     if(organizerProfileFor(t.value) || allEvents.some(function(ev){ return (ev.organizerName||"")===t.value; })){ kgHashOpened=true; openDirDetail("organizer", t.value); }
   }
+}
+/* パネル内では対象ページを確実に開く（v789）: 復元された前画面（アーティスト等）が
+   残って詳細が出ない場合があったため、詳細が開くまで数回試す */
+if(/[?&]kgpanel=event/.test(location.search||"")){
+  var kgPanelTry=0;
+  var kgPanelIv=setInterval(function(){
+    kgPanelTry++;
+    if(els.overlay && els.overlay.classList.contains("open")){ clearInterval(kgPanelIv); return; }
+    if(kgPanelTry>20){ clearInterval(kgPanelIv); return; }
+    if(typeof allEvents!=="undefined" && allEvents.length) kgOpenHashTarget(kgPageHash());
+  },700);
 }
 window.addEventListener("hashchange", function(){
   var t=kgPageHash(); if(!t) return;
