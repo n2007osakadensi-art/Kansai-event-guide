@@ -197,7 +197,7 @@
   async function kvSet(key, value, token){ var body={op:'set', key:key, value:value}; if(token) body.token=token; await kvCall(body); }
   async function kvMerge(key, fields, token){ var body={op:'merge', key:key, value:fields}; if(token) body.token=token; await kvCall(body); }
   async function kvDel(key, token){ var body={op:'del', key:key}; if(token) body.token=token; await kvCall(body); }
-  /* タブストア（v253）: 管理者が公開したタブの一覧は誰でも読める。
+  /* ストア（v253）: 管理者が公開したタブの一覧は誰でも読める。
      書き換えは入口側で管理者の Google ログインかどうかを照合する */
   window.kgTabStore = {
     get: async function(){ var j=await kvCall({op:'storeget'}); window.kgTabStoreFollows=(j && j.follows) || {}; return (j && j.found && j.value && Array.isArray(j.value.tabs)) ? j.value.tabs : []; },
