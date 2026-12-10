@@ -61,19 +61,16 @@
     + '#ke-img-preview figcaption{font-size:11px;color:#666;margin-top:3px;text-align:center;line-height:1.4}'
     + '#ke-img-preview figure.bad img{border-color:#c0392b;opacity:.4}'
     + '#ke-img-preview figure.bad figcaption{color:#c0392b}'
-    /* 新規作成・編集のポップアップ表示（2026-12-10、設定で切替・全端末共通）。
-       ページの手前に浮かせて出し、背後を見ながら・操作しながら編集できる。
-       スマホでは下部のタブが見える高さの浮きパネル、PCでは右側のパネル */
-    + '#kg-editor.ke-popup{left:8px;right:8px;top:8px;bottom:auto;width:auto;height:calc(100dvh - 84px);max-height:none;border:1px solid #bbb;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.35);z-index:1000;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}'
+    /* 新規作成・編集のポップアップ表示（2026-12-10、PCのみ・設定で切替）。
+       右側のパネルとして出し、背後のページを見ながら編集できるようにする。
+       スマホでは従来どおり全画面（スマホへの拡張は Kota 指示で取りやめ） */
+    + '@media(min-width:700px){'
+    + '#kg-editor.ke-popup{left:auto;right:0;top:0;bottom:0;width:min(640px,94vw);height:100dvh;max-height:100dvh;border-left:1px solid #bbb;box-shadow:-18px 0 50px rgba(0,0,0,.30);padding:14px 16px calc(14px + env(safe-area-inset-bottom))}'
     + '#kg-editor.ke-popup>*{max-width:none}'
     + '#kg-editor.ke-popup::backdrop{background:rgba(0,0,0,0)}'
+    + '#kg-editor.ke-popup{z-index:1000}'
     + '#kg-editor.ke-popup .kg-closebar{cursor:move;touch-action:none}'
     + '#kg-editor.ke-popup h2{cursor:move}'
-    /* PCでもスマホと同じ「浮いたパネル」の形に統一する（2026-12-10 Kota指摘:
-       端末ごとに別の見た目にせず、ポップアップは1つの仕組みで揃える）。
-       右上に余白を空けて浮かせ、幅だけPC向けに少し広げる */
-    + '@media(min-width:700px){'
-    + '#kg-editor.ke-popup{left:auto;right:12px;top:12px;width:min(680px,calc(100vw - 24px));height:calc(100dvh - 24px);max-height:none;padding:14px 16px calc(14px + env(safe-area-inset-bottom))}'
     + '}';
   document.head.appendChild(style2);
   var dlg = document.createElement('dialog');
@@ -3555,6 +3552,7 @@ function normalizeTimeLabel(s) {
      localStorage を読む。未設定・スマホでは従来どおり全画面） */
   function kePopupMode() {
     try {
+      if (!window.matchMedia || !window.matchMedia('(min-width:700px)').matches) return false;
       var p = JSON.parse(localStorage.getItem('kg_trial_prefs_v1') || '{}');
       return p.editorPcStyle !== 'full';
     } catch (err) { return false; }
