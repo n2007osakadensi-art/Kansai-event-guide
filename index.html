@@ -1991,7 +1991,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v753';
+  window.__kgShell='v754';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -4374,7 +4374,10 @@ function themeMatch(ev, theme){
   if(theme==="クリスマス") return isXmasEvent(ev);
   return false;
 }
-var THEMES=["無料のみ","ドリンク代のみ","一部無料","学祭","文化祭","ユニドル","リリースイベント","インストアライブ","公開収録","事前申込の握手会","事前申込のチェキ会","クリスマス"];
+/* 絞り込みのテーマ選択肢（v754で改名）: 特集側の THEMES（オブジェクト）と
+   同名で上書きし合っており、絞り込みパネルを開くたびに values.map の
+   描画エラーで render が止まっていた。名前を分けて衝突を解消する */
+var THEME_FILTER_OPTS=["無料のみ","ドリンク代のみ","一部無料","学祭","文化祭","ユニドル","リリースイベント","インストアライブ","公開収録","事前申込の握手会","事前申込のチェキ会","クリスマス"];
 
 /* ---------- クリスマス特集（2026-11-18 追加） ----------
    特集ページは専用データを持たず、掲載イベントからその場で集める。
@@ -6783,6 +6786,7 @@ function renderChips(){
 
 /* ---------- filter panel ---------- */
 function optsHTML(values, set, attr){
+  if(!Array.isArray(values)) return "";
   return values.map(function(v){
     return '<button type="button" class="fopt" data-'+attr+'="'+esc(v)+'" aria-pressed="'+set.has(v)+'">'+esc(v)+'</button>';
   }).join("");
@@ -6807,7 +6811,7 @@ function renderFilterOpts(){
   els.priceOpts.innerHTML=["free","drink","paid"].map(function(v){
     return '<button type="button" class="fopt" data-fprice="'+v+'" aria-pressed="'+selPrices.has(v)+'">'+PRICE_LABELS[v]+'（'+counts[v]+'件）</button>';
   }).join("");
-  els.themeOpts.innerHTML=optsHTML(THEMES, selThemes, "ftheme");
+  els.themeOpts.innerHTML=optsHTML(THEME_FILTER_OPTS, selThemes, "ftheme");
   var vcount={}, vnames=[];
   allEvents.forEach(function(ev){ var v=(ev.venue||"").trim(); if(!v) return; if(!vcount[v]){ vcount[v]=0; vnames.push(v); } vcount[v]++; });
   vnames.sort(function(a,b){ if(vcount[b]!==vcount[a]) return vcount[b]-vcount[a]; return a.localeCompare(b,"ja"); });
@@ -7432,13 +7436,15 @@ function renderCalendar(){
       }
     }
     if(calSeen[idk]) return; calSeen[idk]=1;
-    var ds=ev.date, guard=0;
+    /* 表示範囲の外の日は歩かない（v754・軽量化）: 期間の長いイベントで範囲外を
+       1日ずつたどる無駄をなくす。数える結果は従来と同一（範囲外は元々数えない） */
+    var ds=ev.date<rangeStart? rangeStart : ev.date, dEnd=end>rangeEnd? rangeEnd : end, guard=0;
     if(mine||follow||custom){
       if(!kinds.length) return;
       if(custom) customTotal++;
       if(ev.date<=rangeEnd && end>=rangeStart) myRangeIds[idk]=1;
-      while(ds<=end && guard++<400){
-        if(ds>=rangeStart && ds<=rangeEnd){ var dk=dayKinds[ds]||(dayKinds[ds]={}); kinds.forEach(function(k){ dk[k]=1; }); counts[ds]=(counts[ds]||0)+1; }
+      while(ds<=dEnd && guard++<400){
+        var dk=dayKinds[ds]||(dayKinds[ds]={}); kinds.forEach(function(k){ dk[k]=1; }); counts[ds]=(counts[ds]||0)+1;
         ds=addDays(ds,1);
       }
     } else {
@@ -7450,11 +7456,9 @@ function renderCalendar(){
         return;
       }
       var kinds2 = mix ? myCalKinds(ev) : null;
-      while(ds<=end && guard++<400){
-        if(ds>=rangeStart && ds<=rangeEnd){
-          counts[ds]=(counts[ds]||0)+1;
-          if(kinds2 && kinds2.length){ var dk3=dayKinds[ds]||(dayKinds[ds]={}); kinds2.forEach(function(k){ dk3[k]=1; }); myCounts[ds]=(myCounts[ds]||0)+1; }
-        }
+      while(ds<=dEnd && guard++<400){
+        counts[ds]=(counts[ds]||0)+1;
+        if(kinds2 && kinds2.length){ var dk3=dayKinds[ds]||(dayKinds[ds]={}); kinds2.forEach(function(k){ dk3[k]=1; }); myCounts[ds]=(myCounts[ds]||0)+1; }
         ds=addDays(ds,1);
       }
     }
@@ -7571,6 +7575,13 @@ function calMove(dir){
     var pp=calAnchor.split("-"); var yy=+pp[0], mm=(+pp[1]-1)+dir;
     while(mm<0){ mm+=12; yy--; } while(mm>11){ mm-=12; yy++; }
     calAnchor=yy+"-"+String(mm+1).padStart(2,"0")+"-01"; calCursor={y:yy, m:mm};
+    /* 選択日も表示月へ移す（タイムライン内カレンダー v723 と同じ扱い、v754）。
+       以前は前月の選択日が残り、月を変えても下の日別リストが前月の日のまま
+       になっていた。その月の今日→その月の1日の順で選ぶ */
+    if(calSel && calSel.slice(0,7)!==calAnchor.slice(0,7)){
+      var tdC=todayStr();
+      calSel=(tdC.slice(0,7)===calAnchor.slice(0,7))? tdC : calAnchor;
+    }
   } else {
     calAnchor=addDays(calAnchor, dir*(mode==="week"?7:14));
   }
@@ -19922,13 +19933,14 @@ function buildHomeWeek(){
       }
       return;
     }
-    var ds=ev.date, e2=ev.dateEnd||ev.date, g=0, kinds=null;
-    while(ds<=e2 && g++<400){
-      if(ds>=start && ds<=end){
+    var e2=ev.dateEnd||ev.date;
+    if(ev.date && e2>=start && ev.date<=end){
+      var ds=ev.date<start? start : ev.date, eEnd=e2>end? end : e2, g=0, kinds=null;
+      while(ds<=eEnd && g++<400){
         counts[ds]=(counts[ds]||0)+1;
         if(showMine){ if(kinds===null) kinds=wcal? calKindsCached(ev, wcal) : myCalKinds(ev); if(kinds.length) myCounts[ds]=(myCounts[ds]||0)+1; }
+        ds=addDays(ds,1);
       }
-      ds=addDays(ds,1);
     }
   });
   var DOWK=["日","月","火","水","木","金","土"];
