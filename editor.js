@@ -3656,14 +3656,14 @@ function normalizeTimeLabel(s) {
     var img = new Image();
     img.onload = function () {
       URL.revokeObjectURL(url);
-      var w = img.naturalWidth, h = img.naturalHeight, max = 1600;
+      var w = img.naturalWidth, h = img.naturalHeight, max = 2560;
       var scale = Math.min(1, max / Math.max(w, h));
       var cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
       var cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
       cv.getContext('2d').drawImage(img, 0, 0, cw, ch);
-      var dataUrl = cv.toDataURL('image/jpeg', 0.85);
+      var dataUrl = cv.toDataURL('image/jpeg', 0.92);
       var qualitySteps = [0.78, 0.7, 0.62, 0.54];
-      for (var qi = 0; qi < qualitySteps.length && dataUrl.length > 900000; qi++) {
+      for (var qi = 0; qi < qualitySteps.length && dataUrl.length > 6000000; qi++) {
         dataUrl = cv.toDataURL('image/jpeg', qualitySteps[qi]);
       }
       /* フォーム経路の容量上限に収まる縮小版も一緒に作っておく
