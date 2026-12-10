@@ -2027,7 +2027,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v797';
+  window.__kgShell='v798';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -16454,12 +16454,30 @@ h+='<p class="chg-note">外部AI入力で「保留」になっている提出で
 h+='<div style="margin:6px 0 10px"><button type="button" class="mini-btn" data-hold-reload="1">再読み込み</button></div>';
 if(holdLoading) h+='<p class="chg-note">読み込み中…</p>';
 else if(!holdRows ||!holdRows.length) h+='<p class="chg-note">保留中の提出はありません。</p>';
-else holdRows.forEach(function(r){
-h+='<div class="chg-item"><div class="chg-top"><span class="chg-kind">'+admEsc(r.date||"日付未定")+'</span><span>'+admEsc(r.venue||"")+'</span></div>'
-+'<div class="chg-title">'+admEsc(r.title||"（タイトルなし）")+'</div>'
-+'<div class="chg-meta">'+admEsc(r.memo||"")+(r.submitter? "／記入者 "+admEsc(r.submitter):"")+'</div>'
-+'<div style="margin-top:6px;display:flex;gap:8px"><button type="button" class="mini-btn" data-hold-act="release" data-row="'+r.row+'">取り込む</button><button type="button" class="mini-btn" data-hold-act="reject" data-row="'+r.row+'">却下</button></div></div>';
+else {
+var todayStr=new Date().toISOString().slice(0,10);
+function holdCat(r){ var m=r.memo||"";
+  if(m.indexOf("掲載済みの可能性")>=0) return "多重の疑いで保留（掲載済みの可能性）";
+  if(m.indexOf("venues タブに無い")>=0) return "未掲載・会場解決できず保留";
+  if(m.indexOf("画像URL")>=0) return "未掲載・画像不足で保留";
+  if(m.indexOf("必須不足")>=0||m.indexOf("根拠URL")>=0) return "未掲載・必須不足で保留";
+  return "その他保留"; }
+var order=["多重の疑いで保留（掲載済みの可能性）","未掲載・会場解決できず保留","未掲載・画像不足で保留","未掲載・必須不足で保留","その他保留"];
+h+='<p class="chg-note">保留 合計 '+holdRows.length+'件</p>';
+order.forEach(function(cat){
+  var rows=holdRows.filter(function(r){ return holdCat(r)===cat; });
+  if(!rows.length) return;
+  var fut=rows.filter(function(r){ return r.date>=todayStr; }).length;
+  h+='<h4 style="margin:14px 0 6px">'+admEsc(cat)+'（'+rows.length+'件'+(fut? "／今後開催 "+fut+"件":"")+'）</h4>';
+  rows.slice().sort(function(a,b){ return String(a.date).localeCompare(String(b.date)); }).forEach(function(r){
+    var futMark=(r.date>=todayStr)? ' <span class="chg-kind">今後開催・掲載すべき</span>' : '';
+    h+='<div class="chg-item"><div class="chg-top"><span class="chg-kind">'+admEsc(r.date||"日付未定")+'</span><span>'+admEsc(r.venue||"")+'</span>'+futMark+'</div>'
+    +'<div class="chg-title">'+admEsc(r.title||"（タイトルなし）")+'</div>'
+    +'<div class="chg-meta">'+admEsc(r.memo||"")+(r.submitter? "／記入者 "+admEsc(r.submitter):"")+'</div>'
+    +'<div style="margin-top:6px;display:flex;gap:8px"><button type="button" class="mini-btn" data-hold-act="release" data-row="'+r.row+'">取り込む</button><button type="button" class="mini-btn" data-hold-act="reject" data-row="'+r.row+'">却下</button></div></div>';
+  });
 });
+}
 p.innerHTML=h;
 }
 function openHolds(){ if(!kgAdminOn()) return; renderHolds(); admOpenSheet("holdSheet"); loadHolds(true);}
