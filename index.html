@@ -2012,7 +2012,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v769';
+  window.__kgShell='v770';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7185,7 +7185,10 @@ document.addEventListener("click", function(e){
    管理者と、更新できる役割アカウントのときだけ出す。邪魔にならないよう
    右下の丸ボタン1つにまとめ、押したときだけメニューを開く */
 function kgCanUpdate(){
-  try{ return (typeof kgAdminOn==="function" && kgAdminOn()) || !!localStorage.getItem('kg_member_session_v2'); }catch(e){ return false; }
+  /* kgAdminOn は別のスコープの関数で、ここからは見えない（v770で判明。
+     typeof ガードが常に偽になり、管理者にはボタンが出なかった）。
+     フラグを直接見る */
+  try{ return localStorage.getItem('kg_admin_mode_v1')==='1' || !!localStorage.getItem('kg_member_session_v2'); }catch(e){ return false; }
 }
 function kgFabSync(){
   var f=document.getElementById("kgFab"); if(!f) return;
@@ -7193,6 +7196,7 @@ function kgFabSync(){
   f.classList.toggle("on", on);
   if(!on){ var m=document.getElementById("kgFabMenu"); if(m) m.classList.remove("open"); }
 }
+window.kgFabSync=kgFabSync;
 var kgPickMode="";
 function kgPickOpen(mode){
   kgPickMode=mode;
@@ -13218,6 +13222,7 @@ function recoReasonsFor(ev, pv){
 
 /* 管理者モードの端末ではアンケートを出さない（Kota指示 2026-11-23） */
 function kgAdminOn(){ try{ return localStorage.getItem("kg_admin_mode_v1")==="1"; }catch(e){ return false; } }
+window.kgAdminOn=kgAdminOn;
 /* この端末にログインのセッション（会員コード／Google）があるか。
    入口の順序（Kota、2026-11-23）：ログインが先、アンケートは後。
    セッションがある端末では、アンケートを自動では出さない */
@@ -14302,6 +14307,7 @@ function applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite){
   }catch(e){}
   if(window.__kgBootMarkOk) window.__kgBootMarkOk();
   setTimeout(kgPhoneWinBootTry, 1200);
+  setTimeout(function(){ if(window.kgFabSync) window.kgFabSync(); }, 1300);
 }
 function showError(err){
   els.loadingState.hidden=true; els.errorState.hidden=false;
