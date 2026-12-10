@@ -65,7 +65,7 @@
        右側のパネルとして出し、背後のページを見ながら編集できるようにする。
        スマホでは従来どおり全画面（スマホへの拡張は Kota 指示で取りやめ） */
     + '@media(min-width:700px){'
-    + '#kg-editor.ke-popup{left:auto;right:0;top:0;bottom:0;width:min(640px,94vw);height:100dvh;max-height:100dvh;border-left:1px solid #bbb;box-shadow:-18px 0 50px rgba(0,0,0,.30);padding:14px 16px calc(14px + env(safe-area-inset-bottom))}'
+    + '#kg-editor.ke-popup{left:auto;right:12px;top:12px;bottom:auto;width:min(680px,calc(100vw - 24px));height:calc(100dvh - 24px);max-height:none;border:1px solid #bbb;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.35);padding:14px 16px calc(14px + env(safe-area-inset-bottom))}'
     + '#kg-editor.ke-popup>*{max-width:none}'
     + '#kg-editor.ke-popup::backdrop{background:rgba(0,0,0,0)}'
     + '#kg-editor.ke-popup{z-index:1000}'
