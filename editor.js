@@ -1820,8 +1820,11 @@ function normalizeTimeLabel(s) {
     return hit ? { found: true, id: hit.id } : { found: false, id: '' };
   }
   var keVerifyBusy = false;
-  async function keVerifyAsync(entry, maxTries, intervalMs) {
-    if (keVerifyBusy) { status('反映の確認中です。そのままお待ちください。'); return; }
+  var keVerifyQueue = [];
+  async function keVerifyAsync(entry, maxTries, intervalMs, quiet) {
+    /* 次の登録を始めても前の反映確認が止まらないよう、確認は順番待ちにする。
+       自動確認（quiet）は入力中のステータス表示を上書きしない */
+    if (keVerifyBusy) { keVerifyQueue.push([entry, maxTries, intervalMs, quiet]); return; }
     keVerifyBusy = true;
     try {
       var B = window.KGEditorBridge;
@@ -1832,22 +1835,22 @@ function normalizeTimeLabel(s) {
         if (chk && chk.found) {
           if (B && B.refreshEvents) B.refreshEvents();
           var res = keRunVerify(entry);
-          if (res.done) { keRenderVerify(res, '保存完了（シートへの反映と検索ヒットを確認しました）。'); return; }
-          status('シートへの反映は確認できました。アプリの表示データの更新を待っています…');
+          if (res.done) { keRenderVerify(res, quiet ? '' : '保存完了（シートへの反映と検索ヒットを確認しました）。'); if (quiet) renderSubs(); return; }
+          if (!quiet) status('シートへの反映は確認できました。アプリの表示データの更新を待っています…');
           await keSleep(6000);
           if (B && B.refreshEvents) B.refreshEvents();
           var res2 = keRunVerify(entry);
-          if (res2.done) { keRenderVerify(res2, '保存完了（シートへの反映と検索ヒットを確認しました）。'); return; }
-          keRenderVerify(res2, 'シートへの反映は確認できました（ID ' + chk.id + '）。アプリの表示は次回のデータ更新で切り替わります。');
+          if (res2.done) { keRenderVerify(res2, quiet ? '' : '保存完了（シートへの反映と検索ヒットを確認しました）。'); if (quiet) renderSubs(); return; }
+          keRenderVerify(res2, quiet ? '' : 'シートへの反映は確認できました（ID ' + chk.id + '）。アプリの表示は次回のデータ更新で切り替わります。'); if (quiet) renderSubs();
           return;
         }
         if (t < maxTries) await keSleep(intervalMs);
       }
       var resF = keRunVerify(entry);
-      keRenderVerify(resF, '送信は受け付けられましたが、シートへの反映をまだ確認できません。「反映を確認」ボタンで再確認できます。');
+      keRenderVerify(resF, quiet ? '' : '送信は受け付けられましたが、シートへの反映をまだ確認できません。「反映を確認」ボタンで再確認できます。');
     } catch (e) {
-      status('反映の確認でエラーが発生しました（' + (e && e.message ? e.message : e) + '）。「反映を確認」ボタンで再確認できます。');
-    } finally { keVerifyBusy = false; }
+      if (!quiet) status('反映の確認でエラーが発生しました（' + (e && e.message ? e.message : e) + '）。「反映を確認」ボタンで再確認できます。');
+    } finally { keVerifyBusy = false; var nx = keVerifyQueue.shift(); if (nx) keVerifyAsync(nx[0], nx[1], nx[2], nx[3]); }
   }
   function keVerifyReflected() {
     var list = [];
@@ -1865,8 +1868,7 @@ function normalizeTimeLabel(s) {
     /* savePending と同じ判定: targetId の無い edit は新規として照合する */
     var isEdit = payload.kind === 'edit' && !!payload.targetId;
     var entry = { kind: isEdit ? 'edit' : 'new', targetId: isEdit ? String(payload.targetId) : '', ev: payload };
-    status('送信しました。シートへの反映を自動で確認しています…');
-    setTimeout(function () { keVerifyAsync(entry, 12, 15000); }, 6000);
+    setTimeout(function () { keVerifyAsync(entry, 12, 15000, true); }, 6000);
   }
   $('ke-send').onclick = function () { keDoSendSafe(false); };
   $('ke-send-cont').onclick = function () { keDoSendSafe(true); };
@@ -3769,7 +3771,7 @@ function normalizeTimeLabel(s) {
   }
   function openEditor() {
     if (keEditorMode() === 'window') { keOpenInBrowserWindow(null, function () { openEditorInPage(true); }); return; }
-    if (keEditorMode() === 'panel' && window.kgPanelOpen && kgPanelOpen({ kind: 'editor', title: 'イベントの新規登録・修正' })) return;
+    if (keEditorMode() === 'panel' && window.kgPanelOpen && kgPanelOpen({ kind: 'editor', unique: true, title: 'イベントの新規登録・修正' })) return;
     openEditorInPage(false);
   }
   function openEditorInPage(forcePanel) {

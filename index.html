@@ -2021,7 +2021,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v786';
+  window.__kgShell='v787';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7204,6 +7204,7 @@ var KG_FAB_ITEMS=[
   {id:"calintake", label:"カレンダー一括取り込み", admin:true},
   {id:"holds", label:"承認待ち（外部AI入力の保留）", admin:true},
   {id:"check", label:"チェック管理", admin:true},
+  {id:"pending", label:"反映待ちを確認"},
   {id:"store", label:"ストアを開く"},
   {id:"settings", label:"設定を開く"}
 ];
@@ -7213,7 +7214,7 @@ function kgFabItemsOn(){
   try{ cfg=JSON.parse(localStorage.getItem('kg_trial_prefs_v1')||'{}').fabItems; }catch(e){}
   if(!cfg||typeof cfg!=="object") cfg={event:true,sched:true,prof:true};
   var admin=false; try{ admin=localStorage.getItem('kg_admin_mode_v1')==='1'; }catch(e){}
-  return KG_FAB_ITEMS.filter(function(it){ return cfg[it.id] && (!it.admin || admin); });
+  return KG_FAB_ITEMS.filter(function(it){ var on=(it.id==="pending" && cfg[it.id]===undefined)? true : cfg[it.id]; return on && (!it.admin || admin); });
 }
 function kgFabMenuRender(){
   var menu=document.getElementById("kgFabMenu"); if(!menu) return;
@@ -7278,6 +7279,7 @@ function kgPickRender(q){
       if(ov && ov.classList.contains("open")){ var tc=document.getElementById("tlClose"); if(tc) tc.click(); }
       var stb=document.querySelector('.view-tab[data-view="store"]'); if(stb) stb.click();
     }
+    else if(act==="pending"){ if(window.kgOpenPending) window.kgOpenPending(); }
     else if(act==="settings"){ if(window.kgOpenSettings) window.kgOpenSettings(); }
   });
   var inp=document.getElementById("kgPickInput");
@@ -11109,7 +11111,7 @@ function kgPanelApplyLayout(){
 function kgPanelOpen(spec){
   if(window.innerWidth<700) return false;
   var dock=kgPanelDockEl();
-  var key=spec.kind+":"+(spec.id||"");
+  var key=spec.kind+":"+(spec.id||"")+(spec.unique? ":"+Date.now()+":"+kgPanelSeq : "");
   var existing=dock.querySelector('[data-panel-key="'+key.replace(/"/g,"")+'"]');
   if(existing){ existing.scrollIntoView({block:"nearest",inline:"nearest"}); return true; }
   var max=(typeof prefs!=="undefined" && prefs.panelCount)||2;
@@ -11120,6 +11122,15 @@ function kgPanelOpen(spec){
   var close=document.createElement("button"); close.type="button"; close.textContent="×"; close.setAttribute("aria-label","パネルを閉じる");
   close.onclick=function(){ cell.remove(); kgPanelApplyLayout(); };
   head.appendChild(title); head.appendChild(close);
+  if(spec.kind==="pending"){
+    var body=document.createElement("div");
+    body.style.cssText="flex:1;overflow-y:auto;padding:10px 12px;min-height:0";
+    cell.appendChild(head); cell.appendChild(body);
+    dock.appendChild(cell); kgPanelApplyLayout();
+    kgPendingRender(body);
+    var iv=setInterval(function(){ if(!document.body.contains(cell)){ clearInterval(iv); return; } kgPendingRender(body); },30000);
+    return true;
+  }
   var ifr=document.createElement("iframe");
   ifr.name="kg-panel-"+(++kgPanelSeq);
   if(spec.kind==="event") ifr.src=location.pathname+"?kgpanel=event#/event/"+encodeURIComponent(spec.id);
@@ -11134,6 +11145,66 @@ function kgPanelOpen(spec){
 window.kgPanelOpen=kgPanelOpen;
 window.kgPanelApplyLayout=kgPanelApplyLayout;
 function kgPanelModeOn(){ return (typeof prefs!=="undefined" && prefs.pcOpenMode==="panel") && window.innerWidth>=700; }
+/* 反映待ちパネル（v787）: 編集画面を残したまま、送信したものが反映されたか
+   一覧で確認できる。開く・編集・今すぐ確認・表示取消つき */
+function kgPendingRender(body){
+  var list=loadPendings().slice().reverse();
+  var h='<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><strong style="flex:1">反映待ち（'+list.length+'件）</strong>'
+    +'<button type="button" data-pend-refresh style="min-height:36px">今すぐ確認</button></div>';
+  if(!list.length) h+='<p style="color:var(--muted);line-height:1.7">反映待ちの送信はありません。送信したものがガイドへ反映されると、ここから消えます。</p>';
+  list.forEach(function(p){
+    var done=window.KGPendingReflected? KGPendingReflected(p):false;
+    var d=new Date(p.ts||0);
+    h+='<div style="border-top:1px solid var(--line,#ddd);padding:8px 0">'
+      +'<div style="font-size:13.5px;font-weight:700">'+esc((p.kind==="edit"?"修正：":p.kind==="delete"?"削除：":"新規：")+((p.ev&&p.ev.title)||""))+'</div>'
+      +'<div style="font-size:12.5px;color:var(--muted)">'+esc((p.ev&&p.ev.date)||"")+' '+esc((p.ev&&p.ev.venue)||"")+'／送信 '+(d.getMonth()+1)+'/'+d.getDate()+' '+("0"+d.getHours()).slice(-2)+':'+("0"+d.getMinutes()).slice(-2)+'</div>'
+      +'<div style="display:flex;gap:6px;align-items:center;margin-top:5px"><span style="font-size:12.5px;font-weight:800;color:'+(done?"#1a7f37":"#b26a00")+'">'+(done?"反映済み":"反映待ち")+'</span>'
+      +(p.targetId? '<button type="button" data-pend-open="'+esc(String(p.targetId))+'" style="min-height:34px">開く</button><button type="button" data-pend-edit="'+esc(String(p.targetId))+'" style="min-height:34px">編集</button>' : "")
+      +'<button type="button" data-pend-cancel="'+(p.ts||0)+'" style="min-height:34px">表示を取り消す</button></div></div>';
+  });
+  h+='<p style="font-size:12px;color:var(--muted);line-height:1.6">「表示を取り消す」はこの端末の反映待ち表示だけを取り消します。受付へ送った内容そのものは取り消せません。</p>';
+  body.innerHTML=h;
+  var rb=body.querySelector("[data-pend-refresh]");
+  if(rb) rb.onclick=function(){ rb.disabled=true; rb.textContent="確認中…"; try{ startNetworkLoad(true); }catch(e){} setTimeout(function(){ kgPendingRender(body); },5000); };
+  body.querySelectorAll("[data-pend-open]").forEach(function(b){ b.onclick=function(){ var ev=allEvents.find(function(x){ return String(x.id)===b.getAttribute("data-pend-open"); }); if(ev) openModal(ev); }; });
+  body.querySelectorAll("[data-pend-edit]").forEach(function(b){ b.onclick=function(){ if(window.KGEditorOpenWithId) KGEditorOpenWithId(b.getAttribute("data-pend-edit")); }; });
+  body.querySelectorAll("[data-pend-cancel]").forEach(function(b){ b.onclick=function(){
+    var ts=Number(b.getAttribute("data-pend-cancel"));
+    savePendings(loadPendings().filter(function(x){ return (x.ts||0)!==ts; }));
+    window.dispatchEvent(new CustomEvent("kg:pending-change"));
+    kgPendingRender(body);
+  }; });
+}
+window.kgOpenPending=function(){
+  if(kgPanelModeOn() && kgPanelOpen({kind:"pending",title:"反映待ち"})) return;
+  var old=document.getElementById("kgPendingSheet"); if(old){ old.remove(); return; }
+  var sh=document.createElement("div"); sh.id="kgPendingSheet";
+  sh.style.cssText="position:fixed;inset:auto 0 0 0;z-index:165;background:var(--surface,#fff);color:var(--ink,#222);border-top:1px solid var(--line,#ddd);border-radius:16px 16px 0 0;box-shadow:0 -12px 32px rgba(0,0,0,.25);max-height:76dvh;display:flex;flex-direction:column";
+  sh.innerHTML='<div style="display:flex;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line,#ddd)"><strong style="flex:1">反映待ち</strong><button type="button" id="kgPendingClose" style="border:0;background:transparent;font-size:18px;cursor:pointer;color:inherit">×</button></div><div id="kgPendingBody" style="overflow-y:auto;padding:10px 12px"></div>';
+  document.body.appendChild(sh);
+  sh.querySelector("#kgPendingClose").onclick=function(){ sh.remove(); };
+  kgPendingRender(sh.querySelector("#kgPendingBody"));
+};
+/* 反映待ちがある間は背景で定期的に読み直し、反映されたら知らせる */
+var kgPendWatchTimer=null, kgPendKnown=null;
+function kgPendWatch(){
+  var list=loadPendings();
+  var keys=list.map(function(p){ return p.ts||0; });
+  if(kgPendKnown){
+    var gone=kgPendKnown.filter(function(k){ return keys.indexOf(k)<0; });
+    if(gone.length && typeof toast==="function") toast("送信した内容がガイドへ反映されました");
+  }
+  kgPendKnown=keys;
+  if(list.length && !kgPendWatchTimer){
+    kgPendWatchTimer=setInterval(function(){
+      if(!loadPendings().length){ clearInterval(kgPendWatchTimer); kgPendWatchTimer=null; kgPendKnown=[]; return; }
+      if(navigator.onLine && !document.hidden){ try{ startNetworkLoad(true); }catch(e){} }
+      kgPendWatch();
+    },60000);
+  }
+}
+window.addEventListener("kg:pending-change", function(){ setTimeout(kgPendWatch,300); });
+setTimeout(kgPendWatch,3000);
 function openModal(ev){
   /* PC＋ウィンドウモードでは詳細を別ウィンドウで開く（この窓自身・明示の画面内指定・
      既に開いている詳細の再描画は除く） */
@@ -19381,7 +19452,7 @@ function renderSettings(){
   h+=togRow("editortttools", "タイムテーブルの一括修正・連動シフトを表示", "編集画面のタイムテーブル欄に「表記統一・一括修正」と「連動シフト」の道具を出します。オフでも各行の手動編集は今まで通り使えます", !!prefs.editorTtTools);
   h+='<div class="set-sub" style="padding:10px 2px 2px;font-weight:700">＋ボタン（ランチャー）の項目</div>';
   (window.KG_FAB_ITEMS||[]).forEach(function(it){
-    h+=togRow("fab:"+it.id, it.label, it.admin? "管理者のときだけメニューに出ます" : "", !!(prefs.fabItems&&prefs.fabItems[it.id]));
+    h+=togRow("fab:"+it.id, it.label, it.admin? "管理者のときだけメニューに出ます" : "", !!((prefs.fabItems&&prefs.fabItems[it.id]) || (it.id==="pending" && prefs.fabItems && prefs.fabItems[it.id]===undefined)));
   });
   h+='<div class="set-sub" style="padding:8px 2px 2px">イベント詳細に表示する地図の種類</div>';
   [["leaflet","アプリ内地図","いまの地図です（拠点・移動ルートつき）"],["google","Googleマップ","詳細の中でGoogleマップを表示します"],["yahoo","Yahoo!マップ","会場ごとにYahoo!マップを開きます"]].forEach(function(o){
