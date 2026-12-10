@@ -1767,8 +1767,7 @@ function normalizeTimeLabel(s) {
             } catch (e) {
               /* 自己解決: 大きい画像で失敗したら縮小版で再試行し、それでも駄目なら
                  送信内容へ同梱してGAS側で保存する。画像問題で送信全体を止めない */
-              if (attempt === 1 && simg.small && simg.small.b64) simg = { name: simg.name, mime: 'image/jpeg', b64: simg.small.b64, dataUrl: simg.small.dataUrl, small: simg.small };
-              else if (attempt === 2) status('添付画像' + (si + 1) + '枚目は同梱して送ります（保存側で処理されます）。');
+              if (attempt === 2) status('添付画像' + (si + 1) + '枚目は同梱して送ります（保存側で処理されます）。');
             }
           }
         }
@@ -3659,43 +3658,16 @@ function normalizeTimeLabel(s) {
   function stageImageFile(file) {
     if (!file || !/^image\//.test(file.type)) return;
     if (stagedImages.length >= 20) { keImgStatus('添付画像は20件までです。'); return; }
-    var url = URL.createObjectURL(file);
-    var img = new Image();
-    img.onload = function () {
-      URL.revokeObjectURL(url);
-      var w = img.naturalWidth, h = img.naturalHeight, max = 2560;
-      var scale = Math.min(1, max / Math.max(w, h));
-      var cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
-      var cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
-      cv.getContext('2d').drawImage(img, 0, 0, cw, ch);
-      var dataUrl = cv.toDataURL('image/jpeg', 0.92);
-      var qualitySteps = [0.78, 0.7, 0.62, 0.54];
-      for (var qi = 0; qi < qualitySteps.length && dataUrl.length > 6000000; qi++) {
-        dataUrl = cv.toDataURL('image/jpeg', qualitySteps[qi]);
-      }
-      /* フォーム経路の容量上限に収まる縮小版も一緒に作っておく
-         （ゲートウェイ未接続の間、貼り付け画像を落とさず保存するため）。
-         幅と画質を段階的に下げ、base64 が約2万字に収まる版を採る */
-      var small = null;
-      var swList = [720, 600, 512, 448, 384, 320], sqList = [0.7, 0.6, 0.5];
-      for (var sxi = 0; sxi < swList.length && !small; sxi++) {
-        var sw2 = swList[sxi];
-        if (sw2 >= w) continue;
-        var sh2 = Math.max(1, Math.round(h * sw2 / w));
-        var scv = document.createElement('canvas'); scv.width = sw2; scv.height = sh2;
-        scv.getContext('2d').drawImage(img, 0, 0, sw2, sh2);
-        for (var sqi = 0; sqi < sqList.length; sqi++) {
-          var sdu = scv.toDataURL('image/jpeg', sqList[sqi]);
-          var sb64 = sdu.split(',')[1] || '';
-          if (sb64.length <= 20000) { small = { b64: sb64, dataUrl: sdu }; break; }
-        }
-      }
-      stagedImages.push({ name: file.name || 'image.jpg', mime: 'image/jpeg', b64: dataUrl.split(',')[1] || '', dataUrl: dataUrl, small: small });
+    /* 圧縮・縮小はしない（2026-12-11 Kota指示）。元のファイルのまま送る */
+    var reader = new FileReader();
+    reader.onload = function () {
+      var dataUrl = String(reader.result || '');
+      stagedImages.push({ name: file.name || 'image.jpg', mime: file.type || 'image/jpeg', b64: dataUrl.split(',')[1] || '', dataUrl: dataUrl, small: null });
       renderStaged();
       keImgStatus('画像を添付しました（送信時に一緒に送られます）。');
     };
-    img.onerror = function () { URL.revokeObjectURL(url); keImgStatus('画像を読み取れませんでした：' + (file.name || '')); };
-    img.src = url;
+    reader.onerror = function () { keImgStatus('画像を読み取れませんでした：' + (file.name || '')); };
+    reader.readAsDataURL(file);
   }
   async function uploadStagedImage(simg) {
     var r = await fetch(cfg.uploadEndpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ kind: 'imageUpload', name: simg.name, mime: simg.mime, b64: simg.b64, token: window.kgAdminToken ? window.kgAdminToken() : (cfg.uploadToken || '') }) });
