@@ -948,7 +948,9 @@
           else if(user && initialized) await udGoogleSet(user.id, merged);
         }catch(e){}
       }
-      if(before!==udLastSig && !sessionStorage.getItem('kg_ud_reloaded')){
+      /* 子ウィンドウ（?kewin=1）では読み直しをしない。編集中・表示中の窓が
+         同期マージの読み直しで消えると、開いた画面がリセットされて使えない（v744） */
+      if(before!==udLastSig && !sessionStorage.getItem('kg_ud_reloaded') && !/[?&]kewin=1(&|$)/.test(location.search||'')){
         sessionStorage.setItem('kg_ud_reloaded','1');
         /* 起動完了前の読み直しは、起動ガード（kg_boot_guard_v1）の
            「短時間に終わらなかった起動」扱いを増やし、キャッシュ全消し＋

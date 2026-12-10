@@ -3584,11 +3584,15 @@ function normalizeTimeLabel(s) {
     if (w) { kePopupWin = w; try { w.focus(); } catch (err) {} return true; }
     return false;
   }
+  /* 設定「ウィンドウを手前に固定」がオフのときは小窓（PiP）を使わない（v744） */
+  function keWinPlain() {
+    try { var p = JSON.parse(localStorage.getItem('kg_trial_prefs_v1') || '{}'); return p.pcWinPip === 'plain'; } catch (err) { return false; }
+  }
   function keOpenInBrowserWindow(id, fallbackFn) {
     try { localStorage.setItem(KG_EDITOR_WIN_REQ, JSON.stringify({ kind: 'editor', target: 'editor', id: (id == null ? null : id), ts: Date.now() })); } catch (err) {}
     if (kePipWin && !kePipWin.closed) { try { kePipWin.focus(); } catch (err) {} return; }
     if (kePipPending) return;
-    if (window.documentPictureInPicture && typeof documentPictureInPicture.requestWindow === 'function' && !(kePopupWin && !kePopupWin.closed)) {
+    if (!keWinPlain() && window.documentPictureInPicture && typeof documentPictureInPicture.requestWindow === 'function' && !(kePopupWin && !kePopupWin.closed)) {
       kePipPending = true;
       documentPictureInPicture.requestWindow({ width: 860, height: 920 }).then(function (pipWin) {
         kePipPending = false; kePipWin = pipWin;
