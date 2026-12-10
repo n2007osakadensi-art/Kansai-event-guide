@@ -207,7 +207,7 @@
     sec('11 詳細・タイムテーブル') +
     '<div id="ke-tt"></div>' +
     '<p><button id="ke-tt-add" type="button">＋ 行を追加（最後のステージへ）</button> <button id="ke-tt-stage-add" type="button">＋ ステージを追加</button></p>' +
-    '<p class="mini">ステージごとに表が分かれています。各ステージに名前と会場（サーキット形式で会場が違うとき）を書けます。種別を「物販」にすると物販の時間割になります。行は時刻／区分（開場・開演・終演など）／内容・出演者の順です。行の「括弧→物販」ボタンで、内容の括弧書き（並行物販・特典会）を物販の時間割へ分けられます。送信時にステージごとに開始時刻順へ並べ替えます。</p>' +
+    '<p class="mini">ステージごとに表が分かれています。各ステージに名前と会場（サーキット形式で会場が違うとき）を書けます。種別を「物販」にすると物販の時間割になります。行は時刻／区分（開場・開演・終演など）／内容・出演者の順です。時刻は「18:00〜」のような表記でも、欄を離れると表記を整え、終了時刻は次の行の開始時刻まで自動で補います（並行物販の時刻はそのまま残ります）。行の「括弧→物販」ボタンで、内容の括弧書き（並行物販・特典会）を物販の時間割へ分けられます。送信時にステージごとに開始時刻順へ並べ替えます。</p>' +
     '<div style="border:1px solid var(--line,#ccc);border-radius:12px;padding:10px 12px;margin:10px 0">' +
     '<p style="font-weight:700;margin:0 0 6px">出演者から自動生成</p>' +
     '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">' +
@@ -2426,14 +2426,25 @@ function normalizeTimeLabel(s) {
      開場・開演・終演・休憩の行は補わない。並行物販・並行特典会の行は書かれた時刻を
      そのまま残し、前の行の終了時刻の基準にもしない。OPEN/START/CLOSE/END の行は
      開場・開演・終演に統一する */
+  function ttNormalizeTimeCellText(raw) {
+    var t = ttHalfDigits(String(raw || '').trim());
+    t = t.replace(/(\d{1,2})時(\d{1,2})分/g, function (m, h, mi) { return h + ':' + ('0' + mi).slice(-2); });
+    t = t.replace(/(\d{1,2})時/g, '$1:00');
+    t = ttNormalizeClockText(t);
+    t = t.replace(/^(\d{1,2}:\d{2})\s*[〜～~]\s*$/, '$1');
+    return t;
+  }
   function ttArrangeRows(rows) {
     var NONSLOT = /^(開場|開演|終演|閉場|休憩)$/;
     var PARALLEL = /^並行(物販|特典会)/;
     (rows || []).forEach(function (r) {
+      r.time = ttNormalizeTimeCellText(r.time);
       var a = String(r.act || '').trim();
-      if (/^OPEN$/i.test(a)) r.act = '開場';
-      else if (/^START$/i.test(a)) r.act = '開演';
-      else if (/^(CLOSE|END)$/i.test(a)) r.act = '終演';
+      if (/^OPEN$/i.test(a)) a = '開場';
+      else if (/^START$/i.test(a)) a = '開演';
+      else if (/^(CLOSE|END)$/i.test(a)) a = '終演';
+      else a = a.replace(/^(開場|開演|終演)\s+(OPEN|START|CLOSE|END)$/i, '$1');
+      r.act = ttNormalizeActNotes(a);
     });
     var starts = (rows || []).map(function (r) { var p = ttParseTimeCell(r.time); return p ? p.start : null; });
     for (var i = 0; i < (rows || []).length; i++) {
@@ -2709,7 +2720,7 @@ function normalizeTimeLabel(s) {
   }
   function ttCleanStages(stages) {
     return (stages || []).map(function (s) {
-      return { name: String(s.name || '').trim(), venue: String(s.venue || '').trim(), kind: s.kind === 'merch' ? 'merch' : 'stage', rows: ttSortStageRows((s.rows || []).map(function (r) { return Array.isArray(r) ? { time: r[0] || '', act: r[1] || '' } : r; }).filter(function (r) { return String(r.time || '').trim() !== '' || String(r.act || '').trim() !== ''; })) };
+      return { name: String(s.name || '').trim(), venue: String(s.venue || '').trim(), kind: s.kind === 'merch' ? 'merch' : 'stage', rows: ttArrangeRows(ttSortStageRows((s.rows || []).map(function (r) { return Array.isArray(r) ? { time: r[0] || '', act: r[1] || '' } : { time: r.time || '', act: r.act || '' }; }).filter(function (r) { return String(r.time || '').trim() !== '' || String(r.act || '').trim() !== ''; }))) };
     }).filter(function (s) { return s.rows.length > 0; });
   }
   /* 保存形式（スペース版 buildDescription と同一） */
@@ -3019,6 +3030,38 @@ function normalizeTimeLabel(s) {
   $('ke-tt-paste-replace').addEventListener('click', function () { ttApplyPaste('replace'); });
   $('ke-tt-paste-cancel').addEventListener('click', function () { ttPastePending = null; $('ke-tt-paste-pending').style.display = 'none'; $('ke-tt-paste-msg').textContent = ''; });
   ttBox.addEventListener('change', function () { refreshTtStageSelects(); });
+  /* タイムテーブルの行を離れたら、そのステージ分を整える（Kota 2026-12-10）。
+     「18:00〜」のような表記でも、時刻の表記統一・終了時刻の補完（次の行の
+     開始時刻まで）・OPEN→開場などを自動で行う。並行物販の時刻は残す */
+  function ttSplitActLabel(act) {
+    var labels = ['開場', '開演', '終演', '物販', '特典会', 'その他'];
+    for (var i = 0; i < labels.length; i++) {
+      if (act === labels[i]) return { label: labels[i], text: '' };
+      if (act.indexOf(labels[i] + ' ') === 0) return { label: labels[i], text: act.slice(labels[i].length + 1) };
+    }
+    return { label: '', text: act };
+  }
+  ttBox.addEventListener('focusout', function (e) {
+    var t = e.target;
+    if (!t || !t.classList || !(t.classList.contains('tt-time') || t.classList.contains('tt-text'))) return;
+    var block = t.closest ? t.closest('.ttstage') : null;
+    if (!block) return;
+    var rowEls = Array.prototype.slice.call(block.querySelectorAll('.ttrow'));
+    var rows = rowEls.map(function (row) {
+      return { time: row.querySelector('.tt-time').value, act: ttActOf({ label: row.querySelector('.tt-label').value, text: row.querySelector('.tt-text').value }) };
+    });
+    var before = JSON.stringify(rows);
+    ttArrangeRows(rows);
+    if (JSON.stringify(rows) === before) return;
+    rows.forEach(function (r, i) {
+      var row = rowEls[i];
+      row.querySelector('.tt-time').value = r.time;
+      var sp = ttSplitActLabel(r.act);
+      row.querySelector('.tt-label').value = sp.label;
+      row.querySelector('.tt-text').value = sp.text;
+    });
+    ttTouched = true; if (typeof scheduleDraftSave === 'function') scheduleDraftSave();
+  });
 
   /* ================= パリティ第4弾（v627、2026-12-08） =================
      デザイン／UIUX の一致（全画面シート化・節カード・テーマ変数・節の
