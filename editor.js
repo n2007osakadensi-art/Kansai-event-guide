@@ -1764,7 +1764,12 @@ function normalizeTimeLabel(s) {
                 if (curImgs.indexOf(upUrl) < 0 && curImgs.length < 30) { curImgs.push(upUrl); setLines('ke-images', curImgs); }
                 imagesTouched = true; doneUp = true;
               }
-            } catch (e) { if (attempt === 2) { status('添付画像' + (si + 1) + '枚目のアップロードに失敗しました。画像を減らすか、時間をおいて再送してください。入力内容は送信されていません。'); return; } }
+            } catch (e) {
+              /* 自己解決: 大きい画像で失敗したら縮小版で再試行し、それでも駄目なら
+                 送信内容へ同梱してGAS側で保存する。画像問題で送信全体を止めない */
+              if (attempt === 1 && simg.small && simg.small.b64) simg = { name: simg.name, mime: 'image/jpeg', b64: simg.small.b64, dataUrl: simg.small.dataUrl, small: simg.small };
+              else if (attempt === 2) status('添付画像' + (si + 1) + '枚目は同梱して送ります（保存側で処理されます）。');
+            }
           }
         }
         if (!doneUp) attachFailed.push(simg);
