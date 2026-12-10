@@ -1477,7 +1477,15 @@
       var auth=await fsTimeout(import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js'), '読み込みがタイムアウトしました');
       var db=await fsTimeout(import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js'), '読み込みがタイムアウトしました');
       var instance=app.initializeApp(cfg);
-      client=Object.assign({},db,auth,{auth:auth.getAuth(instance),db:db.getFirestore(instance)});
+      /* ログイン状態の長期維持（v790・Kota指示）: 永続化を明示し、端末側の
+         ストレージ自動削除からも守る。既定任せだとブラウザ/PWAの都合で
+         セッションが消え、更新のたびに再ログインになる場合があった */
+      var authInst=null;
+      try{
+        authInst=auth.initializeAuth(instance,{persistence:[auth.indexedDBLocalPersistence,auth.browserLocalPersistence]});
+      }catch(eAuth){ authInst=auth.getAuth(instance); }
+      try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(ePersist){}
+      client=Object.assign({},db,auth,{auth:authInst,db:db.getFirestore(instance)});
       auth.onAuthStateChanged(client.auth,function(u){ fbUser=u||null; setupSession(u ? {user:{id:u.uid,email:u.email}} : null); });
       if(auth.getRedirectResult){ auth.getRedirectResult(client.auth).catch(function(err){ text('ログインできませんでした（'+((err&&err.code)||'不明なエラー')+'）。もう一度お試しください。'); }); }
       bootMember();
