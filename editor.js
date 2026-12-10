@@ -3554,12 +3554,28 @@ function normalizeTimeLabel(s) {
   }
   /* ポップアップ表示の判定（PC幅＋設定。設定はガイド本体の prefs と同じ
      localStorage を読む。未設定・スマホでは従来どおり全画面） */
+  function keInEditorWin() {
+    /* この文書自体が「編集用の別ウィンドウ」として開かれているか */
+    try { return /[?&]kewin=1(&|$)/.test(location.search || ''); } catch (err) { return false; }
+  }
   function kePopupMode() {
     try {
+      if (keInEditorWin()) return false;
       if (!window.matchMedia || !window.matchMedia('(min-width:700px)').matches) return false;
       var p = JSON.parse(localStorage.getItem('kg_trial_prefs_v1') || '{}');
       return p.editorPcStyle !== 'full';
     } catch (err) { return false; }
+  }
+  /* 編集をブラウザの別ウィンドウで開く（2026-12-10 Kota指示の「ウィンドウ」の正体）。
+     親ウィンドウとは localStorage の郵便受けで対象を受け渡す。
+     ポップアップがブロックされた場合は false を返し、ページ内の窓に切り替える */
+  var KG_EDITOR_WIN_REQ = 'kg_editor_win_req_v1';
+  function keOpenInBrowserWindow(id) {
+    try { localStorage.setItem(KG_EDITOR_WIN_REQ, JSON.stringify({ id: (id == null ? null : id), ts: Date.now() })); } catch (err) {}
+    var w = null;
+    try { w = window.open(location.pathname + '?kewin=1', 'kg-editor-win', 'popup=yes,width=860,height=920'); } catch (err) {}
+    if (w) { try { w.focus(); } catch (err) {} return true; }
+    return false;
   }
   function keApplyPopupClass() {
     var on = kePopupMode();
@@ -3596,9 +3612,13 @@ function normalizeTimeLabel(s) {
     if (dlg.open) return;
     if (kePopupMode()) dlg.show(); else dlg.showModal();
   }
-  function openEditor() { loadDictNames(); resetEditorForm(); applyEditorGate(); refreshDraftBar(); jumpProgress(); keShowDialog(); }
+  function openEditor() {
+    if (kePopupMode() && keOpenInBrowserWindow(null)) return;
+    loadDictNames(); resetEditorForm(); applyEditorGate(); refreshDraftBar(); jumpProgress(); keShowDialog();
+  }
   /* 詳細モーダルからの導線: 対象イベントがセット済みの状態で開く */
   window.KGEditorOpenWithId = function (id, focusId) {
+    if (kePopupMode() && keOpenInBrowserWindow(id)) return;
     loadDictNames(); resetEditorForm(); applyEditorGate(); refreshDraftBar();
     /* ポップアップ時は、詳細モーダルの下に隠れないよう詳細を閉じてから開く */
     if (kePopupMode() && !dlg.open) { try { if (typeof window.closeModal === 'function') window.closeModal(); } catch (err) {} }
@@ -3616,6 +3636,21 @@ function normalizeTimeLabel(s) {
       setTimeout(function () { el.style.outline = ''; }, 2600);
     }, 400);
   };
+  if (keInEditorWin()) {
+    var keWinLastTs = 0;
+    var keWinProcess = function () {
+      try {
+        var raw = localStorage.getItem(KG_EDITOR_WIN_REQ); if (!raw) return;
+        var req = JSON.parse(raw); if (!req || !req.ts || req.ts <= keWinLastTs) return;
+        keWinLastTs = req.ts;
+        if (req.id == null) openEditor(); else window.KGEditorOpenWithId(req.id);
+      } catch (err) {}
+    };
+    window.addEventListener('storage', function (ev2) { if (ev2.key === KG_EDITOR_WIN_REQ) keWinProcess(); });
+    var keWinTries = 0;
+    var keWinBoot = function () { keWinTries++; keWinProcess(); if (!dlg.open && keWinTries < 12) setTimeout(keWinBoot, 700); };
+    setTimeout(keWinBoot, 600);
+  }
   var headerBtn = document.getElementById('kg-editor-open');
   function refreshEditorEntry() { if (headerBtn) headerBtn.hidden = false; }
   if (headerBtn) { headerBtn.onclick = openEditor; refreshEditorEntry(); }

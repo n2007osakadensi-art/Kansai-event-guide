@@ -1957,7 +1957,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v736';
+  window.__kgShell='v737';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -6148,6 +6148,10 @@ function changeStampsOf(ev){
     var detail= st.text.indexOf(label)===0? st.text.slice(label.length).trim() : "";
     if(!detail) detail= stampChangeDetail(ev, kind);
     return {label:label, detail:detail};
+  }).filter(function(c, i, arr){
+    /* 会場変更と会場補足変更が同じ詳細（当初→現在）なら、具体的な補足側を残す */
+    if(c.label!=="会場変更" || !c.detail) return true;
+    return !arr.some(function(o){ return o.label==="会場補足変更" && o.detail===c.detail; });
   });
 }
 function changeLineHTML(ev){
@@ -6290,16 +6294,33 @@ async function stampSendSetting(ev, val){
    hasCancelChange と同じ流儀で、条件文の角括弧（雨天決行・荒天中止・〜の場合）は
    実施記録とみなさない。優先順位は 雨天中止＞中止＞延期＞完売 */
 function stampSuppLine(ln){
-  /* 会場補足（施設内のスペース・階）の変更行か: 補足系の語＋「変更」＋矢印 */
-  if(ln.indexOf("→")<0 || ln.indexOf("変更")<0) return false;
-  return /(補足|スペース|フロア|階)/.test(ln);
+  /* 会場補足（施設内のスペース・階）の変更行か。長い備考行では無関係な
+     矢印（特典の流れ・料金など）が同居するので、補足系の語が矢印の
+     近くにある場合だけを拾う */
+  if(ln.indexOf("→")<0) return false;
+  if(/会場補足変更|スペース変更|フロア変更|補足変更/.test(ln)) return true;
+  if(ln.indexOf("会場補足")>=0) return true;
+  return /(補足|スペース|フロア|階)[^\s：、。（(【】→]{0,12}→/.test(ln) && ln.indexOf("変更")>=0;
+}
+function stampOrigDetail(ev, kind){
+  /* 「会場変更（当初：1階 阪急側イベントスペース）」の形だけを対象にする。
+     当初は出演者変更・受付方法など無関係な文脈にも頻出するため、それ以外は拾わない */
+  var b=String(ev.notes||"")+"\n"+String(ev.description||"");
+  var m=/会場変更（当初[：:]?\s*([^、。／\n）)]{2,24})/.exec(b);
+  if(!m) return "";
+  var cur= kind==="supp"? (ev.vs||"") : (ev.vs || ev.venue || "");
+  if(kind==="venue" && !ev.vs) cur= ev.venue || "";
+  cur=String(cur||"").trim();
+  var old=m[1].trim();
+  if(!cur || !old || cur===old || cur.indexOf(old)>=0) return "";
+  return old+"→"+cur;
 }
 function stampChangeDetail(ev, kind){
   var lines=(String(ev.notes||"")+"\n"+String(ev.description||"")+"\n"+String(ev.title||"")).split("\n");
   for(var i=0;i<lines.length;i++){
     var ln=lines[i];
     var hit;
-    if(kind==="supp") hit= stampSuppLine(ln);
+    if(kind==="supp") hit= (ln.indexOf("会場補足")>=0);
     else if(kind==="venue") hit= (ln.indexOf("会場")>=0 || ln.indexOf("場所")>=0) && !stampSuppLine(ln);
     else hit= (ln.indexOf("時間")>=0 || ln.indexOf("開演")>=0 || ln.indexOf("開場")>=0);
     if(!hit) continue;
@@ -6310,6 +6331,7 @@ function stampChangeDetail(ev, kind){
       return L+"→"+R;
     }
   }
+  if(kind==="venue" || kind==="supp"){ var od2=stampOrigDetail(ev, kind); if(od2) return od2; }
   return "";
 }
 function evStampAutoList(ev){
@@ -6332,8 +6354,20 @@ function evStampAutoList(ev){
   }
   if(!rain && b.indexOf("開催中止")>=0) cancel=true;
   if(b.indexOf("会場が変更になりました")>=0 || b.indexOf("会場変更のお知らせ")>=0) venue=true;
+  /* 実態の書き方（2026-12-10）: 「雨天予報により会場変更（当初：…）」のような
+     文の形でも拾う。可能性・仮定の言及（〜の可能性、考えられます、〜の場合）と
+     営業時間の変更は対象外にする */
+  if(!venue || !time){
+    var sents=b.split(/[。／\n]/);
+    for(var qi=0; qi<sents.length; qi++){
+      var sn=sents[qi];
+      if(/可能性|考えられ|の場合|ことがあります|雨天時|荒天時|他イベント|別イベント|別公演/.test(sn)) continue;
+      if(!venue && sn.indexOf("会場変更")>=0) venue=true;
+      if(!time && sn.indexOf("時間変更")>=0 && sn.indexOf("営業時間")<0) time=true;
+    }
+  }
   if(b.indexOf("会場補足変更")>=0 || b.indexOf("スペース変更")>=0) supp=true;
-  if(!supp){ var sl=b.split("\n"); for(var si=0;si<sl.length;si++){ if(stampSuppLine(sl[si])){ supp=true; break; } } }
+  if(!supp && stampOrigDetail(ev, "supp")) supp=true;
   if(b.indexOf("時間変更のお知らせ")>=0 || b.indexOf("開演時間が変更になりました")>=0 || b.indexOf("開場時間が変更になりました")>=0) time=true;
   var out=[];
   if(rain) out.push({text:"雨天中止", cls:"st-cancel"});
@@ -10518,9 +10552,24 @@ if(vk) return '<button type="button" class="tt-row tt-head tt-head-link" data-ve
 return '<div class="tt-row tt-head"><span>'+esc(label)+'</span></div>';
 }
 function ttBandCls(){ var b=(typeof prefs!=="undefined" && prefs.ttBand) || "accent"; return (b && b!=="accent")? " ttband-"+b : ""; }
+function ttBlockHeads(rows){
+/* 「Aブロック」のような部と同義のブロック名が行頭に繰り返し付いている場合、
+   ブロックごとに1つの見出しへ集約する（2026-12-10 Kota指示: 演者ごとに
+   表記する必要はない）。戻り値: {heads:{開始行:見出し文字}, strips:{行:外す接頭辞}} */
+var heads={}, strips={};
+var infos=rows.map(function(r){ var pp=descRowParts(r); var tx=(pp.label&&pp.text)?(pp.label+" "+pp.text):(pp.text||pp.label||""); var m=/^(第?[A-ZＡ-Ｚ0-9０-９]{1,3}ブロック)([\s　]+)/.exec(tx||""); return m? {bk:m[1], full:m[1]+m[2]} : null; });
+var i=0;
+while(i<infos.length){
+  if(!infos[i]){ i++; continue; }
+  var j=i; while(j+1<infos.length && infos[j+1] && infos[j+1].bk===infos[i].bk) j++;
+  if(j-i+1>=2){ heads[i]=infos[i].bk; for(var k=i;k<=j;k++) strips[k]=infos[k].full; }
+  i=j+1;
+}
+return {heads:heads, strips:strips};
+}
 function ttDetailHTML(ev, desc, myActs, myPicked, nowInfo){
 var stages=(desc.stages && desc.stages.length)? desc.stages: null;
-if(!stages) return '<div class="tt'+ttBandCls()+'">'+desc.rows.map(function(r, ri){ return ttRowHTML(ev, r, ri, myActs, myPicked, nowInfo, "");}).join("")+'</div>';
+if(!stages){ var bh=ttBlockHeads(desc.rows); return '<div class="tt'+ttBandCls()+'">'+desc.rows.map(function(r, ri){ var hd=bh.heads[ri]? '<div class="tt-row tt-head"><span>'+esc(bh.heads[ri])+'</span></div>' : ""; return hd+ttRowHTML(ev, r, ri, myActs, myPicked, nowInfo, bh.strips[ri]||""); }).join("")+'</div>'; }
 var total=0; stages.forEach(function(s){ total+=(s.rows||[]).length;});
 var html='<div class="tt'+ttBandCls()+'">';
 if(total===desc.rows.length){
@@ -18505,7 +18554,7 @@ function renderSettings(){
     h+='<button type="button" class="set-row" data-set-tlpcstyle="'+o[0]+'"><span>'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+(((prefs.tlPcStyle||"popup")===o[0])?'<span class="set-state on">選択中</span>':"")+'</button>';
   });
   h+='<div class="set-sub" style="padding:8px 2px 2px">新規作成・編集画面の表示（PCのみ）</div>';
-  [["popup","ポップアップ","別ウィンドウのように浮くパネルで出し、ページを見ながら編集できます（ドラッグで移動もできます）"],["full","全画面（従来）","画面いっぱいに広げて出します"]].forEach(function(o){
+  [["popup","ポップアップ","ブラウザの別ウィンドウで開きます（手前に置いて、ブラウザのタブを切り替えても残ります）"],["full","全画面（従来）","画面いっぱいに広げて出します"]].forEach(function(o){
     h+='<button type="button" class="set-row" data-set-editorpcstyle="'+o[0]+'"><span>'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+(((prefs.editorPcStyle||"popup")===o[0])?'<span class="set-state on">選択中</span>':"")+'</button>';
   });
   h+=togRow("detailrelated", "関連イベントを表示", "イベント詳細の関連イベントです", !prefs.detailRelatedOff);
