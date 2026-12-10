@@ -18,7 +18,7 @@
     '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><h2 id="kg-account-title" style="font-size:19px;margin:0">ログイン・同期</h2><button id="kg-account-close" type="button" aria-label="閉じる" style="min-width:44px">✕</button></div>' +
     '<p id="kg-account-status" role="status" aria-live="polite"></p>' +
     '<div id="kg-webview-warn" hidden style="border:1px solid #c0392b;border-radius:10px;padding:10px 12px;margin:8px 0"><p style="margin:0 0 6px;font-weight:700">アプリ内ブラウザではログインできません</p><p style="font-size:13px;margin:0 0 8px">Xなどのアプリの中で開いたページでは、Google本人確認が使えません。ログインしても、いつものブラウザに情報は引き継がれません。通常のブラウザ（Safari／Chrome）で開き直してください。</p><p style="margin:0"><button id="kg-webview-copy" type="button">このページのURLをコピー</button> <a id="kg-webview-open" href="#" hidden>ブラウザで開く（Android）</a></p></div>' +
-    '<div id="kg-sync-panel" hidden><p id="kg-sync-last" style="font-size:13px;margin:4px 0"></p><p id="kg-sync-cloud" style="font-size:13px;margin:4px 0"></p><p id="kg-sync-err" style="font-size:13px;margin:4px 0;color:#b03a2e"></p><p id="kg-sync-note" style="font-size:13px;margin:4px 0">同期は自動でも行われます（変更時・約45秒ごと・アプリを離れる時）。確実に反映したいときは、このボタンで今すぐ同期できます。</p><button id="kg-sync-now" type="button">今すぐ同期する</button><p style="margin:8px 0 4px"><button id="kg-sync-write" type="button">クラウドへ書き込む</button> <button id="kg-sync-read" type="button">クラウドから読み込む</button></p><p id="kg-sync-verify" style="font-size:13px;margin:4px 0"></p><label style="font-size:13px;display:block;margin:6px 0"><input type="checkbox" id="kg-sync-auto-off"> 自動同期を止める（手動だけにする）</label></div>' +
+    '<div id="kg-sync-panel" hidden><p id="kg-sync-last" style="font-size:13px;margin:4px 0"></p><p id="kg-sync-cloud" style="font-size:13px;margin:4px 0"></p><p id="kg-sync-err" style="font-size:13px;margin:4px 0;color:#b03a2e"></p><p id="kg-sync-note" style="font-size:13px;margin:4px 0">同期は自動で行われます（設定変更時は約1秒後、その他は約45秒ごと・アプリを離れる時）。手動ボタンは、反映を確認したいときやおかしいときの保険です。</p><button id="kg-sync-now" type="button">今すぐ同期する</button><p style="margin:8px 0 4px"><button id="kg-sync-write" type="button">クラウドへ書き込む</button> <button id="kg-sync-read" type="button">クラウドから読み込む</button></p><p id="kg-sync-verify" style="font-size:13px;margin:4px 0"></p><label style="font-size:13px;display:block;margin:6px 0"><input type="checkbox" id="kg-sync-auto-off"> 自動同期を止める（手動だけにする）</label></div>' +
     '<div id="kg-account-off" hidden><p>ログインの接続設定はまだ完了していません。現在の推し・お気に入りはこの端末だけに保存されます。</p></div>' +
     '<div id="kg-login-form" hidden><p>Googleアカウントでログインします（ログインすると、推し・お気に入りの同期も始まります）。</p><button id="kg-google-login" type="button">Googleでログイン</button></div>' +
     '<div id="kg-account-user" hidden><p id="kg-email-display"></p><p>推し・お気に入り・マイリスト・行きたい／気になる・フォロー・好みなどをこのアカウントに同期します。回しプランはこの情報から作られます。</p><button id="kg-refresh" type="button">クラウドから再読み込み</button> <button id="kg-signout" type="button">ログアウト</button><span id="kg-signout-confirm" hidden> <span style="font-size:13px">ログアウトすると、この端末内のデータをすべて消去します。アカウントのデータは残ります。</span> <button id="kg-signout-yes" type="button">ログアウトする</button> <button id="kg-signout-no" type="button">やめる</button></span></div>' +
@@ -520,7 +520,7 @@
   async function withBypass(fn){ manualBypass=true; try{ return await fn(); } finally{ manualBypass=false; } }
   function syncAutoRender(){
     var cb=$('kg-sync-auto-off'); if(cb) cb.checked=syncAutoOff();
-    var nt=$('kg-sync-note'); if(nt) nt.textContent = syncAutoOff() ? '自動同期はオフです。変更は自動で送られません。「クラウドへ書き込む」「クラウドから読み込む」は手動で実行できます。' : '同期は自動でも行われます（変更時・約45秒ごと・アプリを離れる時）。確実に反映したいときは、このボタンで今すぐ同期できます。';
+    var nt=$('kg-sync-note'); if(nt) nt.textContent = syncAutoOff() ? '自動同期はオフです。変更は自動で送られません。「クラウドへ書き込む」「クラウドから読み込む」は手動で実行できます。' : '同期は自動で行われます（設定変更時は約1秒後、その他は約45秒ごと・アプリを離れる時）。手動ボタンは、反映を確認したいときやおかしいときの保険です。';
   }
   function resumeAutoSync(){
     if(user && !initialized && fbUser){ setupSession({user:{id:fbUser.uid, email:fbUser.email}}); }
@@ -655,7 +655,7 @@
      Google=主軸はシートの g:{uidハッシュ} 行、保険は users/{uid}/userdata/main。
      取り込みは原則「統合」（和集合）で、端末のデータを勝手に消さない。
      反映は localStorage へ書いて1回だけ再読込 */
-  var UD_KEYS={want:'kg_trial_want_events_v1',interest:'kg_trial_interest_events_v1',lists:'kg_trial_lists_v1',follows:'kg_trial_follows_v1',prefs:'kg_trial_prefs_v1',profiles:'kg_filter_profiles_v1',learned:'kg_trial_learn_v1',showEnded:'kg_trial_show_ended',plans:'kg_trial_plans_v1',plan:'kg_trial_plan_v1',cals:'kg_trial_calendars_v1',words:'kg_trial_saved_words_v1',heat:'kg_trial_heat_v1',memos:'kg_trial_memos_v1',siglog:'kg_trial_siglog_v1',ssettings:'kg_search_settings_v1',aliases:'kg_my_aliases_v1',snippets:'kg_snippets_v1',mytt:'kg_mytt_v1',myttpins:'kg_mytt_pins_v1',ttf:'kg_ttf_v1',views:'kg_viewcnt_v1',logs:'kg_eventlog_v1'};
+  var UD_KEYS={want:'kg_trial_want_events_v1',interest:'kg_trial_interest_events_v1',lists:'kg_trial_lists_v1',follows:'kg_trial_follows_v1',prefs:'kg_trial_prefs_v1',prefsMeta:'kg_prefs_meta_v1',profiles:'kg_filter_profiles_v1',learned:'kg_trial_learn_v1',showEnded:'kg_trial_show_ended',plans:'kg_trial_plans_v1',plan:'kg_trial_plan_v1',cals:'kg_trial_calendars_v1',words:'kg_trial_saved_words_v1',heat:'kg_trial_heat_v1',memos:'kg_trial_memos_v1',siglog:'kg_trial_siglog_v1',ssettings:'kg_search_settings_v1',aliases:'kg_my_aliases_v1',snippets:'kg_snippets_v1',mytt:'kg_mytt_v1',myttpins:'kg_mytt_pins_v1',ttf:'kg_ttf_v1',views:'kg_viewcnt_v1',logs:'kg_eventlog_v1'};
 
   /* 端末ローカル設定のクラウド控え（v588、Kota指摘「ログアウトするとドックなどの設定が戻る」）:
      ドック・上部タブ・画像デザイン・マイTTの表示状態など、従来は同期対象外だった
@@ -712,6 +712,7 @@
       lists:udArr(udParse(UD_KEYS.lists,[])),
       follows:udParse(UD_KEYS.follows,{venues:[],organizers:[]}),
       prefs:udParse(UD_KEYS.prefs,null),
+      prefsMeta:udParse(UD_KEYS.prefsMeta,{}),
       profiles:udArr(udParse(UD_KEYS.profiles,[])),
       learned:udParse(UD_KEYS.learned,null),
       showEnded:localStorage.getItem(UD_KEYS.showEnded)==='1',
@@ -749,12 +750,31 @@
     });
     out.lists=lists;
     out.follows={ venues:udUnion((local.follows||{}).venues,(cloud.follows||{}).venues), organizers:udUnion((local.follows||{}).organizers,(cloud.follows||{}).organizers) };
-    var lp=local.prefs||{}, cp=cloud.prefs||{}, prefs=udClone(cp);
-    Object.keys(lp).forEach(function(k){ prefs[k]=lp[k]; });
-    ['cats','artists','prefs','areas','dismissed'].forEach(function(k){ prefs[k]=udUnion(lp[k],cp[k]); });
-    prefs.detailDaySwitchModes=Object.assign({}, (cp.detailDaySwitchModes||{}), (lp.detailDaySwitchModes||{}));
-    ['onboarded','free','weekend','collab'].forEach(function(k){ prefs[k]=!!(lp[k]||cp[k]); });
+    /* 設定は項目ごとに変更時刻で比べ、新しい方を勝ちとする（v778）。
+       時刻が無い旧データ同士は従来どおり端末側を優先し、選択系は和集合で消さない */
+    var lp=local.prefs||{}, cp=cloud.prefs||{}, lm=local.prefsMeta||{}, cm=cloud.prefsMeta||{}, prefs={}, prefsMeta={};
+    var prefKeys={};
+    [lp,cp,lm,cm].forEach(function(o){ Object.keys(o||{}).forEach(function(k){ prefKeys[k]=1; }); });
+    Object.keys(prefKeys).forEach(function(k){
+      var lt=Number(lm[k])||0, ct=Number(cm[k])||0;
+      prefsMeta[k]=Math.max(lt,ct);
+      if(ct>lt && k in cp) prefs[k]=udClone(cp[k]);
+      else if(k in lp) prefs[k]=udClone(lp[k]);
+      else if(k in cp) prefs[k]=udClone(cp[k]);
+      if(!lt && !ct){
+        if(['cats','artists','prefs','areas','dismissed'].indexOf(k)>=0) prefs[k]=udUnion(lp[k],cp[k]);
+        else if(k==='detailDaySwitchModes') prefs[k]=Object.assign({}, (cp.detailDaySwitchModes||{}), (lp.detailDaySwitchModes||{}));
+        else if(['onboarded','free','weekend','collab'].indexOf(k)>=0) prefs[k]=!!(lp[k]||cp[k]);
+      }
+    });
+    /* v750 の一回限り戻しは、どちらかで済んでいれば済んだものとして扱う。
+       済んでいない端末の初期値で、アカウント側の開き方を上書きしない */
+    if(cp.stab750 && !lp.stab750){
+      ['pcOpenMode','editorPcStyle','tlPcStyle'].forEach(function(k){ if(k in cp) prefs[k]=udClone(cp[k]); });
+    }
+    prefs.stab750=!!(lp.stab750||cp.stab750);
     out.prefs=prefs;
+    out.prefsMeta=prefsMeta;
     var profs=(local.profiles||[]).map(udClone);
     (cloud.profiles||[]).forEach(function(row){ if(!row||typeof row.name!=='string')return; var i=profs.findIndex(function(x){return x.name===row.name;}); if(i>=0) profs[i]=udClone(row); else profs.push(udClone(row)); });
     out.profiles=profs.slice(0,30);
@@ -872,6 +892,8 @@
       safeSet(UD_KEYS.lists, JSON.stringify(d.lists||[]));
       safeSet(UD_KEYS.follows, JSON.stringify(d.follows||{venues:[],organizers:[]}));
       if(d.prefs) safeSet(UD_KEYS.prefs, JSON.stringify(d.prefs));
+      if(d.prefsMeta && typeof d.prefsMeta==='object') safeSet(UD_KEYS.prefsMeta, JSON.stringify(d.prefsMeta));
+      if(d.prefs && window.kgReloadPrefsFromStorage) window.kgReloadPrefsFromStorage();
       safeSet(UD_KEYS.profiles, JSON.stringify(d.profiles||[]));
       if(d.learned) safeSet(UD_KEYS.learned, JSON.stringify(d.learned));
       safeSet(UD_KEYS.showEnded, d.showEnded? '1':'0');
@@ -916,8 +938,22 @@
       return false; }
     finally{ udBusy=false; }
   }
+  var udPushSoonTimer=null;
+  function udPushSoon(){
+    if(syncSuspended()) return;
+    if(udPushSoonTimer) clearTimeout(udPushSoonTimer);
+    udPushSoonTimer=setTimeout(function(){ udPushSoonTimer=null; udPushNow(); }, 700);
+  }
+  window.kgUdPushSoon=udPushSoon;
   function udArmWatchers(){
     if(udArmWatchers.done) return; udArmWatchers.done=true;
+    window.addEventListener('kg:prefs-change', udPushSoon);
+    window.addEventListener('storage', function(e){
+      if(e.key===UD_KEYS.prefs || e.key===UD_KEYS.prefsMeta){
+        if(window.kgReloadPrefsFromStorage) window.kgReloadPrefsFromStorage();
+        udPushSoon();
+      }
+    });
     setInterval(function(){ udPushNow(); }, 45000);
     window.addEventListener('online', function(){ udPushNow(); }); /* v382: 再接続で同期待ちを送る */
     document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='hidden') udPushNow(); });

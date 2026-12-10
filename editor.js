@@ -185,7 +185,7 @@
     field('エリア（市区町村）', '<input id="ke-area" type="text">') +
     '</div>' +
     sec('8 料金・チケット') +
-    field('料金（例：前売 3,500円／当日 4,000円（ドリンク代別））', '<input id="ke-price" type="text"><p style="margin:6px 0 0"><button id="ke-price-fix" type="button">表記を整える（円表記に統一）</button> <button id="ke-price-door500" type="button">当日+500円</button> <button id="ke-price-door1000" type="button">当日+1,000円</button></p><p style="margin:4px 0 0;font-size:12px;color:#888">「当日+○○円」は前売の金額にその額を足した当日料金を入れます（当日があれば置き換え）。区分ごとに書かれた料金では区分ごとに入れます。前売・当日以外の券種がある場合は対象外です。</p>') +
+    field('料金（例：前売り 3,500円／当日 4,000円（ドリンク代別））', '<input id="ke-price" type="text"><p style="margin:6px 0 0"><button id="ke-price-fix" type="button">表記を整える</button> <button id="ke-price-door500" type="button">当日+500円</button> <button id="ke-price-door1000" type="button">当日+1,000円</button></p><p style="margin:4px 0 0;font-size:12px;color:#888">料金は欄を離れたときと保存時に自動で整えます（ADV／DOOR→前売り／当日、¥→円表記）。VIP・女性・学生などの区分と別途料金は残します。「当日+○○円」は区分ごとに当日料金を入れます（当日があれば置き換え）。</p>') +
     '<p class="mini" style="margin:8px 0 2px">ドリンク表記：</p><div id="ke-drink-chips" class="ke-chips"></div>' +
     '<p class="mini" style="margin:6px 0 2px">定型文：</p><div id="ke-price-chips" class="ke-chips"></div>' +
     '<label class="chk"><input id="ke-isfree" type="checkbox"> 無料イベント（観覧・入場無料）</label>' +
@@ -1001,6 +1001,11 @@
     el.textContent = '料金区分（参考表示）: ' + (PC_LABEL[pc] || '未区分') + ' — 保存時にガイド側で自動判定されます（編集はできません）。';
   }
   $('ke-price').addEventListener('input', updatePcAuto);
+  $('ke-price').addEventListener('blur', function () {
+    var el = $('ke-price'); var v = normalizePriceText(el.value.trim());
+    if (v !== el.value) { el.value = v; scheduleDraftSave(); }
+    updatePcAuto();
+  });
   $('ke-isfree').addEventListener('change', updatePcAuto);
   /* 時刻の表示文: 入力欄を離れた時点で表記を自動統一し（OPEN→開場など）、
      開始・終了時刻が空なら表示文から自動入力する（手入力済みは上書きしない） */
@@ -1054,7 +1059,9 @@
   })();
   /* ---------- 時刻・料金の表記統一（Kota指示 2026-12-02、仕様 docs/specs/notation-normalize-spec-20261202.md） ----------
      時刻: 送信時に timeLabel を 開場／開演 表記へ自動変換する（冪等：日本語表記はそのまま）。
-     料金: 「表記を整える」ボタンを押した時だけ円表記へ書き換える（送信時の自動変換はしない）。 */
+     料金: 欄を離れた時と送信時に自動で表記を整える（Kota 2026-12-10）。
+     ADV／DOOR・¥・前売券／当日券などを前売り／当日・円表記へそろえ、
+     VIP・女性・学生などの区分と別途料金は消さずに残す。 */
   /* 時刻ラベルの自動統一（スペース版・GASと同じルール）:
      どんな表記でも「開場HH:MM 開演HH:MM」へ。変換規則の正本は
      GAS側 kgNormalizeTimeLabel_ と同一に保つ */
@@ -1089,21 +1096,71 @@ function normalizeTimeLabel(s) {
     return t;
   }
   function commaNum(n) { return String(parseInt(String(n).replace(/,/g, ''), 10)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
-  function normalizePriceText(s) {
-    if (!s) return s;
-    var t = String(s).replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
-    /* ADV/DOOR 表記を前売り/当日へ（Kota 2026-12-10）。価格が続くときだけ
-       変換し、区切りは／に統一する */
-    t = t.replace(/\bADV(?=[\s　]*[:：.]?[\s　]*[¥￥]?[\s　]*\d)/gi, '前売り');
-    t = t.replace(/アドバンス(?=[\s　]*[:：.]?[\s　]*[¥￥]?[\s　]*\d)/g, '前売り');
-    t = t.replace(/\bDOOR(?=[\s　]*[:：.]?[\s　]*[¥￥]?[\s　]*\d)/gi, '当日');
-    t = t.replace(/(前売り|当日)[\s　]*[:：.][\s　]*(?=[¥￥]?\d)/g, '$1 ');
-    t = t.replace(/[¥￥]\s*([0-9][0-9,]*)\s*円?/g, function (_, n) { return commaNum(n) + '円'; });
-    t = t.replace(/([0-9][0-9,]*)\s*(?:yen|YEN|Yen)\s*円?/g, function (_, n) { return commaNum(n) + '円'; });
-    t = t.replace(/(\d{1,3}(?:,\d{3})+|\d{3,})(?![0-9円年])/g, function (n) { return commaNum(n) + '円'; });
-    t = t.replace(/[\s　]*[\/／][\s　]*(?=(?:前売り|当日))/g, '／');
-    t = t.replace(/(円)[\s　]*(?=(?:前売り|当日)[\s　]*\d)/g, '$1／');
-    return t;
+  function normalizePriceText(s){
+    if(!s) return s;
+    var t=String(s).trim();
+    if(!t) return t;
+    t=t.replace(/[Ａ-Ｚａ-ｚ０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0xFEE0);})
+       .replace(/￥/g,'¥').replace(/，/g,',').replace(/＋/g,'+');
+    var ADV='前売り';
+    var DOOR='当日';
+    var advAlias='(?:ADVANCE\\s*TICKET|ADVANCE|ADV|アドバンス|前売り券|前売券|前売り料金|前売料金|前売り|前売)';
+    var doorAlias='(?:DOOR\\s*TICKET|DOOR|当日券料金|当日料金|当日券|当日)';
+    var amountCore='(?:¥\\s*)?([0-9][0-9,]*)\\s*(?:円|yen|YEN|Yen)?';
+    function fmtAmount(n){ return commaNum(n)+'円'; }
+    // 1万円 / 1万2千円 / 3千円
+    t=t.replace(/([0-9]+)万(?:([0-9]+)千)?円/g,function(_,man,sen){return fmtAmount(String((+man)*10000+(sen?(+sen)*1000:0)));});
+    t=t.replace(/([0-9]+)千円/g,function(_,sen){return fmtAmount(String((+sen)*1000));});
+    // 金額（ADV）/ 金額（当日券）形式をラベル先行へ
+    t=t.replace(new RegExp(amountCore+'\\s*[（(]\\s*'+advAlias+'\\s*[）)]','gi'),function(_,n){return ADV+' '+fmtAmount(n);});
+    t=t.replace(new RegExp(amountCore+'\\s*[（(]\\s*'+doorAlias+'\\s*[）)]','gi'),function(_,n){return DOOR+' '+fmtAmount(n);});
+    // 予約は当日と対になっている場合だけ前売りとして扱う（予約特典などは触らない）
+    if(new RegExp(doorAlias+'\\s*[:：.=]?\\s*(?:¥\\s*)?[0-9]','i').test(t)){
+      t=t.replace(new RegExp('予約(?:券|料金)?(?=\\s*[:：.=]?\\s*(?:¥\\s*)?[0-9])','g'),ADV);
+    }
+    // ラベル変換。金額または無料が続く場合だけ。
+    t=t.replace(new RegExp('(^|[^A-Za-z])'+advAlias+'(?=\\s*[:：.=]?\\s*(?:¥\\s*)?[0-9])','gi'),function(_,pre){return pre+ADV;});
+    t=t.replace(new RegExp('(^|[^A-Za-z])'+doorAlias+'(?=\\s*[:：.=]?\\s*(?:¥\\s*)?[0-9])','gi'),function(_,pre){return pre+DOOR;});
+    // 女性料金・学生料金・一般料金などは区分名だけ残す
+    t=t.replace(/(VIP|VVIP|一般|通常|女性|男性|学生|大学生|高校生|中学生|小学生|大人|小人|子ども|子供|シニア|会員|非会員|優先|前方|指定席|自由席|立見席|立見|配信|アーカイブ)料金(?=\s*[:：.=]?\s*(?:¥\s*)?[0-9])/gi,'$1');
+    // ラベル直後のコロン・ドット・イコールを空白へ
+    t=t.replace(new RegExp('('+ADV+'|'+DOOR+'|VIP|VVIP|一般|通常|女性|男性|学生|大学生|高校生|中学生|小学生|大人|小人|子ども|子供|シニア|会員|非会員|優先|前方|指定席|自由席|立見席|立見|配信|アーカイブ)\\s*[:：.=]\\s*(?=(?:¥\\s*)?[0-9])','gi'),'$1 ');
+    // ¥ / yen 表記を円表記へ
+    t=t.replace(/¥\s*([0-9][0-9,]*)\s*円?/g,function(_,n){return fmtAmount(n);});
+    t=t.replace(/([0-9][0-9,]*)\s*(?:yen|YEN|Yen)\s*円?/g,function(_,n){return fmtAmount(n);});
+    // 既に円が付いている金額のカンマをそろえる
+    t=t.replace(/([0-9][0-9,]*)\s*円/g,function(_,n){return fmtAmount(n);});
+    // ラベル直後の裸の金額にも円を付ける。VIP・女性・学生などの区分も同じ。
+    var labelSrc='(?:'+ADV+'|'+DOOR+'|VIP|VVIP|S席|A席|B席|C席|指定席|自由席|立見席|立見|優先入場|優先|前方エリア|前方|一般|通常|女性|男性|学生|大学生|高校生|中学生|小学生|未就学児|キッズ|各部|大人|小人|子ども|子供|シニア|会員|非会員|配信|アーカイブ|特典付き|グッズ付き|通し券|通し|ペア券|親子券)';
+    t=t.replace(new RegExp('('+labelSrc+')\\s*無料','gi'),'$1 無料');
+    t=t.replace(new RegExp('('+labelSrc+')\\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?![0-9,円])','gi'),function(_,label,n){return label+' '+fmtAmount(n);});
+    // FREE / 0円
+    t=t.replace(/(^|[^A-Za-z])FREE(?=$|[^A-Za-z])/gi,'$1無料');
+    t=t.replace(new RegExp('('+labelSrc+'|入場|観覧)\\s*0円','gi'),'$1 無料');
+    t=t.replace(/(入場|観覧)\s+無料/g,'$1無料');
+    // 区分と前売り・当日の間、ラベルと金額の間を半角スペースにそろえる
+    t=t.replace(new RegExp('('+labelSrc+')\\s*('+ADV+'|'+DOOR+')\\s*([0-9][0-9,]*円)','gi'),'$1 $2 $3');
+    t=t.replace(new RegExp('(^|[／/、;；|｜\\s（(])('+ADV+'|'+DOOR+')\\s*([0-9][0-9,]*円)','g'),'$1$2 $3');
+    t=t.replace(new RegExp('('+labelSrc+')\\s*([0-9][0-9,]*円)','gi'),'$1 $2');
+    // ドリンク表記
+    t=t.replace(/([+])\s*([12])\s*D(?![0-9A-Za-z])/gi,'+$2D');
+    t=t.replace(/(円)\s*\+([12]D)(?=$|[^0-9A-Za-z])/gi,'$1（+$2）');
+    t=t.replace(/1ドリンク別(?=$|[）)／/、;；|｜\s])/g,'ドリンク代別');
+    t=t.replace(/ドリンク別(?=$|[）)／/、;；|｜\s])/g,'ドリンク代別');
+    t=t.replace(/別途\s*1ドリンク\s*([0-9][0-9,]*円)/g,'別途1ドリンク$1');
+    t=t.replace(/別途\s*ドリンク代\s*([0-9][0-9,]*円)/g,'別途ドリンク代$1');
+    // 区切りを／へ。金額・無料・注記の直後に次の区分が続く形も分ける。
+    t=t.replace(/\s*[/|｜;；]\s*/g,'／');
+    t=t.replace(/([0-9]円|無料|）|\))\s+(?=(?:VIP|VVIP|一般|通常|S席|A席|B席|C席|女性|男性|学生|大学生|高校生|中学生|小学生|キッズ|各部|大人|小人|子ども|子供|シニア|会員|非会員|優先|前方|指定席|自由席|立見|配信|アーカイブ|前売り|当日|別途|ドリンク代別|\+[12]D))/gi,'$1／');
+    t=t.replace(/([0-9]円|無料|）|\))(?=(?:VIP|VVIP|一般|通常|S席|A席|B席|C席|女性|男性|学生|大学生|高校生|中学生|小学生|キッズ|各部|大人|小人|子ども|子供|シニア|会員|非会員|優先|前方|指定席|自由席|立見|配信|アーカイブ|前売り|当日|別途|ドリンク代別))/gi,'$1／');
+    t=t.replace(/\s*／\s*/g,'／');
+    t=t.replace(/／{2,}/g,'／').replace(/^／|／$/g,'');
+    // 末尾の別途・ドリンク注記は括弧へ寄せる（区分ごとの注記はそのまま）
+    t=t.replace(/／(別途[^／]+|ドリンク代別|ドリンク代込み|1ドリンク付き|\+[12]D|税込|税別)$/i,'（$1）');
+    // 当日+500円のような増額表記は絶対額にしない
+    t=t.replace(/当日\s*\+\s*([0-9][0-9,]*円)/g,'当日+$1');
+    t=t.replace(/前売り\s*\+\s*([0-9][0-9,]*円)/g,'前売り+$1');
+    return t.replace(/[ \t]{2,}/g,' ').trim();
   }
   (function () {
     var btn = $('ke-price-fix');
@@ -1111,137 +1168,85 @@ function normalizeTimeLabel(s) {
       var el = $('ke-price'); var v = normalizePriceText(el.value);
       if (v !== el.value) { el.value = v; status('料金の表記を整えました。'); }
       else status('料金の表記はすでに整っています。');
-      updatePcAuto();
+      updatePcAuto(); scheduleDraftSave();
     };
     [['ke-price-door500', 500], ['ke-price-door1000', 1000]].forEach(function (pair) {
       var db = $(pair[0]);
       if (db) db.onclick = function () {
         var el = $('ke-price');
         var res = keApplyDoorPricePlus(el.value, pair[1]);
-        if (res.ok) { el.value = res.value; status('当日料金を入れました。'); updatePcAuto(); }
+        if (res.ok) { el.value = res.value; status('当日料金を入れました。'); updatePcAuto(); scheduleDraftSave(); }
         else status(res.message);
       };
     });
   })();
 
-  /* ===== PRICE-PARITY: スペース版の当日料金ヘルパーの移植 ===== */
-  var KE_ADV_LABEL_SRC = "前売り券|前売券|前売り|前売|アドバンス|ADV";
-  var KE_DOOR_LABEL_SRC = "当日券|当日|DOOR";
-  var KE_PRICE_NUM_SRC = "[0-9０-９][0-9０-９,，]*";
-  function keGroupYen(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
-  function keParseAmount(digits) { return Number(String(digits).normalize("NFKC").replace(/,/g, "")); }
-  function keFindOtherTicketType(price) {
-    var t = String(price).normalize("NFKC");
-    if (/VIP/i.test(t)) return "VIP";
-    t = t.replace(/[（(][^（）()]*?(?:ドリンク|[+＋][12]D)[^（）()]*?[）)]/g, "");
-    t = t.replace(/[+＋][12]D/g, "");
-    var segments = t.split(/[／/、;；\n]+/);
-    for (var si = 0; si < segments.length; si++) {
-      var seg = segments[si];
-      var amountRe = /[¥￥]?\s*\d[\d,]*/g;
-      var cursor = 0, m;
-      while ((m = amountRe.exec(seg)) !== null) {
-        var labelText = seg.slice(cursor, m.index);
-        var end = m.index + m[0].length;
-        var suffix = seg.slice(end).match(/^\s*(?:円|yen)/i);
-        if (suffix) end += suffix[0].length;
-        cursor = end; amountRe.lastIndex = end;
-        if (/^\s*D(?![0-9A-Za-z])/.test(seg.slice(end))) continue;
-        var parts = labelText.replace(/[\s　:：・=＝+＋]+$/, "").split(/[\s　/／、,，;；()（）【】「」+＋]+/).filter(Boolean);
-        var word = parts.length ? parts[parts.length - 1] : "";
-        if (!word) continue;
-        if (new RegExp("^(?:" + KE_ADV_LABEL_SRC + ")$", "i").test(word)) continue;
-        if (new RegExp("^(?:" + KE_DOOR_LABEL_SRC + ")$", "i").test(word)) continue;
-        if (/ドリンク|チャージ|税込|税別|入場料|観覧料|料金|別途/.test(word)) continue;
-        if (/^(各|D)$/i.test(word)) continue;
-        if (/^[+＋]?\d*D$/i.test(word) || /D代$/.test(word)) continue;
-        return word;
+  /* ===== 当日料金ヘルパー（区分対応） =====
+     VIP・女性・学生・優先などの区分ごとに当日料金を入れる。
+     配信・別途料金は対象にせず、読み切れない料金は触らない */
+  function keGroupYen(n){return String(n).replace(/\B(?=(?:\d{3})+(?!\d))/g,',');}
+  function keApplyDoorPricePlus(price,plus){
+    var normalized=normalizePriceText(String(price||''));
+    if(!normalized) return {ok:false,message:'料金が未入力のため、当日料金は入力しませんでした。'};
+    var segs=normalized.split('／');
+    var rows=[];
+    for(var i=0;i<segs.length;i++){
+      var raw=segs[i].trim();
+      var m=raw.match(/^(.*?)\s*(前売り|当日)?\s*([0-9][0-9,]*)円((?:（[^）]*）)*)$/);
+      var freeM=!m && raw.match(/^(.*?)\s*(前売り|当日)?\s*無料((?:（[^）]*）)*)$/);
+      if(m || freeM){
+        var mm=m||freeM;
+        var category=String(mm[1]||'').trim();
+        var timing=mm[2]||'';
+        var notes=m? (mm[4]||'') : (mm[3]||'');
+        var noteOnly=/^(別途|ドリンク代|入園料|会場使用料)/.test(category);
+        var excluded=/(配信|アーカイブ)/.test(category);
+        rows.push({raw:raw,category:category,timing:timing,amount:m?Number(String(mm[3]).replace(/,/g,'')):0,free:!m,notes:notes,noteOnly:noteOnly,excluded:excluded,index:i});
+      }else if(/^（.*）$/.test(raw) || /^(別途|ドリンク代|入園料|税込|税別|\+[12]D)/i.test(raw)){
+        rows.push({raw:raw,category:'',timing:'',amount:0,free:false,notes:'',noteOnly:true,excluded:true,index:i});
+      }else{
+        rows.push({raw:raw,category:'',timing:'',amount:0,free:false,notes:'',noteOnly:false,excluded:false,unparsed:true,index:i});
       }
     }
-    return null;
-  }
-  function keApplyTieredDoorPricePlus(price, plus) {
-    var labelSrc = "[^0-9０-９¥￥円／/、,;；・:：=＝\\s　（）()]{1,24}" + "(?:[（(][^（）()]*[）)][^0-9０-９¥￥円／/、,;；・:：=＝\\s　（）()]{0,24})?";
-    var tierRe = new RegExp("(" + labelSrc + ")([\\s　]*[:：=＝]?[\\s　]*[¥￥]?[\\s　]*)(" + KE_PRICE_NUM_SRC + ")(\\s*円)?((?:\\s*[（(][^（）()]*[）)])*)", "g");
-    var tiers = [], prevEnd = 0, m;
-    while ((m = tierRe.exec(price)) !== null) {
-      var gap = price.slice(prevEnd, m.index);
-      if (!/^[\s　／/、,;；・]*$/.test(gap)) return null;
-      var label = (m[1] || "").replace(/[\s　]+/g, "");
-      var digits = m[3] || "";
-      if (!label || !digits) return null;
-      var amountStart = m.index + (m[1] || "").length + (m[2] || "").length;
-      var amountEnd = amountStart + digits.length;
-      var yenEnd = amountEnd + (m[4] || "").length;
-      var norm = label.normalize("NFKC");
-      var doorOf = null, bareDoor = false;
-      if (/^(当日券|当日|DOOR)$/i.test(norm)) bareDoor = true;
-      else if (/当日券$/.test(norm)) doorOf = norm.replace(/当日券$/, "");
-      else if (/当日$/.test(norm)) doorOf = norm.replace(/当日$/, "");
-      tiers.push({ label: norm, amount: keParseAmount(digits), amountStart: amountStart, yenEnd: yenEnd, notes: m[5] || "", doorOf: doorOf, bareDoor: bareDoor });
-      prevEnd = m.index + m[0].length;
-    }
-    if (!/^[\s　／/、,;；・]*$/.test(price.slice(prevEnd))) return null;
-    if (tiers.length < 2) return null;
-    var bases = tiers.filter(function (t) { return t.doorOf == null && !t.bareDoor; });
-    if (!bases.length) return null;
-    for (var ti = 0; ti < tiers.length; ti++) {
-      var t = tiers[ti];
-      if (/^\s*[（(]\s*各/.test(t.notes)) return null;
-      if (/当日共|同額/.test(t.notes)) return null;
-      if (!Number.isFinite(t.amount)) return null;
-      if (t.doorOf == null && !t.bareDoor && t.amount <= 0) return null;
-    }
-    var doorByBase = new Map();
-    for (var i = 0; i < tiers.length; i++) {
-      var tt = tiers[i];
-      if (tt.doorOf == null && !tt.bareDoor) continue;
-      var base;
-      if (tt.bareDoor) {
-        for (var j = i - 1; j >= 0; j--) { var cand = tiers[j]; if (cand.doorOf == null && !cand.bareDoor) { base = cand; break; } }
-      } else {
-        base = bases.find(function (b) { return b.label === tt.doorOf; });
-        if (!base && tt.doorOf) { var suffix = bases.filter(function (b) { return b.label.endsWith(tt.doorOf); }); if (suffix.length === 1) base = suffix[0]; }
-      }
-      if (!base || doorByBase.has(base)) return null;
-      doorByBase.set(base, tt);
-    }
-    var edits = [];
-    bases.forEach(function (base) {
-      var doorText = keGroupYen(base.amount + plus) + "円";
-      var door = doorByBase.get(base);
-      if (door) edits.push({ start: door.amountStart, end: door.yenEnd, text: doorText });
-      else edits.push({ start: base.yenEnd, end: base.yenEnd, text: "／当日" + doorText });
+    var bad=rows.filter(function(r){return (r.unparsed && /[0-9][0-9,]*円|無料/.test(r.raw)) || /円\s*[〜～-]\s*[0-9]/.test(r.raw);});
+    if(bad.length) return {ok:false,message:'料金の区分を読み切れなかったため、当日料金は入力しませんでした。料金は変更していません。'};
+    function keyOf(cat){ return (!cat || cat==='一般' || cat==='通常') ? '' : cat.replace(/\s+/g,''); }
+    var bases=rows.filter(function(r){return !r.noteOnly && !r.excluded && !r.free && r.amount>0 && r.timing!=='当日';});
+    if(!bases.length) return {ok:false,message:'前売り・区分料金の金額が読み取れなかったため、当日料金は入力しませんでした。'};
+    var doors=rows.filter(function(r){return !r.noteOnly && !r.excluded && r.timing==='当日';});
+    doors.forEach(function(d){
+      if(keyOf(d.category)) { d.key=keyOf(d.category); return; }
+      var prev=null;
+      for(var j=d.index-1;j>=0;j--){ if(bases.indexOf(rows[j])>=0){ prev=rows[j]; break; } }
+      d.key=prev? keyOf(prev.category):'';
     });
-    edits.sort(function (a, b) { return b.start - a.start; });
-    var out = price;
-    edits.forEach(function (e) { out = out.slice(0, e.start) + e.text + out.slice(e.end); });
-    return out;
-  }
-  function keApplyDoorPricePlus(price, plus) {
-    price = String(price || "");
-    var other = keFindOtherTicketType(price);
-    if (other) {
-      var tiered = keApplyTieredDoorPricePlus(price, plus);
-      if (tiered != null) return { ok: true, value: tiered };
-      return { ok: false, message: "「" + other + "」など前売・当日以外の券種が含まれるため対象外です。料金は変更していません。" };
+    var globalNotes='';
+    rows.forEach(function(r){ var parts=String(r.notes||'').match(/（[^）]*）/g)||[]; parts.forEach(function(n){ if(/別途|ドリンク代別|入園料別途/.test(n) && globalNotes.indexOf(n)<0) globalNotes+=n; }); if(r.notes) r.notes=r.notes.replace(/（[^）]*(?:別途|ドリンク代別|入園料別途)[^）]*）/g,''); });
+    var edits=[];
+    for(var bi=0;bi<bases.length;bi++){
+      var base=bases[bi], key=keyOf(base.category);
+      if(bases.filter(function(x){return keyOf(x.category)===key;}).length>1){
+        return {ok:false,message:'同じ区分の料金が複数あるため、当日料金は入力しませんでした。料金は変更していません。'};
+      }
+      var door=null;
+      for(var di=0;di<doors.length;di++){ if(doors[di].key===key){ door=doors[di]; break; } }
+      var amountText=keGroupYen(base.amount+plus)+'円';
+      var inheritNotes='';
+      var noteParts=String(base.notes||'').match(/（[^）]*）/g)||[];
+      noteParts.forEach(function(n){ if(/\+[12]D|ドリンク|税込|税別/.test(n)) inheritNotes+=n; });
+      var label=(base.category? base.category+' ':'')+'当日';
+      if(door){
+        edits.push({index:door.index,replace:true,text:label+' '+amountText+(door.notes||inheritNotes)});
+      }else{
+        edits.push({index:base.index,replace:false,text:label+' '+amountText+inheritNotes});
+      }
     }
-    var advRe = new RegExp("(" + KE_ADV_LABEL_SRC + ")([\\s　]*[:：]?[\\s　]*[¥￥]?[\\s　]*)(" + KE_PRICE_NUM_SRC + ")", "i");
-    var advMatch = price.match(advRe);
-    var advAmount = null;
-    if (advMatch && advMatch[3]) advAmount = keParseAmount(advMatch[3]);
-    else {
-      var rev = price.match(new RegExp("(" + KE_PRICE_NUM_SRC + ")\\s*円?\\s*[（(]\\s*(?:前売り券|前売券|前売り|前売)\\s*[）)]"));
-      if (rev && rev[1]) advAmount = keParseAmount(rev[1]);
-    }
-    if (advAmount == null || !Number.isFinite(advAmount)) return { ok: false, message: "前売の金額が読み取れなかったため、当日料金は入力しませんでした。" };
-    var doorText = keGroupYen(advAmount + plus) + "円";
-    var doorRe = new RegExp("(" + KE_DOOR_LABEL_SRC + ")([\\s　]*[:：]?[\\s　]*[¥￥]?[\\s　]*)(" + KE_PRICE_NUM_SRC + ")(\\s*(?:円|yen))?", "i");
-    if (doorRe.test(price)) return { ok: true, value: price.replace(doorRe, function (_m, g1, g2) { return g1 + g2 + doorText; }) };
-    var doorRevRe = new RegExp("(" + KE_PRICE_NUM_SRC + ")\\s*円(\\s*[（(]\\s*当日券?\\s*[）)])");
-    if (doorRevRe.test(price)) return { ok: true, value: price.replace(doorRevRe, function (_m, _g1, g2) { return doorText + g2; }) };
-    var base = price.replace(/[\s　]+$/, "");
-    return { ok: true, value: base + "／当日" + doorText };
+    var out=segs.map(function(seg){ return seg.replace(/（[^）]*(?:別途|ドリンク代別|入園料別途)[^）]*）/g,''); });
+    edits.sort(function(a,b){return b.index-a.index;}).forEach(function(e){
+      if(e.replace) out[e.index]=e.text;
+      else out.splice(e.index+1,0,e.text);
+    });
+    return {ok:true,value:normalizePriceText(out.join('／')+globalNotes)};
   }
 
   /* ---------- テキスト貼り付け取り込み ---------- */
@@ -1543,7 +1548,8 @@ function normalizeTimeLabel(s) {
      関連イベントは自分自身・重複を除き最大50件にそろえる */
   function buildEventPayload(attachFailed) {
     var title = $('ke-title').value.trim(), date = $('ke-date').value;
-    var priceClass = judgePriceClass($('ke-price').value, $('ke-isfree').checked);
+    var priceText = normalizePriceText($('ke-price').value.trim());
+    var priceClass = judgePriceClass(priceText, $('ke-isfree').checked);
     var selfId = $('ke-kind').value === 'edit' ? $('ke-target').value.trim() : '';
     var relIds = relatedIds().filter(function (x, i, arr) { return x !== selfId && arr.indexOf(x) === i; }).slice(0, 50);
     var payload = {
@@ -1554,7 +1560,7 @@ function normalizeTimeLabel(s) {
       venue: $('ke-venue').value.trim(), venues: lines('ke-venues').filter(function (v, i2, a2) { return v !== $('ke-venue').value.trim() && a2.indexOf(v) === i2; }), venueSpaceNote: $('ke-venuespace').value.trim(),
       prefecture: $('ke-pref').value, area: $('ke-area').value.trim(),
       category: $('ke-category').value.trim(), categories: lines('ke-categories').filter(function (c) { return c !== $('ke-category').value.trim(); }), subCategories: lines('ke-subcategories'),
-      price: $('ke-price').value.trim(), priceClass: priceClass, isFree: $('ke-isfree').checked,
+      price: priceText, priceClass: priceClass, isFree: $('ke-isfree').checked,
       performers: $('ke-perf-none').checked ? [] : perfList(), performersNone: $('ke-perf-none').checked, timetableRows: ttMergedPairs(ttStagesFromBlocks()), timetableStages: ttCleanStages(ttStagesFromBlocks()), description: $('ke-desc').value.trim(),
       appearingMembers: $('ke-appearing').value.trim(), absentMembers: $('ke-absent').value.trim(),
       descriptionUnchanged: ($('ke-kind').value === 'edit' && loadedEventId !== '' && !ttTouched && !noteTouched),
@@ -1980,7 +1986,7 @@ function normalizeTimeLabel(s) {
   dlg.addEventListener('change', function () { jumpProgress(); scheduleDraftSave(); });
   /* ---------- 料金の補助チップ（スペース版 DRINK_PRESETS / PRICE_CHIPS と同一） ---------- */
   var DRINK_PRESETS = [['ドリンク代別', '（ドリンク代別）'], ['別途1ドリンク 500円', '（別途1ドリンク500円）'], ['別途1ドリンク 600円', '（別途1ドリンク600円）'], ['別途1ドリンク 700円', '（別途1ドリンク700円）'], ['別途1ドリンク 800円', '（別途1ドリンク800円）'], ['+1D', '（+1D）'], ['+2D', '（+2D）'], ['ドリンク代込み', '（ドリンク代込み）'], ['1ドリンク付き', '（1ドリンク付き）']];
-  var PRICE_CHIPS = ['入場無料', '入場無料（ドリンク代別）', '観覧無料', '観覧無料（優先入場あり）', 'ドリンク代のみ', '一般チケット無料', '前売 ¥', '当日 ¥', '+1ドリンク ¥600', '（+1D）', '要確認'];
+  var PRICE_CHIPS = ['入場無料', '入場無料（ドリンク代別）', '観覧無料', '観覧無料（優先入場あり）', 'ドリンク代のみ', '一般チケット無料', '前売り', '当日', '+1ドリンク600円', '（+1D）', '要確認'];
   (function buildPriceChips() {
     var dbox = $('ke-drink-chips'), pbox = $('ke-price-chips');
     if (dbox) DRINK_PRESETS.forEach(function (p) {
@@ -3394,7 +3400,7 @@ function normalizeTimeLabel(s) {
       case 'date': $('ke-date').value = c.extra.date || ''; $('ke-dateend').value = c.extra.dateEnd || ''; keDateCheck(); break;
       case 'time': $('ke-time').value = normalizeTimeLabel(v); if (c.extra.start) $('ke-start').value = c.extra.start; if (c.extra.end) $('ke-end').value = c.extra.end; break;
       case 'venue': $('ke-venue').value = v; break;
-      case 'price': $('ke-price').value = v; updatePcAuto(); break;
+      case 'price': $('ke-price').value = normalizePriceText(v); updatePcAuto(); break;
       case 'performers': setLines('ke-performers', splitPerformers(v)); perfPreview(); break;
       case 'linkTicket': $('ke-ticket').value = v; break;
       case 'extraTickets': setLines('ke-tickets', lines('ke-tickets').concat(c.extra.urls)); buildTicketRows(); break;
