@@ -68,6 +68,9 @@
     + '#kg-editor.ke-popup{left:auto;right:0;top:0;bottom:0;width:min(640px,94vw);height:100dvh;max-height:100dvh;border-left:1px solid #bbb;box-shadow:-18px 0 50px rgba(0,0,0,.30);padding:14px 16px calc(14px + env(safe-area-inset-bottom))}'
     + '#kg-editor.ke-popup>*{max-width:none}'
     + '#kg-editor.ke-popup::backdrop{background:rgba(0,0,0,0)}'
+    + '#kg-editor.ke-popup{z-index:1000}'
+    + '#kg-editor.ke-popup .kg-closebar{cursor:move;touch-action:none}'
+    + '#kg-editor.ke-popup h2{cursor:move}'
     + '}';
   document.head.appendChild(style2);
   var dlg = document.createElement('dialog');
@@ -3554,14 +3557,50 @@ function normalizeTimeLabel(s) {
       return p.editorPcStyle !== 'full';
     } catch (err) { return false; }
   }
-  function keApplyPopupClass() { dlg.classList.toggle('ke-popup', kePopupMode()); }
-  function openEditor() { loadDictNames(); resetEditorForm(); applyEditorGate(); refreshDraftBar(); jumpProgress(); keApplyPopupClass(); if (!dlg.open) dlg.showModal(); }
+  function keApplyPopupClass() {
+    var on = kePopupMode();
+    dlg.classList.toggle('ke-popup', on);
+    /* 全画面に戻すときは、ドラッグで付けた位置指定を消す */
+    if (!on) { dlg.style.left = ''; dlg.style.top = ''; dlg.style.right = ''; dlg.style.bottom = ''; }
+  }
+  /* ポップアップ時はモーダルにしない（2026-12-10 Kota指示）:
+     背後のページ（タブ切り替え・スクロール・イベントを開く）を操作でき、
+     編集画面は手前に残り続ける。全画面（従来）は今までどおりモーダル */
+  /* ポップアップのドラッグ移動（2026-12-10）: 閉じるバー／見出しを掴んで動かす。
+     位置は要素に残るので、閉じて開き直しても同じ場所に出る */
+  var keDrag = null;
+  dlg.addEventListener('pointerdown', function (ev) {
+    if (!dlg.classList.contains('ke-popup')) return;
+    var t = ev.target;
+    if (t.closest('button') || t.closest('select') || t.closest('input') || t.closest('textarea') || t.closest('a') || t.closest('label')) return;
+    if (!(t.closest('.kg-closebar') || t.closest('h2'))) return;
+    var r = dlg.getBoundingClientRect();
+    keDrag = { dx: ev.clientX - r.left, dy: ev.clientY - r.top };
+    dlg.style.left = r.left + 'px'; dlg.style.top = r.top + 'px'; dlg.style.right = 'auto'; dlg.style.bottom = 'auto';
+    ev.preventDefault();
+  });
+  window.addEventListener('pointermove', function (ev) {
+    if (!keDrag) return;
+    var w = dlg.offsetWidth;
+    var x = Math.min(Math.max(ev.clientX - keDrag.dx, -w + 90), window.innerWidth - 90);
+    var y = Math.min(Math.max(ev.clientY - keDrag.dy, 0), window.innerHeight - 44);
+    dlg.style.left = x + 'px'; dlg.style.top = y + 'px';
+  });
+  window.addEventListener('pointerup', function () { keDrag = null; });
+  function keShowDialog() {
+    keApplyPopupClass();
+    if (dlg.open) return;
+    if (kePopupMode()) dlg.show(); else dlg.showModal();
+  }
+  function openEditor() { loadDictNames(); resetEditorForm(); applyEditorGate(); refreshDraftBar(); jumpProgress(); keShowDialog(); }
   /* 詳細モーダルからの導線: 対象イベントがセット済みの状態で開く */
   window.KGEditorOpenWithId = function (id, focusId) {
-    loadDictNames(); resetEditorForm(); applyEditorGate(); refreshDraftBar(); keApplyPopupClass();
+    loadDictNames(); resetEditorForm(); applyEditorGate(); refreshDraftBar();
+    /* ポップアップ時は、詳細モーダルの下に隠れないよう詳細を閉じてから開く */
+    if (kePopupMode() && !dlg.open) { try { if (typeof window.closeModal === 'function') window.closeModal(); } catch (err) {} }
     $('ke-kind').value = 'edit';
     $('ke-target').value = String(id == null ? '' : id);
-    if (!dlg.open) dlg.showModal();
+    keShowDialog();
     loadTarget();
     /* 管理画面の不備の印から来たときは、該当欄までスクロールして目立たせる */
     if (focusId) setTimeout(function () {
