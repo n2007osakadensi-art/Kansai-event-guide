@@ -2000,7 +2000,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v760';
+  window.__kgShell='v761';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7141,6 +7141,19 @@ function profSchedHTML(prof){
     return '<div class="cal-sched-row"><span class="cal-sched-chip">予定</span><span>'+esc(fmtDate(s.d))+' '+esc(s.t||"（タイトル未定）")+(s.p? ' <span class="cal-sched-place">＠ '+esc(s.p)+'</span>':"")+'</span></div>';
   }).join("")+'</div>';
 }
+/* スケジュール専用投稿の入口（v761）: ログイン中のときだけ、
+   アーティスト／主催者のページとプロフィールシートに出す */
+function profSchedPostBtnHTML(kind, name){
+  var logged=false;
+  try{ logged = localStorage.getItem('kg_admin_mode_v1')==='1' || !!localStorage.getItem('kg_member_session_v2') || !!localStorage.getItem('kg_account_selected_user_v1'); }catch(e){}
+  if(!logged) return "";
+  return '<div style="margin-top:8px"><button class="modal-fav" type="button" data-sched-post="'+esc(kind)+'" data-sched-name="'+esc(name)+'">スケジュールを投稿・編集</button></div>';
+}
+document.addEventListener("click", function(e){
+  var b=e.target && e.target.closest ? e.target.closest("[data-sched-post]") : null;
+  if(!b) return;
+  if(window.KGProfileEditor && KGProfileEditor.openSchedules) KGProfileEditor.openSchedules(b.getAttribute("data-sched-post"), b.getAttribute("data-sched-name"));
+});
 function calMgrSchedRender(){
   var box=document.getElementById("calMgrSched"); if(!box || !calDraft) return;
   var arr=calDraft.schedules||[];
@@ -8599,6 +8612,7 @@ function renderDetailInner(){
       + profStatsHTML("artist", evs, upcoming)
       + (upcoming.length? '<button type="button" class="next-ev" data-next-ev="'+esc(String(upcoming[0].id))+'"><span class="next-label">次の出演</span><span class="next-main">'+esc(fmtDate(upcoming[0].date))+(upcoming[0].timeLabel?' '+esc(upcoming[0].timeLabel):"")+'「'+esc(upcoming[0].title)+'」</span><span class="next-sub">'+esc(upcoming[0].venue||"")+'</span></button>' : "")
       + profSchedHTML(aprof0)
+      + profSchedPostBtnHTML("artist", name)
       +'<div style="margin-top:10px"><button class="modal-fav'+(isOshi?" on":"")+'" type="button" id="detailOshiBtn" style="border-color:var(--oshi);color:'+(isOshi?"#fff":"var(--oshi)")+';'+(isOshi?"background:var(--oshi)":"")+'">'+(isOshi?"★ 推し登録中":"☆ 推しに登録")+'</button></div>'
       +'<p class="prof-note">推し登録が、このアーティストのフォローです。タイムラインの「フォロー中」に公演が流れます。</p>'
       +'<div style="margin-top:10px"><button class="modal-fav" type="button" id="detailListBtn">リストに追加</button></div>'
@@ -8637,6 +8651,7 @@ function renderDetailInner(){
       +(upcoming.length? '<p style="margin-top:4px">次の開催：'+esc(fmtDate(upcoming[0].date))+'「'+esc(upcoming[0].title)+'」</p>' : '<p style="margin-top:4px">開催予定のイベントはまだ掲載されていません。</p>')
       +'<div style="margin-top:10px"><button class="modal-fav" type="button" id="detailFollowBtn" style="border-color:var(--accent);color:'+(followHas("organizer",name)?"#fff":"var(--accent)")+';'+(followHas("organizer",name)?"background:var(--accent)":"")+'">'+(followHas("organizer",name)?"フォロー中":"フォローする")+'</button></div>'
       + (function(){ var oprof=organizerProfileFor(name); if(!oprof) return ""; var oh=[psHandleOf(oprof.x), psHandleOf(oprof.i)].filter(Boolean).join(" ・ "); var ol=""; if(oprof.w) ol+='<a class="link-btn lb-web" href="'+esc(oprof.w)+'" target="_blank" rel="noopener">公式サイト</a>'; if(oprof.x) ol+='<a class="link-btn lb-x" href="'+esc(oprof.x)+'" target="_blank" rel="noopener">X</a>'; if(oprof.i) ol+='<a class="link-btn lb-ig" href="'+esc(oprof.i)+'" target="_blank" rel="noopener">Instagram</a>'; return (oprof.p? '<p class="prof-text">'+esc(oprof.p)+'</p>' : "")+(oh? '<p class="ps-handle">'+esc(oh)+'</p>' : "")+(ol? '<div class="link-row">'+ol+'</div>' : "")+profSchedHTML(oprof); })()
+      + profSchedPostBtnHTML("organizer", name)
       +'<p class="prof-note">フォローすると、この主催のイベントがタイムラインの「フォロー中」に流れます。</p>'
       +'<div style="margin-top:10px"><button class="modal-fav" type="button" id="detailListBtn">リストに追加</button></div>'
       +kgSpaceEditBtnHTML("detailSpaceEditBtn")
@@ -26008,7 +26023,7 @@ function renderProfSheet(){
       var vList=Object.keys(vc).sort(function(a,b){ return vc[b]-vc[a]; }).slice(0,6);
       if(vList.length) h+='<p class="ps-sec">よく出る会場</p><div class="tl-profs" style="margin-top:0">'+vList.map(function(v){ return '<span class="tl-prof" style="border-color:var(--line);color:var(--ink);background:var(--surface2)" data-ps-venue="'+esc(v)+'">'+esc(v)+'</span>'; }).join("")+'</div>';
     }
-    if(kind==="artist" || kind==="organizer") h+=profSchedHTML(prof);
+    if(kind==="artist" || kind==="organizer") h+=profSchedHTML(prof)+profSchedPostBtnHTML(kind, name);
     if(upcoming.length){
       var psFeed = !(typeof prefs !== "undefined" && prefs && prefs.psFeedCards === false);
       h+='<p class="ps-sec">開催予定・開催中（'+upcoming.length+'件）</p>'+upcoming.map(function(ev, i){ return psFeed ? psPostHTML(ev, i) : psRowHTML(ev, i); }).join("");

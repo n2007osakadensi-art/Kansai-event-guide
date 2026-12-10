@@ -419,7 +419,15 @@
       if (takenBy) { status('そのガイドIDは既に使われています（' + takenBy + '）。別のIDにしてください'); return; }
     }
     var payload;
-    if (cur.kind === 'artist') {
+    if (cur.schedOnly) {
+      var scRows = rowsToSchedules();
+      payload = {
+        kind: cur.kind === 'organizer' ? 'organizerProfile' : 'artistProfile', targetName: cur.name, schedulesOnly: 1,
+        schedules: scRows,
+        schedulesText: scRows.map(function (s) { return [s.date, s.title, s.place].join('｜'); }).join('\n'),
+        source: '', notes: ''
+      };
+    } else if (cur.kind === 'artist') {
       var srcMembers = (mTextManual && $('kp-f-mtext')) ? parseMemberLines($('kp-f-mtext').value) : rowsToMembers();
       var members = srcMembers.map(function (mb) { var o = { name: mb.n, role: mb.r, x: mb.x, instagram: mb.i, group: mb.g }; if (mb.iconImg) o.iconImage = mb.iconImg; return o; });
       var membersText = members.map(function (mb) { return [mb.name, mb.role, mb.x, mb.instagram, mb.group].join('｜'); }).join('\n');
@@ -458,7 +466,7 @@
       if (hdIns) payload.headerImage = hdIns;
     }
     payload.submitter = (function () { try { if (localStorage.getItem('kg_admin_mode_v1') === '1') return 'admin'; var s = JSON.parse(localStorage.getItem('kg_member_session_v2') || 'null'); if (s && s.acct) return 'member:' + String(s.acct).slice(0, 12); } catch (e) {} return 'guest'; })();
-    payload._subject = '【プロフィール修正】' + (cur.kind === 'artist' ? 'アーティスト' : (cur.kind === 'organizer' ? '主催者' : '会場')) + '：' + cur.name;
+    payload._subject = (cur.schedOnly ? '【スケジュール投稿】' : '【プロフィール修正】') + (cur.kind === 'artist' ? 'アーティスト' : (cur.kind === 'organizer' ? '主催者' : '会場')) + '：' + cur.name;
     payload._template = 'table';
     payload._captcha = 'false';
     /* 送信の実経路（2026-12-09）: イベント編集と同じ共通経路
@@ -488,5 +496,24 @@
       status('送信の確認ができませんでした（受付からの応答がありませんでした）。受付に届いている場合があるので、少し時間をおき、届いていないときだけ再送してください。');
     } finally { btn.disabled = false; }
   });
-  window.KGProfileEditor = { open: open };
+  /* スケジュール専用投稿（v761、Kota指示）: プロフィール全体のフォームではなく、
+     そのアーティスト／主催者のページから直接、スケジュールだけを投稿・編集する。
+     送信は schedulesOnly で送り、他のプロフィール項目には触らない */
+  function openSchedules(kind, name) {
+    var bridge = window.KGEditorBridge;
+    if (!bridge) return;
+    if (!kpLoggedIn()) { open(kind, name); return; }
+    cur = { kind: kind, name: name, schedOnly: true };
+    imgState = {};
+    var db = $('kp-delete'); if (db) db.style.display = 'none';
+    var data = kind === 'artist' ? bridge.getArtistProfile(name) : bridge.getOrganizerProfile(name);
+    var p = (data && data.profile) || {};
+    $('kp-title').textContent = 'スケジュールの投稿・編集';
+    var mn = $('kp-mainnote'); if (mn) mn.textContent = 'この' + (kind === 'artist' ? 'アーティスト' : '主催者') + '自身のスケジュールです。ガイドのイベントには載らず、このページにだけ出ます。日付だけでも載せられます。保存すると受付へ送られ、本人・管理者の場合は直接反映されます。';
+    var sb3 = $('kp-send'); if (sb3) sb3.textContent = '保存する';
+    $('kp-fields').innerHTML = '<p style="margin:6px 0 0;font-size:15px;font-weight:700">' + esc(name) + '</p>' + schedBlockHTML(p);
+    $('kp-status').textContent = '';
+    ov.classList.add('open');
+  }
+  window.KGProfileEditor = { open: open, openSchedules: openSchedules };
 })();
