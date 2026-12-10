@@ -3339,6 +3339,15 @@ function normalizeTimeLabel(s) {
       if (j && j.ok) return j;
       throw new Error('gateway');
     }
+    /* GAS 経由でサーバー側から読む（v772）。ブラウザ直接取得は CORS で
+       大半のサイトが読めず、スペース版と差が出ていた。GAS 未更新の間は
+       失敗して下の直接取得に落ちる */
+    if (window.kgAcctCall) {
+      try {
+        var j2 = await window.kgAcctCall({ op: 'pagefetch', url: url });
+        if (j2 && j2.ok) return j2;
+      } catch (ePf) {}
+    }
     var r2 = await fetch(url);
     if (!r2.ok) throw new Error('http');
     var html = await r2.text();
@@ -3505,7 +3514,11 @@ function normalizeTimeLabel(s) {
      誰が見えても掲載に直接は影響しない。「ログイン・同期」ダイアログの中からも開ける。 */
   /* 開くたびに前回の入力を残さない（下書き扱いはしない） */
   function resetEditorForm() {
-    ['ke-target', 'ke-pick-q', 'ke-paste', 'ke-images', 'ke-title', 'ke-time', 'ke-venue', 'ke-venuespace', 'ke-venues', 'ke-performers', 'ke-appearing', 'ke-absent', 'ke-category', 'ke-categories', 'ke-subcategories', 'ke-area', 'ke-price', 'ke-ticket', 'ke-tickets', 'ke-linkweb', 'ke-linkx', 'ke-linkig', 'ke-photonote', 'ke-desc', 'ke-organizer', 'ke-orgweb', 'ke-orgx', 'ke-orgig', 'ke-linkeventpage', 'ke-notes', 'ke-related', 'ke-start', 'ke-end', 'ke-rel-q', 'ke-tt-import', 'ke-tt-paste2', 'ke-next-title', 'ke-next-date', 'ke-next-dateend', 'ke-next-venue', 'ke-next-image'].forEach(function (id) { var el = $(id); if (el) el.value = ''; });
+    ['ke-target', 'ke-pick-q', 'ke-paste', 'ke-images', 'ke-title', 'ke-time', 'ke-venue', 'ke-venuespace', 'ke-venues', 'ke-performers', 'ke-appearing', 'ke-absent', 'ke-category', 'ke-categories', 'ke-subcategories', 'ke-area', 'ke-price', 'ke-ticket', 'ke-tickets', 'ke-linkweb', 'ke-linkx', 'ke-linkig', 'ke-photonote', 'ke-desc', 'ke-organizer', 'ke-orgweb', 'ke-orgx', 'ke-orgig', 'ke-linkeventpage', 'ke-notes', 'ke-related', 'ke-start', 'ke-end', 'ke-rel-q', 'ke-tt-import', 'ke-tt-paste2', 'ke-next-title', 'ke-next-date', 'ke-next-dateend', 'ke-next-venue', 'ke-next-image', 'ke-url-in', 'ke-venue-bulk', 'ke-perf-add', 'ke-reuse-q', 'ke-tmpl-q', 'ke-gen-start', 'ke-gen-turn', 'ke-shift-time'].forEach(function (id) { var el = $(id); if (el) el.value = ''; });
+    /* 前回の作業の残り（URL・各種メッセージ・削除の確認状態）を消す（Kota 2026-12-10） */
+    ['ke-url-status', 'ke-ocr-status', 'ke-gen-msg', 'ke-fix-msg', 'ke-shift-msg', 'ke-tt-split-msg', 'ke-tt-import-msg', 'ke-tt-paste-msg', 'ke-days-status'].forEach(function (id) { var el = $(id); if (el) el.textContent = ''; });
+    deleteArmed = false;
+    var dn = $('ke-delete-note'); if (dn) dn.style.display = 'none';
     $('ke-kind').value = 'new';
     $('ke-date').value = ''; $('ke-dateend').value = '';
     $('ke-isfree').checked = false; $('ke-collab').checked = false; $('ke-closed').checked = false; $('ke-tba').checked = false; keTbaKnown = true; $('ke-next-inherit').checked = false;
