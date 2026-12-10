@@ -1469,6 +1469,18 @@
   .more-btn:active{background:var(--accent);color:#fff}
   .more-info{font-size:13px;color:var(--muted);margin:10px 0 0}
   .top-btn{position:fixed;right:14px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:80;width:50px;height:50px;min-height:50px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font-size:19px;font-weight:800;box-shadow:0 4px 14px rgba(0,0,0,.3);display:none;align-items:center;justify-content:center;padding:0}
+  .kg-fab{position:fixed;right:14px;bottom:calc(142px + env(safe-area-inset-bottom));z-index:80;width:50px;height:50px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:24px;font-weight:800;box-shadow:0 4px 14px rgba(0,0,0,.3);display:none;align-items:center;justify-content:center;padding:0;cursor:pointer;font-family:inherit}
+  .kg-fab.on{display:flex}
+  .kg-fab-menu{position:fixed;right:14px;bottom:calc(202px + env(safe-area-inset-bottom));z-index:81;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:6px;display:none;min-width:216px}
+  .kg-fab-menu.open{display:block}
+  .kg-fab-menu button{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--ink);font-size:14px;font-weight:700;padding:11px 12px;border-radius:9px;cursor:pointer;font-family:inherit}
+  .kg-pick{position:fixed;inset:0;background:rgba(10,10,12,.55);z-index:96;display:none;align-items:flex-end;justify-content:center}
+  .kg-pick.open{display:flex}
+  .kg-pick-panel{background:var(--surface);color:var(--ink);width:min(560px,100vw);max-height:76vh;border-radius:16px 16px 0 0;padding:14px;display:flex;flex-direction:column;gap:8px}
+  .kg-pick-panel input{padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:transparent;color:inherit;font-size:16px;font-family:inherit}
+  .kg-pick-list{overflow-y:auto;display:flex;flex-direction:column}
+  .kg-pick-list button{text-align:left;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);padding:11px 8px;font-size:14.5px;cursor:pointer;font-family:inherit}
+  .kg-pick-list button span{color:var(--muted);font-size:12px;margin-left:8px}
   .bnav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));width:auto;max-width:min(94vw,720px);z-index:60;display:flex;gap:2px;background:color-mix(in srgb, var(--surface) 82%, transparent);-webkit-backdrop-filter:blur(16px) saturate(1.5);backdrop-filter:blur(16px) saturate(1.5);border:1px solid var(--line);border-radius:24px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.18);overflow-x:auto;scrollbar-width:none}
   .bnav::-webkit-scrollbar{display:none}
   .bnav button{flex:0 0 auto;border:0;background:transparent;color:var(--muted);font-size:11px;font-weight:700;padding:6px 9px 7px;min-height:52px;min-width:54px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;font-family:inherit}
@@ -2000,7 +2012,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v764';
+  window.__kgShell='v765';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -3085,6 +3097,18 @@
   <div class="page-scroll"><div class="sample-feed" id="sampleFeed"><p style="color:var(--muted)">読み込み中…</p></div></div>
 </div>
 <div class="psheet" id="profSheet" role="dialog" aria-modal="true" aria-label="プロフィール"><div class="psheet-panel" id="profSheetPanel"></div></div>
+<button type="button" class="kg-fab" id="kgFab" aria-label="追加・更新メニュー">＋</button>
+<div class="kg-fab-menu" id="kgFabMenu">
+  <button type="button" data-fab-act="event">イベントを新規登録・修正</button>
+  <button type="button" data-fab-act="sched">スケジュールを投稿・編集</button>
+  <button type="button" data-fab-act="prof">プロフィールを編集</button>
+</div>
+<div class="kg-pick" id="kgPick"><div class="kg-pick-panel">
+  <p style="margin:0;font-weight:800" id="kgPickTitle">対象を選ぶ</p>
+  <input id="kgPickInput" type="text" placeholder="名前で探す">
+  <div class="kg-pick-list" id="kgPickList"></div>
+  <button type="button" class="modal-fav" id="kgPickClose">閉じる</button>
+</div></div>
 <div class="psheet" id="myttSheet" role="dialog" aria-modal="true" aria-label="マイタイムテーブル" style="z-index:160"><div class="psheet-panel" id="myttPanel"></div></div>
 <div class="psheet" id="mpSheet" role="dialog" aria-modal="true" aria-label="マイ回しプラン" style="z-index:155"><div class="psheet-panel" id="mpPanel"></div></div>
 <div class="psheet" id="recapSheet" role="dialog" aria-modal="true" aria-label="あなたの1年" style="z-index:156"><div class="psheet-panel" id="recapPanel"></div></div>
@@ -7145,7 +7169,7 @@ function profSchedHTML(prof){
    アーティスト／主催者のページとプロフィールシートに出す */
 function profSchedPostBtnHTML(kind, name){
   var logged=false;
-  try{ logged = localStorage.getItem('kg_admin_mode_v1')==='1' || !!localStorage.getItem('kg_member_session_v2') || !!localStorage.getItem('kg_account_selected_user_v1'); }catch(e){}
+  try{ logged = localStorage.getItem('kg_admin_mode_v1')==='1' || !!localStorage.getItem('kg_member_session_v2'); }catch(e){}
   if(!logged) return "";
   return '<div style="margin-top:8px"><button class="modal-fav" type="button" data-sched-post="'+esc(kind)+'" data-sched-name="'+esc(name)+'">スケジュールを投稿・編集</button></div>';
 }
@@ -7154,6 +7178,62 @@ document.addEventListener("click", function(e){
   if(!b) return;
   if(window.KGProfileEditor && KGProfileEditor.openSchedules) KGProfileEditor.openSchedules(b.getAttribute("data-sched-post"), b.getAttribute("data-sched-name"));
 });
+/* どこからでも追加・更新できる浮動ボタン（v765、Kota指示）:
+   管理者と、更新できる役割アカウントのときだけ出す。邪魔にならないよう
+   右下の丸ボタン1つにまとめ、押したときだけメニューを開く */
+function kgCanUpdate(){
+  try{ return (typeof kgAdminOn==="function" && kgAdminOn()) || !!localStorage.getItem('kg_member_session_v2'); }catch(e){ return false; }
+}
+function kgFabSync(){
+  var f=document.getElementById("kgFab"); if(!f) return;
+  var on=kgCanUpdate();
+  f.classList.toggle("on", on);
+  if(!on){ var m=document.getElementById("kgFabMenu"); if(m) m.classList.remove("open"); }
+}
+var kgPickMode="";
+function kgPickOpen(mode){
+  kgPickMode=mode;
+  var t=document.getElementById("kgPickTitle"); if(t) t.textContent = mode==="sched"? "スケジュールを投稿・編集する相手" : "プロフィールを編集する相手";
+  var inp=document.getElementById("kgPickInput"); if(inp) inp.value="";
+  kgPickRender("");
+  var pk=document.getElementById("kgPick"); if(pk) pk.classList.add("open");
+  if(inp) setTimeout(function(){ try{ inp.focus(); }catch(e){} }, 60);
+}
+function kgPickRender(q){
+  var list=document.getElementById("kgPickList"); if(!list) return;
+  q=String(q||"").trim();
+  var out=[];
+  Object.keys(artistProfiles||{}).forEach(function(n){ if(!q || n.indexOf(q)>=0) out.push({kind:"artist", name:n}); });
+  Object.keys(organizerProfiles||{}).forEach(function(n){ if(!q || n.indexOf(q)>=0) out.push({kind:"organizer", name:n}); });
+  out=out.slice(0, 40);
+  list.innerHTML= out.length? out.map(function(o){ return '<button type="button" data-pick-kind="'+esc(o.kind)+'" data-pick-name="'+esc(o.name)+'">'+esc(o.name)+'<span>'+(o.kind==="artist"? "アーティスト":"主催者")+'</span></button>'; }).join("") : '<p style="color:var(--muted);font-size:13px;padding:8px">見つかりませんでした</p>';
+}
+(function(){
+  var fab=document.getElementById("kgFab"), menu=document.getElementById("kgFabMenu");
+  if(fab) fab.addEventListener("click", function(){ if(menu) menu.classList.toggle("open"); });
+  if(menu) menu.addEventListener("click", function(e){
+    var b=e.target.closest("[data-fab-act]"); if(!b) return;
+    menu.classList.remove("open");
+    var act=b.getAttribute("data-fab-act");
+    if(act==="event"){ var ob=document.getElementById("kg-editor-open"); if(ob) ob.click(); }
+    else if(act==="sched") kgPickOpen("sched");
+    else if(act==="prof") kgPickOpen("prof");
+  });
+  var inp=document.getElementById("kgPickInput");
+  if(inp) inp.addEventListener("input", function(){ kgPickRender(inp.value); });
+  var pk=document.getElementById("kgPick");
+  if(pk) pk.addEventListener("click", function(e){
+    if(e.target===pk || e.target.closest("#kgPickClose")){ pk.classList.remove("open"); return; }
+    var b=e.target.closest("[data-pick-name]"); if(!b) return;
+    var kind=b.getAttribute("data-pick-kind"), name=b.getAttribute("data-pick-name");
+    pk.classList.remove("open");
+    if(!window.KGProfileEditor) return;
+    if(kgPickMode==="sched") KGProfileEditor.openSchedules(kind, name);
+    else KGProfileEditor.open(kind, name);
+  });
+  kgFabSync();
+  window.addEventListener("focus", kgFabSync);
+})();
 function calMgrSchedRender(){
   var box=document.getElementById("calMgrSched"); if(!box || !calDraft) return;
   var arr=calDraft.schedules||[];
@@ -26741,13 +26821,13 @@ window.KGEditorBridge = {
   getArtistProfile: function(name){
     var p = artistProfileFor(name);
     var out = { name: name, cat: artistCategoryOf(name), reading: readingByName[name] || '', profile: null };
-    if (p) out.profile = { c: p.c || '', p: p.p || '', w: p.w || '', x: p.x || '', i: p.i || '', t: p.t || '', h: p.h || '', al: (p.al || []).slice(), m: (p.m || []).map(function(mb){ return { n: mb.n || '', r: mb.r || '', x: mb.x || '', i: mb.i || '', g: mb.g || '' }; }) };
+    if (p) out.profile = { c: p.c || '', p: p.p || '', w: p.w || '', x: p.x || '', i: p.i || '', t: p.t || '', h: p.h || '', al: (p.al || []).slice(), m: (p.m || []).map(function(mb){ return { n: mb.n || '', r: mb.r || '', x: mb.x || '', i: mb.i || '', g: mb.g || '' }; }), sc: (p.sc || []).map(function(s){ return { d: s.d || '', t: s.t || '', p: s.p || '' }; }) };
     return out;
   },
   getOrganizerProfile: function(name){
     var p = organizerProfileFor(name);
     var out = { name: name, profile: null };
-    if (p) out.profile = { p: p.p || '', w: p.w || '', x: p.x || '', i: p.i || '', h: p.h || '' };
+    if (p) out.profile = { p: p.p || '', w: p.w || '', x: p.x || '', i: p.i || '', h: p.h || '', sc: (p.sc || []).map(function(s){ return { d: s.d || '', t: s.t || '', p: s.p || '' }; }) };
     return out;
   },
   guideIdTaken: function(id, kind, name){
