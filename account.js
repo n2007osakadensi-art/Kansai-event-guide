@@ -1482,7 +1482,7 @@
          セッションが消え、更新のたびに再ログインになる場合があった */
       var authInst=null;
       try{
-        authInst=auth.initializeAuth(instance,{persistence:[auth.indexedDBLocalPersistence,auth.browserLocalPersistence]});
+        authInst=auth.initializeAuth(instance,{persistence:[auth.indexedDBLocalPersistence,auth.browserLocalPersistence],popupRedirectResolver:auth.browserPopupRedirectResolver});
       }catch(eAuth){ authInst=auth.getAuth(instance); }
       try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(ePersist){}
       client=Object.assign({},db,auth,{auth:authInst,db:db.getFirestore(instance)});
