@@ -10,7 +10,7 @@
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v871';
+var CACHE_NAME=CACHE_PREFIX+'v872';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
@@ -135,10 +135,7 @@ self.addEventListener('fetch',function(event){
          更新直前の古い部品を返すことがあり、画面だけ新しく部品が古い
          「版は上がったのに機能が無い」状態になる (2026-11-24 v50で実発生)。
          インストール時に reload で取り直した現行キャッシュが常に正。 */
-      if(!isNavigation){
-        var preHit=await cache.match(request,{ignoreSearch:true});
-        if(preHit)return preHit;
-      }
+      /* 部品もネットワーク優先。古い部品と新しい画面の混在を防ぐ */
       /* 画面（ナビゲーション）はHTTPキャッシュを経由せず取り直す。
          GitHub Pagesの max-age=600 の間は古い画面が返り、更新が届かないため。
          取得が10秒を超えたら待たずに保存済みの画面へ落とす（固まり防止） */
