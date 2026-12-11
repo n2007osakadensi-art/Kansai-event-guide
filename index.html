@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v885';
+  window.__kgShell='v886';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -13388,7 +13388,7 @@ function pendingReflectedIn(sheetEv, f){
   if(!sheetEv) return false;
   return pendNormText(sheetEv.title)===pendNormText(f.title) && sheetEv.date===(f.date||"")
     && (pendNormText(sheetEv.venue)===pendNormText(f.venue) || pendVenueKey(sheetEv.venue)===pendVenueKey(f.venue))
-    && pendNormText(sheetEv.timeLabel)===pendNormText(f.timeLabel);
+    && (pendNormText(sheetEv.timeLabel)===pendNormText(f.timeLabel) || !pendNormText(sheetEv.timeLabel) || !pendNormText(f.timeLabel));
 }
 /* 修正の反映済み判定: 対象IDが固定されているので、上書きされる項目が
    すべてシート側と一致したときだけ「反映済み」とする。タイトル等の
@@ -13421,6 +13421,18 @@ function pendingEditReflected(sheetEv, f){
     && (!!sheetEv.performersNone)===(!!f.performersNone);
 }
 function mergePendingEvents(sheetEvents){
+  /* 表示側の多重防止（v886）: 同一タイトル＋日付＋会場＋時刻の行が複数あっても
+     1件だけ出す（画像のある方を残す）。シート側の孤児行・キャッシュ差で
+     多重に見える事故を、データ修正を待たずに止める */
+  try{
+    var seen={}, ded=[];
+    sheetEvents.forEach(function(ev){
+      var k=pendNormText(ev.title)+"|"+(ev.date||"")+"|"+pendVenueKey(ev.venue)+"|"+pendNormText(ev.timeLabel);
+      if(seen[k]==null){ seen[k]=ded.length; ded.push(ev); }
+      else if(!ded[seen[k]].imageUrl && ev.imageUrl){ ded[seen[k]]=ev; }
+    });
+    sheetEvents=ded;
+  }catch(e){}
   /* ダミーテストは管理者だけに見せる（2026-12-11 Kota指示） */
   try{ if(localStorage.getItem('kg_admin_mode_v1')!=='1') sheetEvents=sheetEvents.filter(function(ev){ return String(ev.title||"").indexOf("【ダミーテスト】")!==0; }); }catch(e){}
   var list=loadPendings();
