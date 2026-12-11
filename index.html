@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v866';
+  window.__kgShell='v867';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -16117,6 +16117,7 @@ var p=document.getElementById("admPanel"); if(!p) return;
 try{ fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"ttctlget"})}).then(function(r){ return r.json(); }).then(function(j){ if(j && Array.isArray(j.value) && JSON.stringify(j.value)!==JSON.stringify(kgTtAssignLoad())){ try{ localStorage.setItem('kg_ttctl_assign_v1', JSON.stringify(j.value)); }catch(e){} if(document.getElementById("admPanel") && document.getElementById("admSheet").classList.contains("open")) renderTtControl(); } }).catch(function(){}); }catch(e){}
 var today=pdTodayStr();
 var baseList=(typeof allEvents!=='undefined'?allEvents:[]).slice();
+try{ JSON.parse(localStorage.getItem('kg_dummy_events_v1')||'[]').forEach(function(ev){ baseList.push(ev); }); }catch(e){}
 try{ (typeof loadPendings==='function'?loadPendings():[]).forEach(function(pd){ if(pd && pd.event && pd.event.title) baseList.push(pd.event); }); }catch(e){}
 var list=baseList.filter(function(ev){
   if(!(ev.date<=today && today<=(ev.dateEnd||ev.date))) return false;
@@ -16127,6 +16128,7 @@ var onlyMine=!!window.__kgTtOnlyMine;
 if(onlyMine) list=list.filter(function(ev){ return assignList.indexOf(String(ev.id))>=0; });
 var h='<div class="chg-head"><h3>タイムテーブル管理（本日 '+list.length+'件）</h3><button type="button" class="dc-x" data-adm-close="admSheet" aria-label="閉じる">×</button></div>';
 h+='<p class="chg-note">ボタンなしはオンタイム自動です。遅れたステージだけ「現在の出番スタート」を押してください。開場・開始前は押せません。担当に設定した会場・ステージはアカウントに紐づいて同期します。</p>';
+h+='<button type="button" class="mini-btn" data-ttctl-dummy="1">ダミーテストを作る</button> ';
 h+='<button type="button" class="mini-btn" data-ttctl-filter="1">'+(onlyMine?'すべて表示する':'担当だけ表示する（'+assignList.length+'件）')+'</button><div style="height:8px"></div>';
 if(!list.length) h+='<p style="color:var(--muted)">本日、タイムテーブルがあるイベントはありません。</p>';
 list.slice(0,100).forEach(function(ev){
@@ -16143,6 +16145,15 @@ list.slice(0,100).forEach(function(ev){
   h+='</div>';
 });
 p.innerHTML=h;
+var db=p.querySelector("[data-ttctl-dummy]"); if(db) db.onclick=function(){
+  var nowD=new Date(); var startMin=nowD.getHours()*60+nowD.getMinutes()+2;
+  function fmt(m){ return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"); }
+  var ev={id:"dummy"+Date.now(), title:"ダミーテスト（確認用）", date:pdTodayStr(), venue:"テスト会場", timeLabel:"開演"+fmt(startMin),
+    description:JSON.stringify({rows:[[fmt(startMin)+"–"+fmt(startMin+15),"【Aステージ】テストA"],[fmt(startMin)+"–"+fmt(startMin+20),"【Bステージ】テストB"],[fmt(startMin+15)+"–"+fmt(startMin+30),"【Aステージ】テストC"],[fmt(startMin+20)+"–"+fmt(startMin+35),"【Bステージ】テストD"]],note:"ダミーテスト"})};
+  try{ var listD=JSON.parse(localStorage.getItem('kg_dummy_events_v1')||'[]'); listD.push(ev); localStorage.setItem('kg_dummy_events_v1', JSON.stringify(listD)); }catch(e){}
+  toast("ダミーテストを作りました（"+fmt(startMin)+"開始）");
+  renderTtControl();
+};
 var fb=p.querySelector("[data-ttctl-filter]"); if(fb) fb.onclick=function(){ window.__kgTtOnlyMine=!window.__kgTtOnlyMine; renderTtControl(); };
 p.querySelectorAll("[data-ttctl-assign]").forEach(function(b){ b.onclick=function(){ var id=b.getAttribute("data-ttctl-assign"); var list2=kgTtAssignLoad(); var i=list2.indexOf(id); if(i>=0) list2.splice(i,1); else list2.push(id); kgTtAssignSave(list2); renderTtControl(); }; });
 p.querySelectorAll("[data-ttctl-open]").forEach(function(b){ b.onclick=function(){ var ev=(typeof allEvents!=='undefined'?allEvents:[]).find(function(x){ return String(x.id)===b.getAttribute("data-ttctl-open"); }); if(ev){ admCloseSheet("admSheet"); openModal(ev); } }; });
