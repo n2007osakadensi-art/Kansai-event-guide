@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v824';
+  window.__kgShell='v825';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7227,7 +7227,14 @@ function kgFabItemsOn(){
   try{ cfg=JSON.parse(localStorage.getItem('kg_trial_prefs_v1')||'{}').fabItems; }catch(e){}
   if(!cfg||typeof cfg!=="object") cfg={event:true,sched:true,prof:true};
   var admin=false; try{ admin=localStorage.getItem('kg_admin_mode_v1')==='1'; }catch(e){}
-  return KG_FAB_ITEMS.filter(function(it){ var on=(((it.id==="pending"||it.id==="search"||it.id==="history"||it.id==="check") && cfg[it.id]===undefined))? true : cfg[it.id]; return on && (!it.admin || admin); });
+  var canUpdate=false; try{ canUpdate=admin || !!localStorage.getItem('kg_member_session_v2'); }catch(e){}
+  return KG_FAB_ITEMS.filter(function(it){
+    var on=(((it.id==="pending"||it.id==="search"||it.id==="history"||it.id==="check"||it.id==="store"||it.id==="settings") && cfg[it.id]===undefined))? true : cfg[it.id];
+    if(it.admin && !admin) return false;
+    /* ログインしていないときは制限付き: 検索・履歴・ストア・設定・反映待ちだけ */
+    if(!canUpdate && ["pending","search","history","store","settings"].indexOf(it.id)<0) return false;
+    return on;
+  });
 }
 function kgFabMenuRender(){
   var menu=document.getElementById("kgFabMenu"); if(!menu) return;
@@ -7243,9 +7250,8 @@ function kgCanUpdate(){
 }
 function kgFabSync(){
   var f=document.getElementById("kgFab"); if(!f) return;
-  var on=kgCanUpdate();
-  f.classList.toggle("on", on);
-  if(!on){ var m=document.getElementById("kgFabMenu"); if(m) m.classList.remove("open"); }
+  /* ランチャーはログインしていなくても使える（制限付き・2026-12-11 Kota指示） */
+  f.classList.toggle("on", true);
 }
 window.kgFabSync=kgFabSync;
 var kgPickMode="";
