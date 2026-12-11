@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v843';
+  window.__kgShell='v844';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7237,11 +7237,28 @@ function kgFabItemsOn(){
     return on;
   });
 }
+function kgNowStartBlocked(ev){
+  if(!ev) return true;
+  var now=new Date();
+  var today=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
+  if(String(ev.date||"")>today) return true;
+  if(String(ev.date||"")<today) return false;
+  var start=(ev.startMin!=null&&ev.startMin!=="")?parseInt(ev.startMin,10):null;
+  if(start==null||isNaN(start)){
+    var tl=String(ev.timeLabel||"");
+    var mm=tl.match(/開演\s*(\d{1,2})[:：](\d{2})/) || tl.match(/(\d{1,2})[:：](\d{2})/);
+    if(mm) start=parseInt(mm[1],10)*60+parseInt(mm[2],10);
+  }
+  return start!=null && !isNaN(start) && (now.getHours()*60+now.getMinutes())<start;
+}
 function kgFabMenuRender(){
   var menu=document.getElementById("kgFabMenu"); if(!menu) return;
   var items=kgFabItemsOn();
   var pendCount=0; try{ pendCount=loadPendings().length; }catch(e){}
-  menu.innerHTML=items.length? items.map(function(it){ return '<button type="button" data-fab-act="'+it.id+'">'+it.label+(it.id==="pending"&&pendCount?'（'+pendCount+'件）':"")+'</button>'; }).join("") : '<p style="margin:4px 8px;font-size:13px;color:var(--muted)">項目がありません。設定で追加できます。</p>';
+  menu.innerHTML=items.length? items.map(function(it){
+    if(it.id==="nowstart" && kgNowStartBlocked(window.__kgModalEv)) return '<button type="button" disabled style="opacity:.45">'+it.label+'（開始前）</button>';
+    return '<button type="button" data-fab-act="'+it.id+'">'+it.label+(it.id==="pending"&&pendCount?'（'+pendCount+'件）':"")+'</button>';
+  }).join("") : '<p style="margin:4px 8px;font-size:13px;color:var(--muted)">項目がありません。設定で追加できます。</p>';
 }
 function kgCanUpdate(){
   /* kgAdminOn は別のスコープの関数で、ここからは見えない（v770で判明。
@@ -7362,15 +7379,7 @@ function kgPickRender(q){
       if(!window.__kgModalEv){ toast("イベント詳細を開いてから押してください"); return; }
       var ev0=window.__kgModalEv, now0=new Date();
       var today0=now0.getFullYear()+"-"+String(now0.getMonth()+1).padStart(2,"0")+"-"+String(now0.getDate()).padStart(2,"0");
-      var start0=(ev0.startMin!=null&&ev0.startMin!=="")?parseInt(ev0.startMin,10):null;
-      if(start0==null||isNaN(start0)){
-        var tl=String(ev0.timeLabel||"");
-        var mm=tl.match(/開演\s*(\d{1,2})[:：](\d{2})/) || tl.match(/(\d{1,2})[:：](\d{2})/);
-        if(mm) start0=parseInt(mm[1],10)*60+parseInt(mm[2],10);
-      }
-      if(String(ev0.date||"")>today0 || (String(ev0.date||"")===today0 && start0!=null && !isNaN(start0) && (now0.getHours()*60+now0.getMinutes())<start0)){
-        toast("イベント開始前は押せません"); return;
-      }
+      if(kgNowStartBlocked(ev0)){ toast("イベント開始前は押せません"); return; }
       var frame3=20, row3=-1, slotStart3=null;
       try{
         var desc3=parseDesc(ev0.description);
