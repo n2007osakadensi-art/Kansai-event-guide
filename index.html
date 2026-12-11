@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v819';
+  window.__kgShell='v820';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7214,6 +7214,7 @@ var KG_FAB_ITEMS=[
   {id:"calintake", label:"カレンダー一括取り込み", admin:true},
   {id:"holds", label:"承認待ち（外部AI入力の保留）", admin:true},
   {id:"check", label:"チェックリスト／空き状況", admin:true},
+  {id:"curated", label:"まとめページ（作成・編集）", admin:true},
   {id:"pending", label:"反映待ちを確認"},
   {id:"search", label:"検索する"},
   {id:"history", label:"検索履歴から探す"},
@@ -7293,6 +7294,7 @@ function kgPickRender(q){
       var stb=document.querySelector('.view-tab[data-view="store"]'); if(stb) stb.click();
     }
     else if(act==="pending"){ if(window.kgOpenPending) window.kgOpenPending(); }
+    else if(act==="curated"){ if(window.kgOpenCurated) window.kgOpenCurated(); }
     else if(act==="search"||act==="history"){
       var si=document.getElementById("searchInput");
       if(si){
@@ -14448,7 +14450,8 @@ function kgSetPageHash(h){
   }catch(e){}
 }
 function kgPageHash(){
-  var m=(location.hash||"").match(/^#\/(event|artist|venue|organizer)\/(.+)$/); if(!m && (location.hash||"")==="#/store") return {kind:"store", value:""};
+  var m=(location.hash||"").match(/^#\/(event|artist|venue|organizer|curated)\/(.+)$/); if(!m && (location.hash||"")==="#/store") return {kind:"store", value:""};
+  if(!m && (location.hash||"")==="#/curated") return {kind:"curated", value:""};
   if(!m) return null;
   var v=m[2]; try{ v=decodeURIComponent(v); }catch(e){}
   return {kind:m[1], value:v};
@@ -14468,6 +14471,8 @@ function kgOpenHashTarget(forceT){
     if(artistProfileFor(rn) || artistEvents(rn).length){ kgHashOpened=true; openDirDetail("artist", rn); }
   } else if(t.kind==="venue"){
     if(venueProfileFor(t.value) || allEvents.some(function(ev){ return (ev.venue||"")===t.value; })){ kgHashOpened=true; openDirDetail("venue", t.value); }
+  } else if(t.kind==="curated"){
+    kgHashOpened=true; if(window.kgOpenCurated) window.kgOpenCurated(t.value);
   } else if(t.kind==="store"){
     kgHashOpened=true; view="store"; render();
   } else if(t.kind==="organizer"){
@@ -27597,4 +27602,152 @@ load();
 
 <script src="./pwa-ui.js"></script>
 <script src="./device-transfer.js"></script>
-  </body></html>
+  <script>
+/* まとめページ（2026-12-11 Kota指示）: 特定の主催・会場・特集などを手動で
+   まとめるページ。編集は管理者だけ。外部AIはシート「まとめページ」タブへ
+   直接書くことで更新できる（提出ルール参照）。表示は誰でも見られる */
+var curatedRows=null, curatedLoading=false;
+function loadCurated(cb){
+  if(curatedRows){ if(cb) cb(); return; }
+  if(curatedLoading) return;
+  curatedLoading=true;
+  var cbName="kgCurCb"+Date.now();
+  window[cbName]=function(j){
+    curatedLoading=false;
+    try{
+      var rows=(j && j.table && j.table.rows)||[];
+      curatedRows=rows.map(function(r){
+        var c=(r.c||[]).map(function(x){ return x && x.v!=null? String(x.v): ""; });
+        return {slug:c[0],title:c[1],kind:c[2],catch:c[3],desc:c[4],image:c[5],tags:c[6],links:c[7],sections:c[8],eventQuery:c[9],updatedBy:c[10],updatedAt:c[11]};
+      }).filter(function(x){ return x.slug && x.title; });
+    }catch(e){ curatedRows=[]; }
+    if(cb) cb();
+  };
+  var sc=document.createElement("script");
+  sc.onerror=function(){ curatedLoading=false; curatedRows=[]; if(cb) cb(); };
+  sc.async=true;
+  sc.src=sheetJsonpBase("まとめページ")+cbName+"&_="+Date.now();
+  document.head.appendChild(sc);
+}
+function curatedSheetEl(){
+  var old=document.getElementById("kgCuratedSheet"); if(old) old.remove();
+  var sh=document.createElement("div"); sh.id="kgCuratedSheet";
+  sh.style.cssText="position:fixed;inset:0;z-index:166;background:var(--bg,#fff);color:var(--ink,#222);overflow-y:auto;-webkit-overflow-scrolling:touch";
+  document.body.appendChild(sh);
+  return sh;
+}
+function curatedEventsFor(page){
+  var q=String(page.eventQuery||"").trim();
+  if(!q) return [];
+  var terms=q.split(/[、,]/).map(function(x){ return x.trim(); }).filter(Boolean);
+  return (allEvents||[]).filter(function(ev){
+    if(isEnded(ev)) return false;
+    var hay=[ev.title,ev.venue,ev.organizerName,ev.performers].join(" ");
+    return terms.some(function(t){ return hay.indexOf(t)>=0; });
+  }).sort(function(a,b){ return a.date<b.date? -1:1; }).slice(0,60);
+}
+window.kgOpenCurated=function(slug){
+  var sh=curatedSheetEl();
+  sh.innerHTML='<div style="max-width:880px;margin:0 auto;padding:14px 16px 60px"><button type="button" class="mini-btn" id="kgCurClose">閉じる</button><p style="color:var(--muted)">読み込み中…</p></div>';
+  sh.querySelector("#kgCurClose").onclick=function(){ sh.remove(); };
+  loadCurated(function(){ curatedRender(sh, slug||""); });
+};
+function curatedRender(sh, slug){
+  var admin=false; try{ admin=localStorage.getItem("kg_admin_mode_v1")==="1"; }catch(e){}
+  var h='<div style="max-width:880px;margin:0 auto;padding:14px 16px 60px">';
+  h+='<div style="display:flex;gap:8px;align-items:center"><button type="button" class="mini-btn" id="kgCurClose">閉じる</button>'
+    +(slug? '<button type="button" class="mini-btn" id="kgCurBack">まとめ一覧</button>' : '')
+    +(admin? '<button type="button" class="mini-btn" id="kgCurNew">新規作成</button>' : '')+'</div>';
+  if(!slug){
+    h+='<h2 style="margin:14px 0 4px">まとめページ</h2><p style="color:var(--muted);font-size:13.5px">主催・会場・特集などの手動まとめです。</p>';
+    if(!curatedRows || !curatedRows.length) h+='<p style="color:var(--muted)">まだまとめページがありません。</p>';
+    (curatedRows||[]).forEach(function(pg){
+      h+='<div style="border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0;cursor:pointer" data-cur-open="'+esc(pg.slug)+'">'
+        +(pg.image? '<img src="'+esc(pg.image)+'" alt="" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px">' : '')
+        +'<div style="font-size:12px;color:var(--muted);margin-top:6px">'+esc(pg.kind||"まとめ")+'</div>'
+        +'<div style="font-size:18px;font-weight:800">'+esc(pg.title)+'</div>'
+        +(pg.catch? '<div style="font-size:14px;margin-top:2px">'+esc(pg.catch)+'</div>' : '')
+        +(pg.tags? '<div style="font-size:12.5px;color:var(--muted);margin-top:4px">'+esc(pg.tags)+'</div>' : '')
+        +'</div>';
+    });
+  } else {
+    var pg=(curatedRows||[]).find(function(x){ return x.slug===slug; });
+    if(!pg){ h+='<p style="color:var(--muted);margin-top:16px">このまとめページは見つかりませんでした。</p>'; }
+    else {
+      h+='<div style="font-size:12px;color:var(--muted);margin-top:14px">'+esc(pg.kind||"まとめ")+'</div>'
+        +'<h2 style="margin:2px 0 4px;font-size:26px">'+esc(pg.title)+'</h2>'
+        +(pg.catch? '<p style="font-size:16px;margin:0 0 10px">'+esc(pg.catch)+'</p>' : '')
+        +(pg.image? '<img src="'+esc(pg.image)+'" alt="" style="width:100%;max-height:360px;object-fit:cover;border-radius:14px">' : '')
+        +(pg.desc? '<p style="white-space:pre-wrap;line-height:1.8">'+esc(pg.desc)+'</p>' : '');
+      String(pg.sections||"").split(/\n##\s*/).filter(Boolean).forEach(function(sec){
+        var lines=sec.split("\n");
+        h+='<h3 style="margin:18px 0 6px">'+esc(lines[0])+'</h3><p style="white-space:pre-wrap;line-height:1.8;margin:0">'+esc(lines.slice(1).join("\n"))+'</p>';
+      });
+      var evs=curatedEventsFor(pg);
+      if(evs.length){
+        h+='<h3 style="margin:20px 0 8px">開催予定</h3>';
+        evs.forEach(function(ev){
+          h+='<div style="border-top:1px solid var(--line);padding:8px 0;cursor:pointer" data-cur-ev="'+esc(String(ev.id))+'"><strong>'+esc(ev.date)+'</strong> '+esc(ev.title)+'<div style="font-size:12.5px;color:var(--muted)">'+esc(ev.venue||"")+' '+esc(ev.timeLabel||"")+'</div></div>';
+        });
+      }
+      var links=String(pg.links||"").split(/\n+/).map(function(x){ return x.trim(); }).filter(Boolean);
+      if(links.length){
+        h+='<h3 style="margin:20px 0 8px">公式リンク</h3>'+links.map(function(u){
+          var parts=u.split("|"); var label=parts.length>1? parts[0]: u; var url=parts.length>1? parts[1]: u;
+          return '<div style="margin:4px 0"><a href="'+esc(url)+'" target="_blank" rel="noopener">'+esc(label)+'</a></div>';
+        }).join("");
+      }
+      if(admin) h+='<div style="margin-top:24px"><button type="button" class="mini-btn" id="kgCurEdit">このページを編集</button></div>';
+      if(pg.updatedAt) h+='<p style="font-size:12px;color:var(--muted);margin-top:16px">最終更新 '+esc(pg.updatedAt)+(pg.updatedBy? "（"+esc(pg.updatedBy)+"）":"")+'</p>';
+    }
+  }
+  h+='</div>';
+  sh.innerHTML=h;
+  sh.querySelector("#kgCurClose").onclick=function(){ sh.remove(); };
+  var back=sh.querySelector("#kgCurBack"); if(back) back.onclick=function(){ curatedRender(sh,""); };
+  sh.querySelectorAll("[data-cur-open]").forEach(function(el){ el.onclick=function(){ curatedRender(sh, el.getAttribute("data-cur-open")); sh.scrollTop=0; }; });
+  sh.querySelectorAll("[data-cur-ev]").forEach(function(el){ el.onclick=function(){ var ev=allEvents.find(function(x){ return String(x.id)===el.getAttribute("data-cur-ev"); }); if(ev){ sh.remove(); openModal(ev); } }; });
+  var nw=sh.querySelector("#kgCurNew"); if(nw) nw.onclick=function(){ curatedEditRender(sh, null); };
+  var ed=sh.querySelector("#kgCurEdit"); if(ed) ed.onclick=function(){ curatedEditRender(sh, (curatedRows||[]).find(function(x){ return x.slug===slug; })); };
+}
+function curatedEditRender(sh, pg){
+  pg=pg||{slug:"",title:"",kind:"特集",catch:"",desc:"",image:"",tags:"",links:"",sections:"",eventQuery:""};
+  function field(label,id,val,rows){
+    return '<label style="display:block;margin:12px 0 4px;font-size:13px;font-weight:700">'+label+'</label>'
+      +(rows? '<textarea id="'+id+'" rows="'+rows+'" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit">'+esc(val||"")+'</textarea>'
+             : '<input id="'+id+'" type="text" value="'+esc(val||"")+'" style="width:100%;box-sizing:border-box;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit">');
+  }
+  sh.innerHTML='<div style="max-width:880px;margin:0 auto;padding:14px 16px 60px">'
+    +'<div style="display:flex;gap:8px"><button type="button" class="mini-btn" id="kgCurBack2">戻る</button></div>'
+    +'<h2 style="margin:14px 0 4px">まとめページ'+(pg.slug? "を編集":"を新規作成")+'</h2>'
+    +field("URL用の名前（英数字と-）","curSlug",pg.slug)
+    +field("タイトル","curTitle",pg.title)
+    +field("種別（主催／会場／特集など）","curKind",pg.kind)
+    +field("キャッチコピー","curCatch",pg.catch)
+    +field("説明","curDesc",pg.desc,5)
+    +field("画像URL","curImage",pg.image)
+    +field("タグ（、区切り）","curTags",pg.tags)
+    +field("開催予定の検索語（主催名・会場名など、、区切り）","curQuery",pg.eventQuery)
+    +field("公式リンク（1行に1つ。「名前|URL」形式も可）","curLinks",pg.links,4)
+    +field("セクション（「## 見出し」で区切る）","curSections",pg.sections,8)
+    +'<div style="margin-top:18px;display:flex;gap:8px"><button type="button" class="mini-btn" id="kgCurSave">保存する</button>'
+    +(pg.slug? '<button type="button" class="mini-btn" id="kgCurDel">削除する</button>' : '')+'</div>'
+    +'<p id="curMsg" style="font-size:13px;color:var(--muted)"></p></div>';
+  sh.querySelector("#kgCurBack2").onclick=function(){ curatedRender(sh, pg.slug||""); };
+  sh.querySelector("#kgCurSave").onclick=async function(){
+    var v=function(id){ return document.getElementById(id).value.trim(); };
+    var data={slug:v("curSlug"),title:v("curTitle"),kind:v("curKind"),catch:v("curCatch"),desc:v("curDesc"),image:v("curImage"),tags:v("curTags"),links:v("curLinks"),sections:v("curSections"),eventQuery:v("curQuery")};
+    if(!data.slug || !data.title){ document.getElementById("curMsg").textContent="URL用の名前とタイトルが必要です。"; return; }
+    var ok=await tagSendPayload({kind:"curatedSave", page:data, submitter:"admin", _subject:data.title});
+    document.getElementById("curMsg").textContent= ok? "送信しました。反映まで数分かかります。":"送信できませんでした。";
+    if(ok){ curatedRows=null; setTimeout(function(){ loadCurated(function(){ curatedRender(sh, data.slug); }); },4000); }
+  };
+  var del=sh.querySelector("#kgCurDel");
+  if(del) del.onclick=async function(){
+    if(!window.confirm("このまとめページを削除しますか？")) return;
+    var ok=await tagSendPayload({kind:"curatedDelete", slug:pg.slug, submitter:"admin", _subject:pg.title});
+    if(ok){ curatedRows=null; setTimeout(function(){ loadCurated(function(){ curatedRender(sh,""); }); },4000); }
+  };
+}
+</script>
+</body></html>
