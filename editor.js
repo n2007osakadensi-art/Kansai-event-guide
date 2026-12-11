@@ -3967,6 +3967,16 @@ function normalizeTimeLabel(s) {
     $('ke-target').value = String(id == null ? '' : id);
     keShowDialog(forcePanel);
     loadTarget();
+    /* データ読み込み前に開くと空欄＝新規作成に見える。読み込めるまで
+       自動で再試行し、対象が入るまで完了にしない */
+    if (id != null && !$('ke-title').value) {
+      var _try = 0;
+      var _iv = setInterval(function () {
+        _try++;
+        if ($('ke-target').value !== String(id) || $('ke-title').value || _try > 40) { clearInterval(_iv); return; }
+        loadTarget();
+      }, 750);
+    }
     /* 管理画面の不備の印から来たときは、該当欄までスクロールして目立たせる */
     if (focusId) setTimeout(function () {
       var el = $(focusId);
