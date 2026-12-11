@@ -2028,7 +2028,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v908';
+  window.__kgShell='v909';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -3568,24 +3568,26 @@ window.kgOpenViewWindow = function (req, onFail) {
   /* 既に開いている窓はフォーカスだけでは前の詳細が残る（v885）。対象URLへ必ず移動させる */
   /* 既に開いている窓は再読み込みしない（v896）: 郵便受けへ要求を書くだけで、
      窓側がその場で詳細を切り替える。再読み込みは待ち時間とログイン切れの元 */
-  if (window.__kgViewPip && !window.__kgViewPip.closed) {
+  var isTl = req.kind === "timeline";
+  if (!isTl && window.__kgViewPip && !window.__kgViewPip.closed) {
     try { window.__kgViewPip.focus(); } catch (e) {}
     return true;
   }
-  if (window.__kgViewWin && !window.__kgViewWin.closed) {
-    try { window.__kgViewWin.focus(); } catch (e) {}
+  var winRef = isTl ? "__kgTlWin" : "__kgViewWin";
+  if (window[winRef] && !window[winRef].closed) {
+    try { window[winRef].focus(); } catch (e) {}
     return true;
   }
   function openPlain() {
     var w = null;
-    try { w = window.open(childUrl, "kg-view-win", "popup=yes,width=520,height=860"); } catch (e) {}
-    if (w) { window.__kgViewWin = w; try { w.focus(); } catch (e) {} return true; }
+    try { w = window.open(childUrl, isTl ? "kg-tl-win" : "kg-view-win", "popup=yes,width=520,height=860"); } catch (e) {}
+    if (w) { window[winRef] = w; try { w.focus(); } catch (e) {} return true; }
     if (onFail) onFail();
     return false;
   }
   /* 手前に固定される小窓（Document Picture-in-Picture）を先に試す。通常の別ウィンドウは
      ブラウザの仕様で手前固定できないため、編集と同じ方式に統一する */
-  if ((typeof prefs === "undefined" || prefs.pcWinPip !== "plain") && window.documentPictureInPicture && documentPictureInPicture.requestWindow) {
+  if (!isTl && (typeof prefs === "undefined" || prefs.pcWinPip !== "plain") && window.documentPictureInPicture && documentPictureInPicture.requestWindow) {
     documentPictureInPicture.requestWindow({ width: 520, height: 860 }).then(function (pip) {
       window.__kgViewPip = pip;
       try {
