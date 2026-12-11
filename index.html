@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v897';
+  window.__kgShell='v898';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -3556,7 +3556,7 @@ window.__kgInWin = /[?&]kewin=1/.test(location.search);
 window.kgOpenViewWindow = function (req, onFail) {
   /* 閲覧用と編集用で郵便受けを分ける（v885）: 1つの箱を共有すると、詳細と編集の
      要求が上書きし合い、違う詳細・違うページが開く。旧キーにも書いて旧版の子窓と互換 */
-  var reqJson = JSON.stringify({ kind: req.kind || "event", target: "view", id: (req.id == null ? null : req.id), ts: Date.now() });
+  var reqJson = JSON.stringify({ kind: req.kind || "event", target: "view", id: (req.id == null ? null : req.id), ev: (req.ev || null), ts: Date.now() });
   try { localStorage.setItem("kg_view_win_req_v1", reqJson); localStorage.setItem("kg_editor_win_req_v1", reqJson); } catch (e) { return false; }
   /* 詳細は子ウィンドウのURLにも載せ、子の通常のディープリンク処理で確実に開く（v743） */
   var childUrl = location.pathname + "?kewin=1&kgrole=view" + ((req.kind === "event" && req.id != null) ? "#/event/" + req.id : "");
@@ -11575,7 +11575,7 @@ setTimeout(kgPendWatch,3000);
 function openModal(ev){ window.__kgModalEv=ev;
   /* PC＋ウィンドウモードでは詳細を別ウィンドウで開く（この窓自身・明示の画面内指定・
      既に開いている詳細の再描画は除く） */
-  if(ev && !ev._keepInPage && !window.__kgInWin && (typeof prefs!=="undefined" && prefs.pcOpenMode==="window") && window.innerWidth>=700 && !(currentEv && String(currentEv.id)===String(ev.id) && els.overlay && els.overlay.classList.contains("open")) && window.kgOpenViewWindow && kgOpenViewWindow({kind:"event", id:ev.id}, function(){ ev._keepInPage=true; openModal(ev); ev._keepInPage=false; })) return;
+  if(ev && !ev._keepInPage && !window.__kgInWin && (typeof prefs!=="undefined" && prefs.pcOpenMode==="window") && window.innerWidth>=700 && !(currentEv && String(currentEv.id)===String(ev.id) && els.overlay && els.overlay.classList.contains("open")) && window.kgOpenViewWindow && kgOpenViewWindow({kind:"event", id:ev.id, ev:ev}, function(){ ev._keepInPage=true; openModal(ev); ev._keepInPage=false; })) return;
   /* 複数パネル（v786）: パネル表示では右ドックへ追加し、元の画面も他のパネルも残す。
      パネル内の最初の詳細だけはそのパネル自身に表示し、次からは親ドックへ追加する */
   if(ev && !ev._keepInPage && kgPanelModeOn()){
@@ -14876,6 +14876,7 @@ function kgPageHash(){
 }
 function kgClearPageHash(){ if(kgPageHash()) kgSetPageHash(""); }
 window.kgOpenHashTarget=kgOpenHashTarget;
+window.openModal=openModal;
 function kgOpenHashTarget(forceT){
   if(kgHashOpened && !forceT) return;
   if(els.overlay && els.overlay.classList.contains("open")){

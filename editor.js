@@ -4008,7 +4008,8 @@ function normalizeTimeLabel(s) {
         if (req.kind === 'event') {
           /* 詳細が「そのイベントで」開くまで完了にしない（v885）。前に開いていた
              別の詳細が開いているだけで完了にすると、違う詳細が残る */
-          if (req.id != null) { try { location.hash = '#/event/' + req.id; } catch (err) {} }
+          if (req.ev && typeof window.openModal === 'function') { try { req.ev._keepInPage = true; window.openModal(req.ev); } catch (err) {} }
+          else if (req.id != null) { try { location.hash = '#/event/' + req.id; } catch (err) {} }
           var eov = document.getElementById('overlay');
           var shownId = (window.__kgModalEv && window.__kgModalEv.id != null) ? String(window.__kgModalEv.id) : '';
           if (eov && eov.classList.contains('open') && shownId === String(req.id)) { keWinLastTs = req.ts; keWinDone = true; if (keWinRetry) { clearInterval(keWinRetry); keWinRetry = null; } }
