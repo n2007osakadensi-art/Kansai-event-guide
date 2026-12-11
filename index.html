@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v887';
+  window.__kgShell='v888';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -11478,13 +11478,36 @@ window.kgPanelApplyLayout=kgPanelApplyLayout;
 function kgPanelModeOn(){ return (typeof prefs!=="undefined" && prefs.pcOpenMode==="panel") && window.innerWidth>=700; }
 /* 反映待ちパネル（v787）: 編集画面を残したまま、送信したものが反映されたか
    一覧で確認できる。開く・編集・今すぐ確認・表示取消つき */
+/* 反映待ちの正しい待機状態（v888）: シート由来データと突合し、反映済みは外し、
+   残るものには「なぜ待っているか」を出す。データ未読込のときは判定しない */
+function kgPendingReason(p){
+  var src=(typeof lastSheetEvents!=="undefined" && lastSheetEvents) || [];
+  if(!src.length) return "データ読み込み中（判定保留）";
+  if(p.kind==="delete" && p.targetId) return "対象イベントがまだシートにあります";
+  if(p.kind==="edit" && p.targetId){
+    var base=null; for(var i=0;i<src.length;i++){ if(String(src[i].id)===String(p.targetId)){ base=src[i]; break; } }
+    if(!base) return "対象イベントがシートに見つかりません";
+    var f=p.ev||{}, diff=[];
+    if(pendNormText(base.title)!==pendNormText(f.title)) diff.push("タイトル");
+    if(String(base.date||"")!==String(f.date||"")) diff.push("日付");
+    if(pendVenueKey(base.venue)!==pendVenueKey(f.venue)) diff.push("会場");
+    if(pendNormText(base.timeLabel)!==pendNormText(f.timeLabel)) diff.push("時刻");
+    if(pendPriceKey(base.price)!==pendPriceKey(f.price)) diff.push("料金");
+    return diff.length? ("シート側と違う項目："+diff.join("・")) : "主要項目は一致（出演者等の差で待機中）";
+  }
+  return "シートに同じタイトル・日付・会場の掲載がまだありません";
+}
 function kgPendingRender(body){
   var allPend=loadPendings();
-  var remainPend=allPend.filter(function(p){ return !(window.KGPendingReflected && KGPendingReflected(p)); });
-  if(remainPend.length!==allPend.length){ savePendings(remainPend); window.dispatchEvent(new CustomEvent("kg:pending-change")); }
+  var dataReady=(typeof lastSheetEvents!=="undefined" && lastSheetEvents && lastSheetEvents.length>100);
+  var remainPend=dataReady? allPend.filter(function(p){ return !(window.KGPendingReflected && KGPendingReflected(p)); }) : allPend;
+  var prunedN=allPend.length-remainPend.length;
+  if(prunedN){ savePendings(remainPend); window.dispatchEvent(new CustomEvent("kg:pending-change")); }
   var list=remainPend.slice().reverse();
   var h='<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><strong style="flex:1">反映待ち（'+list.length+'件）</strong>'
-    +'<button type="button" data-pend-refresh style="min-height:36px">今すぐ確認</button></div>';
+    +'<button type="button" data-pend-refresh style="min-height:36px">今すぐ確認</button></div>'
+    +(prunedN? '<p style="color:#1a7f37;font-size:12.5px;margin:0 0 6px">反映済み '+prunedN+'件を一覧から外しました</p>' : "")
+    +(!dataReady? '<p style="color:#b26a00;font-size:12.5px;margin:0 0 6px">データ読み込み中のため判定は保留しています</p>' : "");
   if(!list.length) h+='<p style="color:var(--muted);line-height:1.7">反映待ちの送信はありません。送信したものがガイドへ反映されると、ここから消えます。</p>';
   list.forEach(function(p){
     var done=window.KGPendingReflected? KGPendingReflected(p):false;
@@ -11492,6 +11515,7 @@ function kgPendingRender(body){
     h+='<div style="border-top:1px solid var(--line,#ddd);padding:8px 0">'
       +'<div style="font-size:13.5px;font-weight:700">'+esc((p.kind==="edit"?"修正：":p.kind==="delete"?"削除：":"新規：")+((p.ev&&p.ev.title)||""))+'</div>'
       +'<div style="font-size:12.5px;color:var(--muted)">'+esc((p.ev&&p.ev.date)||"")+' '+esc((p.ev&&p.ev.venue)||"")+'／送信 '+(d.getMonth()+1)+'/'+d.getDate()+' '+("0"+d.getHours()).slice(-2)+':'+("0"+d.getMinutes()).slice(-2)+'</div>'
+      +'<div style="font-size:12px;color:var(--muted);margin-top:2px">'+esc(kgPendingReason(p))+'</div>'
       +'<div style="display:flex;gap:6px;align-items:center;margin-top:5px;flex-wrap:wrap"><span style="font-size:12.5px;font-weight:800;color:'+(done?"#1a7f37":"#b26a00")+'">'+(done?"反映済み":"反映待ち")+'</span>'
       +(p.targetId? '<button type="button" data-pend-open="'+esc(String(p.targetId))+'" style="min-height:34px">開く</button><button type="button" data-pend-edit="'+esc(String(p.targetId))+'" style="min-height:34px">編集</button>' : "")
       +(p.payload && !done? '<button type="button" data-pend-resend="'+(p.ts||0)+'" style="min-height:34px">再送</button>' : "")
