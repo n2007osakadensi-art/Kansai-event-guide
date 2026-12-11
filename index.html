@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v857';
+  window.__kgShell='v858';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -16089,6 +16089,43 @@ toast(ok? "タグ管理を送信しました（反映まで数分かかります
 function admEsc(s){ return chgEsc(s);}
 function admOpenSheet(id){ var sh=document.getElementById(id); if(sh){ sh.classList.add("open"); var p=sh.querySelector(".psheet-panel"); if(p) p.scrollTop=0;}}
 function admCloseSheet(id){ var sh=document.getElementById(id); if(sh) sh.classList.remove("open");}
+function renderTtControl(){
+var p=document.getElementById("admPanel"); if(!p) return;
+var today=pdTodayStr();
+var list=(window.allEvents||[]).filter(function(ev){
+  if(!(ev.date<=today && today<=(ev.dateEnd||ev.date))) return false;
+  try{ var d=parseDesc(ev.description); return d && d.rows && d.rows.length; }catch(e){ return false; }
+}).sort(function(a,b){ return (a.startMin==null?9999:a.startMin)-(b.startMin==null?9999:b.startMin); });
+var h='<div class="chg-head"><h3>タイムテーブル管理（本日 '+list.length+'件）</h3><button type="button" class="dc-x" data-adm-close="admSheet" aria-label="閉じる">×</button></div>';
+h+='<p class="chg-note">ボタンなしはオンタイム自動です。遅れたステージだけ「現在の出番スタート」を押してください。開場・開始前は押せません。</p>';
+if(!list.length) h+='<p style="color:var(--muted)">本日、タイムテーブルがあるイベントはありません。</p>';
+list.slice(0,100).forEach(function(ev){
+  var info=ttNowSlots(ev);
+  var blocked=kgNowStartBlocked(ev);
+  h+='<div style="background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 8px">';
+  h+='<div style="font-weight:800">'+pdEsc(ev.title||"")+'</div>';
+  h+='<div style="font-size:12.5px;color:var(--muted)">'+pdEsc(ev.venue||"")+(ev.timeLabel?"／"+pdEsc(ev.timeLabel):"")+'</div>';
+  h+='<div style="margin:6px 0;font-size:13.5px">現在の出番：'+(info.list.length?pdEsc(info.list.map(function(x){ return (x.stage?x.stage+"：":"")+x.act; }).join("、")):"—")+'</div>';
+  h+='<button type="button" class="mini-btn" data-ttctl-open="'+ev.id+'">詳細を開く</button> ';
+  h+='<button type="button" class="mini-btn" data-ttctl-start="'+ev.id+'"'+(blocked?' disabled style="opacity:.45"':'')+'>現在の出番スタート'+(blocked?'（開始前）':'')+'</button>';
+  h+='</div>';
+});
+p.innerHTML=h;
+p.querySelectorAll("[data-ttctl-open]").forEach(function(b){ b.onclick=function(){ var ev=(window.allEvents||[]).find(function(x){ return String(x.id)===b.getAttribute("data-ttctl-open"); }); if(ev){ admCloseSheet("admSheet"); openModal(ev); } }; });
+p.querySelectorAll("[data-ttctl-start]").forEach(function(b){ b.onclick=function(){
+  var ev=(window.allEvents||[]).find(function(x){ return String(x.id)===b.getAttribute("data-ttctl-start"); });
+  if(!ev) return;
+  window.__kgModalEv=ev;
+  var fabBtn=document.querySelector('[data-fab-act="nowstart"]');
+  admCloseSheet("admSheet"); openModal(ev);
+  setTimeout(function(){
+    var menu=document.getElementById("kgFabMenu");
+    if(typeof kgFabMenuRender==="function") kgFabMenuRender();
+    var btn=document.querySelector('[data-fab-act="nowstart"]');
+    if(btn) btn.click(); else toast("ランチャーから現在の出番スタートを押してください");
+  }, 300);
+}; });
+}
 function renderDebugCheck(){
 var p=document.getElementById("admPanel"); if(!p) return;
 var evs=window.allEvents||[];
@@ -16156,6 +16193,7 @@ var rows=[
 ["chglog","更新履歴","第三者の更新記録を確認できます"],
 ["account","利用状況・会員コード発行","アカウント画面（管理者モード）で確認・発行できます"],
 ["tags","タグ管理（ロック・公式印）","イベント詳細の「みんなのタグ」で、各タグにロック・公式印のボタンが出ます"],
+["ttctl","タイムテーブル管理","本日の現在の出番をステージごとに確認・調整できます"],
 ["debug","バグ・不具合チェック","版・ログイン・データの重複や画像の欠け、GAS接続をその場で確認できます"],
 ["profiles","プロフィール編集・削除","アーティスト／会場DBの詳細から編集を開けます。削除は編集画面の下部です（参照中のものは削除できません）"]
 ];
@@ -17061,6 +17099,7 @@ else if(act==="dict") openDictAdmin();
 else if(act==="admintoken") openAdminToken();
 else if(act==="pending") openPendingDetails();
 else if(act==="debug"){ admOpenSheet("admSheet"); renderDebugCheck(); }
+else if(act==="ttctl"){ admOpenSheet("admSheet"); renderTtControl(); }
 else if(act==="analytics") openAnalytics();
 else if(act==="calintake") openCalIntake();
 else if(act==="check") openCheckAdmin();

@@ -10,7 +10,7 @@
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v857';
+var CACHE_NAME=CACHE_PREFIX+'v858';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
