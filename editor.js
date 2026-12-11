@@ -3867,7 +3867,7 @@ function normalizeTimeLabel(s) {
   function keOpenPopupWindow() {
     if (kePopupWin && !kePopupWin.closed) { try { kePopupWin.focus(); } catch (err) {} return true; }
     var w = null;
-    try { w = window.open(location.pathname + '?kewin=1', 'kg-editor-win', 'popup=yes,width=860,height=920'); } catch (err) {}
+    try { w = window.open(location.pathname + '?kewin=1&kgrole=editor', 'kg-editor-win', 'popup=yes,width=860,height=920'); } catch (err) {}
     if (w) { kePopupWin = w; try { w.focus(); } catch (err) {} return true; }
     return false;
   }
@@ -3888,7 +3888,7 @@ function normalizeTimeLabel(s) {
           pipWin.document.body.style.margin = '0';
           var ifr = document.createElement('iframe');
           ifr.name = 'kg-editor-win';
-          ifr.src = location.pathname + '?kewin=1';
+          ifr.src = location.pathname + '?kewin=1&kgrole=editor';
           ifr.style.cssText = 'border:0;width:100%;height:100%;display:block';
           pipWin.document.body.appendChild(ifr);
           pipWin.addEventListener('pagehide', function () { if (kePipWin === pipWin) kePipWin = null; });
@@ -3987,7 +3987,7 @@ function normalizeTimeLabel(s) {
   if (keInEditorWin()) {
     /* 窓の役割: kg-view-win は閲覧用（タイムライン・詳細）、それ以外は編集用。
        郵便受けの target が自分の役割と違うものは受け取らない（窓が複数あるときの誤作動防止） */
-    var keWinRole = (window.name === 'kg-view-win') ? 'view' : 'editor';
+    var keWinRole = /[?&]kgrole=view(&|$)/.test(location.search || '') ? 'view' : ((window.name === 'kg-view-win') ? 'view' : 'editor');
     var keWinLastTs = 0, keWinDone = false;
     var keWinRetry = null;
     var keWinProcess = function () {

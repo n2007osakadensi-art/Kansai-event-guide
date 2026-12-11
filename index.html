@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v894';
+  window.__kgShell='v895';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -3559,7 +3559,7 @@ window.kgOpenViewWindow = function (req, onFail) {
   var reqJson = JSON.stringify({ kind: req.kind || "event", target: "view", id: (req.id == null ? null : req.id), ts: Date.now() });
   try { localStorage.setItem("kg_view_win_req_v1", reqJson); localStorage.setItem("kg_editor_win_req_v1", reqJson); } catch (e) { return false; }
   /* 詳細は子ウィンドウのURLにも載せ、子の通常のディープリンク処理で確実に開く（v743） */
-  var childUrl = location.pathname + "?kewin=1" + ((req.kind === "event" && req.id != null) ? "#/event/" + req.id : "");
+  var childUrl = location.pathname + "?kewin=1&kgrole=view" + ((req.kind === "event" && req.id != null) ? "#/event/" + req.id : "");
   /* 既に開いている窓はフォーカスだけでは前の詳細が残る（v885）。対象URLへ必ず移動させる */
   if (window.__kgViewPip && !window.__kgViewPip.closed) {
     try {
@@ -14881,7 +14881,13 @@ function kgClearPageHash(){ if(kgPageHash()) kgSetPageHash(""); }
 window.kgOpenHashTarget=kgOpenHashTarget;
 function kgOpenHashTarget(forceT){
   if(kgHashOpened && !forceT) return;
-  if(els.overlay && els.overlay.classList.contains("open")) return;
+  if(els.overlay && els.overlay.classList.contains("open")){
+    /* 別の詳細が開いている場合は閉じてから対象を開く。開いているだけで
+       終わりにすると、ウィンドウで違う詳細が残る */
+    var curId=(window.__kgModalEv && window.__kgModalEv.id!=null)?String(window.__kgModalEv.id):"";
+    if(forceT && forceT.kind==="event" && curId!==String(forceT.value)) closeModal();
+    else return;
+  }
   if(typeof profSheetState!=="undefined" && profSheetState.open) return;
   var t=forceT||kgPageHash(); if(!t) return;
   if(t.kind==="event"){
