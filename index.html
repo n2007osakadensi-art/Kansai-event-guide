@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v818';
+  window.__kgShell='v819';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7213,7 +7213,7 @@ var KG_FAB_ITEMS=[
   {id:"admin", label:"管理画面を開く", admin:true},
   {id:"calintake", label:"カレンダー一括取り込み", admin:true},
   {id:"holds", label:"承認待ち（外部AI入力の保留）", admin:true},
-  {id:"check", label:"チェック管理", admin:true},
+  {id:"check", label:"チェックリスト／空き状況", admin:true},
   {id:"pending", label:"反映待ちを確認"},
   {id:"search", label:"検索する"},
   {id:"history", label:"検索履歴から探す"},
@@ -7226,7 +7226,7 @@ function kgFabItemsOn(){
   try{ cfg=JSON.parse(localStorage.getItem('kg_trial_prefs_v1')||'{}').fabItems; }catch(e){}
   if(!cfg||typeof cfg!=="object") cfg={event:true,sched:true,prof:true};
   var admin=false; try{ admin=localStorage.getItem('kg_admin_mode_v1')==='1'; }catch(e){}
-  return KG_FAB_ITEMS.filter(function(it){ var on=(((it.id==="pending"||it.id==="search"||it.id==="history") && cfg[it.id]===undefined))? true : cfg[it.id]; return on && (!it.admin || admin); });
+  return KG_FAB_ITEMS.filter(function(it){ var on=(((it.id==="pending"||it.id==="search"||it.id==="history"||it.id==="check") && cfg[it.id]===undefined))? true : cfg[it.id]; return on && (!it.admin || admin); });
 }
 function kgFabMenuRender(){
   var menu=document.getElementById("kgFabMenu"); if(!menu) return;
@@ -16179,7 +16179,36 @@ async function chkSaveNote(kind, name, note, last, source){
 function renderCheckAdmin(){
   var p=document.getElementById("chkPanel"); if(!p) return;
   var h='<div class="chg-head"><h3>チェック管理（非公開）</h3><button type="button" class="dc-x" data-adm-close="chkSheet" aria-label="閉じる">×</button></div>';
-  h+='<div style="display:flex;gap:6px;margin:6px 0 10px"><button type="button" class="mini-btn'+(chkTab==="ledger"?" on":"")+'" data-chktab="ledger">チェック対象台帳</button><button type="button" class="mini-btn'+(chkTab==="artists"?" on":"")+'" data-chktab="artists">アーティスト別チェック</button></div>';
+  h+='<div style="display:flex;gap:6px;margin:6px 0 10px;flex-wrap:wrap"><button type="button" class="mini-btn'+(chkTab==="ledger"?" on":"")+'" data-chktab="ledger">チェック対象台帳</button><button type="button" class="mini-btn'+(chkTab==="artists"?" on":"")+'" data-chktab="artists">アーティスト別チェック</button><button type="button" class="mini-btn'+(chkTab==="avail"?" on":"")+'" data-chktab="avail">空き状況</button></div>';
+  if(chkTab==="avail"){
+    h+='<p class="chg-note">チェック対象ごとの次の予定です。今後の掲載が無い対象と、最終確認が古い対象を先に並べます。</p>';
+    if(!chkRows) h+='<p style="font-size:13.5px;color:var(--muted)">台帳を読み込み中…</p>';
+    else {
+      var av=chkRows.map(function(r){ return {r:r, agg:chkAggFor(r.kind, r.name, r.aliases)}; });
+      av.sort(function(a,b){
+        var an=a.agg.next? a.agg.next.date: "9999-99-99", bn=b.agg.next? b.agg.next.date: "9999-99-99";
+        if(an!==bn) return an<bn? -1:1;
+        return String(a.r.last||"")<String(b.r.last||"")? -1:1;
+      });
+      av.slice(0, chkLimit).forEach(function(x){
+        var r=x.r, agg=x.agg;
+        h+='<div style="background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0 0 6px;overflow-wrap:anywhere"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:0"><strong style="font-size:14px">'+pdEsc(r.name)+'</strong> <span style="font-size:12px;color:var(--muted)">'+pdEsc(r.kind)+(r.last? " ・ 最終確認 "+pdEsc(r.last): " ・ 未確認")+'</span></span>'
+        +'<button type="button" class="mini-btn" data-chk-mark="'+pdEsc(r.kind)+'" data-chk-name="'+pdEsc(r.name)+'">今日確認済みにする</button></div>'
+        +'<div style="font-size:12.5px;color:var(--muted);margin-top:3px">掲載 '+agg.count+'件'+(agg.next? ' ・ 次の出演 <button type="button" data-chk-next="'+agg.next.id+'" style="background:none;border:0;padding:0;color:var(--teal);font:inherit;font-weight:700;cursor:pointer;text-decoration:underline;overflow-wrap:anywhere">'+pdEsc(agg.next.date)+' '+pdEsc(agg.next.title)+'</button>': ' ・ <strong>今後の掲載なし（空き）</strong>')+'</div></div>';
+      });
+      if(av.length>chkLimit) h+='<div style="text-align:center;margin:10px 0"><button type="button" class="mini-btn" id="chkAvMore">もっと見る（'+Math.min(chkLimit, av.length)+'/'+av.length+'件）</button></div>';
+    }
+    p.innerHTML=h;
+    wireChkCommon(p);
+    var avm=document.getElementById("chkAvMore"); if(avm) avm.onclick=function(){ chkLimit+=50; renderCheckAdmin(); };
+    p.querySelectorAll("[data-chk-next]").forEach(function(b){ b.onclick=function(){ var ev=allEvents.find(function(x){ return String(x.id)===b.getAttribute("data-chk-next"); }); if(ev) openModal(ev); }; });
+    p.querySelectorAll("[data-chk-mark]").forEach(function(b){ b.onclick=async function(){
+      var ok=await tagSendPayload({ kind:"checkMark", targetKind:b.getAttribute("data-chk-mark"), name:b.getAttribute("data-chk-name"), source:"スマホ管理画面", submitter:"admin", _subject:b.getAttribute("data-chk-name") });
+      toast(ok? "確認済みにしました（送信済み）": "送信できませんでした");
+      if(ok) loadCheckLedger(true, renderCheckAdmin);
+    }; });
+    return;
+  }
   if(chkTab==="artists"){
     h+='<p class="chg-note">全アーティストの確認状態です。最終確認日とチェック概要は台帳と連動します（どちらで更新しても両方に反映されます）。</p>';
     h+='<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0"><input id="chkAq" type="search" placeholder="アーティスト名で検索" value="'+pdEsc(chkArtistQ)+'" style="flex:1;min-width:140px;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:0 10px"><button type="button" class="mini-btn" id="chkASearch">検索</button></div>';
