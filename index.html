@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v850';
+  window.__kgShell='v851';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -7245,12 +7245,26 @@ function kgNowStartBlocked(ev){
   var today=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
   if(String(ev.date||"")>today) return true;
   if(String(ev.date||"")<today) return false;
-  var start=(ev.startMin!=null&&ev.startMin!=="")?parseInt(ev.startMin,10):null;
-  if(start==null||isNaN(start)){
-    var tl=String(ev.timeLabel||"");
-    var mm=tl.match(/開演\s*(\d{1,2})[:：](\d{2})/) || tl.match(/(\d{1,2})[:：](\d{2})/);
-    if(mm) start=parseInt(mm[1],10)*60+parseInt(mm[2],10);
+  /* 開場では押せない。開演（トップバッター）から（2026-12-11 Kota指示） */
+  var start=null;
+  var tl=String(ev.timeLabel||"");
+  var mm=tl.match(/開演\s*(\d{1,2})[:：](\d{2})/);
+  if(mm) start=parseInt(mm[1],10)*60+parseInt(mm[2],10);
+  if(start==null){
+    try{
+      var desc=parseDesc(ev.description);
+      if(desc && desc.rows){
+        for(var i=0;i<desc.rows.length;i++){
+          var pp=descRowParts(desc.rows[i]);
+          var label=((pp.label&&pp.text)?(pp.label+" "+pp.text):(pp.text||pp.label||"")).trim();
+          if(/^(開場|受付|入場)/.test(label)) continue;
+          var ts=rfTimesOf(pp.time);
+          if(ts.length){ start=ts[0]; break; }
+        }
+      }
+    }catch(e){}
   }
+  if(start==null && ev.startMin!=null && ev.startMin!=="") start=parseInt(ev.startMin,10);
   return start!=null && !isNaN(start) && (now.getHours()*60+now.getMinutes())<start;
 }
 function kgFabMenuRender(){
