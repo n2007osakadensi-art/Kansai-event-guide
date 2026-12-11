@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v882';
+  window.__kgShell='v883';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -4774,9 +4774,10 @@ function attachVenueSupp(){
   });
 }
 function vsChipHTML(ev){
-  if(!ev || !ev.vs) return "";
-  if(ev.venue && ev.venue.indexOf(ev.vs)>=0) return "";
-  return '<span class="vschip">'+esc(ev.vs)+'</span>';
+  var vs=ev && (ev.vs || ev.sheetVs || ev.venueSpaceNote || "");
+  if(!vs) return "";
+  if(ev.venue && ev.venue.indexOf(vs)>=0) return "";
+  return '<span class="vschip">'+esc(vs)+'</span>';
 }
 /* ピックアップ（v263、A+B+C）: 広告ではなく、埋もれやすい現場と
    その人に合う現場を「理由つき」でしれっと目立たせる仕組み。
@@ -7416,7 +7417,7 @@ function kgPickRender(q){
       var ovArr=Array.isArray(ovC)?ovC:(ovC?[ovC]:[]);
       var nowMinC=new Date().getHours()*60+new Date().getMinutes();
       var keptC=ovArr.filter(function(o){ return o && (o.slotEnd!=null ? nowMinC<o.slotEnd : Date.now()-o.startedAt < (o.frameMin||20)*60000); });
-      if(keptC.length!==ovArr.length){ if(keptC.length) localStorage.setItem('kg_now_override_v1', JSON.stringify(keptC)); else localStorage.removeItem('kg_now_override_v1'); }
+      if(keptC.length!==ovArr.length){ if(window.kgNowSave) window.kgNowSave(keptC); else if(keptC.length) localStorage.setItem('kg_now_override_v1', JSON.stringify(keptC)); else localStorage.removeItem('kg_now_override_v1'); } /* 期限切れはサーバー側も消す。端末だけ消すとnowgetで復活し詳細が再描画され続けた */
     }catch(e){}
     try{ if(window.innerWidth<1200 && location.hash) localStorage.setItem('kg_last_page_v1', location.hash); }catch(e){}
     try{
@@ -9017,6 +9018,7 @@ function openDirDetail(kind, name){
   else if(kind==="organizer") kgSetPageHash("#/organizer/"+encodeURIComponent(name));
   render();
   window.scrollTo({top:0});
+  requestAnimationFrame(function(){ window.scrollTo({top:0}); });
 }
 function renderDetail(){
   if(window.__kgMark){ window.__kgMark('detail'); try{ renderDetailInner(); }catch(e){ kgRenderError('detail', e); }finally{ window.__kgUnmark(); } return; }
@@ -23006,8 +23008,14 @@ function openProfSheet(kind, name){
   if(kind==="artist") name=resolveArtistName(name);
   profSheetState={open:true, kind:kind, name:name, tab:"sched", evs:[], all:[]};
   if(typeof tlState!=="undefined" && tlState.timer) clearTimeout(tlState.timer);
+  /* 開くときは必ず名前が見える先頭から（Kota指示 2026-12-11）。
+     同じ相手の開き直しでも前回のスクロール位置を引き継がないよう、
+     再描画の保持キー（_psKey）を外してから組み直し、表示後にも先頭へ戻す */
+  var panel0=document.getElementById("profSheetPanel");
+  if(panel0){ panel0._psKey=null; panel0._psHTML=null; panel0.scrollTop=0; }
   renderProfSheet();
   var sh=document.getElementById("profSheet"); if(sh) sh.classList.add("open");
+  if(panel0){ panel0.scrollTop=0; requestAnimationFrame(function(){ panel0.scrollTop=0; }); }
   document.body.style.overflow="hidden";
   if(kind==="artist") kgSetPageHash("#/artist/"+encodeURIComponent(name));
   else if(kind==="venue") kgSetPageHash("#/venue/"+encodeURIComponent(name));
@@ -28134,10 +28142,10 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=882"></script>
+<script src="account.js?v=883"></script>
 <script src="editor-config.js"></script>
-<script src="editor.js?v=882"></script>
-<script src="profile-editor.js?v=882"></script>
+<script src="editor.js?v=883"></script>
+<script src="profile-editor.js?v=883"></script>
 
 
 <script src="./pwa-ui.js"></script>
