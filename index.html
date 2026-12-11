@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v848';
+  window.__kgShell='v849';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -13107,7 +13107,43 @@ var PENDING_TTL_MS=30*24*3600*1000;
 function loadPendings(){
   try{ var o=JSON.parse(localStorage.getItem(LS_PENDING)||"[]"); return Array.isArray(o)?o:[]; }catch(e){ return []; }
 }
-function savePendings(list){ kgSafeSet(LS_PENDING, JSON.stringify(list)); }
+function savePendings(list){ kgSafeSet(LS_PENDING, JSON.stringify(list)); kgPendPush(list); }
+/* 反映待ちは管理者アカウントで端末・ブラウザを問わず同期する
+   （2026-12-11 Kota指示。端末ごとの反映待ちが多重・未反映の原因） */
+var kgPendSyncBusy=false, kgPendPushTimer=null;
+function kgPendIsAdmin(){ try{ return localStorage.getItem('kg_admin_mode_v1')==='1'; }catch(e){ return false; } }
+function kgPendPush(list){
+  if(!kgPendIsAdmin() || kgPendSyncBusy) return;
+  clearTimeout(kgPendPushTimer);
+  kgPendPushTimer=setTimeout(function(){
+    try{ fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"pendset",value:list})}); }catch(e){}
+  }, 800);
+}
+function kgPendPull(){
+  if(!kgPendIsAdmin() || kgPendSyncBusy) return;
+  kgPendSyncBusy=true;
+  fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"pendget"})})
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      kgPendSyncBusy=false;
+      var remote=(j && Array.isArray(j.value))?j.value:[];
+      var local=loadPendings();
+      var seen={}, merged=[];
+      local.concat(remote).forEach(function(p){
+        if(!p || !p.ts) return;
+        var k=p.ts+"|"+(p.kind||"")+"|"+(p.targetId||"")+"|"+((p.ev||{}).title||"");
+        if(seen[k]) return; seen[k]=1; merged.push(p);
+      });
+      merged.sort(function(a,b){ return a.ts-b.ts; });
+      if(JSON.stringify(merged)!==JSON.stringify(local)){
+        kgSafeSet(LS_PENDING, JSON.stringify(merged));
+        window.dispatchEvent(new CustomEvent("kg:pending-change"));
+      }
+      if(JSON.stringify(merged)!==JSON.stringify(remote)) kgPendPush(merged);
+    }).catch(function(){ kgPendSyncBusy=false; });
+}
+setTimeout(kgPendPull, 3000);
+setInterval(kgPendPull, 30000);
 function pendingEventObject(p){
   var f=p.ev||{};
   var ev={
@@ -13228,6 +13264,7 @@ window.KGPendingReflected = function(p){
 };
 var lastSheetEvents=null;
 window.addEventListener("kg:pending-change", function(){
+  if(typeof kgPendPush==="function") kgPendPush(loadPendings());
   if(lastSheetEvents){ allEvents=mergePendingEvents(lastSheetEvents); if(allEvents.length) render(); }
 });
 
