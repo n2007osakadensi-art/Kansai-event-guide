@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v858';
+  window.__kgShell='v859';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -16089,15 +16089,25 @@ toast(ok? "タグ管理を送信しました（反映まで数分かかります
 function admEsc(s){ return chgEsc(s);}
 function admOpenSheet(id){ var sh=document.getElementById(id); if(sh){ sh.classList.add("open"); var p=sh.querySelector(".psheet-panel"); if(p) p.scrollTop=0;}}
 function admCloseSheet(id){ var sh=document.getElementById(id); if(sh) sh.classList.remove("open");}
+function kgTtAssignLoad(){ try{ var a=JSON.parse(localStorage.getItem('kg_ttctl_assign_v1')||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function kgTtAssignSave(list){
+  try{ localStorage.setItem('kg_ttctl_assign_v1', JSON.stringify(list)); }catch(e){}
+  try{ fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"ttctlset",value:list})}); }catch(e){}
+}
 function renderTtControl(){
 var p=document.getElementById("admPanel"); if(!p) return;
+try{ fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"ttctlget"})}).then(function(r){ return r.json(); }).then(function(j){ if(j && Array.isArray(j.value) && JSON.stringify(j.value)!==JSON.stringify(kgTtAssignLoad())){ try{ localStorage.setItem('kg_ttctl_assign_v1', JSON.stringify(j.value)); }catch(e){} if(document.getElementById("admPanel") && document.getElementById("admSheet").classList.contains("open")) renderTtControl(); } }).catch(function(){}); }catch(e){}
 var today=pdTodayStr();
 var list=(window.allEvents||[]).filter(function(ev){
   if(!(ev.date<=today && today<=(ev.dateEnd||ev.date))) return false;
   try{ var d=parseDesc(ev.description); return d && d.rows && d.rows.length; }catch(e){ return false; }
 }).sort(function(a,b){ return (a.startMin==null?9999:a.startMin)-(b.startMin==null?9999:b.startMin); });
+var assignList=kgTtAssignLoad();
+var onlyMine=!!window.__kgTtOnlyMine;
+if(onlyMine) list=list.filter(function(ev){ return assignList.indexOf(String(ev.id))>=0; });
 var h='<div class="chg-head"><h3>タイムテーブル管理（本日 '+list.length+'件）</h3><button type="button" class="dc-x" data-adm-close="admSheet" aria-label="閉じる">×</button></div>';
-h+='<p class="chg-note">ボタンなしはオンタイム自動です。遅れたステージだけ「現在の出番スタート」を押してください。開場・開始前は押せません。</p>';
+h+='<p class="chg-note">ボタンなしはオンタイム自動です。遅れたステージだけ「現在の出番スタート」を押してください。開場・開始前は押せません。担当に設定した会場・ステージはアカウントに紐づいて同期します。</p>';
+h+='<button type="button" class="mini-btn" data-ttctl-filter="1">'+(onlyMine?'すべて表示する':'担当だけ表示する（'+assignList.length+'件）')+'</button><div style="height:8px"></div>';
 if(!list.length) h+='<p style="color:var(--muted)">本日、タイムテーブルがあるイベントはありません。</p>';
 list.slice(0,100).forEach(function(ev){
   var info=ttNowSlots(ev);
@@ -16106,11 +16116,15 @@ list.slice(0,100).forEach(function(ev){
   h+='<div style="font-weight:800">'+pdEsc(ev.title||"")+'</div>';
   h+='<div style="font-size:12.5px;color:var(--muted)">'+pdEsc(ev.venue||"")+(ev.timeLabel?"／"+pdEsc(ev.timeLabel):"")+'</div>';
   h+='<div style="margin:6px 0;font-size:13.5px">現在の出番：'+(info.list.length?pdEsc(info.list.map(function(x){ return (x.stage?x.stage+"：":"")+x.act; }).join("、")):"—")+'</div>';
+  var isMine=assignList.indexOf(String(ev.id))>=0;
+  h+='<button type="button" class="mini-btn" data-ttctl-assign="'+ev.id+'">'+(isMine?'✓ 担当中（外す）':'担当に設定')+'</button> ';
   h+='<button type="button" class="mini-btn" data-ttctl-open="'+ev.id+'">詳細を開く</button> ';
   h+='<button type="button" class="mini-btn" data-ttctl-start="'+ev.id+'"'+(blocked?' disabled style="opacity:.45"':'')+'>現在の出番スタート'+(blocked?'（開始前）':'')+'</button>';
   h+='</div>';
 });
 p.innerHTML=h;
+var fb=p.querySelector("[data-ttctl-filter]"); if(fb) fb.onclick=function(){ window.__kgTtOnlyMine=!window.__kgTtOnlyMine; renderTtControl(); };
+p.querySelectorAll("[data-ttctl-assign]").forEach(function(b){ b.onclick=function(){ var id=b.getAttribute("data-ttctl-assign"); var list2=kgTtAssignLoad(); var i=list2.indexOf(id); if(i>=0) list2.splice(i,1); else list2.push(id); kgTtAssignSave(list2); renderTtControl(); }; });
 p.querySelectorAll("[data-ttctl-open]").forEach(function(b){ b.onclick=function(){ var ev=(window.allEvents||[]).find(function(x){ return String(x.id)===b.getAttribute("data-ttctl-open"); }); if(ev){ admCloseSheet("admSheet"); openModal(ev); } }; });
 p.querySelectorAll("[data-ttctl-start]").forEach(function(b){ b.onclick=function(){
   var ev=(window.allEvents||[]).find(function(x){ return String(x.id)===b.getAttribute("data-ttctl-start"); });
