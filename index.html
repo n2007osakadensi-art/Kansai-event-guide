@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v884';
+  window.__kgShell='v885';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -3554,11 +3554,26 @@ var SHEET_BASE = "https://docs.google.com/spreadsheets/d/1oUuy1PvoQgNa5f1HoXqMHg
    この窓自身では委譲しない（__kgInWin） */
 window.__kgInWin = /[?&]kewin=1/.test(location.search);
 window.kgOpenViewWindow = function (req, onFail) {
-  try { localStorage.setItem("kg_editor_win_req_v1", JSON.stringify({ kind: req.kind || "event", target: "view", id: (req.id == null ? null : req.id), ts: Date.now() })); } catch (e) { return false; }
+  /* 閲覧用と編集用で郵便受けを分ける（v885）: 1つの箱を共有すると、詳細と編集の
+     要求が上書きし合い、違う詳細・違うページが開く。旧キーにも書いて旧版の子窓と互換 */
+  var reqJson = JSON.stringify({ kind: req.kind || "event", target: "view", id: (req.id == null ? null : req.id), ts: Date.now() });
+  try { localStorage.setItem("kg_view_win_req_v1", reqJson); localStorage.setItem("kg_editor_win_req_v1", reqJson); } catch (e) { return false; }
   /* 詳細は子ウィンドウのURLにも載せ、子の通常のディープリンク処理で確実に開く（v743） */
   var childUrl = location.pathname + "?kewin=1" + ((req.kind === "event" && req.id != null) ? "#/event/" + req.id : "");
-  if (window.__kgViewPip && !window.__kgViewPip.closed) { try { window.__kgViewPip.focus(); } catch (e) {} return true; }
-  if (window.__kgViewWin && !window.__kgViewWin.closed) { try { window.__kgViewWin.focus(); } catch (e) {} return true; }
+  /* 既に開いている窓はフォーカスだけでは前の詳細が残る（v885）。対象URLへ必ず移動させる */
+  if (window.__kgViewPip && !window.__kgViewPip.closed) {
+    try {
+      var fr0 = window.__kgViewPipFrame;
+      if (fr0 && fr0.contentWindow) { if (fr0.contentWindow.location.hash !== ("#/event/" + req.id)) fr0.src = childUrl; }
+      else if (fr0) fr0.src = childUrl;
+      window.__kgViewPip.focus();
+    } catch (e) {}
+    return true;
+  }
+  if (window.__kgViewWin && !window.__kgViewWin.closed) {
+    try { if (window.__kgViewWin.location.hash !== ("#/event/" + req.id)) window.__kgViewWin.location.href = childUrl; window.__kgViewWin.focus(); } catch (e) {}
+    return true;
+  }
   function openPlain() {
     var w = null;
     try { w = window.open(childUrl, "kg-view-win", "popup=yes,width=520,height=860"); } catch (e) {}
@@ -3578,6 +3593,7 @@ window.kgOpenViewWindow = function (req, onFail) {
         fr.name = "kg-view-win";
         fr.src = childUrl;
         fr.style.cssText = "border:0;width:100%;height:100vh;display:block";
+        window.__kgViewPipFrame = fr;
         pip.document.body.appendChild(fr);
       } catch (e) { openPlain(); }
     }).catch(function () { openPlain(); });

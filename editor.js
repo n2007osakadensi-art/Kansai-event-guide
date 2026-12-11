@@ -3862,7 +3862,7 @@ function normalizeTimeLabel(s) {
     try { var p = JSON.parse(localStorage.getItem('kg_trial_prefs_v1') || '{}'); return p.pcWinPip === 'plain'; } catch (err) { return false; }
   }
   function keOpenInBrowserWindow(id, fallbackFn) {
-    try { localStorage.setItem(KG_EDITOR_WIN_REQ, JSON.stringify({ kind: 'editor', target: 'editor', id: (id == null ? null : id), ts: Date.now() })); } catch (err) {}
+    try { var _rj = JSON.stringify({ kind: 'editor', target: 'editor', id: (id == null ? null : id), ts: Date.now() }); localStorage.setItem('kg_editor_only_win_req_v1', _rj); localStorage.setItem(KG_EDITOR_WIN_REQ, _rj); } catch (err) {}
     if (kePipWin && !kePipWin.closed) { try { kePipWin.focus(); } catch (err) {} return; }
     if (kePipPending) return;
     if (!keWinPlain() && window.documentPictureInPicture && typeof documentPictureInPicture.requestWindow === 'function' && !(kePopupWin && !kePopupWin.closed)) {
@@ -3975,9 +3975,11 @@ function normalizeTimeLabel(s) {
        郵便受けの target が自分の役割と違うものは受け取らない（窓が複数あるときの誤作動防止） */
     var keWinRole = (window.name === 'kg-view-win') ? 'view' : 'editor';
     var keWinLastTs = 0, keWinDone = false;
+    var keWinRetry = null;
     var keWinProcess = function () {
       try {
-        var raw = localStorage.getItem(KG_EDITOR_WIN_REQ); if (!raw) return;
+        /* 役割専用の郵便受けを先に読む（v885）。共有箱だけだと詳細と編集が上書きし合う */
+        var raw = localStorage.getItem(keWinRole === 'view' ? 'kg_view_win_req_v1' : 'kg_editor_only_win_req_v1') || localStorage.getItem(KG_EDITOR_WIN_REQ); if (!raw) return;
         var req = JSON.parse(raw); if (!req || !req.ts || req.ts <= keWinLastTs) return;
         var target = req.target || ((req.kind && req.kind !== 'editor') ? 'view' : 'editor');
         if (target !== keWinRole) { keWinLastTs = req.ts; return; }
@@ -3990,21 +3992,30 @@ function normalizeTimeLabel(s) {
           return;
         }
         if (req.kind === 'event') {
-          /* 詳細が実際に開くまで完了にしない。データ読み込み前や前面ダイアログに
-             阻まれて開けなかった場合も、再試行で開き直す（v743） */
+          /* 詳細が「そのイベントで」開くまで完了にしない（v885）。前に開いていた
+             別の詳細が開いているだけで完了にすると、違う詳細が残る */
           if (req.id != null) { try { location.hash = '#/event/' + req.id; } catch (err) {} }
           var eov = document.getElementById('overlay');
-          if (eov && eov.classList.contains('open')) { keWinLastTs = req.ts; keWinDone = true; }
-          else if (req.id != null && typeof window.kgOpenHashTarget === 'function') { try { window.kgOpenHashTarget({ kind: 'event', value: String(req.id) }); } catch (err) {} }
+          var shownId = (window.__kgModalEv && window.__kgModalEv.id != null) ? String(window.__kgModalEv.id) : '';
+          if (eov && eov.classList.contains('open') && shownId === String(req.id)) { keWinLastTs = req.ts; keWinDone = true; if (keWinRetry) { clearInterval(keWinRetry); keWinRetry = null; } }
+          else {
+            if (req.id != null && typeof window.kgOpenHashTarget === 'function') { try { window.kgOpenHashTarget({ kind: 'event', value: String(req.id) }); } catch (err) {} }
+            if (!keWinRetry) { var _n = 0; keWinRetry = setInterval(function () { if (++_n > 24) { clearInterval(keWinRetry); keWinRetry = null; return; } keWinProcess(); }, 750); }
+          }
           return;
         }
-        /* 編集（従来形式 {id} も含む）: 編集ダイアログが実際に開くまで再試行する（v743） */
-        if (req.id == null) openEditor(); else window.KGEditorOpenWithId(req.id);
+        /* 編集（従来形式 {id} も含む）: 「その対象で」開くまで完了にしない（v885）。
+           別の対象で開いている場合は開き直す。同じ対象なら入力中を消さない */
         var edlg = document.getElementById('kg-editor');
+        var curTarget = ''; try { curTarget = String(document.getElementById('ke-target').value || ''); } catch (err) {}
+        var wantTarget = (req.id == null) ? '' : String(req.id);
+        if (!(edlg && edlg.open && curTarget === wantTarget)) {
+          if (req.id == null) openEditor(); else window.KGEditorOpenWithId(req.id);
+        }
         if (edlg && edlg.open) { keWinLastTs = req.ts; keWinDone = true; }
       } catch (err) {}
     };
-    window.addEventListener('storage', function (ev2) { if (ev2.key === KG_EDITOR_WIN_REQ) keWinProcess(); });
+    window.addEventListener('storage', function (ev2) { if (ev2.key === KG_EDITOR_WIN_REQ || ev2.key === 'kg_view_win_req_v1' || ev2.key === 'kg_editor_only_win_req_v1') keWinProcess(); });
     window.addEventListener('focus', keWinProcess);
     /* データ読み込みが遅い環境ではタイムライン等の処理が間に合わないため、
        起動後の再試行は長めに取り、フォーカス時にも処理する（v740） */
