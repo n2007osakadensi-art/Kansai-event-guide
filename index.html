@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v829';
+  window.__kgShell='v830';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7274,6 +7274,14 @@ function kgPickRender(q){
 }
 (function(){
   document.addEventListener("click", function(e){
+    var sb=e.target.closest("[data-now-start]");
+    if(sb){
+      var cur2={eventId:String((window.__kgModalEv||{}).id||""),row:-1,at:Date.now(),startedAt:Date.now(),frameMin:20};
+      try{ localStorage.setItem('kg_now_override_v1', JSON.stringify(cur2)); }catch(err){}
+      toast("現在の出番のタイマーを開始しました");
+      if(window.__kgModalEv) openModal(window.__kgModalEv);
+      return;
+    }
     var ob=e.target.closest("[data-now-off]");
     if(ob){
       var d=parseInt(ob.getAttribute("data-now-off"),10);
@@ -7292,6 +7300,15 @@ function kgPickRender(q){
     toast("現在の出番に設定しました");
     if(window.__kgModalEv) openModal(window.__kgModalEv);
   });
+  setInterval(function(){
+    var el=document.getElementById("kgTtTimer"); if(!el) return;
+    var ov=null; try{ ov=JSON.parse(localStorage.getItem('kg_now_override_v1')||'null'); }catch(e){}
+    if(!ov||!ov.startedAt){ el.textContent=""; return; }
+    var remain=(ov.frameMin||20)*60000-(Date.now()-ov.startedAt);
+    if(remain<=0){ el.textContent="（次の出番の時刻です）"; return; }
+    var m=Math.floor(remain/60000), sec=Math.floor(remain%60000/1000);
+    el.textContent="（あと"+m+"分"+(sec<10?"0":"")+sec+"秒）";
+  },1000);
   var fab=document.getElementById("kgFab"), menu=document.getElementById("kgFabMenu");
   if(fab) fab.addEventListener("click", function(){ kgFabMenuRender(); if(menu) menu.classList.toggle("open"); });
   if(menu) menu.addEventListener("click", function(e){
@@ -11315,7 +11332,7 @@ function openModal(ev){ window.__kgModalEv=ev;
     var kgOv=null; try{ kgOv=JSON.parse(localStorage.getItem('kg_now_override_v1')||'null'); }catch(e){}
     var kgOff=(kgOv&&String(kgOv.eventId)===String(ev.id))?(kgOv.offsetMin||0):0;
     var kgAdmin=false; try{ kgAdmin=localStorage.getItem('kg_admin_mode_v1')==='1'; }catch(e){}
-    descHTML=(prefs.detailTtOff? "" : '<div class="tt-now-line on" id="ttNowLine">'+(nowInfo.list.length?esc(ttNowLineText(nowInfo).replace('ただいま出演中','現在の出番')):'現在の出番：—')+(kgOff?'（'+(kgOff>0?kgOff+'分押し':(-kgOff)+'分巻き')+'）':'')+' <span id="kgTtTimer"></span>'+(kgAdmin?'<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="tt-add" data-now-off="-5">5分巻き</button><button type="button" class="tt-add" data-now-off="-1">1分巻き</button><button type="button" class="tt-add" data-now-off="1">1分押し</button><button type="button" class="tt-add" data-now-off="5">5分押し</button><button type="button" class="tt-add" data-now-off="0">オンタイムに戻す</button></div>':'')+'</div>'
+    descHTML=(prefs.detailTtOff? "" : '<div class="tt-now-line on" id="ttNowLine">'+(nowInfo.list.length?esc(ttNowLineText(nowInfo).replace('ただいま出演中','現在の出番')):'現在の出番：—')+(kgOff?'（'+(kgOff>0?kgOff+'分押し':(-kgOff)+'分巻き')+'）':'')+' <span id="kgTtTimer"></span>'+(kgAdmin?'<div style="margin-top:6px"><button type="button" class="tt-add" data-now-start="1">現在の出番スタート</button></div>':'')+'</div>'
       + ttDetailHTML(ev, desc, myActs, myPicked, nowInfo)
       + (desc.note?'<div class="tt-note">'+esc(desc.note)+'</div>':""))
       + (Object.keys(myActs).length?'<button type="button" class="mytt-open-btn" data-mytt-open="'+esc(ev.date||"")+'">マイタイムテーブル（'+myOpenCount+'件の選択）</button>':"")
