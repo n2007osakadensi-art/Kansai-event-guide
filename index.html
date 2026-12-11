@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v830';
+  window.__kgShell='v831';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7215,6 +7215,7 @@ var KG_FAB_ITEMS=[
   {id:"holds", label:"承認待ち（外部AI入力の保留）", admin:true},
   {id:"check", label:"チェックリスト／空き状況", admin:true},
   {id:"curated", label:"まとめページ（作成・編集）", admin:true},
+  {id:"nowstart", label:"現在の出番スタート", admin:true},
   {id:"pending", label:"反映待ちを確認", admin:true},
   {id:"search", label:"検索する"},
   {id:"history", label:"検索履歴から探す"},
@@ -7337,6 +7338,13 @@ function kgPickRender(q){
     }
     else if(act==="pending"){ if(window.kgOpenPending) window.kgOpenPending(); }
     else if(act==="curated"){ if(window.kgOpenCurated) window.kgOpenCurated(); }
+    else if(act==="nowstart"){
+      if(!window.__kgModalEv){ toast("イベント詳細を開いてから押してください"); return; }
+      var cur3={eventId:String(window.__kgModalEv.id||""),row:-1,at:Date.now(),startedAt:Date.now(),frameMin:20};
+      try{ localStorage.setItem('kg_now_override_v1', JSON.stringify(cur3)); }catch(err){}
+      toast("現在の出番のタイマーを開始しました");
+      openModal(window.__kgModalEv);
+    }
     else if(act==="search"||act==="history"){
       var si=document.getElementById("searchInput");
       if(si){
@@ -11107,7 +11115,7 @@ tx=myttStripDatePrefix(tx);
 var kgNowOv=null; try{ kgNowOv=JSON.parse(localStorage.getItem('kg_now_override_v1')||'null'); }catch(e){}
 var kgIsNow = kgNowOv && String(kgNowOv.eventId)===String(ev.id) ? (kgNowOv.row===ri) : !!nowInfo.rows[ri];
 var kgAdminNow=false; try{ kgAdminNow=localStorage.getItem('kg_admin_mode_v1')==='1'; }catch(e){}
-return '<div class="tt-row'+(kgIsNow?" now":"")+(mpk?" picked":"")+'" data-tt-row="'+ri+'"><span class="tt-time">'+esc(pp.time||"")+'</span><span>'+ttLinkNamesHTML(ev, tx)+'<span class="tt-now-badge">現在の出番</span></span>'+(kgAdminNow?'<button type="button" class="tt-add" data-now-set="'+ri+'">現在の出番にする</button>':"")+(ma?'<button type="button" class="tt-add'+(mpk?" on":"")+'" data-mytt-add="'+ri+'">'+(mpk?"✓ マイTT":"＋ マイTT")+'</button>':"")+'</div>';
+return '<div class="tt-row'+(kgIsNow?" now":"")+(mpk?" picked":"")+'" data-tt-row="'+ri+'"><span class="tt-time">'+esc(pp.time||"")+'</span><span>'+ttLinkNamesHTML(ev, tx)+'<span class="tt-now-badge">現在の出番</span></span>'+(ma?'<button type="button" class="tt-add'+(mpk?" on":"")+'" data-mytt-add="'+ri+'">'+(mpk?"✓ マイTT":"＋ マイTT")+'</button>':"")+'</div>';
 }
 function ttStageHeadHTML(ev, s){
 var label=(s.kind==="merch"? "物販 ": "")+(s.name||"")+(s.venue? " ＠"+s.venue: "");
