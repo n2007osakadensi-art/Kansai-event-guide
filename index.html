@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v904';
+  window.__kgShell='v905';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -3429,6 +3429,13 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
       <button type="button" class="fopt" id="ongoingOnlyBtn" aria-pressed="false">開催中のみ</button>
       <button type="button" class="fopt" id="cancelOnlyBtn" aria-pressed="false">中止・変更のみ</button>
       <button type="button" class="fopt" id="imgOnlyBtn" aria-pressed="false">画像ありのみ</button>
+      <button type="button" class="fopt" data-kgf="noimg" aria-pressed="false">画像なしのみ</button>
+      <button type="button" class="fopt" data-kgf="thin" aria-pressed="false">詳細が薄いのみ</button>
+      <button type="button" class="fopt" data-kgf="nocat" aria-pressed="false">カテゴリ未設定のみ</button>
+      <button type="button" class="fopt" data-kgf="noperf" aria-pressed="false">出演者未記載のみ</button>
+      <button type="button" class="fopt" data-kgf="noprice" aria-pressed="false">料金未記載のみ</button>
+      <button type="button" class="fopt" data-kgf="tt" aria-pressed="false">タイムテーブルありのみ</button>
+      <button type="button" class="fopt" data-kgf="free" aria-pressed="false">無料のみ</button>
       <button type="button" class="fopt" id="ticketOnlyBtn" aria-pressed="false">チケットリンクありのみ</button>
       <button type="button" class="fopt" id="favOnlyBtn" aria-pressed="false">♥ お気に入りのみ</button>
       <button type="button" class="fopt" id="wantOnlyBtn" aria-pressed="false">行きたいのみ</button>
@@ -6656,6 +6663,14 @@ function contentPass(ev, opts){
   if(maxPrice!=null){ var mp=minPaidAmount(ev); if(mp==null || mp>maxPrice) return false; }
   if(noExtras && evHasPaidExtras(ev)) return false;
   if(imgOnly && !ev.imageUrl) return false;
+  var kgf=window.__kgFilters||{};
+  if(kgf.noimg && ev.imageUrl) return false;
+  if(kgf.thin && String(ev.description||"").length>=120) return false;
+  if(kgf.nocat && evCategories(ev).length) return false;
+  if(kgf.noperf && ((ev._perfList&&ev._perfList.length) || String(ev.performers||"").trim())) return false;
+  if(kgf.noprice && String(ev.price||"").trim()) return false;
+  if(kgf.tt && !/\d{1,2}:\d{2}\s*-/.test(String(ev.description||""))) return false;
+  if(kgf.free && !ev.isFree) return false;
   if(ticketOnly && !ev.linkTicket) return false;
   if(ongoingOnly && !isOngoing(ev)) return false;
   if(cancelOnly && !hasCancelChange(ev)) return false;
@@ -20759,6 +20774,7 @@ els.endedBtn.addEventListener("click", function(){ showEnded=!showEnded; syncEnd
 els.hideLongBtn.addEventListener("click", function(){ hideLong=!hideLong; render(); });
 els.ongoingOnlyBtn.addEventListener("click", function(){ ongoingOnly=!ongoingOnly; render(); });
 els.imgOnlyBtn.addEventListener("click", function(){ imgOnly=!imgOnly; render(); });
+document.querySelectorAll("[data-kgf]").forEach(function(b){ b.addEventListener("click", function(){ window.__kgFilters=window.__kgFilters||{}; var k=b.getAttribute("data-kgf"); window.__kgFilters[k]=!window.__kgFilters[k]; b.setAttribute("aria-pressed", window.__kgFilters[k]?"true":"false"); render(); }); });
 els.cancelOnlyBtn.addEventListener("click", function(){ cancelOnly=!cancelOnly; render(); });
 els.ticketOnlyBtn.addEventListener("click", function(){ ticketOnly=!ticketOnly; render(); });
 els.noExtrasBtn.addEventListener("click", function(){ noExtras=!noExtras; render(); });
