@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v868';
+  window.__kgShell='v869';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -7388,6 +7388,7 @@ function kgPickRender(q){
       var keptC=ovArr.filter(function(o){ return o && (o.slotEnd!=null ? nowMinC<o.slotEnd : Date.now()-o.startedAt < (o.frameMin||20)*60000); });
       if(keptC.length!==ovArr.length){ if(keptC.length) localStorage.setItem('kg_now_override_v1', JSON.stringify(keptC)); else localStorage.removeItem('kg_now_override_v1'); }
     }catch(e){}
+    try{ if(window.innerWidth<1200 && location.hash) localStorage.setItem('kg_last_page_v1', location.hash); }catch(e){}
     var el=document.getElementById("kgTtTimer"); if(!el) return;
     /* タイマーはオンタイムでも常に出す（枠の終了までの残り） */
     var remain=null;
@@ -13047,7 +13048,7 @@ function loadPrefs(){
       p.tickerMode=["mix","mine","hot","fresh"].indexOf(o.tickerMode)>=0? o.tickerMode : "mix"; p.svNews=o.svNews!==false; p.svJihou=o.svJihou!==false;
       p.pushOn=o.pushOn===true; p.pushTarget=["all","go","plan"].indexOf(o.pushTarget)>=0? o.pushTarget : "all"; p.pushLead=[30,60,120,720].indexOf(o.pushLead)>=0? o.pushLead : 60; p.pushDigest=o.pushDigest===true; p.pushDigestHour=[6,7,8,9].indexOf(o.pushDigestHour)>=0? o.pushDigestHour : 8;
       /* 最初のページ（v66）: "list"（通常のイベント一覧）／"feed"（タイムラインを自動で開く）。既定は通常 */
-      p.startView = ["feed","timeline","calendar","plan","mytt","all","home","oshi","lognote"].indexOf(o.startView)>=0 ? o.startView : "list";
+      p.startView = ["feed","timeline","calendar","plan","mytt","all","home","oshi","lognote","restore"].indexOf(o.startView)>=0 ? o.startView : "list";
       /* フォロー中の並び（v83）: "date"（開催日順）／"new"（新着順）。読み込み側の許可リストに入れないと再読み込みで消える（v87で修正） */
       p.tlFollowSort = o.tlFollowSort==="new" ? "new" : "date";
       p.tlAcctHead = (o.tlAcctHead!==false);
@@ -14766,6 +14767,13 @@ function maybeApplyStartView(){
   if(startViewDone) return;
   if(!prefs) return;
   var k=prefs.startView||"list";
+  if(k==="restore"){
+    startViewDone=true;
+    if(window.innerWidth<1200){
+      try{ var saved=localStorage.getItem('kg_last_page_v1'); if(saved && saved!==location.hash) location.hash=saved; }catch(e){}
+    }
+    return;
+  }
   if(k==="list"||k==="home"||k==="feed"){ startViewDone=true; return; }
   if(!prefs.onboarded && !kgAdminOn() && !kgHasLocalSession()){ startViewDone=true; return; }
   if(typeof detailsState!=="undefined" && detailsState==="pending") return;
@@ -19904,7 +19912,7 @@ function renderSettings(){
   h+='<div style="margin:2px 0 10px"><input type="search" id="setSearchInput" placeholder="設定を探す（例: 地図、特集、切替、日付行）" value="'+esc(setSearchQuery)+'" style="width:100%;padding:11px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--ink);font-size:15px"><div id="setSearchResults">'+setSearchResultsHTML(setSearchQuery)+'</div></div>';
   h+='<div class="set-sec">起動</div>';
   var svCur=prefs.startView||"list"; if(svCur==="feed") svCur="timeline"; if(svCur==="home") svCur="list";
-  [["list","トップ（通常）","いつもの最初の画面で開きます"],["all","イベント","イベント一覧で開きます"],["oshi","推しが出る","推しが出る公演で開きます"],["timeline","タイムライン","タイムラインで開きます"],["calendar","カレンダー","カレンダーで開きます"],["plan","回しプラン","回しプランで開きます"],["mytt","マイタイムテーブル","マイタイムテーブルで開きます"],["lognote","推し活ノート","推し活ノートで開きます"]].forEach(function(o){
+  [["list","トップ（通常）","いつもの最初の画面で開きます"],["restore","前回開いていたページ（スマホ・タブレット）","再読み込み時に前回のページへ戻ります。PCではトップで開きます"],["all","イベント","イベント一覧で開きます"],["oshi","推しが出る","推しが出る公演で開きます"],["timeline","タイムライン","タイムラインで開きます"],["calendar","カレンダー","カレンダーで開きます"],["plan","回しプラン","回しプランで開きます"],["mytt","マイタイムテーブル","マイタイムテーブルで開きます"],["lognote","推し活ノート","推し活ノートで開きます"]].forEach(function(o){
     h+='<button type="button" class="set-row" data-set-startview="'+o[0]+'"><span>'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+(svCur===o[0]?'<span class="set-state on">選択中</span>':"")+'</button>';
   });
   h+='<div class="set-sec">マイタイムテーブル</div>';
