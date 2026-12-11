@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v863';
+  window.__kgShell='v864';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -7371,7 +7371,7 @@ function kgPickRender(q){
         if(lineA){
           var timerA=document.getElementById("kgTtTimer");
           var timerTxt=timerA?timerA.textContent:"";
-          lineA.innerHTML=(infoA.list.length?esc(ttNowLineText(infoA).replace('ただいま出演中','現在の出番')):'現在の出番：—')+' <span id="kgTtTimer">'+esc(timerTxt)+'</span>';
+          lineA.innerHTML=(infoA.list.length?esc(ttNowLineText(infoA).replace('ただいま出演中','現在の出番')):(infoA.next?esc('次の出番：'+infoA.next.act+'（'+infoA.next.time+'）'):'現在の出番：—'))+' <span id="kgTtTimer">'+esc(timerTxt)+'</span>';
         }
         try{ if(typeof renderMytt==="function") renderMytt(); }catch(e){}
         try{ if(typeof renderTtfm==="function" && typeof ttfmState!=="undefined" && ttfmState.open) renderTtfm(); }catch(e){}
@@ -7394,8 +7394,9 @@ function kgPickRender(q){
     try{
       if(window.__kgModalEv){
         var infoT=ttNowSlots(window.__kgModalEv);
-        if(infoT.list.length && infoT.list[0].e!=null){
-          var endD=new Date(); endD.setHours(Math.floor(infoT.list[0].e/60), infoT.list[0].e%60, 0, 0);
+        var targetMin=infoT.list.length?infoT.list[0].e:(infoT.next?infoT.next.s:null);
+        if(targetMin!=null){
+          var endD=new Date(); endD.setHours(Math.floor(targetMin/60), targetMin%60, 0, 0);
           remain=endD.getTime()-Date.now();
         }
       }
@@ -18211,6 +18212,11 @@ function ttNowSlots(ev){
       out.list.push({act:((pp0.label&&pp0.text)?(pp0.label+" "+pp0.text):(pp0.text||pp0.label)).trim(), time:pp0.time, stage:stage0, row:ov.row, s:ov.slotStart});
     });
   }catch(e){}
+  if(!out.list.length){
+    var nxt=null;
+    slots.forEach(function(sl){ if(sl.s>now && sl.act && !isNonPerfAct(sl.act) && (!nxt || sl.s<nxt.s)) nxt=sl; });
+    if(nxt) out.next={act:nxt.act, time:nxt.time, s:nxt.s, e:nxt.e, stage:nxt.stage};
+  }
   return out;
 }
 function ttNowLineText(info){
