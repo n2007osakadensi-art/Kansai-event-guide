@@ -506,6 +506,15 @@
     var h = '<div style="border:1px solid #ccc;border-radius:10px;padding:10px 12px;margin:8px 0">';
     h += '<p style="font-weight:700;margin:0 0 6px">あなたの送信</p>';
     if (!pend.length && !logs.length) h += '<p class="mini" style="margin:0">この端末からの送信はまだありません。</p>';
+    /* 反映済みは一覧に残さない（表示も保存も消す） */
+    if (window.KGPendingReflected) {
+      var remain = pend.filter(function (p) { return !window.KGPendingReflected(p); });
+      if (remain.length !== pend.length) {
+        pend = remain;
+        try { if (window.kgSavePendings) window.kgSavePendings(pend); else localStorage.setItem('kg_trial_pending_events_v1', JSON.stringify(pend)); } catch (_) {}
+        window.dispatchEvent(new CustomEvent('kg:pending-change'));
+      }
+    }
     pend.slice().reverse().forEach(function (p, ri) {
       var idx = pend.length - 1 - ri;
       var done = window.KGPendingReflected ? window.KGPendingReflected(p) : false;
