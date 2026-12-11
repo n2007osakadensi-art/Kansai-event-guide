@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v841';
+  window.__kgShell='v842';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7369,7 +7369,21 @@ function kgPickRender(q){
       if(String(ev0.date||"")>today0 || (String(ev0.date||"")===today0 && start0!=null && !isNaN(start0) && (now0.getHours()*60+now0.getMinutes())<start0)){
         toast("イベント開始前は押せません"); return;
       }
-      var cur3={eventId:String(window.__kgModalEv.id||""),row:-1,at:Date.now(),startedAt:Date.now(),frameMin:20};
+      var frame3=20, row3=-1;
+      try{
+        var desc3=parseDesc(ev0.description);
+        if(desc3 && desc3.rows){
+          var slots3=[];
+          desc3.rows.forEach(function(row,i){ var pp=descRowParts(row); var ts=rfTimesOf(pp.time); if(ts.length) slots3.push({i:i,s:ts[0],e:(ts.length>1?ts[1]:null)}); });
+          for(var k3=0;k3<slots3.length;k3++){ if(slots3[k3].e==null){ var nx3=(k3+1<slots3.length)?slots3[k3+1].s:null; slots3[k3].e=(nx3!=null&&nx3>slots3[k3].s)?nx3:slots3[k3].s+20; } }
+          var nowMin3=now0.getHours()*60+now0.getMinutes();
+          var curSlot=null;
+          slots3.forEach(function(sl){ if(nowMin3>=sl.s && nowMin3<sl.e) curSlot=sl; });
+          if(!curSlot) slots3.forEach(function(sl){ if(!curSlot && sl.s>=nowMin3) curSlot=sl; });
+          if(curSlot){ row3=curSlot.i; frame3=Math.max(1,curSlot.e-curSlot.s); }
+        }
+      }catch(err){}
+      var cur3={eventId:String(window.__kgModalEv.id||""),row:row3,at:Date.now(),startedAt:Date.now(),frameMin:frame3};
       try{ localStorage.setItem('kg_now_override_v1', JSON.stringify(cur3)); }catch(err){}
       toast("現在の出番のタイマーを開始しました");
       try{ fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"nowset",value:cur3})}); }catch(err){}
@@ -17899,6 +17913,13 @@ function ttNowSlots(ev){
   }
   if(/^【中止】/.test(ev.title||"")) return out;
   var desc=parseDesc(ev.description); if(!desc || !desc.rows) return out;
+  try{
+    var ov0=JSON.parse(localStorage.getItem('kg_now_override_v1')||'null');
+    if(ov0 && String(ov0.eventId)===String(ev.id) && ov0.startedAt && ov0.row!=null && ov0.row>=0 && Date.now()-ov0.startedAt < (ov0.frameMin||20)*60000){
+      var pp0=descRowParts(desc.rows[ov0.row]);
+      if(pp0){ out.rows[ov0.row]=true; out.list.push({act:((pp0.label&&pp0.text)?(pp0.label+" "+pp0.text):(pp0.text||pp0.label)).trim(), time:pp0.time}); return out; }
+    }
+  }catch(e){}
   var nowD=new Date(); var now=nowD.getHours()*60+nowD.getMinutes();
   var slots=[];
   desc.rows.forEach(function(row, i){
