@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v855';
+  window.__kgShell='v856';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -18087,21 +18087,13 @@ function ttNowSlots(ev){
   }
   if(/^【中止】/.test(ev.title||"")) return out;
   var desc=parseDesc(ev.description); if(!desc || !desc.rows) return out;
-  try{
-    var ov0=JSON.parse(localStorage.getItem('kg_now_override_v1')||'null');
-    var ovActive=ov0 && String(ov0.eventId)===String(ev.id) && ov0.startedAt && ov0.row!=null && ov0.row>=0 && (ov0.slotEnd!=null ? (new Date().getHours()*60+new Date().getMinutes())<ov0.slotEnd : Date.now()-ov0.startedAt < (ov0.frameMin||20)*60000);
-    if(ovActive){
-      var pp0=descRowParts(desc.rows[ov0.row]);
-      if(pp0){ out.rows[ov0.row]=true; out.list.push({act:((pp0.label&&pp0.text)?(pp0.label+" "+pp0.text):(pp0.text||pp0.label)).trim(), time:pp0.time}); return out; }
-    }
-  }catch(e){}
   var nowD=new Date(); var now=nowD.getHours()*60+nowD.getMinutes();
   var slots=[];
   desc.rows.forEach(function(row, i){
     var pp=descRowParts(row);
     var ts=rfTimesOf(pp.time); if(!ts.length) return;
     var act=myttStripDatePrefix(((pp.label&&pp.text)?(pp.label+" "+pp.text):(pp.text||pp.label)).trim());
-    slots.push({i:i, s:ts[0], e:(ts.length>1?ts[1]:null), act:act, time:pp.time});
+    slots.push({i:i, s:ts[0], e:(ts.length>1?ts[1]:null), act:act, time:pp.time, stage:pp.stage||""});
   });
   for(var k=0;k<slots.length;k++){
     if(slots[k].e==null){
@@ -18113,9 +18105,32 @@ function ttNowSlots(ev){
     if(todayRows && !todayRows[sl.i]) return;
     if(now>=sl.s && now<sl.e && sl.act && !isNonPerfAct(sl.act)){
       out.rows[sl.i]=true;
-      out.list.push({act:sl.act, time:sl.time});
+      out.list.push({act:sl.act, time:sl.time, stage:sl.stage, row:sl.i, s:sl.s});
     }
   });
+  /* ボタン調整はそのステージだけに効く。他ステージはオンタイムのまま
+     （サーキット等の複数ステージ対応） */
+  try{
+    var ov0=JSON.parse(localStorage.getItem('kg_now_override_v1')||'null');
+    var ovList=Array.isArray(ov0)?ov0:(ov0?[ov0]:[]);
+    ovList.forEach(function(ov){
+      if(!ov || String(ov.eventId)!==String(ev.id) || !ov.startedAt || ov.row==null || ov.row<0) return;
+      var active=ov.slotEnd!=null ? now<ov.slotEnd : Date.now()-ov.startedAt < (ov.frameMin||20)*60000;
+      if(!active) return;
+      var pp0=descRowParts(desc.rows[ov.row]); if(!pp0) return;
+      var stage0=pp0.stage||ov.stage||"";
+      out.list=out.list.filter(function(x){
+        if(stage0) return x.stage!==stage0;
+        return x.s!==ov.slotStart;
+      });
+      Object.keys(out.rows).forEach(function(k){
+        var sl2=null; slots.forEach(function(x){ if(String(x.i)===String(k)) sl2=x; });
+        if(sl2 && ((stage0 && sl2.stage===stage0) || (!stage0 && sl2.s===ov.slotStart))) delete out.rows[k];
+      });
+      out.rows[ov.row]=true;
+      out.list.push({act:((pp0.label&&pp0.text)?(pp0.label+" "+pp0.text):(pp0.text||pp0.label)).trim(), time:pp0.time, stage:stage0, row:ov.row, s:ov.slotStart});
+    });
+  }catch(e){}
   return out;
 }
 function ttNowLineText(info){
