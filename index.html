@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v883';
+  window.__kgShell='v884';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -6448,15 +6448,65 @@ function loadDetailsTba(){
   script.src=sheetJsonpBase("詳細未発表")+cbName+"&_="+Date.now();
   document.head.appendChild(script);
 }
-async function stampSendSetting(ev, val){
+var LS_STAMP_PENDING="kg_stamp_pending_v1";
+function stampPendingLoad(){ try{ var o=JSON.parse(localStorage.getItem(LS_STAMP_PENDING)||"{}"); return o && typeof o==="object"? o : {}; }catch(e){ return {}; } }
+function stampPendingSave(o){ try{ localStorage.setItem(LS_STAMP_PENDING, JSON.stringify(o)); }catch(e){} }
+function fetchStampSheet(){
+  return new Promise(function(resolve){
+    var cbName="__kgStampVerify"+(++loadSeq), settled=false;
+    var script=document.createElement("script");
+    function finish(v){ if(settled) return; settled=true; try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); resolve(v); }
+    window[cbName]=function(resp){
+      var out={};
+      try{ ((resp && resp.table && resp.table.rows)||[]).forEach(function(r){
+        if(!r || !r.c) return;
+        var eid=String((r.c[0] && r.c[0].v)||"").trim(), st=String((r.c[1] && r.c[1].v)||"").trim();
+        if(eid && eid!=="eventId" && st) out[eid]=st;
+      }); }catch(e){}
+      finish(out);
+    };
+    script.onerror=function(){ finish(null); };
+    setTimeout(function(){ finish(null); }, 15000);
+    script.async=true;
+    script.src=sheetJsonpBase("スタンプ")+cbName+"&_="+Date.now();
+    document.head.appendChild(script);
+  });
+}
+async function stampSendSetting(ev, val, isRetry){
   var submitter=tagLoggedIn();
   if(submitter!=="admin") return false;
-  var ok=await tagSendPayload({ kind:"stamp", targetId:String(ev.id), stamp:val, title:ev.title||"", date:ev.date||"", submitter:submitter, _subject:"【スタンプ設定】"+(ev.title||"") });
-  if(!ok) return false;
   var id=String(ev.id);
+  /* 先にこの端末へ保持する。送信が不確実でも表示が戻らないようにする */
   if(val==="auto") delete stampOvrLocal[id]; else stampOvrLocal[id]=val;
   try{ localStorage.setItem(LS_STAMP_OVR, JSON.stringify(stampOvrLocal)); }catch(e){}
-  return true;
+  var ok=await tagSendPayload({ kind:"stamp", targetId:id, stamp:val, title:ev.title||"", date:ev.date||"", submitter:submitter, _subject:"【スタンプ設定】"+(ev.title||"") });
+  /* シートのスタンプタブを読み戻して反映を確認する（2026-12-11 反映が戻る事故の対策）。
+     確認できなければ保留として残し、次回起動時に再送する。成功とは言わない */
+  var verified=false;
+  if(ok){
+    for(var attempt=0; attempt<3 && !verified; attempt++){
+      await new Promise(function(r){ setTimeout(r, attempt===0? 1200 : 3000); });
+      var sheet=await fetchStampSheet();
+      if(sheet){
+        stampOvrSheet=sheet;
+        var cur=sheet[id]||"";
+        verified = (val==="auto") ? !cur : (cur===val);
+      }
+    }
+  }
+  var pend=stampPendingLoad();
+  if(verified){ delete pend[id]; stampPendingSave(pend); return true; }
+  pend[id]={ val:val, title:ev.title||"", date:ev.date||"", ts:Date.now() };
+  stampPendingSave(pend);
+  return "pending";
+}
+async function stampRetryPending(){
+  var pend=stampPendingLoad(), ids=Object.keys(pend);
+  if(!ids.length || tagLoggedIn()!=="admin") return;
+  for(var i=0;i<ids.length;i++){
+    var p=pend[ids[i]];
+    await stampSendSetting({ id:ids[i], title:p.title, date:p.date }, p.val, true);
+  }
 }
 /* 状態スタンプ（v407）: 中止・雨天中止・延期・完売を実施記録の印から判定する。
    hasCancelChange と同じ流儀で、条件文の角括弧（雨天決行・荒天中止・〜の場合）は
@@ -11989,7 +12039,8 @@ function openModal(ev){ window.__kgModalEv=ev;
     async function sendStamp(val, doneMsg){
       var okS=await stampSendSetting(ev, val);
       if(!okS){ toast("送信できませんでした。通信の状態を確認してください"); return; }
-      stampNote(); stampRefreshModal(ev); curRowRender(); render(); toast(doneMsg);
+      stampNote(); stampRefreshModal(ev); curRowRender(); render();
+      toast(okS==="pending"? "この端末には反映しました。シートへの反映は未確認のため、次回起動時に再送します" : doneMsg);
     }
     var sendBtn=document.getElementById("modalStampSendBtn");
     if(sendBtn) sendBtn.addEventListener("click", async function(){
@@ -17382,7 +17433,7 @@ loadSpecialItems();
 loadProvisionalIntake();
 loadTagNg();
 loadPopularity();
-loadStamps();
+loadStamps(); setTimeout(function(){ try{ stampRetryPending(); }catch(e){} }, 8000);
 loadDetailsTba();
 /* 「完結イベント」タブ（v656）: 完結・完了の印が付いたイベントIDの一覧。
    詳細未確定リストの除外と編集フォームの初期値に使う */
