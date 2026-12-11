@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v816';
+  window.__kgShell='v817';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -11464,18 +11464,17 @@ function openModal(ev){
       +'<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px">大きさ<input type="range" id="modalStampSize'+n+'" min="50" max="200" step="5" style="flex:1"><span id="modalStampSizeVal'+n+'"></span></label>'
       +'<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px">透け具合<input type="range" id="modalStampOp'+n+'" min="10" max="100" step="5" style="flex:1"><span id="modalStampOpVal'+n+'"></span></label>'
       +'<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px">傾き<input type="range" id="modalStampRot'+n+'" min="-45" max="45" step="1" style="flex:1"><span id="modalStampRotVal'+n+'"></span></label>'
+      +'<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center"><input id="modalStampCustomText'+n+'" type="text" maxlength="26" placeholder="自由入力の文字（このスタンプ用）" value="'+esc(si.kind==="custom"? si.text : "")+'" style="flex:1;min-width:160px;min-height:44px;font-size:15px;padding:0 10px">'
+      +'<select id="modalStampCustomColor'+n+'" style="min-height:44px;font-size:15px">'
+      +["red|赤","orange|オレンジ","blue|青","green|緑","purple|紫","black|黒"].map(function(x){ var kv=x.split("|"); return '<option value="'+kv[0]+'"'+((si.kind==="custom"? si.color : "red")===kv[0]? " selected":"")+'>'+kv[1]+'</option>'; }).join("")
+      +'</select></div>'
       +'</div>';
     }
     var stampUiOpen=true; try{ stampUiOpen=localStorage.getItem("kg_stamp_ui_open_v1")!=="0"; }catch(e){}
     mStampBox.innerHTML=adminStatsLineHTML(ev)+'<div style="margin-top:12px"><div style="display:flex;align-items:center;gap:8px"><label style="font-size:13px;font-weight:700;flex:1">スタンプ（管理者だけが設定できます・2つまで）</label><button type="button" class="mini-btn" id="modalStampToggleBtn">'+(stampUiOpen? "設定を隠す" : "設定を表示")+'</button></div>'
       +'<div id="modalStampBody"'+(stampUiOpen? "" : ' style="display:none"')+'>'
       + stampSlotBox(1, si1) + stampSlotBox(2, si2)
-      +'<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">'
-      +'<input id="modalStampCustomText" type="text" maxlength="26" placeholder="自由入力の文字（例：会場変更 箕面→大阪）" value="'+esc(cuInit.text)+'" style="flex:1;min-width:160px;min-height:44px;font-size:15px;padding:0 10px">'
-      +'<select id="modalStampCustomColor" style="min-height:44px;font-size:15px">'
-      +["red|赤","orange|オレンジ","blue|青","green|緑","purple|紫","black|黒"].map(function(x){ var kv=x.split("|"); return '<option value="'+kv[0]+'"'+(cuInit.color===kv[0]? " selected":"")+'>'+kv[1]+'</option>'; }).join("")
-      +'</select></div>'
-      +'<p class="tag-note" style="margin-top:4px">自由入力の文字は、種別で「自由入力」を選んだ枠に使われます。位置・大きさ・透け具合・傾きはスタンプごとに別々に決められます。</p>'
+      +'<p class="tag-note" style="margin-top:4px">自由入力の文字・色・位置・大きさ・透け具合・傾きは、スタンプごとに別々に決められます。</p>'
       +(sImgList.length? '<div style="margin-top:10px"><div style="font-size:13px;font-weight:700">見本（ここで調整して「スタンプ設定を送る」で反映）</div>'+(sImgList.length>=2? '<div id="modalStampPrevTabs" style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">'+sImgList.map(function(_, i){ return '<button type="button" class="mini-btn" data-pvimg="'+i+'">画像'+(i+1)+'</button>'; }).join("")+'</div>' : '')+'<div id="modalStampPreview" style="position:relative;margin-top:6px;border-radius:10px;overflow:hidden;background:#333"><img id="modalStampPrevImg" alt="" style="width:100%;display:block"></div></div>' : '')
       +'<div style="margin-top:10px"><button type="button" class="mini-btn" id="modalStampSendBtn">スタンプ設定を送る</button> <button type="button" class="mini-btn" id="modalStampResetBtn">配置をリセット</button> <button type="button" class="mini-btn" id="modalStampNoneBtn">スタンプを消す</button></div>'
       +'<div id="modalStampCurRow" style="margin-top:10px"></div>'
@@ -11496,17 +11495,23 @@ function openModal(ev){
        枠を自動で自由入力に切り替え、送信時にも同じ救済を行う。両枠とも他の種別で
        埋まっている場合は、黙って捨てず理由をトーストで知らせる。 */
     function stampEnsureCustomSlot(){
-      var tEl=document.getElementById("modalStampCustomText");
-      var txt=tEl? String(tEl.value||"").trim() : "";
-      if(!txt) return true;
-      if(sel1 && sel1.value==="custom") return true;
-      if(sel2 && sel2.value==="custom") return true;
-      if(sel1 && (sel1.value==="auto" || sel1.value==="")){ sel1.value="custom"; return true; }
-      if(sel2 && sel2.value===""){ sel2.value="custom"; return true; }
-      return false;
+      var ok=true;
+      [1,2].forEach(function(n){
+        var tEl=document.getElementById("modalStampCustomText"+n);
+        var sel=n===1? sel1 : sel2;
+        if(tEl && String(tEl.value||"").trim() && sel && sel.value!=="custom"){
+          if(sel.value==="auto" || sel.value==="") sel.value="custom";
+          else ok=false;
+        }
+      });
+      return ok;
     }
-    var stampCustomTextEl=document.getElementById("modalStampCustomText");
-    if(stampCustomTextEl) stampCustomTextEl.addEventListener("input", function(){ stampEnsureCustomSlot(); });
+    [1,2].forEach(function(n){
+      var tEl=document.getElementById("modalStampCustomText"+n);
+      if(tEl) tEl.addEventListener("input", function(){ stampEnsureCustomSlot(); prevRender(); });
+      var cEl=document.getElementById("modalStampCustomColor"+n);
+      if(cEl) cEl.addEventListener("change", function(){ prevRender(); });
+    });
     function stampNote(){
       var ov2=stampOverrideOf(ev), eff=evStampsOf(ev);
       noteEl.textContent="自動判定： "+(autoList.length? autoList.map(function(x){ return x.text; }).join("・") : "なし")
@@ -11565,7 +11570,7 @@ function openModal(ev){
       if(!kind) return "";
       var sp;
       if(kind==="custom"){
-        var tEl=document.getElementById("modalStampCustomText"), cEl=document.getElementById("modalStampCustomColor");
+        var tEl=document.getElementById("modalStampCustomText"+n), cEl=document.getElementById("modalStampCustomColor"+n);
         var txt=tEl? String(tEl.value||"").trim().replace(/[<>&"']/g, "").slice(0,26) : "";
         if(!txt) return "ERR";
         sp="custom:"+txt+":"+(cEl? cEl.value : "red");
