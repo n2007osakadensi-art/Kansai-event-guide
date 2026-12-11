@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v828';
+  window.__kgShell='v829';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7274,6 +7274,18 @@ function kgPickRender(q){
 }
 (function(){
   document.addEventListener("click", function(e){
+    var ob=e.target.closest("[data-now-off]");
+    if(ob){
+      var d=parseInt(ob.getAttribute("data-now-off"),10);
+      var cur=null; try{ cur=JSON.parse(localStorage.getItem('kg_now_override_v1')||'null'); }catch(err){}
+      var eid=String((window.__kgModalEv||{}).id||"");
+      if(!cur||String(cur.eventId)!==eid) cur={eventId:eid,row:-1,at:Date.now(),offsetMin:0};
+      cur.offsetMin = d===0?0:(cur.offsetMin||0)+d;
+      try{ localStorage.setItem('kg_now_override_v1', JSON.stringify(cur)); }catch(err){}
+      toast(d===0?"オンタイムに戻しました":"現在の出番を調整しました");
+      if(window.__kgModalEv) openModal(window.__kgModalEv);
+      return;
+    }
     var nb=e.target.closest("[data-now-set]"); if(!nb) return;
     var ov={eventId:String((window.__kgModalEv||{}).id||""), row:parseInt(nb.getAttribute("data-now-set"),10), at:Date.now()};
     try{ localStorage.setItem('kg_now_override_v1', JSON.stringify(ov)); }catch(err){}
@@ -11300,7 +11312,10 @@ function openModal(ev){ window.__kgModalEv=ev;
   var descHTML="";
   if(desc){
     var nowInfo=ttNowSlots(ev);
-    descHTML=(prefs.detailTtOff? "" : '<div class="tt-now-line'+(nowInfo.list.length?" on":"")+'" id="ttNowLine">'+(nowInfo.list.length?esc(ttNowLineText(nowInfo)):"")+'</div>'
+    var kgOv=null; try{ kgOv=JSON.parse(localStorage.getItem('kg_now_override_v1')||'null'); }catch(e){}
+    var kgOff=(kgOv&&String(kgOv.eventId)===String(ev.id))?(kgOv.offsetMin||0):0;
+    var kgAdmin=false; try{ kgAdmin=localStorage.getItem('kg_admin_mode_v1')==='1'; }catch(e){}
+    descHTML=(prefs.detailTtOff? "" : '<div class="tt-now-line on" id="ttNowLine">'+(nowInfo.list.length?esc(ttNowLineText(nowInfo).replace('ただいま出演中','現在の出番')):'現在の出番：—')+(kgOff?'（'+(kgOff>0?kgOff+'分押し':(-kgOff)+'分巻き')+'）':'')+' <span id="kgTtTimer"></span>'+(kgAdmin?'<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="tt-add" data-now-off="-5">5分巻き</button><button type="button" class="tt-add" data-now-off="-1">1分巻き</button><button type="button" class="tt-add" data-now-off="1">1分押し</button><button type="button" class="tt-add" data-now-off="5">5分押し</button><button type="button" class="tt-add" data-now-off="0">オンタイムに戻す</button></div>':'')+'</div>'
       + ttDetailHTML(ev, desc, myActs, myPicked, nowInfo)
       + (desc.note?'<div class="tt-note">'+esc(desc.note)+'</div>':""))
       + (Object.keys(myActs).length?'<button type="button" class="mytt-open-btn" data-mytt-open="'+esc(ev.date||"")+'">マイタイムテーブル（'+myOpenCount+'件の選択）</button>':"")
