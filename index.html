@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v827';
+  window.__kgShell='v828';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -7273,6 +7273,13 @@ function kgPickRender(q){
   list.innerHTML= out.length? out.map(function(o){ return '<button type="button" data-pick-kind="'+esc(o.kind)+'" data-pick-name="'+esc(o.name)+'">'+esc(o.name)+'<span>'+(o.kind==="artist"? "アーティスト":"主催者")+'</span></button>'; }).join("") : '<p style="color:var(--muted);font-size:13px;padding:8px">見つかりませんでした</p>';
 }
 (function(){
+  document.addEventListener("click", function(e){
+    var nb=e.target.closest("[data-now-set]"); if(!nb) return;
+    var ov={eventId:String((window.__kgModalEv||{}).id||""), row:parseInt(nb.getAttribute("data-now-set"),10), at:Date.now()};
+    try{ localStorage.setItem('kg_now_override_v1', JSON.stringify(ov)); }catch(err){}
+    toast("現在の出番に設定しました");
+    if(window.__kgModalEv) openModal(window.__kgModalEv);
+  });
   var fab=document.getElementById("kgFab"), menu=document.getElementById("kgFabMenu");
   if(fab) fab.addEventListener("click", function(){ kgFabMenuRender(); if(menu) menu.classList.toggle("open"); });
   if(menu) menu.addEventListener("click", function(e){
@@ -11068,7 +11075,10 @@ if(stripPrefix && tx.indexOf(stripPrefix)===0) tx=tx.slice(stripPrefix.length);
 var ma=myActs[ri]; var mpk=ma&&myPicked[ma.key];
 if(!pp.time &&!pp.label && tx && (/^【.+】$/.test(tx) || (!ma && tx.length<=24))){ if(/^【.+】$/.test(tx)){ var svk=stageVenueKey(ev, tx.slice(1,-1)); if(svk) return '<button type="button" class="tt-row tt-head tt-head-link" data-venue-open="'+esc(svk)+'" data-tt-row="'+ri+'"><span>'+esc(tx)+'</span><span class="tt-head-go">会場DB ›</span></button>'; } return '<div class="tt-row tt-head" data-tt-row="'+ri+'"><span>'+esc(tx)+'</span></div>'; }
 tx=myttStripDatePrefix(tx);
-return '<div class="tt-row'+(nowInfo.rows[ri]?" now":"")+(mpk?" picked":"")+'" data-tt-row="'+ri+'"><span class="tt-time">'+esc(pp.time||"")+'</span><span>'+ttLinkNamesHTML(ev, tx)+'<span class="tt-now-badge">出演中</span></span>'+(ma?'<button type="button" class="tt-add'+(mpk?" on":"")+'" data-mytt-add="'+ri+'">'+(mpk?"✓ マイTT":"＋ マイTT")+'</button>':"")+'</div>';
+var kgNowOv=null; try{ kgNowOv=JSON.parse(localStorage.getItem('kg_now_override_v1')||'null'); }catch(e){}
+var kgIsNow = kgNowOv && String(kgNowOv.eventId)===String(ev.id) ? (kgNowOv.row===ri) : !!nowInfo.rows[ri];
+var kgAdminNow=false; try{ kgAdminNow=localStorage.getItem('kg_admin_mode_v1')==='1'; }catch(e){}
+return '<div class="tt-row'+(kgIsNow?" now":"")+(mpk?" picked":"")+'" data-tt-row="'+ri+'"><span class="tt-time">'+esc(pp.time||"")+'</span><span>'+ttLinkNamesHTML(ev, tx)+'<span class="tt-now-badge">現在の出番</span></span>'+(kgAdminNow?'<button type="button" class="tt-add" data-now-set="'+ri+'">現在の出番にする</button>':"")+(ma?'<button type="button" class="tt-add'+(mpk?" on":"")+'" data-mytt-add="'+ri+'">'+(mpk?"✓ マイTT":"＋ マイTT")+'</button>':"")+'</div>';
 }
 function ttStageHeadHTML(ev, s){
 var label=(s.kind==="merch"? "物販 ": "")+(s.name||"")+(s.venue? " ＠"+s.venue: "");
@@ -11254,7 +11264,7 @@ function kgPendWatch(){
 }
 window.addEventListener("kg:pending-change", function(){ setTimeout(kgPendWatch,300); });
 setTimeout(kgPendWatch,3000);
-function openModal(ev){
+function openModal(ev){ window.__kgModalEv=ev;
   /* PC＋ウィンドウモードでは詳細を別ウィンドウで開く（この窓自身・明示の画面内指定・
      既に開いている詳細の再描画は除く） */
   if(ev && !ev._keepInPage && !window.__kgInWin && (typeof prefs!=="undefined" && prefs.pcOpenMode==="window") && window.innerWidth>=700 && !(currentEv && String(currentEv.id)===String(ev.id) && els.overlay && els.overlay.classList.contains("open")) && window.kgOpenViewWindow && kgOpenViewWindow({kind:"event", id:ev.id}, function(){ ev._keepInPage=true; openModal(ev); ev._keepInPage=false; })) return;
