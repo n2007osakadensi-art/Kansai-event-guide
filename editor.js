@@ -527,7 +527,7 @@
         var list2 = [];
         try { list2 = JSON.parse(localStorage.getItem('kg_trial_pending_events_v1') || '[]'); if (!Array.isArray(list2)) list2 = []; } catch (_) { list2 = []; }
         list2.splice(i, 1);
-        try { localStorage.setItem('kg_trial_pending_events_v1', JSON.stringify(list2)); } catch (_) {}
+        try { if (window.kgSavePendings) window.kgSavePendings(list2); else localStorage.setItem('kg_trial_pending_events_v1', JSON.stringify(list2)); } catch (_) {}
         window.dispatchEvent(new CustomEvent('kg:pending-change'));
         renderSubs();
       });
@@ -1565,7 +1565,7 @@ function normalizeTimeLabel(s) {
         list = list.filter(function (p) { return !(p.kind === 'new' && p.ev && p.ev.title === ev.title && p.ev.date === ev.date && p.ev.venue === ev.venue && (p.ev.timeLabel || '') === (ev.timeLabel || '')); });
         list.push({ kind: 'new', ts: Date.now(), ev: ev, payload: storedPayload });
       }
-      localStorage.setItem(key, JSON.stringify(list));
+      if (window.kgSavePendings) window.kgSavePendings(list); else localStorage.setItem(key, JSON.stringify(list));
       window.dispatchEvent(new CustomEvent('kg:pending-change'));
     } catch (_) {}
   }
@@ -1702,10 +1702,23 @@ function normalizeTimeLabel(s) {
     });
   }
   function keSubmissionId(payload) {
-    var raw = [payload.kind, payload.targetId, payload.title, payload.date, payload.dateEnd, payload.venue, payload.timeLabel, payload.price, (payload.performers || []).join('、'), payload.description].join('|');
-    var h = 5381;
-    for (var i = 0; i < raw.length; i++) h = ((h << 5) + h + raw.charCodeAt(i)) >>> 0;
-    return 'sub-' + h.toString(36) + '-' + raw.length.toString(36);
+    /* 冪等キーは送信内容全体から作る。以前は主要項目だけだったため、
+       画像・カテゴリ・リンク等だけの修正が「同じ送信」と判定され
+       GAS側で無言で捨てられていた。トークン等の揮発項目は除く */
+    var skip = { submissionId: 1, idToken: 1, token: 1, _subject: 1, _template: 1, _captcha: 1 };
+    var stable = function (v) {
+      if (Array.isArray(v)) return '[' + v.map(stable).join(',') + ']';
+      if (v && typeof v === 'object') return '{' + Object.keys(v).sort().filter(function (k) { return !skip[k]; }).map(function (k) {
+        var val = v[k];
+        if (k === 'b64' && typeof val === 'string') val = 'b64:' + val.length + ':' + val.slice(0, 64) + ':' + val.slice(-64);
+        return JSON.stringify(k) + ':' + stable(val);
+      }).join(',') + '}';
+      return JSON.stringify(v == null ? null : v);
+    };
+    var raw = stable(payload);
+    var h1 = 5381, h2 = 52711;
+    for (var i = 0; i < raw.length; i++) { var c = raw.charCodeAt(i); h1 = ((h1 << 5) + h1 + c) >>> 0; h2 = ((h2 << 5) + h2) ^ c; h2 = h2 >>> 0; }
+    return 'sub-' + h1.toString(36) + h2.toString(36) + '-' + raw.length.toString(36);
   }
   async function keDoSend(continueAfter) {
     if (keSending) { status('送信中です。完了までお待ちください。'); return; }
@@ -2092,19 +2105,28 @@ function normalizeTimeLabel(s) {
     loadedEventId = ''; ttTouched = true; noteTouched = true;
     syncChipsFromFields(); applyPerfNoneLock(); perfPreview(); imgPreview(); updatePcAuto(); keDateCheck(); openFilledSections(); renderRelChips(); jumpProgress(); buildVenueRows(); buildTicketRows();
   }
+  function draftSyncPush() { try { if (window.kgUdPushSoon) window.kgUdPushSoon(); } catch (_) {} }
   function saveDraftNow() {
     try {
       var st = collectFormState();
       var has = ((st.fields['ke-title'] || '').trim() || (st.fields['ke-performers'] || '').trim() || (st.fields['ke-desc'] || '').trim() || (st.fields['ke-images'] || '').trim());
-      if (!has) { localStorage.removeItem(DRAFT_KEY); return; }
+      var prevRaw = localStorage.getItem(DRAFT_KEY);
+      if (!has) { if (prevRaw != null) { localStorage.removeItem(DRAFT_KEY); draftSyncPush(); } return; }
+      /* 内容が変わっていない定期保存（30秒ごと）では書き直さない。
+         ts だけが進むとアカウント同期が無駄に走り、他端末の新しい下書きも上書きしうる */
+      if (prevRaw) {
+        try { var prev = JSON.parse(prevRaw); var a = Object.assign({}, prev, { ts: 0 }), b = Object.assign({}, st, { ts: 0 });
+          if (JSON.stringify(a) === JSON.stringify(b)) return; } catch (_) {}
+      }
       localStorage.setItem(DRAFT_KEY, JSON.stringify(st));
+      draftSyncPush();
     } catch (_) {}
   }
   function scheduleDraftSave() {
     if (draftTimer) clearTimeout(draftTimer);
     draftTimer = setTimeout(saveDraftNow, 800);
   }
-  function clearDraft() { try { localStorage.removeItem(DRAFT_KEY); } catch (_) {} }
+  function clearDraft() { try { if (localStorage.getItem(DRAFT_KEY) != null) { localStorage.removeItem(DRAFT_KEY); draftSyncPush(); } } catch (_) {} }
   function refreshDraftBar() {
     var bar = $('ke-draftbar'); if (!bar) return;
     var st = null;
@@ -2367,7 +2389,7 @@ function normalizeTimeLabel(s) {
         var key = 'kg_trial_pending_events_v1';
         var list = JSON.parse(localStorage.getItem(key) || '[]'); if (!Array.isArray(list)) list = [];
         list.push({ kind: 'delete', targetId: String(tid), ts: Date.now(), ev: { title: payload.title, date: $('ke-date').value } });
-        localStorage.setItem(key, JSON.stringify(list));
+        if (window.kgSavePendings) window.kgSavePendings(list); else localStorage.setItem(key, JSON.stringify(list));
         window.dispatchEvent(new CustomEvent('kg:pending-change'));
       } catch (_) {}
       status('削除を送信しました。確認のうえ反映されます。');
@@ -3415,7 +3437,7 @@ function normalizeTimeLabel(s) {
   if (verifyBtn) verifyBtn.addEventListener('click', function () { keVerifyReflected(); });
   /* ---------- 下書き保存ボタン／節トグルの整理 ---------- */
   var draftSaveBtn = $('ke-draft-save');
-  if (draftSaveBtn) draftSaveBtn.addEventListener('click', function () { saveDraftNow(); refreshDraftBar(); status('下書きを保存しました（この端末内）。'); });
+  if (draftSaveBtn) draftSaveBtn.addEventListener('click', function () { saveDraftNow(); refreshDraftBar(); status('下書きを保存しました（ログイン中はアカウントにも同期されます）。'); });
   var toggleAllBtn = $('ke-toggle-all');
   if (toggleAllBtn) toggleAllBtn.style.display = 'none';
   /* ================= パリティ第5弾（v628、2026-12-08） =================

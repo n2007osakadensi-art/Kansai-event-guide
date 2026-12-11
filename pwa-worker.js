@@ -10,7 +10,7 @@
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v881';
+var CACHE_NAME=CACHE_PREFIX+'v882';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
@@ -143,6 +143,14 @@ self.addEventListener('fetch',function(event){
   var isNavigation=request.mode==='navigate';
   event.respondWith((async function(){
     var cache=await caches.open(CACHE_NAME);
+    /* コード部品（JS/CSS/フォント/マニフェスト/同一オリジン画像）は
+       現行版キャッシュ優先。毎回ネットワーク優先だと遅い回線で詳細・編集が
+       無反応に見え、HTTPキャッシュの旧部品と新画面が混ざることもあった。
+       データJSON（assets/）と画面遷移は従来どおりネットワーク優先 */
+    if(!isNavigation && ['script','style','font','manifest','image'].indexOf(request.destination)>=0){
+      var hitPart=await cached(request,cache,false);
+      if(hitPart) return hitPart;
+    }
     try{
       /* JS/CSS/データ等の部品ファイルは、現行バージョンのキャッシュを最優先する。
          ネットワーク優先だと GitHub Pages の HTTPキャッシュ (max-age=600) が
