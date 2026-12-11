@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v889';
+  window.__kgShell='v890';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -3880,8 +3880,8 @@ function parseGvizObject(json){
      アーティスト・グループとは別に、その公演に出るメンバーと欠席メンバーを
      記録するための列。NMB48 のようにチーム・選抜での出演が主の公演向け。
      列が無いタブ／旧データでは空） */
-  var apmIdx=null, abmIdx=null;
-  Object.keys(idx).forEach(function(k){ var lk2=k.toLowerCase(); if(lk2==="appearingmembers") apmIdx=idx[k]; if(lk2==="absentmembers") abmIdx=idx[k]; });
+  var apmIdx=null, abmIdx=null, cpmIdx=null;
+  Object.keys(idx).forEach(function(k){ var lk2=k.toLowerCase(); if(lk2==="appearingmembers") apmIdx=idx[k]; if(lk2==="absentmembers") abmIdx=idx[k]; if(lk2==="cancelledperformers") cpmIdx=idx[k]; });
   /* イベント詳細ページURL列（シート列 linkEventPage・ヘッダー名で取得。
      events_details の末尾列として 2026-12-04 に追加。公式サイト（linkWeb）
      とは別項目。列が無いタブ／旧データでは空） */
@@ -3923,6 +3923,7 @@ function parseGvizObject(json){
     ev.venuesList = venuesIdx==null ? [] : parseVenuesCell(rawCellValue(c[venuesIdx]));
     ev.appearingMembers = apmIdx==null ? "" : String(rawCellValue(c[apmIdx])||"").trim();
     ev.absentMembers = abmIdx==null ? "" : String(rawCellValue(c[abmIdx])||"").trim();
+    ev.cancelledPerformers = cpmIdx==null ? "" : String(rawCellValue(c[cpmIdx])||"").trim();
     ev.linkEventPage = lepIdx==null ? "" : String(rawCellValue(c[lepIdx])||"").trim();
     ev.ticketLinks = tkIdx==null ? [] : parseTicketLinksCell(rawCellValue(c[tkIdx]));
     ev.viewingOptions = voIdx==null ? [] : parseViewingOptionsCell(rawCellValue(c[voIdx]));
@@ -11679,9 +11680,10 @@ function openModal(ev){ window.__kgModalEv=ev;
     + ((ev._perfList.length && !prefs.detailPerfOff)? '<h3 style="margin:20px 0 8px;font-size:15px">出演者</h3><div class="perf-list">'
         + ev._perfList.map(function(p){ var on=favPerfs.has(p); return '<button class="perf'+(on?" on":"")+'" type="button" data-perf="'+esc(p)+'" aria-pressed="'+on+'">'+esc(p)+'</button>'; }).join("")
         + '</div><p class="perf-hint">出演者名をタップすると、その出演者のプロフィールが開きます（推しの登録もできます）。</p>' : (ev.performersNone && !prefs.detailPerfOff? '<h3 style="margin:20px 0 8px;font-size:15px">出演者</h3><p>出演者なし</p>' : ""))
-    + ((ev.appearingMembers || ev.absentMembers)? '<dl class="detail" style="margin-top:10px">'
+    + ((ev.appearingMembers || ev.absentMembers || ev.cancelledPerformers)? '<dl class="detail" style="margin-top:10px">'
         + (ev.appearingMembers?'<dt>出演メンバー</dt><dd>'+memberGroupsHTML(ev, ev.appearingMembers)+'</dd>':"")
         + (ev.absentMembers?'<dt>欠席メンバー</dt><dd>'+memberGroupsHTML(ev, ev.absentMembers)+'</dd>':"")
+        + (ev.cancelledPerformers?'<dt>出演キャンセル</dt><dd>'+esc(ev.cancelledPerformers)+'（出演辞退）</dd>':"")
         + '</dl>' : "")
     + mawariHTML(ev)
     + (detailCalHidden(ev)? "" : perfCalSection(ev))
@@ -16016,7 +16018,7 @@ function kgProvEvent(p){
     organizerName:"",
     imageUrl:p.imageUrls[0]||"",
     sheetImageUrls:p.imageUrls.length? JSON.stringify(p.imageUrls) : null,
-    appearingMembers:p.appearingMembers||"", absentMembers:p.absentMembers||"",
+    appearingMembers:p.appearingMembers||"", absentMembers:p.absentMembers||"", cancelledPerformers:p.cancelledPerformers||"",
     notes:"", views:0, impressions:0, relatedIds:[], venuesList:[]
   };
 }
@@ -16033,7 +16035,7 @@ function kgWithProvisionals(list){
       function fill(key, val){ if(val && !String(base[key]||"").trim()){ if(!cp){ cp={}; for(var k in base) cp[k]=base[k]; } cp[key]=val; } }
       fill("description", p.description); fill("price", p.price);
       fill("timeLabel", p.timeLabel); fill("imageUrl", p.imageUrls[0]||"");
-      fill("appearingMembers", p.appearingMembers); fill("absentMembers", p.absentMembers);
+      fill("appearingMembers", p.appearingMembers); fill("absentMembers", p.absentMembers); fill("cancelledPerformers", p.cancelledPerformers);
       if(p.performers && !String(base.performers||"").trim() && !base.performersNone){
         if(!cp){ cp={}; for(var k2 in base) cp[k2]=base[k2]; }
         cp.performers=p.performers; cp._perfList=splitPerfs(p.performers);
@@ -16085,7 +16087,7 @@ function loadProvisionalIntake(){
           timeLabel:cs(5), venue:cs(6), venueSpaceNote:cs(7), category:cs(8),
           price:cs(9), performers:cs(10), description:cs(11),
           ticketUrls:splitUrls(cv(12)), linkWeb:cs(13), imageUrls:splitUrls(cv(14)),
-          appearingMembers:cs(20), absentMembers:cs(21)
+          appearingMembers:cs(20), absentMembers:cs(21), cancelledPerformers:cs(36)
         });
       });
       intakeProvRows=out;
@@ -17662,6 +17664,7 @@ function mergeDetails(events, detEvents){
     out.venuesList=d.venuesList||[];
     out.appearingMembers=d.appearingMembers||"";
     out.absentMembers=d.absentMembers||"";
+    out.cancelledPerformers=d.cancelledPerformers||"";
     if(d.ticketLinks && d.ticketLinks.length) out.ticketLinks=d.ticketLinks;
     if(d.viewingOptions && d.viewingOptions.length) out.viewingOptions=d.viewingOptions;
     out._perfList=splitPerfs(out.performers);
@@ -28214,7 +28217,7 @@ window.KGEditorBridge = {
           categories: cats || [], price: ev.price || '', priceClass: ev.priceClass || '', isFree: ev._freeSheet === true,
           performers: (ev._perfList && ev._perfList.length) ? ev._perfList.slice() : (ev.performers || ''),
           performersNone: !!ev.performersNone,
-          appearingMembers: ev.appearingMembers || '', absentMembers: ev.absentMembers || '',
+          appearingMembers: ev.appearingMembers || '', absentMembers: ev.absentMembers || '', cancelledPerformers: ev.cancelledPerformers || '',
           description: ev.description || '', organizerName: ev.organizerName || '',
           linkWeb: ev.linkWeb || '', linkTicket: ev.linkTicket || '', linkX: ev.linkX || '', linkInstagram: ev.linkInstagram || '',
           linkEventPage: ev.linkEventPage || '',

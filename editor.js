@@ -171,6 +171,7 @@
     '<div id="ke-perf-preview" class="mini"></div>' +
     field('出演メンバー（グループの一部だけ出る場合のみ。「、」区切り。詳細では所属グループ名が自動で付きます）', '<input id="ke-appearing" type="text">') +
     field('欠席メンバー（告知で欠席が分かっている場合のみ。「、」区切り。詳細では所属グループ名が自動で付きます）', '<input id="ke-absent" type="text">') +
+    field('出演キャンセル（グループ・アーティストの出演辞退。「、」区切り。出演者欄からは外してここへ）', '<input id="ke-cancelled" type="text">') +
     sec('6 カテゴリ') +
     field('カテゴリ（複数選択可。主は選び直さず「主へ」で変更できます）', '<div id="ke-cat-chips" class="ke-chips"></div><input id="ke-category" type="hidden">') +
     '<p class="mini">追加カテゴリも上のチップで選べます（最初に選んだものが主カテゴリ、残りが追加カテゴリになります）。</p><textarea id="ke-categories" style="display:none"></textarea><div id="ke-cats-chips" style="display:none"></div>' +
@@ -1450,6 +1451,7 @@ function normalizeTimeLabel(s) {
     applyPerfNoneLock();
     $('ke-appearing').value = ev.appearingMembers || '';
     $('ke-absent').value = ev.absentMembers || '';
+    $('ke-cancelled').value = ev.cancelledPerformers || '';
     var note = '';
     var loadStages = null;
     try {
@@ -1670,7 +1672,7 @@ function normalizeTimeLabel(s) {
       category: $('ke-category').value.trim(), categories: lines('ke-categories').filter(function (c) { return c !== $('ke-category').value.trim(); }), subCategories: lines('ke-subcategories'),
       price: priceText, priceClass: priceClass, isFree: $('ke-isfree').checked,
       performers: $('ke-perf-none').checked ? [] : perfList().map(function (n) { return perfCanonOf(n) || n; }), performersNone: $('ke-perf-none').checked, timetableRows: ttMergedPairs(ttStagesFromBlocks()), timetableStages: ttCleanStages(ttStagesFromBlocks()), description: $('ke-desc').value.trim(),
-      appearingMembers: $('ke-appearing').value.trim(), absentMembers: $('ke-absent').value.trim(),
+      appearingMembers: $('ke-appearing').value.trim(), absentMembers: $('ke-absent').value.trim(), cancelledPerformers: $('ke-cancelled').value.trim(),
       descriptionUnchanged: ($('ke-kind').value === 'edit' && loadedEventId !== '' && !ttTouched && !noteTouched),
       organizerName: $('ke-organizer').value.trim(), organizerWeb: $('ke-orgweb').value.trim(), organizerX: $('ke-orgx').value.trim(), organizerInstagram: $('ke-orgig').value.trim(),
       linkWeb: $('ke-linkweb').value.trim(), linkTicket: $('ke-ticket').value.trim(), linkX: $('ke-linkx').value.trim(), linkInstagram: $('ke-linkig').value.trim(), linkEventPage: $('ke-linkeventpage').value.trim(),
