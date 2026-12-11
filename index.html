@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v854';
+  window.__kgShell='v855';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -7436,7 +7436,7 @@ function kgPickRender(q){
           if(curSlot){ row3=curSlot.i; slotStart3=curSlot.s; frame3=Math.max(1,curSlot.e-curSlot.s); }
         }
       }catch(err){}
-      var cur3={eventId:String(window.__kgModalEv.id||""),row:row3,at:Date.now(),startedAt:Date.now(),frameMin:frame3,slotStart:slotStart3};
+      var cur3={eventId:String(window.__kgModalEv.id||""),row:row3,at:Date.now(),startedAt:Date.now(),frameMin:frame3,slotStart:slotStart3,slotEnd:(slotStart3!=null?slotStart3+frame3:null)};
       try{ localStorage.setItem('kg_now_override_v1', JSON.stringify(cur3)); }catch(err){}
       toast("現在の出番のタイマーを開始しました");
       try{ fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"nowset",value:cur3})}); }catch(err){}
@@ -18065,7 +18065,11 @@ function framesSectionHTML(ev){
 function kgNowOverrideFor(evId){
   try{
     var ov=JSON.parse(localStorage.getItem('kg_now_override_v1')||'null');
-    if(ov && String(ov.eventId)===String(evId) && ov.startedAt && Date.now()-ov.startedAt < (ov.frameMin||20)*60000) return ov;
+    if(ov && String(ov.eventId)===String(evId) && ov.startedAt){
+      var nowD=new Date(), nowMin=nowD.getHours()*60+nowD.getMinutes();
+      if(ov.slotEnd!=null){ if(nowMin<ov.slotEnd) return ov; }
+      else if(Date.now()-ov.startedAt < (ov.frameMin||20)*60000) return ov;
+    }
   }catch(e){}
   return null;
 }
@@ -18085,7 +18089,8 @@ function ttNowSlots(ev){
   var desc=parseDesc(ev.description); if(!desc || !desc.rows) return out;
   try{
     var ov0=JSON.parse(localStorage.getItem('kg_now_override_v1')||'null');
-    if(ov0 && String(ov0.eventId)===String(ev.id) && ov0.startedAt && ov0.row!=null && ov0.row>=0 && Date.now()-ov0.startedAt < (ov0.frameMin||20)*60000){
+    var ovActive=ov0 && String(ov0.eventId)===String(ev.id) && ov0.startedAt && ov0.row!=null && ov0.row>=0 && (ov0.slotEnd!=null ? (new Date().getHours()*60+new Date().getMinutes())<ov0.slotEnd : Date.now()-ov0.startedAt < (ov0.frameMin||20)*60000);
+    if(ovActive){
       var pp0=descRowParts(desc.rows[ov0.row]);
       if(pp0){ out.rows[ov0.row]=true; out.list.push({act:((pp0.label&&pp0.text)?(pp0.label+" "+pp0.text):(pp0.text||pp0.label)).trim(), time:pp0.time}); return out; }
     }
