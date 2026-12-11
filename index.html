@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v901';
+  window.__kgShell='v902';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -8154,8 +8154,11 @@ function renderCalendar(){
   els.calNote.textContent = mine ? "色の丸は、その日に付いている印・予定の種類です。自分の予定は、印（お気に入り・行きたい・気になる）、推しの出演、フォロー中の会場・主催者のイベント、回しプランから自動で集まります（長期開催も含みます）。" : mix ? "登録されている全イベントの件数です（長期開催も含みます）。色の丸は、その日の自分の予定の種類です。日付をタップすると、その日の全イベントと自分の予定が一緒に見られます。" : follow ? "フォロー中の推し・会場・主催者のイベントだけを表示しています。色の丸は、その日の種類（推し出演／フォロー）です。" : custom ? ("マイカレンダー「"+customCal.name+"」の対象だけを表示しています（通常の検索・絞り込み条件は効きません）。対象は全期間で"+customTotal+"件です。"+(customTotal? "色の丸は、その日の種類です。" : "対象が0件です。対象の選び直しは「カレンダーを作る・管理」からできます。")) : (anyFilter ? "各日の件数は、現在の検索・絞り込み条件に合うイベントの件数です（公演データのある長期公演は公演日だけに数え、それ以外の長期開催（7日以上）は除きます。複数日開催は開催日ごとに数えます）。過去の日は「終了したイベントも表示」の設定に関係なく選べます。" : "日付をタップすると、その日のイベント一覧が表示されます（公演データのある長期公演は公演日だけに表示され、それ以外の長期開催（7日以上）は除きます。複数日開催は開催日ごとに数えます）。");
   if(calSel){
     /* dayEvents は上の集計走査で収集済み（v720） */
-    dayEvents.sort(function(a,b){ var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin; return as-bs; });
+    var calSortMode=window.__kgCalSort||"doors";
+    function calTimeOf(ev,kind){ var m=String(ev.timeLabel||"").match(new RegExp(kind+"\\s*(\\d{1,2}):(\\d{2})")); if(m) return (+m[1])*60+(+m[2]); return ev.startMin==null?99999:ev.startMin; }
+    dayEvents.sort(function(a,b){ return calTimeOf(a,calSortMode==="start"?"開演":"開場")-calTimeOf(b,calSortMode==="start"?"開演":"開場"); });
     var planBtn = dayEvents.some(function(ev){ return planIds.has(String(ev.id)); }) ? '<div><button type="button" class="cal-plan-link" data-cal-plan="1">この日の回しプランを開く →</button></div>' : "";
+    planBtn += '<div style="margin:8px 0"><button type="button" class="mini-btn" data-cal-sort="doors">開場時間順</button> <button type="button" class="mini-btn" data-cal-sort="start">開演時間順</button></div>';
     var overlapIds={};
     if(mine){
       var timed=dayEvents.filter(function(ev){ return ev.startMin!=null; });
@@ -20764,6 +20767,7 @@ els.intOnlyBtn.addEventListener("click", function(){ intOnly=!intOnly; render();
 els.oshiOnlyBtn.addEventListener("click", function(){ oshiOnly=!oshiOnly; render(); });
 var listCalSelEl=document.getElementById("listCalSel"); if(listCalSelEl) listCalSelEl.addEventListener("change", function(){ prefs.listCalId=listCalSelEl.value||""; savePrefs(); render(); });
 els.sortSel.addEventListener("change", function(){ sortMode=els.sortSel.value; render(); });
+els.calDayList.addEventListener("click", function(e){ var b=e.target.closest("[data-cal-sort]"); if(!b) return; window.__kgCalSort=b.getAttribute("data-cal-sort"); render(); });
 if(els.calScopeAll) els.calScopeAll.addEventListener("click", function(){ if(calScope!=="all"){ calScope="all"; renderCalendar(); } });
 if(els.calScopeMine) els.calScopeMine.addEventListener("click", function(){ if(calScope!=="mine"){ calScope="mine"; renderCalendar(); } });
 if(els.calScopeMix) els.calScopeMix.addEventListener("click", function(){ if(calScope!=="mix"){ calScope="mix"; renderCalendar(); } });
