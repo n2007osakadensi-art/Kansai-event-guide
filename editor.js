@@ -1894,6 +1894,12 @@ function normalizeTimeLabel(s) {
       lines.push('時刻・料金: ' + ((tOk && pOk) ? '送信内容と一致しています。' : 'まだ送信前の内容です。'));
       if (!tOk || !pOk) return { done: false, lines: lines };
     }
+    var wantImgs = (pev.importImageUrls && pev.importImageUrls.length) ? pev.importImageUrls : (pev.imageUrl ? [pev.imageUrl] : []);
+    if (wantImgs.length) {
+      var gotImgs = (found.imageUrls && found.imageUrls.length) ? found.imageUrls : (found.imageUrl ? [found.imageUrl] : []);
+      lines.push('画像: ' + (gotImgs.length ? ('反映されています（' + gotImgs.length + '枚）。') : 'まだ反映されていません。'));
+      if (!gotImgs.length) return { done: false, lines: lines };
+    }
     var B = window.KGEditorBridge;
     if (!B || !B.searchCheck) { lines.push('検索確認: この環境では検索確認が使えません。'); return { done: true, lines: lines }; }
     var queries = [{ label: 'タイトル', q: pev.title }];
