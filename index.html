@@ -2028,7 +2028,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v910';
+  window.__kgShell='v911';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -7318,6 +7318,7 @@ var KG_FAB_ITEMS=[
   {id:"calintake", label:"カレンダー一括取り込み", admin:true},
   {id:"holds", label:"承認待ち（外部AI入力の保留）", admin:true},
   {id:"check", label:"チェックリスト／空き状況", admin:true},
+  {id:"chklist", label:"イベントチェックリスト", admin:true},
   {id:"curated", label:"まとめページ（作成・編集）", admin:true},
   {id:"nowstart", label:"現在の出番スタート", admin:true},
   {id:"urgent", label:"緊急のお知らせ（中止・変更・欠席）", admin:true},
@@ -7336,7 +7337,7 @@ function kgFabItemsOn(){
   var admin=false; try{ admin=localStorage.getItem('kg_admin_mode_v1')==='1'; }catch(e){}
   var canUpdate=false; try{ canUpdate=admin || !!localStorage.getItem('kg_member_session_v2'); }catch(e){}
   return KG_FAB_ITEMS.filter(function(it){
-    var on=(((it.id==="pending"||it.id==="search"||it.id==="history"||it.id==="check"||it.id==="store"||it.id==="settings"||it.id==="nowstart"||it.id==="urgent"||it.id==="ttctl"||it.id==="admin") && cfg[it.id]===undefined))? true : cfg[it.id];
+    var on=(((it.id==="pending"||it.id==="search"||it.id==="history"||it.id==="check"||it.id==="chklist"||it.id==="store"||it.id==="settings"||it.id==="nowstart"||it.id==="urgent"||it.id==="ttctl"||it.id==="admin") && cfg[it.id]===undefined))? true : cfg[it.id];
     if(it.admin && !admin) return false;
     /* ログインしていないときは制限付き: 検索・履歴・ストア・設定・反映待ちだけ */
     if(!canUpdate && ["search","history","store","settings"].indexOf(it.id)<0) return false;
@@ -7392,6 +7393,41 @@ function kgFabSync(){
   f.classList.toggle("on", true);
 }
 window.kgFabSync=kgFabSync;
+window.kgOpenChkList=function(){
+ var ov=document.getElementById('kgChkOv');
+ if(!ov){ ov=document.createElement('div'); ov.id='kgChkOv'; ov.style.cssText='position:fixed;inset:0;z-index:9999;background:var(--bg,#fff);overflow:auto;padding:16px'; document.body.appendChild(ov); }
+ function load(){ try{ return JSON.parse(localStorage.getItem('kg_chklist_v1')||'[]'); }catch(e){ return []; } }
+ function save(a){ localStorage.setItem('kg_chklist_v1',JSON.stringify(a)); }
+ function render(){
+  var a=load(), dates=[...new Set(a.map(x=>x.date))].sort(), cats=[...new Set(a.map(x=>x.cat||'アイドル'))];
+  var fd=ov.dataset.fd||'', fc=ov.dataset.fc||'';
+  var list=a.filter(x=>(!fd||x.date===fd)&&(!fc||(x.cat||'アイドル')===fc));
+  ov.innerHTML='<button id=kgChkClose>閉じる</button><h2>イベントチェックリスト</h2><p>'+a.filter(x=>x.done).length+'/'+a.length+' 完了</p>'
+  +'<label>日付 <select id=kgChkFd><option value="">全部</option>'+dates.map(d=>'<option '+(d===fd?'selected':'')+'>'+d+'</option>').join('')+'</select></label> '
+  +'<label>カテゴリ <select id=kgChkFc><option value="">全部</option>'+cats.map(d=>'<option '+(d===fc?'selected':'')+'>'+d+'</option>').join('')+'</select></label>'
+  +'<h3>貼り付けて一括追加</h3><textarea id=kgChkPaste rows=6 style="width:100%" placeholder="チェックリスト形式を貼り付け"></textarea><button id=kgChkBulk>一括追加</button>'
+  +'<h3>1件追加</h3><input id=kgChkDate type=date> <input id=kgChkTime type=time> <input id=kgChkTitle placeholder=イベント名> <input id=kgChkVenue placeholder=会場> <input id=kgChkCat placeholder=カテゴリ value=アイドル> <button id=kgChkAdd>追加</button>'
+  +list.map(x=>{var i=a.indexOf(x);return '<div style="border-bottom:1px solid #ccc;padding:8px"><label><input type=checkbox data-chk='+i+(x.done?' checked':'')+'> <b>'+x.date+' '+x.time+' '+x.title+'</b></label><div>'+x.venue+' / '+(x.cat||'')+'</div><input data-memo='+i+' value="'+(x.memo||'').replace(/"/g,'&quot;')+'" placeholder=メモ style="width:70%"> <button data-del='+i+'>削除</button></div>';}).join('');
+  ov.querySelector('#kgChkClose').onclick=()=>ov.remove();
+  ov.querySelector('#kgChkFd').onchange=e=>{ov.dataset.fd=e.target.value;render();};
+  ov.querySelector('#kgChkFc').onchange=e=>{ov.dataset.fc=e.target.value;render();};
+  ov.querySelectorAll('[data-chk]').forEach(c=>c.onchange=()=>{var b=load();b[c.dataset.chk].done=c.checked;save(b);render();});
+  ov.querySelectorAll('[data-memo]').forEach(c=>c.onchange=()=>{var b=load();b[c.dataset.memo].memo=c.value;save(b);});
+  ov.querySelectorAll('[data-del]').forEach(c=>c.onclick=()=>{var b=load();b.splice(c.dataset.del,1);save(b);render();});
+  ov.querySelector('#kgChkAdd').onclick=()=>{var b=load();b.push({date:ov.querySelector('#kgChkDate').value,time:ov.querySelector('#kgChkTime').value,title:ov.querySelector('#kgChkTitle').value,venue:ov.querySelector('#kgChkVenue').value,cat:ov.querySelector('#kgChkCat').value,done:false,memo:''});save(b);render();};
+  ov.querySelector('#kgChkBulk').onclick=()=>{
+   var t=ov.querySelector('#kgChkPaste').value, lines=t.split(/\n/).map(x=>x.replace(/\*\*/g,'').trim()).filter(Boolean);
+   var year=(t.match(/(20\d\d)年/)||[])[1]||new Date().getFullYear(), date='', b=load(), added=0;
+   for(var i=0;i<lines.length;i++){
+    var dm=lines[i].match(/^(\d{1,2})月(\d{1,2})日/); if(dm){date=year+'-'+dm[1].padStart(2,'0')+'-'+dm[2].padStart(2,'0');continue;}
+    var tm=lines[i].match(/^(\d{1,2}:\d{2})$/); if(tm&&date&&lines[i+1]&&lines[i+2]){b.push({date:date,time:tm[1],title:lines[i+1].replace(/\\~/g,'〜'),venue:lines[i+2],cat:'アイドル',done:false,memo:''});added++;i+=2;}
+   }
+   save(b); alert(added+'件追加しました'); render();
+  };
+ }
+ render();
+};
+
 var kgPickMode="";
 function kgPickOpen(mode){
   kgPickMode=mode;
@@ -7553,6 +7589,7 @@ function kgPickRender(q){
     else if(act==="prof") kgPickOpen("prof");
     else if(act==="admin"){ if(window.kgOpenAdminHub) window.kgOpenAdminHub(); }
     else if(act==="ttctl"){ if(window.kgOpenTtCtl) window.kgOpenTtCtl(); }
+    else if(act==="chklist"){ if(window.kgOpenChkList) window.kgOpenChkList(); }
     else if(act==="calintake"||act==="holds"||act==="check"){
       if(window.kgOpenAdminAct) window.kgOpenAdminAct(act);
     }
