@@ -185,7 +185,7 @@
     field('エリア（市区町村）', '<input id="ke-area" type="text">') +
     '</div>' +
     sec('8 料金・チケット') +
-    field('料金（例：前売り3,500円当日4,000円（ドリンク代別））', '<input id="ke-price" type="text"><p style="margin:6px 0 0"><button id="ke-price-fix" type="button">表記を整える</button> <button id="ke-price-door500" type="button">当日+500円</button> <button id="ke-price-door1000" type="button">当日+1,000円</button></p><p style="margin:4px 0 0;font-size:12px;color:#888">料金は欄を離れたときと保存時に、ADV／DOOR→前売り／当日と¥→円表記だけ自動で整えます。／やスペースは足しません。「当日+○○円」は区分ごとに当日料金を足した金額で入れます（当日があれば置き換え）。</p>') +
+    field('料金（例：前売り3,500円 当日4,000円（ドリンク代別））', '<input id="ke-price" type="text"><p style="margin:6px 0 0"><button id="ke-price-fix" type="button">表記を整える</button> <button id="ke-price-door500" type="button">当日+500円</button> <button id="ke-price-door1000" type="button">当日+1,000円</button></p><p style="margin:4px 0 0;font-size:12px;color:#888">料金は欄を離れたときと保存時に、ADV／DOOR→前売り／当日と¥→円表記だけ自動で整えます。／やスペースは足しません。「当日+○○円」は区分ごとに当日料金を足した金額で入れます（当日があれば置き換え）。</p>') +
     '<p class="mini" style="margin:8px 0 2px">ドリンク表記：</p><div id="ke-drink-chips" class="ke-chips"></div>' +
     '<p class="mini" style="margin:6px 0 2px">定型文：</p><div id="ke-price-chips" class="ke-chips"></div>' +
     '<label class="chk"><input id="ke-isfree" type="checkbox"> 無料イベント（観覧・入場無料）</label>' +
@@ -1284,7 +1284,8 @@ function normalizeTimeLabel(s) {
     t=t.replace(/\s*[／/]\s*(?=(?:前売り|当日))/g,'');
     t=t.replace(new RegExp('\\s*[／/]\\s*(?='+cats+')','gi'),' ');
     t=t.replace(new RegExp('(円|無料)\\s*(?='+cats+')','gi'),'$1 ');
-    t=t.replace(new RegExp('(円|無料)\\s+(?=(?:前売り|当日|（))','g'),'$1');
+    t=t.replace(new RegExp('(円|無料)\\s*(?=(?:前売り|当日))','g'),'$1 ');
+    t=t.replace(new RegExp('(円|無料)\\s+(?=（)','g'),'$1');
     return t.trim();
   }
   (function () {
