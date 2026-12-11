@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v876';
+  window.__kgShell='v877';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -5446,6 +5446,19 @@ function dictHit(name, textNorm){
    登録データは変えず、照合側に区分を落とした形も持たせる */
 var VENUE_QUALIFIERS=/市立|区立|県立|府立|都立|町立|村立|国立/g;
 function venueQualStrip(s){ return String(s||"").replace(VENUE_QUALIFIERS,""); }
+/* 会場データページ表示名（2026-12-11 Kota）: 正式名のみ。末尾の（区市町村）は外す。
+   正式名自体の修飾（（大阪府立…センター）等）や例外キーは残す。キー・照合は不変。 */
+var KG_VENUE_NAME_KEEP={"RANDC（箕面市）":1,"いくのパーク（大阪市生野区）":1,"堺市役所前広場（Minaさかい）（堺市堺区）":1,"御堂筋（一部区間を歩行者開放、大阪市）":1,"御堂筋（阪神前交差点〜難波西口交差点、大阪市）":1,"服部緑地（都市緑化植物園）":1};
+function kgVenueDisplayName(name){
+  var n=String(name||"");
+  if(KG_VENUE_NAME_KEEP[n]) return n;
+  var m=n.match(/^(.+?)（([^（）]+)）$/);
+  if(!m) return n;
+  var inner=m[2];
+  /* 区市町村そのもの、または「大阪市浪速区・日本橋」のような所在地注記だけ外す */
+  if(/^[\u4e00-\u9fff]{1,12}(?:市|区|町|村|府|県)(?:[\u4e00-\u9fff]{1,8}(?:市|区|町|村))?(?:[・、,][^（）]{0,12})?$/.test(inner)) return m[1];
+  return n;
+}
 function venueVariants(name){
   var memo=venueVariants.memo||(venueVariants.memo={});
   if(Object.prototype.hasOwnProperty.call(memo, name)) return memo[name];
@@ -9099,7 +9112,7 @@ function renderDetailInner(){
     var vprof=vinfo.profile||venueProfileFor(name);
     var cats=Object.keys(vinfo.cats||{}).join("、");
     head='<div class="detail-head prof-venue"><div class="prof-cover"'+(vprof&&vprof.hi?' style="background-image:url(\''+esc(vprof.hi)+'\')"':"")+'></div><span class="cat-chip" style="background:var(--gold)">会場</span>'
-      +'<div style="display:flex;align-items:center;gap:12px;margin-top:8px"><span class="prof-ava-ph" style="background:var(--gold)">'+esc(String(name).slice(0,1))+'</span><h2 style="margin:0">'+esc(name)+'</h2></div>'
+      +'<div style="display:flex;align-items:center;gap:12px;margin-top:8px"><span class="prof-ava-ph" style="background:var(--gold)">'+esc(String(kgVenueDisplayName(name)).slice(0,1))+'</span><h2 style="margin:0">'+esc(kgVenueDisplayName(name))+'</h2></div>'
       +'<p>'+esc([vinfo.area,vinfo.prefecture].filter(Boolean).join(" ・ "))+(cats?" ／ 主なカテゴリ："+esc(cats):"")+'</p>'
       + profStatsHTML("venue", evs, upcoming);
     if(vprof){
@@ -27097,7 +27110,7 @@ function renderProfSheet(){
   var h='<div class="'+wrapCls+'"><div class="ps-closebar"><button type="button" class="ps-back" id="psBack">← タイムラインに戻る</button><button type="button" class="ps-close" id="psClose" aria-label="閉じる">✕</button></div>'
     + '<div class="prof-cover"'+coverStyle+'></div>'
     + '<div class="ps-head">'+ava
-    + '<h2 class="ps-name">'+esc(name)+(verified? '<span class="ps-verified">公認</span>' : "")+'</h2>'
+    + '<h2 class="ps-name">'+esc(kind==="venue"?kgVenueDisplayName(name):name)+(verified? '<span class="ps-verified">公認</span>' : "")+'</h2>'
     + (handle? '<p class="ps-handle">'+esc(handle)+'</p>' : "")
     + (bio? '<p class="ps-bio">'+esc(bio)+'</p>' : "")
     + profStatsHTML(kind, evs, upcoming)
