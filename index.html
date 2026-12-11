@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v821';
+  window.__kgShell='v822';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -27767,5 +27767,30 @@ function curatedEditRender(sh, pg){
     if(ok){ curatedRows=null; setTimeout(function(){ loadCurated(function(){ curatedRender(sh,""); }); },4000); }
   };
 }
+</script>
+<script>
+/* PWA詳細ボタン無反応の自己修復（2026-12-11）: 見えない全画面シートが
+   詳細の上に残ってタップを吸う形を、詳細を開くたびに掃除する。
+   あわせてSW更新時は1回だけ再読み込みして版ずれを解消する */
+(function(){
+  function sweep(){
+    document.querySelectorAll(".psheet").forEach(function(el){
+      if(!el.classList.contains("open") && getComputedStyle(el).display!=="none") el.style.display="none";
+    });
+    var cur=document.getElementById("kgCuratedSheet");
+    var ov=document.getElementById("overlay");
+    if(cur && ov && ov.classList.contains("open")) cur.remove();
+  }
+  document.addEventListener("click", function(){ setTimeout(sweep, 50); }, true);
+  if(navigator.serviceWorker){
+    var reloaded=false;
+    navigator.serviceWorker.addEventListener("controllerchange", function(){
+      if(reloaded) return; reloaded=true;
+      try{ if(sessionStorage.getItem("kgSwReloaded")==="1") return; sessionStorage.setItem("kgSwReloaded","1"); }catch(e){}
+      location.reload();
+    });
+    navigator.serviceWorker.getRegistrations().then(function(rs){ rs.forEach(function(r){ r.update().catch(function(){}); }); }).catch(function(){});
+  }
+})();
 </script>
 </body></html>
