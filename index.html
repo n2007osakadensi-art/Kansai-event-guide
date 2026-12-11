@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v890';
+  window.__kgShell='v891';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -16321,26 +16321,28 @@ var today=pdTodayStr();
 var baseList=(typeof allEvents!=='undefined'?allEvents:[]).slice();
 try{ JSON.parse(localStorage.getItem('kg_dummy_events_v1')||'[]').forEach(function(ev){ baseList.push(ev); }); }catch(e){}
 try{ (typeof loadPendings==='function'?loadPendings():[]).forEach(function(pd){ if(pd && pd.event && pd.event.title) baseList.push(pd.event); }); }catch(e){}
-var list=baseList.filter(function(ev){
-  if(!(ev.date<=today && today<=(ev.dateEnd||ev.date))) return false;
-  try{ var d=parseDesc(ev.description); if(d && d.rows && d.rows.length) return true; var acts=myttActsOfCached(ev); return !!(acts && Object.keys(acts).length); }catch(e){ return false; }
-}).sort(function(a,b){ return (a.startMin==null?9999:a.startMin)-(b.startMin==null?9999:b.startMin); });
 var assignList=kgTtAssignLoad();
 var q=(window.__kgTtQuery||"").trim().toLowerCase();
-var assignedList=list.filter(function(ev){ return assignList.indexOf(String(ev.id))>=0; });
+var yestD=new Date(); yestD.setDate(yestD.getDate()-1);
+var yest=yestD.getFullYear()+"-"+String(yestD.getMonth()+1).padStart(2,"0")+"-"+String(yestD.getDate()).padStart(2,"0");
+var seenId={};
+var assignedList=baseList.filter(function(ev){
+  if(assignList.indexOf(String(ev.id))<0) return false;
+  if(seenId[String(ev.id)]) return false; seenId[String(ev.id)]=1; return true;
+}).sort(function(a,b){ return String(a.date||"").localeCompare(String(b.date||"")) || ((a.startMin==null?9999:a.startMin)-(b.startMin==null?9999:b.startMin)); });
 var searchList=q?baseList.filter(function(ev){
-  if((ev.dateEnd||ev.date||"")<today) return false;
-  try{ var d=parseDesc(ev.description); if(!(d && d.rows && d.rows.length)){ var acts=myttActsOfCached(ev); if(!(acts && Object.keys(acts).length)) return false; } }catch(e){ return false; }
-  return ((ev.title||"")+" "+(ev.venue||"")).toLowerCase().indexOf(q)>=0;
-}).slice(0,30):[];
+  if((ev.dateEnd||ev.date||"")<yest) return false;
+  return ((ev.title||"")+" "+(ev.venue||"")+" "+(ev.performers||"")).toLowerCase().indexOf(q)>=0;
+}).sort(function(a,b){ return String(a.date||"").localeCompare(String(b.date||"")); }).slice(0,30):[];
 list=assignedList;
 var h='<div class="chg-head"><h3>タイムテーブル管理（担当 '+list.length+'件）</h3><button type="button" class="dc-x" data-adm-close="admSheet" aria-label="閉じる">×</button></div>';
 h+='<p class="chg-note">ボタンなしはオンタイム自動です。遅れたステージだけ「現在の出番スタート」を押してください。開場・開始前は押せません。担当に設定した会場・ステージはアカウントに紐づいて同期します。</p>';
 h+='<button type="button" class="mini-btn" data-ttctl-dummy="1">ダミーテストを作る</button> ';
+if(list.length) h+='<button type="button" class="mini-btn" data-ttctl-clear="1">担当を全部外す</button> ';
 h+='<div style="display:flex;gap:6px;margin:0 0 8px"><input type="search" id="kgTtSearch" placeholder="イベント名・会場で検索して担当に追加" value="'+pdEsc(window.__kgTtQuery||"")+'" style="flex:1;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)"><button type="button" class="mini-btn" data-ttctl-search="1">検索</button></div>';
 if(q){
   h+='<div style="font-weight:800;margin:6px 0">検索結果 '+searchList.length+'件</div>';
-  if(!searchList.length) h+='<p style="color:var(--muted)">タイムテーブルがあるイベントが見つかりません。</p>';
+  if(!searchList.length) h+='<p style="color:var(--muted)">見つかりませんでした。</p>';
   searchList.forEach(function(ev){
     var isMine2=assignList.indexOf(String(ev.id))>=0;
     h+='<div style="background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 8px"><div style="font-weight:800">'+pdEsc(ev.title||"")+'</div><div style="font-size:12.5px;color:var(--muted)">'+pdEsc(ev.date||"")+'／'+pdEsc(ev.venue||"")+'</div><button type="button" class="mini-btn" data-ttctl-assign="'+ev.id+'">'+(isMine2?'✓ 担当中（外す）':'担当に追加')+'</button></div>';
@@ -16396,18 +16398,21 @@ p.querySelectorAll("[data-ttctl-tt]").forEach(function(b){ b.onclick=function(){
 }; });
 p.querySelectorAll("[data-ttctl-assign]").forEach(function(b){ b.onclick=function(){ var id=b.getAttribute("data-ttctl-assign"); var list2=kgTtAssignLoad(); var i=list2.indexOf(id); if(i>=0) list2.splice(i,1); else list2.push(id); kgTtAssignSave(list2); renderTtControl(); }; });
 p.querySelectorAll("[data-ttctl-open]").forEach(function(b){ b.onclick=function(){ var ev=baseList.find(function(x){ return String(x.id)===b.getAttribute("data-ttctl-open"); }); if(ev){ admCloseSheet("admSheet"); openModal(ev); } }; });
+var cb=p.querySelector("[data-ttctl-clear]"); if(cb) cb.onclick=function(){ kgTtAssignSave([]); toast("担当を全部外しました"); renderTtControl(); };
 p.querySelectorAll("[data-ttctl-start]").forEach(function(b){ b.onclick=function(){
   var ev=baseList.find(function(x){ return String(x.id)===b.getAttribute("data-ttctl-start"); });
   if(!ev) return;
-  window.__kgModalEv=ev;
-  var fabBtn=document.querySelector('[data-fab-act="nowstart"]');
-  admCloseSheet("admSheet"); openModal(ev);
-  setTimeout(function(){
-    var menu=document.getElementById("kgFabMenu");
-    if(typeof kgFabMenuRender==="function") kgFabMenuRender();
-    var btn=document.querySelector('[data-fab-act="nowstart"]');
-    if(btn) btn.click(); else toast("ランチャーから現在の出番スタートを押してください");
-  }, 300);
+  if(kgNowStartBlocked(ev)){ toast("イベント開始前は押せません"); return; }
+  var info=ttNowSlots(ev);
+  var cur=info.list && info.list.length?info.list[0]:(info.next||null);
+  if(!cur){ toast("タイムテーブルの枠が見つかりません。詳細でタイムテーブルを確認してください"); return; }
+  var frame=Math.max(1, Math.round((cur.e!=null?cur.e:cur.s+20)-cur.s));
+  var stage=cur.stage||'';
+  var list2=window.kgNowList().filter(function(o){ return o && !(String(o.eventId)===String(ev.id) && (o.stage||'')===stage); });
+  list2.push({eventId:String(ev.id),row:(cur.row!=null?cur.row:-1),stage:stage,at:Date.now(),startedAt:Date.now(),frameMin:frame,slotStart:cur.s,slotEnd:cur.s+frame});
+  window.kgNowSave(list2);
+  toast("現在の出番のタイマーを開始しました");
+  renderTtControl();
 }; });
 }
 function renderDebugCheck(){
