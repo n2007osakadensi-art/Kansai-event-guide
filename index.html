@@ -2030,7 +2030,8 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v845';
+  window.__kgShell='v846';
+window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -15986,6 +15987,56 @@ toast(ok? "タグ管理を送信しました（反映まで数分かかります
 function admEsc(s){ return chgEsc(s);}
 function admOpenSheet(id){ var sh=document.getElementById(id); if(sh){ sh.classList.add("open"); var p=sh.querySelector(".psheet-panel"); if(p) p.scrollTop=0;}}
 function admCloseSheet(id){ var sh=document.getElementById(id); if(sh) sh.classList.remove("open");}
+function renderDebugCheck(){
+var p=document.getElementById("admPanel"); if(!p) return;
+var evs=window.allEvents||[];
+var today=pdTodayStr();
+var idMap={}, dupId=0, keyMap={}, dupKey=0, imgMap={}, sharedImg=0, noImg=0, todayCount=0, ttToday=0, dummy=0;
+evs.forEach(function(ev){
+  var id=String(ev.id||""); if(idMap[id]) dupId++; idMap[id]=1;
+  var k=(ev.title||"")+"|"+(ev.date||"")+"|"+(ev.venue||""); if(keyMap[k]) dupKey++; keyMap[k]=1;
+  if(String(ev.title||"").indexOf("【ダミーテスト】")===0) dummy++;
+  if(ev.date===today){ todayCount++; try{ var d=parseDesc(ev.description); if(d&&d.rows&&d.rows.length) ttToday++; }catch(e){} }
+  if((ev.dateEnd||ev.date||"")>=today){
+    var imgs=[]; try{ imgs=eventImageList(ev); }catch(e){}
+    if(!imgs.length) noImg++;
+    else { var u=imgs[0]; if(imgMap[u]) sharedImg++; imgMap[u]=1; }
+  }
+});
+var pend=0; try{ pend=loadPendings().length; }catch(e){}
+var ov=null; try{ ov=JSON.parse(localStorage.getItem('kg_now_override_v1')||'null'); }catch(e){}
+function row(label,val,bad){ return '<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 2px;border-bottom:1px solid var(--line)"><span>'+label+'</span><b style="color:'+(bad?'#d32f2f':'inherit')+'">'+val+'</b></div>'; }
+var h='<div class="chg-head"><h3>バグ・不具合チェック</h3><button type="button" class="dc-x" data-adm-close="admSheet" aria-label="閉じる">×</button></div>';
+h+='<p class="chg-note">この端末で今の状態を確認します。赤い数字は要確認です。</p>';
+h+=row("アプリの版", (window.__kgShell||"不明"));
+h+=row("通信", navigator.onLine?"オンライン":"オフライン", !navigator.onLine);
+h+=row("PWAの更新管理", (navigator.serviceWorker&&navigator.serviceWorker.controller)?"有効":"未有効（再読み込みで有効化）", !(navigator.serviceWorker&&navigator.serviceWorker.controller));
+h+=row("管理者モード", kgAdminOn()?"オン":"オフ", !kgAdminOn());
+h+=row("公開中イベント", evs.length+"件", evs.length<1000);
+h+=row("本日のイベント", todayCount+"件（タイムテーブルあり "+ttToday+"件）");
+h+=row("IDの重複", dupId+"件", dupId>0);
+h+=row("同名・同日・同会場の重複", dupKey+"件", dupKey>0);
+h+=row("本日以降で画像なし", noImg+"件", noImg>0);
+h+=row("本日以降で画像の使い回し疑い", sharedImg+"件", sharedImg>0);
+h+=row("反映待ち（この端末）", pend+"件", pend>0);
+h+=row("ダミーテスト", dummy+"件");
+h+=row("現在の出番タイマー", ov?("イベントID "+ov.eventId+"／枠 "+(ov.frameMin||20)+"分"):"未開始");
+h+=row("この画面で起きたエラー", (window.__kgErrors||[]).length+"件", (window.__kgErrors||[]).length>0);
+if((window.__kgErrors||[]).length) h+='<p style="font-size:12px;color:#d32f2f;white-space:pre-wrap">'+pdEsc(window.__kgErrors.join("\n"))+'</p>';
+h+='<div id="dbgGas" style="margin:12px 0;font-size:13.5px">GAS接続：未確認</div>';
+h+='<button type="button" class="mini-btn" data-debug-gas="1">GAS接続と現在の出番の保存を確認</button> ';
+h+='<button type="button" class="mini-btn" data-debug-reload="1">再チェック</button>';
+p.innerHTML=h;
+var gb=p.querySelector("[data-debug-gas]");
+if(gb) gb.onclick=function(){
+  var el=document.getElementById("dbgGas"); el.textContent="GAS接続：確認中…";
+  fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"nowget"})})
+    .then(function(r){ return r.json(); })
+    .then(function(j){ el.textContent="GAS接続：OK（現在の出番の保存="+(j&&j.value?("イベントID "+j.value.eventId):"なし")+"）"; })
+    .catch(function(){ el.innerHTML='<span style="color:#d32f2f">GAS接続：応答なし。GAS貼り替えが済んでいない可能性があります</span>'; });
+};
+var rb=p.querySelector("[data-debug-reload]"); if(rb) rb.onclick=renderDebugCheck;
+}
 function renderAdminHub(){
 var p=document.getElementById("admPanel"); if(!p) return;
 var rows=[
@@ -16003,6 +16054,7 @@ var rows=[
 ["chglog","更新履歴","第三者の更新記録を確認できます"],
 ["account","利用状況・会員コード発行","アカウント画面（管理者モード）で確認・発行できます"],
 ["tags","タグ管理（ロック・公式印）","イベント詳細の「みんなのタグ」で、各タグにロック・公式印のボタンが出ます"],
+["debug","バグ・不具合チェック","版・ログイン・データの重複や画像の欠け、GAS接続をその場で確認できます"],
 ["profiles","プロフィール編集・削除","アーティスト／会場DBの詳細から編集を開けます。削除は編集画面の下部です（参照中のものは削除できません）"]
 ];
 var h='<div class="chg-head"><h3>管理画面（管理者のみ）</h3><button type="button" class="dc-x" data-adm-close="admSheet" aria-label="閉じる">×</button></div>';
@@ -16906,6 +16958,7 @@ else if(act==="notices") openNoticesAdmin();
 else if(act==="dict") openDictAdmin();
 else if(act==="admintoken") openAdminToken();
 else if(act==="pending") openPendingDetails();
+else if(act==="debug"){ admOpenSheet("admSheet"); renderDebugCheck(); }
 else if(act==="analytics") openAnalytics();
 else if(act==="calintake") openCalIntake();
 else if(act==="check") openCheckAdmin();
