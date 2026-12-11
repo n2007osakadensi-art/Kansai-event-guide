@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v875';
+  window.__kgShell='v876';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -11583,6 +11583,9 @@ function openModal(ev){ window.__kgModalEv=ev;
     + '</div>' + ((tagLoggedIn()==="admin" && /^\d+$/.test(String(ev.id)))? '<div id="modalDeleteBox"></div><div id="modalStampBox"></div>' : '') + '</div>' 
     + '</div>';
   els.overlay.classList.add("open");
+  /* 詳細は必ずトップで開く（関連イベントから飛んだとき位置がズレて
+     リロードしただけに見えるのを防ぐ） */
+  try{ els.modal.scrollTop=0; requestAnimationFrame(function(){ els.modal.scrollTop=0; }); }catch(e){}
   els.overlay.classList.add("kg-full");
   document.body.style.overflow="hidden";
   if(/^\d+$/.test(String(ev.id))) kgSetPageHash("#/event/"+ev.id);
@@ -12145,8 +12148,11 @@ els.modal.addEventListener("click", function(e){
     if(fromTl){ openProfSheet("organizer", b.getAttribute("data-org-open")); }
     else { closeModal(); openDirDetail("organizer", b.getAttribute("data-org-open")); }
   } else if(b.hasAttribute("data-rel-id")){
-    var t=allEvents.find(function(e2){ return String(e2.id)===b.getAttribute("data-rel-id"); });
-    if(t) openModal(t);
+    e.preventDefault();
+    var relId=b.getAttribute("data-rel-id");
+    var t=allEvents.find(function(e2){ return String(e2.id)===relId; });
+    if(!t){ try{ (loadPendings()||[]).forEach(function(pd){ if(pd && pd.event && String(pd.event.id)===relId) t=pd.event; }); }catch(err){} }
+    if(t) openModal(t); else toast("関連イベントを読み込めませんでした");
   } else if(b.hasAttribute("data-mawari-ev")){
     var t2=null; allEvents.forEach(function(e2){ if(String(e2.id)===b.getAttribute("data-mawari-ev")) t2=e2; });
     if(t2) openModal(t2);
