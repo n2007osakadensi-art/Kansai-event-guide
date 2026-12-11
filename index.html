@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v820';
+  window.__kgShell='v821';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -27641,10 +27641,9 @@ function curatedEventsFor(page){
   if(!q) return [];
   var terms=q.split(/[、,]/).map(function(x){ return x.trim(); }).filter(Boolean);
   return (allEvents||[]).filter(function(ev){
-    if(isEnded(ev)) return false;
     var hay=[ev.title,ev.venue,ev.organizerName,ev.performers].join(" ");
     return terms.some(function(t){ return hay.indexOf(t)>=0; });
-  }).sort(function(a,b){ return a.date<b.date? -1:1; }).slice(0,60);
+  }).sort(function(a,b){ return a.date<b.date? -1:1; }).slice(-200);
 }
 window.kgOpenCurated=function(slug){
   var sh=curatedSheetEl();
@@ -27684,11 +27683,28 @@ function curatedRender(sh, slug){
         h+='<h3 style="margin:18px 0 6px">'+esc(lines[0])+'</h3><p style="white-space:pre-wrap;line-height:1.8;margin:0">'+esc(lines.slice(1).join("\n"))+'</p>';
       });
       var evs=curatedEventsFor(pg);
-      if(evs.length){
-        h+='<h3 style="margin:20px 0 8px">開催予定</h3>';
-        evs.forEach(function(ev){
-          h+='<div style="border-top:1px solid var(--line);padding:8px 0;cursor:pointer" data-cur-ev="'+esc(String(ev.id))+'"><strong>'+esc(ev.date)+'</strong> '+esc(ev.title)+'<div style="font-size:12.5px;color:var(--muted)">'+esc(ev.venue||"")+' '+esc(ev.timeLabel||"")+'</div></div>';
-        });
+      var future=evs.filter(function(ev){ return !isEnded(ev); });
+      var past=evs.filter(function(ev){ return isEnded(ev); }).reverse();
+      function evRow(ev){
+        return '<div style="border-top:1px solid var(--line);padding:8px 0;cursor:pointer" data-cur-ev="'+esc(String(ev.id))+'"><strong>'+esc(ev.date)+'</strong> '+esc(ev.title)
+          +'<div style="font-size:12.5px;color:var(--muted)">'+esc(ev.venue||"")+' '+esc(ev.timeLabel||"")+(ev.performers? "／"+esc(ev.performers):"")+'</div></div>';
+      }
+      if(future.length){ h+='<h3 style="margin:20px 0 8px">開催予定（'+future.length+'件）</h3>'+future.map(evRow).join(""); }
+      if(past.length){ h+='<h3 style="margin:20px 0 8px">過去イベント（アーカイブ・'+past.length+'件）</h3>'+past.map(evRow).join(""); }
+      /* 会場・アーティストDBとの紐付け: 検索語と開催実績から集める */
+      var venueSet={}, artistSet={};
+      evs.forEach(function(ev){
+        if(ev.venue) venueSet[ev.venue]=1;
+        String(ev.performers||"").split(/[、,／/]/).forEach(function(n){ n=n.trim(); if(n) artistSet[n]=1; });
+      });
+      var venueNames=Object.keys(venueSet), artistNames=Object.keys(artistSet).slice(0,80);
+      if(venueNames.length){
+        h+='<h3 style="margin:20px 0 8px">会場</h3><div style="display:flex;flex-wrap:wrap;gap:6px">'
+          +venueNames.map(function(n){ return '<button type="button" class="mini-btn" data-cur-venue="'+esc(n)+'">'+esc(n)+'</button>'; }).join("")+'</div>';
+      }
+      if(artistNames.length){
+        h+='<h3 style="margin:20px 0 8px">出演者</h3><div style="display:flex;flex-wrap:wrap;gap:6px">'
+          +artistNames.map(function(n){ return '<button type="button" class="mini-btn" data-cur-artist="'+esc(n)+'">'+esc(n)+'</button>'; }).join("")+'</div>';
       }
       var links=String(pg.links||"").split(/\n+/).map(function(x){ return x.trim(); }).filter(Boolean);
       if(links.length){
@@ -27707,6 +27723,8 @@ function curatedRender(sh, slug){
   var back=sh.querySelector("#kgCurBack"); if(back) back.onclick=function(){ curatedRender(sh,""); };
   sh.querySelectorAll("[data-cur-open]").forEach(function(el){ el.onclick=function(){ curatedRender(sh, el.getAttribute("data-cur-open")); sh.scrollTop=0; }; });
   sh.querySelectorAll("[data-cur-ev]").forEach(function(el){ el.onclick=function(){ var ev=allEvents.find(function(x){ return String(x.id)===el.getAttribute("data-cur-ev"); }); if(ev){ sh.remove(); openModal(ev); } }; });
+  sh.querySelectorAll("[data-cur-venue]").forEach(function(el){ el.onclick=function(){ sh.remove(); openDirDetail("venue", el.getAttribute("data-cur-venue")); }; });
+  sh.querySelectorAll("[data-cur-artist]").forEach(function(el){ el.onclick=function(){ sh.remove(); openDirDetail("artist", resolveArtistName(el.getAttribute("data-cur-artist"))); }; });
   var nw=sh.querySelector("#kgCurNew"); if(nw) nw.onclick=function(){ curatedEditRender(sh, null); };
   var ed=sh.querySelector("#kgCurEdit"); if(ed) ed.onclick=function(){ curatedEditRender(sh, (curatedRows||[]).find(function(x){ return x.slug===slug; })); };
 }
