@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v817';
+  window.__kgShell='v818';
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
   /* 遅いだけの起動を「失敗」と数えない（v235）: 前回に処理段階の形跡
@@ -11175,7 +11175,10 @@ function kgPanelModeOn(){ return (typeof prefs!=="undefined" && prefs.pcOpenMode
 /* 反映待ちパネル（v787）: 編集画面を残したまま、送信したものが反映されたか
    一覧で確認できる。開く・編集・今すぐ確認・表示取消つき */
 function kgPendingRender(body){
-  var list=loadPendings().slice().reverse();
+  var allPend=loadPendings();
+  var remainPend=allPend.filter(function(p){ return !(window.KGPendingReflected && KGPendingReflected(p)); });
+  if(remainPend.length!==allPend.length){ savePendings(remainPend); window.dispatchEvent(new CustomEvent("kg:pending-change")); }
+  var list=remainPend.slice().reverse();
   var h='<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><strong style="flex:1">反映待ち（'+list.length+'件）</strong>'
     +'<button type="button" data-pend-refresh style="min-height:36px">今すぐ確認</button></div>';
   if(!list.length) h+='<p style="color:var(--muted);line-height:1.7">反映待ちの送信はありません。送信したものがガイドへ反映されると、ここから消えます。</p>';
@@ -13034,9 +13037,7 @@ function pendingEditReflected(sheetEv, f){
     && s(sheetEv.dateEnd)===s(f.dateEnd)
     && (pendNormText(sheetEv.venue)===pendNormText(f.venue) || pendVenueKey(sheetEv.venue)===pendVenueKey(f.venue))
     && pendNormText(sheetEv.timeLabel)===pendNormText(f.timeLabel) && pendPriceKey(sheetEv.price)===pendPriceKey(f.price)
-    && perfNormSorted(sheetEv.performers)===perfNormSorted(f.performers) && s(sheetEv.category)===s(f.category)
-    && catSet(sheetEv.category, sheetEv.categories)===catSet(f.category, f.categories) && s(sheetEv.area)===s(f.area)
-    && s(sheetEv.prefecture)===s(f.prefecture)
+    && perfNormSorted(sheetEv.performers)===perfNormSorted(f.performers)
     && minEq(sheetEv.startMin, f.startMin) && minEq(sheetEv.endMin, f.endMin)
     && (!!sheetEv.performersNone)===(!!f.performersNone);
 }
@@ -13048,7 +13049,7 @@ function mergePendingEvents(sheetEvents){
     if(!p || !p.ev || !p.ts || (now-p.ts)>PENDING_TTL_MS){ pruned=true; return; }
     if(p.kind==="delete" && p.targetId){
       var dStill=sheetEvents.some(function(ev2){ return String(ev2.id)===String(p.targetId); });
-      if(!dStill){ kept.push(p); return; }
+      if(!dStill && sheetEvents.length>100){ pruned=true; return; }
       kept.push(p);
       if(!out) out=sheetEvents.slice();
       out=out.filter(function(ev2){ return String(ev2.id)!==String(p.targetId); });
