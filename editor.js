@@ -1556,10 +1556,13 @@ function normalizeTimeLabel(s) {
       };
       var storedPayload = {};
       Object.keys(payload).forEach(function (k) { if (k !== 'idToken' && k !== 'attachedImages') storedPayload[k] = payload[k]; });
+      /* 同一送信・同一公演の反映待ちは1件に統合（連打・再送で多重表示しない） */
+      if (payload.submissionId) list = list.filter(function (p) { return !(p.payload && p.payload.submissionId === payload.submissionId); });
       if (payload.kind === 'edit' && payload.targetId) {
         list = list.filter(function (p) { return !(p.kind === 'edit' && String(p.targetId) === String(payload.targetId)); });
         list.push({ kind: 'edit', targetId: String(payload.targetId), ts: Date.now(), ev: ev, payload: storedPayload });
       } else {
+        list = list.filter(function (p) { return !(p.kind === 'new' && p.ev && p.ev.title === ev.title && p.ev.date === ev.date && p.ev.venue === ev.venue && (p.ev.timeLabel || '') === (ev.timeLabel || '')); });
         list.push({ kind: 'new', ts: Date.now(), ev: ev, payload: storedPayload });
       }
       localStorage.setItem(key, JSON.stringify(list));
@@ -1691,7 +1694,21 @@ function normalizeTimeLabel(s) {
     }
     return payload;
   }
+  var keSending = false;
+  function keSetSending(on) {
+    keSending = !!on;
+    ['ke-send', 'ke-send-cont', 'ke-confirm-send', 'ke-send-next', 'ke-send-nextinc'].forEach(function (id) {
+      var b = $(id); if (b) b.disabled = !!on;
+    });
+  }
+  function keSubmissionId(payload) {
+    var raw = [payload.kind, payload.targetId, payload.title, payload.date, payload.dateEnd, payload.venue, payload.timeLabel, payload.price, (payload.performers || []).join('、'), payload.description].join('|');
+    var h = 5381;
+    for (var i = 0; i < raw.length; i++) h = ((h << 5) + h + raw.charCodeAt(i)) >>> 0;
+    return 'sub-' + h.toString(36) + '-' + raw.length.toString(36);
+  }
   async function keDoSend(continueAfter) {
+    if (keSending) { status('送信中です。完了までお待ちください。'); return; }
     var title = $('ke-title').value.trim(), date = $('ke-date').value;
     if (!title || !date) { status('タイトルと日付は必須です。'); return; }
     var catEl = $('ke-category');
@@ -1744,6 +1761,8 @@ function normalizeTimeLabel(s) {
       return;
     }
     confirmSig = '';
+    keSetSending(true);
+    try {
     /* 添付画像（貼り付け・ドロップ・OCR元画像）: ゲートウェイがあれば
        URL化して画像欄へ入れ、無ければペイロードへ同梱する（GAS側で保存） */
     var attachFailed = [];
@@ -1779,6 +1798,7 @@ function normalizeTimeLabel(s) {
     var attachDropped = fit.out.length;
     var attachShrunk = fit.shrunk || 0;
     var payload = buildEventPayload(fit.in);
+    payload.submissionId = keSubmissionId(payload);
     if (payload.kind === 'edit' && loadedEventId !== '' && unloadedSnapshot) {
       var nowState = unloadedState(), dropped = [];
       Object.keys(unloadedSnapshot).forEach(function (k) {
@@ -1786,10 +1806,10 @@ function normalizeTimeLabel(s) {
       });
       if (dropped.length) payload.preservedUnloadedFields = dropped;
     }
-    if (!kgLoggedIn()) { applyEditorGate(); status('ログインが必要です。ログインしてから送信してください。入力内容は送信されていません。'); return; }
-    if (!cfg.formAction && !cfg.uploadEndpoint) { status('送信先が未設定です（受付の準備中）。入力内容はまだ送信されていません。'); return; }
-    var sendBtn = $('ke-send'); sendBtn.disabled = true;
-    var contBtn = $('ke-send-cont'); if (contBtn) contBtn.disabled = true;
+    if (!kgLoggedIn()) { applyEditorGate(); status('ログインが必要です。ログインしてから送信してください。入力内容は送信されていません。'); keSetSending(false); return; }
+    if (!cfg.formAction && !cfg.uploadEndpoint) { status('送信先が未設定です（受付の準備中）。入力内容はまだ送信されていません。'); keSetSending(false); return; }
+    var sendBtn = $('ke-send');
+    var contBtn = $('ke-send-cont');
     status('送信しています…');
     var sentOk = false;
     try {
@@ -1800,7 +1820,8 @@ function normalizeTimeLabel(s) {
       if (okSend) { savePending(payload); sentOk = true; status('送信しました。確認のうえガイドへ反映されます。この端末では「反映待ち」として、送信した内容をそのまま表示しています。' + (attachShrunk ? ' ※添付画像' + attachShrunk + '枚は容量制限のため画質を落として保存しました（ゲートウェイ接続後は元の画質で保存できます）。' : '') + (attachDropped ? (cfg.uploadEndpoint ? ' ※添付画像' + attachDropped + '枚は同梱上限を超えたため送れませんでした。' : ' ※添付画像' + attachDropped + '枚は容量制限で送れませんでした（画像URLで入れるか、ゲートウェイ設置後に貼り付けで送れます）。') : '')); keScheduleAutoVerify(payload); }
       else { var sendErr = (window.__kgLastSend && window.__kgLastSend.error) || ''; status(sendErr ? ('送信できませんでした：' + sendErr) : '送信できませんでした。時間をおいてお試しください。'); }
     } catch (e) { status('送信の確認ができませんでした（受付からの応答がありませんでした）。受付に届いている場合があるので、少し時間をおき、届いていないときだけ再送してください。'); }
-    finally { sendBtn.disabled = false; if (contBtn) contBtn.disabled = false; }
+    finally { keSetSending(false); }
+    } catch (e2) { keSetSending(false); throw e2; }
     if (sentOk) {
       clearDraft();
       if (stagedImages.length) { stagedImages = []; renderStaged(); }
@@ -1829,8 +1850,7 @@ function normalizeTimeLabel(s) {
   function keDoSendSafe(continueAfter) {
     keDoSend(continueAfter).catch(function (e) {
       try { status('保存処理でエラーが発生しました（' + (e && e.message ? e.message : e) + '）。入力内容は送信されていません。'); } catch (_) {}
-      var sb = $('ke-send'); if (sb) sb.disabled = false;
-      var cb2 = $('ke-send-cont'); if (cb2) cb2.disabled = false;
+      keSetSending(false);
     });
   }
   function keEvIncomplete(ev) {
