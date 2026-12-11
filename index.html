@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v891';
+  window.__kgShell='v892';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -11492,7 +11492,7 @@ function kgPendingReason(p){
     if(pendNormText(base.title)!==pendNormText(f.title)) diff.push("タイトル");
     if(String(base.date||"")!==String(f.date||"")) diff.push("日付");
     if(pendVenueKey(base.venue)!==pendVenueKey(f.venue)) diff.push("会場");
-    if(pendNormText(base.timeLabel)!==pendNormText(f.timeLabel)) diff.push("時刻");
+    if(pendTimeKey(base.timeLabel)!==pendTimeKey(f.timeLabel)) diff.push("時刻");
     if(pendPriceKey(base.price)!==pendPriceKey(f.price)) diff.push("料金");
     return diff.length? ("シート側と違う項目："+diff.join("・")) : "主要項目は一致（出演者等の差で待機中）";
   }
@@ -13410,6 +13410,7 @@ function pendingOverlayObject(base, p){
 function pendNormText(x){ return String(x==null? "":x).replace(/[　]/g," ").replace(/\s+/g," ").trim(); }
 function pendVenueKey(x){ return pendNormText(x).replace(/[（(][^（）()]*[）)]\s*$/,""); }
 function pendPriceKey(x){ return String(x==null? "":x).replace(/[,，\s円]/g,""); }
+function pendTimeKey(x){ return pendNormText(x).replace(/^(開場|開演|START|start)\s*/,"").replace(/\s/g,""); }
 function pendingReflectedIn(sheetEv, f){
   if(!sheetEv) return false;
   return pendNormText(sheetEv.title)===pendNormText(f.title) && sheetEv.date===(f.date||"")
@@ -13434,14 +13435,14 @@ function pendingEditReflected(sheetEv, f){
     return set.sort().join("|");
   }
   function perfNorm(x){
-    return s(x).split(/[、,，]/).map(function(p){ return p.trim(); }).filter(function(p){ return !!p; }).join("、");
+    return s(x).split(/[、,，\n\r／/｜|]/).map(function(p){ return p.trim(); }).filter(function(p){ return !!p; }).join("、");
   }
   function perfNormSorted(x){ return perfNorm(x).split("、").filter(function(p){ return !!p; }).sort().join("、"); }
   function minEq(a, b){ var x=n(a), y=n(b); return (x==null || y==null) ? true : x===y; }
   return pendNormText(sheetEv.title)===pendNormText(f.title) && s(sheetEv.date)===s(f.date)
     && s(sheetEv.dateEnd)===s(f.dateEnd)
     && (pendNormText(sheetEv.venue)===pendNormText(f.venue) || pendVenueKey(sheetEv.venue)===pendVenueKey(f.venue))
-    && pendNormText(sheetEv.timeLabel)===pendNormText(f.timeLabel) && pendPriceKey(sheetEv.price)===pendPriceKey(f.price)
+    && pendTimeKey(sheetEv.timeLabel)===pendTimeKey(f.timeLabel) && pendPriceKey(sheetEv.price)===pendPriceKey(f.price)
     && perfNormSorted(sheetEv.performers)===perfNormSorted(f.performers)
     && minEq(sheetEv.startMin, f.startMin) && minEq(sheetEv.endMin, f.endMin)
     && (!!sheetEv.performersNone)===(!!f.performersNone);
