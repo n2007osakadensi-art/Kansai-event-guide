@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v886';
+  window.__kgShell='v887';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -14508,7 +14508,10 @@ function onSearchInput(){
   exactTarget=null; /* 手入力に戻ったら候補の完全一致は解除し、入力した語だけで検索する */
   tagFilter="";
   query=els.searchInput.value; els.clearSearch.style.display = query? "block":"none"; renderSuggest();
-  if(query && view==="home") view="all"; /* トップで検索を始めたらイベントタブへ移る（v207。候補から選んだ場合は元々イベントタブへ移る） */
+  /* どのタブからでもメイン検索はイベント検索として効く（v887、Kota指摘）:
+     アーティスト・会場・カレンダー等で入力してもイベントタブへ移って検索する。
+     候補からアーティスト・会場を選べば従来どおりそのページが開く */
+  if(query && view!=="all") view="all";
   clearTimeout(searchRenderTimer); searchRenderTimer=setTimeout(render, 110);
 }
 els.searchInput.addEventListener("input", function(){
@@ -14595,12 +14598,11 @@ document.querySelectorAll(".view-tab").forEach(function(t){
     var nv=t.getAttribute("data-view");
     tagFilter="";
     /* DBタブを切り替えたらDB検索の入力は残さない（アーティスト⇔会場でも、他の表示から戻ったときも） */
-    if(nv!==view && (nv==="artists"||nv==="venues"||view==="artists"||view==="venues")){ dirQuery=""; if(els.dirSearch) els.dirSearch.value=""; }
-    /* タブを手で切り替えたら、メイン検索の入力もリセットする（Kota指示
-       2026-11-27、v267で実装）。検索が別タブへ持ち越されると、アーティスト・
-       会場DBなど他の検索と干渉するため。検索から自動で移る切り替えや、
-       ワード指定で直接開く経路はこのハンドラを通らないので影響しない */
-    if(nv!==view && query){ query=""; exactTarget=null; if(els.searchInput) els.searchInput.value=""; if(els.clearSearch) els.clearSearch.style.display="none"; if(els.suggest) els.suggest.classList.remove("show"); }
+    /* タブ切替で検索語を消さない（v887、Kota指摘でv267の消去を廃止）:
+       同じ語のままイベント⇔アーティスト⇔会場を行き来できる。DBタブへ
+       入るときはメイン検索の語をDB検索へ引き継ぐ */
+    if(nv!==view && (nv==="artists"||nv==="venues")){ dirQuery=query||""; if(els.dirSearch) els.dirSearch.value=dirQuery; }
+    if(els.suggest) els.suggest.classList.remove("show");
     view=nv;
     if(view==="artists"||view==="venues") loadProfiles();
     render(); window.scrollTo({top:0,behavior:"smooth"});
