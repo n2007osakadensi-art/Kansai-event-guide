@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v846';
+  window.__kgShell='v847';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -7217,6 +7217,7 @@ var KG_FAB_ITEMS=[
   {id:"check", label:"チェックリスト／空き状況", admin:true},
   {id:"curated", label:"まとめページ（作成・編集）", admin:true},
   {id:"nowstart", label:"現在の出番スタート", admin:true},
+  {id:"urgent", label:"緊急のお知らせ（中止・変更・欠席）", admin:true},
   {id:"pending", label:"反映待ちを確認", admin:true},
   {id:"search", label:"検索する"},
   {id:"history", label:"検索履歴から探す"},
@@ -7231,7 +7232,7 @@ function kgFabItemsOn(){
   var admin=false; try{ admin=localStorage.getItem('kg_admin_mode_v1')==='1'; }catch(e){}
   var canUpdate=false; try{ canUpdate=admin || !!localStorage.getItem('kg_member_session_v2'); }catch(e){}
   return KG_FAB_ITEMS.filter(function(it){
-    var on=(((it.id==="pending"||it.id==="search"||it.id==="history"||it.id==="check"||it.id==="store"||it.id==="settings"||it.id==="nowstart") && cfg[it.id]===undefined))? true : cfg[it.id];
+    var on=(((it.id==="pending"||it.id==="search"||it.id==="history"||it.id==="check"||it.id==="store"||it.id==="settings"||it.id==="nowstart"||it.id==="urgent") && cfg[it.id]===undefined))? true : cfg[it.id];
     if(it.admin && !admin) return false;
     /* ログインしていないときは制限付き: 検索・履歴・ストア・設定・反映待ちだけ */
     if(!canUpdate && ["search","history","store"].indexOf(it.id)<0) return false;
@@ -7328,6 +7329,13 @@ function kgPickRender(q){
         .then(function(r){ return r.json(); })
         .then(function(j){
           window.__kgNowPollBusy=false;
+          if(j && 'notice' in j){
+            var curN=null; try{ curN=JSON.parse(localStorage.getItem('kg_urgent_notice_v1')||'null'); }catch(e){}
+            if(JSON.stringify(curN)!==JSON.stringify(j.notice||null)){
+              try{ if(j.notice) localStorage.setItem('kg_urgent_notice_v1', JSON.stringify(j.notice)); else localStorage.removeItem('kg_urgent_notice_v1'); }catch(e){}
+              if(window.__kgModalEv) openModal(window.__kgModalEv);
+            }
+          }
           if(j && j.value && j.value.eventId){
             var cur=null; try{ cur=JSON.parse(localStorage.getItem('kg_now_override_v1')||'null'); }catch(e){}
             if(!cur || cur.startedAt!==j.value.startedAt){
@@ -7399,6 +7407,16 @@ function kgPickRender(q){
       try{ localStorage.setItem('kg_now_override_v1', JSON.stringify(cur3)); }catch(err){}
       toast("現在の出番のタイマーを開始しました");
       try{ fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"nowset",value:cur3})}); }catch(err){}
+      openModal(window.__kgModalEv);
+    }
+    else if(act==="urgent"){
+      if(!window.__kgModalEv){ toast("イベント詳細を開いてから押してください"); return; }
+      var txt=window.prompt("緊急のお知らせを入力してください（例：本日中止／会場変更：○○／○○は欠席／○○は出演辞退）。空欄で消去します","");
+      if(txt===null) return;
+      var notice=txt.trim()? {eventId:String(window.__kgModalEv.id||""), text:txt.trim(), at:Date.now()} : null;
+      try{ if(notice) localStorage.setItem('kg_urgent_notice_v1', JSON.stringify(notice)); else localStorage.removeItem('kg_urgent_notice_v1'); }catch(err){}
+      try{ fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"noticeset",value:notice})}); }catch(err){}
+      toast(notice?"緊急のお知らせを反映しました":"緊急のお知らせを消去しました");
       openModal(window.__kgModalEv);
     }
     else if(act==="search"||act==="history"){
@@ -11407,6 +11425,10 @@ function openModal(ev){ window.__kgModalEv=ev;
   } else if(detailsState==="pending"){ descHTML='<div class="desc" style="color:var(--muted)">出演者・詳細情報を読み込み中です…</div>'; }
   else if(detailsState==="failed"){ descHTML='<div class="desc" style="color:var(--muted)">出演者・詳細情報を読み込めませんでした。「再読み込み」で再試行できます。</div>'; }
   else { descHTML='<div class="desc" style="color:var(--muted)">詳細情報はありません。</div>'; }
+  try{
+    var urg=JSON.parse(localStorage.getItem('kg_urgent_notice_v1')||'null');
+    if(urg && String(urg.eventId)===String(ev.id) && urg.text) descHTML='<div style="background:#d32f2f;color:#fff;font-weight:900;border-radius:10px;padding:10px 12px;margin:0 0 10px">緊急のお知らせ：'+esc(urg.text)+'</div>'+descHTML;
+  }catch(e){}
   var place=[ev.area, ev.prefecture].filter(Boolean).join(" ・ ");
   var pc=priceClassOf(ev);
   var links="";
