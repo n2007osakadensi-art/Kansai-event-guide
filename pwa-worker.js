@@ -10,7 +10,7 @@
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v873';
+var CACHE_NAME=CACHE_PREFIX+'v874';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
@@ -57,15 +57,29 @@ function cached(request,cache,isNavigation){
 self.addEventListener('install',function(event){
   event.waitUntil((async function(){
     var cache=await caches.open(CACHE_NAME);
+    var indexVersion=null;
     await Promise.all(SHELL_FILES.map(async function(path){
       var url=absolute(path);
       try{
         var response=await fetch(new Request(url,{cache:'reload',credentials:'same-origin'}));
-        if(response&&response.ok&&response.type==='basic')await cache.put(url,response.clone());
+        if(response&&response.ok&&response.type==='basic'){
+          if(path==='./index.html'){
+            var txt=await response.clone().text();
+            var m=txt.match(/__kgShell='(v\d+)'/);
+            indexVersion=m?m[1]:null;
+          }
+          await cache.put(url,response.clone());
+        }
       }catch(ignore){
         /* Store every resource that is available; a single optional miss must not break install. */
       }
     }));
+    /* 配信途中で旧indexと新部品が混ざったキャッシュを作らない。
+       版が合わなければインストールを失敗させ、旧SWの整合した組を使い続ける */
+    if(indexVersion && CACHE_NAME!==CACHE_PREFIX+indexVersion){
+      await caches.delete(CACHE_NAME);
+      throw new Error('shell version mismatch: '+indexVersion);
+    }
     await self.skipWaiting();
   })());
 });

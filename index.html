@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v873';
+  window.__kgShell='v874';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -3116,7 +3116,7 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
   <div class="sample-chips" id="sampleChips"></div>
   <div class="page-scroll"><div class="sample-feed" id="sampleFeed"><p style="color:var(--muted)">読み込み中…</p></div></div>
 </div>
-<div class="psheet" id="profSheet" role="dialog" aria-modal="true" aria-label="プロフィール"><div class="psheet-panel" id="profSheetPanel"></div></div>
+<div class="psheet" id="profSheet" style="z-index:180" role="dialog" aria-modal="true" aria-label="プロフィール"><div class="psheet-panel" id="profSheetPanel"></div></div>
 <button type="button" class="kg-fab" id="kgFab" aria-label="追加・更新メニュー">＋</button>
 <div class="kg-fab-menu" id="kgFabMenu">
   <button type="button" data-fab-act="event">イベントを新規登録・修正</button>
@@ -7393,9 +7393,10 @@ function kgPickRender(q){
       if(!window.__kgVerChecked){ window.__kgVerChecked=true;
         fetch('./pwa-worker.js?check='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
           var m=t.match(/CACHE_PREFIX\+'(v\d+)'/);
-          if(m && m[1]!==window.__kgShell && !sessionStorage.getItem('kg_ver_reload')){
-            sessionStorage.setItem('kg_ver_reload','1');
-            if(window.caches) caches.keys().then(function(ns){ return Promise.all(ns.map(function(n){ return caches.delete(n); })); }).then(function(){ location.reload(); });
+          var lastReload=0; try{ lastReload=Number(localStorage.getItem('kg_ver_reload_at')||0); }catch(e){}
+          if(m && m[1]!==window.__kgShell && Date.now()-lastReload>10*60*1000){
+            try{ localStorage.setItem('kg_ver_reload_at', String(Date.now())); }catch(e){}
+            if(window.caches) caches.keys().then(function(ns){ return Promise.all(ns.filter(function(n){ return n.indexOf('kg-event-guide-shell-')===0; }).map(function(n){ return caches.delete(n); })); }).then(function(){ location.reload(); });
             else location.reload();
           }
         }).catch(function(){});
@@ -12033,47 +12034,6 @@ function openModal(ev){ window.__kgModalEv=ev;
   /* タイムライン／プロフィールシートから開いた詳細では、その場で
      プロフィールシートを開く（タイムラインを閉じない、v138）。
      一覧から開いた詳細では従来どおり名簿の詳細ページへ */
-  var modalFromTl = els.overlay.classList.contains("tl-above") || els.overlay.classList.contains("prof-above");
-  els.modal.querySelectorAll("[data-perf]").forEach(function(b){
-    b.addEventListener("click", function(){
-      var name=b.getAttribute("data-perf");
-      if(modalFromTl){ openProfSheet("artist", name); return; }
-      closeModal();
-      openDirDetail("artist", name);
-    });
-  });
-  els.modal.querySelectorAll("[data-mawari-ev]").forEach(function(b){
-    b.addEventListener("click", function(){
-      var t=null;
-      allEvents.forEach(function(e){ if(String(e.id)===b.getAttribute("data-mawari-ev")) t=e; });
-      if(t) openModal(t);
-    });
-  });
-  els.modal.querySelectorAll("[data-mawari-ads]").forEach(function(b){
-    b.addEventListener("click", function(){ openAds(b.getAttribute("data-mawari-ads"), ev.date); });
-  });
-  els.modal.querySelectorAll("[data-venue-open]").forEach(function(b){
-    b.addEventListener("click", function(){
-      if(modalFromTl){ openProfSheet("venue", b.getAttribute("data-venue-open")); return; }
-      closeModal();
-      openDirDetail("venue", b.getAttribute("data-venue-open"));
-    });
-  });
-  els.modal.querySelectorAll("[data-org-open]").forEach(function(b){
-    b.addEventListener("click", function(){
-      if(modalFromTl){ openProfSheet("organizer", b.getAttribute("data-org-open")); return; }
-      closeModal();
-      openDirDetail("organizer", b.getAttribute("data-org-open"));
-    });
-  });
-  els.modal.querySelectorAll("[data-rel-id]").forEach(function(b){
-    b.style.pointerEvents="auto"; b.style.touchAction="manipulation";
-    b.addEventListener("click", function(){
-      var t=allEvents.find(function(e2){ return String(e2.id)===b.getAttribute("data-rel-id"); });
-      if(t) openModal(t);
-    });
-  });
-  els.modal.querySelectorAll("button, a").forEach(function(b){ b.style.pointerEvents="auto"; b.style.touchAction="manipulation"; });
   els.modal.querySelectorAll("[data-rel-datepager]").forEach(function(strip){
     var tx0=null, ty0=null;
     strip.addEventListener("touchstart", function(e){
@@ -12169,6 +12129,31 @@ function closeModal(){
   if(window.__myttBack){ var mb=window.__myttBack; window.__myttBack=null; openMytt(mb.date); myttState.view=mb.view||myttState.view; myttState.stageSel=mb.stageSel||{}; myttState.stageHi=mb.stageHi||""; renderMytt(); }
 }
 els.overlay.addEventListener("click", function(e){ if(e.target===els.overlay) closeModal(); });
+/* 詳細内の遷移ボタンは委譲で受ける（v874）: 再描画や途中の例外で
+   個別ハンドラが付かず会場・出演者・関連イベントが無反応になる形を防ぐ */
+els.modal.addEventListener("click", function(e){
+  var b=e.target && e.target.closest ? e.target.closest("[data-perf],[data-venue-open],[data-org-open],[data-rel-id],[data-mawari-ev],[data-mawari-ads]") : null;
+  if(!b) return;
+  var fromTl = els.overlay.classList.contains("tl-above") || els.overlay.classList.contains("prof-above");
+  if(b.hasAttribute("data-perf")){
+    if(fromTl){ openProfSheet("artist", b.getAttribute("data-perf")); }
+    else { closeModal(); openDirDetail("artist", b.getAttribute("data-perf")); }
+  } else if(b.hasAttribute("data-venue-open")){
+    if(fromTl){ openProfSheet("venue", b.getAttribute("data-venue-open")); }
+    else { closeModal(); openDirDetail("venue", b.getAttribute("data-venue-open")); }
+  } else if(b.hasAttribute("data-org-open")){
+    if(fromTl){ openProfSheet("organizer", b.getAttribute("data-org-open")); }
+    else { closeModal(); openDirDetail("organizer", b.getAttribute("data-org-open")); }
+  } else if(b.hasAttribute("data-rel-id")){
+    var t=allEvents.find(function(e2){ return String(e2.id)===b.getAttribute("data-rel-id"); });
+    if(t) openModal(t);
+  } else if(b.hasAttribute("data-mawari-ev")){
+    var t2=null; allEvents.forEach(function(e2){ if(String(e2.id)===b.getAttribute("data-mawari-ev")) t2=e2; });
+    if(t2) openModal(t2);
+  } else if(b.hasAttribute("data-mawari-ads")){
+    openAds(b.getAttribute("data-mawari-ads"), currentEv ? currentEv.date : todayStr());
+  }
+});
 document.addEventListener("keydown", function(e){ if(lbOpen && e.key==="ArrowLeft"){ lbGo(-1); return; } if(lbOpen && e.key==="ArrowRight"){ lbGo(1); return; } if(e.key!=="Escape") return; if(lbOpen) closeLightbox(); else if(filterIsOpen()) setFilterOpen(false); else closeModal(); });
 
 /* ---------- image viewer (lightbox) ---------- */
@@ -28199,7 +28184,8 @@ function curatedEditRender(sh, pg){
 (function(){
   function sweep(){
     document.querySelectorAll(".psheet").forEach(function(el){
-      if(!el.classList.contains("open") && getComputedStyle(el).display!=="none") el.style.display="none";
+      /* インライン display を残すと .open でも開かなくなる。常に外してCSSに任せる */
+      if(el.style.display) el.style.display="";
     });
     var cur=document.getElementById("kgCuratedSheet");
     var ov=document.getElementById("overlay");
@@ -28210,7 +28196,14 @@ function curatedEditRender(sh, pg){
     var reloaded=false;
     navigator.serviceWorker.addEventListener("controllerchange", function(){
       if(reloaded) return; reloaded=true;
-      try{ if(sessionStorage.getItem("kgSwReloaded")==="1") return; sessionStorage.setItem("kgSwReloaded","1"); }catch(e){}
+      var last=0; try{ last=Number(localStorage.getItem("kgSwReloadedAt")||0); }catch(e){}
+      if(Date.now()-last<10*60*1000) return;
+      try{ localStorage.setItem("kgSwReloadedAt", String(Date.now())); }catch(e){}
+      var ov=document.getElementById("overlay");
+      if(ov && ov.classList.contains("open")){
+        var iv=setInterval(function(){ if(!ov.classList.contains("open")){ clearInterval(iv); location.reload(); } }, 1000);
+        return;
+      }
       location.reload();
     });
     navigator.serviceWorker.getRegistrations().then(function(rs){ rs.forEach(function(r){ r.update().catch(function(){}); }); }).catch(function(){});
