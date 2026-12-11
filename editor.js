@@ -3602,21 +3602,24 @@ function normalizeTimeLabel(s) {
   }
   /* ---------- URL取り込み ---------- */
   async function fetchPageForImport(url) {
+    /* GAS pagefetch を最優先（v889）。旧 kind:fetchPage は現行GASに無く、
+       uploadEndpoint 設定時にそこで失敗して使えなかった。失敗しても次へ落ちる */
+    if (window.kgAcctCall) {
+      try {
+        var j0 = await window.kgAcctCall({ op: 'pagefetch', url: url });
+        if (j0 && j0.ok) return j0;
+      } catch (e0) {}
+    }
     if (cfg.uploadEndpoint) {
-      var r = await fetch(cfg.uploadEndpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ kind: 'fetchPage', url: url, token: window.kgAdminToken ? window.kgAdminToken() : (cfg.uploadToken || '') }) });
-      var j = await r.json();
-      if (j && j.ok) return j;
-      throw new Error('gateway');
+      try {
+        var r = await fetch(cfg.uploadEndpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ op: 'pagefetch', url: url }) });
+        var j = await r.json();
+        if (j && j.ok) return j;
+      } catch (e1) {}
     }
     /* GAS 経由でサーバー側から読む（v772）。ブラウザ直接取得は CORS で
        大半のサイトが読めず、スペース版と差が出ていた。GAS 未更新の間は
        失敗して下の直接取得に落ちる */
-    if (window.kgAcctCall) {
-      try {
-        var j2 = await window.kgAcctCall({ op: 'pagefetch', url: url });
-        if (j2 && j2.ok) return j2;
-      } catch (ePf) {}
-    }
     var r2 = await fetch(url);
     if (!r2.ok) throw new Error('http');
     var html = await r2.text();
