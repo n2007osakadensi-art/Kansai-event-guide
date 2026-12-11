@@ -2028,7 +2028,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v918';
+  window.__kgShell='v919';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -7509,6 +7509,13 @@ window.kgOpenChkList=function(){
    }).join('')
    :'<div style="background:var(--surface,#fff);border:1px solid #e7e7e7;border-radius:16px;padding:20px;color:#888;font-size:13px;text-align:center;margin-top:12px">項目はまだありません<br>下の追加から入れてください</div>')
   +'<div style="color:#bbb;font-size:11px;text-align:center;margin:10px 0 2px">左右スワイプで日付切替</div>'
+  +'<details open style="background:var(--surface,#fff);border:1px solid #e7e7e7;border-radius:16px;padding:12px 14px;margin-top:8px"><summary style="font-size:14px;font-weight:700;cursor:pointer">マイタブからインポート</summary>'
+  +'<div style="color:#999;font-size:12px;margin-top:6px;line-height:1.5">カレンダーのマイタブのイベントを、時間・イベント名・会場つきで取り込みます。画像・タイムテーブル・詳細の不備は自動判別します（あとからタップで直せます）。</div>'
+  +'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px"><select id=kgChkMyTab class="kg-chk-inp" style="flex:1;min-width:160px">'
+  +((typeof myCalendars!=="undefined"&&myCalendars.length)?myCalendars.map(function(c){return '<option value="'+esc(c.id)+'">'+esc(c.name||'（無題）')+'</option>';}).join(''):'<option value="">マイタブがありません</option>')
+  +'</select></div>'
+  +'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center"><input id=kgChkFrom type=date class="kg-chk-inp" value="'+esc(ov.dataset.impFrom||'')+'"><span style="color:#aaa">〜</span><input id=kgChkTo type=date class="kg-chk-inp" value="'+esc(ov.dataset.impTo||'')+'"></div>'
+  +'<button id=kgChkImport class="kg-chk-btn" style="width:100%;margin-top:8px">インポート</button></details>'
   +'<details style="background:var(--surface,#fff);border:1px solid #e7e7e7;border-radius:16px;padding:12px 14px;margin-top:8px"><summary style="font-size:14px;font-weight:700;cursor:pointer">貼り付けて一括追加</summary>'
   +'<textarea id=kgChkPaste rows=5 class="kg-chk-inp" style="width:100%;margin-top:10px" placeholder="12月12日（土）&#10;08:10&#10;イベント名&#10;会場名&#10;…時間・イベント名・会場を分けて時間順に並べます"></textarea>'
   +'<div style="display:flex;gap:6px;margin-top:8px"><input id=kgChkBulkCat class="kg-chk-inp" value="アイドル" style="width:110px" aria-label="カテゴリ"><button id=kgChkBulk class="kg-chk-btn" style="flex:1">一括追加</button></div></details>'
@@ -7539,6 +7546,44 @@ window.kgOpenChkList=function(){
    alert(added+'件追加しました'+(skipped?'（重複'+skipped+'件は除きました）':''));
    render('l');
   };
+  ov.querySelector('#kgChkImport').onclick=function(){
+   var calId=ov.querySelector('#kgChkMyTab').value;
+   var cal=null; if(typeof myCalendars!=="undefined") myCalendars.forEach(function(c){ if(c.id===calId) cal=c; });
+   if(!cal){ alert('マイタブがありません。カレンダーでマイタブを作ってからインポートしてください'); return; }
+   if(typeof allEvents==="undefined"||!allEvents.length){ alert('イベントデータを読み込み中です。少し待ってからもう一度押してください'); return; }
+   var from=ov.querySelector('#kgChkFrom').value||'0000-01-01';
+   var to=ov.querySelector('#kgChkTo').value||'9999-12-31';
+   ov.dataset.impFrom=from; ov.dataset.impTo=to;
+   function evTime(ev){
+    if(ev.startMin!=null&&ev.startMin!=="") { var m=+ev.startMin; return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); }
+    var mm=String(ev.timeLabel||'').match(/開演\s*(\d{1,2})[:：](\d{2})/)||String(ev.timeLabel||'').match(/(\d{1,2})[:：](\d{2})/);
+    return mm?String(+mm[1]).padStart(2,'0')+':'+mm[2]:'';
+   }
+   function evDefects(ev){
+    var desc=String(ev.description||'');
+    var ttRows=(desc.match(/\d{1,2}[:：]\d{2}\s*[-〜~–]/g)||[]).length;
+    return { img:!ev.imageUrl, tt:ttRows<2, detail:desc.replace(/\s/g,'').length<120 };
+   }
+   var hits=allEvents.filter(function(ev){
+    if(!ev.date||ev.date<from||ev.date>to) return false;
+    try{ return calKindsCached(ev,cal).length>0; }catch(e){ return false; }
+   }).sort(function(x,y){ if(x.date!==y.date) return x.date<y.date?-1:1; return (x.startMin==null?9999:x.startMin)-(y.startMin==null?9999:y.startMin); });
+   if(!hits.length){ alert('この期間にマイタブ「'+(cal.name||'')+'」のイベントがありませんでした'); return; }
+   var b=load(); var byId={}, byKey={};
+   b.forEach(function(x,i){ if(x.eventId!=null&&x.eventId!=="") byId[String(x.eventId)]=i; byKey[[x.date,tpad(x.time),x.title,x.venue||''].join('|')]=i; });
+   var added=0, updated=0, dImg=0, dTt=0, dDet=0;
+   hits.forEach(function(ev){
+    var item={date:ev.date,time:evTime(ev),title:ev.title||'',venue:ev.venue||'',cat:(ev.category||'').split(/[、,|]/)[0]||'アイドル',done:true,memo:'',eventId:String(ev.id),defects:evDefects(ev)};
+    if(item.defects.img) dImg++; if(item.defects.tt) dTt++; if(item.defects.detail) dDet++;
+    var k=[item.date,item.time,item.title,item.venue].join('|');
+    var at=(item.eventId in byId)?byId[item.eventId]:(k in byKey?byKey[k]:-1);
+    if(at>=0){ var old=b[at]; item.memo=old.memo||''; item.done=old.done; b[at]=item; updated++; }
+    else{ byId[item.eventId]=b.length; byKey[k]=b.length; b.push(item); added++; }
+   });
+   save(b); ov.dataset.fd=hits[0].date;
+   alert('マイタブ「'+(cal.name||'')+'」から'+hits.length+'件（新規'+added+'・更新'+updated+'）\n不備の自動判別：画像'+dImg+'件／タイムテーブル'+dTt+'件／詳細'+dDet+'件');
+   render('l');
+  };
   var listEl=ov.querySelector('#kgChkList');
   if(listEl){
    var sx=0, sy=0;
@@ -7552,6 +7597,7 @@ window.kgOpenChkList=function(){
    },{passive:true});
   }
  }
+ if(!ov.dataset.impFrom){ var _t=new Date(); function _ds(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); } ov.dataset.impFrom=_ds(_t); ov.dataset.impTo=_ds(new Date(_t.getTime()+13*86400000)); }
  if(ov.dataset.fd===undefined) ov.dataset.fd='__init__';
  render();
 };
