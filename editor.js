@@ -209,7 +209,7 @@
     '<div id="ke-tt"></div>' +
     '<p><button id="ke-tt-add" type="button">＋ 行を追加（最後のステージへ）</button> <button id="ke-tt-stage-add" type="button">＋ ステージを追加</button></p>' +
     '<p class="mini">ステージごとに表が分かれています。各ステージに名前と会場（サーキット形式で会場が違うとき）を書けます。種別を「物販」にすると物販の時間割になります。行は時刻／区分（開場・開演・終演など）／内容・出演者の順です。時刻は「18:00〜」のような表記でも、欄を離れると表記を整え、終了時刻は次の行の開始時刻まで自動で補います（並行物販の時刻はそのまま残ります）。行の「括弧→物販」ボタンで、内容の括弧書き（並行物販・特典会）を物販の時間割へ分けられます。送信時にステージごとに開始時刻順へ並べ替えます。</p>' +
-    '<div style="border:1px solid var(--line,#ccc);border-radius:12px;padding:10px 12px;margin:10px 0">' +
+    '<div id="ke-gen-box" style="border:1px solid var(--line,#ccc);border-radius:12px;padding:10px 12px;margin:10px 0">' +
     '<p style="font-weight:700;margin:0 0 6px">出演者から自動生成</p>' +
     '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">' +
     '<span>持ち時間（1組）<br><button type="button" data-gen-dur="15">15分</button> <button type="button" data-gen-dur="20">20分</button> <button type="button" data-gen-dur="25">25分</button> <input id="ke-gen-dur" type="number" min="1" max="600" value="20" style="width:76px"></span>' +
@@ -3940,6 +3940,8 @@ function normalizeTimeLabel(s) {
       try { ttOn = JSON.parse(localStorage.getItem('kg_trial_prefs_v1') || '{}').editorTtTools === true; } catch (e2) {}
       var fb = document.getElementById('ke-tt-fixbox'); if (fb) fb.style.display = ttOn ? '' : 'none';
       var sb = document.getElementById('ke-tt-shiftbox'); if (sb) sb.style.display = ttOn ? '' : 'none';
+      var genOn=false; try { genOn = JSON.parse(localStorage.getItem('kg_trial_prefs_v1') || '{}').editorGen === true; } catch (e3) {}
+      var gb=document.getElementById('ke-gen-box'); if(gb) gb.style.display = genOn ? '' : 'none';
     } catch (err) {}
     keApplyPopupClass(forcePanel);
     if (dlg.open) return;
