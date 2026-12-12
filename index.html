@@ -2028,7 +2028,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v939';
+  window.__kgShell='v940';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -7800,6 +7800,19 @@ function kgPickRender(q){
 }
 (function(){
   window.kgNowList=function(){ try{ var v=JSON.parse(localStorage.getItem('kg_now_override_v1')||'null'); return Array.isArray(v)?v:(v?[v]:[]); }catch(e){ return []; } };
+  window.kgNowRefreshLine=function(){
+    try{
+      if(!window.__kgModalEv) return;
+      var info=ttNowSlots(window.__kgModalEv);
+      var line=document.getElementById("ttNowLine");
+      if(line){
+        var tEl=document.getElementById("kgTtTimer");
+        var tTxt=tEl?tEl.textContent:"";
+        line.innerHTML=(info.list.length?esc(ttNowLineText(info).replace('ただいま出演中','現在の出番')):(info.next?esc((info.started?'次の出番：':'イベント開始まで：')+info.next.act+'（'+info.next.time+'）'):'現在の出番：—'))+' <span id="kgTtTimer">'+esc(tTxt)+'</span>';
+      }
+      document.querySelectorAll("[data-tt-row]").forEach(function(r){ r.classList.toggle("now", !!info.rows[r.getAttribute("data-tt-row")]); });
+    }catch(e){}
+  };
   window.kgNowSave=function(list){
     try{ if(list&&list.length) localStorage.setItem('kg_now_override_v1', JSON.stringify(list)); else localStorage.removeItem('kg_now_override_v1'); }catch(err){}
     try{ fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"nowset",value:list})}); }catch(err){}
@@ -7811,8 +7824,8 @@ function kgPickRender(q){
       var list2=window.kgNowList().filter(function(o){ return o && String(o.eventId)!==eid2; });
       list2.push({eventId:eid2,row:-1,at:Date.now(),startedAt:Date.now(),frameMin:20});
       window.kgNowSave(list2);
-      toast("現在の出番のタイマーを開始しました");
-      if(window.__kgModalEv) openModal(window.__kgModalEv);
+      toast("時間修正を開始しました");
+      window.kgNowRefreshLine();
       return;
     }
     var ob=e.target.closest("[data-now-off]");
@@ -7824,8 +7837,8 @@ function kgPickRender(q){
       if(!cur){ cur={eventId:eid,row:-1,at:Date.now(),offsetMin:0}; list3.push(cur); }
       cur.offsetMin = d===0?0:(cur.offsetMin||0)+d;
       window.kgNowSave(list3);
-      toast(d===0?"オンタイムに戻しました":"現在の出番を調整しました");
-      if(window.__kgModalEv) openModal(window.__kgModalEv);
+      toast(d===0?"オンタイムに戻しました":"時間修正を調整しました");
+      window.kgNowRefreshLine();
       return;
     }
     var nb=e.target.closest("[data-now-set]"); if(!nb) return;
@@ -7834,7 +7847,7 @@ function kgPickRender(q){
     list4.push({eventId:eid3, row:parseInt(nb.getAttribute("data-now-set"),10), at:Date.now(), startedAt:Date.now(), frameMin:20});
     window.kgNowSave(list4);
     toast("現在の出番に設定しました");
-    if(window.__kgModalEv) openModal(window.__kgModalEv);
+    window.kgNowRefreshLine();
   });
   setInterval(function(){
     /* 他の端末で押された現在の出番を取り込む（リアルタイム反映） */
@@ -7983,9 +7996,9 @@ function kgPickRender(q){
       prevOv=prevOv.filter(function(o){ return o && !(String(o.eventId)===cur3.eventId && (o.stage||'')===stage3); });
       prevOv.push(cur3); cur3=prevOv;
       try{ localStorage.setItem('kg_now_override_v1', JSON.stringify(cur3)); }catch(err){}
-      toast("現在の出番のタイマーを開始しました");
+      toast("時間修正を開始しました");
       try{ fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"nowset",value:cur3})}); }catch(err){}
-      openModal(window.__kgModalEv);
+      if(window.kgNowRefreshLine) window.kgNowRefreshLine();
     }
     else if(act==="urgent"){
       if(!window.__kgModalEv){ toast("イベント詳細を開いてから押してください"); return; }
