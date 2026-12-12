@@ -2029,7 +2029,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v958';
+  window.__kgShell='v959';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -7955,7 +7955,7 @@ function kgPickRender(q){
     else if(act==="prof") kgPickOpen("prof");
     else if(act==="admin"){ if(window.kgOpenAdminHub) window.kgOpenAdminHub(); }
     else if(act==="ttctl"){ if(window.kgOpenTtCtl) window.kgOpenTtCtl(); }
-    else if(act==="chklist"){ if(typeof kgPanelModeOn==="function" && kgPanelModeOn() && !kgInPanelFrame()){ window.open(location.pathname+"?kgpanel=chklist","_blank"); return; } if(window.kgOpenChkList) window.kgOpenChkList(); }
+    else if(act==="chklist"){ if(typeof kgPanelModeOn==="function" && kgPanelModeOn() && !kgInPanelFrame()){ kgPanelOpen({kind:"chklist",title:"イベントチェックリスト"}); return; } if(window.kgOpenChkList) window.kgOpenChkList(); }
     else if(act==="calintake"||act==="holds"||act==="check"){
       if(window.kgOpenAdminAct) window.kgOpenAdminAct(act);
     }
@@ -16723,9 +16723,11 @@ function admEsc(s){ return chgEsc(s);}
 function admOpenSheet(id){ var sh=document.getElementById(id); if(sh){ sh.classList.add("open"); var p=sh.querySelector(".psheet-panel"); if(p) p.scrollTop=0;}}
 function admCloseSheet(id){ var sh=document.getElementById(id); if(sh) sh.classList.remove("open");}
 function kgTtAssignLoad(){ try{ var a=JSON.parse(localStorage.getItem('kg_ttctl_assign_v1')||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function kgTtCfgLoad(){ try{ var c=JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}'); return (c&&typeof c==='object'&&!Array.isArray(c))?c:{}; }catch(e){ return {}; } }
+window.kgTtCfgSave=function(all){ try{ localStorage.setItem('kg_tt_slot_cfg_v1', JSON.stringify(all)); }catch(e){} kgTtAssignSave(kgTtAssignLoad()); };
 function kgTtAssignSave(list){
   try{ localStorage.setItem('kg_ttctl_assign_v1', JSON.stringify(list)); }catch(e){}
-  try{ fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"ttctlset",value:list})}); }catch(e){}
+  try{ fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"ttctlset",value:{assign:list,cfg:kgTtCfgLoad()}})}); }catch(e){}
 }
 function renderTtControl(){
 var p=document.getElementById("admPanel"); if(!p) return;
@@ -16736,7 +16738,7 @@ if(!window.__kgTtFetchAt || Date.now()-window.__kgTtFetchAt>15000){
   var ttLocalAtFetch=JSON.stringify(kgTtAssignLoad());
   try{ fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"ttctlget"})}).then(function(r){ return r.json(); }).then(function(j){
     if(JSON.stringify(kgTtAssignLoad())!==ttLocalAtFetch){ kgTtAssignSave(kgTtAssignLoad()); return; }
-    if(j && Array.isArray(j.value) && JSON.stringify(j.value)!==JSON.stringify(kgTtAssignLoad())){ try{ localStorage.setItem('kg_ttctl_assign_v1', JSON.stringify(j.value)); }catch(e){} if(document.getElementById("admPanel") && document.getElementById("admSheet").classList.contains("open")) renderTtControl(); }
+    var _tv=j&&j.value; var _ta=Array.isArray(_tv)?_tv:(_tv&&Array.isArray(_tv.assign)?_tv.assign:null); var _tc=(_tv&&_tv.cfg&&typeof _tv.cfg==='object')?_tv.cfg:null; if(_ta && (JSON.stringify(_ta)!==JSON.stringify(kgTtAssignLoad()) || (_tc&&JSON.stringify(_tc)!==JSON.stringify(kgTtCfgLoad())))){ try{ localStorage.setItem('kg_ttctl_assign_v1', JSON.stringify(_ta)); if(_tc) localStorage.setItem('kg_tt_slot_cfg_v1', JSON.stringify(_tc)); }catch(e){} if(document.getElementById("admPanel") && document.getElementById("admSheet").classList.contains("open")) renderTtControl(); }
   }).catch(function(){}); }catch(e){}
 }
 var today=pdTodayStr();
@@ -16820,9 +16822,9 @@ p.querySelectorAll("[data-ttctl-tt]").forEach(function(b){ b.onclick=function(){
   if(order.length>1) hh+='<div style="font-size:12px;color:var(--muted);margin-top:4px">横にスライドでステージを切り替えられます</div>';
   body.innerHTML=hh||'<p style="color:var(--muted)">タイムテーブルがありません。</p>';
   body.style.display="block";
-  body.querySelectorAll("[data-ttcfg-stage]").forEach(function(b){ b.onclick=function(){ var all={}; try{ all=JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}'); }catch(e){} if(!all[id]) all[id]={}; if(!all[id]._event) all[id]._event={}; all[id]._event.stage=b.getAttribute("data-ttcfg-stage"); try{ localStorage.setItem('kg_tt_slot_cfg_v1', JSON.stringify(all)); }catch(e){} toast("担当ステージを設定しました"); renderTtControl(); }; });
-  body.querySelectorAll("[data-ttcfg-end],[data-ttcfg-evframe]").forEach(function(inp){ inp.onchange=function(){ var all={}; try{ all=JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}'); }catch(e){} if(!all[id]) all[id]={}; if(!all[id]._event) all[id]._event={}; if(inp.hasAttribute("data-ttcfg-end")) all[id]._event.end=inp.value; else { var v2=parseInt(inp.value,10); if(isNaN(v2)) delete all[id]._event.frame; else all[id]._event.frame=v2; } try{ localStorage.setItem('kg_tt_slot_cfg_v1', JSON.stringify(all)); }catch(e){} toast("事前設定を保存しました（詳細は変更なし）"); }; });
-  body.querySelectorAll("[data-ttcfg-frame],[data-ttcfg-adj]").forEach(function(inp){ inp.onchange=function(){ var all={}; try{ all=JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}'); }catch(e){} if(!all[id]) all[id]={}; var ri2=inp.getAttribute("data-ttcfg-frame")||inp.getAttribute("data-ttcfg-adj"); if(!all[id][ri2]) all[id][ri2]={}; var key=inp.hasAttribute("data-ttcfg-frame")?"frame":"adj"; var v=parseInt(inp.value,10); if(isNaN(v)||v===0) delete all[id][ri2][key]; else all[id][ri2][key]=v; try{ localStorage.setItem('kg_tt_slot_cfg_v1', JSON.stringify(all)); }catch(e){} toast("タイムテーブル管理に保存しました（詳細は変更なし）"); }; });
+  body.querySelectorAll("[data-ttcfg-stage]").forEach(function(b){ b.onclick=function(){ var all={}; try{ all=JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}'); }catch(e){} if(!all[id]) all[id]={}; if(!all[id]._event) all[id]._event={}; all[id]._event.stage=b.getAttribute("data-ttcfg-stage"); window.kgTtCfgSave(all); toast("担当ステージを設定しました"); renderTtControl(); }; });
+  body.querySelectorAll("[data-ttcfg-end],[data-ttcfg-evframe]").forEach(function(inp){ inp.onchange=function(){ var all={}; try{ all=JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}'); }catch(e){} if(!all[id]) all[id]={}; if(!all[id]._event) all[id]._event={}; if(inp.hasAttribute("data-ttcfg-end")) all[id]._event.end=inp.value; else { var v2=parseInt(inp.value,10); if(isNaN(v2)) delete all[id]._event.frame; else all[id]._event.frame=v2; } window.kgTtCfgSave(all); toast("事前設定を保存しました（詳細は変更なし）"); }; });
+  body.querySelectorAll("[data-ttcfg-frame],[data-ttcfg-adj]").forEach(function(inp){ inp.onchange=function(){ var all={}; try{ all=JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}'); }catch(e){} if(!all[id]) all[id]={}; var ri2=inp.getAttribute("data-ttcfg-frame")||inp.getAttribute("data-ttcfg-adj"); if(!all[id][ri2]) all[id][ri2]={}; var key=inp.hasAttribute("data-ttcfg-frame")?"frame":"adj"; var v=parseInt(inp.value,10); if(isNaN(v)||v===0) delete all[id][ri2][key]; else all[id][ri2][key]=v; window.kgTtCfgSave(all); toast("タイムテーブル管理に保存しました（詳細は変更なし）"); }; });
 }; });
 p.querySelectorAll("[data-ttctl-assign]").forEach(function(b){ b.onclick=function(){ var id=b.getAttribute("data-ttctl-assign"); var list2=kgTtAssignLoad(); var i=list2.indexOf(id); if(i>=0) list2.splice(i,1); else list2.push(id); kgTtAssignSave(list2); renderTtControl(); }; });
 p.querySelectorAll("[data-ttctl-open]").forEach(function(b){ b.onclick=function(){ var ev=baseList.find(function(x){ return String(x.id)===b.getAttribute("data-ttctl-open"); }); if(ev){ admCloseSheet("admSheet"); openModal(ev); } }; });
@@ -28925,16 +28927,16 @@ function curatedEditRender(sh, pg){
 document.addEventListener("click",function(e){
   try{
     if(typeof kgPanelModeOn!=="function"||!kgPanelModeOn()||kgInPanelFrame()) return;
-    if(e.target.closest("#kg-editor-open")){ e.preventDefault(); e.stopPropagation(); window.open(location.pathname+"?kgpanel=editor","_blank"); return; }
+    if(e.target.closest("#kg-editor-open")){ e.preventDefault(); e.stopPropagation(); kgPanelOpen({kind:"editor",title:"新規登録・修正"}); return; }
     var vt=e.target.closest('.view-tab[data-view="calendar"]');
-    if(vt){ e.preventDefault(); e.stopPropagation(); window.open(location.pathname+"?kgpanel=calendar","_blank"); return; }
+    if(vt){ e.preventDefault(); e.stopPropagation(); kgPanelOpen({kind:"calendar",title:"カレンダー"}); return; }
   }catch(err){}
 },true);
 window.kgOpenPanelTrio=function(){
   if(typeof prefs!=="undefined" && (prefs.panelCount||2)<3){ prefs.panelCount=3; try{ savePrefs(); }catch(e){} }
-  window.open(location.pathname+"?kgpanel=editor","_blank");
-  window.open(location.pathname+"?kgpanel=chklist","_blank");
-  window.open(location.pathname+"?kgpanel=calendar","_blank");
+  kgPanelOpen({kind:"editor",title:"新規登録・修正"});
+  kgPanelOpen({kind:"chklist",title:"イベントチェックリスト"});
+  kgPanelOpen({kind:"calendar",title:"カレンダー"});
 };
 </script>
 </body></html>
