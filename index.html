@@ -2028,7 +2028,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v926';
+  window.__kgShell='v927';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -7460,6 +7460,7 @@ window.kgOpenChkList=function(){
   var mm=String(ev.timeLabel||'').match(/開演\s*(\d{1,2})[:：](\d{2})/)||String(ev.timeLabel||'').match(/(\d{1,2})[:：](\d{2})/);
   return mm?String(+mm[1]).padStart(2,'0')+':'+mm[2]:'';
  }
+ function hasDefect(d){ return !!(d&&(d.img||d.tt||d.detail)); }
  function evDefectsOf(ev){
   var desc=String(ev.description||'');
   var ttRows=(desc.match(/\d{1,2}[:：]\d{2}\s*[-〜~–]/g)||[]).length;
@@ -7488,7 +7489,7 @@ window.kgOpenChkList=function(){
     var keep=b[i], drop=b[j];
     /* ガイド由来（eventIdあり）を正とし、メモ・掲載済み・手直し不備は引き継ぐ */
     if(!keep.eventId&&drop.eventId){ var tmp=keep; keep=drop; drop=tmp; b[i]=keep; }
-    keep.done=!!(keep.done||drop.done);
+    keep.done=(keep.doneManual||drop.doneManual)? !!(keep.done||drop.done) : !hasDefect(keep.defects&&!drop.defectsManual?keep.defects:drop.defects);
     if(drop.memo&&keep.memo!==drop.memo) keep.memo=keep.memo?(keep.memo+' / '+drop.memo):drop.memo;
     if(drop.defectsManual&&!keep.defectsManual){ keep.defects=drop.defects; keep.defectsManual=true; }
     if(!keep.venue) keep.venue=drop.venue||'';
@@ -7508,8 +7509,8 @@ window.kgOpenChkList=function(){
   b.forEach(function(x){
    if(x.eventId&&byId[String(x.eventId)]){
     var ev0=byId[String(x.eventId)];
-    if(!x.done){ x.done=true; res.matched++; changed=true; }
     if(!x.defectsManual){ var d0=evDefectsOf(ev0); if(JSON.stringify(x.defects||{})!==JSON.stringify(d0)){ x.defects=d0; res.updated++; changed=true; } }
+    if(!x.doneManual){ var nd0=!hasDefect(x.defects); if(x.done!==nd0){ x.done=nd0; if(nd0) res.matched++; changed=true; } }
     return;
    }
    if(x.done&&x.eventId) return;
@@ -7521,8 +7522,8 @@ window.kgOpenChkList=function(){
    if(cands.length!==1) return;
    var ev=cands[0];
    x.eventId=String(ev.id); x.venue=x.venue||ev.venue||''; if(!x.time) x.time=evTimeOf(ev);
-   if(!x.done){ x.done=true; res.matched++; }
    if(!x.defectsManual) x.defects=evDefectsOf(ev);
+   if(!x.doneManual){ var nd1=!hasDefect(x.defects); if(x.done!==nd1){ x.done=nd1; if(nd1) res.matched++; } }
    changed=true;
   });
   /* 2) インポート済みマイタブに新しいイベントが増えたら、不備を判別して自動登録 */
@@ -7536,7 +7537,7 @@ window.kgOpenChkList=function(){
      if(have[String(ev.id)]) return;
      var hit=false; try{ hit=calKindsCached(ev,cal).length>0; }catch(e){}
      if(!hit) return;
-     b.push({date:ev.date,time:evTimeOf(ev),title:ev.title||'',venue:ev.venue||'',cat:(ev.category||'').split(/[、,|]/)[0]||'アイドル',done:true,memo:'',eventId:String(ev.id),defects:evDefectsOf(ev)});
+     var _def=evDefectsOf(ev); b.push({date:ev.date,time:evTimeOf(ev),title:ev.title||'',venue:ev.venue||'',cat:(ev.category||'').split(/[、,|]/)[0]||'アイドル',done:!hasDefect(_def),memo:'',eventId:String(ev.id),defects:_def});
      have[String(ev.id)]=1; res.added++; changed=true;
     });
    }
@@ -7577,10 +7578,10 @@ window.kgOpenChkList=function(){
    +'<div style="display:flex;gap:10px;align-items:flex-start">'
    +'<input type=checkbox class="kg-chk-box" data-chk='+i+(x.done?' checked':'')+' aria-label="掲載済み">'
    +'<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:700;color:#666;font-variant-numeric:tabular-nums;line-height:1.3">'+esc(tpad(x.time))+'</div>'
-   +'<div style="font-size:'+((x.title||'').length>45?13:(x.title||'').length>30?14:(x.title||'').length>18?15:16)+'px;font-weight:700;line-height:1.3;letter-spacing:-.01em;word-break:break-word;'+(x.done?'text-decoration:line-through;':'')+'">'+esc(x.title)+'</div>'
+   +'<div style="font-size:'+((x.title||'').length>45?13:(x.title||'').length>30?14:(x.title||'').length>18?15:16)+'px;font-weight:700;line-height:1.3;letter-spacing:-.01em;word-break:break-word;'+(hasDefect(x.defects)?'color:#dc2626;':'')+(x.done?'text-decoration:line-through;':'')+'">'+esc(x.title)+'</div>'
    +'<div style="font-size:13px;color:#888;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(x.venue||'会場未入力')+'<span style="color:#bbb"> ・ '+esc(x.cat||'')+'</span></div></div></div>'
    +'<div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-top:8px"><span style="color:#bbb;font-size:11px">不備</span>'
-   +[['img','画像'],['tt','タイムテーブル'],['detail','詳細']].map(function(d){ var on=x.defects&&x.defects[d[0]]; return '<button data-defect="'+i+':'+d[0]+'" style="border:1px solid '+(on?'#f59e0b':'#e7e7e7')+';background:'+(on?'#fff4e0':'transparent')+';color:'+(on?'#b45309':'#aaa')+';border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;cursor:pointer">'+d[1]+'</button>'; }).join('')
+   +[['img','画像'],['tt','タイムテーブル'],['detail','詳細']].map(function(d){ var on=x.defects&&x.defects[d[0]]; return '<button data-defect="'+i+':'+d[0]+'" style="border:1px solid '+(on?'#dc2626':'#e7e7e7')+';background:'+(on?'#fef2f2':'transparent')+';color:'+(on?'#dc2626':'#aaa')+';border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;cursor:pointer">'+d[1]+'</button>'; }).join('')
    +'</div>'
    +'<div style="display:flex;gap:7px;align-items:center;margin-top:8px"><span style="color:#aaa;font-size:13px" aria-hidden="true">✎</span><input data-memo='+i+' value="'+esc(x.memo||'')+'" placeholder="メモを入力..." class="kg-chk-memo"><button data-del='+i+' aria-label="削除" style="flex:0 0 auto;border:0;background:none;color:#c4c4c4;font-size:16px;line-height:1;padding:4px 2px">×</button></div>'
    +'</div>';
@@ -7613,7 +7614,7 @@ window.kgOpenChkList=function(){
      +'<span style="flex:0 0 44px;font-size:12px;color:#888">'+items.length+'件</span>'
      +'<span style="flex:1;height:5px;background:#f0f0f0;border-radius:99px;overflow:hidden"><span style="display:block;height:5px;border-radius:99px;background:#22c55e;width:'+pct+'%"></span></span>'
      +'<span style="flex:0 0 auto;font-size:12px;color:#555;font-variant-numeric:tabular-nums">掲載 '+dn+'/'+items.length+'（'+pct+'%）</span>'
-     +(dfn?'<span style="flex:0 0 auto;font-size:12px;color:#b45309;font-weight:700">不備'+dfn+'</span>':'')
+     +(dfn?'<span style="flex:0 0 auto;font-size:12px;color:#dc2626;font-weight:700">不備'+dfn+'</span>':'')
      +'</button>'; }).join('')
    +'</div>':'')
   +'<div style="display:flex;align-items:center;margin-top:8px"><span style="color:#999;font-size:12px;flex:1">✓＝掲載済み</span><select id=kgChkDf aria-label="不備" style="border:0;background:none;color:#999;font-size:12px;padding:2px"><option value="">不備：全部</option><option value="any"'+(df==='any'?' selected':'')+'>不備あり</option><option value="img"'+(df==='img'?' selected':'')+'>画像不備</option><option value="tt"'+(df==='tt'?' selected':'')+'>タイムテーブル不備</option><option value="detail"'+(df==='detail'?' selected':'')+'>詳細不備</option><option value="none"'+(df==='none'?' selected':'')+'>不備なし</option></select><select id=kgChkFc aria-label="カテゴリ" style="border:0;background:none;color:#999;font-size:12px;padding:2px"><option value="">カテゴリ：全部</option>'+cats.map(function(c){return '<option '+(c===fc?'selected':'')+'>'+esc(c)+'</option>';}).join('')+'</select></div>'
@@ -7621,7 +7622,7 @@ window.kgOpenChkList=function(){
   +'</div>'
   +'<div id=kgChkList style="touch-action:pan-y" class="'+(slide==='l'?'kg-chk-slide-l':slide==='r'?'kg-chk-slide-r':'')+'">'
   +(sections.length?sections.map(function(sec){
-     return '<div style="display:flex;align-items:baseline;gap:8px;margin:16px 4px 2px"><h3 style="margin:0;font-size:17px;flex:1">'+esc(dlabel(sec.date))+'</h3><span style="color:#999;font-size:12px">'+sec.total+'件 ・ 掲載 '+sec.done+'/'+sec.total+'（'+(sec.total?Math.round(sec.done/sec.total*100):0)+'%）'+(sec.def?' ・ <span style="color:#b45309;font-weight:700">不備'+sec.def+'件</span>':'')+'</span></div>'
+     return '<div style="display:flex;align-items:baseline;gap:8px;margin:16px 4px 2px"><h3 style="margin:0;font-size:17px;flex:1">'+esc(dlabel(sec.date))+'</h3><span style="color:#999;font-size:12px">'+sec.total+'件 ・ 掲載 '+sec.done+'/'+sec.total+'（'+(sec.total?Math.round(sec.done/sec.total*100):0)+'%）'+(sec.def?' ・ <span style="color:#dc2626;font-weight:700">不備'+sec.def+'件</span>':'')+'</span></div>'
      +(sec.idx.length?sec.idx.map(itemHTML).join(''):'<div style="color:#aaa;font-size:13px;text-align:center;padding:14px">この日の項目はありません</div>');
    }).join('')
    :'<div style="background:var(--surface,#fff);border:1px solid #e7e7e7;border-radius:16px;padding:20px;color:#888;font-size:13px;text-align:center;margin-top:12px">項目はまだありません<br>下の追加から入れてください</div>')
@@ -7648,8 +7649,8 @@ window.kgOpenChkList=function(){
   ov.querySelectorAll('[data-chktab]').forEach(function(b){ b.onclick=function(){ var nd=b.dataset.chktab; if(nd===fd) return; var dir=tabs.indexOf(nd)>tabs.indexOf(fd)?'l':'r'; ov.dataset.fd=nd; render(dir); }; });
   ov.querySelector('#kgChkFc').onchange=function(e){ ov.dataset.fc=e.target.value; render(); };
   ov.querySelector('#kgChkDf').onchange=function(e){ ov.dataset.df=e.target.value; render(); };
-  ov.querySelectorAll('[data-defect]').forEach(function(c){ c.onclick=function(){ var parts=c.dataset.defect.split(':'); var b=load(); var it=b[+parts[0]]; if(it){ it.defects=it.defects||{}; it.defects[parts[1]]=!it.defects[parts[1]]; it.defectsManual=true; save(b); } var st=ov.scrollTop; render(); ov.scrollTop=st; }; });
-  ov.querySelectorAll('[data-chk]').forEach(function(c){ c.onchange=function(){ var b=load(); if(b[c.dataset.chk]){ b[c.dataset.chk].done=c.checked; save(b); } var st=ov.scrollTop; render(); ov.scrollTop=st; }; });
+  ov.querySelectorAll('[data-defect]').forEach(function(c){ c.onclick=function(){ var parts=c.dataset.defect.split(':'); var b=load(); var it=b[+parts[0]]; if(it){ it.defects=it.defects||{}; it.defects[parts[1]]=!it.defects[parts[1]]; it.defectsManual=true; if(it.defects[parts[1]]) it.done=false; save(b); } var st=ov.scrollTop; render(); ov.scrollTop=st; }; });
+  ov.querySelectorAll('[data-chk]').forEach(function(c){ c.onchange=function(){ var b=load(); if(b[c.dataset.chk]){ b[c.dataset.chk].done=c.checked; b[c.dataset.chk].doneManual=true; save(b); } var st=ov.scrollTop; render(); ov.scrollTop=st; }; });
   ov.querySelectorAll('[data-memo]').forEach(function(c){ c.onchange=function(){ var b=load(); if(b[c.dataset.memo]){ b[c.dataset.memo].memo=c.value; save(b); } }; });
   ov.querySelectorAll('[data-del]').forEach(function(c){ c.onclick=function(){ var b=load(); b.splice(c.dataset.del,1); save(b); render(); }; });
   ov.querySelector('#kgChkAdd').onclick=function(){
@@ -7686,11 +7687,11 @@ window.kgOpenChkList=function(){
    b.forEach(function(x,i){ if(x.eventId!=null&&x.eventId!=="") byId[String(x.eventId)]=i; byKey[[x.date,tpad(x.time),x.title,x.venue||''].join('|')]=i; });
    var added=0, updated=0, dImg=0, dTt=0, dDet=0;
    hits.forEach(function(ev){
-    var item={date:ev.date,time:evTime(ev),title:ev.title||'',venue:ev.venue||'',cat:(ev.category||'').split(/[、,|]/)[0]||'アイドル',done:true,memo:'',eventId:String(ev.id),defects:evDefects(ev)};
+    var item={date:ev.date,time:evTime(ev),title:ev.title||'',venue:ev.venue||'',cat:(ev.category||'').split(/[、,|]/)[0]||'アイドル',done:false,memo:'',eventId:String(ev.id),defects:evDefects(ev)}; item.done=!hasDefect(item.defects);
     if(item.defects.img) dImg++; if(item.defects.tt) dTt++; if(item.defects.detail) dDet++;
     var k=[item.date,item.time,item.title,item.venue].join('|');
     var at=(item.eventId in byId)?byId[item.eventId]:(k in byKey?byKey[k]:-1);
-    if(at>=0){ var old=b[at]; item.memo=old.memo||''; item.done=old.done; b[at]=item; updated++; }
+    if(at>=0){ var old=b[at]; item.memo=old.memo||''; if(old.doneManual){ item.done=old.done; item.doneManual=true; } b[at]=item; updated++; }
     else{ byId[item.eventId]=b.length; byKey[k]=b.length; b.push(item); added++; }
    });
    mergeDupes(b); save(b); ov.dataset.fd=hits[0].date;
