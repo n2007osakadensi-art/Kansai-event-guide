@@ -2029,7 +2029,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v949';
+  window.__kgShell='v950';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -16804,17 +16804,19 @@ p.querySelectorAll("[data-ttctl-tt]").forEach(function(b){ b.onclick=function(){
   var d=null; try{ d=parseDesc(ev.description); }catch(e){}
   var rows=(d&&d.rows)||[];
   var stages={}; var order=[];
-  rows.forEach(function(r){ var label=String(r[1]||""); var mm=label.match(/^【([^】]+)】/); var st=mm?mm[1]:"メイン"; if(!stages[st]){ stages[st]=[]; order.push(st); } stages[st].push(r); });
+  rows.forEach(function(r,ri){ var label=String(r[1]||""); var mm=label.match(/^【([^】]+)】/); var st=mm?mm[1]:"メイン"; if(!stages[st]){ stages[st]=[]; order.push(st); } stages[st].push({r:r,i:ri}); });
   var hh='<div style="display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:8px">';
   order.forEach(function(st){
     hh+='<div style="min-width:85%;scroll-snap-align:start;border:1px solid var(--line);border-radius:10px;padding:8px"><div style="font-weight:800;margin-bottom:6px">'+pdEsc(st)+'</div>';
-    stages[st].forEach(function(r){ hh+='<div style="display:flex;gap:8px;padding:3px 0;border-bottom:1px solid var(--line);font-size:13px"><span style="white-space:nowrap;color:var(--muted)">'+pdEsc(r[0]||"")+'</span><span>'+pdEsc(String(r[1]||"").replace(/^【[^】]+】/,""))+'</span></div>'; });
+    var cfgEv2={}; try{ cfgEv2=(JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}')[id]||{}); }catch(e){}
+    stages[st].forEach(function(o){ var r=o.r; var c=cfgEv2[o.i]||{}; hh+='<div style="padding:6px 0;border-bottom:1px solid var(--line);font-size:13px"><div style="display:flex;gap:8px"><span style="white-space:nowrap;color:var(--muted)">'+pdEsc(r[0]||"")+'</span><span>'+pdEsc(String(r[1]||"").replace(/^【[^】]+】/,""))+'</span></div><div style="display:flex;gap:6px;align-items:center;margin-top:4px;font-size:12px;color:var(--muted)"><label>尺<input type="number" min="1" max="240" data-ttcfg-frame="'+o.i+'" value="'+(c.frame||"")+'" placeholder="分" style="width:56px;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"></label><label>調整<input type="number" min="-120" max="120" data-ttcfg-adj="'+o.i+'" value="'+(c.adj||"")+'" placeholder="±分" style="width:56px;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"></label><span>詳細TTは変えません</span></div></div>'; });
     hh+='</div>';
   });
   hh+='</div>';
   if(order.length>1) hh+='<div style="font-size:12px;color:var(--muted);margin-top:4px">横にスライドでステージを切り替えられます</div>';
   body.innerHTML=hh||'<p style="color:var(--muted)">タイムテーブルがありません。</p>';
   body.style.display="block";
+  body.querySelectorAll("[data-ttcfg-frame],[data-ttcfg-adj]").forEach(function(inp){ inp.onchange=function(){ var all={}; try{ all=JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}'); }catch(e){} if(!all[id]) all[id]={}; var ri2=inp.getAttribute("data-ttcfg-frame")||inp.getAttribute("data-ttcfg-adj"); if(!all[id][ri2]) all[id][ri2]={}; var key=inp.hasAttribute("data-ttcfg-frame")?"frame":"adj"; var v=parseInt(inp.value,10); if(isNaN(v)||v===0) delete all[id][ri2][key]; else all[id][ri2][key]=v; try{ localStorage.setItem('kg_tt_slot_cfg_v1', JSON.stringify(all)); }catch(e){} toast("タイムテーブル管理に保存しました（詳細は変更なし）"); }; });
 }; });
 p.querySelectorAll("[data-ttctl-assign]").forEach(function(b){ b.onclick=function(){ var id=b.getAttribute("data-ttctl-assign"); var list2=kgTtAssignLoad(); var i=list2.indexOf(id); if(i>=0) list2.splice(i,1); else list2.push(id); kgTtAssignSave(list2); renderTtControl(); }; });
 p.querySelectorAll("[data-ttctl-open]").forEach(function(b){ b.onclick=function(){ var ev=baseList.find(function(x){ return String(x.id)===b.getAttribute("data-ttctl-open"); }); if(ev){ admCloseSheet("admSheet"); openModal(ev); } }; });
@@ -18864,6 +18866,7 @@ function ttNowSlots(ev){
     var act=myttStripDatePrefix(((pp.label&&pp.text)?(pp.label+" "+pp.text):(pp.text||pp.label)).trim());
     slots.push({i:i, s:ts[0], e:(ts.length>1?ts[1]:null), act:act, time:pp.time, stage:pp.stage||""});
   });
+  try{ var cfgAll=JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}'); var cfgEv=cfgAll[String(ev.id)]||{}; slots.forEach(function(sl){ var c=cfgEv[sl.i]; if(c){ if(c.adj) sl.s+=Number(c.adj)||0; if(c.frame) sl.e=sl.s+(Number(c.frame)||0); } }); }catch(e){}
   for(var k=0;k<slots.length;k++){
     if(slots[k].e==null){
       var nx=(k+1<slots.length)?slots[k+1].s:null;
