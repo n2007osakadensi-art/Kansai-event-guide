@@ -2029,7 +2029,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v974';
+  window.__kgShell='v975';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -16806,7 +16806,7 @@ var searchList=q?baseList.filter(function(ev){
 var list=assignedList;
 var h='<div class="chg-head"><h3>タイムテーブル管理（担当 '+list.length+'件）</h3><button type="button" class="dc-x" data-adm-close="admSheet" aria-label="閉じる">×</button></div>';
 h+='<p class="chg-note">ボタンなしはオンタイム自動です。遅れたステージだけ「時間修正」を押してください。開場・開始前は押せません。担当に設定した会場・ステージはアカウントに紐づいて同期します。</p>';
-h+='<button type="button" class="mini-btn" data-ttctl-dummy="1">ダミーテストを作る</button> ';
+h+='<button type="button" class="mini-btn" data-ttctl-dummy="1">ダミーテストを作る</button> ';h+='<button type="button" class="mini-btn" data-ttctl-follow="1">フォロー／推し／プランから担当追加</button> ';
 h+='<details style="margin:8px 0;border:1px solid var(--line);border-radius:12px;padding:10px 12px"><summary style="font-weight:800;cursor:pointer">未掲載イベントを手動で作る</summary>'
 +'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"><input id="kgTtManualTitle" placeholder="イベント名" style="flex:1;min-width:160px;padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)"><input id="kgTtManualDate" type="date" value="'+today+'" style="padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)"><input id="kgTtManualVenue" placeholder="会場" style="flex:1;min-width:120px;padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)"></div>'
 +'<textarea id="kgTtManualRows" rows="5" placeholder="タイムテーブルを貼り付け（例：18:00 出演者A／18:30 出演者B）" style="width:100%;margin-top:6px;padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);box-sizing:border-box"></textarea>'
@@ -16862,6 +16862,18 @@ var mb=p.querySelector("[data-ttctl-manual]"); if(mb) mb.onclick=function(){
   var al=kgTtAssignLoad(); al.push(String(ev.id)); kgTtAssignSave(al);
   toast("未掲載イベントを担当に追加しました。タイムテーブルを見るから終了時間・尺を仕込めます");
   renderTtControl();
+};
+var fb=p.querySelector("[data-ttctl-follow]"); if(fb) fb.onclick=function(){
+  var al=kgTtAssignLoad(); var added=0;
+  var endD=new Date(); endD.setDate(endD.getDate()+7);
+  var end=endD.getFullYear()+"-"+String(endD.getMonth()+1).padStart(2,"0")+"-"+String(endD.getDate()).padStart(2,"0");
+  baseList.forEach(function(ev){
+    if(!ev.date||ev.date<today||ev.date>end) return;
+    if(al.indexOf(String(ev.id))>=0) return;
+    var kinds=[]; try{ kinds=(typeof calKindsCached==="function")?calKindsCached(ev,{kinds:["follow","oshi","plan","fav","want"]}):[]; }catch(e){}
+    if(kinds.length){ al.push(String(ev.id)); added++; }
+  });
+  kgTtAssignSave(al); toast(added?added+"件を担当に追加しました":"フォロー／推し／プランの直近イベントはありませんでした"); renderTtControl();
 };
 var sb=p.querySelector("[data-ttctl-search]"); if(sb) sb.onclick=function(){ var inp=document.getElementById("kgTtSearch"); window.__kgTtQuery=inp?inp.value:""; renderTtControl(); };
 var si=p.querySelector("#kgTtSearch"); if(si){ si.onkeydown=function(e){ if(e.key==="Enter"){ window.__kgTtQuery=si.value; renderTtControl(); } };
