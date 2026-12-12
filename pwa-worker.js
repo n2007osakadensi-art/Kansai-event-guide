@@ -10,7 +10,7 @@
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v947';
+var CACHE_NAME=CACHE_PREFIX+'v948';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
@@ -150,6 +150,15 @@ self.addEventListener('fetch',function(event){
     if(!isNavigation && ['script','style','font','manifest','image'].indexOf(request.destination)>=0){
       var hitPart=await cached(request,cache,false);
       if(hitPart) return hitPart;
+    }
+    if(isNavigation){
+      var hitNav=await cached(request,cache,true);
+      if(hitNav){
+        event.waitUntil((async function(){
+          try{ var r3=await fetch(new Request(request,{cache:'reload'})); if(r3&&r3.ok&&r3.type==='basic'){ await cache.put(request,r3.clone()); await cache.put(absolute('./index.html'),r3.clone()); } }catch(e){}
+        })());
+        return hitNav;
+      }
     }
     try{
       /* JS/CSS/データ等の部品ファイルは、現行バージョンのキャッシュを最優先する。
