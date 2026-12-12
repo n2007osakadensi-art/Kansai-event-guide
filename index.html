@@ -2028,7 +2028,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v923';
+  window.__kgShell='v924';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -7465,8 +7465,42 @@ window.kgOpenChkList=function(){
   var ttRows=(desc.match(/\d{1,2}[:：]\d{2}\s*[-〜~–]/g)||[]).length;
   return { img:!ev.imageUrl, tt:ttRows<2, detail:desc.replace(/\s/g,'').length<120 };
  }
+ function mergeDupes(b){
+  var removed=0;
+  function mins(t){ var m=String(t||'').match(/(\d{1,2})[:：](\d{2})/); return m?(+m[1])*60+(+m[2]):null; }
+  function sameItem(x,y){
+   if(x.date!==y.date) return false;
+   if(x.eventId&&y.eventId&&String(x.eventId)===String(y.eventId)) return true;
+   var nx=normT(x.title), ny=normT(y.title); if(!nx||!ny) return false;
+   var titleEq=nx===ny, titleIn=(nx.indexOf(ny)>=0||ny.indexOf(nx)>=0)&&Math.min(nx.length,ny.length)>=8;
+   if(!titleEq&&!titleIn) return false;
+   var mx=mins(x.time), my=mins(y.time);
+   var timeNear=(mx==null||my==null||Math.abs(mx-my)<=60);
+   var vx=normT(x.venue), vy=normT(y.venue);
+   var venueEq=!!vx&&!!vy&&(vx===vy||vx.indexOf(vy)>=0||vy.indexOf(vx)>=0);
+   if(titleEq&&(timeNear||(venueEq&&(mx==null||my==null||Math.abs(mx-my)<=90)))) return true;
+   if(titleIn&&venueEq&&timeNear) return true;
+   return false;
+  }
+  for(var i=0;i<b.length;i++){
+   for(var j=b.length-1;j>i;j--){
+    if(!sameItem(b[i],b[j])) continue;
+    var keep=b[i], drop=b[j];
+    /* ガイド由来（eventIdあり）を正とし、メモ・掲載済み・手直し不備は引き継ぐ */
+    if(!keep.eventId&&drop.eventId){ var tmp=keep; keep=drop; drop=tmp; b[i]=keep; }
+    keep.done=!!(keep.done||drop.done);
+    if(drop.memo&&keep.memo!==drop.memo) keep.memo=keep.memo?(keep.memo+' / '+drop.memo):drop.memo;
+    if(drop.defectsManual&&!keep.defectsManual){ keep.defects=drop.defects; keep.defectsManual=true; }
+    if(!keep.venue) keep.venue=drop.venue||'';
+    if(!keep.time) keep.time=drop.time||'';
+    if(!keep.eventId&&drop.eventId) keep.eventId=drop.eventId;
+    b.splice(j,1); removed++;
+   }
+  }
+  return removed;
+ }
  function autoSync(){
-  var res={matched:0,added:0,updated:0};
+  var res={matched:0,added:0,updated:0,merged:0};
   if(typeof allEvents==="undefined"||!allEvents.length) return res;
   var b=load(); var changed=false;
   var byId={}; allEvents.forEach(function(ev){ byId[String(ev.id)]=ev; });
@@ -7507,11 +7541,12 @@ window.kgOpenChkList=function(){
     });
    }
   }
+  res.merged=mergeDupes(b); if(res.merged) changed=true;
   if(changed) save(b);
-  if(res.matched||res.added||res.updated){
+  if(res.matched||res.added||res.updated||res.merged){
    var now=new Date();
    ov.dataset.syncMsg='自動照合 '+String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0')+'：'
-    +(res.added?'新規登録'+res.added+'件 ':'')+(res.matched?'掲載確認'+res.matched+'件 ':'')+(res.updated?'不備更新'+res.updated+'件':'');
+    +(res.added?'新規登録'+res.added+'件 ':'')+(res.matched?'掲載確認'+res.matched+'件 ':'')+(res.updated?'不備更新'+res.updated+'件 ':'')+(res.merged?'重複統合'+res.merged+'件':'');
   }
   return res;
  }
@@ -7613,7 +7648,7 @@ window.kgOpenChkList=function(){
    var b=load(); var seen={}; b.forEach(function(x){ seen[[x.date,tpad(x.time),x.title,x.venue||''].join('|')]=1; });
    var added=0, skipped=0;
    parsed.forEach(function(x){ var k=[x.date,x.time,x.title,x.venue||''].join('|'); if(seen[k]){ skipped++; }else{ seen[k]=1; b.push(x); added++; } });
-   save(b); ov.dataset.fd=parsed[0].date;
+   mergeDupes(b); save(b); ov.dataset.fd=parsed[0].date;
    alert(added+'件追加しました'+(skipped?'（重複'+skipped+'件は除きました）':''));
    render('l');
   };
@@ -7642,7 +7677,7 @@ window.kgOpenChkList=function(){
     if(at>=0){ var old=b[at]; item.memo=old.memo||''; item.done=old.done; b[at]=item; updated++; }
     else{ byId[item.eventId]=b.length; byKey[k]=b.length; b.push(item); added++; }
    });
-   save(b); ov.dataset.fd=hits[0].date;
+   mergeDupes(b); save(b); ov.dataset.fd=hits[0].date;
    try{ localStorage.setItem('kg_chklist_import_v1',JSON.stringify({calId:cal.id,from:from,to:to})); }catch(e){}
    alert('マイタブ「'+(cal.name||'')+'」から'+hits.length+'件（新規'+added+'・更新'+updated+'）\n不備の自動判別：画像'+dImg+'件／タイムテーブル'+dTt+'件／詳細'+dDet+'件');
    render('l');
@@ -7676,7 +7711,7 @@ window.kgOpenChkList=function(){
  if(ov.dataset.fd===undefined) ov.dataset.fd='__init__';
  autoSync();
  render();
- if(!ov._kgChkTimer){ ov._kgChkTimer=setInterval(function(){ if(!document.body.contains(ov)){ clearInterval(ov._kgChkTimer); ov._kgChkTimer=null; return; } var r=autoSync(); if(r.matched||r.added||r.updated){ var st=ov.scrollTop; render(); ov.scrollTop=st; } },60000); }
+ if(!ov._kgChkTimer){ ov._kgChkTimer=setInterval(function(){ if(!document.body.contains(ov)){ clearInterval(ov._kgChkTimer); ov._kgChkTimer=null; return; } var r=autoSync(); if(r.matched||r.added||r.updated||r.merged){ var st=ov.scrollTop; render(); ov.scrollTop=st; } },60000); }
 };
 
 var kgPickMode="";
