@@ -2028,7 +2028,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v922';
+  window.__kgShell='v923';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -7121,7 +7121,11 @@ var LS_MYCALS="kg_trial_calendars_v1";
 var myCalendars=(function(){ try{ var v=JSON.parse(localStorage.getItem(LS_MYCALS)||"[]"); return Array.isArray(v)? v.filter(function(c){ return c && c.id && c.name; }) : []; }catch(e){ return []; } })();
 var calActiveId="";
 var calEditId="";
-function saveMyCalendars(){ if(calPrepMap) myCalendars.forEach(function(c){ if(c) calPrepMap.delete(c); }); kgSafeSet(LS_MYCALS, JSON.stringify(myCalendars)); }
+var LS_MYCALS_DEL="kg_trial_calendars_deleted_v1";
+function calDeletedMap(){ try{ var v=JSON.parse(localStorage.getItem(LS_MYCALS_DEL)||"{}"); return (v&&typeof v==="object"&&!Array.isArray(v))? v : {}; }catch(e){ return {}; } }
+function calMarkDeleted(id){ var m=calDeletedMap(); m[String(id)]=Date.now(); kgSafeSet(LS_MYCALS_DEL, JSON.stringify(m)); }
+function calClearDeleted(id){ var m=calDeletedMap(); if(m[String(id)]!=null){ delete m[String(id)]; kgSafeSet(LS_MYCALS_DEL, JSON.stringify(m)); } }
+function saveMyCalendars(){ if(calPrepMap) myCalendars.forEach(function(c){ if(c) calPrepMap.delete(c); }); kgSafeSet(LS_MYCALS, JSON.stringify(myCalendars)); if(window.kgUdPushSoon) window.kgUdPushSoon(); }
 function activeCal(){ if(calScope!=="custom") return null; for(var i=0;i<myCalendars.length;i++){ if(myCalendars[i].id===calActiveId) return myCalendars[i]; } return null; }
 /* マイタブ照合の事前準備（v720・高速化）: 対象IDの集合・主催者の正規化
    集合・条件キーワードの正規化は、イベントごとに作り直すと全件走査が
@@ -8215,7 +8219,7 @@ function calStoreSave(storeId){
     return;
   }
   if(myCalendars.some(function(c){ return c.fromStore===storeId; })){ toast("すでに保存済みです"); return; }
-  var data={ id:"cal"+Date.now().toString(36), name:t.name||"ストアのタブ", artists:(t.artists||[]).slice(), venues:(t.venues||[]).slice(), organizers:(t.organizers||[]).slice(), events:(t.events||[]).map(String), conds:(t.conds||null), fromStore:storeId };
+  var data={ id:"cal"+Date.now().toString(36), updatedAt:Date.now(), name:t.name||"ストアのタブ", artists:(t.artists||[]).slice(), venues:(t.venues||[]).slice(), organizers:(t.organizers||[]).slice(), events:(t.events||[]).map(String), conds:(t.conds||null), fromStore:storeId };
   ["fav","want","int","plan","oshiAll","intAll"].forEach(function(k){ data[k]=t[k]? 1:0; });
   myCalendars.push(data);
   saveMyCalendars();
@@ -21117,7 +21121,7 @@ if(els.calScopeFollow) els.calScopeFollow.addEventListener("click", function(){ 
     if(tvb){
       var tvc=null; myCalendars.forEach(function(c){ if(c.id===tvb.getAttribute("data-cal-tabvis")) tvc=c; });
       if(tvc){
-        tvc.tabHide=tvc.tabHide? 0:1;
+        tvc.tabHide=tvc.tabHide? 0:1; tvc.updatedAt=Date.now();
         if(tvc.tabHide){
           /* 表示中のタブを外したら、その表示は通常の範囲に戻す */
           if(calScope==="custom" && calActiveId===tvc.id){ calScope="all"; calActiveId=""; }
@@ -21138,6 +21142,7 @@ if(els.calScopeFollow) els.calScopeFollow.addEventListener("click", function(){ 
     if(del){
       var did=del.getAttribute("data-cal-del");
       myCalendars=myCalendars.filter(function(c){ return c.id!==did; });
+      calMarkDeleted(did);
       if(calEditId===did){ calEditId=""; calDraft=null; }
       if(calActiveId===did){ calActiveId=""; if(calScope==="custom") calScope="all"; }
       saveMyCalendars(); calMgrRender(); renderCalendar(); tlRefreshIfOpen();
@@ -21204,8 +21209,10 @@ if(els.calScopeFollow) els.calScopeFollow.addEventListener("click", function(){ 
     if(!data.artists.length && !data.venues.length && !data.organizers.length && !data.fav && !data.want && !data.int && !data.plan && !data.oshiAll && !data.intAll && !data.events.length && !data.conds && !data.schedules.length){ toast("対象を1つ以上選ぶか、スケジュールを1つ以上入れてください"); return; }
     if(!calPreviewCountOf(data) && !data.schedules.length && !window.confirm("現在の選択で対象になるイベントは0件（今日以降）です。このまま保存しますか？")) return;
     var cur=null; myCalendars.forEach(function(c){ if(c.id===calEditId) cur=c; });
+    data.updatedAt=Date.now();
     if(cur){ Object.keys(data).forEach(function(k){ cur[k]=data[k]; }); }
     else { data.id="cal"+Date.now().toString(36); myCalendars.push(data); calEditId=data.id; }
+    calClearDeleted(calEditId);
     saveMyCalendars(); calDraft=null; calMgrRender();
     calScope="custom"; calActiveId=calEditId; renderCalendar(); tlRefreshIfOpen();
     toast("「"+name+"」を保存しました（タブとカレンダー共通）");

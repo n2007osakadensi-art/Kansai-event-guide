@@ -655,7 +655,7 @@
      Google=主軸はシートの g:{uidハッシュ} 行、保険は users/{uid}/userdata/main。
      取り込みは原則「統合」（和集合）で、端末のデータを勝手に消さない。
      反映は localStorage へ書いて1回だけ再読込 */
-  var UD_KEYS={want:'kg_trial_want_events_v1',interest:'kg_trial_interest_events_v1',lists:'kg_trial_lists_v1',follows:'kg_trial_follows_v1',prefs:'kg_trial_prefs_v1',prefsMeta:'kg_prefs_meta_v1',profiles:'kg_filter_profiles_v1',learned:'kg_trial_learn_v1',showEnded:'kg_trial_show_ended',plans:'kg_trial_plans_v1',plan:'kg_trial_plan_v1',cals:'kg_trial_calendars_v1',words:'kg_trial_saved_words_v1',heat:'kg_trial_heat_v1',memos:'kg_trial_memos_v1',siglog:'kg_trial_siglog_v1',ssettings:'kg_search_settings_v1',aliases:'kg_my_aliases_v1',snippets:'kg_snippets_v1',mytt:'kg_mytt_v1',myttpins:'kg_mytt_pins_v1',ttf:'kg_ttf_v1',views:'kg_viewcnt_v1',logs:'kg_eventlog_v1'};
+  var UD_KEYS={want:'kg_trial_want_events_v1',interest:'kg_trial_interest_events_v1',lists:'kg_trial_lists_v1',follows:'kg_trial_follows_v1',prefs:'kg_trial_prefs_v1',prefsMeta:'kg_prefs_meta_v1',profiles:'kg_filter_profiles_v1',learned:'kg_trial_learn_v1',showEnded:'kg_trial_show_ended',plans:'kg_trial_plans_v1',plan:'kg_trial_plan_v1',cals:'kg_trial_calendars_v1',calsDeleted:'kg_trial_calendars_deleted_v1',words:'kg_trial_saved_words_v1',heat:'kg_trial_heat_v1',memos:'kg_trial_memos_v1',siglog:'kg_trial_siglog_v1',ssettings:'kg_search_settings_v1',aliases:'kg_my_aliases_v1',snippets:'kg_snippets_v1',mytt:'kg_mytt_v1',myttpins:'kg_mytt_pins_v1',ttf:'kg_ttf_v1',views:'kg_viewcnt_v1',logs:'kg_eventlog_v1'};
 
   /* 端末ローカル設定のクラウド控え（v588、Kota指摘「ログアウトするとドックなどの設定が戻る」）:
      ドック・上部タブ・画像デザイン・マイTTの表示状態など、従来は同期対象外だった
@@ -718,6 +718,7 @@
       showEnded:localStorage.getItem(UD_KEYS.showEnded)==='1',
       plans:udParse(UD_KEYS.plans,null),
       cals:udArr(udParse(UD_KEYS.cals,[])),
+      calsDeleted:udParse(UD_KEYS.calsDeleted,{}),
       words:udArr(udParse(UD_KEYS.words,[])),
       heat:udParse(UD_KEYS.heat,{}),
       memos:udParse(UD_KEYS.memos,{}),
@@ -793,25 +794,40 @@
     if(!pats.some(function(p){ return String(p.id)===String(act); })) act=(cloud.plans&&cloud.plans.active)||null;
     if(!pats.some(function(p){ return String(p.id)===String(act); })) act=pats.length? pats[0].id : null;
     out.plans={patterns:pats, active:act};
-    var cals=(local.cals||[]).map(udClone);
-    (cloud.cals||[]).forEach(function(row){
+    /* マイタブ（v923）: 削除は墓標（calsDeleted）で伝え、同じタブの競合は
+       updatedAt の新しい方を丸ごと採用する。和集合だけだと削除したタブや
+       外した対象が同期で復活し、20件上限で追加分が落ちていた */
+    var calsDeleted={};
+    [local.calsDeleted, cloud.calsDeleted].forEach(function(m){ if(m && typeof m==='object'){ Object.keys(m).forEach(function(k){ var v=Number(m[k])||0; if(v>(calsDeleted[k]||0)) calsDeleted[k]=v; }); } });
+    var calById={};
+    [cloud.cals, local.cals].forEach(function(arr){ (arr||[]).forEach(function(row){
       if(!row || row.id==null) return;
-      var i=cals.findIndex(function(x){ return String(x.id)===String(row.id); });
-      if(i>=0){
-        cals[i].artists=udUnion(cals[i].artists,row.artists);
-        cals[i].venues=udUnion(cals[i].venues,row.venues);
-        cals[i].organizers=udUnion(cals[i].organizers,row.organizers);
-        cals[i].events=udUnion((cals[i].events||[]).map(String),(row.events||[]).map(String));
-        if(cals[i].conds || row.conds){ var lc=cals[i].conds||{}, rc=row.conds||{}; cals[i].conds={cats:udUnion(lc.cats,rc.cats), kw:lc.kw||rc.kw||"", free:(lc.free||rc.free)?1:0, multi:(lc.multi||rc.multi)?1:0}; }
-        ['fav','want','int','plan','oshiAll','intAll'].forEach(function(k){ cals[i][k]=!!(cals[i][k]||row[k])? 1:0; });
-        /* タブに出す・出さないは端末側の表示の好みとして扱い、この端末で
-           決めた値があればそれを優先する（v722） */
-        if(cals[i].tabHide==null && row.tabHide!=null) cals[i].tabHide=row.tabHide? 1:0;
-        if(!cals[i].name && row.name) cals[i].name=row.name;
+      var id=String(row.id), ex=calById[id];
+      if(!ex){ calById[id]=udClone(row); return; }
+      var et=Number(ex.updatedAt)||0, rt=Number(row.updatedAt)||0;
+      if(rt>et){ calById[id]=udClone(row); return; }
+      if(!et && !rt){
+        ex.artists=udUnion(ex.artists,row.artists);
+        ex.venues=udUnion(ex.venues,row.venues);
+        ex.organizers=udUnion(ex.organizers,row.organizers);
+        ex.events=udUnion((ex.events||[]).map(String),(row.events||[]).map(String));
+        if(ex.conds || row.conds){ var lc=ex.conds||{}, rc=row.conds||{}; ex.conds={cats:udUnion(lc.cats,rc.cats), kw:lc.kw||rc.kw||"", free:(lc.free||rc.free)?1:0, multi:(lc.multi||rc.multi)?1:0}; }
+        ['fav','want','int','plan','oshiAll','intAll'].forEach(function(k){ ex[k]=!!(ex[k]||row[k])? 1:0; });
+        if(ex.tabHide==null && row.tabHide!=null) ex.tabHide=row.tabHide? 1:0;
+        if(!ex.name && row.name) ex.name=row.name;
+        if(!ex.schedules && row.schedules) ex.schedules=udClone(row.schedules);
+        if(!ex.fromStore && row.fromStore) ex.fromStore=row.fromStore;
       }
-      else cals.push(udClone(row));
-    });
-    out.cals=cals.slice(0,20);
+    }); });
+    var calOrder=[]; [local.cals, cloud.cals].forEach(function(arr){ (arr||[]).forEach(function(row){ if(row && row.id!=null && calOrder.indexOf(String(row.id))<0) calOrder.push(String(row.id)); }); });
+    out.cals=calOrder.map(function(id){ return calById[id]; }).filter(function(c){
+      if(!c) return false;
+      var del=calsDeleted[String(c.id)]||0;
+      return !(del && del>=(Number(c.updatedAt)||0));
+    }).slice(0,100);
+    var calDelCutoff=Date.now()-180*24*60*60*1000;
+    Object.keys(calsDeleted).forEach(function(k){ if(calsDeleted[k]<calDelCutoff && !calById[k]) delete calsDeleted[k]; });
+    out.calsDeleted=calsDeleted;
     var words=(local.words||[]).map(udClone).filter(function(x){ return x && x.w; });
     (cloud.words||[]).forEach(function(row){
       if(!row || !row.w) return;
@@ -903,6 +919,7 @@
         safeSet(UD_KEYS.plan, JSON.stringify(ap? (ap.ids||[]) : []));
       }
       if(Array.isArray(d.cals)) safeSet(UD_KEYS.cals, JSON.stringify(d.cals));
+      if(d.calsDeleted && typeof d.calsDeleted==='object') safeSet(UD_KEYS.calsDeleted, JSON.stringify(d.calsDeleted));
       if(Array.isArray(d.words)) safeSet(UD_KEYS.words, JSON.stringify(d.words));
       if(d.heat && typeof d.heat==='object') safeSet(UD_KEYS.heat, JSON.stringify(d.heat));
       if(d.memos && typeof d.memos==='object') safeSet(UD_KEYS.memos, JSON.stringify(d.memos));
