@@ -2028,7 +2028,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v927';
+  window.__kgShell='v928';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -7473,14 +7473,15 @@ window.kgOpenChkList=function(){
    if(x.date!==y.date) return false;
    if(x.eventId&&y.eventId&&String(x.eventId)===String(y.eventId)) return true;
    var nx=normT(x.title), ny=normT(y.title); if(!nx||!ny) return false;
-   var titleEq=nx===ny, titleIn=(nx.indexOf(ny)>=0||ny.indexOf(nx)>=0)&&Math.min(nx.length,ny.length)>=8;
+   var titleEq=nx===ny, titleIn=(nx.indexOf(ny)>=0||ny.indexOf(nx)>=0)&&Math.min(nx.length,ny.length)>=4;
    if(!titleEq&&!titleIn) return false;
    var mx=mins(x.time), my=mins(y.time);
    var timeNear=(mx==null||my==null||Math.abs(mx-my)<=60);
-   var vx=normT(x.venue), vy=normT(y.venue);
+   var vx=normT(String(x.venue||'').replace(/[（(][^）)]*[）)]/g,'')), vy=normT(String(y.venue||'').replace(/[（(][^）)]*[）)]/g,''));
    var venueEq=!!vx&&!!vy&&(vx===vy||vx.indexOf(vy)>=0||vy.indexOf(vx)>=0);
-   if(titleEq&&(timeNear||(venueEq&&(mx==null||my==null||Math.abs(mx-my)<=90)))) return true;
-   if(titleIn&&venueEq&&timeNear) return true;
+   var oneGuide=!!x.eventId!==!!y.eventId;
+   if(titleEq&&(timeNear||venueEq||oneGuide)) return true;
+   if(titleIn&&((venueEq&&timeNear)||(oneGuide&&(mx==null||my==null||Math.abs(mx-my)<=180)))) return true;
    return false;
   }
   for(var i=0;i<b.length;i++){
@@ -7504,6 +7505,12 @@ window.kgOpenChkList=function(){
   var res={matched:0,added:0,updated:0,merged:0};
   if(typeof allEvents==="undefined"||!allEvents.length) return res;
   var b=load(); var changed=false;
+  try{
+   if(!localStorage.getItem('kg_chklist_reset_v928')){
+    b.forEach(function(x){ delete x.doneManual; x.done=false; });
+    localStorage.setItem('kg_chklist_reset_v928','1'); changed=true;
+   }
+  }catch(e){}
   var byId={}; allEvents.forEach(function(ev){ byId[String(ev.id)]=ev; });
   /* 1) 一致するイベントが掲載されたら自動で掲載済みチェック＋不備判別 */
   b.forEach(function(x){
