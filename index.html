@@ -2029,7 +2029,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v956';
+  window.__kgShell='v957';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -7955,7 +7955,7 @@ function kgPickRender(q){
     else if(act==="prof") kgPickOpen("prof");
     else if(act==="admin"){ if(window.kgOpenAdminHub) window.kgOpenAdminHub(); }
     else if(act==="ttctl"){ if(window.kgOpenTtCtl) window.kgOpenTtCtl(); }
-    else if(act==="chklist"){ if(window.kgOpenChkList) window.kgOpenChkList(); }
+    else if(act==="chklist"){ if(typeof kgPanelModeOn==="function" && kgPanelModeOn() && !kgInPanelFrame() && kgPanelOpen({kind:"chklist",title:"イベントチェックリスト"})) return; if(window.kgOpenChkList) window.kgOpenChkList(); }
     else if(act==="calintake"||act==="holds"||act==="check"){
       if(window.kgOpenAdminAct) window.kgOpenAdminAct(act);
     }
@@ -11879,6 +11879,8 @@ function kgPanelOpen(spec){
   if(spec.kind==="event") ifr.src=location.pathname+"?kgpanel=event#/event/"+encodeURIComponent(spec.id);
   else if(spec.kind==="settings") ifr.src=location.pathname+"?kgpanel=settings";
   else if(spec.kind==="editor") ifr.src=location.pathname+"?kgpanel=editor"+(spec.id? "&target="+encodeURIComponent(spec.id):"");
+  else if(spec.kind==="chklist") ifr.src=location.pathname+"?kgpanel=chklist";
+  else if(spec.kind==="calendar") ifr.src=location.pathname+"?kgpanel=calendar";
   else ifr.src=location.pathname+"?kgpanel=home";
   cell.appendChild(head); cell.appendChild(ifr);
   dock.appendChild(cell);
@@ -20448,6 +20450,24 @@ function openSettings(){
   renderSettings();
 }
 window.kgOpenSettings=openSettings;
+if(/[?&]kgpanel=chklist/.test(location.search||"")){
+  var kgPanelChkTries=0;
+  var kgPanelChkTimer=setInterval(function(){
+    kgPanelChkTries++;
+    if(document.getElementById("kgChkOv")){ clearInterval(kgPanelChkTimer); return; }
+    if(kgPanelChkTries>40){ clearInterval(kgPanelChkTimer); return; }
+    if(window.kgOpenChkList) window.kgOpenChkList();
+  },500);
+}
+if(/[?&]kgpanel=calendar/.test(location.search||"")){
+  var kgPanelCalTries=0;
+  var kgPanelCalTimer=setInterval(function(){
+    kgPanelCalTries++;
+    if(typeof view!=="undefined" && view==="calendar"){ clearInterval(kgPanelCalTimer); return; }
+    if(kgPanelCalTries>40){ clearInterval(kgPanelCalTimer); return; }
+    if(typeof allEvents!=="undefined" && allEvents.length){ view="calendar"; render(); }
+  },500);
+}
 if(/[?&]kgpanel=settings/.test(location.search||"")){
   var kgPanelSetTries=0;
   var kgPanelSetTimer=setInterval(function(){
@@ -28900,5 +28920,21 @@ function curatedEditRender(sh, pg){
     navigator.serviceWorker.getRegistrations().then(function(rs){ rs.forEach(function(r){ r.update().catch(function(){}); }); }).catch(function(){});
   }
 })();
+</script>
+<script>
+document.addEventListener("click",function(e){
+  try{
+    if(typeof kgPanelModeOn!=="function"||!kgPanelModeOn()||kgInPanelFrame()) return;
+    if(e.target.closest("#kg-editor-open")){ e.preventDefault(); e.stopPropagation(); kgPanelOpen({kind:"editor",title:"新規登録・修正"}); return; }
+    var vt=e.target.closest('.view-tab[data-view="calendar"]');
+    if(vt){ e.preventDefault(); e.stopPropagation(); kgPanelOpen({kind:"calendar",title:"カレンダー"}); return; }
+  }catch(err){}
+},true);
+window.kgOpenPanelTrio=function(){
+  if(typeof prefs!=="undefined" && (prefs.panelCount||2)<3){ prefs.panelCount=3; try{ savePrefs(); }catch(e){} }
+  kgPanelOpen({kind:"editor",title:"新規登録・修正"});
+  kgPanelOpen({kind:"chklist",title:"イベントチェックリスト"});
+  kgPanelOpen({kind:"calendar",title:"カレンダー"});
+};
 </script>
 </body></html>
