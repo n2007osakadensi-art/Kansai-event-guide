@@ -2028,7 +2028,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v928';
+  window.__kgShell='v929';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -7586,7 +7586,7 @@ window.kgOpenChkList=function(){
    +'<div style="display:flex;gap:10px;align-items:flex-start">'
    +'<input type=checkbox class="kg-chk-box" data-chk='+i+(x.done?' checked':'')+' aria-label="掲載済み">'
    +'<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:700;color:#666;font-variant-numeric:tabular-nums;line-height:1.3">'+esc(tpad(x.time))+'</div>'
-   +'<div style="font-size:'+((x.title||'').length>45?13:(x.title||'').length>30?14:(x.title||'').length>18?15:16)+'px;font-weight:700;line-height:1.3;letter-spacing:-.01em;word-break:break-word;'+(hasDefect(x.defects)?'color:#dc2626;':'')+(x.done?'text-decoration:line-through;':'')+'">'+esc(x.title)+'</div>'
+   +'<div '+(x.eventId?'data-open='+i+' ':'')+'style="font-size:'+((x.title||'').length>45?13:(x.title||'').length>30?14:(x.title||'').length>18?15:16)+'px;font-weight:700;line-height:1.3;letter-spacing:-.01em;word-break:break-word;'+(x.eventId?'cursor:pointer;':'')+(hasDefect(x.defects)?'color:#dc2626;':'')+(x.done?'text-decoration:line-through;':'')+'">'+esc(x.title)+(x.eventId?' <span style="color:#16a34a;font-size:12px;font-weight:700;white-space:nowrap">詳細 ›</span>':'')+'</div>'
    +'<div style="font-size:13px;color:#888;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(x.venue||'会場未入力')+'<span style="color:#bbb"> ・ '+esc(x.cat||'')+'</span></div></div></div>'
    +'<div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-top:8px"><span style="color:#bbb;font-size:11px">不備</span>'
    +[['img','画像'],['tt','タイムテーブル'],['detail','詳細']].map(function(d){ var on=x.defects&&x.defects[d[0]]; return '<button data-defect="'+i+':'+d[0]+'" style="border:1px solid '+(on?'#dc2626':'#e7e7e7')+';background:'+(on?'#fef2f2':'transparent')+';color:'+(on?'#dc2626':'#aaa')+';border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;cursor:pointer">'+d[1]+'</button>'; }).join('')
@@ -7707,6 +7707,26 @@ window.kgOpenChkList=function(){
    alert('マイタブ「'+(cal.name||'')+'」から'+hits.length+'件（新規'+added+'・更新'+updated+'）\n不備の自動判別：画像'+dImg+'件／タイムテーブル'+dTt+'件／詳細'+dDet+'件');
    render('l');
   };
+  ov.querySelectorAll('[data-open]').forEach(function(c){ c.onclick=function(){
+   var b=load(); var x=b[+c.dataset.open]; if(!x||!x.eventId) return;
+   var ev=null; if(typeof allEvents!=="undefined") allEvents.forEach(function(e2){ if(String(e2.id)===String(x.eventId)) ev=e2; });
+   if(!ev){ alert('掲載イベントが見つかりませんでした。データを読み込み直してからもう一度押してください'); return; }
+   var pcWin=window.innerWidth>=700&&typeof prefs!=="undefined"&&(prefs.pcOpenMode==="window"||prefs.pcOpenMode==="panel");
+   if(pcWin){ if(window.openModal) window.openModal(ev); return; }
+   ov._chkScroll=ov.scrollTop;
+   ov.style.display='none';
+   var rb=document.getElementById('kgChkReturn');
+   if(!rb){ rb=document.createElement('button'); rb.id='kgChkReturn'; rb.textContent='‹ チェックリストに戻る'; rb.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));z-index:10000;border:0;background:#16a34a;color:#fff;border-radius:999px;padding:12px 22px;font-size:15px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.3);cursor:pointer'; document.body.appendChild(rb); }
+   rb.style.display='';
+   rb.onclick=function(){
+    rb.style.display='none';
+    try{ if(typeof closeModal==="function") closeModal(); }catch(e){}
+    ov.style.display='';
+    autoSync(); render(); ov.scrollTop=ov._chkScroll||0;
+   };
+   ev._keepInPage=true;
+   try{ if(window.openModal) window.openModal(ev); }finally{ ev._keepInPage=false; }
+  }; });
   if(!ov._chkSwipe){
    ov._chkSwipe=true;
    var sx=0, sy=0, tracking=false;
