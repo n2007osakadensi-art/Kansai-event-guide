@@ -2029,7 +2029,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v968';
+  window.__kgShell='v969';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -7554,6 +7554,17 @@ window.kgOpenChkList=function(){
   });
   /* 2) インポート済みマイタブに新しいイベントが増えたら、不備を判別して自動登録 */
   var scope=null; try{ scope=JSON.parse(localStorage.getItem('kg_chklist_import_v1')||'null'); }catch(e){}
+  if(scope&&scope.cat){
+    var have2={}; b.forEach(function(x){ if(x.eventId) have2[String(x.eventId)]=1; });
+    allEvents.forEach(function(ev){
+     if(!ev.date||ev.date<(scope.from||'0000-01-01')||ev.date>(scope.to||'9999-12-31')) return;
+     if(have2[String(ev.id)]) return;
+     var cats2=[]; try{ cats2=(typeof evCategories==="function")?evCategories(ev):String(ev.category||'').split(/[、,|]/); }catch(e){}
+     if(cats2.indexOf(scope.cat)<0) return;
+     var _def2=evDefectsOf(ev); b.push({date:ev.date,time:evTimeOf(ev),title:ev.title||'',venue:ev.venue||'',cat:scope.cat,done:!hasDefect(_def2),memo:'',eventId:String(ev.id),defects:_def2});
+     have2[String(ev.id)]=1; res.added++; changed=true;
+    });
+  }
   if(scope&&scope.calId&&typeof myCalendars!=="undefined"){
    var cal=null; myCalendars.forEach(function(c){ if(c.id===scope.calId) cal=c; });
    if(cal){
@@ -7659,7 +7670,10 @@ window.kgOpenChkList=function(){
   +((typeof myCalendars!=="undefined"&&myCalendars.length)?myCalendars.map(function(c){return '<option value="'+esc(c.id)+'">'+esc(c.name||'（無題）')+'</option>';}).join(''):'<option value="">マイタブがありません</option>')
   +'</select></div>'
   +'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center"><input id=kgChkFrom type=date class="kg-chk-inp" value="'+esc(ov.dataset.impFrom||'')+'"><span style="color:#aaa">〜</span><input id=kgChkTo type=date class="kg-chk-inp" value="'+esc(ov.dataset.impTo||'')+'"></div>'
-  +'<button id=kgChkImport class="kg-chk-btn" style="width:100%;margin-top:8px">インポート</button></details>'
+  +'<button id=kgChkImport class="kg-chk-btn" style="width:100%;margin-top:8px">インポート</button>'
+  +'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center"><span style="font-size:12px;color:#999">カテゴリで自動反映</span><select id=kgChkCatScope class="kg-chk-inp" style="flex:1;min-width:140px">'
+  +['アイドル','音楽','ダンス','演劇','スポーツ','グルメ','マルシェ','ファッション','お笑い','鉄道','子ども・ファミリー'].map(function(c){return '<option value="'+c+'">'+c+'</option>';}).join('')
+  +'</select><button id=kgChkCatImport class="kg-chk-btn">このカテゴリで開始</button></div></details>'
   +'<details style="background:var(--surface,#fff);border:1px solid #e7e7e7;border-radius:16px;padding:12px 14px;margin-top:8px"><summary style="font-size:14px;font-weight:700;cursor:pointer">貼り付けて一括追加</summary>'
   +'<textarea id=kgChkPaste rows=5 class="kg-chk-inp" style="width:100%;margin-top:10px" placeholder="12月12日（土）&#10;08:10&#10;イベント名&#10;会場名&#10;…時間・イベント名・会場を分けて時間順に並べます"></textarea>'
   +'<div style="display:flex;gap:6px;margin-top:8px"><input id=kgChkBulkCat class="kg-chk-inp" value="アイドル" style="width:110px" aria-label="カテゴリ"><button id=kgChkBulk class="kg-chk-btn" style="flex:1">一括追加</button></div></details>'
@@ -7727,6 +7741,13 @@ window.kgOpenChkList=function(){
    try{ localStorage.setItem('kg_chklist_import_v1',JSON.stringify({calId:cal.id,from:from,to:to})); }catch(e){}
    alert('マイタブ「'+(cal.name||'')+'」から'+hits.length+'件（新規'+added+'・更新'+updated+'）\n不備の自動判別：画像'+dImg+'件／タイムテーブル'+dTt+'件／詳細'+dDet+'件');
    render('l');
+  };
+  ov.querySelector('#kgChkCatImport').onclick=function(){
+   var cat=ov.querySelector('#kgChkCatScope').value;
+   var from=ov.querySelector('#kgChkFrom').value||'0000-01-01';
+   var to=ov.querySelector('#kgChkTo').value||'9999-12-31';
+   try{ localStorage.setItem('kg_chklist_import_v1',JSON.stringify({cat:cat,from:from,to:to})); }catch(e){}
+   var r=autoSync(); alert('カテゴリ「'+cat+'」の自動反映を開始しました（新規'+r.added+'件）'); render('l');
   };
   ov.querySelectorAll('[data-open]').forEach(function(c){ c.onclick=function(){
    var b=load(); var x=b[+c.dataset.open]; if(!x||!x.eventId) return;
