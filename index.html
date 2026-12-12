@@ -2029,7 +2029,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v971';
+  window.__kgShell='v972';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -7553,7 +7553,9 @@ window.kgOpenChkList=function(){
    changed=true;
   });
   /* 2) インポート済みマイタブに新しいイベントが増えたら、不備を判別して自動登録 */
-  var scope=null; try{ scope=JSON.parse(localStorage.getItem('kg_chklist_import_v1')||'null'); }catch(e){}
+  var scopes=[]; try{ scopes=JSON.parse(localStorage.getItem('kg_chklist_imports_v1')||'[]'); if(!Array.isArray(scopes)) scopes=[]; }catch(e){}
+  try{ var _one=JSON.parse(localStorage.getItem('kg_chklist_import_v1')||'null'); if(_one&&_one.calId&&!scopes.some(function(x){return x.calId===_one.calId;})) scopes.push(_one); }catch(e){}
+  scopes.forEach(function(scope){
   if(scope&&scope.cat){
     var have2={}; b.forEach(function(x){ if(x.eventId) have2[String(x.eventId)]=1; });
     allEvents.forEach(function(ev){
@@ -7563,6 +7565,16 @@ window.kgOpenChkList=function(){
      if(cats2.indexOf(scope.cat)<0) return;
      var _def2=evDefectsOf(ev); b.push({date:ev.date,time:evTimeOf(ev),title:ev.title||'',venue:ev.venue||'',cat:scope.cat,done:!hasDefect(_def2),memo:'',eventId:String(ev.id),defects:_def2});
      have2[String(ev.id)]=1; res.added++; changed=true;
+    });
+  }
+  if(scope&&scope.venue){
+    var have3={}; b.forEach(function(x){ if(x.eventId) have3[String(x.eventId)]=1; });
+    allEvents.forEach(function(ev){
+     if(!ev.date||ev.date<(scope.from||'0000-01-01')||ev.date>(scope.to||'9999-12-31')) return;
+     if(have3[String(ev.id)]) return;
+     if(String(ev.venue||'').indexOf(scope.venue)<0) return;
+     var _def3=evDefectsOf(ev); b.push({date:ev.date,time:evTimeOf(ev),title:ev.title||'',venue:ev.venue||'',cat:(ev.category||'').split(/[、,|]/)[0]||'アイドル',done:!hasDefect(_def3),memo:'',eventId:String(ev.id),defects:_def3});
+     have3[String(ev.id)]=1; res.added++; changed=true;
     });
   }
   if(scope&&scope.calId&&typeof myCalendars!=="undefined"){
@@ -7579,6 +7591,7 @@ window.kgOpenChkList=function(){
     });
    }
   }
+  });
   res.merged=mergeDupes(b); if(res.merged) changed=true;
   if(changed) save(b);
   if(res.matched||res.added||res.updated||res.merged){
@@ -7671,7 +7684,7 @@ window.kgOpenChkList=function(){
   +'</select></div>'
   +'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center"><input id=kgChkFrom type=date class="kg-chk-inp" value="'+esc(ov.dataset.impFrom||'')+'"><span style="color:#aaa">〜</span><input id=kgChkTo type=date class="kg-chk-inp" value="'+esc(ov.dataset.impTo||'')+'"></div>'
   +'<button id=kgChkImport class="kg-chk-btn" style="width:100%;margin-top:8px">インポート</button>'
-  +'</details>'
+  +'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center"><span style="font-size:12px;color:#999">会場で自動反映</span><input id=kgChkVenueScope placeholder="会場名" class="kg-chk-inp" style="flex:1;min-width:140px"><button id=kgChkVenueImport class="kg-chk-btn">この会場で開始</button></div></details>'
   +'<details style="background:var(--surface,#fff);border:1px solid #e7e7e7;border-radius:16px;padding:12px 14px;margin-top:8px"><summary style="font-size:14px;font-weight:700;cursor:pointer">貼り付けて一括追加</summary>'
   +'<textarea id=kgChkPaste rows=5 class="kg-chk-inp" style="width:100%;margin-top:10px" placeholder="12月12日（土）&#10;08:10&#10;イベント名&#10;会場名&#10;…時間・イベント名・会場を分けて時間順に並べます"></textarea>'
   +'<div style="display:flex;gap:6px;margin-top:8px"><input id=kgChkBulkCat class="kg-chk-inp" value="アイドル" style="width:110px" aria-label="カテゴリ"><button id=kgChkBulk class="kg-chk-btn" style="flex:1">一括追加</button></div></details>'
@@ -7736,9 +7749,16 @@ window.kgOpenChkList=function(){
     else{ byId[item.eventId]=b.length; byKey[k]=b.length; b.push(item); added++; }
    });
    mergeDupes(b); save(b); ov.dataset.fd=hits[0].date;
-   try{ localStorage.setItem('kg_chklist_import_v1',JSON.stringify({calId:cal.id,from:from,to:to})); }catch(e){}
+   try{ var _sc=[]; try{ _sc=JSON.parse(localStorage.getItem('kg_chklist_imports_v1')||'[]'); }catch(e2){} if(!Array.isArray(_sc)) _sc=[]; _sc=_sc.filter(function(x){return x.calId!==cal.id;}); _sc.push({calId:cal.id,from:from,to:to}); localStorage.setItem('kg_chklist_imports_v1',JSON.stringify(_sc)); localStorage.setItem('kg_chklist_import_v1',JSON.stringify({calId:cal.id,from:from,to:to})); }catch(e){}
    alert('マイタブ「'+(cal.name||'')+'」から'+hits.length+'件（新規'+added+'・更新'+updated+'）\n不備の自動判別：画像'+dImg+'件／タイムテーブル'+dTt+'件／詳細'+dDet+'件');
    render('l');
+  };
+  ov.querySelector('#kgChkVenueImport').onclick=function(){
+   var venue=ov.querySelector('#kgChkVenueScope').value.trim(); if(!venue){ alert('会場名を入れてください'); return; }
+   var from=ov.querySelector('#kgChkFrom').value||'0000-01-01';
+   var to=ov.querySelector('#kgChkTo').value||'9999-12-31';
+   try{ var _sc2=[]; try{ _sc2=JSON.parse(localStorage.getItem('kg_chklist_imports_v1')||'[]'); }catch(e2){} if(!Array.isArray(_sc2)) _sc2=[]; _sc2=_sc2.filter(function(x){return x.venue!==venue;}); _sc2.push({venue:venue,from:from,to:to}); localStorage.setItem('kg_chklist_imports_v1',JSON.stringify(_sc2)); }catch(e){}
+   var r=autoSync(); alert('会場「'+venue+'」の自動反映を開始しました（新規'+r.added+'件）'); render('l');
   };
   ov.querySelectorAll('[data-open]').forEach(function(c){ c.onclick=function(){
    var b=load(); var x=b[+c.dataset.open]; if(!x||!x.eventId) return;
