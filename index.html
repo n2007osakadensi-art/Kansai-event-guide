@@ -2028,7 +2028,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v938';
+  window.__kgShell='v939';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -7381,7 +7381,22 @@ function kgFabMenuRender(){
   var items=kgFabItemsOn();
   var pendCount=0; try{ pendCount=loadPendings().length; }catch(e){}
   menu.innerHTML=items.length? items.map(function(it){
-    if(it.id==="nowstart" && kgNowStartBlocked(window.__kgModalEv)) return '<button type="button" disabled style="opacity:.45">'+it.label+'（開始前）</button>';
+    if(it.id==="nowstart"){
+      if(kgNowStartBlocked(window.__kgModalEv)) return '<button type="button" disabled style="opacity:.45">時間修正（開始前）</button>';
+      var _lbl="時間修正";
+      try{
+        var _ev=window.__kgModalEv;
+        if(_ev){
+          var _ov=JSON.parse(localStorage.getItem('kg_now_override_v1')||'null');
+          var _list=Array.isArray(_ov)?_ov:(_ov?[_ov]:[]);
+          var _hit=null; _list.forEach(function(o){ if(o && String(o.eventId)===String(_ev.id)) _hit=o; });
+          if(_hit && _hit.offsetMin) _lbl=(_hit.offsetMin>0? "押し修正中（+"+_hit.offsetMin+"分）" : "巻き修正中（"+_hit.offsetMin+"分）");
+          else if(_hit && _hit.startedAt) _lbl="時間修正中";
+          else _lbl="オンタイム";
+        }
+      }catch(e){}
+      return '<button type="button" data-fab-act="nowstart">'+_lbl+'</button>';
+    }
     return '<button type="button" data-fab-act="'+it.id+'">'+it.label+(it.id==="pending"&&pendCount?'（'+pendCount+'件）':"")+'</button>';
   }).join("") : '<p style="margin:4px 8px;font-size:13px;color:var(--muted)">項目がありません。設定で追加できます。</p>';
 }
