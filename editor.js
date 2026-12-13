@@ -1843,7 +1843,7 @@ function normalizeTimeLabel(s) {
     } catch (e2) { keSetSending(false); throw e2; }
     if (sentOk) {
       clearDraft();
-      if (stagedImages.length) { stagedImages = []; renderStaged(); }
+      if (stagedImages.length && !attachDropped) { stagedImages = []; renderStaged(); }
       var sendModeNow = pendingSendMode; pendingSendMode = 'send';
       if (sendModeNow === 'next' || sendModeNow === 'nextIncomplete') {
         keNavAfterSend(sendModeNow);
