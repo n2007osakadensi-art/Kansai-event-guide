@@ -2029,7 +2029,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v980';
+  window.__kgShell='v981';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -28922,11 +28922,17 @@ function curatedRender(sh, slug){
       var future=evs.filter(function(ev){ return !isEnded(ev); });
       var past=evs.filter(function(ev){ return isEnded(ev); }).reverse();
       function evRow(ev){
-        return '<div style="border-top:1px solid var(--line);padding:8px 0;cursor:pointer" data-cur-ev="'+esc(String(ev.id))+'"><strong>'+esc(ev.date)+'</strong> '+esc(ev.title)
-          +'<div style="font-size:12.5px;color:var(--muted)">'+esc(ev.venue||"")+' '+esc(ev.timeLabel||"")+(ev.performers? "／"+esc(ev.performers):"")+'</div></div>';
+        var rows=[['日程',ev.date+(ev.dateEnd&&ev.dateEnd!==ev.date?'〜'+ev.dateEnd:'')],['開場 / 開演',ev.timeLabel||''],['料金',ev.price||''],['出演者',ev.performers||''],['主催',ev.organizerName||''],['アクセス',ev.venue||'']].filter(function(r){return r[1];});
+        return '<div style="border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0;cursor:pointer" data-cur-ev="'+esc(String(ev.id))+'">'
+          +(ev.imageUrl?'<img src="'+esc(ev.imageUrl)+'" alt="" style="width:100%;max-height:240px;object-fit:cover;border-radius:10px;margin-bottom:8px">':'')
+          +'<div style="font-size:17px;font-weight:800">'+esc(ev.title)+'</div>'
+          +rows.map(function(r){ return '<div style="display:flex;gap:10px;font-size:13.5px;margin-top:4px"><span style="color:var(--muted);min-width:84px">'+r[0]+'</span><span>'+esc(r[1])+'</span></div>'; }).join('')
+          +'<div style="margin-top:8px;font-weight:800;color:var(--accent)">LIVE UP ›</div></div>';
       }
-      if(future.length){ h+='<h3 style="margin:20px 0 8px">開催予定（'+future.length+'件）</h3>'+future.map(evRow).join(""); }
-      if(past.length){ h+='<h3 style="margin:20px 0 8px">過去イベント（アーカイブ・'+past.length+'件）</h3>'+past.map(evRow).join(""); }
+      h+='<div style="display:flex;gap:6px;overflow-x:auto;margin:18px 0 4px;scrollbar-width:none">'
+        +[['future','開催予定 '+future.length],['past','開催されたイベント '+past.length],['venue','会場']].map(function(t){ return '<button type="button" class="mini-btn" data-cur-tab="'+t[0]+'">'+t[1]+'</button>'; }).join('')+'</div>';
+      h+='<div data-cur-pane="future">'+(future.length?future.map(evRow).join(""):'<p style="color:var(--muted)">開催予定はありません。</p>')+'</div>';
+      h+='<div data-cur-pane="past" style="display:none">'+(past.length?past.map(evRow).join(""):'<p style="color:var(--muted)">過去イベントはありません。</p>')+'</div>';
       /* 会場・アーティストDBとの紐付け: 検索語と開催実績から集める */
       var venueSet={}, artistSet={};
       evs.forEach(function(ev){
@@ -28934,6 +28940,7 @@ function curatedRender(sh, slug){
         String(ev.performers||"").split(/[、,／/]/).forEach(function(n){ n=n.trim(); if(n) artistSet[n]=1; });
       });
       var venueNames=Object.keys(venueSet), artistNames=Object.keys(artistSet).slice(0,80);
+      h+='<div data-cur-pane="venue" style="display:none">';
       if(venueNames.length){
         h+='<h3 style="margin:20px 0 8px">会場</h3><div style="display:flex;flex-wrap:wrap;gap:6px">'
           +venueNames.map(function(n){ return '<button type="button" class="mini-btn" data-cur-venue="'+esc(n)+'">'+esc(n)+'</button>'; }).join("")+'</div>';
@@ -28942,6 +28949,7 @@ function curatedRender(sh, slug){
         h+='<h3 style="margin:20px 0 8px">出演者</h3><div style="display:flex;flex-wrap:wrap;gap:6px">'
           +artistNames.map(function(n){ return '<button type="button" class="mini-btn" data-cur-artist="'+esc(n)+'">'+esc(n)+'</button>'; }).join("")+'</div>';
       }
+      h+='</div>';
       var links=String(pg.links||"").split(/\n+/).map(function(x){ return x.trim(); }).filter(Boolean);
       if(links.length){
         h+='<h3 style="margin:20px 0 8px">公式リンク</h3>'+links.map(function(u){
@@ -28961,6 +28969,9 @@ function curatedRender(sh, slug){
   sh.querySelectorAll("[data-cur-ev]").forEach(function(el){ el.onclick=function(){ var ev=allEvents.find(function(x){ return String(x.id)===el.getAttribute("data-cur-ev"); }); if(ev){ sh.remove(); openModal(ev); } }; });
   sh.querySelectorAll("[data-cur-venue]").forEach(function(el){ el.onclick=function(){ sh.remove(); openDirDetail("venue", el.getAttribute("data-cur-venue")); }; });
   sh.querySelectorAll("[data-cur-artist]").forEach(function(el){ el.onclick=function(){ sh.remove(); openDirDetail("artist", resolveArtistName(el.getAttribute("data-cur-artist"))); }; });
+  sh.querySelectorAll("[data-cur-tab]").forEach(function(b){ b.onclick=function(){ var k=b.getAttribute("data-cur-tab"); sh.querySelectorAll("[data-cur-pane]").forEach(function(pn){ pn.style.display=pn.getAttribute("data-cur-pane")===k?"":"none"; }); }; });
+  var _csx=null; sh.addEventListener("touchstart",function(e){ _csx=e.changedTouches[0].clientX; },{passive:true});
+  sh.addEventListener("touchend",function(e){ if(_csx==null) return; var dx=e.changedTouches[0].clientX-_csx; _csx=null; if(Math.abs(dx)<60) return; var order=["future","past","venue"]; var cur="future"; sh.querySelectorAll("[data-cur-pane]").forEach(function(pn){ if(pn.style.display!=="none") cur=pn.getAttribute("data-cur-pane"); }); var nxt=order[order.indexOf(cur)+(dx<0?1:-1)]; if(nxt){ var btn=sh.querySelector('[data-cur-tab="'+nxt+'"]'); if(btn) btn.click(); } },{passive:true});
   var nw=sh.querySelector("#kgCurNew"); if(nw) nw.onclick=function(){ curatedEditRender(sh, null); };
   var ed=sh.querySelector("#kgCurEdit"); if(ed) ed.onclick=function(){ curatedEditRender(sh, (curatedRows||[]).find(function(x){ return x.slug===slug; })); };
 }
