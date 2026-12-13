@@ -2029,7 +2029,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v978';
+  window.__kgShell='v979';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -7676,6 +7676,7 @@ window.kgOpenChkList=function(){
      +(sec.idx.length?sec.idx.map(itemHTML).join(''):'<div style="color:#aaa;font-size:13px;text-align:center;padding:14px">この日の項目はありません</div>');
    }).join('')
    :'<div style="background:var(--surface,#fff);border:1px solid #e7e7e7;border-radius:16px;padding:20px;color:#888;font-size:13px;text-align:center;margin-top:12px">項目はまだありません<br>下の追加から入れてください</div>')
+  +'<div style="display:flex;gap:6px;margin:10px 0 2px"><button id=kgChkCsv class="kg-chk-btn" style="flex:1">CSV書き出し</button><button id=kgChkAiCopy class="kg-chk-btn" style="flex:1">AI用にコピー</button></div>'
   +'<div style="color:#bbb;font-size:11px;text-align:center;margin:10px 0 2px">左右スワイプで日付切替</div>'
   +'<details open style="background:var(--surface,#fff);border:1px solid #e7e7e7;border-radius:16px;padding:12px 14px;margin-top:8px"><summary style="font-size:14px;font-weight:700;cursor:pointer">マイタブからインポート</summary>'
   +'<div style="color:#999;font-size:12px;margin-top:6px;line-height:1.5">カレンダーのマイタブのイベントを、時間・イベント名・会場つきで取り込みます。画像・タイムテーブル・詳細の不備は自動判別します（あとからタップで直せます）。</div>'
@@ -7759,6 +7760,21 @@ window.kgOpenChkList=function(){
    var to=ov.querySelector('#kgChkTo').value||'9999-12-31';
    try{ var _sc2=[]; try{ _sc2=JSON.parse(localStorage.getItem('kg_chklist_imports_v1')||'[]'); }catch(e2){} if(!Array.isArray(_sc2)) _sc2=[]; _sc2=_sc2.filter(function(x){return x.venue!==venue;}); _sc2.push({venue:venue,from:from,to:to}); localStorage.setItem('kg_chklist_imports_v1',JSON.stringify(_sc2)); }catch(e){}
    var r=autoSync(); alert('会場「'+venue+'」の自動反映を開始しました（新規'+r.added+'件）'); render('l');
+  };
+  function chkStatus(x){ if(x.done) return '修正完了（チェック済み）'; if(x.eventId) return '掲載済み・不備あり'; return '未掲載'; }
+  function chkRows(){ return load().slice().sort(function(p,q){ return (p.date||'').localeCompare(q.date||'')||String(p.time||'').localeCompare(String(q.time||'')); }); }
+  ov.querySelector('#kgChkCsv').onclick=function(){
+   var rows=[['日付','時間','イベント名','会場','カテゴリ','状態','不備','メモ','イベントID']];
+   chkRows().forEach(function(x){ var d=x.defects||{}; var def=[d.img?'画像':'',d.tt?'タイムテーブル':'',d.detail?'詳細':''].filter(Boolean).join('・'); rows.push([x.date||'',x.time||'',x.title||'',x.venue||'',x.cat||'',chkStatus(x),def,x.memo||'',x.eventId||'']); });
+   var csv='\ufeff'+rows.map(function(r){ return r.map(function(c){ return '"'+String(c).replace(/"/g,'""')+'"'; }).join(','); }).join('\r\n');
+   var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download='event-checklist.csv'; a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); },1000);
+  };
+  ov.querySelector('#kgChkAiCopy').onclick=function(){
+   var lines=['関西イベントガイド チェックリスト','状態は 未掲載／掲載済み・不備あり／修正完了（チェック済み） の3区分です。未掲載と不備を調べてください。',''];
+   chkRows().forEach(function(x){ var d=x.defects||{}; var def=[d.img?'画像':'',d.tt?'タイムテーブル':'',d.detail?'詳細':''].filter(Boolean).join('・'); lines.push([x.date||'',x.time||'',x.title||'',x.venue||'',chkStatus(x),def?'不備:'+def:'',x.memo?'メモ:'+x.memo:''].filter(Boolean).join(' | ')); });
+   var txt=lines.join('\n');
+   if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function(){ alert('AI用にコピーしました'); });
+   else prompt('コピーしてください',txt);
   };
   ov.querySelectorAll('[data-open]').forEach(function(c){ c.onclick=function(){
    var b=load(); var x=b[+c.dataset.open]; if(!x||!x.eventId) return;
