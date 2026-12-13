@@ -3975,7 +3975,8 @@ function normalizeTimeLabel(s) {
       var _try = 0;
       var _iv = setInterval(function () {
         _try++;
-        if ($('ke-target').value !== String(id) || $('ke-title').value || _try > 40) { clearInterval(_iv); return; }
+        if ($('ke-title').value || _try > 40) { clearInterval(_iv); return; }
+        $('ke-kind').value = 'edit'; $('ke-target').value = String(id);
         loadTarget();
       }, 750);
     }
