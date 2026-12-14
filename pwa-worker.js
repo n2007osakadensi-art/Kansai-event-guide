@@ -10,7 +10,7 @@
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v1019';
+var CACHE_NAME=CACHE_PREFIX+'v1020';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
@@ -151,15 +151,10 @@ self.addEventListener('fetch',function(event){
       var hitPart=await cached(request,cache,false);
       if(hitPart) return hitPart;
     }
-    if(isNavigation){
-      var hitNav=await cached(request,cache,true);
-      if(hitNav){
-        event.waitUntil((async function(){
-          try{ var r3=await fetch(new Request(request,{cache:'reload'})); if(r3&&r3.ok&&r3.type==='basic'){ await cache.put(request,r3.clone()); await cache.put(absolute('./index.html'),r3.clone()); } }catch(e){}
-        })());
-        return hitNav;
-      }
-    }
+    /* 画面遷移はネットワーク優先（v1020）: 従来は保存済み画面を即返して
+       裏で取り直す形で、常に1回前の起動の版が表示され、公開しても
+       端末では変わらない状態が続いた。まず最新を取りに行き、取れない
+       とき（オフライン・4秒超過）だけ保存済み画面へ落とす */
     try{
       /* JS/CSS/データ等の部品ファイルは、現行バージョンのキャッシュを最優先する。
          ネットワーク優先だと GitHub Pages の HTTPキャッシュ (max-age=600) が
@@ -174,7 +169,7 @@ self.addEventListener('fetch',function(event){
       var response;
       if(isNavigation && self.AbortController){
         var ac=new AbortController();
-        var ft=setTimeout(function(){ ac.abort(); }, 10000);
+        var ft=setTimeout(function(){ ac.abort(); }, 4000);
         try{ response=await fetch(fetchReq,{signal:ac.signal}); }
         finally{ clearTimeout(ft); }
       } else {
@@ -182,6 +177,21 @@ self.addEventListener('fetch',function(event){
       }
       if(response&&response.ok&&response.type==='basic'){
         try{
+          if(isNavigation){
+            /* 新版の画面を受け取ったら、旧版の部品キャッシュを消してから返す。
+               残すと新しい画面＋古い部品の混在になり、版は上がったのに
+               機能が無い状態になる。部品はキャッシュに無ければ取り直される */
+            var navTxt=await response.clone().text();
+            var navM=navTxt.match(/__kgShell='(v\d+)'/);
+            if(navM && CACHE_NAME!==CACHE_PREFIX+navM[1]){
+              var keep=CACHE_PREFIX+navM[1];
+              var names2=await caches.keys();
+              await Promise.all(names2.map(function(n){
+                return n.indexOf(CACHE_PREFIX)===0&&n!==keep?caches.delete(n):Promise.resolve(false);
+              }));
+              return response;
+            }
+          }
           await cache.put(request,response.clone());
           if(isNavigation)await cache.put(absolute('./index.html'),response.clone());
         }catch(ignore){}

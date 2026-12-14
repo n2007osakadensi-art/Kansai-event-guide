@@ -2029,7 +2029,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1019';
+  window.__kgShell='v1020';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -8020,16 +8020,39 @@ function kgPickRender(q){
     }catch(e){}
     try{ if(window.innerWidth<1200 && location.hash) localStorage.setItem('kg_last_page_v1', location.hash); }catch(e){}
     try{
-      if(!window.__kgVerChecked){ window.__kgVerChecked=true;
-        fetch('./pwa-worker.js?check='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
-          var m=t.match(/CACHE_PREFIX\+'(v\d+)'/);
-          var lastReload=0; try{ lastReload=Number(localStorage.getItem('kg_ver_reload_at')||0); }catch(e){}
-          if(m && m[1]!==window.__kgShell && Date.now()-lastReload>10*60*1000){
-            try{ localStorage.setItem('kg_ver_reload_at', String(Date.now())); }catch(e){}
+      /* 版ずれ確認（v1020）: 従来は起動時に1回だけ確認し、再読み込みも
+         10分に1回まで抑制していたため、開きっぱなし・PWA復帰では新版に
+         切り替わらなかった。5分ごと＋画面復帰時に確認し、新版があれば
+         入力中でない限り即切り替える。抑制は同一版への無限再読み込み
+         防止の60秒だけ */
+      if(!window.__kgVerCheckInit){ window.__kgVerCheckInit=true;
+        window.__kgVerCheck=function(){
+          if(Date.now()-(window.__kgVerCheckedAt||0)<60*1000) return;
+          window.__kgVerCheckedAt=Date.now();
+          fetch('./pwa-worker.js?check='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
+            var m=t.match(/CACHE_PREFIX\+'(v\d+)'/);
+            if(!m || m[1]===window.__kgShell) return;
+            var target=m[1], lastTarget='', lastAt=0;
+            try{ lastTarget=localStorage.getItem('kg_ver_reload_target')||''; lastAt=Number(localStorage.getItem('kg_ver_reload_at')||0); }catch(e){}
+            if(lastTarget===target && Date.now()-lastAt<60*1000) return;
+            var ae=document.activeElement;
+            var editing=ae && (ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||ae.tagName==='SELECT'||ae.isContentEditable);
+            var editorEl=document.getElementById('kg-editor');
+            if(editorEl && editorEl.offsetParent!==null) editing=true;
+            if(editing){
+              if(window.__kgVerToasted!==target){ window.__kgVerToasted=target; try{ toast('新しい版（'+target+'）があります。入力を終えると自動で切り替わります'); }catch(e){} }
+              window.__kgVerCheckedAt=Date.now()-30*1000; /* 30秒後に再判定 */
+              return;
+            }
+            try{ localStorage.setItem('kg_ver_reload_target', target); localStorage.setItem('kg_ver_reload_at', String(Date.now())); }catch(e){}
             if(window.caches) caches.keys().then(function(ns){ return Promise.all(ns.filter(function(n){ return n.indexOf('kg-event-guide-shell-')===0; }).map(function(n){ return caches.delete(n); })); }).then(function(){ location.reload(); });
             else location.reload();
-          }
-        }).catch(function(){});
+          }).catch(function(){});
+        };
+        document.addEventListener('visibilitychange', function(){ if(!document.hidden && window.__kgVerCheck) window.__kgVerCheck(); });
+        window.__kgVerCheck();
+      } else if(Date.now()-(window.__kgVerCheckedAt||0)>=5*60*1000 && window.__kgVerCheck){
+        window.__kgVerCheck();
       }
     }catch(e){}
     var el=document.getElementById("kgTtTimer"); if(!el) return;
@@ -9203,14 +9226,20 @@ window.kgAfterOwnSave=function(){
     return setTimeout(function(){ if(navigator.onLine) startNetworkLoad(true); }, ms);
   });
 };
-function kgTryReconnectRefresh(){
+function kgTryReconnectRefresh(minAgeMin){
   if(!navigator.onLine) return;
   if(!allEvents || !allEvents.length) return;
-  if(Date.now()-(window.__kgDataAt||0) >= 20*60000){
-    window.__kgDataAt=Date.now(); /* 連続発火の防止。失敗しても次回の前面復帰で再判定する */
+  /* v1020: 従来は前面復帰でも20分以上古いときだけ取り直し、削除・変更が
+     端末ごとにずれて見えた。復帰時は2分、開きっぱなしでも10分で取り直す。
+     取得時刻（__kgDataAt）は成功時だけ更新し、試行時刻は別に持つ
+     （失敗を成功扱いにして次の取り直しを止めない） */
+  if(Date.now()-(window.__kgDataAt||0) >= (minAgeMin||2)*60000
+     && Date.now()-(window.__kgDataTryAt||0) >= 60*1000){
+    window.__kgDataTryAt=Date.now();
     startNetworkLoad(true);
   }
 }
+setInterval(function(){ if(!document.hidden) kgTryReconnectRefresh(10); }, 60*1000);
 window.addEventListener("online", function(){ kgNetBarRender(); kgTryReconnectRefresh(); });
 window.addEventListener("offline", function(){ kgNetBarRender(); });
 document.addEventListener("visibilitychange", function(){ if(!document.hidden){ kgNetBarRender(); kgTryReconnectRefresh(); } });
@@ -17083,8 +17112,9 @@ h+=row("PWAの更新管理", (navigator.serviceWorker&&navigator.serviceWorker.c
 h+=row("管理者モード", kgAdminOn()?"オン":"オフ", !kgAdminOn());
 h+=row("公開中イベント", evs.length+"件", evs.length<1000);
 var dataAge=window.__kgDataAt?Math.floor((Date.now()-window.__kgDataAt)/60000):null;
-h+=row("データの取得時刻", window.__kgDataAt?new Date(window.__kgDataAt).toLocaleString("ja-JP")+"（"+dataAge+"分前）":"不明", dataAge===null||dataAge>20);
-if(dataAge!==null&&dataAge>20) h+='<p style="color:#d32f2f;font-weight:700">古いデータを表示している可能性があります。最新を取り直してください。</p>';
+h+=row("データの取得時刻", window.__kgDataAt?new Date(window.__kgDataAt).toLocaleString("ja-JP")+"（"+dataAge+"分前）":"不明", dataAge===null||dataAge>10);
+if(dataAge!==null&&dataAge>10) h+='<p style="color:#d32f2f;font-weight:700">古いデータを表示している可能性があります。最新を取り直してください。</p>';
+h+='<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 2px;border-bottom:1px solid var(--line)"><span>公開されている最新版</span><b id="dbgLatestVer">確認中…</b></div>';
 h+='<button type="button" class="mini-btn" onclick="try{localStorage.removeItem(\'kg_data_cache_v1\')}catch(e){} location.reload()">最新データを取り直す</button>';
 h+=row("本日のイベント", todayCount+"件（タイムテーブルあり "+ttToday+"件）");
 h+=row("IDの重複", dupId+"件", dupId>0);
@@ -17109,6 +17139,14 @@ if(gb) gb.onclick=function(){
     .catch(function(){ el.innerHTML='<span style="color:#d32f2f">GAS接続：応答なし。GAS貼り替えが済んでいない可能性があります</span>'; });
 };
 var rb=p.querySelector("[data-debug-reload]"); if(rb) rb.onclick=renderDebugCheck;
+fetch('./pwa-worker.js?check='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
+  var el2=document.getElementById("dbgLatestVer"); if(!el2) return;
+  var m2=t.match(/CACHE_PREFIX\+'(v\d+)'/);
+  if(!m2){ el2.textContent="確認できませんでした"; return; }
+  var same=(m2[1]===(window.__kgShell||""));
+  el2.textContent=m2[1]+(same?"（この端末と一致）":"（この端末は旧版です）");
+  if(!same) el2.style.color="#d32f2f";
+}).catch(function(){ var el3=document.getElementById("dbgLatestVer"); if(el3) el3.textContent="確認できませんでした（通信）"; });
 }
 function renderAdminHub(){
 var p=document.getElementById("admPanel"); if(!p) return;
@@ -20955,7 +20993,7 @@ function renderSettings(){
   if(kgAdminOn()) h+=goRow("chglog", "更新履歴（管理者）", "外部AIやフォームなど、第三者の更新がいつ・誰で・何件あったかを確認できます");
   if(kgAdminOn()) h+=goRow("admintoken", "管理トークン（管理者）", "ゲートウェイ直接送信の本人確認の鍵を、この端末に設定します");
   if(kgAdminOn()) h+=goRow("defects", "イベント管理（管理者）", "全イベントを検索して編集できます。不備のある公演には印が付きます");
-  h+='<div style="font-size:12.5px;color:var(--muted);line-height:1.6">バージョン '+(window.__kgShell||"")+'／イベント '+allEvents.length+'件</div>';
+  h+='<div style="font-size:12.5px;color:var(--muted);line-height:1.6">バージョン '+(window.__kgShell||"")+'／イベント '+allEvents.length+'件／データ '+(window.__kgDataAt?kgFmtDataAt(window.__kgDataAt)+' 取得（'+Math.floor((Date.now()-window.__kgDataAt)/60000)+'分前）':'取得時刻不明')+'</div>';
   h+='<div class="set-sec">案内</div>';
   h+=goRow("help", "使い方を開く", "機能ごとの説明と、サンプルアカウントの見本があります");
   h+=goRow("imghub", "画像スタジオ", "スケジュール・マイTT・回しプラン・ふりかえり・履歴書の画像作成と保存はここから");
