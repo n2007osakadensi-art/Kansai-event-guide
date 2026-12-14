@@ -2029,7 +2029,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1018';
+  window.__kgShell='v1019';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -5958,6 +5958,7 @@ function searchHayOwn(ev){
    全日に当たる検索では null（従来どおり期間全体でヒット）。
    contentPass の期間判定でだけ使い、掲載・表示の仕組みは変えない */
 function segDatesForQuery(ev){
+  if(!ev.dateEnd || ev.dateEnd<=ev.date) return null;
   var days=dayEventsOf(ev);
   if(!days.length) return null;
   var raw=String(query||"").trim(); if(!raw) return null;
@@ -11599,10 +11600,13 @@ function dayEventsOf(ev){
   if(!ev) return [];
   var mode=(typeof prefs!=="undefined" && prefs && prefs.periodDateRows) || "legacy";
   var dsm=detailDaySwitchMode(ev);
-  var dkey=mode+"|"+dsm;
+  var dkey=mode+"|"+dsm+"|"+((typeof allEvents!=="undefined" && allEvents)? allEvents.length:0);
   if(ev._dayEvs!==undefined && ev._dayEvsMode===dkey) return ev._dayEvs;
-  if(!ev.dateEnd || ev.dateEnd<=ev.date){ ev._dayEvs=[]; ev._dayEvsMode=dkey; return ev._dayEvs; }
   if(dsm==="single"){ ev._dayEvs=[]; ev._dayEvsMode=dkey; return ev._dayEvs; }
+  if(!ev.dateEnd || ev.dateEnd<=ev.date){
+    var sout=seriesDayEvents(ev);
+    ev._dayEvs=sout; ev._dayEvsMode=dkey; return ev._dayEvs;
+  }
   var out=relatedEventsOf(ev).filter(function(e2){
     return e2.date>=ev.date && e2.date<=ev.dateEnd && (!e2.dateEnd || e2.dateEnd<ev.dateEnd || e2.date>ev.date);
   });
@@ -11613,6 +11617,40 @@ function dayEventsOf(ev){
   out.sort(function(a,b){ if(a.date!==b.date) return a.date<b.date?-1:1; var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin; return as-bs; });
   ev._dayEvs=out; ev._dayEvsMode=dkey;
   return out;
+}
+/* 公認ストリートライブのシリーズ切り替え（v1019、Kota指示 2026-12-15）:
+   MUSIC BUSKER IN UMEKITA と KOBEまちなかパフォーマンスは期間イベントでは
+   なく、日ごと・出演者ごとの単日レコードの集まり。詳細の中でFM802型に
+   日付を切り替えられるよう、同シリーズの単日レコードを日付ごとに束ねる。
+   対象はこの2シリーズだけ（他の日付別レコード型へは広げない）。
+   一覧の展開・検索の日絞りには使わない（詳細内だけ）。 */
+function seriesKeyOf(ev){
+  var t=String((ev&&ev.title)||"").replace(/^【[^】]+】/,"");
+  if(/^MUSIC BUSKER IN UMEKITA[：:]/.test(t)) return "busker";
+  if(/^KOBE ?まちなかパフォーマンス[：: 　]/.test(t)) return "kobe-machinaka";
+  return "";
+}
+function seriesDayEvents(ev){
+  var key=seriesKeyOf(ev);
+  if(!key || typeof allEvents==="undefined" || !allEvents || !allEvents.length) return [];
+  var today=(typeof todayStr==="function")? todayStr() : "";
+  var byDate={}, order=[];
+  allEvents.forEach(function(e2){
+    if(!e2 || !e2.date || (e2.dateEnd && e2.dateEnd>e2.date)) return;
+    if(seriesKeyOf(e2)!==key) return;
+    if(today && e2.date<today && e2.date!==ev.date) return;
+    var d=byDate[e2.date];
+    if(!d){ d={ id:"", _synthetic:true, _series:true, date:e2.date, timeLabel:"", _perfList:[], _texts:[], _seriesIds:[], description:"" }; byDate[e2.date]=d; order.push(d); }
+    d._seriesIds.push(String(e2.id));
+    (e2._perfList||[]).forEach(function(n){ if(n && d._perfList.indexOf(n)<0) d._perfList.push(n); });
+    var who=(e2._perfList&&e2._perfList.length)? e2._perfList.join("／") : String(e2.title||"").replace(/^【[^】]+】/,"").replace(/^[^：:]+[：:]/,"");
+    var line=((e2.timeLabel)? e2.timeLabel+" ":"")+who+((e2.venue)? " ＠"+e2.venue:"");
+    if(/^【中止】/.test(String(e2.title||""))) line="【中止】"+line;
+    d._texts.push(line);
+    if(!d.timeLabel && e2.timeLabel) d.timeLabel=e2.timeLabel;
+  });
+  order.sort(function(a,b){ return a.date<b.date? -1 : a.date>b.date? 1:0; });
+  return order.length>=2? order : [];
 }
 /* 日別公演を持たない期間イベントでは、タイムテーブル内の日付入り行
    （ロングラン公演の形式）から日程ごとの内容を組み立てる（v665）。
@@ -11712,7 +11750,7 @@ function synthSelectedDayEvents(ev){
 function expandSplitDays(list){
   var out=[];
   list.forEach(function(ev){
-    var syn=dayEventsOf(ev).filter(function(d){ return d._synthetic; });
+    var syn=dayEventsOf(ev).filter(function(d){ return d._synthetic && !d._series; });
     if(!syn.length){ out.push(ev); return; }
     var hit=ev._segHit;
     var pushed=0;
@@ -11800,6 +11838,9 @@ function dayBodyHTML(dev){
       h+='<div style="margin-top:8px"><span style="font-size:12.5px;color:var(--muted)">出演者</span><div class="perf-list" style="margin-top:4px">'+dev._perfList.map(function(p){ return '<span class="perf" style="cursor:default">'+esc(p)+'</span>'; }).join("")+'</div></div>';
     }
     h+='<div class="tt" style="margin-top:10px">'+dev._texts.map(function(t){ return '<div class="tt-row"><span>'+esc(t)+'</span></div>'; }).join("")+'</div>';
+    if(dev._seriesIds && dev._seriesIds.length){
+      h+='<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px">'+dev._seriesIds.map(function(sid){ return '<button type="button" class="mini-btn" data-dayopen="'+esc(sid)+'">この日の公演を単独で開く</button>'; }).join("")+'</div>';
+    }
     return h+'</div>';
   }
   if(dev._perfList && dev._perfList.length){
