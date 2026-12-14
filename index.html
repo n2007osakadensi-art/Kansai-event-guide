@@ -2029,7 +2029,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1011';
+  window.__kgShell='v1012';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -4060,8 +4060,17 @@ function perfShowsOf(ev){
       var p=descRowParts(row);
       var dm=String(p.time||"").match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
       if(!dm) dm=String(p.text||"").match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
-      if(!dm) return;
-      var date=dm[1]+"-"+String(dm[2]).padStart(2,"0")+"-"+String(dm[3]).padStart(2,"0");
+      var date=null;
+      if(dm) date=dm[1]+"-"+String(dm[2]).padStart(2,"0")+"-"+String(dm[3]).padStart(2,"0");
+      else{
+        var mm=String(p.time||"").match(/(?:^|[^\d])(\d{1,2})[\/月](\d{1,2})日?/) || String(p.text||"").match(/(?:^|[^\d])(\d{1,2})[\/月](\d{1,2})日?/);
+        if(mm && ev.date){
+          var y=+ev.date.slice(0,4), cand=y+"-"+String(mm[1]).padStart(2,"0")+"-"+String(mm[2]).padStart(2,"0");
+          if(ev.dateEnd && cand<ev.date) cand=(y+1)+"-"+cand.slice(5);
+          if(cand>=ev.date && (!ev.dateEnd || cand<=ev.dateEnd)) date=cand;
+        }
+      }
+      if(!date) return;
       var tm=String(p.time||"").match(/(\d{1,2})[:：](\d{2})/) || String(p.text||"").match(/(\d{1,2})[:：](\d{2})/);
       out.push({date:date, min:tm?(+tm[1])*60+(+tm[2]):null, time:tm?tm[1]+":"+tm[2]:"", text:p.text||""});
     });
