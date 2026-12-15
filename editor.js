@@ -741,6 +741,10 @@
     venueCanon = {};
     var aliasOwner = {};
     venueKeys.forEach(function (k) { var al = (venueProfByKey[k] && venueProfByKey[k].al) || []; al.forEach(function (a) { if (!(a in aliasOwner)) aliasOwner[a] = k; }); });
+    /* 別名が別キーの正式名そのものなら、正式名のキーを正とする。
+       例: 御堂筋・なんば広場の別名「なんば広場」で正式キー
+       「なんば広場（大阪市中央区）」が寄せられ自動変換されていた */
+    venueKeys.forEach(function (k) { var np = venueNamePart(k); if (aliasOwner[np] && aliasOwner[np] !== k) aliasOwner[np] = k; });
     venueKeys.forEach(function (k) { var o = aliasOwner[venueNamePart(k)]; if (o && o !== k) venueCanon[k] = o; });
     venueKeys.forEach(function (k) {
       if (venueCanon[k] || !/（[^（）]+）$/.test(k)) return;

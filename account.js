@@ -1426,6 +1426,12 @@
   }
   /* 編集送信の管理者本人確認用（2026-12-10）: ログイン中 Google の ID トークンを返す */
   window.kgCurrentIdToken = async function () {
+    /* パネル・子ウィンドウでは元画面のログインからトークンを借りる */
+    try {
+      if (/[?&](kewin=1|kgpanel=)/.test(location.search||'') && window.parent && window.parent !== window && typeof window.parent.kgCurrentIdToken === 'function') {
+        return await window.parent.kgCurrentIdToken();
+      }
+    } catch (e) {}
     try {
       var u = fbUser || (client && client.auth ? client.auth.currentUser : null);
       if (!u) return '';
