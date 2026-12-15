@@ -2081,7 +2081,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1059';
+  window.__kgShell='v1060';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -4025,8 +4025,23 @@ function splitPerfs(s){
 function parseDesc(desc){
   if(!desc) return null;
   var s=String(desc).trim();
-  if(s.charAt(0)!=="{") return null;
-  try{ var o=JSON.parse(s); if(o && Array.isArray(o.rows)) return o; }catch(e){}
+  if(s.charAt(0)==="{"){
+    try{ var o=JSON.parse(s); if(o && Array.isArray(o.rows)) return o; }catch(e){}
+    return null;
+  }
+  /* 平文詳細の中のタイムテーブル行（例: ・16:30-16:50 名前（並行 16:55-17:55 A））を
+     表として表示する（2026-12-16 Kota指摘: ギガソニmini in 大阪のTTが崩れて見えた。
+     仮表示で重ねた平文TTがそのまま文章表示になっていた） */
+  var lines=s.split(/\r?\n/), rows=[], rest=[], inTt=false;
+  lines.forEach(function(line){
+    var t=line.trim();
+    if(/^【タイムテーブル/.test(t)){ inTt=true; return; }
+    if(inTt && /^【.+】/.test(t)) inTt=false;
+    var m=inTt? t.match(/^[・\-\s]*(\d{1,2})[:：](\d{2})\s*[〜～~\-－–—]\s*(\d{1,2})[:：](\d{2})[\s　]+(.+)$/) : null;
+    if(m){ rows.push([m[1]+":"+m[2]+" - "+m[3]+":"+m[4], m[5].trim()]); return; }
+    rest.push(line);
+  });
+  if(rows.length>=3) return {rows:rows, note:rest.join("\n").trim()};
   return null;
 }
 /* 説明文JSONの1行を {time, label, text, stage} に正規化する（v53）。
