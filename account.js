@@ -1425,11 +1425,13 @@
     return false;
   }
   /* 編集送信の管理者本人確認用（2026-12-10）: ログイン中 Google の ID トークンを返す */
+  window.kgAccountState = function () { return { user: user ? {id:user.id, email:user.email} : null, member: member ? {acct:member.acct, code:member.code||null, role:member.role||null, linkName:member.linkName||null} : null, admin: adminOn() }; };
   window.kgCurrentIdToken = async function () {
     /* パネル・子ウィンドウでは元画面のログインからトークンを借りる */
     try {
-      if (/[?&](kewin=1|kgpanel=)/.test(location.search||'') && window.parent && window.parent !== window && typeof window.parent.kgCurrentIdToken === 'function') {
-        return await window.parent.kgCurrentIdToken();
+      if (/[?&](kewin=1|kgpanel=)/.test(location.search||'')) {
+        var _src2=(window.opener && !window.opener.closed) ? window.opener : (window.parent!==window ? window.parent : null);
+        if (_src2 && typeof _src2.kgCurrentIdToken === 'function') return await _src2.kgCurrentIdToken();
       }
     } catch (e) {}
     try {
@@ -1481,7 +1483,16 @@
       try{ var _ss=JSON.parse(localStorage.getItem('kg_member_session_v2')||'null');
         if(_ss && _ss.acct){ member={acct:_ss.acct, code:_ss.code||null, role:_ss.role||null, linkName:_ss.linkName||null}; memberReady=true; }
       }catch(_){}
-      parts(false,false,false,false); renderMember(); renderAdmin(); renderState();
+      /* ポップアップ窓は開いた元画面（opener）のログイン状態を引き継ぐ */
+      try{
+        var _src=(window.opener && !window.opener.closed) ? window.opener : (window.parent!==window ? window.parent : null);
+        var _st=_src && typeof _src.kgAccountState==='function' ? _src.kgAccountState() : null;
+        if(_st){
+          if(_st.user) user=_st.user;
+          if(!member && _st.member){ member=_st.member; memberReady=true; }
+        }
+      }catch(_){}
+      parts(false,false,!!user,false); if(user) $('kg-email-display').textContent='ログイン中：'+(user.email||'アカウント'); renderMember(); renderAdmin(); renderState();
       return;
     }
     $('kg-member').hidden=false;
