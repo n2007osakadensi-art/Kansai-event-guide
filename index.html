@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1026';
+  window.__kgShell='v1027';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -8158,8 +8158,9 @@ function kgPickRender(q){
          防止の60秒だけ */
       if(!window.__kgVerCheckInit){ window.__kgVerCheckInit=true;
         window.__kgVerCheck=function(){
-          if(Date.now()-(window.__kgVerCheckedAt||0)<60*1000) return;
+          if(Date.now()-(window.__kgVerCheckedAt||0)<55*1000) return;
           window.__kgVerCheckedAt=Date.now();
+          try{ if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations) navigator.serviceWorker.getRegistrations().then(function(rs){ rs.forEach(function(r){ r.update().catch(function(){}); }); }).catch(function(){}); }catch(e){}
           fetch('./pwa-worker.js?check='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
             var m=t.match(/CACHE_PREFIX\+'(v\d+)'/);
             if(!m || m[1]===window.__kgShell) return;
@@ -8167,9 +8168,16 @@ function kgPickRender(q){
             try{ lastTarget=localStorage.getItem('kg_ver_reload_target')||''; lastAt=Number(localStorage.getItem('kg_ver_reload_at')||0); }catch(e){}
             if(lastTarget===target && Date.now()-lastAt<60*1000) return;
             var ae=document.activeElement;
-            var editing=ae && (ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||ae.tagName==='SELECT'||ae.isContentEditable);
+            var editing=ae && (ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||ae.isContentEditable);
             var editorEl=document.getElementById('kg-editor');
-            if(editorEl && editorEl.offsetParent!==null) editing=true;
+            var editorOpen=!!(editorEl && editorEl.offsetParent!==null);
+            if(editorOpen) editing=true;
+            /* 入力欄にフォーカスが残ったままだと永久に切り替わらなかった
+               (2026-12-15 Kota報告)。編集フォーム以外は90秒待ったら切り替える */
+            if(editing && !editorOpen){
+              if(window.__kgVerEditTarget!==target){ window.__kgVerEditTarget=target; window.__kgVerEditSince=Date.now(); }
+              if(Date.now()-window.__kgVerEditSince>90*1000) editing=false;
+            }
             if(editing){
               if(window.__kgVerToasted!==target){ window.__kgVerToasted=target; try{ toast('新しい版（'+target+'）があります。入力を終えると自動で切り替わります'); }catch(e){} }
               window.__kgVerCheckedAt=Date.now()-30*1000; /* 30秒後に再判定 */
@@ -8187,7 +8195,7 @@ function kgPickRender(q){
         window.addEventListener('pageshow', function(){ if(window.__kgVerCheck) window.__kgVerCheck(); });
         window.addEventListener('focus', function(){ if(window.__kgVerCheck) window.__kgVerCheck(); });
         window.__kgVerCheck();
-      } else if(window.__kgVerCheck && (Date.now()-(window.__kgVerCheckedAt||0)>=5*60*1000 || (window.__kgVerRetryAt && Date.now()>=window.__kgVerRetryAt))){ window.__kgVerRetryAt=0;
+      } else if(window.__kgVerCheck && (Date.now()-(window.__kgVerCheckedAt||0)>=60*1000 || (window.__kgVerRetryAt && Date.now()>=window.__kgVerRetryAt))){ window.__kgVerRetryAt=0;
         window.__kgVerCheck();
       }
     }catch(e){}
