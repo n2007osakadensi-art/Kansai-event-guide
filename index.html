@@ -2029,7 +2029,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1022';
+  window.__kgShell='v1023';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -8042,6 +8042,7 @@ function kgPickRender(q){
             if(editing){
               if(window.__kgVerToasted!==target){ window.__kgVerToasted=target; try{ toast('新しい版（'+target+'）があります。入力を終えると自動で切り替わります'); }catch(e){} }
               window.__kgVerCheckedAt=Date.now()-30*1000; /* 30秒後に再判定 */
+              window.__kgVerRetryAt=Date.now()+30*1000;
               return;
             }
             try{ localStorage.setItem('kg_ver_reload_target', target); localStorage.setItem('kg_ver_reload_at', String(Date.now())); }catch(e){}
@@ -8055,7 +8056,7 @@ function kgPickRender(q){
         window.addEventListener('pageshow', function(){ if(window.__kgVerCheck) window.__kgVerCheck(); });
         window.addEventListener('focus', function(){ if(window.__kgVerCheck) window.__kgVerCheck(); });
         window.__kgVerCheck();
-      } else if(Date.now()-(window.__kgVerCheckedAt||0)>=5*60*1000 && window.__kgVerCheck){
+      } else if(window.__kgVerCheck && (Date.now()-(window.__kgVerCheckedAt||0)>=5*60*1000 || (window.__kgVerRetryAt && Date.now()>=window.__kgVerRetryAt))){ window.__kgVerRetryAt=0;
         window.__kgVerCheck();
       }
     }catch(e){}
@@ -9243,10 +9244,13 @@ function kgTryReconnectRefresh(minAgeMin){
     startNetworkLoad(true);
   }
 }
-setInterval(function(){ if(!document.hidden) kgTryReconnectRefresh(10); }, 60*1000);
+setInterval(function(){ if(!document.hidden){ kgTryReconnectRefresh(10); refreshEventImages(); } }, 60*1000);
 window.addEventListener("online", function(){ kgNetBarRender(); kgTryReconnectRefresh(); });
 window.addEventListener("offline", function(){ kgNetBarRender(); });
 document.addEventListener("visibilitychange", function(){ if(!document.hidden){ kgNetBarRender(); kgTryReconnectRefresh(); } });
+/* bfcache復帰（Safariの戻る・タブ復元）ではvisibilitychangeが来ないことが
+   あるため、pageshowでもデータ再取得を判定する（2026-12-15キャッシュ調査） */
+window.addEventListener("pageshow", function(){ kgNetBarRender(); kgTryReconnectRefresh(); });
 kgNetBarRender();
 function loadEventImages(){
   if(eventImagesLoaded) return Promise.resolve();
@@ -15876,6 +15880,52 @@ function evCacheStore(value){
     });
   }).catch(function(){ return false; });
 }
+/* 前回取得との差分（2026-12-15、Kota指摘「何が更新されたか分からない」）:
+   完全な結合データを取得できたときだけ、保存済みの前回データとIDで
+   突き合わせ、新着・変更・削除の件数を残す。軽量版・開催予定のみの
+   保存とは比べない（欠けた項目を「変更」と数えないため）。
+   結果は設定画面下部・管理者チェック・一覧の最終更新表示に出す */
+function kgEvSig(ev){
+  var parts=[ev.title,ev.date,ev.dateEnd,ev.timeLabel,ev.venue,ev.area,ev.prefecture,ev.category,ev.price,ev.performers,ev.organizerName,ev.imageUrl,ev.linkWeb,ev.linkTicket,ev.notes,
+    (typeof ev.description==="string"?ev.description:JSON.stringify(ev.description||""))];
+  var str=parts.map(function(x){ return x==null?"":String(x); }).join("\u0001");
+  var h=5381;
+  for(var i=0;i<str.length;i++){ h=((h<<5)+h+str.charCodeAt(i))|0; }
+  return h;
+}
+function kgRecordDataDiff(prevEvents, prevAt, events){
+  try{
+    var prev={}, added=0, changed=0, removed=0, seen={};
+    prevEvents.forEach(function(ev){ if(ev && ev.id!=null) prev[String(ev.id)]=kgEvSig(ev); });
+    events.forEach(function(ev){
+      if(!ev || ev.id==null) return;
+      var k=String(ev.id); seen[k]=1;
+      if(!(k in prev)) added++;
+      else if(prev[k]!==kgEvSig(ev)) changed++;
+    });
+    Object.keys(prev).forEach(function(k){ if(!seen[k]) removed++; });
+    var diff={at:Date.now(), prevAt:prevAt||0, added:added, changed:changed, removed:removed, total:events.length};
+    window.__kgLastDiff=diff;
+    try{ localStorage.setItem("kg_last_diff_v1", JSON.stringify(diff)); }catch(e){}
+    try{
+      if(els.updatedAt && (added||changed||removed) && els.updatedAt.textContent.indexOf("前回取得から")<0){
+        els.updatedAt.textContent += "（前回取得から 新着"+added+"件・変更"+changed+"件・削除"+removed+"件）";
+      }
+    }catch(e){}
+    return diff;
+  }catch(e){ return null; }
+}
+function kgLastDiff(){
+  if(window.__kgLastDiff) return window.__kgLastDiff;
+  try{ var d=JSON.parse(localStorage.getItem("kg_last_diff_v1")||"null"); if(d) window.__kgLastDiff=d; return d; }catch(e){ return null; }
+}
+function kgDiffText(){
+  var d=kgLastDiff();
+  if(!d) return "前回取得との差分は、次に完全なデータを取得したときから表示します";
+  var when=d.prevAt? kgFmtDataAt(d.prevAt)+"取得分から" : "前回取得から";
+  if(!d.added && !d.changed && !d.removed) return when+" 変更なし（"+kgFmtDataAt(d.at)+"確認）";
+  return when+" 新着"+d.added+"件・変更"+d.changed+"件・削除"+d.removed+"件（"+kgFmtDataAt(d.at)+"取得）";
+}
 function evCachePut(events, lite){
   window.__kgDataAt=Date.now();
   slimSnapshotWrite(events);
@@ -15884,6 +15934,9 @@ function evCachePut(events, lite){
      壊れた部分データが端末内の正常な控えを置き換えるのを防ぐ */
   return evCacheGet().then(function(cur){
     if(cur && cur.events && cur.events.length>=1000 && events.length < Math.floor(cur.events.length*0.6)) return false;
+    if(!lite && cur && cur.events && cur.events.length>=1000 && !cur.lite && !cur.slim){
+      kgRecordDataDiff(cur.events, cur.savedAt, events);
+    }
     return evCachePutInner(events, lite);
   });
 }
@@ -16058,7 +16111,11 @@ function load(force){
          データセーバー有効時・2G相当の低速回線では裏での再取得を行わず、
          回線が安定した環境に戻ってから更新する。「再読み込み」ボタンの
          手動操作（force）では常に最新を取得する */
-      if(force || cached.lite || (ageMin>=60 && !dataSaver)) startNetworkLoad(true);
+      /* 起動も「前面復帰」と同じ扱い（2026-12-15キャッシュ調査）: 従来は
+         起動時だけ60分ゲートで、開き直した端末は最大60分古い保存データを
+         表示し続け、開きっぱなし（10分）・復帰（2分）の端末と見え方が
+         ずれた。保存データ即表示はそのまま、裏の再取得は2分で始める */
+      if(force || cached.lite || (ageMin>=2 && !dataSaver)) startNetworkLoad(true);
     }else{
       /* IndexedDB の控えが無い（消えた）場合でも、localStorage の軽量
          スナップショットがあれば先に一覧だけ出して、裏で最新を取りに
@@ -17117,6 +17174,7 @@ h+=row("管理者モード", kgAdminOn()?"オン":"オフ", !kgAdminOn());
 h+=row("公開中イベント", evs.length+"件", evs.length<1000);
 var dataAge=window.__kgDataAt?Math.floor((Date.now()-window.__kgDataAt)/60000):null;
 h+=row("データの取得時刻", window.__kgDataAt?new Date(window.__kgDataAt).toLocaleString("ja-JP")+"（"+dataAge+"分前）":"不明", dataAge===null||dataAge>10);
+h+=row("前回取得との差分", esc(kgDiffText()));
 if(dataAge!==null&&dataAge>10) h+='<p style="color:#d32f2f;font-weight:700">古いデータを表示している可能性があります。最新を取り直してください。</p>';
 h+='<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 2px;border-bottom:1px solid var(--line)"><span>公開されている最新版</span><b id="dbgLatestVer">確認中…</b></div>';
 h+='<button type="button" class="mini-btn" onclick="try{localStorage.removeItem(\'kg_data_cache_v1\')}catch(e){} location.reload()">最新データを取り直す</button>';
@@ -20998,7 +21056,7 @@ function renderSettings(){
   if(kgAdminOn()) h+=goRow("admintoken", "管理トークン（管理者）", "ゲートウェイ直接送信の本人確認の鍵を、この端末に設定します");
   if(kgAdminOn()) h+=goRow("defects", "イベント管理（管理者）", "全イベントを検索して編集できます。不備のある公演には印が付きます");
   h+=goRow("forceupdate", "最新版に更新（表示が古いとき）", "公開されている最新版を確認し、古い画面のままなら強制的に切り替えます。現在 "+(window.__kgShell||"不明"));
-  h+='<div style="font-size:12.5px;color:var(--muted);line-height:1.6">バージョン '+(window.__kgShell||"")+'／イベント '+allEvents.length+'件／データ '+(window.__kgDataAt?kgFmtDataAt(window.__kgDataAt)+' 取得（'+Math.floor((Date.now()-window.__kgDataAt)/60000)+'分前）':'取得時刻不明')+'</div>';
+  h+='<div style="font-size:12.5px;color:var(--muted);line-height:1.6">バージョン '+(window.__kgShell||"")+'／イベント '+allEvents.length+'件／データ '+(window.__kgDataAt?kgFmtDataAt(window.__kgDataAt)+' 取得（'+Math.floor((Date.now()-window.__kgDataAt)/60000)+'分前）':'取得時刻不明')+'<br>'+esc(kgDiffText())+'</div>';
   h+='<div class="set-sec">案内</div>';
   h+=goRow("help", "使い方を開く", "機能ごとの説明と、サンプルアカウントの見本があります");
   h+=goRow("imghub", "画像スタジオ", "スケジュール・マイTT・回しプラン・ふりかえり・履歴書の画像作成と保存はここから");
@@ -29014,7 +29072,7 @@ load();
 <script src="account-config.js"></script>
 <script src="account.js?v=883"></script>
 <script src="editor-config.js"></script>
-<script src="editor.js?v=998"></script>
+<script src="editor.js?v=1023"></script>
 <script src="profile-editor.js?v=998"></script>
 
 

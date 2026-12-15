@@ -1682,7 +1682,7 @@ function normalizeTimeLabel(s) {
       linkWeb: $('ke-linkweb').value.trim(), linkTicket: $('ke-ticket').value.trim(), linkX: $('ke-linkx').value.trim(), linkInstagram: $('ke-linkig').value.trim(), linkEventPage: $('ke-linkeventpage').value.trim(),
       ticketLinks: lines('ke-tickets').slice(0, 10),
       relatedEventIds: relIds,
-      imagesTouched: imagesTouched || lines('ke-images').length>0,
+      imagesTouched: imagesTouched, // 画像欄にURLがあるだけでは触れた扱いにしない（2026-12-15 古い読み込みのまま保存して複数画像が巻き戻る事故の防止）
       viewingOptions: [['ke-view-live', 'liveViewing'], ['ke-view-delayed', 'delayedViewing'], ['ke-view-paid', 'paidStreaming'], ['ke-view-free', 'freeStreaming']].filter(function (p) { return $(p[0]).checked; }).map(function (p) { return p[1]; }),
       importImageUrls: lines('ke-images').slice(0, 30),
       collabCafe: $('ke-collab').checked, detailsClosed: $('ke-closed').checked,

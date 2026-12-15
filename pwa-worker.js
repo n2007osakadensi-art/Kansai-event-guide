@@ -10,7 +10,7 @@
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v1022';
+var CACHE_NAME=CACHE_PREFIX+'v1023';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
@@ -165,7 +165,19 @@ self.addEventListener('fetch',function(event){
        データJSON（assets/）と画面遷移は従来どおりネットワーク優先 */
     if(!isNavigation && ['script','style','font','manifest','image'].indexOf(request.destination)>=0){
       var hitPart=await cached(request,cache,false);
-      if(hitPart) return hitPart;
+      if(hitPart){
+        /* 裏で取り直して保存を新しくする（2026-12-15キャッシュ調査）:
+           従来は現行キャッシュ優先のみで、SW更新が失敗した端末では
+           部品・同一オリジン画像が古いまま固定された。表示は保存済みを
+           即返し（速さ維持）、次回表示から新しい部品になる */
+        event.waitUntil((async function(){
+          try{
+            var r2=await fetch(new Request(request,{cache:'reload'}));
+            if(r2&&r2.ok&&r2.type==='basic') await cache.put(request,r2.clone());
+          }catch(e){}
+        })());
+        return hitPart;
+      }
     }
     /* 画面遷移はネットワーク優先（v1020）: 従来は保存済み画面を即返して
        裏で取り直す形で、常に1回前の起動の版が表示され、公開しても
