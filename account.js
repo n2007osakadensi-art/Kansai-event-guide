@@ -1467,7 +1467,7 @@
     if(bootMember.done) return; bootMember.done=true;
     /* 子ウィンドウではログイン復元・同期をしない。セッションは元タブと
        共有されており、窓側の復元失敗がログアウト表示の原因になる */
-    if(/[?&]kewin=1(&|$)/.test(location.search||'')) return;
+    if(/[?&](kewin=1|kgpanel=)/.test(location.search||'')) return;
     $('kg-member').hidden=false;
     try{ localStorage.removeItem('kg_member_code_v1'); localStorage.removeItem('kg_member_selected_v1'); }catch(_){}
     var savedSession=null; try{ savedSession=JSON.parse(localStorage.getItem('kg_member_session_v2')||'null'); }catch(_){}
@@ -1492,6 +1492,7 @@
     else { text('会員コードでのログインが使えます。'); renderAdmin(); }
     return;
   }
+  if(/[?&](kewin=1|kgpanel=)/.test(location.search||'')) return;
   parts(false,false,false,false); text('ログイン機能を読み込んでいます…');
   (async function(){
     try {
