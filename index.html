@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1028';
+  window.__kgShell='v1029';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -8202,8 +8202,11 @@ function kgPickRender(q){
             try{ localStorage.setItem('kg_ver_reload_target', target); localStorage.setItem('kg_ver_reload_at', String(Date.now())); }catch(e){}
             /* キャッシュは消さない。消してから再読み込みすると、公開の
                合間に404が返ったとき落ちる先が無く、GitHubの404画面が出る。
-               画面遷移はネットワーク優先なので、消さなくても新版になる */
-            location.reload();
+               ただし同じURLの再読み込みは、端末のHTTPキャッシュ
+               (max-age=600)が旧画面を返して切り替わらないことがある
+               (2026-12-15 Kota報告: 掲載は更新されるのに版が変わらない)。
+               版数入りのURLへ移って、確実に新しい画面を取りに行く */
+            location.replace('./?kgv='+target+'-'+Date.now());
           }).catch(function(){});
         };
         document.addEventListener('visibilitychange', function(){ if(!document.hidden && window.__kgVerCheck) window.__kgVerCheck(); });
@@ -21425,8 +21428,11 @@ function kgForceUpdate(){
       return Promise.all(regs.map(function(r){return r.unregister();}));
     }));
     try{ localStorage.removeItem('kg_ver_reload_target'); localStorage.removeItem('kg_ver_reload_at'); }catch(e){}
+    try{ toast("公開中の最新版は "+(latest||"不明")+" です。切り替えます…"); }catch(e){}
     return Promise.all(jobs).then(function(){
-      location.replace('./?kgv='+(latest||Date.now()));
+      /* index.htmlを明示し、時刻入りのURLで端末・配信側の
+         キャッシュを確実に避ける */
+      location.replace('./index.html?kgv='+(latest||"x")+'-'+Date.now());
     });
   }).catch(function(){
     try{ toast("最新版を取得できませんでした。通信を確認して、もう一度お試しください"); }catch(e){}
