@@ -666,7 +666,7 @@
      Google=主軸はシートの g:{uidハッシュ} 行、保険は users/{uid}/userdata/main。
      取り込みは原則「統合」（和集合）で、端末のデータを勝手に消さない。
      反映は localStorage へ書いて1回だけ再読込 */
-  var UD_KEYS={want:'kg_trial_want_events_v1',interest:'kg_trial_interest_events_v1',lists:'kg_trial_lists_v1',follows:'kg_trial_follows_v1',prefs:'kg_trial_prefs_v1',prefsMeta:'kg_prefs_meta_v1',profiles:'kg_filter_profiles_v1',learned:'kg_trial_learn_v1',showEnded:'kg_trial_show_ended',plans:'kg_trial_plans_v1',plan:'kg_trial_plan_v1',cals:'kg_trial_calendars_v1',calsDeleted:'kg_trial_calendars_deleted_v1',words:'kg_trial_saved_words_v1',heat:'kg_trial_heat_v1',memos:'kg_trial_memos_v1',siglog:'kg_trial_siglog_v1',ssettings:'kg_search_settings_v1',aliases:'kg_my_aliases_v1',snippets:'kg_snippets_v1',mytt:'kg_mytt_v1',myttpins:'kg_mytt_pins_v1',ttf:'kg_ttf_v1',views:'kg_viewcnt_v1',logs:'kg_eventlog_v1'};
+  var UD_KEYS={want:'kg_trial_want_events_v1',interest:'kg_trial_interest_events_v1',lists:'kg_trial_lists_v1',follows:'kg_trial_follows_v1',prefs:'kg_trial_prefs_v1',prefsMeta:'kg_prefs_meta_v1',profiles:'kg_filter_profiles_v1',learned:'kg_trial_learn_v1',showEnded:'kg_trial_show_ended',plans:'kg_trial_plans_v1',plan:'kg_trial_plan_v1',cals:'kg_trial_calendars_v1',calsDeleted:'kg_trial_calendars_deleted_v1',words:'kg_trial_saved_words_v1',heat:'kg_trial_heat_v1',memos:'kg_trial_memos_v1',siglog:'kg_trial_siglog_v1',ssettings:'kg_search_settings_v1',aliases:'kg_my_aliases_v1',snippets:'kg_snippets_v1',mytt:'kg_mytt_v1',myttpins:'kg_mytt_pins_v1',ttf:'kg_ttf_v1',views:'kg_viewcnt_v1',logs:'kg_eventlog_v1',chklist:'kg_chklist_v1',chkimports:'kg_chklist_imports_v1',chkdeleted:'kg_chklist_deleted_v1'};
 
   /* 端末ローカル設定のクラウド控え（v588、Kota指摘「ログアウトするとドックなどの設定が戻る」）:
      ドック・上部タブ・画像デザイン・マイTTの表示状態など、従来は同期対象外だった
@@ -742,6 +742,9 @@
       ttf:udArr(udParse(UD_KEYS.ttf,[])),
       views:udParse(UD_KEYS.views,{}),
       logs:udParse(UD_KEYS.logs,{}),
+      chklist:udArr(udParse(UD_KEYS.chklist,[])),
+      chkimports:udArr(udParse(UD_KEYS.chkimports,[])),
+      chkdeleted:udArr(udParse(UD_KEYS.chkdeleted,[])),
       localcfg:localcfgRead()
     };
   }
@@ -909,6 +912,28 @@
     var logCutoff=Date.now()-180*24*60*60*1000;
     Object.keys(logs).forEach(function(k){ var v=logs[k]; if(v && !v.w && !(v.seen||[]).length && !(v.goods||[]).length && !Object.keys(v.cheki||{}).some(function(n){ return v.cheki[n]>0; }) && (Number(v.u)||0) && Number(v.u)<logCutoff) delete logs[k]; });
     out.logs=logs;
+    /* チェックリスト（2026-12-16 Kota指示でアカウント同期）:
+       日付・時刻・タイトル・会場で和集合、完了はどちらかで完了、メモは端末側優先。
+       インポート範囲と削除墓標も和集合で伝える */
+    var chkByKey={};
+    [cloud.chklist, local.chklist].forEach(function(arr){ (arr||[]).forEach(function(row){
+      if(!row || !row.title) return;
+      var key=[row.date||'',row.time||'',row.title,row.venue||''].join('|');
+      var ex=chkByKey[key];
+      if(!ex){ chkByKey[key]=udClone(row); return; }
+      ex.done=!!(ex.done||row.done);
+      if(row.memo) ex.memo=row.memo;
+      if(row.cat && !ex.cat) ex.cat=row.cat;
+    }); });
+    out.chklist=Object.keys(chkByKey).map(function(k){ return chkByKey[k]; });
+    var impByKey={};
+    [cloud.chkimports, local.chkimports].forEach(function(arr){ (arr||[]).forEach(function(row){
+      if(!row) return;
+      var key=JSON.stringify([row.calId||'',row.venue||'',row.cat||'',row.from||'',row.to||'']);
+      impByKey[key]=udClone(row);
+    }); });
+    out.chkimports=Object.keys(impByKey).map(function(k){ return impByKey[k]; });
+    out.chkdeleted=udUnion(local.chkdeleted, cloud.chkdeleted).slice(-2000);
     out.localcfg=udMergeLocalcfg(local.localcfg, cloud.localcfg);
     return out;
   }
@@ -943,6 +968,9 @@
       if(Array.isArray(d.ttf)) safeSet(UD_KEYS.ttf, JSON.stringify(d.ttf));
       if(d.views && typeof d.views==='object') safeSet(UD_KEYS.views, JSON.stringify(d.views));
       if(d.logs && typeof d.logs==='object') safeSet(UD_KEYS.logs, JSON.stringify(d.logs));
+      if(Array.isArray(d.chklist)) safeSet(UD_KEYS.chklist, JSON.stringify(d.chklist));
+      if(Array.isArray(d.chkimports)) safeSet(UD_KEYS.chkimports, JSON.stringify(d.chkimports));
+      if(Array.isArray(d.chkdeleted)) safeSet(UD_KEYS.chkdeleted, JSON.stringify(d.chkdeleted));
       if(d.localcfg) localcfgWrite(d.localcfg);
     }catch(e){}
   }
