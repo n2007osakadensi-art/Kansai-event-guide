@@ -2039,7 +2039,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1037';
+  window.__kgShell='v1038';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -12446,9 +12446,20 @@ function kgPendingReason(p){
     if(pendVenueKey(base.venue)!==pendVenueKey(f.venue)) diff.push("会場");
     if(pendTimeKey(base.timeLabel)!==pendTimeKey(f.timeLabel)) diff.push("時刻");
     if(pendPriceKey(base.price)!==pendPriceKey(f.price)) diff.push("料金");
-    return diff.length? ("シート側と違う項目："+diff.join("・")) : "主要項目は一致（出演者等の差で待機中）";
+    if(String(base.dateEnd||"")!==String(f.dateEnd||"")) diff.push("終了日");
+    var _pn=function(x){ return String(x||"").split(/[、,，\n\r／/｜|]/).map(function(p){return p.trim();}).filter(Boolean).sort().join("、"); };
+    if(_pn(base.performers)!==_pn(f.performers)) diff.push("出演者");
+    if(f.description && pendNormText(base.description)!==pendNormText(f.description)) diff.push("詳細文");
+    if(f.imagesTouched && f.imageCount>0){
+      var _n=0; try{ _n=eventImageList(base).length; }catch(e){ _n=base.imageUrl?1:0; }
+      if(_n<f.imageCount) diff.push("画像（シート"+_n+"枚／送信"+f.imageCount+"枚）");
+    }
+    return diff.length? ("掲載済み・シート側と違う項目："+diff.join("・")) : "掲載済み・主要項目は一致（判定の差で待機中）";
   }
-  return "シートに同じタイトル・日付・会場の掲載がまだありません";
+  var _f=p.ev||{};
+  var _same=src.some(function(ev){ return pendNormText(ev.title)===pendNormText(_f.title) && String(ev.date||"")===String(_f.date||""); });
+  if(_same) return "同じタイトル・日付の掲載はあります（会場表記か画像枚数の差で待機中）";
+  return "未掲載：シートに同じタイトル・日付・会場の掲載がまだありません";
 }
 function kgPendingRender(body){
   var allPend=loadPendings();
