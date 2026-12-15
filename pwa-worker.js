@@ -10,7 +10,7 @@
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v1020';
+var CACHE_NAME=CACHE_PREFIX+'v1021';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
@@ -46,11 +46,19 @@ function cached(request,cache,isNavigation){
   return cache.match(request,{ignoreSearch:true}).then(function(found){
     if(found)return found;
     if(isNavigation){
-      return cache.match(absolute('./index.html')).then(function(index){
-        return index||cache.match(absolute('./'));
+      /* 現行キャッシュに無くても、前世代の保存済み画面へ落とす。
+         公開の合間に404が返っても、GitHubの404画面を見せないため */
+      return caches.match(absolute('./index.html'),{ignoreSearch:true}).then(function(index){
+        return index||caches.match(absolute('./'),{ignoreSearch:true});
       });
     }
     return undefined;
+  });
+}
+function retryPage(){
+  return new Response('<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>関西イベントガイド</title><body style="font-family:system-ui,sans-serif;max-width:36em;margin:12vh auto;padding:1.2em;line-height:1.7"><h1>関西イベントガイド</h1><p>サイトを更新中です。自動で再読み込みします。</p><script>setTimeout(function(){location.reload();},3000);<\/script></body></html>',{
+    status:503,
+    headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}
   });
 }
 
@@ -76,6 +84,12 @@ self.addEventListener('install',function(event){
     }));
     /* 配信途中で旧indexと新部品が混ざったキャッシュを作らない。
        版が合わなければインストールを失敗させ、旧SWの整合した組を使い続ける */
+    if(!indexVersion){
+      /* 公開の合間でindex.htmlが取れなかった。空のキャッシュで
+         旧SWを置き換えると保存済み画面まで消えるため、インストールを失敗させる */
+      await caches.delete(CACHE_NAME);
+      throw new Error('shell index unavailable');
+    }
     if(indexVersion && CACHE_NAME!==CACHE_PREFIX+indexVersion){
       await caches.delete(CACHE_NAME);
       throw new Error('shell version mismatch: '+indexVersion);
@@ -87,8 +101,10 @@ self.addEventListener('install',function(event){
 self.addEventListener('activate',function(event){
   event.waitUntil((async function(){
     var names=await caches.keys();
-    await Promise.all(names.map(function(name){
-      return name.indexOf(CACHE_PREFIX)===0&&name!==CACHE_NAME?caches.delete(name):Promise.resolve(false);
+    var shellNames=names.filter(function(n){return n.indexOf(CACHE_PREFIX)===0&&n!==CACHE_NAME;});
+    var keepPrev=shellNames.length?shellNames[shellNames.length-1]:null;
+    await Promise.all(shellNames.map(function(name){
+      return name!==keepPrev?caches.delete(name):Promise.resolve(false);
     }));
     await self.clients.claim();
   })());
@@ -184,11 +200,11 @@ self.addEventListener('fetch',function(event){
             var navTxt=await response.clone().text();
             var navM=navTxt.match(/__kgShell='(v\d+)'/);
             if(navM && CACHE_NAME!==CACHE_PREFIX+navM[1]){
-              var keep=CACHE_PREFIX+navM[1];
-              var names2=await caches.keys();
-              await Promise.all(names2.map(function(n){
-                return n.indexOf(CACHE_PREFIX)===0&&n!==keep?caches.delete(n):Promise.resolve(false);
-              }));
+              /* 旧キャッシュは消さない。消すと公開の合間の404で
+                 落ちる先が無くなり、GitHubの404画面が出る。
+                 新画面は新版キャッシュへ入れ、旧世代は予備に残す */
+              var keepCache=await caches.open(CACHE_PREFIX+navM[1]);
+              await keepCache.put(absolute('./index.html'),response.clone());
               return response;
             }
           }
@@ -197,17 +213,22 @@ self.addEventListener('fetch',function(event){
         }catch(ignore){}
         return response;
       }
+      if(isNavigation){
+        /* 公開の合間の404/5xxは、少し待って1回だけ取り直す */
+        await new Promise(function(r){setTimeout(r,1500);});
+        try{
+          var retry=await fetch(new Request(request,{cache:'reload'}));
+          if(retry&&retry.ok&&retry.type==='basic')return retry;
+        }catch(ignore){}
+        var fallback=await cached(request,cache,isNavigation);
+        return fallback||retryPage();
+      }
       var fallback=await cached(request,cache,isNavigation);
       return fallback||response;
     }catch(error){
       var offline=await cached(request,cache,isNavigation);
       if(offline)return offline;
-      if(isNavigation){
-        return new Response('<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>オフライン</title><body style="font-family:system-ui,sans-serif;max-width:36em;margin:12vh auto;padding:1.2em;line-height:1.7"><h1>オフラインです</h1><p>このブラウザには、まだ表示用の画面が保存されていません。通信できる状態で関西イベントガイドを一度開いてから、もう一度お試しください。</p><p>最新のイベント情報、外部リンク、画像の取得には通信が必要です。</p></body></html>',{
-          status:503,
-          headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}
-        });
-      }
+      if(isNavigation)return retryPage();
       return new Response('',{status:503,statusText:'Offline'});
     }
   })());
