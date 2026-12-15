@@ -2039,7 +2039,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1049';
+  window.__kgShell='v1050';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -17093,7 +17093,13 @@ function kgWithProvisionals(list){
       var idx=out.indexOf(base); if(idx<0) return;
       var cp=null;
       function fill(key, val){ if(val && !String(base[key]||"").trim()){ if(!cp){ cp={}; for(var k in base) cp[k]=base[k]; } cp[key]=val; } }
-      fill("description", p.description); fill("price", p.price);
+      /* タイムテーブル補完は既存詳細があっても重ねる（別レコードを作らない。
+         2026-12-16 Kota指摘: 補完が多重に見える） */
+      if(p.description && /タイムテーブル/.test(p.description) && String(base.description||"").indexOf(p.description.trim().slice(0,40))<0 && !/【タイムテーブル】\s*\d/.test(String(base.description||""))){
+        if(!cp){ cp={}; for(var kd in base) cp[kd]=base[kd]; }
+        cp.description=(String(base.description||"").trim()? String(base.description).trim()+"\n\n" : "")+p.description.trim();
+      } else fill("description", p.description);
+      fill("price", p.price);
       fill("timeLabel", p.timeLabel); fill("imageUrl", p.imageUrls[0]||"");
       fill("appearingMembers", p.appearingMembers); fill("absentMembers", p.absentMembers); fill("cancelledPerformers", p.cancelledPerformers);
       if(p.performers && !String(base.performers||"").trim() && !base.performersNone){
@@ -17103,6 +17109,14 @@ function kgWithProvisionals(list){
       if(cp){
         if(p.timeLabel && !String(base.timeLabel||"").trim()){ var t=kgProvTimes(p.timeLabel); cp.startMin=t[0]; cp.endMin=t[1]; }
         cp.provisional=true; out[idx]=cp; changed=true;
+      }
+      /* 同じ公演の反映待ちコピーが並ぶと多重に見えるため、対象ID補完がある
+         公演では同タイトル・同日・同会場の仮コピーを表示から外す（削除ではない） */
+      for(var di=out.length-1; di>=0; di--){
+        var dv=out[di];
+        if(dv!==base && dv!==cp && (dv._pending||dv.provisional) && String(dv.title||"").trim()===String(base.title||"").trim() && dv.date===base.date){
+          out.splice(di,1); changed=true;
+        }
       }
       return;
     }
