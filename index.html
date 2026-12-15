@@ -2039,7 +2039,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1051';
+  window.__kgShell='v1052';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -11969,11 +11969,21 @@ function seriesKeyOf(ev){
   var t=String((ev&&ev.title)||"").replace(/^【[^】]+】/,"");
   if(/^MUSIC BUSKER IN UMEKITA[：:]/.test(t)) return "busker";
   if(/^KOBE ?まちなかパフォーマンス[：: 　]/.test(t)) return "kobe-machinaka";
+  if(/フェスティ馬ル/.test(t) && /お笑いライブ/.test(t)) return "fesuma-namba";
+  if(t==="お笑いライブ＆トークショー" && /なんばCITY/.test(String((ev&&ev.venue)||""))) return "fesuma-namba";
   return "";
 }
 function seriesDayEvents(ev){
   var key=seriesKeyOf(ev);
   if(!key || typeof allEvents==="undefined" || !allEvents || !allEvents.length) return [];
+  /* フェスティ馬ル お笑いライブ＆トークショー（なんばCITY 12/16〜18）:
+     日ごとに1件の単日レコードでタイムテーブルを持つため、実レコードを
+     そのまま日付切り替えに出す（FM802型、2026-12-16 Kota指示） */
+  if(key==="fesuma-namba"){
+    var fes=allEvents.filter(function(e2){ return e2 && e2.date && !(e2.dateEnd && e2.dateEnd>e2.date) && seriesKeyOf(e2)===key; });
+    fes.sort(function(x,y){ return x.date<y.date? -1 : x.date>y.date? 1:0; });
+    return fes.length>=2? fes : [];
+  }
   var today=(typeof todayStr==="function")? todayStr() : "";
   var byDate={}, order=[];
   allEvents.forEach(function(e2){
@@ -18897,8 +18907,9 @@ function rfTimesOf(text){
 function isNonPerfAct(act){
   var a=String(act||"").trim();
   if(!a) return true;
-  if(/^(時間調整|調整時間|調整|開場|開演|終演|閉場|物販|特典会|受付|入場|リハーサル|サウンドチェック|休憩|準備)/.test(a)) return true;
-  return /^(OPEN|CLOSE)([\s:：]|$)/.test(a);
+  if(/^(時間調整|調整時間|調整|開場|開演|終演|閉場|物販|特典会|受付|入場|リハーサル|サウンドチェック|休憩|準備|転換|幕間|終演後|並行物販|並行特典会|サイン会|握手会|撮影会|チェキ会|お渡し会|集合写真|記念撮影|抽選会|じゃんけん|挨拶|MC|トーク|DJ ?TIME|BGM)/i.test(a)) return true;
+  if(/(物販|特典会|サイン会|握手会|撮影会|チェキ会|お渡し会)$/.test(a) && a.length<=12) return true;
+  return /^(OPEN|CLOSE|START|END|OPENING|ENDING)([\s:：]|$)/i.test(a);
 }
 /* タイムテーブルの「いま出演中」判定（v314、Kota指示）。対象はタイムテーブルが
    記載されているイベントのみ。押し巻き（前倒し・遅れ）は考慮せず、表記どおり
@@ -19985,7 +19996,10 @@ function myttActsOf(ev){
     if(!pp.time && !pp.label && /^【[^】]+】$/.test(tx)){ var hd=tx.slice(1,-1); if(myttIsDateHead(hd)) dayHint=hd; else stage=hd; return; }
     if(pp.stage){ if(myttIsDateHead(pp.stage)) dayHint=pp.stage; else stage=pp.stage; }
     var ts=rfTimesOf(pp.time); if(!ts.length) return;
-    slots.push({i:i, s:ts[0], e:(ts.length>1?ts[1]:null), tx:tx, stage:stage, rawTime:String(pp.time||""), dayHint:dayHint, isoDay:(isoOn? curIsoDay : "")});
+    /* 出演者でない行（開場・物販等のラベル行、物販ステージ配下）は
+       マイTT追加対象にしない（2026-12-16 Kota指摘）。終了時刻の基準としては残す */
+    var nonPerf=!!pp.label || /^物販/.test(String(stage||""));
+    slots.push({i:i, s:ts[0], e:(ts.length>1?ts[1]:null), tx:tx, stage:stage, rawTime:String(pp.time||""), dayHint:dayHint, isoDay:(isoOn? curIsoDay : ""), nonPerf:nonPerf});
   });
   for(var k=0;k<slots.length;k++){
     if(slots[k].e==null){
@@ -20030,7 +20044,7 @@ function myttActsOf(ev){
        2026-12-09再確認）: ただし情報自体は消さず、par 印つきで保持する。
        回し側（kgArtistSlots の物販抽出など）が参照して活かすため */
 
-    if(!pa.name || isNonPerfAct(pa.name)) return;
+    if(sl.nonPerf || !pa.name || isNonPerfAct(pa.name)) return;
     var actDays;
     if(!isPeriod){ actDays=[ev.date||""]; }
     else {
