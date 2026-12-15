@@ -2780,6 +2780,17 @@ function normalizeTimeLabel(s) {
           return;
         }
       }
+      /* 出演者と時間が逆の行（例: てんぽぷりも 18:20 - 18:40 / てんぷりも\t18:20）も
+         時間と出演者に直して取り込む（2026-12-16 Kota指示） */
+      var rev = /^(.+?)[\s\u3000\t|]+([0-9０-９]{1,2})[:：]([0-9０-９]{2})(?:\s*[〜～~\-－―–—−]\s*([0-9０-９]{1,2})[:：]([0-9０-９]{2}))?$/.exec(work);
+      if (rev && !/[0-9０-９]{1,2}[:：][0-9０-９]{2}/.test(rev[1])) {
+        var rs = ttPasteClockMinutes(rev[2], rev[3]);
+        var re2 = rev[4] != null ? ttPasteClockMinutes(rev[4], rev[5]) : null;
+        if (rs != null && (rev[4] == null || re2 != null)) {
+          stage.rows.push({ time: re2 != null ? ttFmtMin(rs) + ' - ' + ttFmtMin(re2) : ttFmtMin(rs), act: ttPasteNormalizeActNotes(rev[1].trim()), unconverted: false, include: true });
+          return;
+        }
+      }
       stage.rows.push({ time: '', act: line, unconverted: true, include: true });
     });
     stages.forEach(function (s) { ttArrangeRows(s.rows); });
