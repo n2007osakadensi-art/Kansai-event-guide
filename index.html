@@ -2030,7 +2030,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1029';
+  window.__kgShell='v1030';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -8178,10 +8178,24 @@ function kgPickRender(q){
           try{ if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations) navigator.serviceWorker.getRegistrations().then(function(rs){ rs.forEach(function(r){ r.update().catch(function(){}); }); }).catch(function(){}); }catch(e){}
           fetch('./pwa-worker.js?check='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
             var m=t.match(/CACHE_PREFIX\+'(v\d+)'/);
-            if(!m || m[1]===window.__kgShell) return;
-            var target=m[1], lastTarget='', lastAt=0;
-            try{ lastTarget=localStorage.getItem('kg_ver_reload_target')||''; lastAt=Number(localStorage.getItem('kg_ver_reload_at')||0); }catch(e){}
-            if(lastTarget===target && Date.now()-lastAt<60*1000) return;
+            if(!m) return;
+            if(m[1]===window.__kgShell){
+              try{ localStorage.removeItem('kg_ver_reload_target'); localStorage.removeItem('kg_ver_reload_at'); localStorage.removeItem('kg_ver_reload_count'); }catch(e){}
+              return;
+            }
+            var target=m[1], lastTarget='', lastAt=0, lastCount=0;
+            try{ lastTarget=localStorage.getItem('kg_ver_reload_target')||''; lastAt=Number(localStorage.getItem('kg_ver_reload_at')||0); lastCount=Number(localStorage.getItem('kg_ver_reload_count')||0); }catch(e){}
+            /* 自動再読み込みの連発防止（2026-12-15 Kota報告）:
+               切り替わらない端末では60秒ごとに再読み込みが繰り返された。
+               同じ版への自動切り替えは最大2回・間隔3分までとし、
+               それでも切り替わらなければ30分止めて手動更新を案内する */
+            if(lastTarget===target){
+              if(lastCount>=2 && Date.now()-lastAt<30*60*1000){
+                if(window.__kgVerStuckToasted!==target){ window.__kgVerStuckToasted=target; try{ toast('新しい版（'+target+'）に自動で切り替わりませんでした。設定の「最新版に更新」を押してください'); }catch(e){} }
+                return;
+              }
+              if(Date.now()-lastAt<3*60*1000) return;
+            }
             var ae=document.activeElement;
             var editing=ae && (ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||ae.isContentEditable);
             var editorEl=document.getElementById('kg-editor');
@@ -8199,7 +8213,7 @@ function kgPickRender(q){
               window.__kgVerRetryAt=Date.now()+30*1000;
               return;
             }
-            try{ localStorage.setItem('kg_ver_reload_target', target); localStorage.setItem('kg_ver_reload_at', String(Date.now())); }catch(e){}
+            try{ localStorage.setItem('kg_ver_reload_target', target); localStorage.setItem('kg_ver_reload_at', String(Date.now())); localStorage.setItem('kg_ver_reload_count', String(lastTarget===target? lastCount+1 : 1)); }catch(e){}
             /* キャッシュは消さない。消してから再読み込みすると、公開の
                合間に404が返ったとき落ちる先が無く、GitHubの404画面が出る。
                ただし同じURLの再読み込みは、端末のHTTPキャッシュ
