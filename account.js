@@ -380,6 +380,7 @@
   /* 紐づけ状態に応じて「Googleアカウントと紐づける」案内の表示を切り替える */
   async function refreshBindBlock(){
     var blk=$('kg-bind-block'); if(!blk) return;
+    if(/[?&](kewin=1|kgpanel=)/.test(location.search||'')){ blk.hidden=true; return; }
     if(!member || !memberReady){ blk.hidden=true; return; }
     try{ var d=await memberDoc(member.acct); blk.hidden=!!(d && d.googleHash); }
     catch(e){
@@ -647,7 +648,7 @@
   function cloudOf(d){ return {event:Array.isArray(d.events)?d.events:[], artist:Array.isArray(d.artists)?d.artists:[]}; }
   function saveMemberSession(){ if(member) safeSet('kg_member_session_v2', JSON.stringify({acct:member.acct, code:member.code||null, role:member.role||null, linkName:member.linkName||null})); }
   function renderMember(){ var has=!!member; $('kg-member-off').hidden=has; $('kg-member-on').hidden=!has; if(has) $('kg-code-display').textContent = member.code ? member.code : '（未設定）'; var rd=$('kg-role-display'); if(rd){ if(has && member.role && member.linkName){ rd.hidden=false; rd.textContent=roleLabel(member.role)+' '+member.linkName+' としてログイン中です。'; } else { rd.hidden=true; } } if(has) refreshBindBlock(); }
-  function scheduleMemberPush(){ if(!member||!memberReady)return; if(syncSuspended())return; if(memberPushTimer)clearTimeout(memberPushTimer); memberPushTimer=setTimeout(function(){ if(!member||syncSuspended())return; memberPushFavorites(member.acct).then(function(){ text('同期済み（会員コード）。'); }, function(e){ text('同期できませんでした（'+((e&&e.code)||'エラー')+'）。端末内には保存済みです。'); }); },700); }
+  function scheduleMemberPush(){ if(/[?&](kewin=1|kgpanel=)/.test(location.search||''))return; if(!member||!memberReady)return; if(syncSuspended())return; if(memberPushTimer)clearTimeout(memberPushTimer); memberPushTimer=setTimeout(function(){ if(!member||syncSuspended())return; memberPushFavorites(member.acct).then(function(){ text('同期済み（会員コード）。'); }, function(e){ text('同期できませんでした（'+((e&&e.code)||'エラー')+'）。端末内には保存済みです。'); }); },700); }
   /* ---------- その他の端末データの同期（v105で追加） ----------
      推し・お気に入り以外の端末データ（行きたい／気になる／マイリスト／
      フォロー／好み／保存した絞り込み／学習／終了表示）も端末をまたげるよう、
@@ -1467,7 +1468,16 @@
     if(bootMember.done) return; bootMember.done=true;
     /* 子ウィンドウではログイン復元・同期をしない。セッションは元タブと
        共有されており、窓側の復元失敗がログアウト表示の原因になる */
-    if(/[?&](kewin=1|kgpanel=)/.test(location.search||'')) return;
+    if(/[?&](kewin=1|kgpanel=)/.test(location.search||'')){
+      /* パネル・子ウィンドウは元画面のログイン状態を引き継ぐだけ。
+         復元・同期・再読み込みはしない（2026-12-15 Kota指示） */
+      $('kg-member').hidden=false;
+      try{ var _ss=JSON.parse(localStorage.getItem('kg_member_session_v2')||'null');
+        if(_ss && _ss.acct){ member={acct:_ss.acct, code:_ss.code||null, role:_ss.role||null, linkName:_ss.linkName||null}; memberReady=true; }
+      }catch(_){}
+      renderMember(); renderState();
+      return;
+    }
     $('kg-member').hidden=false;
     try{ localStorage.removeItem('kg_member_code_v1'); localStorage.removeItem('kg_member_selected_v1'); }catch(_){}
     var savedSession=null; try{ savedSession=JSON.parse(localStorage.getItem('kg_member_session_v2')||'null'); }catch(_){}
