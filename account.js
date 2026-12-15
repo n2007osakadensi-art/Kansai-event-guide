@@ -13,6 +13,16 @@
   var retryMemberBoot = null;
   var bootRestoring = false;
   var $ = function (id) { return document.getElementById(id); };
+  /* 子画面判定: URLパラメータだけでは判定しない。パネルURLを直接開いた
+     元画面まで子画面扱いになり、ログイン復元が止まっていた */
+  function kgIsChildWin(){
+    try{
+      var q=location.search||'';
+      if(/[?&]kgpanel=/.test(q) && window.parent && window.parent!==window) return true;
+      if(/[?&]kewin=1(&|$)/.test(q) && window.opener && !window.opener.closed) return true;
+    }catch(_){}
+    return false;
+  }
   var overlay = document.createElement('div');
   overlay.innerHTML = '<dialog id="kg-account-dialog" aria-labelledby="kg-account-title" style="width:min(94vw,480px);max-height:90vh;overflow:auto;border:1px solid #ccc;border-radius:16px;padding:22px;color:CanvasText;background:Canvas;box-shadow:0 8px 30px #0005">' +
     '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><h2 id="kg-account-title" style="font-size:19px;margin:0">ログイン・同期</h2><button id="kg-account-close" type="button" aria-label="閉じる" style="min-width:44px">✕</button></div>' +
@@ -380,7 +390,7 @@
   /* 紐づけ状態に応じて「Googleアカウントと紐づける」案内の表示を切り替える */
   async function refreshBindBlock(){
     var blk=$('kg-bind-block'); if(!blk) return;
-    if(/[?&](kewin=1|kgpanel=)/.test(location.search||'')){ blk.hidden=true; return; }
+    if(kgIsChildWin()){ blk.hidden=true; return; }
     if(!member || !memberReady){ blk.hidden=true; return; }
     try{ var d=await memberDoc(member.acct); blk.hidden=!!(d && d.googleHash); }
     catch(e){
@@ -648,7 +658,7 @@
   function cloudOf(d){ return {event:Array.isArray(d.events)?d.events:[], artist:Array.isArray(d.artists)?d.artists:[]}; }
   function saveMemberSession(){ if(member) safeSet('kg_member_session_v2', JSON.stringify({acct:member.acct, code:member.code||null, role:member.role||null, linkName:member.linkName||null})); }
   function renderMember(){ var has=!!member; $('kg-member-off').hidden=has; $('kg-member-on').hidden=!has; if(has) $('kg-code-display').textContent = member.code ? member.code : '（未設定）'; var rd=$('kg-role-display'); if(rd){ if(has && member.role && member.linkName){ rd.hidden=false; rd.textContent=roleLabel(member.role)+' '+member.linkName+' としてログイン中です。'; } else { rd.hidden=true; } } if(has) refreshBindBlock(); }
-  function scheduleMemberPush(){ if(/[?&](kewin=1|kgpanel=)/.test(location.search||''))return; if(!member||!memberReady)return; if(syncSuspended())return; if(memberPushTimer)clearTimeout(memberPushTimer); memberPushTimer=setTimeout(function(){ if(!member||syncSuspended())return; memberPushFavorites(member.acct).then(function(){ text('同期済み（会員コード）。'); }, function(e){ text('同期できませんでした（'+((e&&e.code)||'エラー')+'）。端末内には保存済みです。'); }); },700); }
+  function scheduleMemberPush(){ if(kgIsChildWin())return; if(!member||!memberReady)return; if(syncSuspended())return; if(memberPushTimer)clearTimeout(memberPushTimer); memberPushTimer=setTimeout(function(){ if(!member||syncSuspended())return; memberPushFavorites(member.acct).then(function(){ text('同期済み（会員コード）。'); }, function(e){ text('同期できませんでした（'+((e&&e.code)||'エラー')+'）。端末内には保存済みです。'); }); },700); }
   /* ---------- その他の端末データの同期（v105で追加） ----------
      推し・お気に入り以外の端末データ（行きたい／気になる／マイリスト／
      フォロー／好み／保存した絞り込み／学習／終了表示）も端末をまたげるよう、
@@ -1429,7 +1439,7 @@
   window.kgCurrentIdToken = async function () {
     /* パネル・子ウィンドウでは元画面のログインからトークンを借りる */
     try {
-      if (/[?&](kewin=1|kgpanel=)/.test(location.search||'')) {
+      if (kgIsChildWin()) {
         var _src2=(window.opener && !window.opener.closed) ? window.opener : (window.parent!==window ? window.parent : null);
         if (_src2 && typeof _src2.kgCurrentIdToken === 'function') return await _src2.kgCurrentIdToken();
       }
@@ -1442,7 +1452,7 @@
     } catch (e) {}
     return '';
   };
-  function renderAdmin(){ var on=adminOn(); var offEl=$('kg-admin-off'), onEl=$('kg-admin-on'); if(offEl) offEl.hidden=on; if(onEl) onEl.hidden=!on; if(on && !user && !member) text('管理者モード（この端末）です。管理者モードだけでは情報は同期されません。他の端末と共有するには、会員コードでログインしてください（管理者モードと両立できます）。'); if(on && !roleAdminLoaded && !/[?&](kewin=1|kgpanel=)/.test(location.search||'')) renderRoleAdmin(); renderState(); }
+  function renderAdmin(){ var on=adminOn(); var offEl=$('kg-admin-off'), onEl=$('kg-admin-on'); if(offEl) offEl.hidden=on; if(onEl) onEl.hidden=!on; if(on && !user && !member) text('管理者モード（この端末）です。管理者モードだけでは情報は同期されません。他の端末と共有するには、会員コードでログインしてください（管理者モードと両立できます）。'); if(on && !roleAdminLoaded && !kgIsChildWin()) renderRoleAdmin(); renderState(); }
   /* パスフレーズ方式は廃止（Kota指示 2026-11-27）。管理者の有効化は
      管理者本人のGoogleログインによる自動判定（noteAdminAccount）だけ。
      解除はこの端末の印を消すだけ（パスフレーズ照合なし）。 */
@@ -1476,7 +1486,7 @@
     if(bootMember.done) return; bootMember.done=true;
     /* 子ウィンドウではログイン復元・同期をしない。セッションは元タブと
        共有されており、窓側の復元失敗がログアウト表示の原因になる */
-    if(/[?&](kewin=1|kgpanel=)/.test(location.search||'')){
+    if(kgIsChildWin()){
       /* パネル・子ウィンドウは元画面のログイン状態を引き継ぐだけ。
          復元・同期・再読み込みはしない（2026-12-15 Kota指示） */
       $('kg-member').hidden=false;
@@ -1519,7 +1529,7 @@
     else { text('会員コードでのログインが使えます。'); renderAdmin(); }
     return;
   }
-  if(/[?&](kewin=1|kgpanel=)/.test(location.search||'')) return;
+  if(kgIsChildWin()) return;
   parts(false,false,false,false); text('ログイン機能を読み込んでいます…');
   (async function(){
     try {
