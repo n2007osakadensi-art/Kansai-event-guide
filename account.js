@@ -1434,7 +1434,7 @@
     } catch (e) {}
     return '';
   };
-  function renderAdmin(){ var on=adminOn(); var offEl=$('kg-admin-off'), onEl=$('kg-admin-on'); if(offEl) offEl.hidden=on; if(onEl) onEl.hidden=!on; if(on && !user && !member) text('管理者モード（この端末）です。管理者モードだけでは情報は同期されません。他の端末と共有するには、会員コードでログインしてください（管理者モードと両立できます）。'); if(on && !roleAdminLoaded) renderRoleAdmin(); renderState(); }
+  function renderAdmin(){ var on=adminOn(); var offEl=$('kg-admin-off'), onEl=$('kg-admin-on'); if(offEl) offEl.hidden=on; if(onEl) onEl.hidden=!on; if(on && !user && !member) text('管理者モード（この端末）です。管理者モードだけでは情報は同期されません。他の端末と共有するには、会員コードでログインしてください（管理者モードと両立できます）。'); if(on && !roleAdminLoaded && !/[?&](kewin=1|kgpanel=)/.test(location.search||'')) renderRoleAdmin(); renderState(); }
   /* パスフレーズ方式は廃止（Kota指示 2026-11-27）。管理者の有効化は
      管理者本人のGoogleログインによる自動判定（noteAdminAccount）だけ。
      解除はこの端末の印を消すだけ（パスフレーズ照合なし）。 */
@@ -1475,7 +1475,7 @@
       try{ var _ss=JSON.parse(localStorage.getItem('kg_member_session_v2')||'null');
         if(_ss && _ss.acct){ member={acct:_ss.acct, code:_ss.code||null, role:_ss.role||null, linkName:_ss.linkName||null}; memberReady=true; }
       }catch(_){}
-      renderMember(); renderState();
+      parts(false,false,false,false); renderMember(); renderAdmin(); renderState();
       return;
     }
     $('kg-member').hidden=false;
