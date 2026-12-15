@@ -2029,7 +2029,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1021';
+  window.__kgShell='v1022';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -7721,7 +7721,7 @@ window.kgOpenChkList=function(){
      +(dfn?'<span style="flex:0 0 auto;font-size:14px;color:#dc2626;font-weight:700">不備'+dfn+'</span>':'')
      +'</button>'; }).join('')
    +'</div></details>':'')
-  +'<div style="display:flex;align-items:center;margin-top:8px;gap:2px"><span style="color:#999;font-size:14px;white-space:nowrap">✓＝掲載済み</span><select id=kgChkDf aria-label="不備" style="border:0;background:none;color:#999;font-size:14px;padding:2px;min-width:0;flex:1"><option value="">不備：全部</option><option value="any"'+(df==='any'?' selected':'')+'>不備あり</option><option value="img"'+(df==='img'?' selected':'')+'>画像不備</option><option value="tt"'+(df==='tt'?' selected':'')+'>タイムテーブル不備</option><option value="detail"'+(df==='detail'?' selected':'')+'>詳細不備</option><option value="none"'+(df==='none'?' selected':'')+'>不備なし</option></select><select id=kgChkFc aria-label="カテゴリ" style="border:0;background:none;color:#999;font-size:14px;padding:2px;min-width:0;flex:1"><option value="">カテゴリ：全部</option>'+cats.map(function(c){return '<option '+(c===fc?'selected':'')+'>'+esc(c)+'</option>';}).join('')+'</select></div>'
+  +'<div style="display:flex;align-items:center;margin-top:8px;gap:2px;flex-wrap:wrap"><span style="color:#999;font-size:14px;white-space:nowrap">✓＝掲載済み</span><select id=kgChkDf aria-label="不備" style="border:0;background:none;color:#999;font-size:14px;padding:2px;min-width:0;flex:1 1 110px"><option value="">不備：全部</option><option value="any"'+(df==='any'?' selected':'')+'>不備あり</option><option value="img"'+(df==='img'?' selected':'')+'>画像不備</option><option value="tt"'+(df==='tt'?' selected':'')+'>タイムテーブル不備</option><option value="detail"'+(df==='detail'?' selected':'')+'>詳細不備</option><option value="none"'+(df==='none'?' selected':'')+'>不備なし</option></select><select id=kgChkFc aria-label="カテゴリ" style="border:0;background:none;color:#999;font-size:14px;padding:2px;min-width:0;flex:1 1 140px"><option value="">カテゴリ：全部</option>'+cats.map(function(c){return '<option '+(c===fc?'selected':'')+'>'+esc(c)+'</option>';}).join('')+'</select></div>'
   +(ov.dataset.syncMsg?'<div style="color:#087f3f;font-size:14px;margin-top:8px">'+esc(ov.dataset.syncMsg)+'</div>':'')
   +'</div>'
   +'<div id=kgChkList style="touch-action:pan-y" class="'+(slide==='l'?'kg-chk-slide-l':slide==='r'?'kg-chk-slide-r':'')+'">'
@@ -8052,6 +8052,8 @@ function kgPickRender(q){
           }).catch(function(){});
         };
         document.addEventListener('visibilitychange', function(){ if(!document.hidden && window.__kgVerCheck) window.__kgVerCheck(); });
+        window.addEventListener('pageshow', function(){ if(window.__kgVerCheck) window.__kgVerCheck(); });
+        window.addEventListener('focus', function(){ if(window.__kgVerCheck) window.__kgVerCheck(); });
         window.__kgVerCheck();
       } else if(Date.now()-(window.__kgVerCheckedAt||0)>=5*60*1000 && window.__kgVerCheck){
         window.__kgVerCheck();
@@ -20995,6 +20997,7 @@ function renderSettings(){
   if(kgAdminOn()) h+=goRow("chglog", "更新履歴（管理者）", "外部AIやフォームなど、第三者の更新がいつ・誰で・何件あったかを確認できます");
   if(kgAdminOn()) h+=goRow("admintoken", "管理トークン（管理者）", "ゲートウェイ直接送信の本人確認の鍵を、この端末に設定します");
   if(kgAdminOn()) h+=goRow("defects", "イベント管理（管理者）", "全イベントを検索して編集できます。不備のある公演には印が付きます");
+  h+=goRow("forceupdate", "最新版に更新（表示が古いとき）", "公開されている最新版を確認し、古い画面のままなら強制的に切り替えます。現在 "+(window.__kgShell||"不明"));
   h+='<div style="font-size:12.5px;color:var(--muted);line-height:1.6">バージョン '+(window.__kgShell||"")+'／イベント '+allEvents.length+'件／データ '+(window.__kgDataAt?kgFmtDataAt(window.__kgDataAt)+' 取得（'+Math.floor((Date.now()-window.__kgDataAt)/60000)+'分前）':'取得時刻不明')+'</div>';
   h+='<div class="set-sec">案内</div>';
   h+=goRow("help", "使い方を開く", "機能ごとの説明と、サンプルアカウントの見本があります");
@@ -21003,6 +21006,33 @@ function renderSettings(){
   h+='</div>';
   panel.innerHTML=h;
   if(keepScrollTop) panel.scrollTop=keepScrollTop;
+}
+function kgForceUpdate(){
+  /* 手動の強制更新（v1022）: 旧版のまま切り替わらない端末向け。
+     まず公開中のindex.htmlが取得できることを確認してからでないと
+     キャッシュを消さない（公開の合間の404で落ちる先を失わないため）。
+     取得できたら保存済み画面を消し、SWを登録解除して取り直す */
+  try{ toast("最新版を確認しています…"); }catch(e){}
+  fetch('./index.html?kgupd='+Date.now(),{cache:'no-store'}).then(function(r){
+    if(!r.ok) throw new Error('http '+r.status);
+    return r.text();
+  }).then(function(t){
+    var m=t.match(/__kgShell='(v\d+)'/);
+    var latest=m?m[1]:'';
+    var jobs=[];
+    if(window.caches&&caches.keys) jobs.push(caches.keys().then(function(names){
+      return Promise.all(names.filter(function(n){return n.indexOf('kg-event-guide-shell-')===0;}).map(function(n){return caches.delete(n);}));
+    }));
+    if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations) jobs.push(navigator.serviceWorker.getRegistrations().then(function(regs){
+      return Promise.all(regs.map(function(r){return r.unregister();}));
+    }));
+    try{ localStorage.removeItem('kg_ver_reload_target'); localStorage.removeItem('kg_ver_reload_at'); }catch(e){}
+    return Promise.all(jobs).then(function(){
+      location.replace('./?kgv='+(latest||Date.now()));
+    });
+  }).catch(function(){
+    try{ toast("最新版を取得できませんでした。通信を確認して、もう一度お試しください"); }catch(e){}
+  });
 }
 function settingsAction(act){
   closeSettings();
@@ -21026,6 +21056,8 @@ function settingsAction(act){
     openAdminToken();
   } else if(act==="defects"){
     openDefectCheck();
+  } else if(act==="forceupdate"){
+    kgForceUpdate();
   } else if(act==="reload"){
     var rb=document.getElementById("reloadBtn"); if(rb) rb.click(); else location.reload();
   } else if(act==="bnavedit"){ closeSettings(); openBnavEditor();
