@@ -988,9 +988,10 @@
   var imgPrevTimer = null, imagesTouched = false;
   function imgPreview() {
     var box = $('ke-img-preview'); if (!box) return;
-    var urls = lines('ke-images').slice(0, 30);
+    var allUrls = lines('ke-images');
+    var urls = allUrls.slice(0, 30);
     if (!urls.length) { box.innerHTML = ''; return; }
-    box.innerHTML = urls.map(function (u, i) {
+    box.innerHTML = (allUrls.length > 30 ? '<p style="color:#c26900;font-weight:700">画像は30枚までです。' + allUrls.length + '枚あるため、31枚目以降は送信されません。</p>' : '') + urls.map(function (u, i) {
       return '<figure><img src="' + escA(u) + '" alt="" loading="lazy"><figcaption>' + (i === 0 ? '1枚目（メイン）' : (i + 1) + '枚目') + '</figcaption><div class="imgctl"><button type="button" data-imgact="up" data-idx="' + i + '">前へ</button><button type="button" data-imgact="down" data-idx="' + i + '">後へ</button><button type="button" data-imgact="del" data-idx="' + i + '">削除</button></div></figure>';
     }).join('');
     box.querySelectorAll('figure').forEach(function (f) {
@@ -1694,9 +1695,9 @@ function normalizeTimeLabel(s) {
        （不明なまま送ると、ガイド側の既存の印を消してしまうため） */
     if ($('ke-kind').value === 'new' || keTbaKnown) payload.detailsTba = $('ke-tba').checked;
     if (attachFailed && attachFailed.length) {
-      payload.attachedImages = attachFailed.slice(0, 20).map(function (im) { return { name: im.name, mime: im.mime, b64: im.b64 }; });
+      payload.attachedImages = attachFailed.slice(0, 30).map(function (im) { return { name: im.name, mime: im.mime, b64: im.b64 }; });
       payload.imagesTouched = true;
-      if (attachFailed.length > 3) payload.attachNote = '添付画像' + attachFailed.length + '件中3件のみ同梱（上限）';
+      if (attachFailed.length > 30) payload.attachNote = '添付画像' + attachFailed.length + '件中30件のみ同梱（上限30枚）';
     }
     return payload;
   }
@@ -1753,6 +1754,8 @@ function normalizeTimeLabel(s) {
        同じ流れ）。過去日・重複候補・会場の表記ゆれを警告としてまとめ、
        要約と一緒に確認パネルへ出す。「この内容で保存する」で送信される */
     var warns = [];
+    if (lines('ke-images').length > 30) warns.push('画像が' + lines('ke-images').length + '枚あります。送信されるのは先頭30枚までです（31枚目以降は送られません）。');
+    if (stagedImages.length > 30) warns.push('添付画像が' + stagedImages.length + '枚あります。送信されるのは30枚までです。');
     if ($('ke-kind').value === 'new' && date < keTodayStr()) warns.push('過去の日付（' + date + '）です。');
     if ($('ke-kind').value === 'new') {
       var cands2 = (window.KGEditorBridge && window.KGEditorBridge.findOnDate) ? window.KGEditorBridge.findOnDate(date) : [];
@@ -1794,10 +1797,11 @@ function normalizeTimeLabel(s) {
           status('添付画像をアップロードしています（' + (si + 1) + '/' + stagedImages.length + '）…');
           for (var attempt = 0; attempt < 3 && !doneUp; attempt++) {
             try {
-              var upUrl = await uploadStagedImage(simg);
+              var upUrl = await uploadStagedImage(simg, attempt > 0 && !!simg.small);
               if (upUrl) {
                 var curImgs = lines('ke-images');
                 if (curImgs.indexOf(upUrl) < 0 && curImgs.length < 30) { curImgs.push(upUrl); setLines('ke-images', curImgs); }
+                else if (curImgs.indexOf(upUrl) < 0) { status('画像は30枚までです。添付画像' + (si + 1) + '枚目は上限を超えるため登録されません。'); }
                 imagesTouched = true; doneUp = true;
               }
             } catch (e) {
@@ -1813,7 +1817,7 @@ function normalizeTimeLabel(s) {
     /* ゲートウェイ直接送信にはフォームの容量上限がないため、同梱上限
        （最大20枚）までそのまま送る。フォーム経路のときだけ容量に
        収まる分に絞る */
-    var fit = attachFailed.length ? (cfg.uploadEndpoint ? { in: attachFailed.slice(0, 20), out: attachFailed.slice(20) } : fitAttachImages(attachFailed)) : { in: [], out: [] };
+    var fit = attachFailed.length ? (cfg.uploadEndpoint ? { in: attachFailed.slice(0, 30), out: attachFailed.slice(30) } : fitAttachImages(attachFailed)) : { in: [], out: [] };
     var attachDropped = fit.out.length;
     var attachShrunk = fit.shrunk || 0;
     var payload = buildEventPayload(fit.in);
@@ -3579,7 +3583,7 @@ function normalizeTimeLabel(s) {
       case 'photoNote': $('ke-photonote').value = v; break;
       case 'notes': $('ke-notes').value = v; break;
       case 'desc': $('ke-desc').value = v; noteTouched = true; break;
-      case 'image': var curI = lines('ke-images'); if (curI.indexOf(v) < 0) { curI.unshift(v); setLines('ke-images', curI.slice(0, 30)); imagesTouched = true; imgPreview(); } break;
+      case 'image': var curI = lines('ke-images'); if (curI.indexOf(v) < 0) { if (curI.length >= 30) { status('画像は30枚までです。取り込んだ画像は追加されませんでした。'); } else { curI.unshift(v); setLines('ke-images', curI); imagesTouched = true; imgPreview(); } } break;
     }
   }
   var pendingCands = [];
@@ -3710,22 +3714,63 @@ function normalizeTimeLabel(s) {
     stagedImages.splice(parseInt(b.getAttribute('data-staged-del'), 10), 1);
     renderStaged();
   });
+  /* 送信前1600px JPEG化（v1024）: ゲートウェイ成功時は原本、フォーム予備・
+     失敗時は small を送る。HEIC/AVIF/SVG は端末で変換できなければ
+     添付時に明示エラーにする（無言で落とさない） */
+  function keMakeSmall(file) {
+    return new Promise(function (resolve) {
+      var url = null;
+      try { url = URL.createObjectURL(file); } catch (e) { resolve(null); return; }
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var w = img.naturalWidth, h = img.naturalHeight;
+          if (!w || !h) { URL.revokeObjectURL(url); resolve(null); return; }
+          var scale = Math.min(1, 1600 / Math.max(w, h));
+          var cv = document.createElement('canvas');
+          cv.width = Math.max(1, Math.round(w * scale));
+          cv.height = Math.max(1, Math.round(h * scale));
+          var cx = cv.getContext('2d');
+          cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+          cx.drawImage(img, 0, 0, cv.width, cv.height);
+          var dataUrl = cv.toDataURL('image/jpeg', 0.85);
+          URL.revokeObjectURL(url);
+          resolve({ b64: dataUrl.split(',')[1] || '', dataUrl: dataUrl });
+        } catch (e) { try { URL.revokeObjectURL(url); } catch (_) {} resolve(null); }
+      };
+      img.onerror = function () { try { URL.revokeObjectURL(url); } catch (_) {} resolve(null); };
+      img.src = url;
+    });
+  }
   function stageImageFile(file) {
     if (!file || !/^image\//.test(file.type)) return;
-    if (stagedImages.length >= 20) { keImgStatus('添付画像は20件までです。'); return; }
-    /* 圧縮・縮小はしない（2026-12-11 Kota指示）。元のファイルのまま送る */
+    if (stagedImages.length >= 30) { keImgStatus('添付画像は30枚までです（上限を超えた分は添付されません）。'); return; }
+    var needConvert = /heic|heif|avif|svg/i.test(file.type) || /\.(heic|heif|avif|svg)$/i.test(file.name || '');
     var reader = new FileReader();
-    reader.onload = function () {
+    reader.onload = async function () {
       var dataUrl = String(reader.result || '');
-      stagedImages.push({ name: file.name || 'image.jpg', mime: file.type || 'image/jpeg', b64: dataUrl.split(',')[1] || '', dataUrl: dataUrl, small: null });
+      var small = await keMakeSmall(file);
+      if (needConvert && !small) {
+        keImgStatus('「' + (file.name || '画像') + '」はこの端末で変換できない形式（HEIC/AVIF/SVG等）のため添付できませんでした。JPEG/PNGに変換してから添付してください。');
+        return;
+      }
+      if (needConvert && small) {
+        /* 変換できた場合はJPEG化したものを原本として扱う */
+        stagedImages.push({ name: (file.name || 'image').replace(/\.[^.]+$/, '') + '.jpg', mime: 'image/jpeg', b64: small.b64, dataUrl: small.dataUrl, small: small });
+      } else {
+        stagedImages.push({ name: file.name || 'image.jpg', mime: file.type || 'image/jpeg', b64: dataUrl.split(',')[1] || '', dataUrl: dataUrl, small: small });
+      }
       renderStaged();
       keImgStatus('画像を添付しました（送信時に一緒に送られます）。');
     };
     reader.onerror = function () { keImgStatus('画像を読み取れませんでした：' + (file.name || '')); };
     reader.readAsDataURL(file);
   }
-  async function uploadStagedImage(simg) {
-    var r = await fetch(cfg.uploadEndpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ kind: 'imageUpload', name: simg.name, mime: simg.mime, b64: simg.b64, token: window.kgAdminToken ? window.kgAdminToken() : (cfg.uploadToken || '') }) });
+  async function uploadStagedImage(simg, useSmall) {
+    var body = (useSmall && simg.small)
+      ? { kind: 'imageUpload', name: simg.name, mime: 'image/jpeg', b64: simg.small.b64, token: window.kgAdminToken ? window.kgAdminToken() : (cfg.uploadToken || '') }
+      : { kind: 'imageUpload', name: simg.name, mime: simg.mime, b64: simg.b64, token: window.kgAdminToken ? window.kgAdminToken() : (cfg.uploadToken || '') };
+    var r = await fetch(cfg.uploadEndpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) });
     var j = await r.json();
     if (j && j.ok && j.url) return j.url;
     throw new Error('upload');
