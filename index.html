@@ -2039,7 +2039,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1050';
+  window.__kgShell='v1051';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -17088,8 +17088,24 @@ function kgWithProvisionals(list){
   var byId={};
   out.forEach(function(ev){ byId[String(ev.id)]=ev; });
   intakeProvRows.forEach(function(p){
-    if(p.targetId){
-      var base=byId[p.targetId]; if(!base) return;
+    /* 対象IDが空欄の補完提出も、タイトル＋日付＋会場で既存に一致すれば
+       既存へ重ねる（別レコードを作らない。2026-12-16 Kota指摘:
+       対象ID・時刻ラベル空欄の補完10件が多重表示されていた）。
+       時刻ラベルがある場合は時刻まで一致する既存だけを対象にし、
+       別部・別時刻の公演を潰さない。時刻空欄で候補が複数ある場合は
+       仮表示を出さず正式処理を待つ（多重表示を優先して止める） */
+    var base=null;
+    if(p.targetId){ base=byId[p.targetId]; if(!base) return; }
+    else {
+      var cands=out.filter(function(ev){ return !ev.provisional && !ev._pending && pendNormText(ev.title)===pendNormText(p.title) && ev.date===p.date && pendVenueKey(ev.venue)===pendVenueKey(p.venue); });
+      if(cands.length===1 && (!p.timeLabel || !String(cands[0].timeLabel||"").trim() || pendTimeKey(cands[0].timeLabel)===pendTimeKey(p.timeLabel))) base=cands[0];
+      else if(cands.length>1){
+        var exact=cands.filter(function(ev){ return p.timeLabel && pendTimeKey(ev.timeLabel)===pendTimeKey(p.timeLabel); });
+        if(exact.length===1) base=exact[0];
+        else if(!p.timeLabel) return;
+      }
+    }
+    if(base){
       var idx=out.indexOf(base); if(idx<0) return;
       var cp=null;
       function fill(key, val){ if(val && !String(base[key]||"").trim()){ if(!cp){ cp={}; for(var k in base) cp[k]=base[k]; } cp[key]=val; } }
@@ -17120,8 +17136,6 @@ function kgWithProvisionals(list){
       }
       return;
     }
-    var dup=out.some(function(ev){ return String(ev.title||"").trim()===p.title && ev.date===p.date && String(ev.venue||"").trim()===p.venue && String(ev.timeLabel||"").trim()===p.timeLabel; });
-    if(dup) return;
     out.push(kgProvEvent(p)); changed=true;
   });
   return changed? out : list;
