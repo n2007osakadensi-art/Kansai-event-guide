@@ -2690,6 +2690,15 @@ function normalizeTimeLabel(s) {
         var time = ttFmtMin(start);
         if (m[3] != null && m[4] != null) time = ttFormatTimeCell(start, Number(ttHalfDigits(m[3])) * 60 + Number(ttHalfDigits(m[4])));
         stage.rows.push({ time: time, act: ttNormalizeActNotes((m[5] || '').trim()) });
+      } else if ((function () {
+        /* 出演者と時間が逆の行（例: NEO BREAK　19:00〜19:25）も直して取り込む（2026-12-16 Kota実例） */
+        var rev = /^(.+?)[\s\u3000\t|]+([0-9０-９]{1,2})[:：]([0-9０-９]{2})(?:\s*[〜～~\-－―–—−]\s*([0-9０-９]{1,2})[:：]([0-9０-９]{2}))?$/.exec(line);
+        if (!rev || /[0-9０-９]{1,2}[:：][0-9０-９]{2}/.test(rev[1])) return false;
+        var rs = Number(ttHalfDigits(rev[2])) * 60 + Number(ttHalfDigits(rev[3]));
+        var re2 = rev[4] != null ? Number(ttHalfDigits(rev[4])) * 60 + Number(ttHalfDigits(rev[5])) : null;
+        stage.rows.push({ time: re2 != null ? ttFormatTimeCell(rs, re2) : ttFmtMin(rs), act: ttNormalizeActNotes(rev[1].trim()) });
+        return true;
+      })()) {
       } else {
         /* 会場名だけの行は、次のブロックの会場として分ける */
         var vk = resolveVenueKey(line);
