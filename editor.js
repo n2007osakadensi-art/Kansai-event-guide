@@ -1919,7 +1919,9 @@ function normalizeTimeLabel(s) {
      ヒットすることと、別イベントが誤って一緒に出てこないことを確認して
      初めて「保存完了」にする。検索不備・検索バグの早期発見も兼ねる */
   function keFindSavedEvent(entry) {
-    var evs = window.allEvents || [], pev = entry.ev || {};
+    /* 反映待ちを重ねた表示用データではなく、シート読み戻しそのもので確認する。
+       表示用で確認すると自分の送信が自分にヒットして保存済みに見えていた */
+    var evs = window.__kgLastSheetEvents || [], pev = entry.ev || {};
     if (entry.kind === 'edit') {
       for (var i = 0; i < evs.length; i++) if (String(evs[i].id) === String(entry.targetId)) return evs[i];
       return null;
