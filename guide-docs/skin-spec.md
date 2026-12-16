@@ -2,124 +2,123 @@
 
 カスタムスキンは、関西イベントガイド（スマホ対応版）の見た目を着せ替える層です。
 現在のデザインが既定で、スキンを選ばなければ今までと完全に同じ表示になります。
-スキンは JSON オブジェクト1つで定義するデータであり、任意の CSS や JavaScript は
-書けません。定義できる項目を決め、取り込み時に検証してから適用します。
-不正な値と未知の項目は落とされます。色は `#rgb` または `#rrggbb` 形式だけです。
+スキンは JSON オブジェクト1つで定義するデータであり、任意の CSS や JavaScript は書けません。
+定義できる項目を決め、取り込み時に検証してから適用します。不正な値と未知の項目は落とされ、
+検証結果の一覧（コピー可能）で確認できます。
 
-この仕様は外部AIにそのまま渡してスキンを作らせるためのものです。
-アプリ内（設定 › スキン ›「外部AI向け仕様をコピー」）からも同じ内容をコピーできます。
+外部AIキットは `guide-docs/skin-kit/` にあります（指示文テンプレート2種・サンプルスキン）。
+アプリ内（設定 › スキン）からも仕様・指示文・サンプルをコピー／ファイル保存できます。
 
-## 定義
+## 流れ
 
-```json
+1. 外部AIへ指示文＋仕様をテキストでコピーして貼る（ファイル添付なし）。
+2. Arena AI型なら生成された `.kgskin.json` ファイルをダウンロードし、設定 › スキンでファイル読み込み（選択／ドラッグ＆ドロップ）。
+3. ファイルが書けないAIなら、返答文（説明＋コードブロック）をそのまま貼り付け取り込み（JSON部分を抽出）。
+4. 適用前にプレビューと検証結果が出る。問題があれば検証結果をコピーして外部AIに直させる。
+
+## 仕様本文
+
+```text
+関西イベントガイド カスタムスキン仕様（kgSkin 1）
+
+スキンはJSONオブジェクト1つで定義します。任意のCSSやJavaScriptは書けません。
+不正な値と未知の項目は取り込み時に落とされ、検証結果の一覧で確認できます。
+色は #rgb または #rrggbb 形式だけです。省略した項目は標準のままになります。
+ファイル名は「<id>.kgskin.json」（例: my-skin.kgskin.json）としてください。
+
 {
   "kgSkin": 1,
-  "id": "my-skin",
-  "name": "スキンの名前",
-  "author": "作者名",
-  "description": "説明",
-  "colors": {
-    "bg": "#fdf6e3",
-    "surface": "#fffdf5",
-    "surface2": "#f0efec",
-    "ink": "#26221a",
-    "muted": "#6d6455",
-    "line": "#e3d9c2",
-    "accent": "#d81b60",
-    "accentInk": "#ffffff",
-    "badge": "#f57c00",
-    "badgeInk": "#ffffff"
+  "id": "my-skin",            // 英数字・-・_ のみ、48文字まで（省略可・重複時は自動で振り直し）
+  "name": "スキンの名前",      // 必須・60文字まで
+  "author": "作者名",          // 60文字まで
+  "description": "説明",       // 300文字まで
+  "colors": {                  // 全体の色。省略した色は標準のまま
+    "bg": "#fdf6e3",           // 背景
+    "surface": "#fffdf5",      // カード地
+    "surface2": "#f0efec",     // 補助の地
+    "ink": "#26221a",          // 文字
+    "muted": "#6d6455",        // 薄い文字
+    "line": "#e3d9c2",         // 罫線
+    "accent": "#d81b60",       // アクセント（ボタン・選択中など）
+    "accentInk": "#ffffff",    // アクセント上の文字
+    "badge": "#f57c00",        // 「今日」「本日開催」バッジの地
+    "badgeInk": "#ffffff"      // バッジの文字
   },
-  "categoryColors": {
+  "categoryColors": {          // カテゴリ色の上書き（カテゴリ名→色、最大60件）
     "アイドル": "#ff4d8d",
     "音楽": "#00897b"
   },
-  "card": {
-    "style": "ticket",
-    "radius": 10,
-    "density": "normal",
-    "photoRatio": "4/3",
-    "borderWidth": 2,
-    "shadow": "soft",
-    "badge": "show",
-    "labelRows": true
+  "card": {                    // イベントカード
+    "style": "ticket",         // standard / ticket（半券風）/ folder（フォルダタブ型）/ photo（写真大）
+    "radius": 10,              // 角丸 0〜28
+    "density": "normal",       // compact / normal / roomy
+    "photoRatio": "4/3",       // 4/3 / 3/2 / 1/1 / 3/4 / 16/9
+    "borderWidth": 2,          // 枠の太さ 0〜4
+    "shadow": "soft",          // none / soft / strong
+    "badge": "show",           // show / hide（今日・開催中バッジ）
+    "labelRows": true          // 出演・料金をラベル付き行で出す
   },
-  "member": {
-    "cols": 3,
-    "photoRatio": "1/1",
-    "colorFrame": true
-  }
+  "member": {                  // グループのメンバー表示
+    "cols": 3,                 // 0=今まで通りリスト / 2 / 3 / 4
+    "photoRatio": "1/1",       // 1/1 / 3/4 / 4/3
+    "colorFrame": true,        // メンバー写真に色枠を付ける
+    "frameColor": "#d81b60"    // 色枠の色
+  },
+  "surfaces": {                // 面ごとの指定。指定した項目だけが効きます
+    "card":      { "style": "ticket", "bg": "#fffdf5", "ink": "#26221a", "muted": "#6d6455", "line": "#e3d9c2", "accent": "#d81b60", "accentInk": "#ffffff", "radius": 10, "borderWidth": 2, "shadow": "soft" },
+    "detail":    { "style": "ticket" },   // イベント詳細の見出し部。standard / ticket / folder / photo
+    "profile":   { "style": "folder" },   // アーティスト・会場プロフィール。standard / ticket / folder / photo
+    "member":    { "style": "card" },     // メンバー行。standard / card / photo
+    "heading":   { "style": "tab", "bg": "#d81b60", "ink": "#ffffff" },  // 見出し・タブ。standard / tab / pill / bar
+    "button":    { "style": "pill" },     // ボタン。standard / pill / square / outline
+    "badge":     { "style": "pill", "bg": "#f57c00", "ink": "#ffffff" }, // バッジ。standard / pill / square / outline
+    "timetable": { "style": "ticket", "bg": "#d81b60", "ink": "#ffffff" } // タイムテーブル帯。standard / ticket / folder / soft
+  },
+  "background": {              // 背景の模様
+    "pattern": "dots",         // none / gradient / dots / stripes / grid / diagonal
+    "from": "#fdf6e3",         // 模様の色1
+    "to": "#eadfc0",           // 模様の色2
+    "angle": 180               // 角度 0〜360（gradient / stripes / diagonal）
+  },
+  "typography": {
+    "family": "rounded",       // system / rounded / serif / mono / pop
+    "scale": 1,                // 文字サイズ倍率 0.85〜1.2
+  },
+  "css": ".card{...}"          // 自由なCSS（文字列、最大20000文字）。JSON項目だけでは限られる作り込み用
 }
-```
 
-## 項目
+css項目について:
+- JSON項目（色・様式・面指定）は安全で共有向きですが、定義した項目の範囲しかできません。
+  自由に作り込む場合は css 項目にCSSを書いてください（1ファイルでメタ情報＋設定＋自由CSS）。
+- @import・url()による外部読み込み・expression・javascript: 等は除去され、検証結果に表示されます。
+- セレクタは自動で body[data-skin] 配下に限定されます。JSは実行されません。
+- .css ファイル単体でも取り込めます（名前はファイル名から）。
 
-| 項目 | 必須 | 内容 |
-| --- | --- | --- |
-| `kgSkin` | 推奨 | 仕様の版。現在は `1` |
-| `id` | 任意 | 英数字・`-`・`_` のみ、48文字まで。省略・重複時は自動で振り直されます |
-| `name` | 必須 | スキンの名前。60文字まで。無いものは取り込めません |
-| `author` | 任意 | 作者名。60文字まで |
-| `description` | 任意 | 説明。300文字まで |
-| `colors` | 任意 | 色の上書き。省略した色は標準のまま |
-| `categoryColors` | 任意 | カテゴリ色の上書き（カテゴリ名 → 色）。最大60件 |
-| `card` | 任意 | イベントカードの様式 |
-| `member` | 任意 | グループのメンバー表示 |
+CSSで触れる主要クラス・変数:
+- カード: .card（.ev-thumb 写真 / .ev-title タイトル / .ev-date 日付 / .ev-venue 会場 / .ev-meta 時刻・出演 / .ev-price 料金 / .cat-chip カテゴリ / .badge-today 今日バッジ）
+- 詳細: .modal-in / #modalTitle / dl.detail（dt ラベル・dd 値）/ .skin-detail-ticket（チケット風見出し）/ .tt-head タイムテーブル帯
+- プロフィール: .prof-hero / .prof-name / .member-grid / .member-item（.member-photo / .member-name）
+- 見出し・タブ・ボタン: .set-sec / .chip / .tab-btn / button / .preset-btn
+- CSS変数: --skin-bg --skin-surface --skin-ink --skin-muted --skin-line --skin-accent --skin-badge --skin-radius --skin-cat（カテゴリ色）
+  面ごと: --skin-card-* --skin-detail-* --skin-profile-* --skin-member-* --skin-heading-* --skin-button-* --skin-tt-*（bg/ink/muted/line/accent）
 
-### colors
+面（surfaces）の各面で使える項目は style / bg / ink / muted / line / accent /
+accentInk / radius（0〜28）/ borderWidth（0〜4）/ shadow（none / soft / strong）です。
 
-| キー | 意味 |
-| --- | --- |
-| `bg` | 背景 |
-| `surface` | カード地 |
-| `surface2` | 補助の地 |
-| `ink` | 文字 |
-| `muted` | 薄い文字 |
-| `line` | 罫線 |
-| `accent` | アクセント（ボタン・選択中など） |
-| `accentInk` | アクセント上の文字 |
-| `badge` | 「今日」「本日開催」バッジの地 |
-| `badgeInk` | バッジの文字 |
-
-### card
-
-| キー | 値 | 既定 |
-| --- | --- | --- |
-| `style` | `standard`（標準）／`ticket`（半券風：切り欠き＋点線＋カテゴリ色の地）／`folder`（フォルダタブ型：太い色枠＋左上のタブ）／`photo`（写真大） | `standard` |
-| `radius` | 角丸 0〜28 | 14 |
-| `density` | `compact`（詰める）／`normal`／`roomy`（ゆったり） | `normal` |
-| `photoRatio` | `4/3`／`3/2`／`1/1`／`3/4`／`16/9` | `4/3` |
-| `borderWidth` | カード枠の太さ 0〜4 | 1 |
-| `shadow` | `none`／`soft`／`strong` | `soft` |
-| `badge` | `show`／`hide`（今日・開催中バッジ） | `show` |
-| `labelRows` | `true` で出演・料金をラベル付き行で表示 | `false` |
-
-### member
-
-| キー | 値 | 既定 |
-| --- | --- | --- |
-| `cols` | `0`（今まで通りリスト）／`2`／`3`／`4` | 0 |
-| `photoRatio` | `1/1`／`3/4`／`4/3` | `1/1` |
-| `colorFrame` | `true` でメンバー写真に色枠 | `false` |
-
-## 作り方・渡し方
-
-1. 上の JSON を作る（外部AIにこの仕様を渡して作らせることもできます）。
-2. 関西イベントガイドの設定 › スキン ›「スキンの取り込み」へ貼り付けるか、
-   `.json` ファイルとして読み込む。
-3. 共有は設定画面の「共有リンク」から。リンク（`#skin=…`）を開くと、
-   確認のうえ取り込んで適用できます。サーバーへの保存はしません。
-
-## 制約
-
-- 任意の CSS / JavaScript、外部画像URL、フォント指定は書けません。
+制約:
+- JavaScriptと外部画像URLは書けません。CSSは css 項目（上記）の範囲で書けます。
 - 星評価・ランキングなど格付けの表示はスキンでは作れません。
-- 自作スキンは端末に最大12個まで保存でき、アカウント同期の対象です。
-- スキンの選択は設定プリセットにも含まれます。
+- 自作スキンは最大12個まで保存でき、アカウント同期の対象です。
+- 開場・開演時刻は一覧でも読める形が維持されます（スキンで消せません）。
+
+取り込み: 関西イベントガイドの設定 › スキン ›「スキンの取り込み」へ、
+ファイル（.kgskin.json / .css）を読み込むか、JSON・CSS・返答文を貼り付けてください。
+適用前にプレビューと検証結果が表示されます。
+```
 
 ## 組み込みスキン
 
 - 標準（今まで通り）
-- チケット風（半券の切り欠きと点線、カテゴリ色の地、ラベル行）
+- チケット風（半券の切り欠きと点線、カテゴリ色の地、詳細の見出しもチケット風、ラベル行）
 - フォルダ／ポップ（太い色枠と左上のタブ、メンバー写真大3列）
 - 写真大（写真主役、装飾控えめ、メンバー縦長3列）
