@@ -2171,12 +2171,15 @@ function normalizeTimeLabel(s) {
   }
   function schedulePrepare() {
     if (prepareTimer) clearTimeout(prepareTimer);
-    prepareTimer = setTimeout(kePrepareDraft, 4000);
+    prepareTimer = setTimeout(kePrepareDraft, 10000);
   }
   async function kePrepareDraft() {
     if (prepareBusy || keSending) return;
     var title = ($('ke-title') || {}).value || '', date = ($('ke-date') || {}).value || '', venue = ($('ke-venue') || {}).value || '';
     if (!title.trim() || !date || !venue.trim()) return;
+    /* 画像が無い編集では裏準備の利点が薄く、GASのロック競合で保存自体を
+       遅らせるため送らない（2026-12-16 反映待ち増加の対策） */
+    if (!stagedImages.length && !imagesTouched) return;
     var submitter = currentSubmitter();
     if (submitter !== 'admin' && submitter.indexOf('member:') !== 0) return;
     var payload = buildEventPayload(stagedImages.slice(0, 30));
