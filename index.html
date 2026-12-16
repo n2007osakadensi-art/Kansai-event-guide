@@ -2079,7 +2079,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1072';
+  window.__kgShell='v1073';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -3679,8 +3679,15 @@ window.kgOpenViewWindow = function (req, onFail) {
   }
   return openPlain();
 };
-function sheetFetchUrl(name){ return SHEET_BASE + "?tqx=out:json&sheet=" + name + "&headers=1"; }
-function sheetJsonpBase(name){ return SHEET_BASE + "?sheet=" + name + "&headers=1&tqx=out%3Ajson%3BresponseHandler%3A"; }
+/* 軽量化 段階9（v1073）: イベントタブは使う列だけ範囲指定で取る。
+   空列まで含む全列取得は lite 約0.9MB・details 約0.76MB の無駄だった */
+function kgSheetRange(name){
+  if(/^events_lite(_\d{4}-\d{2})?$/.test(name)) return "&range=A%3AU";
+  if(/^events_details(_\d{4}-\d{2})?$/.test(name)) return "&range=A%3AP";
+  return "";
+}
+function sheetFetchUrl(name){ return SHEET_BASE + "?tqx=out:json&sheet=" + name + "&headers=1" + kgSheetRange(name); }
+function sheetJsonpBase(name){ return SHEET_BASE + "?sheet=" + name + "&headers=1" + kgSheetRange(name) + "&tqx=out%3Ajson%3BresponseHandler%3A"; }
 var FIELDS = ["id","title","date","dateEnd","timeLabel","startMin","endMin","venue","area","prefecture","category","categories","price","performers","description","linkWeb","linkTicket","linkX","linkInstagram","organizerName","imageUrl","isFree","priceClass"];
 
 /* カテゴリの正規順序（ガイド本体 EVENT_CATEGORIES と同一・全29種）。
@@ -16574,12 +16581,12 @@ function loadViaJsonp(sheetName, done, fail, opts){
    集まるため、失敗すると最新分が丸ごと見えなくなっていた）。
    失敗は失敗として呼び出し側へ返し、表示は端末内の控えのまま、
    自動再試行に委ねる */
-var KG_CHUNK_TABS={"events":"AB","events_lite":"U","events_details":"O"};
+var KG_CHUNK_TABS={"events":"AB","events_lite":"U","events_details":"P"};
 function kgChunkLastCol(sheetName){
   if(KG_CHUNK_TABS[sheetName]) return KG_CHUNK_TABS[sheetName];
   var m=String(sheetName||"").match(/^events(_lite|_details)?_(?:\d{4}-\d{2}|2026-10以前)$/);
   if(!m) return "";
-  return m[1]==="_lite"?"U":(m[1]==="_details"?"O":"AB");
+  return m[1]==="_lite"?"U":(m[1]==="_details"?"P":"AB");
 }
 function kgGvizTableFromText(text){
   var s=text.indexOf("{"), e=text.lastIndexOf("}");
