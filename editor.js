@@ -1841,6 +1841,7 @@ function normalizeTimeLabel(s) {
     var attachShrunk = fit.shrunk || 0;
     var payload = buildEventPayload(fit.in);
     payload.submissionId = keSubmissionId(payload);
+    try { payload.draftId = keDraftId(); } catch (_) {}
     if (payload.kind === 'edit' && loadedEventId !== '' && unloadedSnapshot) {
       var nowState = unloadedState(), dropped = [];
       Object.keys(unloadedSnapshot).forEach(function (k) {
@@ -2156,6 +2157,39 @@ function normalizeTimeLabel(s) {
   function scheduleDraftSave() {
     if (draftTimer) clearTimeout(draftTimer);
     draftTimer = setTimeout(saveDraftNow, 800);
+    schedulePrepare();
+  }
+  /* 裏で掲載準備（2026-12-16 Kota指示）: 下書きは従来どおり残しながら、
+     入力中に画像保存・下書き行作成をGAS側で進め、保存時は即時適用する */
+  var prepareTimer = null, prepareBusy = false, lastPrepareKey = '';
+  function keDraftId() {
+    try {
+      var id = localStorage.getItem('kg_editor_draft_id_v1');
+      if (!id) { id = 'draft-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10); localStorage.setItem('kg_editor_draft_id_v1', id); }
+      return id;
+    } catch (_) { return 'draft-' + Date.now().toString(36); }
+  }
+  function schedulePrepare() {
+    if (prepareTimer) clearTimeout(prepareTimer);
+    prepareTimer = setTimeout(kePrepareDraft, 4000);
+  }
+  async function kePrepareDraft() {
+    if (prepareBusy || keSending) return;
+    var title = ($('ke-title') || {}).value || '', date = ($('ke-date') || {}).value || '', venue = ($('ke-venue') || {}).value || '';
+    if (!title.trim() || !date || !venue.trim()) return;
+    var submitter = currentSubmitter();
+    if (submitter !== 'admin' && submitter.indexOf('member:') !== 0) return;
+    var payload = buildEventPayload(stagedImages.slice(0, 30));
+    var key = keSubmissionId(payload);
+    if (key === lastPrepareKey) return;
+    lastPrepareKey = key;
+    payload.kind = 'draftPrepare';
+    payload.draftId = keDraftId();
+    prepareBusy = true;
+    try {
+      var res = await window.KGSendPayload(payload, null);
+      if (res && res.ok && res.warnings && res.warnings.length) status('掲載準備中：' + res.warnings.join('・'));
+    } catch (_) {} finally { prepareBusy = false; }
   }
   function clearDraft() { try { if (localStorage.getItem(DRAFT_KEY) != null) { localStorage.removeItem(DRAFT_KEY); draftSyncPush(); } } catch (_) {} }
   function refreshDraftBar() {
