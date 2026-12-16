@@ -2079,7 +2079,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1065';
+  window.__kgShell='v1066';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -4621,7 +4621,7 @@ var XMAS_SUBS=[
   {k:"other", label:"その他のクリスマス"}
 ];
 function xmasBaseList(){
-  return allEvents.filter(function(ev){ return isXmasEvent(ev) && (showEnded || !isEnded(ev)); });
+  return kgAggregates().xmasBase;
 }
 
 /* ---------- アフター万博特集（2026-11-23 追加。選定ルールは2026-11-19仕様） ----------
@@ -4646,9 +4646,7 @@ var EXPO_GROUP_ORDER={A:0,B:1,Dc:2,Dm:3,C:4,E:5};
    対象の特集ページの中だけで表示する */
 var specialEvents=[];
 function expoBaseList(){
-  var base=allEvents.filter(function(ev){ return expoGroupOf(ev) && (showEnded || !isEnded(ev)); });
-  specialEvents.forEach(function(ev){ if(showEnded || !isEnded(ev)) base.push(ev); });
-  return base;
+  return kgAggregates().expoBase;
 }
 
 /* ---------- 追加の絞り込み軸（曜日・開始時間帯・会期） ---------- */
@@ -4682,6 +4680,86 @@ function durationClass(ev){
   if(isLongRun(ev)) return "long";
   if(ev.dateEnd && ev.dateEnd>ev.date) return "multi";
   return "single";
+}
+
+/* 軽量化 段階4（v1066）: 絞り込み候補・件数・特集の母集団など、
+   描画のたびに全件を何度も走査していた集計を、データが替わった時だけ
+   1回の走査で作って使い回す。無効化の鍵は allEvents の差し替え・
+   プロフィール世代・辞書世代・終了表示・日付。検索そのものの照合は
+   従来どおり全件に対して行う（絞り込みで漏らさないため） */
+var kgAggCache=null;
+function kgAggregates(){
+  var today=todayStr();
+  if(kgAggCache && kgAggCache.src===allEvents && kgAggCache.special===specialEvents
+     && kgAggCache.profGen===profGen && kgAggCache.dictVer===dictDataVer
+     && kgAggCache.showEnded===showEnded && kgAggCache.today===today) return kgAggCache;
+  var agg={src:allEvents, special:specialEvents, profGen:profGen, dictVer:dictDataVer,
+    showEnded:showEnded, today:today,
+    cats:["すべて"], catCounts:{}, prefs:[], areas:[],
+    priceCounts:{free:0,drink:0,paid:0},
+    venueCounts:{}, venueNames:[], organizerCounts:{}, organizerNames:[],
+    timeCounts:{early:0,am:0,noon:0,eve:0,night19:0,night20:0,none:0},
+    durCounts:{single:0,multi:0,long:0},
+    venueGenreCounts:{}, venueGenreNames:[],
+    endedCount:0, xmasBase:[], expoBase:[]};
+  var seenCat={}, seenP={}, seenA={};
+  CAT_ORDER.forEach(function(c){ seenCat[c]=1; agg.cats.push(c); });
+  allEvents.forEach(function(ev){
+    evCategories(ev).forEach(function(c){
+      agg.catCounts[c]=(agg.catCounts[c]||0)+1;
+      if(!seenCat[c]){ seenCat[c]=1; agg.cats.push(c); }
+    });
+    if(ev.prefecture && !seenP[ev.prefecture]){ seenP[ev.prefecture]=1; agg.prefs.push(ev.prefecture); }
+    var a=ev.area||"（エリア未設定）";
+    if(!seenA[a]){ seenA[a]=1; agg.areas.push(a); }
+    var pc=priceClassOf(ev); if(pc && agg.priceCounts[pc]!=null) agg.priceCounts[pc]++;
+    var v=(ev.venue||"").trim();
+    if(v){ if(!agg.venueCounts[v]){ agg.venueCounts[v]=0; agg.venueNames.push(v); } agg.venueCounts[v]++; }
+    var o=(ev.organizerName||"").trim();
+    if(o){ if(!agg.organizerCounts[o]){ agg.organizerCounts[o]=0; agg.organizerNames.push(o); } agg.organizerCounts[o]++; }
+    agg.timeCounts[timeBandOf(ev)]++;
+    agg.durCounts[durationClass(ev)]++;
+    var vp=venueProfileFor(ev.venue);
+    if(vp){
+      var f=venueGenreParts(vp).form;
+      if(f && f!=="（未設定）"){
+        if(!agg.venueGenreCounts[f]){ agg.venueGenreCounts[f]=0; agg.venueGenreNames.push(f); }
+        agg.venueGenreCounts[f]++;
+      }
+    }
+    var ended=isEnded(ev);
+    if(ended) agg.endedCount++;
+    if(showEnded || !ended){
+      if(isXmasEvent(ev)) agg.xmasBase.push(ev);
+      if(expoGroupOf(ev)) agg.expoBase.push(ev);
+    }
+  });
+  specialEvents.forEach(function(ev){ if(showEnded || !isEnded(ev)) agg.expoBase.push(ev); });
+  agg.prefs.sort(); agg.areas.sort();
+  agg.venueNames.sort(function(a,b){ if(agg.venueCounts[b]!==agg.venueCounts[a]) return agg.venueCounts[b]-agg.venueCounts[a]; return a.localeCompare(b,"ja"); });
+  agg.organizerNames.sort(function(a,b){ if(agg.organizerCounts[b]!==agg.organizerCounts[a]) return agg.organizerCounts[b]-agg.organizerCounts[a]; return a.localeCompare(b,"ja"); });
+  agg.venueGenreNames.sort(function(a,b){ if(agg.venueGenreCounts[b]!==agg.venueGenreCounts[a]) return agg.venueGenreCounts[b]-agg.venueGenreCounts[a]; return a.localeCompare(b,"ja"); });
+  /* 出演者候補（正式名へ寄せた件数）も同じ鍵で使い回す */
+  var perfGrp=perfGroups(), pcount={}, pnames=[];
+  Object.keys(perfGrp.counts).forEach(function(p){
+    var cnP=resolveArtistName(p);
+    if(!pcount[cnP]){ pcount[cnP]=0; pnames.push(cnP); }
+    pcount[cnP]+=perfGrp.counts[p];
+  });
+  pnames.sort(function(a,b){ if(pcount[b]!==pcount[a]) return pcount[b]-pcount[a]; return a.localeCompare(b,"ja"); });
+  agg.perfCounts=pcount; agg.perfNames=pnames; agg.perfGrp=perfGrp;
+  kgAggCache=agg;
+  return agg;
+}
+var kgOshiCountCache=null;
+function kgOshiCount(){
+  var key=Array.from(favPerfs).sort().join("\u0001");
+  if(kgOshiCountCache && kgOshiCountCache.src===allEvents && kgOshiCountCache.key===key
+     && kgOshiCountCache.profGen===profGen && kgOshiCountCache.showEnded===showEnded
+     && kgOshiCountCache.today===todayStr()) return kgOshiCountCache.n;
+  var n=allEvents.filter(function(ev){ return hasOshi(ev) && (showEnded || !isEnded(ev)); }).length;
+  kgOshiCountCache={src:allEvents, key:key, profGen:profGen, showEnded:showEnded, today:todayStr(), n:n};
+  return n;
 }
 
 /* 検索欄の入力は文字列そのままをキーワードとして照合する（2026-11-19 方針）。
@@ -7059,10 +7137,7 @@ function activeFilterCount(){
 function renderChips(){
   /* 正規カテゴリ（CAT_ORDER・全28種）はイベント0件でも常に出す（ガイド本体と同仕様）。
      データにだけある正規外の値（旧表記など）は正規分の後ろに出現順で足す */
-  var cats=["すべて"];
-  var seen={};
-  CAT_ORDER.forEach(function(c){ seen[c]=1; cats.push(c); });
-  allEvents.forEach(function(ev){ evCategories(ev).forEach(function(c){ if(!seen[c]){ seen[c]=1; cats.push(c); } }); });
+  var cats=kgAggregates().cats;
   if(activeCat!=="すべて" && cats.indexOf(activeCat)<0) activeCat="すべて";
   els.catChips.innerHTML = cats.map(function(c){
     var dot = c==="すべて" ? "" : '<span class="dot" style="background:'+catColor(c)+'"></span>';
@@ -7082,34 +7157,25 @@ function renderFilterOpts(){
   /* パネル内をスクロールした位置で条件をタップしても、再描画で先頭に
      跳ばないよう、スクロール領域の位置を保持して復元する */
   var panelST=(els.filterScroll?els.filterScroll.scrollTop:0)||0;
-  var prefs=[], areas=[], seenP={}, seenA={};
-  allEvents.forEach(function(ev){
-    if(ev.prefecture && !seenP[ev.prefecture]){ seenP[ev.prefecture]=1; prefs.push(ev.prefecture); }
-    var a=ev.area||"（エリア未設定）"; if(!seenA[a]){ seenA[a]=1; areas.push(a); }
-  });
-  prefs.sort(); areas.sort();
+  var agg=kgAggregates();
+  var prefs=agg.prefs, areas=agg.areas;
   els.prefOpts.innerHTML=optsHTML(prefs, selPrefs, "fpref");
   var aq=(els.areaSearch.value||"").trim();
   var shownAreas = aq ? areas.filter(function(a){ return a.indexOf(aq)>=0 || selAreas.has(a); }) : areas;
   els.areaOpts.innerHTML=optsHTML(shownAreas, selAreas, "farea") || '<span style="font-size:13px;color:var(--muted)">該当するエリアがありません</span>';
-  var counts={free:0,drink:0,paid:0};
-  allEvents.forEach(function(ev){ var pc=priceClassOf(ev); if(pc && counts[pc]!=null) counts[pc]++; });
+  var counts=agg.priceCounts;
   els.priceOpts.innerHTML=["free","drink","paid"].map(function(v){
     return '<button type="button" class="fopt" data-fprice="'+v+'" aria-pressed="'+selPrices.has(v)+'">'+PRICE_LABELS[v]+'（'+counts[v]+'件）</button>';
   }).join("");
   els.themeOpts.innerHTML=optsHTML(THEME_FILTER_OPTS, selThemes, "ftheme");
-  var vcount={}, vnames=[];
-  allEvents.forEach(function(ev){ var v=(ev.venue||"").trim(); if(!v) return; if(!vcount[v]){ vcount[v]=0; vnames.push(v); } vcount[v]++; });
-  vnames.sort(function(a,b){ if(vcount[b]!==vcount[a]) return vcount[b]-vcount[a]; return a.localeCompare(b,"ja"); });
+  var vcount=agg.venueCounts, vnames=agg.venueNames;
   var vqRaw=(els.venueSearch.value||"").trim(); var vq=vqRaw.toLowerCase();
   var vshown=vnames.filter(function(v){ return selVenues.has(v) || !vq || v.toLowerCase().indexOf(vq)>=0 || normSearch(v).indexOf(normSearch(vqRaw))>=0 || normSearch(venueQualStrip(v)).indexOf(normSearch(vqRaw))>=0 || dictHit(v, normSearch(vqRaw)) || (function(){ var vp=venueProfileFor(v); return !!(vp && addrTextMatch(vp.ad, vqRaw)); })(); });
   var vcap=vshown.slice(0,40);
   els.venueOpts.innerHTML = vcap.map(function(v){
     return '<button type="button" class="fopt" data-fvenue="'+esc(v)+'" aria-pressed="'+selVenues.has(v)+'">'+esc(v)+'（'+vcount[v]+'）</button>';
   }).join("") + (vshown.length>vcap.length? '<span style="font-size:13px;color:var(--muted)">ほか '+(vshown.length-vcap.length)+' 件の会場があります。会場名で候補を絞ってください。</span>' : (vshown.length===0? '<span style="font-size:13px;color:var(--muted)">該当する会場がありません</span>' : ""));
-  var perfGrp=perfGroups(), pcount={}, pnames=[];
-  Object.keys(perfGrp.counts).forEach(function(p){ var cnP=resolveArtistName(p); if(!pcount[cnP]){ pcount[cnP]=0; pnames.push(cnP); } pcount[cnP]+=perfGrp.counts[p]; });
-  pnames.sort(function(a,b){ if(pcount[b]!==pcount[a]) return pcount[b]-pcount[a]; return a.localeCompare(b,"ja"); });
+  var perfGrp=agg.perfGrp, pcount=agg.perfCounts, pnames=agg.perfNames;
   var pqRaw=(els.perfSearch.value||"").trim(); var pq=pqRaw.toLowerCase();
   var pshown=pnames.filter(function(p){ return selPerfs.has(p) || !pq || p.toLowerCase().indexOf(pq)>=0 || normSearch(p).indexOf(normSearch(pqRaw))>=0 || (readingByName[p]||"").indexOf(pqRaw)>=0 || dictHit(p, normSearch(pqRaw)) || groupMembers(p).some(function(mn){ return normSearch(mn).indexOf(normSearch(pqRaw))>=0; }) || (perfGrp.groupOf[p]||[]).some(function(sp){ return normSearch(sp).indexOf(normSearch(pqRaw))>=0 || (readingByName[sp]||"").indexOf(pqRaw)>=0 || dictHit(sp, normSearch(pqRaw)); }); });
   var pcap=pshown.slice(0,40);
@@ -7119,19 +7185,15 @@ function renderFilterOpts(){
   els.dowOpts.innerHTML=[0,1,2,3,4,5,6].map(function(d){
     return '<button type="button" class="fopt" data-fdow="'+d+'" aria-pressed="'+selDows.has(String(d))+'">'+DOW_LABELS[d]+'曜</button>';
   }).join("");
-  var tbCounts={early:0,am:0,noon:0,eve:0,night19:0,night20:0,none:0};
-  allEvents.forEach(function(ev){ tbCounts[timeBandOf(ev)]++; });
+  var tbCounts=agg.timeCounts;
   els.timeOpts.innerHTML=["early","am","noon","eve","night19","night20","none"].map(function(v){
     return '<button type="button" class="fopt" data-ftime="'+v+'" aria-pressed="'+selTimeBands.has(v)+'">'+TIMEBAND_LABELS[v]+'（'+tbCounts[v]+'件）</button>';
   }).join("");
-  var durCounts={single:0,multi:0,long:0};
-  allEvents.forEach(function(ev){ durCounts[durationClass(ev)]++; });
+  var durCounts=agg.durCounts;
   els.durOpts.innerHTML=["single","multi","long"].map(function(v){
     return '<button type="button" class="fopt" data-fdur="'+v+'" aria-pressed="'+selDurations.has(v)+'">'+DUR_LABELS[v]+'（'+durCounts[v]+'件）</button>';
   }).join("");
-  var ocount={}, onames=[];
-  allEvents.forEach(function(ev){ var o=(ev.organizerName||"").trim(); if(!o) return; if(!ocount[o]){ ocount[o]=0; onames.push(o); } ocount[o]++; });
-  onames.sort(function(a,b){ if(ocount[b]!==ocount[a]) return ocount[b]-ocount[a]; return a.localeCompare(b,"ja"); });
+  var ocount=agg.organizerCounts, onames=agg.organizerNames;
   var oq=(els.organizerSearch.value||"").trim().toLowerCase();
   var oshown=onames.filter(function(o){ return selOrganizers.has(o) || !oq || o.toLowerCase().indexOf(oq)>=0; });
   var ocap=oshown.slice(0,40);
@@ -7139,21 +7201,14 @@ function renderFilterOpts(){
     return '<button type="button" class="fopt" data-forg="'+esc(o)+'" aria-pressed="'+selOrganizers.has(o)+'">'+esc(o)+'（'+ocount[o]+'）</button>';
   }).join("") + (oshown.length>ocap.length? '<span style="font-size:13px;color:var(--muted)">ほか '+(oshown.length-ocap.length)+' 件の主催者があります。主催者名で候補を絞ってください。</span>' : (oshown.length===0? '<span style="font-size:13px;color:var(--muted)">該当する主催者がありません</span>' : ""));
   /* カテゴリ（複数選択）：正規順＋データにだけある値。件数付き */
-  var ccount={};
-  allEvents.forEach(function(ev){ evCategories(ev).forEach(function(c){ ccount[c]=(ccount[c]||0)+1; }); });
+  var ccount=agg.catCounts;
   var catVals=CAT_ORDER.slice();
   Object.keys(ccount).forEach(function(c){ if(catVals.indexOf(c)<0) catVals.push(c); });
   els.catOpts.innerHTML=catVals.map(function(c){
     return '<button type="button" class="fopt" data-fcatm="'+esc(c)+'" aria-pressed="'+selCats.has(c)+'">'+catIcon(c,13)+esc(c)+'（'+(ccount[c]||0)+'）</button>';
   }).join("");
   /* 会場ジャンル：イベントの会場が属する会場DBジャンルで集計 */
-  var vgcount={}, vgnames=[];
-  allEvents.forEach(function(ev){
-    var vp=venueProfileFor(ev.venue); if(!vp) return;
-    var f=venueGenreParts(vp).form; if(!f||f==="（未設定）") return;
-    if(!vgcount[f]){ vgcount[f]=0; vgnames.push(f); } vgcount[f]++;
-  });
-  vgnames.sort(function(a,b){ if(vgcount[b]!==vgcount[a]) return vgcount[b]-vgcount[a]; return a.localeCompare(b,"ja"); });
+  var vgcount=agg.venueGenreCounts, vgnames=agg.venueGenreNames;
   els.vgenreOpts.innerHTML = vgnames.length ? vgnames.map(function(g){
     return '<button type="button" class="fopt" data-fvgenre="'+esc(g)+'" aria-pressed="'+selVenueGenres.has(g)+'">'+esc(g)+'（'+vgcount[g]+'）</button>';
   }).join("") : '<span style="font-size:13px;color:var(--muted)">会場DBを読み込むと表示されます</span>';
@@ -10343,7 +10398,7 @@ function renderCountsOnly(){
   els.favCnt.textContent = favEvents.size? "("+favEvents.size+")":"";
   /* タブの件数は一覧の見出しと揃える（v104）: 終了分は既定で一覧に出ないため、
      以前の「終了込み」の数だと一覧より大きく出て一致しなかった */
-  var oshiCount = allEvents.filter(function(ev){ return hasOshi(ev) && (showEnded || !isEnded(ev)); }).length;
+  var oshiCount = kgOshiCount();
   /* 詳細（出演者）結合前の件数は不完全なため数として出さない（v53） */
   els.oshiCnt.textContent = favPerfs.size? ((detailsState==="merged"||detailsState==="failed") ? "("+oshiCount+")" : "（読み込み中）"):"";
   if(els.listsCnt) els.listsCnt.textContent = myLists.length? "("+myLists.length+")":"";
@@ -10729,7 +10784,7 @@ function renderInner(){
   if(epQbadge){ list.forEach(function(ev){ if(officialEpisodeNum(ev.title)==null){ var gn=guideEpisodeNum(ev, epQbadge.baseKey); if(gn!=null) currentGuideBadges[String(ev.id)]=gn; } }); }
   renderGrid();
   renderActiveFilters();
-  var endedHidden = showEnded ? 0 : allEvents.filter(function(ev){ return isEnded(ev); }).length;
+  var endedHidden = showEnded ? 0 : kgAggregates().endedCount;
   els.resultLine.innerHTML = "<strong>"+list.length.toLocaleString()+"件</strong> のイベント（全"+allEvents.length.toLocaleString()+"件中）"
     + (view==="fav" ? "（お気に入り）" : view==="oshi" ? (oshiFocus? "（推し："+esc(oshiFocus)+"）" : "（推しが出演）") : view==="expo" ? "（アフター万博特集）" : view==="christmas" ? "（クリスマス特集"+(xmasSub!=="all" ? "・"+esc((XMAS_SUBS.filter(function(s){ return s.k===xmasSub; })[0]||{}).label||"") : "")+"）" : "")
     + (view==="lists" ? "（"+(listPreset ? esc(presetLabel(listPreset))+"一覧" : "リスト"+(activeList()?"："+esc(activeList().name):""))+"）" : "")
