@@ -1195,6 +1195,10 @@
   .set-row .set-state{flex:none;margin-left:auto;font-size:12px;font-weight:800;border-radius:999px;padding:3px 10px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
   .set-row .set-state.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink,#fff)}
   .set-row .set-go{flex:none;margin-left:auto;color:var(--muted);font-weight:800}
+  .preset-row{cursor:default;flex-wrap:wrap}
+  .preset-btns{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+  .preset-btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:700;cursor:pointer;min-height:36px}
+  .preset-btn:disabled{opacity:.4;cursor:default}
   .street-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
   .street-tab{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 14px;font-size:13.5px;font-weight:700;cursor:pointer;min-height:40px}
   .street-tab.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink,#fff)}
@@ -2101,7 +2105,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1088';
+  window.__kgShell='v1089';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -15222,9 +15226,7 @@ function renderListPicker(){
    並び替え「おすすめ順」だけ。一覧の並び順・絞り込みの初期値には干渉しない */
 var LS_PREFS="kg_trial_prefs_v1", LS_LEARN="kg_trial_learn_v1";
 function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", tlFollowSort:"date", tlAcctHead:true, psFeedCards:true, startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", periodStyle:"single", listStyle:"cards", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true, detailMapOff:false, detailMapProvider:"leaflet", mawariOff:false, periodDateRows:"legacy", detailTtOff:false, detailViewChipsOff:false, detailRelatedOff:false, detailPerfOff:false, detailCalOff:false, detailCalMode:"show", ttBand:"accent", yearStyle:"seireki", tlPcStyle:"popup", editorPcStyle:"popup", pcOpenMode:"full", panelCount:2, panelLayout:"row", panelDetailOpen:"neighbor", panelDockWidth:55, gridColsPC:0, pcWinPip:"pip", phoneWinBoot:false, editorTtTools:false, editorGen:false, fabItems:{event:true,sched:true,prof:true}, theme:"auto", bright:100, detailLognoteOff:false, entityCardOff:false, partStyle:"asis", detailDaySwitchModes:{}, listCalId:"", stab750:false}; }
-function loadPrefs(){
-  try{
-    var o=JSON.parse(localStorage.getItem(LS_PREFS)||"null");
+function normalizePrefs(o){
     if(o && typeof o==="object"){
       var p=emptyPrefs();
       ["cats","artists","prefs","areas","dismissed"].forEach(function(k){ if(Array.isArray(o[k])) p[k]=o[k].map(String); });
@@ -15259,8 +15261,10 @@ function loadPrefs(){
       p.stab750=!!o.stab750;
       return p;
     }
-  }catch(e){}
   return emptyPrefs();
+}
+function loadPrefs(){
+  try{ return normalizePrefs(JSON.parse(localStorage.getItem(LS_PREFS)||"null")); }catch(e){ return emptyPrefs(); }
 }
 var prefsBase=null;
 function prefsClone(o){ try{ return JSON.parse(JSON.stringify(o)); }catch(e){ return o; } }
@@ -15329,6 +15333,84 @@ window.kgReloadPrefsFromStorage=function(){ setTimeout(function(){ if(window.kgA
   if(panel && sheet && sheet.classList.contains("open") && typeof renderSettings==="function") renderSettings();
   if(prefs.phoneWinBoot) setTimeout(kgPhoneWinBootTry, 300);
 };
+/* 設定プリセット（v1089、Kota指示）: 現在の設定（prefs）を3枠まで保存して
+   切り替える。プリセット自体は kg_prefs_presets_v1 に持ち、アカウント同期の
+   localcfg 経路（account.js の LOCALCFG_KEYS presets）に乗せるため、端末を
+   変えても使える。枠の中身は prefs の写しだけで、プリセット自身は含めない
+   （再帰防止）。適用で変わるのは設定だけで、ログイン状態・推し・フォロー・
+   プラン等のユーザーデータには触れない */
+var LS_PRESETS="kg_prefs_presets_v1";
+function kgPresetSlots(){
+  var out=[null,null,null];
+  try{
+    var o=JSON.parse(localStorage.getItem(LS_PRESETS)||"null");
+    var arr=(o && Array.isArray(o.slots))? o.slots : (Array.isArray(o)? o : []);
+    for(var i=0;i<3;i++){
+      var s=arr[i];
+      if(s && typeof s==="object"){
+        out[i]={name:(typeof s.name==="string" && s.name.trim())? s.name.trim().slice(0,40) : ("プリセット"+(i+1)),
+                savedAt:(typeof s.savedAt==="number" && s.savedAt>0)? s.savedAt : 0,
+                prefs:(s.prefs && typeof s.prefs==="object" && !Array.isArray(s.prefs))? s.prefs : null};
+      }
+    }
+  }catch(e){}
+  return out;
+}
+function kgPresetStore(slots){
+  kgSafeSet(LS_PRESETS, JSON.stringify({slots:slots}));
+  if(window.kgUdPushSoon) window.kgUdPushSoon();
+}
+function kgPresetSave(i){
+  if(i<0||i>2) return false;
+  var slots=kgPresetSlots(), cur=slots[i];
+  if(cur && cur.prefs && !window.confirm("「"+cur.name+"」に現在の設定で上書きしますか？（保存済みの設定は置き換わります）")) return false;
+  var snap=prefsClone(prefs);
+  delete snap.presets;
+  slots[i]={name:cur? cur.name : ("プリセット"+(i+1)), savedAt:Date.now(), prefs:snap};
+  kgPresetStore(slots);
+  return true;
+}
+function kgPresetApply(i){
+  if(i<0||i>2) return false;
+  var slot=kgPresetSlots()[i];
+  if(!slot || !slot.prefs) return false;
+  var oldBase=prefsClone(prefs);
+  var next=normalizePrefs(prefsClone(slot.prefs));
+  /* 初期設定済みと一回限りの戻し済みは、古い枠の適用で巻き戻さない */
+  next.onboarded=!!(prefs.onboarded||next.onboarded);
+  next.stab750=!!(prefs.stab750||next.stab750);
+  prefs=next; prefsBase=oldBase;
+  savePrefs();
+  kgApplyDisplay(); if(window.kgApplyGridCols) kgApplyGridCols();
+  var tov=document.getElementById("tlOverlay"); if(tov) tov.classList.toggle("tl-fullpc", prefs.tlPcStyle==="full");
+  if(typeof tickerCache!=="undefined") tickerCache=null;
+  if(typeof svResetIdle==="function") svResetIdle();
+  if(typeof render==="function" && typeof allEvents!=="undefined" && allEvents.length) render();
+  return true;
+}
+function kgPresetRename(i){
+  if(i<0||i>2) return false;
+  var slots=kgPresetSlots(), cur=slots[i];
+  var name=window.prompt("プリセットの名前", cur? cur.name : ("プリセット"+(i+1)));
+  if(name==null) return false;
+  name=String(name).trim().slice(0,40);
+  if(!name) return false;
+  slots[i]={name:name, savedAt:cur? cur.savedAt : 0, prefs:cur? cur.prefs : null};
+  kgPresetStore(slots);
+  return true;
+}
+function kgPresetSavedLabel(slot){
+  if(!slot || !slot.prefs) return "空き（まだ保存されていません）";
+  if(!slot.savedAt) return "保存済み";
+  var d=new Date(slot.savedAt);
+  return "保存済み "+(d.getMonth()+1)+"/"+d.getDate()+" "+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);
+}
+/* 同期・別ウィンドウでプリセットが書き換わったら、開いている設定画面へ反映する */
+if(window.addEventListener){
+  var kgPresetRefreshSettings=function(){ var sh=document.getElementById("setSheet"); if(sh && sh.classList.contains("open") && typeof renderSettings==="function") renderSettings(); };
+  window.addEventListener("kg:localcfg", kgPresetRefreshSettings);
+  window.addEventListener("storage", function(e){ if(e.key===LS_PRESETS) kgPresetRefreshSettings(); });
+}
 function loadLearn(){
   try{
     var o=JSON.parse(localStorage.getItem(LS_LEARN)||"null");
@@ -22476,6 +22558,7 @@ var SETTINGS_INDEX=[
 {t:"時報を出す", s:"設定 › スクリーンセーバ・流れる文字", kw:"時報 スクリーンセーバ", j:["tog","svjihou"]},
 {t:"スクリーンセーバを開始", s:"設定 › スクリーンセーバ・流れる文字", kw:"スクリーンセーバ 開始 全画面", j:["act","svstart"]},
 {t:"ログイン / 同期", s:"設定 › アカウント", kw:"ログイン 同期 会員コード Google アカウント", j:["act","account"]},
+{t:"設定プリセット", s:"設定 › 設定プリセット", kw:"プリセット 設定 保存 切り替え 3つ 名前", j:["sec","設定プリセット"]},
 {t:"好みタブを開く", s:"設定 › 好み", kw:"好み ジャンル アーティスト エリア", j:["act","prefs"]},
 {t:"データを再読み込み", s:"設定 › データ", kw:"再読み込み 更新 リロード データ 最新", j:["act","reload"]},
 {t:"管理画面（管理者）", s:"設定 › 管理（管理者）", kw:"管理 管理者 承認 お知らせ 辞書 タグ", j:["act","adminhub"], adm:1},
@@ -22565,6 +22648,18 @@ function renderSettings(){
   var h='<div class="ps-closebar"><button type="button" class="ps-close" data-set-back aria-label="前のページに戻る" style="width:auto;min-width:64px;height:36px;border-radius:999px;font-size:13px;font-weight:700;padding:0 12px">← 戻る</button><span style="font-weight:700;padding:8px 4px">設定</span><button type="button" class="ps-close" data-set-close aria-label="閉じる">✕</button></div>';
   h+='<div style="padding:4px 16px 20px">';
   h+='<div style="margin:2px 0 10px"><input type="search" id="setSearchInput" placeholder="設定を探す（例: 地図、特集、切替、日付行）" value="'+esc(setSearchQuery)+'" style="width:100%;padding:11px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--ink);font-size:15px"><div id="setSearchResults">'+setSearchResultsHTML(setSearchQuery)+'</div></div>';
+  h+='<div class="set-sec">設定プリセット</div>';
+  h+='<div style="font-size:12.5px;color:var(--muted);line-height:1.6;margin:0 2px 8px">現在の設定を3つまで保存して切り替えられます。推し・フォロー・プラン等のデータは変わりません。プリセットはアカウント同期の対象です。</div>';
+  kgPresetSlots().forEach(function(slot,i){
+    var pname=slot? slot.name : ("プリセット"+(i+1));
+    var filled=!!(slot && slot.prefs);
+    h+='<div class="set-row preset-row"><span>'+esc(pname)+'<span class="set-sub">'+esc(kgPresetSavedLabel(slot))+'</span></span>'
+      +'<span class="preset-btns">'
+      +'<button type="button" class="preset-btn" data-preset-apply="'+i+'"'+(filled?"":" disabled")+'>適用</button>'
+      +'<button type="button" class="preset-btn" data-preset-save="'+i+'">現在の設定を保存</button>'
+      +'<button type="button" class="preset-btn" data-preset-rename="'+i+'">名前変更</button>'
+      +'</span></div>';
+  });
   h+='<div class="set-sec">起動</div>';
   var svCur=prefs.startView||"list"; if(svCur==="feed") svCur="timeline"; if(svCur==="home") svCur="list";
   [["list","トップ（通常）","いつもの最初の画面で開きます"],["restore","前回開いていたページ（スマホ・タブレット）","再読み込み時に前回のページへ戻ります。PCではトップで開きます"],["all","イベント","イベント一覧で開きます"],["oshi","推しが出る","推しが出る公演で開きます"],["timeline","タイムライン","タイムラインで開きます"],["calendar","カレンダー","カレンダーで開きます"],["plan","回しプラン","回しプランで開きます"],["mytt","マイタイムテーブル","マイタイムテーブルで開きます"],["lognote","推し活ノート","推し活ノートで開きます"]].forEach(function(o){
@@ -25909,6 +26004,12 @@ function closeProfSheet(){
     if(sj){ setJumpTo(SETTINGS_INDEX[Number(sj.getAttribute("data-setjump"))]); return; }
     if(e.target.closest("[data-set-back]")){ closeSettings(); if(kgSetPrevView && kgSetPrevView!==view){ var bt=document.querySelector('.view-tab[data-view="'+kgSetPrevView+'"]'); if(bt) bt.click(); } return; }
     if(e.target.closest("[data-set-close]")){ closeSettings(); return; }
+    var pap=e.target.closest("[data-preset-apply]");
+    if(pap){ if(kgPresetApply(Number(pap.getAttribute("data-preset-apply")))) renderSettings(); return; }
+    var psv2=e.target.closest("[data-preset-save]");
+    if(psv2){ if(kgPresetSave(Number(psv2.getAttribute("data-preset-save")))) renderSettings(); return; }
+    var prn2=e.target.closest("[data-preset-rename]");
+    if(prn2){ if(kgPresetRename(Number(prn2.getAttribute("data-preset-rename")))) renderSettings(); return; }
     var svw2=e.target.closest("[data-set-startview]");
     if(svw2){ prefs.startView=svw2.getAttribute("data-set-startview"); savePrefs(); renderSettings(); return; }
     var mpv=e.target.closest("[data-set-mapprov]");
@@ -30745,7 +30846,7 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1087"></script>
+<script src="account.js?v=1089"></script>
 <script src="editor-config.js?v=1085"></script>
 <script src="./pwa-ui.js"></script>
 <script>
