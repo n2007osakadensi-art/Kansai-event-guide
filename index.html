@@ -2079,7 +2079,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1066';
+  window.__kgShell='v1067';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -5056,7 +5056,7 @@ function buildPickups(){
 }
 function pickupRowHTML(ev, why){
   var img=ev.imageUrl
-    ? '<img class="rank-thumb" src="'+esc(ev.imageUrl)+'" alt="" loading="lazy" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)">'
+    ? '<img class="rank-thumb" src="'+esc(kgThumbUrl(ev.imageUrl,320))+'" data-orig="'+esc(ev.imageUrl)+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)">'
     : '<span class="rank-thumb rank-ph" style="background:'+catColor(ev.category)+'"></span>';
   return '<div class="rank-row" data-id="'+esc(ev.id)+'" role="button" tabindex="0" aria-label="'+esc(ev.title)+'">'
     + '<span class="rank-no pickup-pin">📌</span>'
@@ -5073,7 +5073,7 @@ function cardHTML(ev){
   var oshi=hasOshi(ev);
   var mediaList = eventImageList(ev);
   var media = mediaList.length
-    ? '<img src="'+esc(mediaList[0])+'" alt="'+esc(ev.title)+' のフライヤー画像" loading="lazy" data-fallback="1" data-fbk="'+esc(ev.id)+':0" data-fbmode="card" onload="stampImgFit(this)"><div class="ph hidden" style="background:'+catColor(ev.category)+'"><div class="ph-cat">'+catIcon(ev.category,24)+esc(ev.category||"イベント")+'</div><div class="ph-sub">'+esc(fmtDate(ev.date))+'</div></div>'
+    ? '<img src="'+esc(kgThumbUrl(mediaList[0],640))+'" data-orig="'+esc(mediaList[0])+'" alt="'+esc(ev.title)+' のフライヤー画像" loading="lazy" decoding="async" data-fallback="1" data-fbk="'+esc(ev.id)+':0" data-fbmode="card" onload="stampImgFit(this)"><div class="ph hidden" style="background:'+catColor(ev.category)+'"><div class="ph-cat">'+catIcon(ev.category,24)+esc(ev.category||"イベント")+'</div><div class="ph-sub">'+esc(fmtDate(ev.date))+'</div></div>'
     : '<div class="ph" style="background:'+catColor(ev.category)+'"><div class="ph-cat">'+catIcon(ev.category,24)+esc(ev.category||"イベント")+'</div><div class="ph-sub">'+esc(fmtDate(ev.date))+'</div></div>';
   var ended=isEnded(ev), ongoing=isOngoing(ev), longRun=isLongRun(ev);
   var nextPerf=perfNextText(ev);
@@ -9528,6 +9528,14 @@ function evImgErr(img){
     else if(mode==="lb"){ try{ closeLightbox(); toast("画像を読み込めませんでした"); }catch(e){} }
     else { img.remove(); }
   }
+  /* 縮小版（段階5）が読めなかったら、まず原寸URLで1回だけ取り直す */
+  var origUrl=img.getAttribute("data-orig")||"";
+  if(origUrl && !img.dataset.kgThumbRetried && (img.getAttribute("src")||"")!==origUrl){
+    img.dataset.kgThumbRetried="1";
+    img.style.visibility=""; img.style.display="";
+    img.src=origUrl;
+    return;
+  }
   if(!id){ fail(); return; }
   if(img.dataset.fbTried){ fail(); return; }
   if(!eventImageFallbacksLoaded){
@@ -9808,6 +9816,32 @@ function eventImageList(ev){
 /* Drive表示は sz=w1200（ライトボックスは原寸URLのまま）（v1024） */
 function kgDriveDisp(u){
   return String(u||"").replace(/([?&]sz=)w\d+/, "$1w1200");
+}
+/* 軽量化 段階5（v1067）: 一覧・カード等の小さい表示では、配信側が
+   縮小できるURLだけ幅を指定して取得・デコードを軽くする。
+   対応していない配信元はそのまま。縮小版が読めなかった場合は
+   evImgErr が data-orig の原寸URLへ1回戻してから予備URLへ進む */
+function kgThumbUrl(u, w){
+  var s=String(u||"");
+  if(!s || !w) return s;
+  if(/notion\.so\/image\//.test(s)){
+    if(/[?&]width=\d+/.test(s)) return s.replace(/([?&]width=)\d+/, "$1"+w);
+    return s+(s.indexOf("?")>=0?"&":"?")+"width="+w;
+  }
+  if(/drive\.google\.com/.test(s)){
+    if(/[?&]sz=w\d+/.test(s)) return s.replace(/([?&]sz=)w\d+/, "$1w"+w);
+    if(/\/thumbnail\?/.test(s)) return s+(s.indexOf("?")>=0?"&":"?")+"sz=w"+w;
+    return s;
+  }
+  if(/pbs\.twimg\.com/.test(s)){
+    var nm=w<=680?"small":"medium";
+    if(/[?&]name=[^&]+/.test(s)) return s.replace(/([?&]name=)[^&]+/, "$1"+nm);
+    return s+(s.indexOf("?")>=0?"&":"?")+"name="+nm;
+  }
+  if(/googleusercontent\.com/.test(s) && /=[whs]\d+(-[a-z0-9-]+)?$/.test(s)){
+    return s.replace(/=[whs]\d+(-[a-z0-9-]+)?$/, "=w"+w);
+  }
+  return s;
 }
 function loadProfiles(){
   if(profilesLoaded) return Promise.resolve();
@@ -15199,7 +15233,7 @@ function rankScore(ev){
 }
 function rankRowHTML(ev, no, why){
   var img=ev.imageUrl
-    ? '<img class="rank-thumb" src="'+esc(ev.imageUrl)+'" alt="" loading="lazy" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)">'
+    ? '<img class="rank-thumb" src="'+esc(kgThumbUrl(ev.imageUrl,320))+'" data-orig="'+esc(ev.imageUrl)+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)">'
     : '<span class="rank-thumb rank-ph" style="background:'+catColor(ev.category)+'"></span>';
   return '<div class="rank-row" data-id="'+esc(ev.id)+'" role="button" tabindex="0" aria-label="'+esc(ev.title)+'">'
     + '<span class="rank-no'+(no<=3?" top":"")+'">'+no+'</span>'
@@ -22844,7 +22878,7 @@ function sgCardHTML(ev, opts){
   opts=opts||{};
   var sgList = eventImageList(ev);
   var media = sgList.length
-    ? '<img src="'+esc(sgList[0])+'" alt="" loading="lazy" data-fbk="'+esc(ev.id)+':0" data-fbmode="ph" onerror="evImgErr(this)"><div class="sg-ph" style="display:none;background:'+catColor(ev.category)+'"><span>'+esc(ev.category||"イベント")+'</span></div>'
+    ? '<img src="'+esc(kgThumbUrl(sgList[0],640))+'" data-orig="'+esc(sgList[0])+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':0" data-fbmode="ph" onerror="evImgErr(this)"><div class="sg-ph" style="display:none;background:'+catColor(ev.category)+'"><span>'+esc(ev.category||"イベント")+'</span></div>'
     : '<div class="sg-ph" style="background:'+catColor(ev.category)+'"><span>'+esc(ev.category||"イベント")+'</span></div>';
   var metric="";
   if(opts.metric){
@@ -23671,7 +23705,7 @@ function tlChipsHTML(ev){
 function tlMediaHTML(ev){
   var ph='<span>'+esc(ev.category||"イベント")+'</span>';
   var tlImgs=eventImageList(ev);
-  if(tlImgs.length) return '<div class="tl-media noimg" style="background:'+catColor(ev.category)+'">'+ph+'<img src="'+esc(tlImgs[0])+'" alt="" loading="lazy" draggable="false" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)"></div>';
+  if(tlImgs.length) return '<div class="tl-media noimg" style="background:'+catColor(ev.category)+'">'+ph+'<img src="'+esc(kgThumbUrl(tlImgs[0],800))+'" data-orig="'+esc(tlImgs[0])+'" alt="" loading="lazy" decoding="async" draggable="false" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)"></div>';
   return '<div class="tl-media noimg" style="background:'+catColor(ev.category)+'">'+ph+'</div>';
 }
 /* カードからアーティスト／会場／主催のプロフィールへ入る導線（v89） */
@@ -25265,7 +25299,7 @@ function streetSoonHTML(cur){
     var ev=allEvents.find(function(x){ return String(x.id)===String(r.pe.id); }) || null;
     var img=ev? (eventImageList(ev)[0]||"") : "";
     var inner='<span class="st-date">'+esc(fmtDate(r.pe.date))+'</span>'
-      +(img?'<img class="st-soon-img" src="'+esc(img)+'" alt="" loading="lazy" onerror="this.style.display=\'none\'">':"")
+      +(img?'<img class="st-soon-img" src="'+esc(kgThumbUrl(img,320))+'" alt="" loading="lazy" decoding="async" onerror="this.style.display=\'none\'">':"")
       +'<span class="st-soon-main"><span class="st-soon-title">'+esc(r.pe.title)+'</span>'
       +'<span class="st-soon-sub">'+esc(r.names.join("、"))+(ev&&ev.venue?' ＠ '+esc(ev.venue):"")+(ev&&ev.timeLabel?' '+esc(ev.timeLabel):"")+'</span></span>'
       +'<span class="st-go">›</span>';
@@ -29000,7 +29034,7 @@ function renderProfSheet(){
 function psPostHTML(ev, idx){
   var imgs = eventImageList(ev);
   var media = imgs.length
-    ? '<span class="ps-post-media"><img src="' + esc(imgs[0]) + '" alt="" loading="lazy" data-fbk="' + esc(ev.id) + ':0" data-fbmode="remove" onerror="evImgErr(this)"></span>'
+    ? '<span class="ps-post-media"><img src="' + esc(kgThumbUrl(imgs[0],640)) + '" data-orig="' + esc(imgs[0]) + '" alt="" loading="lazy" decoding="async" data-fbk="' + esc(ev.id) + ':0" data-fbmode="remove" onerror="evImgErr(this)"></span>'
     : '<span class="ps-post-media noimg" style="background:' + catColor(ev.category) + '"><span>' + esc(ev.category || "イベント") + '</span></span>';
   return '<button type="button" class="ps-post" data-ps-ev="' + idx + '">'
     + media
