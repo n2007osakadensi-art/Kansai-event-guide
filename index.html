@@ -2081,7 +2081,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1081';
+  window.__kgShell='v1082';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -12006,6 +12006,16 @@ function relNextNote(ev2, isNext){
   if(relIsMinimal(ev2)) parts.push("詳細は後日発表");
   return parts.join("・");
 }
+/* シリーズ照合キー: サブタイトル（〜…〜／- …／：…）が回ごとに変わっても
+   前回・次回として拾えるよう、サブタイトル前で切る（Kota指摘 2026-12-16） */
+function seriesBaseKey(title){
+  var t=String(title||"");
+  var cut=t.search(/[〜～~]/);
+  if(cut>=4) t=t.slice(0,cut);
+  var dash=t.search(/\s[-–—]\s/);
+  if(dash>=4) t=t.slice(0,dash);
+  return episodeBaseKey(t);
+}
 function relatedEventsHTML(ev){
   var selfId=String(ev.id);
   var used={}; used[selfId]=1;
@@ -12025,9 +12035,10 @@ function relatedEventsHTML(ev){
     }
   }
   var bk=episodeBaseKey(ev.title);
+  var sbk=seriesBaseKey(ev.title);
   /* 他の開催日（v179）：「次の日程」が伝わる並びにする。同日→今後（近い順）→
      過去（近い順）。先頭が次回にあたる場合は行に「次回」と出す */
-  var series=allEvents.filter(function(e2){ return String(e2.id)!==selfId && episodeBaseKey(e2.title)===bk; }).sort(function(a,b){
+  var series=allEvents.filter(function(e2){ return String(e2.id)!==selfId && (episodeBaseKey(e2.title)===bk || (sbk.length>=4 && seriesBaseKey(e2.title)===sbk)); }).sort(function(a,b){
     var ga=a.date===ev.date?0:(a.date>ev.date?1:2), gb=b.date===ev.date?0:(b.date>ev.date?1:2);
     if(ga!==gb) return ga-gb;
     if(ga===2){ if(a.date!==b.date) return a.date>b.date?-1:1; }
