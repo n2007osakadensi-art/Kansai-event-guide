@@ -2079,7 +2079,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1064';
+  window.__kgShell='v1065';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -9536,17 +9536,36 @@ function fbResolveWaiters(){
   var ws=fbWaiters; fbWaiters=[];
   ws.forEach(function(img){ if(img.isConnected && img.dataset.fbWait){ delete img.dataset.fbWait; img.style.visibility=""; evImgErr(img); } });
 }
-function refreshImageSurfaces(){
-  /* 画像データが後から届いたら、開いている画面へその場で反映する。
-     一覧は再描画、タイムラインはスクロール位置を保って再描画、
-     ストーリーは現在のスライドだけ描き直す */
-  try{ if(typeof allEvents!=="undefined" && allEvents && allEvents.length) render(); }catch(e){}
+/* 軽量化 段階3（v1065）: プロフィール・画像・辞書など補助データが
+   少しずつ届くたびに一覧全体を描き直さず、短時間にまとめて1回だけ描く。
+   データ自体は到着時点で反映済みなので、検索・詳細は新しい内容を使う。
+   裏に回っている間は描画を保留し、前面に戻った時にまとめて描く */
+var kgAuxRenderTimer=null, kgAuxRenderPending=null;
+function kgFlushAuxRender(){
+  if(document.hidden) return;
+  var p=kgAuxRenderPending; kgAuxRenderPending=null;
+  if(kgAuxRenderTimer){ clearTimeout(kgAuxRenderTimer); kgAuxRenderTimer=null; }
+  if(!p) return;
+  try{ if(p.list && typeof allEvents!=="undefined" && allEvents && allEvents.length) render(); }catch(e){}
+  try{ if(p.detail && typeof detailCtx!=="undefined" && detailCtx) renderDetail(); }catch(e){}
+  try{ if(p.prof && typeof profSheetState!=="undefined" && profSheetState.open) renderProfSheet(); }catch(e){}
   try{
-    if(typeof tlState!=="undefined" && tlState.open){
+    if(p.tl && typeof tlState!=="undefined" && tlState.open){
       if(prefs.tlMode==="feed"){ var f=tlEl("tlFeed"); var st=f?f.scrollTop:0; tlRenderFeed(); if(f) f.scrollTop=st; }
       else if(tlState.idx<tlState.items.length) tlShow(tlState.idx);
     }
   }catch(e){}
+}
+function kgScheduleAuxRender(opts){
+  if(!kgAuxRenderPending) kgAuxRenderPending={};
+  Object.keys(opts||{}).forEach(function(k){ if(opts[k]) kgAuxRenderPending[k]=true; });
+  if(kgAuxRenderTimer) return;
+  kgAuxRenderTimer=setTimeout(function(){ kgAuxRenderTimer=null; kgFlushAuxRender(); }, 180);
+}
+document.addEventListener("visibilitychange", function(){ if(!document.hidden && kgAuxRenderPending) kgScheduleAuxRender({}); });
+function refreshImageSurfaces(){
+  /* 画像データが後から届いたら、開いている画面へ反映する（段階3で集約） */
+  kgScheduleAuxRender({list:true, tl:true});
 }
 var eventImagesSheetIds={};
 /* 破損JSON（二重エスケープ）耐性（v1024）: 1回解いて再パースする。
@@ -9752,8 +9771,6 @@ function loadProfiles(){
     if(res[4]){ dictByName=res[4]; dictWords.memo={}; buildDictRevMap(); dictDataVer++; }
     loadSheetDict();
     loadSheetProfiles();
-    if(profSheetState.open) renderProfSheet();
-    if(detailCtx) renderDetail();
     if(res[5]){ artistCats=res[5]; }
     artistCatCache={};
     profGen++;
@@ -9762,7 +9779,7 @@ function loadProfiles(){
     if(!kgHashOpened) kgOpenHashTarget();
     artistProfCache={};
     allEvents.forEach(function(ev){ ev._hay=null; });
-    if(allEvents.length) render();
+    kgScheduleAuxRender({list:true, detail:true, prof:true});
   });
   return profilesLoading;
   }catch(e){
@@ -16970,7 +16987,7 @@ function loadSheetDict(){
         buildDictRevMap();
         artistCatCache={};
         allEvents.forEach(function(ev){ ev._hay=null; });
-        if(allEvents.length) render();
+        kgScheduleAuxRender({list:true});
       }
     }catch(e){}
     finish();
@@ -17101,9 +17118,7 @@ function applyProfileImages(){
     }
   });
   if(changed){
-    try{ if(typeof allEvents!=="undefined" && allEvents && allEvents.length) render(); }catch(e){}
-    try{ if(typeof detailCtx!=="undefined" && detailCtx) renderDetail(); }catch(e){}
-    try{ if(typeof profSheetState!=="undefined" && profSheetState.open) renderProfSheet(); }catch(e){}
+    kgScheduleAuxRender({list:true, detail:true, prof:true});
     try{ kgBnavApply(); }catch(e){}
   }
 }
@@ -18939,9 +18954,7 @@ function loadSheetProfiles(){
     perfIndex=null; artistResolveCache=null; artistProfCache={};
     artistCatCache={};
     allEvents.forEach(function(ev){ ev._hay=null; });
-    if(allEvents.length) render();
-    if(detailCtx) renderDetail();
-    if(profSheetState.open) renderProfSheet();
+    kgScheduleAuxRender({list:true, detail:true, prof:true});
   }
   function profTab(tab, store){
     fetchSheetRows(tab, function(rows){
