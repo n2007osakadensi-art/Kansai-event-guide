@@ -713,6 +713,7 @@
       meta[k]={h:localcfgHash(v), at:Number(e.at)||0};
     });
     localcfgMetaSave(meta);
+    try{ window.dispatchEvent(new CustomEvent('kg:localcfg')); }catch(e){}
   }
   function udArr(v){ return Array.isArray(v)? v : []; }
   function udParse(k, fb){ try{ var v=localStorage.getItem(k); return v==null? fb : JSON.parse(v); }catch(e){ return fb; } }

@@ -2079,7 +2079,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1070';
+  window.__kgShell='v1071';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -6414,7 +6414,14 @@ function stampCustomParse(ov){
   return { text:text, color:color };
 }
 var LS_STAMP_OVR="kg_stamp_ovr_v1";
-var stampOvrSheet={}, stampOvrLocal=(function(){ try{ var o=JSON.parse(localStorage.getItem(LS_STAMP_OVR)||"{}"); return o && typeof o==="object"? o : {}; }catch(e){ return {}; } })();
+function stampOvrLocalLoad(){ try{ var o=JSON.parse(localStorage.getItem(LS_STAMP_OVR)||"{}"); return o && typeof o==="object"? o : {}; }catch(e){ return {}; } }
+var stampOvrSheet={}, stampOvrLocal=stampOvrLocalLoad();
+/* アカウント同期が端末設定を書き戻したら、メモリ上のスタンプ上書きも
+   読み直す（同期前の古い値でサムネイル表示が戻らないように） */
+if(window.addEventListener) window.addEventListener("kg:localcfg", function(){
+  stampOvrLocal=stampOvrLocalLoad();
+  if(typeof allEvents!=="undefined" && allEvents.length && typeof kgScheduleAuxRender==="function") kgScheduleAuxRender({list:true});
+});
 function stampOverrideOf(ev){
   var id=String(ev && ev.id!=null? ev.id : "");
   if(!id) return null;
@@ -6814,14 +6821,21 @@ async function stampSendSetting(ev, val, isRetry){
   stampPendingSave(pend);
   return "pending";
 }
+var stampRetryBusy=false, stampRetryLast=0;
 async function stampRetryPending(){
+  if(stampRetryBusy || Date.now()-stampRetryLast<60000) return;
   var pend=stampPendingLoad(), ids=Object.keys(pend);
   if(!ids.length || tagLoggedIn()!=="admin") return;
+  stampRetryBusy=true; stampRetryLast=Date.now();
+  try{
   for(var i=0;i<ids.length;i++){
     var p=pend[ids[i]];
     await stampSendSetting({ id:ids[i], title:p.title, date:p.date }, p.val, true);
   }
+  }finally{ stampRetryBusy=false; }
 }
+if(document.addEventListener) document.addEventListener("visibilitychange", function(){ if(!document.hidden) stampRetryPending(); });
+if(window.addEventListener) window.addEventListener("focus", function(){ stampRetryPending(); });
 /* 状態スタンプ（v407）: 中止・雨天中止・延期・完売を実施記録の印から判定する。
    hasCancelChange と同じ流儀で、条件文の角括弧（雨天決行・荒天中止・〜の場合）は
    実施記録とみなさない。優先順位は 雨天中止＞中止＞延期＞完売 */
@@ -10645,6 +10659,7 @@ function kgFixAspectBoxes(scope){
 }
 function wireCardImages(root){
   kgFixAspectBoxes(root);
+  try{ stampFitAll(root); }catch(e){}
   root.querySelectorAll("img[data-fallback]").forEach(function(img){
     if(img.dataset.kgWired) return; img.dataset.kgWired="1";
     img.setAttribute("data-fbmode","card");
@@ -13471,7 +13486,7 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
       var okS=await stampSendSetting(ev, val);
       if(!okS){ toast("送信できませんでした。通信の状態を確認してください"); return; }
       stampNote(); stampRefreshModal(ev); curRowRender(); render();
-      toast(okS==="pending"? "この端末には反映しました。シートへの反映は未確認のため、次回起動時に再送します" : doneMsg);
+      toast(okS==="pending"? "この端末には反映しました。シートへの反映は未確認のため、自動で再送します"+(window.__kgLastSendError? "（"+window.__kgLastSendError+"）" : "") : doneMsg);
     }
     var sendBtn=document.getElementById("modalStampSendBtn");
     if(sendBtn) sendBtn.addEventListener("click", async function(){
@@ -17720,7 +17735,7 @@ async function tagSendPayload(payload){
 var cfg=window.KG_EDITOR_CONFIG||{}; if(!cfg.formAction && !cfg.uploadEndpoint) return false;
 var ctl=("AbortController" in window)? new AbortController():null;
 var timer=ctl? setTimeout(function(){ ctl.abort();},25000):null;
-try{ var r=await window.KGSendPayload(payload,ctl); var okSend=!!(r && (r.ok || r.uncertain)); if(okSend){ try{ window.kgAfterOwnSave(); }catch(_){} } return okSend; }
+try{ var r=await window.KGSendPayload(payload,ctl); var okSend=!!(r && (r.ok || r.uncertain)); window.__kgLastSendError=(r && r.error)||""; if(okSend){ try{ window.kgAfterOwnSave(); }catch(_){} } return okSend; }
 catch(e){ return false;}
 finally{ if(timer) clearTimeout(timer);}
 }
@@ -30014,7 +30029,7 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1063"></script>
+<script src="account.js?v=1071"></script>
 <script src="editor-config.js"></script>
 <script src="./pwa-ui.js"></script>
 <script>
