@@ -49,7 +49,20 @@
   function text(s) { $('kg-account-status').textContent = s; }
   function fmtSyncTime(t){ var d=new Date(t); function p2(n){ return (n<10?'0':'')+n; } return (d.getMonth()+1)+'/'+d.getDate()+' '+p2(d.getHours())+':'+p2(d.getMinutes()); }
   function markSynced(){ try{ localStorage.setItem('kg_last_sync_v1', String(Date.now())); }catch(e){} syncPanelRender(); }
-  function syncPanelRender(){ var p=$('kg-sync-panel'); if(!p) return; p.hidden=!(member||user); syncAutoRender(); var el=$('kg-sync-last'); if(el){ var t=0; try{ t=Number(localStorage.getItem('kg_last_sync_v1')||0);  syncCloudRender(); }catch(e){} el.textContent = t? ('最終同期：'+fmtSyncTime(t)) : '最終同期：まだ同期されていません'; } var ee=$('kg-sync-err'); if(ee){ var le=null; try{ le=JSON.parse(localStorage.getItem('kg_last_cloud_err_v1')||'null'); }catch(_){} if(le && /一時停止中/.test(le.m||'') && !(typeof cloudBlocked==='function' && cloudBlocked())){ le=null; try{ localStorage.removeItem('kg_last_cloud_err_v1'); }catch(_){} } ee.textContent = (le && le.m)? ('直近の同期エラー：'+le.m+'（'+fmtSyncTime(le.t)+'）') : ''; } }
+  /* v1087: 未送信が残っていることを既存の同期パネルで分かるようにする。
+     端末に保持中の分は、復帰後に自動で送られる */
+  function unsentParts(){
+    var parts=[];
+    try{ if(localStorage.getItem('kg_ud_dirty_v1')==='1') parts.push('チェックリスト・設定・下書き等'); }catch(e){}
+    try{ if(user && queueRead(user.id).length) parts.push('推し・お気に入り'+queueRead(user.id).length+'件'); }catch(e){}
+    try{ if(localStorage.getItem('kg_ttctl_dirty_v1')==='1') parts.push('タイムテーブル担当・尺設定'); }catch(e){}
+    try{ if(localStorage.getItem('kg_now_dirty_v1')==='1') parts.push('現在の出番'); }catch(e){}
+    try{ var sp=JSON.parse(localStorage.getItem('kg_stamp_pending_v1')||'{}'); var sn=Object.keys(sp||{}).length; if(sn) parts.push('スタンプ'+sn+'件'); }catch(e){}
+    try{ var pd=JSON.parse(localStorage.getItem('kg_trial_pending_events_v1')||'[]'); if(Array.isArray(pd)&&pd.length) parts.push('反映待ち'+pd.length+'件'); }catch(e){}
+    return parts;
+  }
+  window.kgUnsentParts=unsentParts;
+  function syncPanelRender(){ var p=$('kg-sync-panel'); if(!p) return; p.hidden=!(member||user); syncAutoRender(); var el=$('kg-sync-last'); if(el){ var t=0; try{ t=Number(localStorage.getItem('kg_last_sync_v1')||0);  syncCloudRender(); }catch(e){} el.textContent = t? ('最終同期：'+fmtSyncTime(t)) : '最終同期：まだ同期されていません'; } var ee=$('kg-sync-err'); if(ee){ var le=null; try{ le=JSON.parse(localStorage.getItem('kg_last_cloud_err_v1')||'null'); }catch(_){} if(le && /一時停止中/.test(le.m||'') && !(typeof cloudBlocked==='function' && cloudBlocked())){ le=null; try{ localStorage.removeItem('kg_last_cloud_err_v1'); }catch(_){} } var up=unsentParts(); ee.textContent = ((le && le.m)? ('直近の同期エラー：'+le.m+'（'+fmtSyncTime(le.t)+'）') : '') + (up.length? ((le&&le.m)?' ／ ':'')+'未送信：'+up.join('・')+'（端末に保持中、復帰後に自動送信）' : ''); } }
   var syncCloudBusy=false;
   async function syncCloudRender(){
     var el=$('kg-sync-cloud'); if(!el) return;
@@ -670,7 +683,7 @@
   $('kg-sync-read').onclick=function(){ manualRead(); };
   $('kg-signout').onclick=function(){ if(!user)return; if(queueRead(user.id).length){text('未同期の変更があります。まず同期してからログアウトしてください。');return;} $('kg-signout-confirm').hidden=false; };
   $('kg-signout-no').onclick=function(){ $('kg-signout-confirm').hidden=true; };
-  $('kg-signout-yes').onclick=async function(){ if(!user)return; $('kg-signout-confirm').hidden=true; if(!syncSuspended()){ var okFlush=await udPushNow(true); if(!okFlush){ text('最後の変更をクラウドへ送れなかったため、ログアウトを中止しました。通信状態を確認して、もう一度お試しください。'); return; } if(queueRead(user.id).length && !await flushWait(user.id,generation)){ text('未同期の推し・お気に入りを送れなかったため、ログアウトを中止しました。通信状態を確認して、もう一度お試しください。'); return; } } try { await client.signOut(client.auth); } catch(e) { text('ログアウトできませんでした。'); return; } localStorage.removeItem(currentMarker); wipeLocalUserData(); setTimeout(function(){ location.reload(); }, 400); };
+  $('kg-signout-yes').onclick=async function(){ if(!user)return; $('kg-signout-confirm').hidden=true; /* v1087: 自動同期オフでも、未送信を消さないため最終送信してからログアウトする */ var okFlush=await withBypass(function(){ return udPushNow(true); }); if(!okFlush){ text('最後の変更をクラウドへ送れなかったため、ログアウトを中止しました。通信状態を確認して、もう一度お試しください。'); return; } if(queueRead(user.id).length && !await withBypass(function(){ return flushWait(user.id,generation); })){ text('未同期の推し・お気に入りを送れなかったため、ログアウトを中止しました。通信状態を確認して、もう一度お試しください。'); return; } try { await client.signOut(client.auth); } catch(e) { text('ログアウトできませんでした。'); return; } localStorage.removeItem(currentMarker); wipeLocalUserData(); setTimeout(function(){ location.reload(); }, 400); };
   window.addEventListener('kg:favorites-change',function(e){
     udPushNow();
     if(member && memberReady && !(user && initialized)) { scheduleMemberPush(); return; }
@@ -723,7 +736,7 @@
      キーごとに {v:保存文字列そのまま（無ければ null）, at:変更時刻} を持ち、新しい方を勝ちとする。
      変更検知はハッシュ比較で、控えメタ（kg_localcfg_meta_v1）に残す。
      初回検知は「値がある→今」「値が無い→0」で、消去直後の復元で空が勝たないようにする */
-  var LOCALCFG_KEYS={bnav:'kg_bnav_cfg_v1', nav:'kg_nav_cfg_v1', imgdesign:'kg_img_design_v1', myttevorder:'kg_mytt_evorder_v1', myttvenuepins:'kg_mytt_venuepins_v1', myttuihide:'kg_mytt_uihide_v1', tlshowpast:'kg_tl_past_v1', syncoff:'kg_sync_auto_off_v1', profbook:'kg_profile_v1', rireki:'kg_rireki_v1', resumename:'kg_resume_name_v1', stampovr:'kg_stamp_ovr_v1', draft:'kg_editor_draft_v1', chkui:'kg_chklist_ui_v1'}; /* v882: 編集下書きもアカウント同期（新しい方を採用、破棄も伝わる）。v1063: チェックリストの固定日程も同期 */
+  var LOCALCFG_KEYS={bnav:'kg_bnav_cfg_v1', nav:'kg_nav_cfg_v1', imgdesign:'kg_img_design_v1', myttevorder:'kg_mytt_evorder_v1', myttvenuepins:'kg_mytt_venuepins_v1', myttuihide:'kg_mytt_uihide_v1', tlshowpast:'kg_tl_past_v1', syncoff:'kg_sync_auto_off_v1', profbook:'kg_profile_v1', rireki:'kg_rireki_v1', resumename:'kg_resume_name_v1', stampovr:'kg_stamp_ovr_v1', draft:'kg_editor_draft_v1', chkui:'kg_chklist_ui_v1', chkhead:'kg_chk_head_collapsed'}; /* v1087: 見出し開閉も同期 */ /* v882: 編集下書きもアカウント同期（新しい方を採用、破棄も伝わる）。v1063: チェックリストの固定日程も同期 */
   var LOCALCFG_META='kg_localcfg_meta_v1';
   function localcfgHash(s){ if(s==null) return 'null'; var h=0; for(var i=0;i<s.length;i++){ h=((h*31)+s.charCodeAt(i))>>>0; } return 'h'+h+':'+s.length; }
   function localcfgMetaLoad(){ try{ var m=JSON.parse(localStorage.getItem(LOCALCFG_META)||'null'); return (m && typeof m==='object')? m : {}; }catch(e){ return {}; } }
@@ -965,21 +978,40 @@
     /* チェックリスト（2026-12-16 Kota指示でアカウント同期）:
        日付・時刻・タイトル・会場で和集合、完了はどちらかで完了、メモは端末側優先。
        インポート範囲と削除墓標も和集合で伝える */
-    var chkByKey={};
-    [cloud.chklist, local.chklist].forEach(function(arr){ (arr||[]).forEach(function(row){
+    /* v1087: 手動チェック（doneManual/defectsManual）は端末側を正とし、
+       同期失敗中の手動解除・不備付けが古いクラウドで巻き戻らないようにする。
+       削除墓標は、クラウド側だけにある行の復活を止める（端末で再インポート
+       した行は端末側に墓標が無いので残す）。インポート範囲は対象ごとに
+       端末側を正とし、古い範囲が和集合で復活しないようにする */
+    var chkLocalKeys={}, chkByKey={};
+    (local.chklist||[]).forEach(function(row){ if(row && row.title) chkLocalKeys[[row.date||'',row.time||'',row.title,row.venue||''].join('|')]=1; });
+    [cloud.chklist, local.chklist].forEach(function(arr, ai){ (arr||[]).forEach(function(row){
       if(!row || !row.title) return;
       var key=[row.date||'',row.time||'',row.title,row.venue||''].join('|');
       var ex=chkByKey[key];
       if(!ex){ chkByKey[key]=udClone(row); return; }
-      ex.done=!!(ex.done||row.done);
+      var isLocal=(ai===1);
+      if(isLocal && row.doneManual){ ex.done=!!row.done; ex.doneManual=true; }
+      else if(!ex.doneManual){ ex.done=!!(ex.done||row.done); if(row.doneManual) ex.doneManual=true; }
+      if(isLocal && row.defectsManual){ ex.defects=udClone(row.defects||{}); ex.defectsManual=true; }
+      else if(row.defects && !ex.defectsManual && !ex.defects) ex.defects=udClone(row.defects);
+      if(row.eventId && (isLocal || !ex.eventId)) ex.eventId=row.eventId;
       if(row.memo) ex.memo=row.memo;
       if(row.cat && !ex.cat) ex.cat=row.cat;
     }); });
-    out.chklist=Object.keys(chkByKey).map(function(k){ return chkByKey[k]; });
+    var chkDelLocal={}; (local.chkdeleted||[]).forEach(function(id){ chkDelLocal[String(id)]=1; });
+    var chkDelAll={}; [local.chkdeleted, cloud.chkdeleted].forEach(function(a){ (a||[]).forEach(function(id){ chkDelAll[String(id)]=1; }); });
+    out.chklist=Object.keys(chkByKey).map(function(k){ return chkByKey[k]; }).filter(function(row){
+      if(!row.eventId) return true;
+      var key=[row.date||'',row.time||'',row.title,row.venue||''].join('|');
+      if(chkDelLocal[String(row.eventId)]) return false;
+      if(chkDelAll[String(row.eventId)] && !chkLocalKeys[key]) return false;
+      return true;
+    });
     var impByKey={};
     [cloud.chkimports, local.chkimports].forEach(function(arr){ (arr||[]).forEach(function(row){
       if(!row) return;
-      var key=JSON.stringify([row.calId||'',row.venue||'',row.cat||'',row.from||'',row.to||'']);
+      var key=row.calId? ('cal:'+row.calId) : row.venue? ('venue:'+row.venue) : row.cat? ('cat:'+row.cat) : JSON.stringify([row.from||'',row.to||'']);
       impByKey[key]=udClone(row);
     }); });
     out.chkimports=Object.keys(impByKey).map(function(k){ return impByKey[k]; });
@@ -1034,14 +1066,18 @@
     else if(udBusy) return true;
     if(cloudBlocked()){ scheduleCloudRecover(); return false; }
     var sig=udSig(); if(!sig) return false; if(!force && sig===udLastSig) return true;
+    /* v1087: 未送信の印を端末に残す（再読み込み後も未送信と分かる・送り直す） */
+    try{ localStorage.setItem('kg_ud_dirty_v1','1'); }catch(e){}
     var data=udReadLocal();
-    try{ if(JSON.stringify(data).length>900000) return false; }catch(e){ return false; }
+    try{ if(JSON.stringify(data).length>900000){ try{ localStorage.setItem('kg_last_cloud_err_v1', JSON.stringify({m:'端末データが大きすぎて同期できません（端末内には保存済み）', t:Date.now()})); }catch(_){} syncPanelRender(); return false; } }catch(e){ return false; }
     if(!(member && memberReady) && !(user && initialized)) return false;
     udBusy=true;
     try{
       if(udPushNow.retryT){ clearTimeout(udPushNow.retryT); udPushNow.retryT=null; }
       if(member && memberReady){ await memberSetMeta(member.acct, {userdata:data, udUpdatedAt:Date.now()}); udLastSig=sig; noteCloudOk(); markSynced(); memberPushFavorites(member.acct).catch(function(){}); }
       else if(user && initialized){ await udGoogleSet(user.id, data); udLastSig=sig; noteCloudOk(); markSynced(); }
+      else return false;
+      if(udSig()===sig){ try{ localStorage.removeItem('kg_ud_dirty_v1'); }catch(e){} syncPanelRender(); }
       return true;
     }catch(e){ noteCloudFail(e); /* 失敗しても端末内データは無事。12秒後に1回自動で再送し、それでも駄目なら次回の定期チェックで再送する */
       if(!udPushNow.retryT){ udPushNow.retryT=setTimeout(function(){ udPushNow.retryT=null; udPushNow(true); }, 12000); }
@@ -1050,6 +1086,7 @@
   }
   var udPushSoonTimer=null;
   function udPushSoon(){
+    try{ localStorage.setItem('kg_ud_dirty_v1','1'); }catch(e){}
     if(syncSuspended()) return;
     if(udPushSoonTimer) clearTimeout(udPushSoonTimer);
     udPushSoonTimer=setTimeout(function(){ udPushSoonTimer=null; udPushNow(); }, 700);
@@ -1111,9 +1148,13 @@
       } else {
         udLastSig=udSig();
       }
+      if(udLastSig && udSig()===udLastSig){ try{ localStorage.removeItem('kg_ud_dirty_v1'); }catch(e){} }
       /* 子ウィンドウ（?kewin=1）では読み直しをしない。編集中・表示中の窓が
          同期マージの読み直しで消えると、開いた画面がリセットされて使えない（v744） */
-      if(before!==udLastSig && !sessionStorage.getItem('kg_ud_reloaded') && !/[?&]kewin=1(&|$)/.test(location.search||'')){
+      /* v1087: チェックリスト・タイムテーブル管理の操作中は再読み込みで
+         画面をリセットしない（統合結果は端末内に保存済み） */
+      var chkOpen=false; try{ var _co=document.getElementById('kgChkOv'); chkOpen=!!(_co && _co.style.display!=='none'); var _as=document.getElementById('admSheet'); if(_as && _as.classList.contains('open')) chkOpen=true; }catch(e){}
+      if(before!==udLastSig && !chkOpen && !sessionStorage.getItem('kg_ud_reloaded') && !/[?&]kewin=1(&|$)/.test(location.search||'')){
         sessionStorage.setItem('kg_ud_reloaded','1');
         /* 起動完了前の読み直しは、起動ガード（kg_boot_guard_v1）の
            「短時間に終わらなかった起動」扱いを増やし、キャッシュ全消し＋
@@ -1268,7 +1309,8 @@
   $('kg-code-logout-yes').onclick=async function(){
     $('kg-code-logout-confirm').hidden=true;
     if(!member)return;
-    if(!syncSuspended()){ var okFlushM=await udPushNow(true); if(!okFlushM){ text('最後の変更をクラウドへ送れなかったため、ログアウトを中止しました。通信状態を確認して、もう一度お試しください。'); return; } try{ await memberPushFavorites(member.acct); }catch(eM){ text('推し・お気に入りをクラウドへ送れなかったため、ログアウトを中止しました。通信状態を確認して、もう一度お試しください。'); return; } }
+    /* v1087: 自動同期オフでも最終送信してからログアウトする（未送信を消さない） */
+    var okFlushM=await withBypass(function(){ return udPushNow(true); }); if(!okFlushM){ text('最後の変更をクラウドへ送れなかったため、ログアウトを中止しました。通信状態を確認して、もう一度お試しください。'); return; } try{ await memberPushFavorites(member.acct); }catch(eM){ text('推し・お気に入りをクラウドへ送れなかったため、ログアウトを中止しました。通信状態を確認して、もう一度お試しください。'); return; }
     localStorage.removeItem('kg_member_session_v2'); localStorage.removeItem('kg_member_selected_v2'); localStorage.removeItem('kg_member_code_v1'); localStorage.removeItem('kg_member_selected_v1');
     try{ sessionStorage.removeItem('kg_ud_reloaded'); }catch(_){}
     member=null; memberReady=false; pendingMemberCloud=null; renderMember(); renderState();
