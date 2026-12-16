@@ -2079,7 +2079,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1063';
+  window.__kgShell='v1064';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -16305,6 +16305,12 @@ function loadViaJsonp(sheetName, done, fail, opts){
    失敗は失敗として呼び出し側へ返し、表示は端末内の控えのまま、
    自動再試行に委ねる */
 var KG_CHUNK_TABS={"events":"AB","events_lite":"U","events_details":"O"};
+function kgChunkLastCol(sheetName){
+  if(KG_CHUNK_TABS[sheetName]) return KG_CHUNK_TABS[sheetName];
+  var m=String(sheetName||"").match(/^events(_lite|_details)?_(?:\d{4}-\d{2}|2026-10以前)$/);
+  if(!m) return "";
+  return m[1]==="_lite"?"U":(m[1]==="_details"?"O":"AB");
+}
 function kgGvizTableFromText(text){
   var s=text.indexOf("{"), e=text.lastIndexOf("}");
   if(s<0||e<s) throw new Error("想定外の応答形式でした");
@@ -16323,7 +16329,7 @@ function kgFetchText(url, timeoutMs, done, fail){
   }).then(function(t){ clearT(); done(t); }).catch(function(e){ clearT(); fail(e); });
 }
 function loadViaFetchChunks(sheetName, done, fail){
-  var lastCol=KG_CHUNK_TABS[sheetName];
+  var lastCol=kgChunkLastCol(sheetName);
   if(!lastCol){ fail(new Error("分割取得に対応していないタブです")); return; }
   var CH=2500, MAXCH=8, merged=null, start=1, chunks=0, settled=false;
   function finishOk(){
@@ -16692,8 +16698,10 @@ function loadSheetSourcesConfig(done){
   try{
     var ctl=("AbortController" in window)?new AbortController():null;
     var tm=ctl?setTimeout(function(){ ctl.abort(); },6000):null;
-    fetch("assets/sheet-sources.json", ctl?{signal:ctl.signal}:undefined).then(function(r){ if(tm)clearTimeout(tm); if(!r.ok) throw new Error("sheet-sources"); return r.json(); }).then(function(j){
-      var list=(j && Array.isArray(j.sources))? j.sources.filter(function(s){ return s && s.lite; }) : [];
+    fetch("assets/sheet-sources.json?v=1064", ctl?{signal:ctl.signal,cache:"no-cache"}:{cache:"no-cache"}).then(function(r){ if(tm)clearTimeout(tm); if(!r.ok) throw new Error("sheet-sources"); return r.json(); }).then(function(j){
+      /* 軽量化 段階2（v1064）: 空の月別タブは enabled:false で取得自体をしない。
+         月別へ移行する時は、データ移行と件数照合が済んだ月だけ enabled:true にする */
+      var list=(j && Array.isArray(j.sources))? j.sources.filter(function(s){ return s && s.lite && s.enabled!==false; }) : [];
       fin(list.length? list : DEFAULT_SOURCES);
     }).catch(function(){ if(tm)clearTimeout(tm); fin(DEFAULT_SOURCES); });
   }catch(e){ fin(DEFAULT_SOURCES); }
@@ -18978,7 +18986,7 @@ function loadSheetRace(sheetName, ok, failAll){
     if(jsonpFailed && fetchFailed){
       /* 両経路が落ちたら、大きなタブは範囲分割で取り直し、それでも
          駄目なら従来どおり JSONP をもう一度試す（v235） */
-      if(KG_CHUNK_TABS[sheetName]){
+      if(kgChunkLastCol(sheetName)){
         loadViaFetchChunks(sheetName, done, function(){
           loadViaJsonp(sheetName, done, function(e2){ fail(e2||err); });
         });
@@ -18994,7 +19002,11 @@ function loadSheetRace(sheetName, ok, failAll){
   }
   loadViaJsonp(sheetName, done, function(e){ jsonpFailed=true; startFetch(); maybeFail(e); },
     { timeoutMs:45000, registerCancel:function(fn){ cancelJsonp=fn; } });
-  hedgeTimer=setTimeout(startFetch, 2000);
+  /* 軽量化 段階2（v1064）: 本体の大きいタブは従来どおり2秒でfetchも並行開始。
+     月別の小さいタブは8秒待ってからにし、遅い回線での二重取得を減らす。
+     JSONPが失敗した時は待たずにfetchへ切り替える（上の失敗時処理） */
+  var hedgeMs=/^events(_lite|_details)?_(?:\d{4}-\d{2}|2026-10以前)$/.test(String(sheetName||""))?8000:2000;
+  hedgeTimer=setTimeout(startFetch, hedgeMs);
 }
 /* 詳細データの結合状態：none（未開始）／pending（軽量表示中で取得中）／
    merged（結合済み）／failed（取得失敗）。詳細モーダルと編集フォームの
