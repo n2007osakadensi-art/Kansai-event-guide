@@ -2079,7 +2079,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1073';
+  window.__kgShell='v1074';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -14829,7 +14829,16 @@ function pendingOverlayObject(base, p){
    食い違うと、反映済みでも「反映待ち」が消えなかったための緩和。
    項目の対応づけ自体は変えず、同じ項目どうしの表記差だけを吸収する */
 function pendNormText(x){ return String(x==null? "":x).replace(/[　]/g," ").replace(/\s+/g," ").trim(); }
-function pendVenueKey(x){ return pendNormText(x).replace(/[（(][^（）()]*[）)]\s*$/,""); }
+function pendVenueKey(x){ return pendNormText(x).replace(/[（(][^（）()]*[）)]\s*$/,"").replace(/\s+/g,""); }
+/* 会場名の表記差（空白・自治体名・「心斎橋BIGCAT」対「BIGCAT」のような
+   地名接頭辞）で反映済みでも消えなかったための照合（2026-12-16実測9件） */
+function pendVenueMatch(a,b){
+  var ka=pendVenueKey(a), kb=pendVenueKey(b);
+  if(!ka||!kb) return ka===kb;
+  if(ka===kb) return true;
+  var short=ka.length<kb.length?ka:kb, long=ka.length<kb.length?kb:ka;
+  return short.length>=4 && long.slice(-short.length)===short;
+}
 function pendPriceKey(x){ return String(x==null? "":x).replace(/[,，\s円]/g,""); }
 function pendTimeKey(x){ return pendNormText(x).replace(/^(開場|開演|START|start)\s*/,"").replace(/\s/g,""); }
 function pendImageOk(sheetEv, f){
@@ -14841,7 +14850,7 @@ function pendImageOk(sheetEv, f){
 function pendingReflectedIn(sheetEv, f){
   if(!sheetEv) return false;
   return pendNormText(sheetEv.title)===pendNormText(f.title) && sheetEv.date===(f.date||"")
-    && (pendNormText(sheetEv.venue)===pendNormText(f.venue) || pendVenueKey(sheetEv.venue)===pendVenueKey(f.venue))
+    && pendVenueMatch(sheetEv.venue, f.venue)
     && pendImageOk(sheetEv, f); /* 時刻表記は新規の反映判定では見ない */
 }
 /* 修正の反映済み判定: 対象IDが固定されているので、上書きされる項目が
@@ -14868,7 +14877,7 @@ function pendingEditReflected(sheetEv, f){
   function minEq(a, b){ var x=n(a), y=n(b); return (x==null || y==null) ? true : x===y; }
   return pendNormText(sheetEv.title)===pendNormText(f.title) && s(sheetEv.date)===s(f.date)
     && s(sheetEv.dateEnd)===s(f.dateEnd)
-    && (pendNormText(sheetEv.venue)===pendNormText(f.venue) || pendVenueKey(sheetEv.venue)===pendVenueKey(f.venue))
+    && pendVenueMatch(sheetEv.venue, f.venue)
     && pendTimeKey(sheetEv.timeLabel)===pendTimeKey(f.timeLabel) && pendPriceKey(sheetEv.price)===pendPriceKey(f.price)
     && perfNormSorted(sheetEv.performers)===perfNormSorted(f.performers)
     && minEq(sheetEv.startMin, f.startMin) && minEq(sheetEv.endMin, f.endMin)
@@ -14906,8 +14915,12 @@ function mergePendingEvents(sheetEvents){
     if(p.kind==="edit" && p.targetId){
       var base=null;
       for(var i=0;i<sheetEvents.length;i++){ if(String(sheetEvents[i].id)===String(p.targetId)){ base=sheetEvents[i]; break; } }
-      if(!base){ kept.push(p); return; }
-      if(pendingEditReflected(base, p.ev) || ((now-p.ts)>30*60*1000 && (window.__kgDataAt||0)>(p.ts||0) && pendNormText(base.title)===pendNormText(p.ev.title) && String(base.date||"")===String(p.ev.date||"") && pendVenueKey(base.venue)===pendVenueKey(p.ev.venue) && pendImageOk(base,p.ev))){ pruned=true; return; }
+      if(!base){
+        var moved=sheetEvents.some(function(ev2){ return pendNormText(ev2.title)===pendNormText(p.ev.title) && String(ev2.date||"")===String(p.ev.date||""); });
+        if(moved && (now-p.ts)>30*60*1000){ pruned=true; return; }
+        kept.push(p); return;
+      }
+      if(pendingEditReflected(base, p.ev) || ((now-p.ts)>30*60*1000 && (window.__kgDataAt||0)>(p.ts||0) && pendNormText(base.title)===pendNormText(p.ev.title) && String(base.date||"")===String(p.ev.date||"") && pendVenueMatch(base.venue,p.ev.venue) && pendImageOk(base,p.ev))){ pruned=true; return; }
       kept.push(p);
       if(!out) out=sheetEvents.slice();
       for(var j=0;j<out.length;j++){ if(String(out[j].id)===String(p.targetId)){ out[j]=pendingOverlayObject(base, p); break; } }
@@ -14930,7 +14943,7 @@ window.KGPendingReflected = function(p){
       return !src.some(function(ev){ return String(ev.id)===String(p.targetId); });
     }
     if(p.kind === "edit" && p.targetId){
-      for(var i=0;i<src.length;i++){ if(String(src[i].id)===String(p.targetId)) return pendingEditReflected(src[i], p.ev) || ((Date.now()-(p.ts||0))>30*60*1000 && (window.__kgDataAt||0)>(p.ts||0) && pendNormText(src[i].title)===pendNormText(p.ev.title) && String(src[i].date||"")===String(p.ev.date||"") && pendVenueKey(src[i].venue)===pendVenueKey(p.ev.venue) && pendImageOk(src[i],p.ev)); }
+      for(var i=0;i<src.length;i++){ if(String(src[i].id)===String(p.targetId)) return pendingEditReflected(src[i], p.ev) || ((Date.now()-(p.ts||0))>30*60*1000 && (window.__kgDataAt||0)>(p.ts||0) && pendNormText(src[i].title)===pendNormText(p.ev.title) && String(src[i].date||"")===String(p.ev.date||"") && pendVenueMatch(src[i].venue,p.ev.venue) && pendImageOk(src[i],p.ev)); }
       return false;
     }
     return src.some(function(ev){ return pendingReflectedIn(ev, p.ev); });
