@@ -2079,7 +2079,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1067';
+  window.__kgShell='v1068';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -4750,6 +4750,101 @@ function kgAggregates(){
   agg.perfCounts=pcount; agg.perfNames=pnames; agg.perfGrp=perfGrp;
   kgAggCache=agg;
   return agg;
+}
+/* リンク項目ずれの是正表示と公式アカウント補完（2026-12-16 Kota指摘）:
+   公式リンクが別項目へ入っている事案（チケットページがイベント詳細ページ欄、
+   SNSアカウントが公式サイト欄など）は、表示と不備判定の両方で
+   URLの種類から正しい項目へ寄せる。データ自体の是正はGAS取り込み側でも行う。
+   公式サイト・X・Instagramが空欄でも、主催者プロフィール（単独公演では
+   出演者プロフィール）に公式アカウントがあればそちらを表示する */
+var KG_TICKET_RE=/tiget\.net|livepocket\.jp|ticketdive\.com|eplus\.jp|l-tike\.com|t\.pia\.jp|zaiko\.io|peatix\.com|teket\.jp|ticketpay\.jp|passmarket\.yahoo\.co\.jp|cnplayguide\.com|ticket\.rakuten\.co\.jp|rakuten-ticket\.jp|confetti-web\.com|ticket\.co\.jp/i;
+function kgLinkKind(u){
+  var s=String(u||"").trim();
+  if(!s) return "";
+  var m=s.match(/^https?:\/\/(?:www\.)?(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})(?:[/?#]|$)/i);
+  if(m && !/^(home|search|explore|i|intent|share)$/i.test(m[1])) return "x";
+  m=s.match(/^https?:\/\/(?:www\.)?instagram\.com\/([A-Za-z0-9_.]{1,30})(?:[/?#]|$)/i);
+  if(m && !/^(p|reel|reels|stories|explore|accounts)$/i.test(m[1])) return "instagram";
+  if(/^https?:\/\/(?:www\.)?(?:x\.com|twitter\.com|instagram\.com|tiktok\.com|youtube\.com|youtu\.be|facebook\.com)\//i.test(s)) return "sns-post";
+  if(KG_TICKET_RE.test(s)) return "ticket";
+  if(/\/(ticket|tickets|reserve|reservation|booking|yoyaku)(\/|\?|#|$)/i.test(s)) return "ticket-path";
+  return "web";
+}
+function kgSnsAccountNorm(u, kind){
+  var s=String(u||"").trim();
+  if(kind==="x"){ var m=s.match(/(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})/i); return m? "https://x.com/"+m[1] : s; }
+  if(kind==="instagram"){ var m2=s.match(/instagram\.com\/([A-Za-z0-9_.]{1,30})/i); return m2? "https://www.instagram.com/"+m2[1]+"/" : s; }
+  return s;
+}
+function kgProfileLinks(prof){
+  if(!prof) return {};
+  return { web:prof.ws||prof.linkWeb||"", x:prof.x||prof.linkX||"", ig:prof.ig||prof.i||prof.linkInstagram||"" };
+}
+function kgEventLinks(ev){
+  var out={web:"", eventPage:"", tickets:[], x:"", ig:"", misaligned:false};
+  var seen={};
+  function addTicket(url){ url=String(url||"").trim(); if(url && !seen[url]){ seen[url]=1; out.tickets.push(url); } }
+  function place(url, intended){
+    url=String(url||"").trim(); if(!url) return;
+    var kind=kgLinkKind(url);
+    if(kind==="x"){ if(intended!=="x") out.misaligned=true; if(!out.x) out.x=kgSnsAccountNorm(url,"x"); return; }
+    if(kind==="instagram"){ if(intended!=="ig") out.misaligned=true; if(!out.ig) out.ig=kgSnsAccountNorm(url,"instagram"); return; }
+    if(kind==="sns-post"){ out.misaligned=true; return; }
+    if(kind==="ticket"){ if(intended!=="ticket") out.misaligned=true; addTicket(url); return; }
+    if(kind==="ticket-path" && intended==="ticket"){ addTicket(url); return; }
+    if(intended==="ticket"){ out.misaligned=true; if(!out.eventPage) out.eventPage=url; return; }
+    if(intended==="eventPage"){ if(!out.eventPage) out.eventPage=url; return; }
+    if(intended==="x"||intended==="ig"){ out.misaligned=true; if(!out.web) out.web=url; return; }
+    if(!out.web) out.web=url; else if(!out.eventPage && url!==out.web) out.eventPage=url;
+  }
+  place(ev.linkWeb,"web");
+  place(ev.linkEventPage,"eventPage");
+  place(ev.linkTicket,"ticket");
+  (Array.isArray(ev.ticketLinks)?ev.ticketLinks:[]).forEach(function(t){
+    place(typeof t==="string"?t:(t&&(t.url||t.href)),"ticket");
+  });
+  place(ev.linkX,"x");
+  place(ev.linkInstagram,"ig");
+  /* 空欄の公式アカウントは主催者プロフィール、単独公演では出演者
+     プロフィールから補う（会場のアカウントは公演の公式ではないため使わない） */
+  var fills=[];
+  try{ if(ev.organizerName && typeof organizerProfileFor==="function") fills.push(kgProfileLinks(organizerProfileFor(ev.organizerName))); }catch(e){}
+  var perfs=ev._perfList||[];
+  if(perfs.length===1){ try{ if(typeof artistProfileFor==="function") fills.push(kgProfileLinks(artistProfileFor(perfs[0]))); }catch(e){} }
+  fills.forEach(function(f){
+    if(!out.web && f.web && kgLinkKind(f.web)==="web") out.web=f.web;
+    if(!out.x && f.x && kgLinkKind(f.x)==="x") out.x=kgSnsAccountNorm(f.x,"x");
+    if(!out.ig && f.ig && kgLinkKind(f.ig)==="instagram") out.ig=kgSnsAccountNorm(f.ig,"instagram");
+  });
+  return out;
+}
+/* タイムテーブル不備の柔軟判定（2026-12-16 Kota指示）:
+   単独・少人数公演、地域イベント、期間開催など、タイムテーブルが
+   公開されないのが通常の公演は不備に数えない。多組出演のライブ系
+   （アイドル等）で未記載の場合だけ不備とする */
+function kgTtIsDefect(ev){
+  var desc=String(ev.description||"");
+  var rows=0;
+  if(desc.charAt(0)==="{"){ try{ var j=JSON.parse(desc); if(j&&Array.isArray(j.rows)) rows=j.rows.length; if(j&&Array.isArray(j.stages)) j.stages.forEach(function(s){ rows+=(s.rows||[]).length; }); }catch(e){} }
+  if(rows>=2) return false;
+  var times=desc.match(/\d{1,2}[:：]\d{2}/g)||[];
+  if(/タイムテーブル/.test(desc) && times.length>=2) return false;
+  if(/タイムテーブル[^。\n]{0,16}(未発表|後日|未定|公開なし|発表なし|ありません)/.test(desc)) return false;
+  if(ev.dateEnd && ev.date && ev.dateEnd>ev.date) return false;
+  var perfs=(ev._perfList||[]).filter(function(n){ return n && !/未定|未公開|要確認/.test(n); });
+  if(perfs.length<=2) return false;
+  var cats=[]; try{ cats=evCategories(ev); }catch(e){ cats=[ev.category||""]; }
+  var ttCats=["アイドル","メンズアイドル","メンズ地下アイドル","ユニドル","ダンスボーカル","歌い手","踊り手","DJ","アニクラ"];
+  var liveCats=ttCats.concat(["音楽","バンド","ガールズバンド","ダンス","お笑い","学祭","文化祭","ファッションショー"]);
+  var inTt=cats.some(function(c){ return ttCats.indexOf(c)>=0; });
+  var inLive=cats.some(function(c){ return liveCats.indexOf(c)>=0; });
+  if(!inLive) return false;
+  var hay=String(ev.title||"")+" "+String(ev.venue||"")+" "+desc.slice(0,300);
+  var regional=/まつり|祭り|祭$|マルシェ|商店街|地域|駅前広場|フリーライブ|観覧無料|入場無料/.test(hay);
+  if(regional && !inTt) return false;
+  if(regional && perfs.length<5) return false;
+  if(!inTt && perfs.length<5) return false;
+  return true;
 }
 var kgOshiCountCache=null;
 function kgOshiCount(){
@@ -7754,8 +7849,10 @@ window.kgOpenChkList=function(){
  function hasDefect(d){ return !!(d&&(d.img||d.tt||d.detail)); }
  function evDefectsOf(ev){
   var desc=String(ev.description||'');
-  var ttRows=(desc.match(/\d{1,2}[:：]\d{2}\s*[-〜~–]/g)||[]).length;
-  return { img:!ev.imageUrl, tt:ttRows<2, detail:desc.replace(/\s/g,'').length<120 };
+  var imgs=[]; try{ imgs=eventImageList(ev); }catch(e){}
+  var lk=null; try{ lk=kgEventLinks(ev); }catch(e){}
+  var noOfficial=lk? (!lk.web&&!lk.x&&!lk.ig&&!lk.eventPage) : (!ev.linkWeb&&!ev.linkX&&!ev.linkInstagram);
+  return { img:!imgs.length, tt:kgTtIsDefect(ev), detail:desc.replace(/\s/g,'').length<120||noOfficial||!!(lk&&lk.misaligned) };
  }
  function mergeDupes(b){
   var removed=0;
@@ -12873,12 +12970,12 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
   var place=[ev.area, ev.prefecture].filter(Boolean).join(" ・ ");
   var pc=priceClassOf(ev);
   var links="";
-  if(ev.linkWeb) links+='<a class="link-btn lb-web" href="'+esc(ev.linkWeb)+'" target="_blank" rel="noopener">公式サイト</a>';
-  if(ev.linkEventPage) links+='<a class="link-btn lb-event" href="'+esc(ev.linkEventPage)+'" target="_blank" rel="noopener">イベント詳細ページ</a>';
-  var tlinks=ticketLinksOf(ev);
-  tlinks.forEach(function(t){ links+='<a class="link-btn lb-ticket" href="'+esc(t.url)+'" target="_blank" rel="noopener">'+(tlinks.length>1 ? 'チケット（'+esc(t.label)+'）' : 'チケット')+'</a>'; });
-  if(ev.linkX) links+='<a class="link-btn lb-x" href="'+esc(ev.linkX)+'" target="_blank" rel="noopener">X</a>';
-  if(ev.linkInstagram) links+='<a class="link-btn lb-ig" href="'+esc(ev.linkInstagram)+'" target="_blank" rel="noopener">Instagram</a>';
+  var evLinks=kgEventLinks(ev);
+  if(evLinks.web) links+='<a class="link-btn lb-web" href="'+esc(evLinks.web)+'" target="_blank" rel="noopener">公式サイト</a>';
+  if(evLinks.eventPage) links+='<a class="link-btn lb-event" href="'+esc(evLinks.eventPage)+'" target="_blank" rel="noopener">イベント詳細ページ</a>';
+  evLinks.tickets.forEach(function(u){ links+='<a class="link-btn lb-ticket" href="'+esc(u)+'" target="_blank" rel="noopener">'+(evLinks.tickets.length>1 ? 'チケット（'+esc(ticketSiteLabel(u))+'）' : 'チケット')+'</a>'; });
+  if(evLinks.x) links+='<a class="link-btn lb-x" href="'+esc(evLinks.x)+'" target="_blank" rel="noopener">X</a>';
+  if(evLinks.ig) links+='<a class="link-btn lb-ig" href="'+esc(evLinks.ig)+'" target="_blank" rel="noopener">Instagram</a>';
   var imgList=eventImageList(ev);
   var phHTML='<div class="ph" style="background:'+catColor(ev.category)+'"><div class="ph-cat">'+catIcon(ev.category,24)+esc(ev.category||"イベント")+'</div></div>';
   var media;
@@ -18090,9 +18187,9 @@ function gxGaps(ev){
     noPerformers: artists.length===0 && !ev.performersNone,
     priceUnconfirmed: price.trim()===""||price.indexOf("要確認")>=0,
     noImage: !imgs.length,
-    noTimetable: gxTtRowCount(ev.description)===0,
-    paidNoTicket: price.trim()!==""&&hasAmount&&price.indexOf("無料")<0&&price.indexOf("フリー")<0&&price.indexOf("要確認")<0&&!String(ev.linkTicket||"").trim(),
-    noOfficialLinks: !String(ev.linkWeb||"").trim()&&!String(ev.linkX||"").trim()&&!String(ev.linkInstagram||"").trim(),
+    noTimetable: kgTtIsDefect(ev),
+    paidNoTicket: price.trim()!==""&&hasAmount&&price.indexOf("無料")<0&&price.indexOf("フリー")<0&&price.indexOf("要確認")<0&&!kgEventLinks(ev).tickets.length,
+    noOfficialLinks: (function(){ var lk=kgEventLinks(ev); return !lk.web&&!lk.x&&!lk.ig&&!lk.eventPage; })(),
     noOrganizer: !String(ev.organizerName||"").trim(),
     noStartTime: ev.startMin==null
   };
@@ -19731,7 +19828,7 @@ function openChangeLog(){ if(!kgAdminOn()) return; renderChangeLog(); var sh=doc
 var DF_META=[
  {k:'noImage',l:'画像なし',s:1},{k:'noPerformers',l:'出演者なし',s:1},{k:'noTimetable',l:'タイムテーブルなし',s:1},
  {k:'priceUnconfirmed',l:'料金要確認',s:1},{k:'noStartTime',l:'開始時刻未設定',s:1},{k:'paidNoTicket',l:'有料・チケットなし',s:1},
- {k:'photoUnconfirmed',l:'撮影可否要確認',s:1},{k:'noOfficialLinks',l:'公式リンクなし',s:1},
+ {k:'photoUnconfirmed',l:'撮影可否要確認',s:1},{k:'noOfficialLinks',l:'公式リンクなし',s:1},{k:'linkMisaligned',l:'リンク項目ずれ',s:1},
  {k:'noTimeInfo',l:'時刻なし',s:0},{k:'performersUndecided',l:'出演者未定',s:0},{k:'noTicketLink',l:'チケットリンクなし',s:0},
  {k:'confirmationLeft',l:'要確認残り',s:0},{k:'noVenueProfile',l:'会場プロフィール未登録',s:0},{k:'noArea',l:'エリア未設定',s:0},
  {k:'noEndTime',l:'終了時刻未設定',s:0},{k:'noLinkWeb',l:'公式サイトなし',s:0},{k:'noLinkX',l:'Xなし',s:0},
@@ -19739,7 +19836,7 @@ var DF_META=[
  {k:'duplicateSuspect',l:'重複疑い',s:0}
 ];
 /* 不備の印 → 編集フォームの該当欄（スペース版の管理テーブルと同じ導線） */
-var DF_FIELD={ noImage:'ke-images', noPerformers:'ke-performers', performersUndecided:'ke-performers', performerProfileMissing:'ke-performers', noTimetable:'ke-tt', priceUnconfirmed:'ke-price', noStartTime:'ke-start', noEndTime:'ke-end', noTimeInfo:'ke-time', paidNoTicket:'ke-ticket', noTicketLink:'ke-ticket', photoUnconfirmed:'ke-photonote', noOfficialLinks:'ke-linkweb', noLinkWeb:'ke-linkweb', noLinkX:'ke-linkx', noLinkInstagram:'ke-linkig', noVenueProfile:'ke-venue', noArea:'ke-venue', noDescription:'ke-desc', noOrganizer:'ke-organizer', confirmationLeft:'ke-notes', duplicateSuspect:'' };
+var DF_FIELD={ noImage:'ke-images', noPerformers:'ke-performers', performersUndecided:'ke-performers', performerProfileMissing:'ke-performers', noTimetable:'ke-tt', priceUnconfirmed:'ke-price', noStartTime:'ke-start', noEndTime:'ke-end', noTimeInfo:'ke-time', paidNoTicket:'ke-ticket', noTicketLink:'ke-ticket', photoUnconfirmed:'ke-photonote', noOfficialLinks:'ke-linkweb', linkMisaligned:'ke-linkweb', noLinkWeb:'ke-linkweb', noLinkX:'ke-linkx', noLinkInstagram:'ke-linkig', noVenueProfile:'ke-venue', noArea:'ke-venue', noDescription:'ke-desc', noOrganizer:'ke-organizer', confirmationLeft:'ke-notes', duplicateSuspect:'' };
 var dfFilter='';
 var dfMode='defects', dfQuery='', dfScope='recent';
 function dfPerfNames(ev){
@@ -19764,26 +19861,28 @@ function dfFlags(ev, dupSet){
   var perfs=dfPerfNames(ev);
   var hasTT=dfHasTT(ev);
   var free=!!ev.isFree || ev.priceClass==='free';
-  var hasTicket=!!ev.linkTicket || (ev.ticketLinks && ev.ticketLinks.length>0);
+  var lk=kgEventLinks(ev);
+  var hasTicket=lk.tickets.length>0;
   if(!imgs.length) f.push('noImage');
   if(!perfs.length && !ev.performersNone) f.push('noPerformers');
-  if(!hasTT) f.push('noTimetable');
+  if(kgTtIsDefect(ev)) f.push('noTimetable');
+  if(lk.misaligned) f.push('linkMisaligned');
   if(!ev.price || /要確認/.test(ev.price)) f.push('priceUnconfirmed');
   if(ev.startMin==null) f.push('noStartTime');
   if(!free && !hasTicket) f.push('paidNoTicket');
   if(!/撮影/.test(String(ev.notes||'')+String(ev.description||''))) f.push('photoUnconfirmed');
-  if(!ev.linkWeb && !ev.linkX && !ev.linkInstagram) f.push('noOfficialLinks');
+  if(!lk.web && !lk.x && !lk.ig && !lk.eventPage) f.push('noOfficialLinks');
   if(ev.startMin==null && !ev.timeLabel) f.push('noTimeInfo');
   if(!perfs.length && !hasTT) f.push('performersUndecided');
-  if(!free && !ev.linkTicket) f.push('noTicketLink');
+  if(!free && !hasTicket) f.push('noTicketLink');
   if(/要確認/.test(String(ev.title||'')) || /要確認/.test(String(ev.notes||''))) f.push('confirmationLeft');
   if(ev.venue && !(typeof venueProfiles!=='undefined' && venueProfiles && venueProfiles[ev.venue])) f.push('noVenueProfile');
   if(!ev.area) f.push('noArea');
   if(!ev.organizerName) f.push('noOrganizer');
   if(ev.endMin==null) f.push('noEndTime');
-  if(!ev.linkWeb) f.push('noLinkWeb');
-  if(!ev.linkX) f.push('noLinkX');
-  if(!ev.linkInstagram) f.push('noLinkInstagram');
+  if(!lk.web && !lk.eventPage) f.push('noLinkWeb');
+  if(!lk.x) f.push('noLinkX');
+  if(!lk.ig) f.push('noLinkInstagram');
   if(!String(ev.description||'').trim()) f.push('noDescription');
   if(perfs.length && typeof artistProfiles!=='undefined' && artistProfiles && Object.keys(artistProfiles).length){
     var miss=perfs.some(function(n){ return !artistProfiles[n] && !(typeof dictByName!=='undefined' && dictByName && dictByName[n]); });
