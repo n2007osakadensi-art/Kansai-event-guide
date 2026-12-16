@@ -2079,7 +2079,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1068';
+  window.__kgShell='v1069';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -12909,6 +12909,27 @@ function kgPendWatch(){
 }
 window.addEventListener("kg:pending-change", function(){ setTimeout(kgPendWatch,300); });
 setTimeout(kgPendWatch,3000);
+function kgWireRelDatepager(scope){
+  if(!scope) return;
+  scope.querySelectorAll("[data-rel-datepager]").forEach(function(strip){
+    if(strip.dataset.kgWired) return; strip.dataset.kgWired="1";
+    var tx0=null, ty0=null;
+    strip.addEventListener("touchstart", function(e){
+      if(!e.touches || e.touches.length!==1){ tx0=null; return; }
+      tx0=e.touches[0].clientX; ty0=e.touches[0].clientY;
+    }, {passive:true});
+    strip.addEventListener("touchend", function(e){
+      if(tx0==null || !e.changedTouches || !e.changedTouches.length) return;
+      var dx=e.changedTouches[0].clientX-tx0, dy=e.changedTouches[0].clientY-ty0;
+      tx0=null;
+      if(Math.abs(dx)<48 || Math.abs(dx)<=Math.abs(dy)*1.6) return;
+      var idAttr=dx<0? "data-rel-next" : "data-rel-prev";
+      var tid=strip.getAttribute(idAttr); if(!tid) return;
+      var t=allEvents.find(function(e2){ return String(e2.id)===String(tid); });
+      if(t) openModal(t);
+    }, {passive:true});
+  });
+}
 function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?performance.now():0; window.__kgModalEv=ev; if(window.__kgFabMenuClose) window.__kgFabMenuClose();
   /* PC＋ウィンドウモードでは詳細を別ウィンドウで開く（この窓自身・明示の画面内指定・
      既に開いている詳細の再描画は除く） */
@@ -13011,7 +13032,7 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
     + (ev.organizerName?'<dt>主催</dt><dd><button type="button" class="venue-link" data-org-open="'+esc(ev.organizerName)+'">'+esc(ev.organizerName)+'</button></dd>':"")
     + '</dl>'
     + '<label id="kgCmapConcWrap" style="display:none;margin:14px 0 0;font-size:13px"><input type="checkbox" id="kgCmapConc"> 同日開催の関連イベント会場も表示</label>'
-    + '<div id="event-circuit-map" style="margin-top:12px"></div>'
+    + '<div id="event-circuit-map" style="margin-top:12px'+(prefs.detailMapOff?"":';min-height:300px')+'"></div>'
     + (links? '<h3 style="margin:20px 0 8px;font-size:15px">チケット・公式リンク</h3><div class="link-row" style="margin-top:0">'+links+'</div>':"")
     + viewingChipsHTML(ev)
     + ((ev._perfList.length && !prefs.detailPerfOff)? '<h3 style="margin:20px 0 8px;font-size:15px">出演者</h3><div class="perf-list">'
@@ -13042,7 +13063,7 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
     + ((ev.date===todayStr() && !isEnded(ev) && !/^【中止】/.test(ev.title||""))? '<button class="mini-btn" type="button" id="modalRoute">このイベントの後で回せる現場</button>' : '')
     + '</div>'
     + tagSectionHTML(ev)
-    + (prefs.detailRelatedOff? "" : relatedEventsHTML(ev))
+    + (prefs.detailRelatedOff? "" : '<div id="kgRelatedSlot"></div>')
     + '<div class="modal-edit-row"><div class="modal-edit-links"><button class="modal-text-link" type="button" id="modalEdit">修正を送る</button>'
     + ((tagLoggedIn()==="admin" && /^\d+$/.test(String(ev.id)))? '<button class="modal-text-link" type="button" id="modalDelete" style="color:#c22f2f">削除する</button>' : '')
     + '</div>' + ((tagLoggedIn()==="admin" && /^\d+$/.test(String(ev.id)))? '<div id="modalDeleteBox"></div><div id="modalStampBox"></div>' : '') + '</div>' 
@@ -13502,23 +13523,7 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
   /* タイムライン／プロフィールシートから開いた詳細では、その場で
      プロフィールシートを開く（タイムラインを閉じない、v138）。
      一覧から開いた詳細では従来どおり名簿の詳細ページへ */
-  els.modal.querySelectorAll("[data-rel-datepager]").forEach(function(strip){
-    var tx0=null, ty0=null;
-    strip.addEventListener("touchstart", function(e){
-      if(!e.touches || e.touches.length!==1){ tx0=null; return; }
-      tx0=e.touches[0].clientX; ty0=e.touches[0].clientY;
-    }, {passive:true});
-    strip.addEventListener("touchend", function(e){
-      if(tx0==null || !e.changedTouches || !e.changedTouches.length) return;
-      var dx=e.changedTouches[0].clientX-tx0, dy=e.changedTouches[0].clientY-ty0;
-      tx0=null;
-      if(Math.abs(dx)<48 || Math.abs(dx)<=Math.abs(dy)*1.6) return;
-      var idAttr=dx<0? "data-rel-next" : "data-rel-prev";
-      var tid=strip.getAttribute(idAttr); if(!tid) return;
-      var t=allEvents.find(function(e2){ return String(e2.id)===String(tid); });
-      if(t) openModal(t);
-    }, {passive:true});
-  });
+  kgWireRelDatepager(els.modal);
   (function(){
     var addBtn=els.modal.querySelector("[data-frame-add]"); if(!addBtn) return;
     function wireDels(){
@@ -13571,7 +13576,22 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
       planPartsSave(); openModal(ev); render();
     });
   });
-  kgMountCircuitMap(ev);
+  /* 軽量化 段階6（v1069）: 地図構築と関連イベント（全件走査を複数回行う）は
+     詳細の表示後に回し、開く瞬間の固まりを減らす。表示中の公演が
+     変わっていたら何もしない */
+  (function(){
+    var slot=document.getElementById("kgRelatedSlot");
+    function fill(){
+      if(typeof currentEv==="undefined" || !currentEv || String(currentEv.id)!==String(ev.id)) return;
+      if(slot && document.body.contains(slot) && !slot.dataset.kgFilled){
+        slot.dataset.kgFilled="1";
+        try{ slot.innerHTML=relatedEventsHTML(ev); kgWireRelDatepager(slot); }catch(e){}
+      }
+      kgMountCircuitMap(ev);
+    }
+    if(window.requestIdleCallback) requestIdleCallback(fill, {timeout:400});
+    else setTimeout(fill, 30);
+  })();
   try{ if(__perfDetailT&&window.__kgPerfNote) window.__kgPerfNote('detailOpen',performance.now()-__perfDetailT); }catch(e){}
   els.modal.scrollTop=0;
   /* 出演中表示は開いている間だけ1分ごとに静かに更新する（アニメーションなし） */
