@@ -2101,7 +2101,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1087';
+  window.__kgShell='v1088';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -5205,7 +5205,7 @@ function cardHTML(ev){
   var stateBadge = ended ? '<span class="badge-ended">終了</span>' : (ongoing && ev.dateEnd ? '<span class="badge-now">開催中</span>' : (ongoing ? '<span class="badge-now">本日開催</span>' : ""));
   var pc=priceClassOf(ev);
   var exL=evExtras(ev);
-  return '<article class="card'+(oshi?" has-oshi":"")+'" data-id="'+esc(ev.id)+'"'+(ev._segDate?' data-segdate="'+esc(ev._segDate)+'"':"")+' tabindex="0" role="button" aria-label="'+esc(ev.title)+' の詳細を開く">'
+  return '<article class="card'+(oshi?" has-oshi":"")+'" data-id="'+esc(ev.id)+'"'+(ev._segDate?' data-segdate="'+esc(ev._segDate)+'"':"")+(ev._partMerged?' data-partmode="merge"':"")+(ev._partKey?' data-partkey="'+esc(ev._partKey)+'"':"")+' tabindex="0" role="button" aria-label="'+esc(ev.title)+' の詳細を開く">'
     + '<div class="card-media">'+media
     + (oshi?'<span class="oshi-badge">★ 推し出演</span>':"")
     + (ev._pending?'<span class="badge-pending">反映待ち</span>':"")
@@ -5223,6 +5223,8 @@ function cardHTML(ev){
     + (pc?'<span class="badge-long" style="border-color:var(--gold);color:var(--gold)">'+PRICE_LABELS[pc]+'</span>':"")
     + (exL.length?'<span class="badge-long">'+esc(exL[0].short)+'</span>':"")
     + (longRun?'<span class="badge-long">長期開催</span>':"")
+    + (ev._partMerged?'<span class="badge-long">昼・夜／部 まとめ</span>':"")
+    + (ev._partSplit?'<span class="badge-long">'+esc(ev._partKey||"")+'</span>':"")
     + (view==="expo" && expoGroupOf(ev)==="Dc" ? '<span class="badge-long" style="border-color:#e03a31;color:#e03a31">ミャクミャク参加</span>' : "")
     + guideBadgeFor(ev)
     + (isFav?'<span class="fav-note">♥ お気に入り</span>':"")
@@ -10746,7 +10748,7 @@ function tlRowHTML(ev){
   var t="時刻未定";
   if(ev.startMin!=null){ var hh=Math.floor(ev.startMin/60), mm=ev.startMin%60; t=(hh<10?"0":"")+hh+":"+(mm<10?"0":"")+mm; }
   var perfs=(ev._perfList||[]).slice(0,3).join("、");
-  return '<div class="tl-row'+(isEnded(ev)?" ended":"")+'" data-tlrow="1" data-id="'+esc(ev.id)+'"'+(ev._segDate?' data-segdate="'+esc(ev._segDate)+'"':"")+' role="button" tabindex="0">'
+  return '<div class="tl-row'+(isEnded(ev)?" ended":"")+'" data-tlrow="1" data-id="'+esc(ev.id)+'"'+(ev._segDate?' data-segdate="'+esc(ev._segDate)+'"':"")+(ev._partMerged?' data-partmode="merge"':"")+(ev._partKey?' data-partkey="'+esc(ev._partKey)+'"':"")+' role="button" tabindex="0">'
     + '<div class="tl-time">'+esc(t)+'</div>'
     + '<div class="tl-main"><div class="tl-title">'+esc(ev.title)+'</div>'
     + '<div class="tl-sub">'+esc(ev.venue||"")+(perfs? " ・ "+esc(perfs): "")+(ev.price? " ・ "+esc(ev.price): "")+'</div></div>'
@@ -11162,6 +11164,8 @@ function renderInner(){
     list=sndR.list;
   }
   if(typeof prefs!=="undefined" && prefs.periodStyle==="split") list=expandSplitDays(list);
+  if(typeof prefs!=="undefined" && prefs.partStyle==="merge") list=kgPartMergeList(list);
+  else if(typeof prefs!=="undefined" && prefs.partStyle==="split") list=kgPartSplitList(list);
   currentList=list;
   currentGuideBadges={};
   var epQbadge=episodeQueryOf(query);
@@ -11177,6 +11181,8 @@ function renderInner(){
     + (activeCat!=="すべて" ? " ・ カテゴリ："+esc(activeCat) : "")
     + (activeFilterCount()>0 ? " ・ 絞り込み "+activeFilterCount()+"条件" : "")
     + (endedRescue ? " ・ 検索に当たったのが終了したイベントのみのため、終了分を表示しています" : (!showEnded && endedHidden>0 ? " ・ 終了した"+endedHidden.toLocaleString()+"件は非表示中" : ""));
+  if(typeof prefs!=="undefined" && prefs.partStyle==="merge") els.resultLine.innerHTML += " ・ 昼・夜／1部・2部はまとめて表示中（件数は表示件数）";
+  else if(typeof prefs!=="undefined" && prefs.partStyle==="split") els.resultLine.innerHTML += " ・ 昼・夜／1部・2部は分けて表示中（件数は表示件数）";
   if(episodeQueryOf(query) && Object.keys(currentGuideBadges).length) els.resultLine.innerHTML += " ・ 話数・回数はガイド集計（公式番号がない公演は開催順）";
   if(searchTierInfo) els.resultLine.innerHTML += " ・ 「"+esc(searchTierInfo.name)+"」の"+searchTierInfo.field+" "+searchTierInfo.split.toLocaleString()+"件／その他の一致 "+(searchTierInfo.total-searchTierInfo.split).toLocaleString()+"件";
   if(urlPartyInfo) els.resultLine.innerHTML += " ・ このURLは「"+esc(urlPartyInfo.name)+"」（"+urlPartyInfo.label+"）のリンクです";
@@ -11313,15 +11319,26 @@ function planPartsOf(ev){
     var dp=key.split("|");
     out.push({ date: dp[0], name: dp.slice(1).join("|"), s: arr[0].s, e: arr[arr.length-1].e, n: arr.length });
   });
+  try{
+    var inner=(typeof kgPartInnerParts==="function")? kgPartInnerParts(ev) : [];
+    inner.forEach(function(ip, ii){
+      var dup=out.some(function(o){ return o.date===ev.date && kgPartLabelKey(o.name)===ip.key; });
+      if(dup || ip.startMin==null) return;
+      var nx=(ii+1<inner.length)? inner[ii+1].startMin : null;
+      out.push({ date: ev.date, name: ip.label, s: ip.startMin,
+        e: (nx!=null && nx>ip.startMin)? nx : ((ev.endMin!=null && ev.endMin>ip.startMin)? ev.endMin : ip.startMin+120),
+        n: 0, innerOnly: true });
+    });
+  }catch(e){}
   return out.sort(function(x, y){ if(x.date!==y.date) return x.date<y.date? -1: 1; return x.s-y.s; });
 }
 function planPartsSectionHTML(ev){
-  var parts=planPartsOf(ev);
+  var parts=planPartsOf(ev).filter(function(pt){ return !pt.innerOnly || (typeof kgPartStyle==="function" && kgPartStyle()==="split"); });
   if(!parts.length) return "";
   var h='<div class="plan-parts"><div class="plan-parts-h">部ごとに回しプランへ（見たい部だけ予定を組めます）</div>';
   h+=parts.map(function(pt){
     var on=planParts.has(planPartKey(ev.id, pt.date, pt.name));
-    return '<button type="button" class="plan-part-btn'+(on?" on":"")+'" data-plan-part="'+esc(planPartKey(ev.id, pt.date, pt.name))+'">'+(on?"✓ ":"＋ ")+esc(pt.name)+' <span class="plan-part-t">'+esc(myttFmt(pt.s))+"–"+esc(myttFmt(pt.e))+(pt.date!==ev.date?"・"+esc(fmtDate(pt.date)):"")+"・"+pt.n+'組</span></button>';
+    return '<button type="button" class="plan-part-btn'+(on?" on":"")+'" data-plan-part="'+esc(planPartKey(ev.id, pt.date, pt.name))+'">'+(on?"✓ ":"＋ ")+esc(pt.name)+' <span class="plan-part-t">'+esc(myttFmt(pt.s))+"–"+esc(myttFmt(pt.e))+(pt.date!==ev.date?"・"+esc(fmtDate(pt.date)):"")+(pt.n? "・"+pt.n+'組' : "")+'</span></button>';
   }).join("");
   return h+'</div>';
 }
@@ -12729,6 +12746,375 @@ function expandSplitDays(list){
   });
   return out;
 }
+/* ===== 昼・夜／1部・2部の表示切り替え（v1088、Kota指示 2026-12-17） =====
+   設定 prefs.partStyle: "asis"（そのまま・既定）／"merge"（まとめる）／
+   "split"（分ける）。表示だけの変換で登録データは変えない。
+   - まとめる: 同じ日・同じ会場で、タイトルの本体が同じで部表記
+     （昼の部／夜の部／昼公演／夜公演／昼回／夕方回／1部／第1部 等）の
+     違いだけのレコード群を一覧で1件にする。副題違い（部表記以外の
+     違い）ではまとめない。QUARTETTO型（部表記なし1件＋「（昼回 /
+     夕方回）」内包1件）も、時刻が合う部を同一とみなして束ねる。
+   - 分ける: 1件の中に部が入っているレコード（時刻表示に部ごとの
+     開場・開演が2組、またはタイムテーブルのステージが部名）を
+     一覧で部ごとのカードに分ける。サーキットのステージ帯と
+     FM802型の日付切り替え（詳細内の帯・選択）を土台にする。
+   件数: 一覧の件数は変換後の表示件数（まとめたら減り、分ければ増える）。
+   カレンダーは従来どおりレコード単位のまま変えない。 */
+function kgPartStyle(){ return (typeof prefs!=="undefined" && prefs && (prefs.partStyle==="merge" || prefs.partStyle==="split"))? prefs.partStyle : "asis"; }
+function kgPartLabelKey(label){
+  var s=String(label||"").replace(/[０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0)-0xFEE0); });
+  if(/^(昼の部|昼公演|昼回|昼)$/.test(s)) return "昼";
+  if(/^(夜の部|夜公演|夜回|夜)$/.test(s)) return "夜";
+  if(/^(夕方の部|夕方公演|夕方回|夕方)$/.test(s)) return "夕方";
+  if(/^(朝の部|朝公演|朝回|朝)$/.test(s)) return "朝";
+  if(/^(午前の部|午前公演|午前)$/.test(s)) return "午前";
+  if(/^(午後の部|午後公演|午後)$/.test(s)) return "午後";
+  var m=s.match(/^(?:第)?([1234一二三四])部$/);
+  if(m) return ({"一":"1","二":"2","三":"3","四":"4"}[m[1]] || m[1])+"部";
+  return s;
+}
+var KG_PART_PAT="(?:昼の部|夜の部|夕方の部|朝の部|午前の部|午後の部|昼公演|夜公演|夕方公演|朝公演|昼回|夜回|夕方回|朝回|第[1234１２３４一二三四]部|[1234１２３４]部|一部|二部|三部|四部)";
+function kgPartTitleParse(title){
+  var t=String(title||"").trim();
+  var out={base:t, part:"", combined:[]};
+  if(!t) return out;
+  /* 内包型: 「QUARTETTO（昼回 / 夕方回）」「…（1部・2部）」 */
+  var cm=t.match(new RegExp("[\\s　]*[（(【\\[]\\s*("+KG_PART_PAT+")\\s*[/／・,、]\\s*("+KG_PART_PAT+")(?:\\s*[/／・,、]\\s*("+KG_PART_PAT+"))?\\s*[）)】\\]]\\s*$"));
+  if(cm){
+    out.base=t.slice(0, cm.index).trim();
+    out.combined=[cm[1], cm[2]]; if(cm[3]) out.combined.push(cm[3]);
+    return out;
+  }
+  /* 内包型（部数だけ明記）: 「…（2部制）」 */
+  var gm=t.match(/[\s　]*[（(【\[]\s*([234２３４])部制\s*[）)】\]]\s*$/);
+  if(gm){
+    var n=+gm[1].replace(/[２３４]/g, function(c){ return String.fromCharCode(c.charCodeAt(0)-0xFEE0); });
+    out.base=t.slice(0, gm.index).trim();
+    for(var i=1;i<=n;i++) out.combined.push(i+"部");
+    return out;
+  }
+  /* 部表記だけが末尾に付く形: （昼の部）【2部】＜昼の部＞ -2部- 「 1部」 */
+  var m=t.match(new RegExp("[\\s　]*[（(【\\[<＜]\\s*("+KG_PART_PAT+")\\s*[）)】\\]>＞]\\s*$"))
+     || t.match(new RegExp("[\\s　]*[-‐―]\\s*("+KG_PART_PAT+")\\s*[-‐―]\\s*$"))
+     || t.match(new RegExp("[\\s　]+("+KG_PART_PAT+")\\s*$"));
+  if(m){
+    var base=t.slice(0, m.index).trim().replace(/[\s　\-‐―〜~]+$/, "");
+    if(base.length>=3){ out.base=base; out.part=m[1]; }
+  }
+  return out;
+}
+function kgPartRank(key){
+  var r={"朝":0,"午前":1,"昼":2,"1部":2,"午後":3,"夕方":4,"2部":4,"夜":5,"3部":6,"4部":7};
+  return (key in r)? r[key] : 9;
+}
+function kgPartEntrySort(x, y){
+  if(x.startMin!=null && y.startMin!=null && x.startMin!==y.startMin) return x.startMin-y.startMin;
+  return kgPartRank(x.key)-kgPartRank(y.key);
+}
+function kgPartVenueKey(ev){
+  return String((ev&&ev.venue)||"").replace(/（[^）]*）\s*$/, "").replace(/[\s　]/g, "");
+}
+function kgPartSegTimes(seg){
+  var times=[], m, re=/(\d{1,2}):(\d{2})/g;
+  while((m=re.exec(String(seg||"")))) times.push((+m[1])*60+(+m[2]));
+  return times;
+}
+function kgPartSegStart(seg){
+  /* 開演時刻を優先し、無ければ最後の時刻（開場・開演の並びを想定） */
+  var s=String(seg||"");
+  var m=s.match(/(\d{1,2}):(\d{2})\s*開演/) || s.match(/開演\s*(\d{1,2}):(\d{2})/) || s.match(/START\s*(\d{1,2}):(\d{2})/i) || s.match(/(\d{1,2}):(\d{2})\s*開始/);
+  if(m) return (+m[1])*60+(+m[2]);
+  var ts=kgPartSegTimes(s);
+  return ts.length? ts[ts.length-1] : null;
+}
+/* 1件の中に入っている部を取り出す。戻り値: [{label,key,startMin,timeLabel}]
+   形は実データで確認できた3型: ①時刻表示に部ごとの組が2つ以上
+   ②タイムテーブルのステージ名が部名 ③タイトル内包表記＋時刻の組 */
+function kgPartInnerParts(ev){
+  if(!ev || (ev.dateEnd && ev.dateEnd>ev.date)) return [];
+  var tp=kgPartTitleParse(ev.title);
+  if(tp.part) return [];
+  var out=[], seen={};
+  function push(label, seg, startMin){
+    var key=kgPartLabelKey(label);
+    if(!key || seen[key]) return;
+    seen[key]=1;
+    out.push({label:label, key:key, startMin:(startMin!=null? startMin : kgPartSegStart(seg)), timeLabel:String(seg||"").trim()});
+  }
+  /* ② ステージ名が部名（サーキットのステージ帯と同じ場所） */
+  try{
+    var desc=(typeof parseDesc==="function")? parseDesc(ev.description) : null;
+    if(desc && Array.isArray(desc.stages)){
+      desc.stages.forEach(function(s){
+        var nm=String((s&&s.name)||"").trim();
+        if(!nm || /特典会|物販/.test(nm)) return;
+        var m=nm.match(new RegExp("^("+KG_PART_PAT+")(?:[\\s　:：].*)?$"));
+        if(!m) return;
+        var st=null;
+        (s.rows||[]).forEach(function(r){
+          if(st!=null) return;
+          var pp=(typeof descRowParts==="function")? descRowParts(r) : {time:""};
+          var ts=kgPartSegTimes(pp.time);
+          if(ts.length) st=ts[0];
+        });
+        push(m[1], "", st);
+      });
+    }
+  }catch(e){}
+  /* ①③ 時刻表示の部ごとの組 */
+  var tl=String(ev.timeLabel||"");
+  if(tl){
+    var segs=tl.split(/[、,;；]/).reduce(function(acc, x){
+      return acc.concat(x.split(/\s+\/\s+/));
+    }, []).map(function(x){ return x.trim(); }).filter(Boolean);
+    var labeled=[];
+    segs.forEach(function(seg){
+      var m=seg.match(new RegExp("^[【\\[<＜（(]?\\s*("+KG_PART_PAT+"|昼|夜|夕方|朝|午前|午後)(?=[\\s　:：0-9０-９])"));
+      if(m && kgPartSegTimes(seg).length) labeled.push({label:m[1], seg:seg});
+    });
+    if(labeled.length>=2){
+      labeled.forEach(function(x, i){
+        var label=x.label;
+        /* 「昼10:40開場…」型はタイトルの内包表記（昼回等）に寄せる */
+        if(/^(昼|夜|夕方|朝)$/.test(label) && tp.combined[i] && kgPartLabelKey(tp.combined[i])===kgPartLabelKey(label)) label=tp.combined[i];
+        else if(/^(昼|夜|夕方|朝)$/.test(label)) label=label+"回";
+        push(label, x.seg, null);
+      });
+    } else if(tp.combined.length>=2 && segs.length>=2 && segs.every(function(s){ return kgPartSegTimes(s).length; })){
+      segs.slice(0, tp.combined.length).forEach(function(seg, i){ push(tp.combined[i], seg, null); });
+    }
+  }
+  out=out.filter(function(p){ return p.startMin!=null || p.timeLabel; });
+  if(out.length<2) return [];
+  out.sort(kgPartEntrySort);
+  /* 時刻が全部同じなら部分けとはみなさない（誤判定防止） */
+  var starts={}; out.forEach(function(p){ if(p.startMin!=null) starts[p.startMin]=1; });
+  if(Object.keys(starts).length<2 && out.length>=2 && out.every(function(p){ return p.startMin!=null; })) return [];
+  return out;
+}
+/* レコード群が「部表記の違いだけ」で束ねられるか判定し、部エントリ列を返す。
+   束ねられない場合は null。entries: [{label,key,ev,combined,startMin,timeLabel}] */
+function kgPartGroupEntries(records){
+  if(!records || records.length<2) return null;
+  var parsed=records.map(function(ev){ return {ev:ev, tp:kgPartTitleParse(ev.title)}; });
+  var base=parsed[0].tp.base;
+  if(!base || base.length<3) return null;
+  for(var i=0;i<parsed.length;i++){
+    if(parsed[i].tp.base!==base) return null;
+    if(parsed[i].ev.date!==parsed[0].ev.date) return null;
+    if(kgPartVenueKey(parsed[i].ev)!==kgPartVenueKey(parsed[0].ev)) return null;
+  }
+  if(!parsed.some(function(p){ return p.tp.part || p.tp.combined.length; })) return null;
+  var entries=[], byKey={};
+  function addEntry(label, ev, combined, seg, startMin){
+    var key=kgPartLabelKey(label);
+    if(byKey[key]) return false;
+    var en={label:label, key:key, ev:ev, combined:!!combined,
+      startMin:(startMin!=null? startMin : (ev.startMin!=null? ev.startMin : kgPartSegStart(seg))),
+      timeLabel:String(seg||ev.timeLabel||"")};
+    byKey[key]=en; entries.push(en);
+    return true;
+  }
+  /* 部表記つきレコードを先に確定（同じ部の重複があれば束ねない） */
+  for(var a=0;a<parsed.length;a++){
+    if(parsed[a].tp.part && !addEntry(parsed[a].tp.part, parsed[a].ev, false, "", null)) return null;
+  }
+  /* 内包レコードは、まだ無い部だけを補う（QUARTETTO型） */
+  var combinedRecs=parsed.filter(function(p){ return p.tp.combined.length; });
+  combinedRecs.forEach(function(p){
+    var inner=kgPartInnerParts(p.ev);
+    p.tp.combined.forEach(function(label){
+      var key=kgPartLabelKey(label);
+      if(byKey[key]) return;
+      var seg="", st=null;
+      inner.forEach(function(ip){ if(ip.key===key){ seg=ip.timeLabel; st=ip.startMin; } });
+      addEntry(label, p.ev, true, seg, st);
+    });
+  });
+  /* 部表記なしレコード: 内包の部と時刻が合えばその部、無ければ時刻で推定 */
+  var bares=parsed.filter(function(p){ return !p.tp.part && !p.tp.combined.length; });
+  for(var b=0;b<bares.length;b++){
+    var bev=bares[b].ev, matched=null;
+    entries.forEach(function(en){
+      if(matched || !en.combined) return;
+      if(en.startMin!=null && bev.startMin!=null && en.startMin===bev.startMin) matched=en;
+    });
+    if(matched){
+      /* 内包側のその部は単独レコード側を正にする */
+      matched.ev=bev; matched.combined=false; matched.timeLabel=bev.timeLabel||matched.timeLabel;
+      continue;
+    }
+    if(combinedRecs.length) return null;
+    var label=(bev.startMin!=null && bev.startMin<15*60)? "昼の部" : "夜の部";
+    if(!addEntry(label, bev, false, "", null)) return null;
+  }
+  if(entries.length<2) return null;
+  entries.sort(kgPartEntrySort);
+  return {base:base, entries:entries};
+}
+function kgPartGroupOf(ev, pool){
+  if(!ev || !ev.date) return null;
+  var tp=kgPartTitleParse(ev.title);
+  if(!tp.base || tp.base.length<3) return null;
+  var src=pool || (typeof allEvents!=="undefined"? allEvents : []);
+  var recs=src.filter(function(e2){
+    return e2 && e2.date===ev.date && kgPartVenueKey(e2)===kgPartVenueKey(ev)
+      && kgPartTitleParse(e2.title).base===tp.base;
+  });
+  if(recs.length<2) return null;
+  return kgPartGroupEntries(recs);
+}
+function kgPartCopy(ev){
+  var copy={}; for(var k in ev) copy[k]=ev[k]; return copy;
+}
+/* 一覧変換「まとめる」 */
+function kgPartMergeList(list){
+  var groups={}, order=[];
+  list.forEach(function(ev, i){
+    var tp=kgPartTitleParse(ev.title);
+    var key=ev.date+"|"+kgPartVenueKey(ev)+"|"+tp.base;
+    if(!groups[key]){ groups[key]={idxs:[], recs:[]}; order.push(key); }
+    groups[key].idxs.push(i); groups[key].recs.push(ev);
+  });
+  var skip={}, mergedAt={};
+  order.forEach(function(key){
+    var g=groups[key];
+    if(g.recs.length<2) return;
+    var grp=kgPartGroupEntries(g.recs);
+    if(!grp) return;
+    var first=grp.entries[0];
+    var copy=kgPartCopy(first.ev);
+    copy.title=grp.base;
+    copy.timeLabel=grp.entries.map(function(en){
+      var seg=String(en.timeLabel||"").trim();
+      var hasLabel=new RegExp("^"+en.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).test(seg)
+        || new RegExp("^("+KG_PART_PAT+"|昼|夜|夕方|朝)(?=[\\s　:：0-9])").test(seg);
+      return (hasLabel? seg : (en.label+(seg? " "+seg : "")));
+    }).join(" / ");
+    copy._partMerged=grp.entries.map(function(en){ return {label:en.label, key:en.key, evId:String(en.ev.id), combined:en.combined}; });
+    copy._partBase=grp.base;
+    var perfs=[];
+    grp.entries.forEach(function(en){ (en.ev._perfList||[]).forEach(function(n){ if(n && perfs.indexOf(n)<0) perfs.push(n); }); });
+    if(perfs.length) copy._perfList=perfs;
+    mergedAt[g.idxs[0]]=copy;
+    g.idxs.slice(1).forEach(function(i){ skip[i]=1; });
+  });
+  var out=[];
+  list.forEach(function(ev, i){
+    if(skip[i]) return;
+    out.push(mergedAt[i] || ev);
+  });
+  return out;
+}
+/* 一覧変換「分ける」 */
+function kgPartSplitList(list){
+  var existing={};
+  list.forEach(function(ev){
+    var tp=kgPartTitleParse(ev.title);
+    existing[ev.date+"|"+kgPartVenueKey(ev)+"|"+tp.base+"|"+(ev.startMin==null?"":ev.startMin)]=String(ev.id);
+  });
+  var out=[];
+  list.forEach(function(ev){
+    var inner=kgPartInnerParts(ev);
+    if(inner.length<2){ out.push(ev); return; }
+    var tp=kgPartTitleParse(ev.title);
+    var pushed=0;
+    inner.forEach(function(p){
+      /* 同じ部が単独レコードでも出ている場合は二重に出さない（QUARTETTO型） */
+      var dupKey=ev.date+"|"+kgPartVenueKey(ev)+"|"+tp.base+"|"+(p.startMin==null?"":p.startMin);
+      if(existing[dupKey] && existing[dupKey]!==String(ev.id)) return;
+      var copy=kgPartCopy(ev);
+      copy.title=tp.base+"（"+p.label+"）";
+      if(p.timeLabel) copy.timeLabel=p.timeLabel;
+      if(p.startMin!=null) copy.startMin=p.startMin;
+      copy._partKey=p.label;
+      copy._partSplit=true;
+      out.push(copy); pushed++;
+    });
+    if(!pushed) out.push(ev);
+  });
+  return out;
+}
+/* 詳細の部セクション: 部ごとに帯で区切り、時刻・出演者・料金・リンク・
+   タイムテーブルと、部ごとの回しプラン／単独で開く導線を出す。
+   「そのまま」では一切出さない。 */
+function kgPartPerfSegment(ev, label){
+  var s=String((ev&&ev.performers)||"");
+  if(!s) return "";
+  var key=kgPartLabelKey(label);
+  var parts=s.split(/[｜|]/);
+  for(var i=0;i<parts.length;i++){
+    var m=parts[i].match(/^\s*(昼|夜|夕方|朝|午前|午後|第?[1234１２３４]部)\s*[:：]\s*(.+)$/);
+    if(m && kgPartLabelKey(m[1])===key) return m[2].trim();
+  }
+  return "";
+}
+function kgPartEntryHTML(en, mainEv){
+  var pev=en.ev;
+  var h='<div class="tt-row tt-head" style="margin-top:12px"><span>'+esc(en.label)+(en.timeLabel? '　'+esc(en.timeLabel) : '')+'</span></div>';
+  var perfSeg=en.combined? kgPartPerfSegment(pev, en.label) : "";
+  var perfs=perfSeg? [perfSeg] : (pev._perfList||[]);
+  if(perfs.length) h+='<div style="margin-top:6px"><span style="font-size:12.5px;color:var(--muted)">出演者</span><div class="perf-list" style="margin-top:4px">'+perfs.map(function(p){ return '<span class="perf" style="cursor:default">'+esc(p)+'</span>'; }).join("")+'</div></div>';
+  else if(pev.performersNone) h+='<p style="margin-top:6px">出演者なし</p>';
+  if(pev.price) h+='<div style="margin-top:6px;font-size:13.5px"><span style="color:var(--muted)">料金</span>　'+esc(pev.price)+'</div>';
+  var links="";
+  try{
+    var el=kgEventLinks(pev);
+    if(el.web) links+='<a class="link-btn lb-web" href="'+esc(el.web)+'" target="_blank" rel="noopener">公式サイト</a>';
+    el.tickets.forEach(function(u){ links+='<a class="link-btn lb-ticket" href="'+esc(u)+'" target="_blank" rel="noopener">チケット</a>'; });
+    if(el.x) links+='<a class="link-btn lb-x" href="'+esc(el.x)+'" target="_blank" rel="noopener">X</a>';
+    if(el.ig) links+='<a class="link-btn lb-ig" href="'+esc(el.ig)+'" target="_blank" rel="noopener">Instagram</a>';
+  }catch(e){}
+  if(links) h+='<div class="link-row" style="margin-top:8px">'+links+'</div>';
+  /* タイムテーブル: 主レコード分は上の「詳細・タイムテーブル」に出ているため、
+     ここでは他の部の分だけ帯の下に出す（マイTT追加は単独で開いてから） */
+  if(String(pev.id)!==String(mainEv.id)){
+    var desc=null;
+    try{ desc=parseDesc(pev.description); }catch(e){}
+    if(desc && desc.rows && desc.rows.length && !(typeof prefs!=="undefined" && prefs.detailTtOff)){
+      try{ h+=ttDetailHTML(pev, desc, {}, {}, {rows:{}, list:[]}); }catch(e){}
+    } else if(pev.description && String(pev.description).charAt(0)!=="{"){
+      h+='<div class="desc" style="margin-top:8px">'+esc(pev.description)+'</div>';
+    }
+  }
+  var inPlan=(typeof planIds!=="undefined") && planIds.has(String(pev.id));
+  h+='<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">'
+    + '<button type="button" class="mini-btn'+(inPlan?" on":"")+'" data-part-plan="'+esc(String(pev.id))+'">'+(inPlan? "✓ 回しプラン（"+esc(en.label)+"）" : "＋ 回しプラン（"+esc(en.label)+"）")+'</button>'
+    + (String(pev.id)!==String(mainEv.id)? '<button type="button" class="mini-btn" data-dayopen="'+esc(String(pev.id))+'">この部を単独で開く</button>' : '')
+    + '</div>';
+  return h;
+}
+function kgPartSectionHTML(ev){
+  var style=kgPartStyle();
+  if(style==="asis" || !ev) return "";
+  if(style==="merge"){
+    var grp=kgPartGroupOf(ev);
+    if(grp){
+      return '<div id="kgPartSection"><h3 style="margin:20px 0 4px;font-size:15px">昼・夜／1部・2部（まとめて表示中）</h3>'
+        + '<p style="font-size:12.5px;color:var(--muted);margin:0 0 4px">設定「昼・夜／1部・2部の表示」でまとめています。部ごとに回しプランへ入れることも、単独で開いてマイタイムテーブルへ入れることもできます。</p>'
+        + grp.entries.map(function(en){ return kgPartEntryHTML(en, ev); }).join("")
+        + '</div>';
+    }
+  }
+  /* 分ける／まとめる（内包1件）: 中の部を帯で出す */
+  var inner=kgPartInnerParts(ev);
+  if(inner.length<2) return "";
+  var sel=ev._partSelKey||"";
+  var h='<div id="kgPartSection"><h3 style="margin:20px 0 4px;font-size:15px">昼・夜／1部・2部（'+(style==="split"? "分けて表示中" : "まとめて表示中")+'）</h3>'
+    + '<p style="font-size:12.5px;color:var(--muted);margin:0 0 4px">部ごとに回しプランへ入れられます。タイムテーブルの行は上の表からマイタイムテーブルへ入れられます。</p>';
+  inner.forEach(function(p){
+    var on=(sel && kgPartLabelKey(sel)===p.key);
+    h+='<div class="tt-row tt-head" style="margin-top:12px'+(on? ';outline:2px solid var(--accent);outline-offset:-2px' : '')+'"><span>'+esc(p.label)+(p.timeLabel? '　'+esc(p.timeLabel) : '')+(on? '（選択中）' : '')+'</span></div>';
+    var perfSeg=kgPartPerfSegment(ev, p.label);
+    if(perfSeg) h+='<div style="margin-top:6px"><span style="font-size:12.5px;color:var(--muted)">出演者</span><div class="perf-list" style="margin-top:4px"><span class="perf" style="cursor:default">'+esc(perfSeg)+'</span></div></div>';
+    var key=planPartKey(ev.id, ev.date, p.label);
+    var inPlan=(typeof planParts!=="undefined") && planParts.has(key);
+    h+='<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">'
+      + '<button type="button" class="mini-btn'+(inPlan?" on":"")+'" data-plan-part="'+esc(key)+'">'+(inPlan? "✓ 回しプラン（"+esc(p.label)+"）" : "＋ 回しプラン（"+esc(p.label)+"）")+'</button>'
+      + '</div>';
+  });
+  return h+'</div>';
+}
 /* 詳細の日付切替の配線（v689で openModal から抽出。切替方法を詳細内で
    変更したときも、同じ配線でセクションを作り直せるようにするため） */
 function wireDaySwitch(ev){
@@ -13257,6 +13643,7 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
   var isInt=intEvents.has(String(ev.id));
   var inListsCount=myLists.filter(function(l){ return listHasEvent(l, String(ev.id)); }).length;
   var isPlan=planIds.has(String(ev.id));
+  if(!isPlan && typeof kgPartStyle==="function" && kgPartStyle()==="merge"){ var _pg=kgPartGroupOf(ev); if(_pg) isPlan=_pg.entries.some(function(en){ return planIds.has(String(en.ev.id)); }); }
   var desc=parseDesc(ev.description);
   var myActs=desc?myttActsOf(ev):{};
   var myIsPeriod=!!(ev.dateEnd && ev.dateEnd>ev.date);
@@ -13344,6 +13731,7 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
     + (detailCalHidden(ev)? "" : perfCalSection(ev))
     + '<h3 style="margin:20px 0 8px;font-size:15px">詳細・タイムテーブル</h3>'+descHTML
     + daySwitchHTML(ev)
+    + kgPartSectionHTML(ev)
     + '<div class="heat-box"><div class="heat-title">気持ちの度合い（もう一度押すと解除）</div><div class="heat-row" role="group" aria-label="気持ちの度合い">'
     + [1,2,3,4,5].map(function(lv){ var H=HEAT_LEVELS[lv]; var on=heatOf(ev.id)===lv; return '<button type="button" class="heat-btn'+(on?" on":"")+'" data-heat="'+lv+'" aria-pressed="'+on+'"><span class="heat-emoji">'+H.e+'</span><span class="heat-name">'+H.label+'</span></button>'; }).join("")
     + '</div></div>'
@@ -13398,7 +13786,16 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
   });
   var mqr=document.getElementById("modalQr"); if(mqr) mqr.addEventListener("click", function(){ kgShowQr(ev.title, KG_ORIGIN+"#/event/"+ev.id); });
   document.getElementById("modalList").addEventListener("click", function(){ openListPicker("event", String(ev.id)); });
-  document.getElementById("modalPlan").addEventListener("click", function(){ togglePlan(String(ev.id)); openModal(ev); render(); });
+  document.getElementById("modalPlan").addEventListener("click", function(){
+    var grp=(typeof kgPartStyle==="function" && kgPartStyle()==="merge")? kgPartGroupOf(ev) : null;
+    if(grp){
+      var ids=[]; grp.entries.forEach(function(en){ var id=String(en.ev.id); if(ids.indexOf(id)<0) ids.push(id); });
+      var allIn=ids.every(function(id){ return planIds.has(id); });
+      ids.forEach(function(id){ if(allIn){ if(planIds.has(id)) togglePlan(id); } else if(!planIds.has(id)) togglePlan(id); });
+      toast(allIn? "回しプランから外しました（全ての部）" : "回しプランに入れました（全ての部）");
+    } else togglePlan(String(ev.id));
+    openModal(ev); render();
+  });
   /* 見ているイベントを起点に回せる現場へ（v104）。起点の基準時刻はこの公演の終了時刻 */
   var modalRouteBtn=document.getElementById("modalRoute");
   if(modalRouteBtn) modalRouteBtn.addEventListener("click", function(){
@@ -13863,6 +14260,11 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
       var on=ttfToggle(b.getAttribute("data-ttf-toggle"));
       b.classList.toggle("on", on); b.textContent=on?"✓ タイムテーブルをフォロー中":"このタイムテーブルをフォロー";
       toast(on?"タイムテーブルをフォローしました。トップに表示します":"タイムテーブルのフォローを外しました");
+    });
+  });
+  els.modal.querySelectorAll("[data-part-plan]").forEach(function(b){
+    b.addEventListener("click", function(){
+      togglePlan(b.getAttribute("data-part-plan")); openModal(ev); render();
     });
   });
   els.modal.querySelectorAll("[data-plan-part]").forEach(function(b){
@@ -14819,7 +15221,7 @@ function renderListPicker(){
    おすすめはスコア式で、適用先はホームの棚「あなたへのおすすめ」と
    並び替え「おすすめ順」だけ。一覧の並び順・絞り込みの初期値には干渉しない */
 var LS_PREFS="kg_trial_prefs_v1", LS_LEARN="kg_trial_learn_v1";
-function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", tlFollowSort:"date", tlAcctHead:true, psFeedCards:true, startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", periodStyle:"single", listStyle:"cards", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true, detailMapOff:false, detailMapProvider:"leaflet", mawariOff:false, periodDateRows:"legacy", detailTtOff:false, detailViewChipsOff:false, detailRelatedOff:false, detailPerfOff:false, detailCalOff:false, detailCalMode:"show", ttBand:"accent", yearStyle:"seireki", tlPcStyle:"popup", editorPcStyle:"popup", pcOpenMode:"full", panelCount:2, panelLayout:"row", panelDetailOpen:"neighbor", panelDockWidth:55, gridColsPC:0, pcWinPip:"pip", phoneWinBoot:false, editorTtTools:false, editorGen:false, fabItems:{event:true,sched:true,prof:true}, theme:"auto", bright:100, detailLognoteOff:false, entityCardOff:false, detailDaySwitchModes:{}, listCalId:"", stab750:false}; }
+function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", tlFollowSort:"date", tlAcctHead:true, psFeedCards:true, startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", periodStyle:"single", listStyle:"cards", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true, detailMapOff:false, detailMapProvider:"leaflet", mawariOff:false, periodDateRows:"legacy", detailTtOff:false, detailViewChipsOff:false, detailRelatedOff:false, detailPerfOff:false, detailCalOff:false, detailCalMode:"show", ttBand:"accent", yearStyle:"seireki", tlPcStyle:"popup", editorPcStyle:"popup", pcOpenMode:"full", panelCount:2, panelLayout:"row", panelDetailOpen:"neighbor", panelDockWidth:55, gridColsPC:0, pcWinPip:"pip", phoneWinBoot:false, editorTtTools:false, editorGen:false, fabItems:{event:true,sched:true,prof:true}, theme:"auto", bright:100, detailLognoteOff:false, entityCardOff:false, partStyle:"asis", detailDaySwitchModes:{}, listCalId:"", stab750:false}; }
 function loadPrefs(){
   try{
     var o=JSON.parse(localStorage.getItem(LS_PREFS)||"null");
@@ -14851,7 +15253,7 @@ function loadPrefs(){
       /* 詳細表示と期間イベントの日付行（v688）: 許可リストに入れないと再読み込み・同期で消える（E-2の欠陥修正を含む） */
       p.detailMapOff=!!o.detailMapOff; p.detailMapProvider=["google","yahoo"].indexOf(o.detailMapProvider)>=0? o.detailMapProvider : "leaflet"; p.mawariOff=!!o.mawariOff;
       p.periodDateRows=["on","off"].indexOf(o.periodDateRows)>=0? o.periodDateRows : "legacy";
-      p.detailTtOff=!!o.detailTtOff; p.detailViewChipsOff=!!o.detailViewChipsOff; p.detailRelatedOff=!!o.detailRelatedOff; p.detailPerfOff=!!o.detailPerfOff; p.detailCalOff=!!o.detailCalOff; p.detailCalMode=["show","hideSwitch","hide"].indexOf(o.detailCalMode)>=0? o.detailCalMode : (p.detailCalOff? "hide":"show"); p.detailLognoteOff=!!o.detailLognoteOff; p.entityCardOff=!!o.entityCardOff; p.ttBand=["accent","red","blue","green","purple","gray","dark"].indexOf(o.ttBand)>=0? o.ttBand:"accent"; p.yearStyle=o.yearStyle==="reiwa"? "reiwa":"seireki"; p.tlPcStyle=(o.tlPcStyle==="full")? "full":((o.tlPcStyle==="window")? "window":"popup"); p.editorPcStyle=(o.editorPcStyle==="full")? "full":"popup"; p.pcOpenMode=["window","panel","full"].indexOf(o.pcOpenMode)>=0? o.pcOpenMode : (((o.tlPcStyle==="full")||(o.editorPcStyle==="full"))? "full":"window"); p.panelCount=[1,2,3,4].indexOf(o.panelCount)>=0? o.panelCount:2; p.panelDetailOpen=["same","fixed"].indexOf(o.panelDetailOpen)>=0? o.panelDetailOpen:"neighbor"; p.panelLayout=["row","column","grid"].indexOf(o.panelLayout)>=0? o.panelLayout:"row"; p.panelDockWidth=[40,55,70].indexOf(o.panelDockWidth)>=0? o.panelDockWidth:55; p.gridColsPC=[0,1,2,3,4,5,6].indexOf(o.gridColsPC)>=0? o.gridColsPC:0; p.pcWinPip=(o.pcWinPip==="plain")? "plain":"pip"; p.phoneWinBoot=!!o.phoneWinBoot; p.editorTtTools=!!o.editorTtTools; p.editorGen=!!o.editorGen; p.fabItems=(o.fabItems&&typeof o.fabItems==="object")?o.fabItems:{event:true,sched:true,prof:true}; p.theme=(["light","dark"].indexOf(o.theme)>=0)? o.theme:"auto"; p.bright=([70,85,100,115].indexOf(o.bright)>=0)? o.bright:100;
+      p.detailTtOff=!!o.detailTtOff; p.detailViewChipsOff=!!o.detailViewChipsOff; p.detailRelatedOff=!!o.detailRelatedOff; p.detailPerfOff=!!o.detailPerfOff; p.detailCalOff=!!o.detailCalOff; p.detailCalMode=["show","hideSwitch","hide"].indexOf(o.detailCalMode)>=0? o.detailCalMode : (p.detailCalOff? "hide":"show"); p.detailLognoteOff=!!o.detailLognoteOff; p.entityCardOff=!!o.entityCardOff; p.partStyle=["merge","split"].indexOf(o.partStyle)>=0? o.partStyle : "asis"; p.ttBand=["accent","red","blue","green","purple","gray","dark"].indexOf(o.ttBand)>=0? o.ttBand:"accent"; p.yearStyle=o.yearStyle==="reiwa"? "reiwa":"seireki"; p.tlPcStyle=(o.tlPcStyle==="full")? "full":((o.tlPcStyle==="window")? "window":"popup"); p.editorPcStyle=(o.editorPcStyle==="full")? "full":"popup"; p.pcOpenMode=["window","panel","full"].indexOf(o.pcOpenMode)>=0? o.pcOpenMode : (((o.tlPcStyle==="full")||(o.editorPcStyle==="full"))? "full":"window"); p.panelCount=[1,2,3,4].indexOf(o.panelCount)>=0? o.panelCount:2; p.panelDetailOpen=["same","fixed"].indexOf(o.panelDetailOpen)>=0? o.panelDetailOpen:"neighbor"; p.panelLayout=["row","column","grid"].indexOf(o.panelLayout)>=0? o.panelLayout:"row"; p.panelDockWidth=[40,55,70].indexOf(o.panelDockWidth)>=0? o.panelDockWidth:55; p.gridColsPC=[0,1,2,3,4,5,6].indexOf(o.gridColsPC)>=0? o.gridColsPC:0; p.pcWinPip=(o.pcWinPip==="plain")? "plain":"pip"; p.phoneWinBoot=!!o.phoneWinBoot; p.editorTtTools=!!o.editorTtTools; p.editorGen=!!o.editorGen; p.fabItems=(o.fabItems&&typeof o.fabItems==="object")?o.fabItems:{event:true,sched:true,prof:true}; p.theme=(["light","dark"].indexOf(o.theme)>=0)? o.theme:"auto"; p.bright=([70,85,100,115].indexOf(o.bright)>=0)? o.bright:100;
       p.detailDaySwitchModes={}; if(o.detailDaySwitchModes && typeof o.detailDaySwitchModes==="object"){ Object.keys(o.detailDaySwitchModes).slice(0,100).forEach(function(k){ var v=o.detailDaySwitchModes[k]; if(v==="split"||v==="single") p.detailDaySwitchModes[String(k)]=v; }); }
       p.listCalId=typeof o.listCalId==="string"? o.listCalId : "";
       p.stab750=!!o.stab750;
@@ -15896,17 +16298,17 @@ els.grid.addEventListener("click", function(e){
   var fb=e.target.closest("[data-fav]");
   if(fb){ e.stopPropagation(); toggleFav(fb.getAttribute("data-fav")); render(); return; }
   var tlr=e.target.closest("[data-tlrow]");
-  if(tlr){ var evr=allEvents.concat(specialEvents).find(function(x){ return String(x.id)===tlr.getAttribute("data-id"); }); if(evr){ var sgr=tlr.getAttribute("data-segdate"); if(sgr) evr._daySelKey="date:"+sgr; openModal(evr); } return; }
+  if(tlr){ var evr=allEvents.concat(specialEvents).find(function(x){ return String(x.id)===tlr.getAttribute("data-id"); }); if(evr){ var sgr=tlr.getAttribute("data-segdate"); if(sgr) evr._daySelKey="date:"+sgr; evr._partSelKey=tlr.getAttribute("data-partkey")||""; openModal(evr); } return; }
   var card=e.target.closest(".card");
-  if(card){ var ev=allEvents.concat(specialEvents).find(function(x){ return String(x.id)===card.getAttribute("data-id"); }); if(ev){ var sg=card.getAttribute("data-segdate"); if(sg) ev._daySelKey="date:"+sg; openModal(ev); } }
+  if(card){ var ev=allEvents.concat(specialEvents).find(function(x){ return String(x.id)===card.getAttribute("data-id"); }); if(ev){ var sg=card.getAttribute("data-segdate"); if(sg) ev._daySelKey="date:"+sg; ev._partSelKey=card.getAttribute("data-partkey")||""; openModal(ev); } }
 });
 els.grid.addEventListener("keydown", function(e){
   if(e.key!=="Enter"&&e.key!==" ") return;
   var tlr2=e.target.closest("[data-tlrow]");
-  if(tlr2){ e.preventDefault(); var evr2=allEvents.concat(specialEvents).find(function(x){ return String(x.id)===tlr2.getAttribute("data-id"); }); if(evr2){ var sgr2=tlr2.getAttribute("data-segdate"); if(sgr2) evr2._daySelKey="date:"+sgr2; openModal(evr2); } return; }
+  if(tlr2){ e.preventDefault(); var evr2=allEvents.concat(specialEvents).find(function(x){ return String(x.id)===tlr2.getAttribute("data-id"); }); if(evr2){ var sgr2=tlr2.getAttribute("data-segdate"); if(sgr2) evr2._daySelKey="date:"+sgr2; evr2._partSelKey=tlr2.getAttribute("data-partkey")||""; openModal(evr2); } return; }
   var card=e.target.closest(".card"); if(!card) return;
   e.preventDefault();
-  var ev=allEvents.concat(specialEvents).find(function(x){ return String(x.id)===card.getAttribute("data-id"); }); if(ev){ var sg=card.getAttribute("data-segdate"); if(sg) ev._daySelKey="date:"+sg; openModal(ev); }
+  var ev=allEvents.concat(specialEvents).find(function(x){ return String(x.id)===card.getAttribute("data-id"); }); if(ev){ var sg=card.getAttribute("data-segdate"); if(sg) ev._daySelKey="date:"+sg; ev._partSelKey=card.getAttribute("data-partkey")||""; openModal(ev); }
 });
 els.catChips.addEventListener("click", function(e){
   var b=e.target.closest("[data-cat]"); if(!b) return; activeCat=b.getAttribute("data-cat"); render();
@@ -22262,6 +22664,9 @@ function renderSettings(){
   [["single","1件にまとめて表示","期間全体を1件の公演として一覧に出します"],["split","日ごとに分けて表示","開催日ごとに分けて一覧に出します"]].forEach(function(o){
     h+='<button type="button" class="set-row" data-set-periodstyle="'+o[0]+'"><span>期間イベントの表示：'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+((prefs.periodStyle||"single")===o[0]?'<span class="set-state on">選択中</span>':"")+'</button>';
   });
+  [["asis","そのまま（従来どおり）","登録されている形のまま一覧に出します"],["merge","1件にまとめて表示","昼・夜／1部・2部で分かれている公演を1件にまとめ、詳細では部ごとに帯で区切ります"],["split","部ごとに分けて表示","1件の中に昼・夜／1部・2部が入っている公演を、部ごとのカードに分けて出します"]].forEach(function(o){
+    h+='<button type="button" class="set-row" data-set-partstyle="'+o[0]+'"><span>昼・夜／1部・2部の表示：'+o[1]+'<span class="set-sub">'+o[2]+'（マイタイムテーブル・回しプランでも部ごとに扱えます）</span></span>'+(((prefs.partStyle||"asis")===o[0])?'<span class="set-state on">選択中</span>':"")+'</button>';
+  });
   [["legacy","そのまま（従来どおり）","「13日〜25日」のような日付範囲の行は日付行として扱いません"],["on","日付行を使う","「2026-12-13」のような日付行で日ごとに分けます"],["off","日付行を使わない","日付行があっても期間全体をまとめて扱います"]].forEach(function(o){
     h+='<button type="button" class="set-row" data-set-daterows="'+o[0]+'"><span>日付行の扱い：'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+((prefs.periodDateRows||"legacy")===o[0]?'<span class="set-state on">選択中</span>':"")+'</button>';
   });
@@ -25540,6 +25945,8 @@ function closeProfSheet(){
     if(dsy){ prefs.myttSwitchStyle=dsy.getAttribute("data-set-daystyle"); savePrefs(); renderSettings(); return; }
     var dps=e.target.closest("[data-set-periodstyle]");
     if(dps){ prefs.periodStyle=dps.getAttribute("data-set-periodstyle")==="split"? "split" : "single"; savePrefs(); renderSettings(); render(); return; }
+    var dps2=e.target.closest("[data-set-partstyle]");
+    if(dps2){ var pv=dps2.getAttribute("data-set-partstyle"); prefs.partStyle=["merge","split"].indexOf(pv)>=0? pv : "asis"; savePrefs(); renderSettings(); render(); return; }
     var ddr=e.target.closest("[data-set-daterows]");
     if(ddr){ var dv3=ddr.getAttribute("data-set-daterows"); prefs.periodDateRows=["legacy","on","off"].indexOf(dv3)>=0? dv3 : "legacy"; savePrefs(); renderSettings(); return; }
     var dss=e.target.closest("[data-set-dayswitch-set]");
