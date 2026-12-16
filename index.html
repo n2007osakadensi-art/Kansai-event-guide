@@ -2079,7 +2079,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1071';
+  window.__kgShell='v1072';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -2135,7 +2135,8 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
     try{ if(prevBusy) localStorage.setItem('kg_laststall_v1', prevBusy); localStorage.setItem('kg_busy_v1',''); }catch(e){}
   }catch(e){}
   window.__kgLastStall=function(){ try{ return localStorage.getItem('kg_laststall_v1')||''; }catch(e){ return ''; } };
-  setInterval(function(){ if(document.hidden) return; try{ localStorage.setItem('kg_hb_v1', String(Date.now())); }catch(e){} }, 5000);
+  window.__kgIsPanel=/[?&]kgpanel=/.test(location.search||'') && window.parent && window.parent!==window;
+  if(!window.__kgIsPanel) setInterval(function(){ if(document.hidden) return; try{ localStorage.setItem('kg_hb_v1', String(Date.now())); }catch(e){} }, 5000);
   /* 保存データの隔離: 形式が壊れている保存データは、アプリ本体が読み込む前に
      退避して初期状態で起動できるようにする（本体は消さず kg_quarantine_ に残す） */
   (function(){
@@ -9886,7 +9887,7 @@ function kgTryReconnectRefresh(minAgeMin){
     startNetworkLoad(true);
   }
 }
-setInterval(function(){ if(!document.hidden){ kgTryReconnectRefresh(10); refreshEventImages(); } }, 60*1000);
+if(!window.__kgIsPanel) setInterval(function(){ if(!document.hidden){ kgTryReconnectRefresh(10); refreshEventImages(); } }, 60*1000);
 window.addEventListener("online", function(){ kgNetBarRender(); kgTryReconnectRefresh(); });
 window.addEventListener("offline", function(){ kgNetBarRender(); });
 document.addEventListener("visibilitychange", function(){ if(!document.hidden){ kgNetBarRender(); kgTryReconnectRefresh(); } });
@@ -14789,8 +14790,7 @@ function kgPendPull(){
     }).catch(function(){ kgPendSyncBusy=false; if(kgPendPushQueued){ kgPendPushQueued=false; kgPendPush(loadPendings()); } });
 }
 window.kgSavePendings=savePendings; window.kgPendPushNow=function(){ kgPendPush(loadPendings()); };
-setTimeout(kgPendPull, 3000);
-setInterval(function(){ if(!document.hidden) kgPendPull(); }, 60000);
+if(!window.__kgIsPanel){ setTimeout(kgPendPull, 3000); setInterval(function(){ if(!document.hidden) kgPendPull(); }, 60000); }
 function pendingEventObject(p){
   var f=p.ev||{};
   var ev={
@@ -23557,7 +23557,7 @@ function pushTest(){
     .catch(function(){ toast("テスト通知を送れませんでした"); });
 }
 /* 材料の変化を5分ごとに見て、変わっていたら送り直す（アプリを開いている間） */
-setInterval(function(){ pushSyncState(false); }, 5*60000);
+if(!window.__kgIsPanel) setInterval(function(){ pushSyncState(false); }, 5*60000);
 document.addEventListener("visibilitychange", function(){ if(!document.hidden) pushSyncState(false); });
 pushLoadCfg(null);
 
@@ -25156,6 +25156,7 @@ function closeProfSheet(){
     swEv=null; swDatePg=false; swEvGo=null; swEvPg=false; swLegend=false;
   }, {passive:true});
   setInterval(function(){
+    if(document.hidden) return;
     var cds=document.querySelectorAll(".mytt-cd"); if(!cds.length) return;
     var crossed=false;
     Array.prototype.forEach.call(cds, function(el){
@@ -25174,6 +25175,7 @@ function closeProfSheet(){
      帯が見えている間は30秒ごと＋アプリに戻ってきたときにも組み直す。
      すべて端末内の時刻計算のみ＝オフラインでも動く */
   setInterval(function(){
+    if(document.hidden) return;
     var bar=document.getElementById("myttBar");
     if(bar && !bar.classList.contains("hidden")) myttRenderNextBar();
   }, 30000);
@@ -29794,7 +29796,7 @@ function refreshTlLogin(){
     if(!kgUiRestored && localStorage.getItem(KG_UI_KEY)) return;
     try{ var snap=kgUiSnapshot(); var s=JSON.stringify(snap); if(s!==kgUiLast){ kgUiLast=s; localStorage.setItem(KG_UI_KEY, s); kgUiSaveCount++; } }catch(e){}
   }
-  setInterval(kgUiSave, 4000);
+  if(!window.__kgIsPanel) setInterval(kgUiSave, 4000);
   window.addEventListener("pagehide", kgUiSave);
   document.addEventListener("visibilitychange", function(){ if(document.visibilityState==="hidden") kgUiSave(); });
   function kgUiRestoreKick(){
