@@ -128,6 +128,11 @@
       try{ sessionStorage.removeItem('kg_cloud_down_until'); }catch(e){}
       try{ var le=JSON.parse(localStorage.getItem('kg_last_cloud_err_v1')||'null'); if(le && /一時停止中/.test(le.m||'')) localStorage.removeItem('kg_last_cloud_err_v1'); }catch(_){}
       syncPanelRender();
+      /* v1086: 復帰時は userdata だけでなく、推し・お気に入りの同期待ち行列と
+         会員コード側のお気に入りも送り直す。従来は行列が次の変更・手動同期
+         まで残り、停止中に切り替えた分が他端末へ届かないままだった */
+      if(user && initialized && typeof flush==='function') flush(user.id, generation).then(function(){ fsDrain(user.id); });
+      if(member && memberReady && typeof memberPushFavorites==='function') memberPushFavorites(member.acct).catch(function(){});
       if(typeof udPushNow==='function') udPushNow(true);
       if(typeof udPullMerge==='function') udPullMerge();
     }, wait);
@@ -355,7 +360,8 @@
     if(client) { await fsTimeout(client.setDoc(client.doc(client.db,'memberdata',acct), fields, {merge:true}), '保存がタイムアウトしました'); return; }
     throw backendMissing();
   }
-  async function memberPushFavorites(acct) { var local=bridge.read(); var c=docCacheGet('m:'+acct); if(c && JSON.stringify(c.events||[])===JSON.stringify(local.event) && JSON.stringify(c.artists||[])===JSON.stringify(local.artist)) { markSynced(); return; } await memberWriteFields(acct, {events:local.event, artists:local.artist, updatedAt:Date.now()}); markSynced(); }
+  var memberFavLastSig='';
+  async function memberPushFavorites(acct) { var local=bridge.read(); var sig=acct+'|'+JSON.stringify(local.event)+'|'+JSON.stringify(local.artist); if(sig===memberFavLastSig) return; var c=docCacheGet('m:'+acct); if(c && JSON.stringify(c.events||[])===JSON.stringify(local.event) && JSON.stringify(c.artists||[])===JSON.stringify(local.artist)) { memberFavLastSig=sig; markSynced(); return; } await memberWriteFields(acct, {events:local.event, artists:local.artist, updatedAt:Date.now()}); memberFavLastSig=sig; markSynced(); }
   async function memberSetMeta(acct, fields) { await memberWriteFields(acct, fields); }
   function idxCollection(prefix){ return prefix==='c:' ? 'codes' : 'recovery'; }
   async function idxGet(prefix, hash) {
@@ -664,17 +670,25 @@
   $('kg-sync-read').onclick=function(){ manualRead(); };
   $('kg-signout').onclick=function(){ if(!user)return; if(queueRead(user.id).length){text('未同期の変更があります。まず同期してからログアウトしてください。');return;} $('kg-signout-confirm').hidden=false; };
   $('kg-signout-no').onclick=function(){ $('kg-signout-confirm').hidden=true; };
-  $('kg-signout-yes').onclick=async function(){ if(!user)return; $('kg-signout-confirm').hidden=true; if(!syncSuspended()){ var okFlush=await udPushNow(true); if(!okFlush){ text('最後の変更をクラウドへ送れなかったため、ログアウトを中止しました。通信状態を確認して、もう一度お試しください。'); return; } } try { await client.signOut(client.auth); } catch(e) { text('ログアウトできませんでした。'); return; } localStorage.removeItem(currentMarker); wipeLocalUserData(); setTimeout(function(){ location.reload(); }, 400); };
+  $('kg-signout-yes').onclick=async function(){ if(!user)return; $('kg-signout-confirm').hidden=true; if(!syncSuspended()){ var okFlush=await udPushNow(true); if(!okFlush){ text('最後の変更をクラウドへ送れなかったため、ログアウトを中止しました。通信状態を確認して、もう一度お試しください。'); return; } if(queueRead(user.id).length && !await flushWait(user.id,generation)){ text('未同期の推し・お気に入りを送れなかったため、ログアウトを中止しました。通信状態を確認して、もう一度お試しください。'); return; } } try { await client.signOut(client.auth); } catch(e) { text('ログアウトできませんでした。'); return; } localStorage.removeItem(currentMarker); wipeLocalUserData(); setTimeout(function(){ location.reload(); }, 400); };
   window.addEventListener('kg:favorites-change',function(e){
     udPushNow();
     if(member && memberReady && !(user && initialized)) { scheduleMemberPush(); return; }
-    if(!user || !initialized)return;
-    var uid=user.id,g=generation,d=e.detail,kind=d.key===bridge.keys.event?'event':d.key===bridge.keys.artist?'artist':null;
-    if(!kind)return; var a=new Set(d.before||[]),b=new Set(d.after||[]),ops=[];
+    var d=e.detail,kind=d.key===bridge.keys.event?'event':d.key===bridge.keys.artist?'artist':null;
+    if(!kind)return;
+    /* v1086: 認証復元・初期化の完了前に切り替えた分も同期待ち行列へ
+       入れる。従来は行列に入らず、追加分は和集合で救えても削除分が
+       クラウドの古い内容で復活していた。宛先はログイン中ユーザー、
+       無ければ前回ログインの印（そのユーザーの行列にだけ入る） */
+    var uid=user? user.id : null;
+    if(!uid){ try{ uid=localStorage.getItem(currentMarker); }catch(_){} }
+    if(!uid)return;
+    var g=generation,a=new Set(d.before||[]),b=new Set(d.after||[]),ops=[];
     b.forEach(function(v){if(!a.has(v))ops.push({op:'add',kind:kind,value:String(v)});});
     a.forEach(function(v){if(!b.has(v))ops.push({op:'delete',kind:kind,value:String(v)});});
     if(!ops.length)return;
     try{enqueue(uid,ops); fsEnqueue(uid,ops);}catch(err){text('同期待ちの保存に失敗しました。');showModal();return;}
+    if(!user || !initialized)return;
     text('同期中…'); if(!running) flush(uid,g).then(function(ok){ if(ok && sameUser(uid,g)) { text('同期済み。'); markSynced(); } fsDrain(uid); });
   });
   /* 会員コード方式（Kotaの提案、2026-11-23）：サイト発行のコードが鍵。個人情報なし。
@@ -693,7 +707,7 @@
   function cloudOf(d){ return {event:Array.isArray(d.events)?d.events:[], artist:Array.isArray(d.artists)?d.artists:[]}; }
   function saveMemberSession(){ if(member) safeSet('kg_member_session_v2', JSON.stringify({acct:member.acct, code:member.code||null, role:member.role||null, linkName:member.linkName||null})); }
   function renderMember(){ var has=!!member; $('kg-member-off').hidden=has; $('kg-member-on').hidden=!has; if(has) $('kg-code-display').textContent = member.code ? member.code : '（未設定）'; var rd=$('kg-role-display'); if(rd){ if(has && member.role && member.linkName){ rd.hidden=false; rd.textContent=roleLabel(member.role)+' '+member.linkName+' としてログイン中です。'; } else { rd.hidden=true; } } if(has) refreshBindBlock(); }
-  function scheduleMemberPush(){ if(kgIsChildWin())return; if(!member||!memberReady)return; if(syncSuspended())return; if(memberPushTimer)clearTimeout(memberPushTimer); memberPushTimer=setTimeout(function(){ if(!member||syncSuspended())return; memberPushFavorites(member.acct).then(function(){ text('同期済み（会員コード）。'); }, function(e){ text('同期できませんでした（'+((e&&e.code)||'エラー')+'）。端末内には保存済みです。'); }); },700); }
+  function scheduleMemberPush(){ if(kgIsChildWin())return; if(!member||!memberReady)return; if(syncSuspended())return; if(memberPushTimer)clearTimeout(memberPushTimer); memberPushTimer=setTimeout(function(){ if(!member||syncSuspended())return; memberPushFavorites(member.acct).then(function(){ scheduleMemberPush.retries=0; text('同期済み（会員コード）。'); }, function(e){ text('同期できませんでした（'+((e&&e.code)||'エラー')+'）。端末内には保存済みです。'); /* v1086: 失敗分を次の変更まで放置しない。間隔を空けて自動再送する */ var rn=scheduleMemberPush.retries||0; if(rn<8){ scheduleMemberPush.retries=rn+1; setTimeout(scheduleMemberPush, [12000,30000,60000,120000][Math.min(rn,3)]); } }); },700); }
   /* ---------- その他の端末データの同期（v105で追加） ----------
      推し・お気に入り以外の端末データ（行きたい／気になる／マイリスト／
      フォロー／好み／保存した絞り込み／学習／終了表示）も端末をまたげるよう、
@@ -1013,8 +1027,12 @@
   var udBusy=false, udLastSig='';
   async function udPushNow(force){
     if(syncSuspended()) return false;
-    if(udBusy) return true;
-    if(cloudBlocked()) return false;
+    /* v1086: 送信中に「成功」を返すと、ログアウト時の最終送信確認が
+       素通りして端末データを消してしまう。強制送信（ログアウト・手動・
+       復帰時）は送信中の完了を待ってから自分の分を送る */
+    if(udBusy && force){ for(var wi=0; wi<400 && udBusy; wi++){ await new Promise(function(r){ setTimeout(r,250); }); } if(udBusy) return false; }
+    else if(udBusy) return true;
+    if(cloudBlocked()){ scheduleCloudRecover(); return false; }
     var sig=udSig(); if(!sig) return false; if(!force && sig===udLastSig) return true;
     var data=udReadLocal();
     try{ if(JSON.stringify(data).length>900000) return false; }catch(e){ return false; }
@@ -1022,7 +1040,7 @@
     udBusy=true;
     try{
       if(udPushNow.retryT){ clearTimeout(udPushNow.retryT); udPushNow.retryT=null; }
-      if(member && memberReady){ await memberSetMeta(member.acct, {userdata:data, udUpdatedAt:Date.now()}); udLastSig=sig; noteCloudOk(); markSynced(); }
+      if(member && memberReady){ await memberSetMeta(member.acct, {userdata:data, udUpdatedAt:Date.now()}); udLastSig=sig; noteCloudOk(); markSynced(); memberPushFavorites(member.acct).catch(function(){}); }
       else if(user && initialized){ await udGoogleSet(user.id, data); udLastSig=sig; noteCloudOk(); markSynced(); }
       return true;
     }catch(e){ noteCloudFail(e); /* 失敗しても端末内データは無事。12秒後に1回自動で再送し、それでも駄目なら次回の定期チェックで再送する */
@@ -1038,7 +1056,7 @@
   }
   window.kgUdPushSoon=udPushSoon;
   function udArmWatchers(){
-    if(udArmWatchers.done) return; udArmWatchers.done=true;
+    if(udArmWatchers.done || kgIsChildWin()) return; udArmWatchers.done=true;
     window.addEventListener('kg:prefs-change', udPushSoon);
     window.addEventListener('storage', function(e){
       if(e.key===UD_KEYS.prefs || e.key===UD_KEYS.prefsMeta){
@@ -1051,6 +1069,10 @@
     document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='hidden') udPushNow(); else if(!cloudBlocked()){ udPushNow(); } });
     window.addEventListener('beforeunload', function(){ udPushNow(); });
   }
+  /* v1086: 認証復元・会員復元が終わる前でも変更検知と定期送信を張る。
+     復元待ちの間に保存した設定・下書き等が、復元完了後の定期チェックで
+     確実に送られる（従来は udPullMerge まで検知自体が始まらなかった） */
+  udArmWatchers();
   async function udPullMerge(){
     /* ログイン確定後に呼ぶ: クラウド側の userdata を端末へ統合し、
        変化があれば1回だけ再読み込みして画面へ反映する */
@@ -1067,15 +1089,27 @@
       if(!cloud){ udLastSig=''; await udPushNow(); return; }
       var before=udSig();
       var merged=udMerge(udReadLocal(), cloud);
+      /* v1086: 取得中に端末側で保存が起きていたら、古い読み取りで
+         統合結果を書き戻して新しい保存を潰さない。最新の端末分で
+         統合し直してから書く */
+      for(var mg=0; mg<3 && udSig()!==before; mg++){ before=udSig(); merged=udMerge(udReadLocal(), cloud); }
       udWriteLocal(merged);
-      udLastSig=udSig();
       /* 統合結果がクラウドと同一なら書き戻さない（v156）: 変化なしの
          書き込みは入口のロックを無駄に取り、詰まりを悪化させる */
       if(JSON.stringify(merged)!==JSON.stringify(cloud)){
         try{
           if(member && memberReady) await memberSetMeta(member.acct, {userdata:merged, udUpdatedAt:Date.now()});
           else if(user && initialized) await udGoogleSet(user.id, merged);
-        }catch(e){}
+          udLastSig=udSig();
+        }catch(e){
+          /* v1086: 書き戻しに失敗したのに送信済み扱いにすると、定期
+             チェックが差分なしと判定して二度と送らなかった。未送信と
+             して残し、自動再送する */
+          udLastSig=''; noteCloudFail(e);
+          setTimeout(function(){ udPushNow(true); }, 12000);
+        }
+      } else {
+        udLastSig=udSig();
       }
       /* 子ウィンドウ（?kewin=1）では読み直しをしない。編集中・表示中の窓が
          同期マージの読み直しで消えると、開いた画面がリセットされて使えない（v744） */
@@ -1234,7 +1268,7 @@
   $('kg-code-logout-yes').onclick=async function(){
     $('kg-code-logout-confirm').hidden=true;
     if(!member)return;
-    if(!syncSuspended()){ var okFlushM=await udPushNow(true); if(!okFlushM){ text('最後の変更をクラウドへ送れなかったため、ログアウトを中止しました。通信状態を確認して、もう一度お試しください。'); return; } }
+    if(!syncSuspended()){ var okFlushM=await udPushNow(true); if(!okFlushM){ text('最後の変更をクラウドへ送れなかったため、ログアウトを中止しました。通信状態を確認して、もう一度お試しください。'); return; } try{ await memberPushFavorites(member.acct); }catch(eM){ text('推し・お気に入りをクラウドへ送れなかったため、ログアウトを中止しました。通信状態を確認して、もう一度お試しください。'); return; } }
     localStorage.removeItem('kg_member_session_v2'); localStorage.removeItem('kg_member_selected_v2'); localStorage.removeItem('kg_member_code_v1'); localStorage.removeItem('kg_member_selected_v1');
     try{ sessionStorage.removeItem('kg_ud_reloaded'); }catch(_){}
     member=null; memberReady=false; pendingMemberCloud=null; renderMember(); renderState();

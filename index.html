@@ -2101,7 +2101,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1085';
+  window.__kgShell='v1086';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -18111,7 +18111,14 @@ function kgTtCfgLoad(){ try{ var c=JSON.parse(localStorage.getItem('kg_tt_slot_c
 window.kgTtCfgSave=function(all){ try{ localStorage.setItem('kg_tt_slot_cfg_v1', JSON.stringify(all)); }catch(e){} kgTtAssignSave(kgTtAssignLoad()); };
 function kgTtAssignSave(list){
   try{ localStorage.setItem('kg_ttctl_assign_v1', JSON.stringify(list)); }catch(e){}
-  try{ fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"ttctlset",value:{assign:list,cfg:kgTtCfgLoad()}})}); }catch(e){}
+  /* v1086: 送信の成否を確認し、届くまでは未送信の印を残す。従来は
+     送りっぱなしで、失敗すると次の取得で古いサーバー側の担当・尺設定が
+     端末の新しい保存を上書きしていた */
+  var sentAssign=JSON.stringify(list), sentCfg=JSON.stringify(kgTtCfgLoad());
+  try{ localStorage.setItem('kg_ttctl_dirty_v1','1'); }catch(e){}
+  try{ fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"ttctlset",value:{assign:list,cfg:kgTtCfgLoad()}})}).then(function(r){ return r.json(); }).then(function(j){
+    if(j && j.ok && JSON.stringify(kgTtAssignLoad())===sentAssign && JSON.stringify(kgTtCfgLoad())===sentCfg){ try{ localStorage.removeItem('kg_ttctl_dirty_v1'); }catch(e){} }
+  }).catch(function(){}); }catch(e){}
 }
 function renderTtControl(){
 var p=document.getElementById("admPanel"); if(!p) return;
@@ -18122,6 +18129,9 @@ if(!window.__kgTtFetchAt || Date.now()-window.__kgTtFetchAt>15000){
   var ttLocalAtFetch=JSON.stringify(kgTtAssignLoad());
   try{ fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"ttctlget"})}).then(function(r){ return r.json(); }).then(function(j){
     if(JSON.stringify(kgTtAssignLoad())!==ttLocalAtFetch){ kgTtAssignSave(kgTtAssignLoad()); return; }
+    /* v1086: 未送信の担当・尺設定がある間はサーバー側で上書きせず、送り直す */
+    var ttDirty=false; try{ ttDirty=localStorage.getItem('kg_ttctl_dirty_v1')==='1'; }catch(e){}
+    if(ttDirty){ kgTtAssignSave(kgTtAssignLoad()); return; }
     var _tv=j&&j.value; var _ta=Array.isArray(_tv)?_tv:(_tv&&Array.isArray(_tv.assign)?_tv.assign:null); var _tc=(_tv&&_tv.cfg&&typeof _tv.cfg==='object')?_tv.cfg:null; if(_ta && (JSON.stringify(_ta)!==JSON.stringify(kgTtAssignLoad()) || (_tc&&JSON.stringify(_tc)!==JSON.stringify(kgTtCfgLoad())))){ try{ localStorage.setItem('kg_ttctl_assign_v1', JSON.stringify(_ta)); if(_tc) localStorage.setItem('kg_tt_slot_cfg_v1', JSON.stringify(_tc)); }catch(e){} if(document.getElementById("admPanel") && document.getElementById("admSheet").classList.contains("open")) renderTtControl(); }
   }).catch(function(){}); }catch(e){}
 }
@@ -30297,7 +30307,7 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1085"></script>
+<script src="account.js?v=1086"></script>
 <script src="editor-config.js?v=1085"></script>
 <script src="./pwa-ui.js"></script>
 <script>
