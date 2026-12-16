@@ -19,9 +19,7 @@
 <meta property="og:url" content="https://n2007osakadensi-art.github.io/Kansai-event-guide/">
 <meta name="twitter:card" content="summary">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"関西イベントガイド","url":"https://n2007osakadensi-art.github.io/Kansai-event-guide/","description":"関西6府県のライブ・イベント情報を公式の発表もとに掲載するガイド","inLanguage":"ja"}</script>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'" />
-<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="./assets/kg-circuit-map.js"></script>
+<!-- Leaflet・会場マップは詳細で地図を出す時だけ読み込む（v1062 軽量化 段階1） -->
 <style>
   :root{
     --bg:#f6f6f4; --surface:#ffffff; --surface2:#f0efec; --ink:#1a1d21; --muted:#5f666e; --line:#e2e0db;
@@ -2081,7 +2079,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1061';
+  window.__kgShell='v1062';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -2115,8 +2113,23 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
      前回の利用が処理の途中で終わっていたら、その処理名を「前回停止」として
      動作記録に出す（固まった端末自身に原因を言わせるための仕掛け） */
   window.__kgStack=[];
-  window.__kgMark=function(n){ window.__kgStack.push(n); try{ localStorage.setItem('kg_busy_v1', window.__kgStack.join('>')); }catch(e){} };
-  window.__kgUnmark=function(){ window.__kgStack.pop(); try{ localStorage.setItem('kg_busy_v1', window.__kgStack.join('>')); }catch(e){} };
+  /* 軽量化 段階0（v1062）: 表示を変えず、主要処理の所要時間だけを
+     メモリ上に残す。管理者の「バグ・不具合チェック」で実機の値を読む。
+     localStorageへは書かない（計測自体で起動を重くしない） */
+  window.__kgPerf={bootAt:(window.performance&&performance.now?performance.now():0),marks:{}};
+  window.__kgPerfNote=function(name,ms){
+    try{
+      var p=window.__kgPerf||(window.__kgPerf={bootAt:0,marks:{}});
+      var m=p.marks[name]||(p.marks[name]={count:0,last:0,max:0,total:0});
+      ms=Math.max(0,Number(ms)||0); m.count++; m.last=ms; m.total+=ms; if(ms>m.max)m.max=ms;
+    }catch(e){}
+  };
+  window.__kgPerfSinceBoot=function(name){
+    try{ if(window.performance&&performance.now) window.__kgPerfNote(name,performance.now()-(window.__kgPerf.bootAt||0)); }catch(e){}
+  };
+  var __kgMarkTimes=[];
+  window.__kgMark=function(n){ window.__kgStack.push(n); __kgMarkTimes.push(window.performance&&performance.now?performance.now():0); try{ localStorage.setItem('kg_busy_v1', window.__kgStack.join('>')); }catch(e){} };
+  window.__kgUnmark=function(){ var n=window.__kgStack.pop(); var t=__kgMarkTimes.pop(); if(n&&t&&window.performance&&performance.now) window.__kgPerfNote(n,performance.now()-t); try{ localStorage.setItem('kg_busy_v1', window.__kgStack.join('>')); }catch(e){} };
   try{
     var prevBusy=localStorage.getItem('kg_busy_v1')||'';
     try{ if(prevBusy) localStorage.setItem('kg_laststall_v1', prevBusy); localStorage.setItem('kg_busy_v1',''); }catch(e){}
@@ -8365,12 +8378,17 @@ function kgPickRender(q){
     else closeAllSurfaces("");
     if(act==="event"){ var ob=document.getElementById("kg-editor-open"); if(ob) ob.click(); }
     else if(act==="template"){
-      var ob2=document.getElementById("kg-editor-open"); if(ob2) ob2.click();
-      setTimeout(function(){
-        var tp=document.getElementById("ke-tmpl"), tb=document.getElementById("ke-tmpl-open");
-        if(tp && tp.style.display==="none" && tb) tb.click();
-        if(tp) tp.scrollIntoView({block:"nearest"});
-      }, 400);
+      var openTemplate=function(){
+        var ob2=document.getElementById("kg-editor-open"); if(ob2) ob2.click();
+        setTimeout(function(){
+          var tp=document.getElementById("ke-tmpl"), tb=document.getElementById("ke-tmpl-open");
+          if(tp && tp.style.display==="none" && tb) tb.click();
+          if(tp) tp.scrollIntoView({block:"nearest"});
+        }, 400);
+      };
+      /* v1062: 編集画面は開く時だけ読み込むため、読み込み完了後に開く */
+      if(window.kgLoadEditor) window.kgLoadEditor().then(openTemplate).catch(function(){});
+      else openTemplate();
     }
     else if(act==="sched") kgPickOpen("sched");
     else if(act==="prof") kgPickOpen("prof");
@@ -10556,8 +10574,15 @@ function kgSyncSearchingClass(){
   if(t) t.addEventListener("click", function(){ document.body.classList.toggle("kg-controls-open"); kgSyncSearchingClass(); });
 })();
 function render(){
-  if(window.__kgMark){ window.__kgMark('render'); try{ renderInner(); }catch(e){ kgRenderError('render', e); }finally{ window.__kgUnmark(); } return; }
-  try{ renderInner(); }catch(e){ kgRenderError('render', e); }
+  var _pt=(window.performance&&performance.now)?performance.now():0;
+  if(window.__kgMark){ window.__kgMark('render'); try{ renderInner(); }catch(e){ kgRenderError('render', e); }finally{ window.__kgUnmark(); } }
+  else { try{ renderInner(); }catch(e){ kgRenderError('render', e); } }
+  try{
+    if(_pt&&window.__kgPerfNote){
+      if(!window.__kgPerfFirstRender){ window.__kgPerfFirstRender=1; window.__kgPerfSinceBoot('firstRender'); }
+      if(typeof query!=="undefined"&&query) window.__kgPerfNote('searchRender',performance.now()-_pt);
+    }
+  }catch(e){}
 }
 function renderInner(){
   if(kgListStyle()==="calendar" && (view==="all" || view==="home")) view="calendar";
@@ -11905,32 +11930,46 @@ function kgCmapRouteStages(ev){
 }
 function kgMountCircuitMap(ev){
   var el=document.getElementById("event-circuit-map");
-  if(!el || typeof KGCircuitMap==="undefined") return;
+  if(!el) return;
   if(typeof prefs!=="undefined" && prefs && prefs.detailMapOff){ el.innerHTML=""; var cw0=document.getElementById("kgCmapConcWrap"); if(cw0) cw0.style.display="none"; return; }
   var prov=(typeof prefs!=="undefined" && prefs && prefs.detailMapProvider) || "leaflet";
-  if(prov!=="leaflet"){
-    if(kgCmapEl){ try{ KGCircuitMap.unmount(kgCmapEl); }catch(e){} kgCmapEl=null; }
-    var cw1=document.getElementById("kgCmapConcWrap"); if(cw1) cw1.style.display="none";
-    kgCmapAltRender(el, ev, prov);
-    return;
+  function stillCurrent(){
+    return document.body.contains(el) && document.getElementById("event-circuit-map")===el && typeof currentEv!=="undefined" && currentEv && String(currentEv.id)===String(ev.id);
   }
-  if(kgCmapEl && kgCmapEl!==el){ try{ KGCircuitMap.unmount(kgCmapEl); }catch(e){} }
-  kgCmapEl=el;
-  var conc=kgCmapConcurrentVenues(ev);
-  var wrap=document.getElementById("kgCmapConcWrap");
-  var chk=document.getElementById("kgCmapConc");
-  if(wrap && conc.length) wrap.style.display="block";
-  function doMount(){
-    var evMap={};
-    for(var k in ev) evMap[k]=ev[k];
-    if(ev.venuesList && ev.venuesList.length) evMap.venues=ev.venuesList.slice();
-    if(chk && chk.checked && conc.length) evMap._concurrentVenues=conc.slice();
-    try{
-      KGCircuitMap.mount(el, {event:evMap, venuesMap:(typeof venueProfiles!=="undefined"? venueProfiles : {}), hubVenue:kgCmapHubVenue(ev)||undefined, routeStages:kgCmapRouteStages(ev), onVenueOpen:function(key){ if(key) openDirDetail("venue", key); }});
-    }catch(e){}
+  function mountNow(){
+    if(!stillCurrent() || typeof KGCircuitMap==="undefined") return;
+    if(prov!=="leaflet"){
+      if(kgCmapEl){ try{ KGCircuitMap.unmount(kgCmapEl); }catch(e){} kgCmapEl=null; }
+      var cw1=document.getElementById("kgCmapConcWrap"); if(cw1) cw1.style.display="none";
+      kgCmapAltRender(el, ev, prov);
+      return;
+    }
+    if(kgCmapEl && kgCmapEl!==el){ try{ KGCircuitMap.unmount(kgCmapEl); }catch(e){} }
+    kgCmapEl=el;
+    var conc=kgCmapConcurrentVenues(ev);
+    var wrap=document.getElementById("kgCmapConcWrap");
+    var chk=document.getElementById("kgCmapConc");
+    if(wrap && conc.length) wrap.style.display="block";
+    function doMount(){
+      if(!stillCurrent()) return;
+      var evMap={};
+      for(var k in ev) evMap[k]=ev[k];
+      if(ev.venuesList && ev.venuesList.length) evMap.venues=ev.venuesList.slice();
+      if(chk && chk.checked && conc.length) evMap._concurrentVenues=conc.slice();
+      try{
+        KGCircuitMap.mount(el, {event:evMap, venuesMap:(typeof venueProfiles!=="undefined"? venueProfiles : {}), hubVenue:kgCmapHubVenue(ev)||undefined, routeStages:kgCmapRouteStages(ev), onVenueOpen:function(key){ if(key) openDirDetail("venue", key); }});
+      }catch(e){}
+    }
+    if(chk) chk.onchange=doMount;
+    doMount();
   }
-  if(chk) chk.onchange=doMount;
-  doMount();
+  if(typeof KGCircuitMap!=="undefined" && (prov!=="leaflet" || typeof L!=="undefined")){ mountNow(); return; }
+  el.innerHTML='<div style="padding:12px;font-size:12.5px;color:var(--muted)">地図を読み込んでいます…</div>';
+  if(window.kgLoadMap){
+    window.kgLoadMap(prov==="leaflet").then(function(){ mountNow(); }).catch(function(){
+      if(stillCurrent()) el.innerHTML='<div style="padding:12px;font-size:12.5px;color:var(--muted);line-height:1.6">地図を読み込めませんでした。通信を確認して、詳細を開き直してください。</div>';
+    });
+  }
 }
 function kgCmapAltRender(el, ev, prov){
   var evMap={}; for(var k in ev) evMap[k]=ev[k];
@@ -12434,6 +12473,7 @@ function kgPanelApplyLayout(){
   document.body.classList.toggle("kg-dock-open",n>0);
 }
 function kgPanelOpen(spec){
+  var __perfPanelT=(window.performance&&performance.now)?performance.now():0;
   document.querySelectorAll(".psheet.open").forEach(function(sh){ sh.classList.remove("open"); }); var _ov0=document.getElementById("overlay"); if(_ov0) _ov0.classList.remove("open");
   if(window.innerWidth<700) return false;
   var dock=kgPanelDockEl();
@@ -12484,6 +12524,7 @@ function kgPanelOpen(spec){
     dock.appendChild(cell); kgPanelApplyLayout();
     kgPendingRender(body);
     var iv=setInterval(function(){ if(!document.body.contains(cell)){ clearInterval(iv); return; } kgPendingRender(body); },30000);
+    try{ if(__perfPanelT&&window.__kgPerfNote) window.__kgPerfNote('panelOpen',performance.now()-__perfPanelT); }catch(e){}
     return true;
   }
   var ifr=document.createElement("iframe");
@@ -12498,6 +12539,7 @@ function kgPanelOpen(spec){
   cell.appendChild(head); cell.appendChild(ifr);
   dock.appendChild(cell);
   kgPanelApplyLayout();
+  try{ if(__perfPanelT&&window.__kgPerfNote) window.__kgPerfNote('panelOpen',performance.now()-__perfPanelT); }catch(e){}
   return true;
 }
 window.addEventListener("resize",function(){ if(document.getElementById("kgPanelDock")) kgPanelApplyLayout(); });
@@ -12625,7 +12667,7 @@ function kgPendWatch(){
 }
 window.addEventListener("kg:pending-change", function(){ setTimeout(kgPendWatch,300); });
 setTimeout(kgPendWatch,3000);
-function openModal(ev){ window.__kgModalEv=ev; if(window.__kgFabMenuClose) window.__kgFabMenuClose();
+function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?performance.now():0; window.__kgModalEv=ev; if(window.__kgFabMenuClose) window.__kgFabMenuClose();
   /* PC＋ウィンドウモードでは詳細を別ウィンドウで開く（この窓自身・明示の画面内指定・
      既に開いている詳細の再描画は除く） */
   if(ev && !ev._keepInPage && !window.__kgInWin && (typeof prefs!=="undefined" && prefs.pcOpenMode==="window") && window.innerWidth>=700 && !(currentEv && String(currentEv.id)===String(ev.id) && els.overlay && els.overlay.classList.contains("open")) && window.kgOpenViewWindow && kgOpenViewWindow({kind:"event", id:ev.id, ev:ev}, function(){ ev._keepInPage=true; openModal(ev); ev._keepInPage=false; })) return;
@@ -13288,6 +13330,7 @@ function openModal(ev){ window.__kgModalEv=ev; if(window.__kgFabMenuClose) windo
     });
   });
   kgMountCircuitMap(ev);
+  try{ if(__perfDetailT&&window.__kgPerfNote) window.__kgPerfNote('detailOpen',performance.now()-__perfDetailT); }catch(e){}
   els.modal.scrollTop=0;
   /* 出演中表示は開いている間だけ1分ごとに静かに更新する（アニメーションなし） */
   if(ttNowTimer){ clearInterval(ttNowTimer); ttNowTimer=null; }
@@ -15927,8 +15970,9 @@ document.getElementById("icsBtn").addEventListener("click", function(){
 
 /* ---------- data loading (JSONP primary, fetch fallback) ---------- */
 function applyData(events, cachedSavedAt, cachedSlim, cachedLite){
-  if(window.__kgMark){ window.__kgMark('applyData'); try{ applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite); }finally{ window.__kgUnmark(); } return; }
-  applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite);
+  if(window.__kgMark){ window.__kgMark('applyData'); try{ applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite); }finally{ window.__kgUnmark(); } }
+  else applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite);
+  try{ if(!window.__kgPerfFirstData){ window.__kgPerfFirstData=1; if(window.__kgPerfSinceBoot) window.__kgPerfSinceBoot('firstData'); } }catch(e){}
 }
 /* ネットワーク経路専用の安全な適用（v53）: 例外を呼び出し側へ伝播させず、
    成否を返す。JSONP ハンドラ内では伝播すると settled 済みで握り潰され、
@@ -16703,6 +16747,7 @@ function startNetworkLoad(background){
 }
 var kgLoadGen=0;
 function startNetworkLoadInner(background){
+  var __perfLoadT=(window.performance&&performance.now)?performance.now():0;
   /* 世代ガード（v1024）: 並行取得で古い応答が新しい表示・保存を上書きしない。
      最新の取得だけが apply / evCachePut できる */
   var gen=++kgLoadGen;
@@ -16751,6 +16796,7 @@ function startNetworkLoadInner(background){
         detailsState="pending";
         clearTimers();
         if(!applyDataSafe(liteEvents)){ fallbackFull(new Error("一覧の表示に失敗しました"), sources[0].full); return; }
+        try{ if(__perfLoadT&&window.__kgPerfNote) window.__kgPerfNote(background?'dataLiteBg':'dataLite',performance.now()-__perfLoadT); }catch(e){}
         kgLoadRetryN=0;
         evCachePut(liteEvents, true);
       }
@@ -16816,7 +16862,7 @@ function startNetworkLoadInner(background){
         var merged=mergeDetails(liteEvents, allDet);
         detailsState="merged";
         clearTimers();
-        if(applyDataSafe(merged)){ kgLoadRetryN=0; evCachePut(merged, false); }
+        if(applyDataSafe(merged)){ try{ if(__perfLoadT&&window.__kgPerfNote) window.__kgPerfNote(background?'dataDetailsBg':'dataDetails',performance.now()-__perfLoadT); }catch(e){} kgLoadRetryN=0; evCachePut(merged, false); }
         else if(!background){ showError(new Error("詳細を結合した表示に失敗しました")); }
       }
     }
@@ -17685,6 +17731,15 @@ h+=row("公開中イベント", evs.length+"件", evs.length<1000);
 var dataAge=window.__kgDataAt?Math.floor((Date.now()-window.__kgDataAt)/60000):null;
 h+=row("データの取得時刻", window.__kgDataAt?new Date(window.__kgDataAt).toLocaleString("ja-JP")+"（"+dataAge+"分前）":"不明", dataAge===null||dataAge>10);
 h+=row("前回取得との差分", esc(kgDiffText()));
+(function(){
+  var marks=(window.__kgPerf&&window.__kgPerf.marks)||{};
+  var labels={firstRender:"初回描画（起動から）",firstData:"初回データ適用（起動から）",dataLite:"一覧データ取得",dataDetails:"詳細結合まで",dataLiteBg:"一覧データ再取得（裏）",dataDetailsBg:"詳細結合まで再取得（裏）",render:"一覧描画",searchRender:"検索時の描画",applyData:"データ適用",detail:"プロフィール詳細描画",dir:"DB一覧描画",detailOpen:"イベント詳細を開く",panelOpen:"パネルを開く",lazyEditor:"編集画面の読み込み",lazyProfileEditor:"プロフィール編集の読み込み",lazyDeviceTransfer:"データ引っ越しの読み込み",lazyMap:"地図の読み込み"};
+  Object.keys(labels).forEach(function(k){
+    var m=marks[k]; if(!m||!m.count) return;
+    var avg=Math.round(m.total/m.count);
+    h+=row("計測："+labels[k], "直近"+Math.round(m.last)+"ms／最大"+Math.round(m.max)+"ms／平均"+avg+"ms（"+m.count+"回）", m.max>=1000);
+  });
+})();
 if(dataAge!==null&&dataAge>10) h+='<p style="color:#d32f2f;font-weight:700">古いデータを表示している可能性があります。最新を取り直してください。</p>';
 h+='<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 2px;border-bottom:1px solid var(--line)"><span>公開されている最新版</span><b id="dbgLatestVer">確認中…</b></div>';
 h+='<button type="button" class="mini-btn" onclick="try{localStorage.removeItem(\'kg_data_cache_v1\')}catch(e){} location.reload()">最新データを取り直す</button>';
@@ -29655,12 +29710,123 @@ load();
 <script src="account-config.js"></script>
 <script src="account.js?v=1047"></script>
 <script src="editor-config.js"></script>
-<script src="editor.js?v=1061"></script>
-<script src="profile-editor.js?v=998"></script>
-
-
 <script src="./pwa-ui.js"></script>
-<script src="./device-transfer.js"></script>
+<script>
+/* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
+   初期表示では読み込まず、開く操作の時だけ読み込む。入口の見た目と
+   呼び出し方は従来どおりにし、読み込み失敗時は再試行できるようにする。
+   アカウントと送信口（editor-config.js）はログイン・反映待ち・タグ送信等で
+   初期から使うため従来どおり初期読み込みのままにする */
+(function(){
+  var promises={};
+  function now(){ return (window.performance&&performance.now)?performance.now():0; }
+  function note(name,t){ try{ if(t&&window.__kgPerfNote) window.__kgPerfNote(name,now()-t); }catch(e){} }
+  function fail(label){
+    return function(e){
+      var msg=label+"を読み込めませんでした。通信を確認して、もう一度押してください。";
+      if(typeof toast==="function") toast(msg); else window.alert(msg);
+      throw e;
+    };
+  }
+  function loadScript(src){
+    return new Promise(function(resolve,reject){
+      var sc=document.createElement("script");
+      sc.src=src;
+      sc.onload=function(){ resolve(); };
+      sc.onerror=function(){ try{ sc.remove(); }catch(e){} reject(new Error(src)); };
+      document.head.appendChild(sc);
+    });
+  }
+  function loadCss(href){
+    return new Promise(function(resolve,reject){
+      var old=document.querySelector('link[data-kg-lazy-css="'+href+'"]');
+      if(old){ resolve(); return; }
+      var link=document.createElement("link");
+      link.rel="stylesheet"; link.href=href; link.setAttribute("data-kg-lazy-css",href);
+      link.onload=function(){ resolve(); };
+      link.onerror=function(){ try{ link.remove(); }catch(e){} reject(new Error(href)); };
+      document.head.appendChild(link);
+    });
+  }
+  function lazy(name,perfName,loader){
+    if(promises[name]) return promises[name];
+    var t=now();
+    promises[name]=Promise.resolve().then(loader).then(function(){ note(perfName,t); }).catch(function(e){ delete promises[name]; throw e; });
+    return promises[name];
+  }
+  window.kgLoadEditor=function(){
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1062"); });
+  };
+  window.kgLoadProfileEditor=function(){
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1062"); });
+  };
+  window.kgLoadDeviceTransfer=function(){
+    return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1062"); });
+  };
+  window.kgLoadMap=function(withLeaflet){
+    var circuit=lazy("circuitMap","lazyMap",function(){ return loadScript("./assets/kg-circuit-map.js?v=1062"); });
+    if(!withLeaflet) return circuit;
+    var leaflet=lazy("leaflet","lazyMap",function(){
+      return loadCss("https://unpkg.com/leaflet@1.9.4/dist/leaflet.css").then(function(){
+        return loadScript("https://unpkg.com/leaflet@1.9.4/dist/leaflet.js");
+      });
+    });
+    return Promise.all([circuit,leaflet]);
+  };
+
+  function editorStub(id,focusId){
+    window.kgLoadEditor().then(function(){
+      if(window.KGEditorOpenWithId && window.KGEditorOpenWithId!==editorStub) window.KGEditorOpenWithId(id,focusId);
+      else fail("編集画面")(new Error("editor entry missing"));
+    }).catch(function(){});
+  }
+  window.KGEditorOpenWithId=editorStub;
+  var headerBtn=document.getElementById("kg-editor-open");
+  function headerStub(){
+    window.kgLoadEditor().then(function(){
+      if(headerBtn && headerBtn.onclick && headerBtn.onclick!==headerStub) headerBtn.click();
+      else fail("編集画面")(new Error("editor entry missing"));
+    }).catch(function(){});
+  }
+  if(headerBtn) headerBtn.onclick=headerStub;
+
+  var profileStub={
+    __kgLazyStub:true,
+    open:function(kind,name){
+      window.kgLoadProfileEditor().then(function(){
+        if(window.KGProfileEditor && !window.KGProfileEditor.__kgLazyStub) window.KGProfileEditor.open(kind,name);
+        else fail("プロフィール編集")(new Error("profile editor entry missing"));
+      }).catch(function(){});
+    },
+    openSchedules:function(kind,name){
+      window.kgLoadProfileEditor().then(function(){
+        if(window.KGProfileEditor && !window.KGProfileEditor.__kgLazyStub) window.KGProfileEditor.openSchedules(kind,name);
+        else fail("スケジュール投稿")(new Error("profile editor entry missing"));
+      }).catch(function(){});
+    }
+  };
+  window.KGProfileEditor=profileStub;
+
+  var transferBtn=document.createElement("button");
+  transferBtn.type="button"; transferBtn.id="kg-device-transfer-open"; transferBtn.textContent="データ引っ越し";
+  transferBtn.setAttribute("aria-label","お気に入りなどの端末データをバックアップ・移行");
+  transferBtn.style.cssText="border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:4px 12px;min-height:40px;cursor:pointer";
+  var anchor=document.getElementById("kg-account-open");
+  if(anchor&&anchor.parentNode) anchor.parentNode.insertBefore(transferBtn,anchor.nextSibling);
+  else { var meta=document.querySelector(".meta-line"); if(meta) meta.appendChild(transferBtn); else document.body.prepend(transferBtn); }
+  transferBtn.onclick=function(){
+    window.__kgDeviceTransferAutoOpen=true;
+    window.kgLoadDeviceTransfer().catch(function(e){ window.__kgDeviceTransferAutoOpen=false; fail("データ引っ越し")(e); });
+  };
+
+  /* 編集パネル／編集ウィンドウとして開かれた画面だけは、最初から編集画面が
+     目的のため待たずに読み込む。通常の一覧・詳細では読み込まない */
+  var qs=location.search||"";
+  var editorPanel=/[?&]kgpanel=editor(?:&|$)/.test(qs);
+  var editorWindow=/[?&]kewin=1(?:&|$)/.test(qs) && !/[?&]kgrole=view(?:&|$)/.test(qs) && window.name!=="kg-view-win";
+  if(editorPanel||editorWindow) window.kgLoadEditor().catch(function(){});
+})();
+</script>
   <script>
 /* まとめページ（2026-12-11 Kota指示）: 特定の主催・会場・特集などを手動で
    まとめるページ。編集は管理者だけ。外部AIはシート「まとめページ」タブへ

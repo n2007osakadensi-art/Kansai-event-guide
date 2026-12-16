@@ -10,17 +10,17 @@
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v1061';
+var CACHE_NAME=CACHE_PREFIX+'v1062';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
   './pwa-ui.js',
-  './device-transfer.js',
+  /* 編集・プロフィール編集・データ引っ越し・地図は開く時だけ読み込む
+     （v1062）。初期インストールでも先取りしない。初回に開いた時に
+     下のfetch処理でこの版のキャッシュへ入る */
   './account-config.js',
   './account.js',
   './editor-config.js',
-  './editor.js',
-  './profile-editor.js',
   './pwa-worker.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -30,8 +30,7 @@ var SHELL_FILES=[
   './assets/readings.json',
   './assets/venue-supp.json',
   './assets/seasonal-2026.json',
-  './assets/qrcode.js',
-  './assets/kg-circuit-map.js'
+  './assets/qrcode.js'
 ];
 var SCOPE_URL=new URL(self.registration.scope);
 function absolute(path){return new URL(path,SCOPE_URL).href;}

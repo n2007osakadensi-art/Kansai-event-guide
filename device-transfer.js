@@ -349,13 +349,19 @@
     });
   }
 
-  var trigger=document.createElement('button');
-  trigger.type='button';trigger.id='kg-device-transfer-open';trigger.textContent='データ引っ越し';
-  trigger.setAttribute('aria-label','お気に入りなどの端末データをバックアップ・移行');
-  trigger.style.cssText='border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:4px 12px;min-height:40px;cursor:pointer';
-  var anchor=document.getElementById('kg-account-open');
-  if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(trigger,anchor.nextSibling);
-  else{var meta=document.querySelector('.meta-line');if(meta)meta.appendChild(trigger);else document.body.prepend(trigger);}
+  /* v1062: 初期表示では読み込まず、入口ボタンだけ先に出す。押されて
+     読み込まれた時はそのボタンを再利用し、二重に出さない */
+  var trigger=document.getElementById('kg-device-transfer-open');
+  if(!trigger){
+    trigger=document.createElement('button');
+    trigger.type='button';trigger.id='kg-device-transfer-open';trigger.textContent='データ引っ越し';
+    trigger.setAttribute('aria-label','お気に入りなどの端末データをバックアップ・移行');
+    trigger.style.cssText='border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:4px 12px;min-height:40px;cursor:pointer';
+    var anchor=document.getElementById('kg-account-open');
+    if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(trigger,anchor.nextSibling);
+    else{var meta=document.querySelector('.meta-line');if(meta)meta.appendChild(trigger);else document.body.prepend(trigger);}
+  }
+  trigger.onclick=null;
 
   var dialog=document.createElement('dialog');
   dialog.id='kg-device-transfer-dialog';
@@ -378,6 +384,7 @@
   function open(){if(!dialog.open){if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');}setStatus('');resetPreview();}
   function close(){if(dialog.close)dialog.close();else dialog.removeAttribute('open');}
   trigger.addEventListener('click',open);
+  if(window.__kgDeviceTransferAutoOpen){ window.__kgDeviceTransferAutoOpen=false; open(); }
   dialog.querySelector('#kg-device-transfer-close').addEventListener('click',close);
   dialog.addEventListener('click',function(e){if(e.target===dialog)close();});
   dialog.querySelector('#kg-device-export').addEventListener('click',function(){
