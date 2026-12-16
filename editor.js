@@ -3158,6 +3158,27 @@ function normalizeTimeLabel(s) {
   });
   /* ---------- テキストから取り込む（候補方式） ---------- */
   var ttImportPending = null;
+  /* 時刻欄（表示文・開始時刻）に開場／開演が入っていて、貼り付けた表に
+     開場・開演の行が無ければ先頭へ追加する（Kota指示 2026-12-16） */
+  function ttAddOpenStartRows(stages) {
+    var label = ($('ke-time') && $('ke-time').value || '');
+    var openM = /開場\s*(\d{1,2})[:：](\d{2})/.exec(label);
+    var startM = /開演\s*(\d{1,2})[:：](\d{2})/.exec(label);
+    var startVal = ($('ke-start') && $('ke-start').value || '').trim();
+    var pad = function (h, m) { return ('0' + h).slice(-2) + ':' + m; };
+    var openT = openM ? pad(openM[1], openM[2]) : '';
+    var startT = startM ? pad(startM[1], startM[2]) : startVal;
+    if (!openT && !startT) return stages;
+    var target = null;
+    (stages || []).forEach(function (st) { if (!target && st.kind !== 'merch') target = st; });
+    if (!target) return stages;
+    var has = function (word) { return target.rows.some(function (r) { return String(r.act || '').indexOf(word) === 0; }); };
+    var add = [];
+    if (openT && !has('開場')) add.push({ time: openT, act: '開場' });
+    if (startT && !has('開演')) add.push({ time: startT, act: '開演' });
+    if (add.length) target.rows = add.concat(target.rows);
+    return stages;
+  }
   $('ke-tt-import-run').addEventListener('click', function () {
     var msg = $('ke-tt-import-msg');
     var parsed = ttParseImportText($('ke-tt-import').value);
@@ -3165,7 +3186,7 @@ function normalizeTimeLabel(s) {
     if (!rowCount) { ttImportPending = null; $('ke-tt-import-pending').style.display = 'none'; msg.textContent = '変換できる行がありませんでした。1行に「時刻 内容」の形で貼り付けてください。'; return; }
     var opts = ttFixOpts();
     var res = ttFixStages(parsed, { unify: true, complete: opts.complete, mode: opts.mode, durationMin: opts.durationMin, useGap: opts.useGap, gapMin: opts.gapMin });
-    ttImportPending = res.stages;
+    ttImportPending = ttAddOpenStartRows(res.stages);
     var box = $('ke-tt-import-list');
     box.innerHTML = '';
     res.stages.forEach(function (s) {
@@ -3223,7 +3244,7 @@ function normalizeTimeLabel(s) {
         return { name: s.name, venue: s.venue || '', kind: s.kind, rows: s.rows.map(function (r, ri) { var fr = fixed.stages[si] && fixed.stages[si].rows[ri]; return fr ? { time: fr.time, act: fr.act, unconverted: r.unconverted, include: r.include } : r; }) };
       });
     }
-    ttPastePending = stages;
+    ttPastePending = ttAddOpenStartRows(stages);
     ttPasteHasHeaders = res.hasHeaders;
     ttRenderPastePreview();
     var unconverted = stages.reduce(function (n, s) { return n + s.rows.filter(function (r) { return r.unconverted; }).length; }, 0);
