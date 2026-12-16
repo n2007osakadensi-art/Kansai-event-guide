@@ -2081,7 +2081,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1060';
+  window.__kgShell='v1061';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -7535,7 +7535,7 @@ function kgNowStartUnknown(ev){
 function kgFabMenuRender(){
   var menu=document.getElementById("kgFabMenu"); if(!menu) return;
   var items=kgFabItemsOn();
-  var pendCount=0; try{ pendCount=loadPendings().length; }catch(e){}
+  var pendCount=0; try{ pendCount=loadPendings().filter(function(p){ return !(p&&p.listHidden); }).length; }catch(e){}
   menu.innerHTML=items.length? items.map(function(it){
     if(it.id==="nowstart"){
       if(kgNowStartBlocked(window.__kgModalEv)) return '<button type="button" disabled style="opacity:.45">時間修正（開始前）</button>';
@@ -12543,11 +12543,13 @@ function kgPendingRender(body){
   var remainPend=dataReady? allPend.filter(function(p){ return !(window.KGPendingReflected && KGPendingReflected(p)); }) : allPend;
   var prunedN=allPend.length-remainPend.length;
   if(prunedN){ savePendings(remainPend); window.dispatchEvent(new CustomEvent("kg:pending-change")); }
-  var list=remainPend.slice().reverse();
+  var hiddenN=remainPend.filter(function(p){ return p&&p.listHidden; }).length;
+  var list=remainPend.filter(function(p){ return !(p&&p.listHidden); }).slice().reverse();
   var h='<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><strong style="flex:1">反映待ち（'+list.length+'件）</strong>'
     +'<button type="button" data-pend-refresh style="min-height:36px">今すぐ確認</button></div>'
     +(prunedN? '<p style="color:#1a7f37;font-size:12.5px;margin:0 0 6px">反映済み '+prunedN+'件を一覧から外しました</p>' : "")
-    +(!dataReady? '<p style="color:#b26a00;font-size:12.5px;margin:0 0 6px">データ読み込み中のため判定は保留しています</p>' : "");
+    +(!dataReady? '<p style="color:#b26a00;font-size:12.5px;margin:0 0 6px">データ読み込み中のため判定は保留しています</p>' : "")
+    +(hiddenN? '<p style="color:var(--muted);font-size:12.5px;margin:0 0 6px">一覧から隠した反映待ち '+hiddenN+'件は、画像・タイムテーブルなどの仮表示を保ったまま正式反映を待っています</p>' : "");
   if(!list.length) h+='<p style="color:var(--muted);line-height:1.7">反映待ちの送信はありません。送信したものがガイドへ反映されると、ここから消えます。</p>';
   list.forEach(function(p){
     var done=window.KGPendingReflected? KGPendingReflected(p):false;
@@ -12559,9 +12561,10 @@ function kgPendingRender(body){
       +'<div style="display:flex;gap:6px;align-items:center;margin-top:5px;flex-wrap:wrap"><span style="font-size:12.5px;font-weight:800;color:'+(done?"#1a7f37":"#b26a00")+'">'+(done?"反映済み":"反映待ち")+'</span>'
       +(p.targetId? '<button type="button" data-pend-open="'+esc(String(p.targetId))+'" style="min-height:34px">開く</button><button type="button" data-pend-edit="'+esc(String(p.targetId))+'" style="min-height:34px">編集</button>' : "")
       +(p.payload && !done? '<button type="button" data-pend-resend="'+(p.ts||0)+'" style="min-height:34px">再送</button>' : "")
-      +'<button type="button" data-pend-cancel="'+(p.ts||0)+'" style="min-height:34px">表示を取り消す</button></div></div>';
+      +'<button type="button" data-pend-hide="'+(p.ts||0)+'" style="min-height:34px">一覧から隠す</button>'
+      +'<button type="button" data-pend-cancel="'+(p.ts||0)+'" style="min-height:34px">仮表示も取り消す</button></div></div>';
   });
-  h+='<p style="font-size:12px;color:var(--muted);line-height:1.6">「表示を取り消す」はこの端末の反映待ち表示だけを取り消します。受付へ送った内容そのものは取り消せません。</p>';
+  h+='<p style="font-size:12px;color:var(--muted);line-height:1.6">「一覧から隠す」は反映待ち一覧から外すだけで、画像・タイムテーブルなどの更新は仮表示のまま残ります。「仮表示も取り消す」と正式反映前の更新は見えなくなり、シート側の現在の内容に戻ります。どちらも受付へ送った内容そのものは取り消せません。</p>';
   body.innerHTML=h;
   var rb=body.querySelector("[data-pend-refresh]");
   if(rb) rb.onclick=function(){ rb.disabled=true; rb.textContent="確認中…"; try{ startNetworkLoad(true); }catch(e){} setTimeout(function(){ kgPendingRender(body); },5000); };
@@ -12576,7 +12579,14 @@ function kgPendingRender(body){
     if(res && res.ok){ b.textContent="再送済み"; try{ startNetworkLoad(true); }catch(e){} setTimeout(function(){ kgPendingRender(body); },4000); }
     else { b.disabled=false; b.textContent="再送"; if(typeof toast==="function") toast("再送できませんでした："+((res&&res.error)||"不明")); }
   }; });
+  body.querySelectorAll("[data-pend-hide]").forEach(function(b){ b.onclick=function(){
+    var ts=Number(b.getAttribute("data-pend-hide"));
+    savePendings(loadPendings().map(function(x){ if((x.ts||0)===ts){ x.listHidden=true; x.listHiddenAt=Date.now(); } return x; }));
+    window.dispatchEvent(new CustomEvent("kg:pending-change"));
+    kgPendingRender(body);
+  }; });
   body.querySelectorAll("[data-pend-cancel]").forEach(function(b){ b.onclick=function(){
+    if(!window.confirm("仮表示も取り消すと、正式反映前の画像・タイムテーブルなどの更新は見えなくなり、シート側の現在の内容に戻ります。取り消しますか？")) return;
     var ts=Number(b.getAttribute("data-pend-cancel"));
     savePendings(loadPendings().filter(function(x){ return (x.ts||0)!==ts; }));
     window.dispatchEvent(new CustomEvent("kg:pending-change"));
@@ -14408,7 +14418,13 @@ function kgPendPull(){
       local.concat(remote).forEach(function(p){
         if(!p || !p.ts) return;
         var k=kgPendKey(p);
-        if(seen[k] || delKeys[k]) return; seen[k]=1; merged.push(p);
+        if(delKeys[k]) return;
+        if(seen[k]!=null){
+          var cur=merged[seen[k]];
+          if((p.listHiddenAt||0)>(cur.listHiddenAt||0)) merged[seen[k]]=p;
+          return;
+        }
+        seen[k]=merged.length; merged.push(p);
       });
       merged.sort(function(a,b){ return a.ts-b.ts; });
       if(JSON.stringify(merged)!==JSON.stringify(local)){
@@ -29639,7 +29655,7 @@ load();
 <script src="account-config.js"></script>
 <script src="account.js?v=1047"></script>
 <script src="editor-config.js"></script>
-<script src="editor.js?v=1049"></script>
+<script src="editor.js?v=1061"></script>
 <script src="profile-editor.js?v=998"></script>
 
 

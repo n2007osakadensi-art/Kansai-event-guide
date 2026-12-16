@@ -515,24 +515,39 @@
         window.dispatchEvent(new CustomEvent('kg:pending-change'));
       }
     }
-    pend.slice().reverse().forEach(function (p, ri) {
-      var idx = pend.length - 1 - ri;
+    pend.map(function (p, idx) { return { p: p, idx: idx }; }).filter(function (x) { return !(x.p && x.p.listHidden); }).reverse().forEach(function (x) {
+      var p = x.p;
+      var idx = x.idx;
       var done = window.KGPendingReflected ? window.KGPendingReflected(p) : false;
       h += '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #eee">'
         + '<span style="flex:1;font-size:13.5px">' + escT((p.kind === 'edit' ? '修正：' : p.kind === 'delete' ? '削除：' : '新規：') + (p.ev && p.ev.title || '')) + '<br><span class="mini">' + escT(p.ev && p.ev.date || '') + ' 送信 ' + fmtTs(p.ts) + '</span></span>'
         + '<span style="font-size:12.5px;font-weight:700;color:' + (done ? '#1a7f37' : '#b26a00') + '">' + (done ? '反映済み' : '反映待ち') + '</span>'
-        + (done ? '' : '<button type="button" data-subcancel="' + idx + '" style="min-height:36px">表示を取り消す</button>')
+        + (done ? '' : '<button type="button" data-subhide="' + idx + '" style="min-height:36px">一覧から隠す</button><button type="button" data-subcancel="' + idx + '" style="min-height:36px">仮表示も取り消す</button>')
         + '</div>';
     });
+    var hiddenN = pend.filter(function (p) { return p && p.listHidden; }).length;
+    if (hiddenN) h += '<p class="mini" style="margin:6px 0 0">一覧から隠した反映待ち ' + hiddenN + '件は、画像・タイムテーブルなどの仮表示を保ったまま正式反映を待っています。</p>';
     logs.slice().reverse().forEach(function (l) {
       h += '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #eee">'
         + '<span style="flex:1;font-size:13.5px">' + escT('プロフィール：' + (l.name || '')) + '<br><span class="mini">送信 ' + fmtTs(l.ts) + '</span></span>'
         + '<span style="font-size:12.5px;font-weight:700;color:#b26a00">受付済み</span></div>';
     });
-    h += '<p class="mini" style="margin:6px 0 0">「表示を取り消す」は、この端末の反映待ち表示だけを取り消します。受付へ送った内容そのものは取り消せません。</p></div>';
+    h += '<p class="mini" style="margin:6px 0 0">「一覧から隠す」は一覧から外すだけで、画像・タイムテーブルなどの更新は仮表示のまま残ります。「仮表示も取り消す」と正式反映前の更新は見えなくなり、シート側の現在の内容に戻ります。どちらも受付へ送った内容そのものは取り消せません。</p></div>';
     box.innerHTML = h;
+    box.querySelectorAll('[data-subhide]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var i = parseInt(b.getAttribute('data-subhide'), 10);
+        var list2 = [];
+        try { list2 = JSON.parse(localStorage.getItem('kg_trial_pending_events_v1') || '[]'); if (!Array.isArray(list2)) list2 = []; } catch (_) { list2 = []; }
+        if (list2[i]) { list2[i].listHidden = true; list2[i].listHiddenAt = Date.now(); }
+        try { if (window.kgSavePendings) window.kgSavePendings(list2); else localStorage.setItem('kg_trial_pending_events_v1', JSON.stringify(list2)); } catch (_) {}
+        window.dispatchEvent(new CustomEvent('kg:pending-change'));
+        renderSubs();
+      });
+    });
     box.querySelectorAll('[data-subcancel]').forEach(function (b) {
       b.addEventListener('click', function () {
+        if (!window.confirm('仮表示も取り消すと、正式反映前の画像・タイムテーブルなどの更新は見えなくなり、シート側の現在の内容に戻ります。取り消しますか？')) return;
         var i = parseInt(b.getAttribute('data-subcancel'), 10);
         var list2 = [];
         try { list2 = JSON.parse(localStorage.getItem('kg_trial_pending_events_v1') || '[]'); if (!Array.isArray(list2)) list2 = []; } catch (_) { list2 = []; }
