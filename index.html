@@ -2079,7 +2079,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1075';
+  window.__kgShell='v1076';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -2255,7 +2255,7 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
   <div class="site-in">
     <h1><button type="button" id="siteTitleBtn" class="site-title-btn" aria-label="トップに戻る">関西イベントガイド<span class="trial">（シート＋Notion試作）</span></button></h1>
     <div class="meta-line">
-      <span>最終更新：<strong id="updatedAt">2026年11月21日 07:23</strong></span>
+      <span>最終更新：<strong id="updatedAt">2026年11月21日 07:23</strong> <span id="kgDataStatus" style="color:var(--muted)"></span></span>
       <span><button type="button" data-open-help style="border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:4px 12px;min-height:40px;margin-right:6px">使い方</button><button type="button" id="kg-account-open" style="border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:4px 12px;min-height:40px">ログイン / 同期</button></span>
       <span><button type="button" id="kg-editor-open" style="border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:4px 12px;min-height:40px">＋ 新規登録・修正</button></span>
       <span id="totalCount">掲載 <strong>7,803件</strong>（開催予定・開催中 5,150件／終了 2,653件は既定で非表示）</span>
@@ -5324,7 +5324,7 @@ function pushSearchHistory(q){
   searchHistory=searchHistory.slice(0,30);
   histSave();
 }
-function frequentWords(){ return searchHistory.filter(function(x){ return x.n>=2; }).slice().sort(function(a,b){ return b.n-a.n || b.at-a.at; }).slice(0,5); }
+function frequentWords(){ return searchHistory.filter(function(x){ return x.n>=2; }).slice().sort(function(a,b){ return b.n-a.n || b.at-a.at; }).slice(0,3); }
 /* 検索履歴のファイル読み込み（v295）: 書き出したJSONを読む。既存分とは語ごとに合算する。戻り値は新しく増えた語の数 */
 function importHistoryText(text){
   var t=String(text||"").trim(); if(!t) return 0;
@@ -5346,7 +5346,7 @@ function importHistoryText(text){
   histSave();
   return added;
 }
-function recentWords(){ return searchHistory.slice(0,10); }
+function recentWords(){ return searchHistory.slice(0,5); }
 function clearSearchHistory(){ searchHistory=[]; try{ localStorage.removeItem("kg_search_history_v1"); }catch(e){} }
 function orTermsOf(raw){ var t=String(raw||"").trim().split(/[\s　]+/).filter(Boolean); return t.length>=2? t : null; }
 /* ワード組み合わせ検索（AND、v291で+記法、v292でスペース区切りにも対応・設定で切れる、Kota発案）:
@@ -15999,8 +15999,12 @@ els.searchInput.addEventListener("keydown", function(e){
   applyMeta();
 })();
 window.addEventListener("scroll", function(){
-  if(document.activeElement!==els.searchInput) els.suggest.classList.remove("show");
+  /* スクロールしたら候補は閉じる（フォーカス中でも開きっぱなしにしない） */
+  els.suggest.classList.remove("show");
 }, {passive:true});
+els.searchInput.addEventListener("blur", function(){
+  setTimeout(function(){ if(document.activeElement!==els.searchInput) els.suggest.classList.remove("show"); }, 150);
+});
 els.searchInput.addEventListener("focus", function(){ requestAnimationFrame(renderSuggest); });
 var searchRenderTimer=null;
 var searchComposing=false;
@@ -16105,10 +16109,14 @@ document.querySelectorAll(".view-tab").forEach(function(t){
     var nv=t.getAttribute("data-view");
     tagFilter="";
     /* DBタブを切り替えたらDB検索の入力は残さない（アーティスト⇔会場でも、他の表示から戻ったときも） */
-    /* タブ切替で検索語を消さない（v887、Kota指摘でv267の消去を廃止）:
-       同じ語のままイベント⇔アーティスト⇔会場を行き来できる。DBタブへ
-       入るときはメイン検索の語をDB検索へ引き継ぐ */
-    if(nv!==view && (nv==="artists"||nv==="venues")){ dirQuery=query||""; if(els.dirSearch) els.dirSearch.value=dirQuery; }
+    /* タブ切替では検索入力を残さない（2026-12-16 Kota指示。v887の保持は
+       「入力が残る」ストレスとして廃止）。候補も閉じ、フォーカスも外す */
+    if(nv!==view){
+      query=""; exactTarget=null;
+      if(els.searchInput){ els.searchInput.value=""; els.searchInput.blur(); }
+      if(els.clearSearch) els.clearSearch.style.display="none";
+      dirQuery=""; if(els.dirSearch) els.dirSearch.value="";
+    }
     if(els.suggest) els.suggest.classList.remove("show");
     view=nv;
     if(view==="artists"||view==="venues") loadProfiles();
@@ -16514,6 +16522,7 @@ function applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite){
   attachVenueSupp();
   var shownAt = cachedSavedAt ? new Date(cachedSavedAt) : new Date();
   var stamp = shownAt.getFullYear()+"年"+(shownAt.getMonth()+1)+"月"+shownAt.getDate()+"日 "+String(shownAt.getHours()).padStart(2,"0")+":"+String(shownAt.getMinutes()).padStart(2,"0");
+  if(!cachedSavedAt) kgDataStatus("");
   els.updatedAt.textContent = cachedSavedAt ? ("保存データ（"+(cachedSlim?"開催予定のみ・":"")+(cachedLite?"軽量版・":"")+stamp+"取得）を表示中") : stamp;
   var upcomingN=allEvents.filter(function(ev){ return !isEnded(ev); }).length;
   els.totalCount.innerHTML = "掲載 <strong>"+allEvents.length.toLocaleString()+"件</strong>（開催予定・開催中 "+upcomingN.toLocaleString()+"件／終了 "+(allEvents.length-upcomingN).toLocaleString()+"件は既定で非表示）";
@@ -17106,7 +17115,9 @@ function shardFastPath(done){
     fetchLite();
   }, function(){ fin(); });
 }
+function kgDataStatus(t){ var el=document.getElementById("kgDataStatus"); if(el) el.textContent=t||""; }
 function startNetworkLoad(background){
+  kgDataStatus("（最新データ取得中…）");
   if(!background && shardModeOn() && !window.__shardFastTried){
     window.__shardFastTried=1;
     shardFastPath(function(){ startNetworkLoadInner(background); });
