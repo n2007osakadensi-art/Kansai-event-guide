@@ -54,11 +54,25 @@ window.KGSendPayload = async function (payload, ctl) {
     try {
       var bodyObj = {};
       for (var k in payload) bodyObj[k] = payload[k];
+      delete bodyObj.__kgAuthRetried;
       bodyObj.token = window.kgAdminToken();
       var r = await fetch(cfg.uploadEndpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(bodyObj), signal: ctl ? ctl.signal : undefined });
       var j = null;
       try { j = await r.json(); } catch (e) {}
       if (j && j.ok) return { ok: true, via: 'gateway', id: j.id || '' };
+      /* v1085: 本人確認トークンの期限切れで明示的に拒否された場合だけ、
+         トークンを強制更新して1回だけ送り直す（明示拒否なので二重適用なし。
+         一時的な認証エラーでログアウト扱いにしない） */
+      if (j && payload && payload.submitter === 'admin' && !payload.__kgAuthRetried && /token|auth|login|ログイン|本人確認/i.test(String(j.error || '')) && typeof window.kgCurrentIdToken === 'function') {
+        var nt = '';
+        try { nt = await window.kgCurrentIdToken(true); } catch (e) {}
+        if (nt && nt !== payload.idToken) {
+          var p2 = {};
+          for (var k2 in payload) p2[k2] = payload[k2];
+          p2.idToken = nt; p2.__kgAuthRetried = true;
+          return await window.KGSendPayload(p2, ctl);
+        }
+      }
       if (j) return { ok: false, via: 'gateway', error: j.error || 'gateway error' };
       return { ok: false, via: 'gateway', uncertain: true };
     } catch (e) {

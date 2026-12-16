@@ -49,7 +49,7 @@
   function text(s) { $('kg-account-status').textContent = s; }
   function fmtSyncTime(t){ var d=new Date(t); function p2(n){ return (n<10?'0':'')+n; } return (d.getMonth()+1)+'/'+d.getDate()+' '+p2(d.getHours())+':'+p2(d.getMinutes()); }
   function markSynced(){ try{ localStorage.setItem('kg_last_sync_v1', String(Date.now())); }catch(e){} syncPanelRender(); }
-  function syncPanelRender(){ var p=$('kg-sync-panel'); if(!p) return; p.hidden=!(member||user); syncAutoRender(); var el=$('kg-sync-last'); if(el){ var t=0; try{ t=Number(localStorage.getItem('kg_last_sync_v1')||0);  syncCloudRender(); }catch(e){} el.textContent = t? ('最終同期：'+fmtSyncTime(t)) : '最終同期：まだ同期されていません'; } var ee=$('kg-sync-err'); if(ee){ var le=null; try{ le=JSON.parse(localStorage.getItem('kg_last_cloud_err_v1')||'null'); }catch(_){} ee.textContent = (le && le.m)? ('直近の同期エラー：'+le.m+'（'+fmtSyncTime(le.t)+'）') : ''; } }
+  function syncPanelRender(){ var p=$('kg-sync-panel'); if(!p) return; p.hidden=!(member||user); syncAutoRender(); var el=$('kg-sync-last'); if(el){ var t=0; try{ t=Number(localStorage.getItem('kg_last_sync_v1')||0);  syncCloudRender(); }catch(e){} el.textContent = t? ('最終同期：'+fmtSyncTime(t)) : '最終同期：まだ同期されていません'; } var ee=$('kg-sync-err'); if(ee){ var le=null; try{ le=JSON.parse(localStorage.getItem('kg_last_cloud_err_v1')||'null'); }catch(_){} if(le && /一時停止中/.test(le.m||'') && !(typeof cloudBlocked==='function' && cloudBlocked())){ le=null; try{ localStorage.removeItem('kg_last_cloud_err_v1'); }catch(_){} } ee.textContent = (le && le.m)? ('直近の同期エラー：'+le.m+'（'+fmtSyncTime(le.t)+'）') : ''; } }
   var syncCloudBusy=false;
   async function syncCloudRender(){
     var el=$('kg-sync-cloud'); if(!el) return;
@@ -113,11 +113,33 @@
   /* クラウド同期の自動停止（v110）: 接続できない状態で自動リトライを繰り返すと
      端末に負荷がかかり続けるため、2回連続で失敗したらそのセッションでは30分間、
      自動のクラウド通信を止める。手動の操作は止めない。成功したら即解除する */
-  var cloudFails=0, cloudDownUntil=0;
+  var cloudFails=0, cloudDownUntil=0, cloudRecoverTimer=null;
   try{ cloudDownUntil=+sessionStorage.getItem('kg_cloud_down_until')||0; }catch(e){}
   function cloudBlocked(){ return Date.now()<cloudDownUntil; }
-  function noteCloudFail(err){ cloudFails++; if(err && (err.message||err.code)){ try{ localStorage.setItem('kg_last_cloud_err_v1', JSON.stringify({m:String(err.message||err.code).slice(0,120), t:Date.now()})); }catch(_){} } if(cloudFails>=4){ cloudDownUntil=Date.now()+10*60*1000; try{ sessionStorage.setItem('kg_cloud_down_until', String(cloudDownUntil)); }catch(e){} } }
-  function noteCloudOk(){ cloudFails=0; try{ localStorage.removeItem('kg_last_cloud_err_v1'); }catch(_){} if(cloudDownUntil){ cloudDownUntil=0; try{ sessionStorage.removeItem('kg_cloud_down_until'); }catch(e){} } }
+  /* v1085: 一時停止中のエラー自体を失敗として数えると、定期再試行のたびに
+     停止期限が延び続け、自動復帰しなかった（Kota報告 2026-12-17）。
+     停止中のエラーは数えず・直近エラーも上書きしない。停止は2分までとし、
+     期限が来たら自動で同期を再開する */
+  function scheduleCloudRecover(){
+    if(cloudRecoverTimer) clearTimeout(cloudRecoverTimer);
+    var wait=Math.max(1000, cloudDownUntil-Date.now()+500);
+    cloudRecoverTimer=setTimeout(function(){
+      cloudRecoverTimer=null; cloudFails=0; cloudDownUntil=0;
+      try{ sessionStorage.removeItem('kg_cloud_down_until'); }catch(e){}
+      try{ var le=JSON.parse(localStorage.getItem('kg_last_cloud_err_v1')||'null'); if(le && /一時停止中/.test(le.m||'')) localStorage.removeItem('kg_last_cloud_err_v1'); }catch(_){}
+      syncPanelRender();
+      if(typeof udPushNow==='function') udPushNow(true);
+      if(typeof udPullMerge==='function') udPullMerge();
+    }, wait);
+  }
+  function noteCloudFail(err){
+    if(err && err.code==='kg-cloud-down') return;
+    cloudFails++;
+    if(err && (err.message||err.code)){ try{ localStorage.setItem('kg_last_cloud_err_v1', JSON.stringify({m:String(err.message||err.code).slice(0,120), t:Date.now()})); }catch(_){} }
+    if(cloudFails>=4 && !cloudBlocked()){ cloudDownUntil=Date.now()+2*60*1000; try{ sessionStorage.setItem('kg_cloud_down_until', String(cloudDownUntil)); }catch(e){} scheduleCloudRecover(); }
+  }
+  function noteCloudOk(){ cloudFails=0; try{ localStorage.removeItem('kg_last_cloud_err_v1'); }catch(_){} if(cloudDownUntil){ cloudDownUntil=0; try{ sessionStorage.removeItem('kg_cloud_down_until'); }catch(e){} } if(cloudRecoverTimer){ clearTimeout(cloudRecoverTimer); cloudRecoverTimer=null; } }
+  if(cloudBlocked()) scheduleCloudRecover();
   /* ================= 保険側: Firestore ================= */
   async function fsApplyOps(uid, readFn, writeFn) {
     var q=readFn(uid);
@@ -433,7 +455,20 @@
     generation++; var g=generation;
     user=session && session.user ? session.user : null; initialized=false;
     initRetryCount=0; if(initRetryTimer){ clearTimeout(initRetryTimer); initRetryTimer=null; }
-    if(!user){ parts(false,true,false,false); if(!member) text('ログインしていません。推し・お気に入りは端末内に保存されます。'); renderAdmin(); return; }
+    if(!user){
+      /* v1085: 認証復元の途中の一時的な null で即「ログアウト」表示にしない。
+         前回ログインの印がある端末では少し待って確定を待つ（保存直後の
+         再読み込み・版切り替えで増えていた、Kota報告 2026-12-17） */
+      var hadLogin=false; try{ hadLogin=!!(localStorage.getItem(currentMarker)||localStorage.getItem('kg_admin_mode_v1')==='1'||localStorage.getItem('kg_member_session_v2')); }catch(_){}
+      if(hadLogin && !setupSession.graceDone){
+        setupSession.graceDone=true;
+        if(!member) text('ログイン状態を確認しています…');
+        renderAdmin();
+        setTimeout(function(){ if(!user && !member){ parts(false,true,false,false); text('ログインしていません。推し・お気に入りは端末内に保存されます。'); renderAdmin(); } }, 8000);
+        return;
+      }
+      parts(false,true,false,false); if(!member) text('ログインしていません。推し・お気に入りは端末内に保存されます。'); renderAdmin(); return;
+    }
     var uid=user.id; $('kg-email-display').textContent='ログイン中：'+(user.email||'アカウント');
     var isAdminAcct=await noteAdminAccount(user);
     if(isAdminAcct){ $('kg-email-display').textContent+='（管理者）'; renderAdmin(); }
@@ -1012,8 +1047,8 @@
       }
     });
     setInterval(function(){ udPushNow(); }, 45000);
-    window.addEventListener('online', function(){ udPushNow(); }); /* v382: 再接続で同期待ちを送る */
-    document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='hidden') udPushNow(); });
+    window.addEventListener('online', function(){ noteCloudOk(); udPushNow(true); udPullMerge(); }); /* v382: 再接続で同期待ちを送る。v1085: 復帰時は一時停止も解除 */
+    document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='hidden') udPushNow(); else if(!cloudBlocked()){ udPushNow(); } });
     window.addEventListener('beforeunload', function(){ udPushNow(); });
   }
   async function udPullMerge(){
@@ -1465,20 +1500,31 @@
   }
   /* 編集送信の管理者本人確認用（2026-12-10）: ログイン中 Google の ID トークンを返す */
   window.kgAccountState = function () { return { user: user ? {id:user.id, email:user.email} : null, member: member ? {acct:member.acct, code:member.code||null, role:member.role||null, linkName:member.linkName||null} : null, admin: adminOn() }; };
-  window.kgCurrentIdToken = async function () {
+  window.kgCurrentIdToken = async function (force) {
     /* パネル・子ウィンドウでは元画面のログインからトークンを借りる */
     try {
       if (kgIsChildWin()) {
         var _src2=(window.opener && !window.opener.closed) ? window.opener : (window.parent!==window ? window.parent : null);
-        if (_src2 && typeof _src2.kgCurrentIdToken === 'function') return await _src2.kgCurrentIdToken();
+        if (_src2 && typeof _src2.kgCurrentIdToken === 'function') return await _src2.kgCurrentIdToken(force);
       }
     } catch (e) {}
-    try {
-      var u = fbUser || (client && client.auth ? client.auth.currentUser : null);
-      if (!u) return '';
-      if (typeof u.getIdToken === 'function') return await u.getIdToken();
-      if (typeof auth !== 'undefined' && auth && typeof auth.getIdToken === 'function') return await auth.getIdToken(u);
-    } catch (e) {}
+    /* v1085: 認証復元が終わる前に保存すると fbUser がまだ無く、
+       「Googleログインが必要」で止まっていた（ログアウトに見える）。
+       最大8秒、復元を待ってから判定する。一時エラーでセッションは消さない */
+    for(var wi=0; wi<16; wi++){
+      try {
+        var u = fbUser || (client && client.auth ? client.auth.currentUser : null);
+        if (u && typeof u.getIdToken === 'function') {
+          var tk = await u.getIdToken(!!force);
+          if(tk) return tk;
+          tk = await u.getIdToken(true);
+          if(tk) return tk;
+        }
+      } catch (e) {}
+      var had=false; try{ had=!!(localStorage.getItem(currentMarker)||localStorage.getItem('kg_admin_mode_v1')==='1'); }catch(_){}
+      if(!had) break;
+      await new Promise(function(r){ setTimeout(r,500); });
+    }
     return '';
   };
   function renderAdmin(){ var on=adminOn(); var offEl=$('kg-admin-off'), onEl=$('kg-admin-on'); if(offEl) offEl.hidden=on; if(onEl) onEl.hidden=!on; if(on && !user && !member) text('管理者モード（この端末）です。管理者モードだけでは情報は同期されません。他の端末と共有するには、会員コードでログインしてください（管理者モードと両立できます）。'); if(on && !roleAdminLoaded && !kgIsChildWin()) renderRoleAdmin(); renderState(); }
@@ -1543,7 +1589,9 @@
       var settleFail=function(){
         bootRestoring=false; renderState(); bootMember.done=false;
         var still=false; try{ still=!!localStorage.getItem('kg_member_session_v2'); }catch(_){}
-        if(still && attempt<2){ bootMember.attempts=attempt+1; setTimeout(bootMember, attempt? 20000: 6000); }
+        /* v1085: 一時的な通信失敗で復元を諦めると、セッションが残っているのに
+           ログアウト表示のままになる。間隔を空けながら自動で再試行し続ける */
+        if(still){ bootMember.attempts=attempt+1; setTimeout(bootMember, [6000,20000,60000,120000][Math.min(attempt,3)]); }
       };
       activateMember(savedSession.acct, savedSession.code||null, true).then(function(ok){
         if(ok){ bootRestoring=false; renderState(); }
