@@ -2079,7 +2079,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1069';
+  window.__kgShell='v1070';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -9116,6 +9116,29 @@ function calScanKey_(scope, customCal, rangeStart, rangeEnd, calSel){
   }
   return "all|"+calFilterSig_()+"|"+rangeStart+"|"+rangeEnd+"|"+(calSel||"");
 }
+/* 軽量化 段階7（v1070）: 大量カードの生成・描画を分割し、最初の分だけ
+   同期で出して残りは空き時間に足す。途中で画面が差し替わったら止める */
+var kgChunkSeq=0;
+function kgFillChunked(container, items, htmlFn, opts){
+  if(!container) return;
+  opts=opts||{};
+  var first=opts.first||48, stepN=opts.step||48, i=0;
+  var token=String(++kgChunkSeq);
+  container.dataset.kgChunk=token;
+  function step(){
+    if(container.dataset.kgChunk!==token || !document.body.contains(container)) return;
+    var end=Math.min(items.length, i+(i?stepN:first));
+    var h="";
+    for(;i<end;i++) h+=htmlFn(items[i], i);
+    if(h) container.insertAdjacentHTML("beforeend", h);
+    if(opts.after) try{ opts.after(container); }catch(e){}
+    if(i<items.length){
+      if(window.requestIdleCallback) requestIdleCallback(step, {timeout:300});
+      else setTimeout(step, 30);
+    } else if(opts.done) try{ opts.done(container); }catch(e){}
+  }
+  step();
+}
 function renderCalendar(){
   if(!calSel) calSel=todayStr();
   var mode=calModeNow(), ws=calWsNow();
@@ -9270,11 +9293,13 @@ function renderCalendar(){
       els.calDayList.innerHTML='<h3 style="margin:16px 0 10px;font-size:16px">'+esc(fmtDateFull(calSel))+headTxt+dayEvents.length+'件）</h3>'
         + planBtn
         + (custom? calSchedDayHTML(customCal, calSel) : "")
-        + (dayEvents.length? '<div class="grid">'+dayEvents.map(function(ev){
-            var lk=dayKindsOf[String(ev.id)] || (custom? calKindsCached(ev, customCal) : myCalKinds(ev)); if(follow) lk=lk.filter(function(k){ return k==="oshi"||k==="follow"; });
-            var labels=lk.map(function(k){ var def=null; MYCAL_KINDS.forEach(function(x){ if(x.key===k) def=x; }); return '<span class="mycal-label '+k+'">'+(def?def.label:k)+'</span>'; }).join("");
-            return '<div class="mycal-item"><div class="mycal-labels">'+labels+'</div>'+cardHTML(ev)+(mine&&overlapIds[String(ev.id)]? '<p class="cal-overlap">⚠ 他の予定と時間が重なっています</p>':"")+'</div>';
-          }).join("")+'</div>' : '<div class="state"><h2>'+emptyTxt+'</h2><p>'+emptyHint+'</p></div>');
+        + (dayEvents.length? '<div class="grid" data-kg-cal-grid="mine"></div>' : '<div class="state"><h2>'+emptyTxt+'</h2><p>'+emptyHint+'</p></div>');
+      var mineGrid=els.calDayList.querySelector('[data-kg-cal-grid="mine"]');
+      if(mineGrid) kgFillChunked(mineGrid, dayEvents, function(ev){
+        var lk=dayKindsOf[String(ev.id)] || (custom? calKindsCached(ev, customCal) : myCalKinds(ev)); if(follow) lk=lk.filter(function(k){ return k==="oshi"||k==="follow"; });
+        var labels=lk.map(function(k){ var def=null; MYCAL_KINDS.forEach(function(x){ if(x.key===k) def=x; }); return '<span class="mycal-label '+k+'">'+(def?def.label:k)+'</span>'; }).join("");
+        return '<div class="mycal-item"><div class="mycal-labels">'+labels+'</div>'+cardHTML(ev)+(mine&&overlapIds[String(ev.id)]? '<p class="cal-overlap">⚠ 他の予定と時間が重なっています</p>':"")+'</div>';
+      }, {after:function(g){ wireCardImages(g); }});
     } else if(mix){
       var myEv=dayEvents.filter(function(ev){ return (dayKindsOf[String(ev.id)] || myCalKinds(ev)).length>0; });
       var otherEv=dayEvents.filter(function(ev){ return (dayKindsOf[String(ev.id)] || myCalKinds(ev)).length===0; });
@@ -9291,23 +9316,29 @@ function renderCalendar(){
       };
       els.calDayList.innerHTML='<h3 style="margin:16px 0 10px;font-size:16px">'+esc(fmtDateFull(calSel))+' のイベント（'+dayEvents.length+'件）</h3>'
         + planBtn
-        + (myEv.length? '<div class="cal-mix-myhead">自分の予定（'+myEv.length+'件）</div><div class="grid">'+myEv.map(myItem).join("")+'</div>' : "")
-        + (otherEv.length? (myEv.length? '<h3 style="margin:18px 0 10px;font-size:16px">その他のイベント（'+otherEv.length+'件）</h3>' : "")+'<div class="grid">'+otherEv.map(cardHTML).join("")+'</div>' : "")
+        + (myEv.length? '<div class="cal-mix-myhead">自分の予定（'+myEv.length+'件）</div><div class="grid" data-kg-cal-grid="mixmy"></div>' : "")
+        + (otherEv.length? (myEv.length? '<h3 style="margin:18px 0 10px;font-size:16px">その他のイベント（'+otherEv.length+'件）</h3>' : "")+'<div class="grid" data-kg-cal-grid="mixother"></div>' : "")
         + (!dayEvents.length? '<div class="state"><h2>この日のイベントはありません</h2><p>条件を変えるか、別の日をお試しください。</p></div>' : "");
+      var mixMyGrid=els.calDayList.querySelector('[data-kg-cal-grid="mixmy"]');
+      if(mixMyGrid) kgFillChunked(mixMyGrid, myEv, myItem, {after:function(g){ wireCardImages(g); }});
+      var mixOtherGrid=els.calDayList.querySelector('[data-kg-cal-grid="mixother"]');
+      if(mixOtherGrid) kgFillChunked(mixOtherGrid, otherEv, function(ev){ return cardHTML(ev); }, {after:function(g){ wireCardImages(g); }});
     } else {
       els.calDayList.innerHTML='<h3 style="margin:16px 0 10px;font-size:16px">'+esc(fmtDateFull(calSel))+' のイベント（'+dayEvents.length+'件）</h3>'
         + planBtn
-        + (dayEvents.length? '<div class="grid">'+dayEvents.map(function(ev){
-            var c467=cardHTML(ev);
-            if(isLongRun(ev) && perfDaysOf(ev).length>=3){
-              var ss467=perfShowsOf(ev).filter(function(x){ return x.date===calSel; });
-              if(ss467.length){
-                var line467=ss467.map(function(x){ return (x.time? esc(x.time)+" " : "")+esc(x.text||"公演"); }).join("／");
-                return '<div class="cal-perf-item"><div class="cal-perf-line">🎭 この日の公演： '+line467+'</div>'+c467+'</div>';
-              }
-            }
-            return c467;
-          }).join("")+'</div>' : '<div class="state"><h2>この日のイベントはありません</h2><p>条件を変えるか、別の日をお試しください。</p></div>');
+        + (dayEvents.length? '<div class="grid" data-kg-cal-grid="all"></div>' : '<div class="state"><h2>この日のイベントはありません</h2><p>条件を変えるか、別の日をお試しください。</p></div>');
+      var allGrid=els.calDayList.querySelector('[data-kg-cal-grid="all"]');
+      if(allGrid) kgFillChunked(allGrid, dayEvents, function(ev){
+        var c467=cardHTML(ev);
+        if(isLongRun(ev) && perfDaysOf(ev).length>=3){
+          var ss467=perfShowsOf(ev).filter(function(x){ return x.date===calSel; });
+          if(ss467.length){
+            var line467=ss467.map(function(x){ return (x.time? esc(x.time)+" " : "")+esc(x.text||"公演"); }).join("／");
+            return '<div class="cal-perf-item"><div class="cal-perf-line">🎭 この日の公演： '+line467+'</div>'+c467+'</div>';
+          }
+        }
+        return c467;
+      }, {after:function(g){ wireCardImages(g); }});
     }
     wireCardImages(els.calDayList);
   } else if(mine && !Object.keys(myRangeIds).length){
@@ -10615,6 +10646,7 @@ function kgFixAspectBoxes(scope){
 function wireCardImages(root){
   kgFixAspectBoxes(root);
   root.querySelectorAll("img[data-fallback]").forEach(function(img){
+    if(img.dataset.kgWired) return; img.dataset.kgWired="1";
     img.setAttribute("data-fbmode","card");
     img.addEventListener("error", function(){ evImgErr(img); });
     if(img.complete && img.naturalWidth===0 && img.src){ evImgErr(img); }
@@ -23988,13 +24020,15 @@ function tlRenderFeed(){
     if(keepMe) feed.insertBefore(keepMe, feed.firstChild);
     return;
   }
-  feed.innerHTML=tlState.items.map(function(ev){
-    return '<button type="button" class="tl-fcard" data-tl-id="'+esc(String(ev.id))+'">'+tlAccountHeadHTML(ev)+tlMediaHTML(ev)+tlBodyHTML(ev, "h3")+'</button>';
-  }).join("")
-  + '<div class="tl-feed-end"><p>ここまでがタイムラインです（推し・お気に入り・好みから選んでいます）</p>'
-  + '<button type="button" class="tl-post" data-tl-post="1">＋ 投稿する（新規登録・修正）</button></div>';
+  feed.innerHTML='<div data-kg-tl-cards="1"></div>';
   if(keepMe) feed.insertBefore(keepMe, feed.firstChild);
-  kgFixAspectBoxes(feed);
+  var tlCards=feed.querySelector('[data-kg-tl-cards="1"]');
+  kgFillChunked(tlCards, tlState.items, function(ev){
+    return '<button type="button" class="tl-fcard" data-tl-id="'+esc(String(ev.id))+'">'+tlAccountHeadHTML(ev)+tlMediaHTML(ev)+tlBodyHTML(ev, "h3")+'</button>';
+  }, {first:12, step:12, after:function(g){ kgFixAspectBoxes(g); }, done:function(g){
+    g.insertAdjacentHTML("afterend", '<div class="tl-feed-end"><p>ここまでがタイムラインです（推し・お気に入り・好みから選んでいます）</p>'
+      + '<button type="button" class="tl-post" data-tl-post="1">＋ 投稿する（新規登録・修正）</button></div>');
+  }});
 }
 /* マイページ（v106）: 推し・お気に入り・回しプラン・リスト・フォローを、
    SNSの自分のプロフィールの形でタイムライン上部に束ねる。全て端末内データで、
