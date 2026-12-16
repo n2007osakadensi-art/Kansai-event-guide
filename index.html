@@ -2079,7 +2079,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1074';
+  window.__kgShell='v1075';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -12897,6 +12897,7 @@ function kgPendingRender(body){
       +'<div style="font-size:13.5px;font-weight:700">'+esc((p.kind==="edit"?"修正：":p.kind==="delete"?"削除：":"新規：")+((p.ev&&p.ev.title)||""))+'</div>'
       +'<div style="font-size:12.5px;color:var(--muted)">'+esc((p.ev&&p.ev.date)||"")+' '+esc((p.ev&&p.ev.venue)||"")+'／送信 '+(d.getMonth()+1)+'/'+d.getDate()+' '+("0"+d.getHours()).slice(-2)+':'+("0"+d.getMinutes()).slice(-2)+'</div>'
       +'<div style="font-size:12px;color:var(--muted);margin-top:2px">'+esc(kgPendingReason(p))+'</div>'
+      +(p.resendCount? '<div style="font-size:12px;color:var(--muted);margin-top:2px">自動再送 '+p.resendCount+'回'+(p.lastResendError? '／直近の失敗: '+esc(p.lastResendError) : '')+'</div>' : '')
       +'<div style="display:flex;gap:6px;align-items:center;margin-top:5px;flex-wrap:wrap"><span style="font-size:12.5px;font-weight:800;color:'+(done?"#1a7f37":"#b26a00")+'">'+(done?"反映済み":"反映待ち")+'</span>'
       +(p.targetId? '<button type="button" data-pend-open="'+esc(String(p.targetId))+'" style="min-height:34px">開く</button><button type="button" data-pend-edit="'+esc(String(p.targetId))+'" style="min-height:34px">編集</button>' : "")
       +(p.payload && !done? '<button type="button" data-pend-resend="'+(p.ts||0)+'" style="min-height:34px">再送</button>' : "")
@@ -12943,6 +12944,36 @@ window.kgOpenPending=function(){
   sh.querySelector("#kgPendingClose").onclick=function(){ sh.remove(); };
   kgPendingRender(sh.querySelector("#kgPendingBody"));
 };
+/* 反映待ちの自動再送（2026-12-16 Kota指示「2度と同じこと起こさないで」）:
+   送信がシートへ届かず反映待ちが残り続けた事故（新規2件未掲載・画像/TT未反映）
+   の再発防止。20分以上反映されなければ同じpayloadを自動で再送する
+   （submissionIdでGAS側が重複を弾く）。最大3回・30分間隔。失敗理由は
+   反映待ち一覧に残し、無言で諦めない */
+var kgPendResendBusy=false;
+async function kgPendAutoResend(){
+  if(kgPendResendBusy || document.hidden || !navigator.onLine) return;
+  if(typeof kgInPanelFrame==="function" && kgInPanelFrame()) return;
+  if(!window.KGSendPayload) return;
+  var now=Date.now();
+  var target=loadPendings().find(function(p){
+    return p && p.payload && (now-(p.ts||0))>20*60*1000
+      && (p.resendCount||0)<3 && (now-(p.lastResendAt||0))>30*60*1000
+      && !(window.KGPendingReflected && KGPendingReflected(p));
+  });
+  if(!target) return;
+  kgPendResendBusy=true;
+  try{
+    var res=await window.KGSendPayload(JSON.parse(JSON.stringify(target.payload)));
+    var list=loadPendings().map(function(p){
+      if((p.ts||0)===(target.ts||0)){ p.resendCount=(p.resendCount||0)+1; p.lastResendAt=Date.now(); p.lastResendError=(res&&res.ok)?"":((res&&res.error)||"送信結果不明"); }
+      return p;
+    });
+    savePendings(list);
+    if(res && res.ok){ try{ startNetworkLoad(true); }catch(e){} }
+    else if(typeof toast==="function") toast("反映待ちの自動再送に失敗しました："+((res&&res.error)||"不明")+"（反映待ち一覧に理由を残しました）");
+  }catch(e){
+  }finally{ kgPendResendBusy=false; }
+}
 /* 反映待ちがある間は背景で定期的に読み直し、反映されたら知らせる */
 var kgPendWatchTimer=null, kgPendKnown=null;
 function kgPendWatch(){
@@ -12958,6 +12989,7 @@ function kgPendWatch(){
     kgPendWatchTimer=setInterval(function(){
       if(!loadPendings().length){ clearInterval(kgPendWatchTimer); kgPendWatchTimer=null; kgPendKnown=[]; return; }
       if(navigator.onLine && !document.hidden){ try{ startNetworkLoad(true); }catch(e){} }
+      kgPendAutoResend();
       kgPendWatch();
     },60000);
   }
