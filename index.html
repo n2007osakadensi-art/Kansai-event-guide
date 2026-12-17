@@ -1776,6 +1776,16 @@
   .stage-search-row{display:flex;gap:8px;align-items:stretch;max-width:100%}
   .stage-search-input{flex:1;min-width:0;max-width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-radius:999px;padding:11px 16px;font-size:16px;background:var(--bg,var(--surface));color:var(--ink)}
   .stage-search-clear{flex:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 14px;font-weight:800;cursor:pointer;touch-action:manipulation}
+  .stage-active-filters{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0;max-width:100%}
+  .stage-active-filters .genre-chip{background:var(--stage-c);border-color:var(--stage-c);color:#fff}
+  .stage-date-input{border:1.5px solid var(--line);border-radius:999px;padding:9px 14px;font-size:15px;background:var(--surface);color:var(--ink);max-width:100%;box-sizing:border-box}
+  .stage-theater-head{border:1px solid var(--line);border-top:6px solid var(--stage-c);background:var(--surface);border-radius:14px;padding:16px;margin:16px 0 0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+  .stage-theater-name{font-size:26px;font-weight:900;line-height:1.3;margin:4px 0;overflow-wrap:anywhere}
+  .stage-theater-meta{color:var(--muted);font-size:13.5px;line-height:1.7;overflow-wrap:anywhere}
+  .stage-theater-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .stage-theater-actions button,.stage-theater-actions a{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:800;cursor:pointer;text-decoration:none;max-width:100%}
+  .stage-same-area{display:flex;gap:8px;flex-wrap:wrap}
+  .stage-same-area button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 14px;font-weight:800;cursor:pointer;max-width:100%;overflow-wrap:anywhere}
   .stage-filter-label{font-size:12.5px;font-weight:900;color:var(--stage-c);margin:12px 0 6px}
   .stage-result-count{font-size:13px;color:var(--muted);margin:10px 0 0;overflow-wrap:anywhere}
   .stage-venue-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
@@ -2928,7 +2938,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1129';
+  window.__kgShell='v1130';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -3207,6 +3217,7 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
       <button class="view-tab" role="tab" data-view="home" aria-selected="true" type="button">トップ</button>
       <button class="view-tab" role="tab" data-view="all" aria-selected="false" type="button">イベント</button>
       <button class="view-tab" role="tab" data-view="specials" aria-selected="false" type="button">特集</button>
+      <button class="view-tab" role="tab" data-view="genre" aria-selected="false" type="button">ステージ</button>
       <button class="view-tab" role="tab" data-view="store" aria-selected="false" type="button">ストア</button>
       <button class="view-tab" role="tab" data-view="calendar" aria-selected="false" type="button">カレンダー</button>
       <button class="view-tab" role="tab" data-view="artists" aria-selected="false" type="button">アーティスト</button>
@@ -3572,12 +3583,6 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
         <span class="special-band" style="background:#2471a3"></span>
         <h3>アフター万博特集<span class="cnt" id="expoCnt"></span></h3>
         <p>万博のあとも続く、万博関連のイベントを集めました。</p>
-      </button>
-      <button type="button" class="special-card" data-special="genre" data-kw="舞台 演劇 ミュージカル 大衆演劇 伝統芸能 お笑い 漫才 コント 落語 寄席 NMB48 劇場公演 まとめ 公演期間">
-        <span class="special-band" style="background:#546e7a"></span>
-        <h3>舞台・お笑い・NMB48劇場公演 まとめ</h3>
-        <p>舞台・ミュージカル・大衆演劇、お笑い、NMB48劇場公演をジャンルごとに集め、公演期間順に並べます。今月・来月の切り替えと「公演中」「千秋楽間近」などの状態表示付き。</p>
-        <span class="special-cnt" id="genreCnt"></span>
       </button>
       <button type="button" class="special-card" data-special="bday" data-kw="生誕 生誕祭 バースデー 誕生日 birthday">
         <span class="special-band" style="background:#d81b60"></span>
@@ -4470,6 +4475,7 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
   <button type="button" data-bnav="mytt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>マイTT<span class="bnav-badge hidden" id="myttBadge"></span></button>
   <button type="button" data-bnav="imghub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M3 17l5-4 4 3 4-4 5 5"/></svg>画像スタジオ</button>
   <button type="button" data-bnav="specials"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>特集</button>
+  <button type="button" data-bnav="genre"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16M5 4v3c0 2 1 3 2 3M19 4v3c0 2-1 3-2 3M7 10c1.5 1.2 3.2 1.8 5 1.8S15.5 11.2 17 10M6 21v-4a6 6 0 0 1 12 0v4"/></svg>ステージ</button>
   <button type="button" data-bnav="store"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l1.2-3.5h13.6L20 7a2.4 2.4 0 0 1-4.8.6A2.4 2.4 0 0 1 10.4 7 2.4 2.4 0 0 1 5.6 7.6 2.4 2.4 0 0 1 4 7z"/><path d="M5.5 10v10h13V10"/><path d="M9.5 20v-5h5v5"/></svg>ストア</button>
   <button type="button" data-bnav="artists"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>アーティスト</button>
   <button type="button" data-bnav="fav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5C7 16.5 3.5 13.3 3.5 9.6 3.5 7 5.4 5 7.9 5c1.7 0 3.2.9 4.1 2.3C12.9 5.9 14.4 5 16.1 5c2.5 0 4.4 2 4.4 4.6 0 3.7-3.5 6.9-8.5 10.9z"/></svg>お気に入り</button>
@@ -6107,7 +6113,7 @@ var dirCatFilter="すべて", dirEventsOnly=false;
 var venueGenres=new Set(), venueGenreSubs=new Set(), venueGenreGroups=new Set(), venueGenreClosed={}, venueSugDismissed="";
 try{ showEnded = localStorage.getItem("kg_trial_show_ended")==="1"; }catch(e){}
 var els={};
-["updatedAt","totalCount","controls","loadingState","errorState","errorDetail","grid","emptyState","emptyTitle","emptyText","resultLine","catChips","searchInput","clearSearch","oshiBar","oshiList","oshiEmpty","favCnt","oshiCnt","listMain","planView","planBody","planEmpty","overlay","modal","toast","suggest","filterPanel","filterBadge","showEndedChk","sortSel","prefOpts","areaOpts","areaSearch","priceOpts","themeOpts","venueOpts","venueSearch","dateFrom","dateTo","hideLongBtn","endedBtn","calView","calGrid","calTitle","calNote","calDayList","calScopeAll","calScopeMine","calScopeMix","calScopeFollow","calLegend","dirView","dirSearch","dirCount","dirList","dirEmpty","detailView","detailBody","dirFilters","venueSuggest","dirVenueNote","moreWrap","moreBtn","moreInfo","activeFilters","loadHint","topBtn","perfOpts","perfSearch","dowOpts","timeOpts","durOpts","organizerOpts","organizerSearch","imgOnlyBtn","ticketOnlyBtn","ongoingOnlyBtn","cancelOnlyBtn","filterBackdrop","filterScroll","filterCloseBtn","filterResultCount","catOpts","vgenreOpts","maxPriceOpts","noExtrasBtn","webOnlyBtn","xOnlyBtn","igOnlyBtn","descOnlyBtn","favOnlyBtn","wantOnlyBtn","intOnlyBtn","oshiOnlyBtn","seasonHero","seasonStats","seasonSubs","specialsView","specialsList","specialsSearch","specialsEmpty","storeView","storeList","themeHero","themeTitle","themeDesc","themeStats","genreHero","genreCnt","seasonCnt","themeCntBday","themeCntOneman","themeCntAnniv","xmasCnt","xmasBanner","xmasBannerText","xmasHero","xmasStats","xmasSubs","expoCnt","expoBanner","expoBannerText","glossBanner","expoHero","expoStats","prefsView","prefsCta","genreSuggest","recoShelf","recoGrid","routeView","routeBody","routeFitBtn","routeBack","rfGpsBtn","rfOriginSel","rfMaxSel","rfCatSel","rfFreeChk","rfOriginInfo","listsBar","listsCnt","lpBackdrop","lpSheet","lpTitle","lpBody","lpClose","tlScope","rankShelf","rankList","followShelf","followList","pickupShelf","pickupList","tlSort","searchRow","searchHint","ttfShelf","ttfList"].forEach(function(id){ els[id]=document.getElementById(id); });
+["updatedAt","totalCount","controls","loadingState","errorState","errorDetail","grid","emptyState","emptyTitle","emptyText","resultLine","catChips","searchInput","clearSearch","oshiBar","oshiList","oshiEmpty","favCnt","oshiCnt","listMain","planView","planBody","planEmpty","overlay","modal","toast","suggest","filterPanel","filterBadge","showEndedChk","sortSel","prefOpts","areaOpts","areaSearch","priceOpts","themeOpts","venueOpts","venueSearch","dateFrom","dateTo","hideLongBtn","endedBtn","calView","calGrid","calTitle","calNote","calDayList","calScopeAll","calScopeMine","calScopeMix","calScopeFollow","calLegend","dirView","dirSearch","dirCount","dirList","dirEmpty","detailView","detailBody","dirFilters","venueSuggest","dirVenueNote","moreWrap","moreBtn","moreInfo","activeFilters","loadHint","topBtn","perfOpts","perfSearch","dowOpts","timeOpts","durOpts","organizerOpts","organizerSearch","imgOnlyBtn","ticketOnlyBtn","ongoingOnlyBtn","cancelOnlyBtn","filterBackdrop","filterScroll","filterCloseBtn","filterResultCount","catOpts","vgenreOpts","maxPriceOpts","noExtrasBtn","webOnlyBtn","xOnlyBtn","igOnlyBtn","descOnlyBtn","favOnlyBtn","wantOnlyBtn","intOnlyBtn","oshiOnlyBtn","seasonHero","seasonStats","seasonSubs","specialsView","specialsList","specialsSearch","specialsEmpty","storeView","storeList","themeHero","themeTitle","themeDesc","themeStats","genreHero","seasonCnt","themeCntBday","themeCntOneman","themeCntAnniv","xmasCnt","xmasBanner","xmasBannerText","xmasHero","xmasStats","xmasSubs","expoCnt","expoBanner","expoBannerText","glossBanner","expoHero","expoStats","prefsView","prefsCta","genreSuggest","recoShelf","recoGrid","routeView","routeBody","routeFitBtn","routeBack","rfGpsBtn","rfOriginSel","rfMaxSel","rfCatSel","rfFreeChk","rfOriginInfo","listsBar","listsCnt","lpBackdrop","lpSheet","lpTitle","lpBody","lpClose","tlScope","rankShelf","rankList","followShelf","followList","pickupShelf","pickupList","tlSort","searchRow","searchHint","ttfShelf","ttfList"].forEach(function(id){ els[id]=document.getElementById(id); });
 
 var toastTimer=null;
 function toast(msg){
@@ -8329,7 +8335,10 @@ function filtered(){
       if(!kgGenreHit(ev, gdef2)) return false;
       if(!kgGenreMonthHit(ev, genreMonth, todayStr())) return false;
       if(!kgGenreFocusHit(ev, gdef2, genreFocus, todayStr())) return false;
+      if(genreCat!=="all" && !kgGenreCatHit(ev, gdef2, genreCat)) return false;
       if(genreArea!=="all" && String(ev.prefecture||"")!==genreArea && String(ev.area||"")!==genreArea) return false;
+      if(genreSubArea!=="all" && String(ev.area||"")!==genreSubArea) return false;
+      if(genreDate && !(String(ev.date||"")<=genreDate && genreDate<=String(ev.dateEnd||ev.date||""))) return false;
       if(genreVenueFilter && stripVenueSuffix(ev.venue||"")!==stripVenueSuffix(genreVenueFilter)) return false;
       if(genrePrice!=="all" && !kgGenrePriceHit(priceClassOf(ev), genrePrice)) return false;
       if(genreQuery && !kgGenreQueryHit(searchHay(ev), normSearch(genreQuery))) return false;
@@ -12849,7 +12858,7 @@ function render(){
 }
 function renderInner(){
   if(kgListStyle()==="calendar" && (view==="all" || view==="home")) view="calendar";
-  if(deepLinkDone && view!=="store" && view!=="artistDetail" && view!=="venueDetail" && !(els.overlay && els.overlay.classList.contains("open")) && !(typeof profSheetState!=="undefined" && profSheetState.open)) kgClearPageHash();
+  if(deepLinkDone && view!=="store" && view!=="genre" && view!=="artistDetail" && view!=="venueDetail" && !(els.overlay && els.overlay.classList.contains("open")) && !(typeof profSheetState!=="undefined" && profSheetState.open)) kgClearPageHash();
   kgUiRestoreKick();
   kgSyncSearchingClass();
   renderChips(); renderOshiBar(); renderTagBar();
@@ -12880,7 +12889,7 @@ function renderInner(){
   /* データベース表示では本体のイベント検索を隠す（検索バーが2つ並ばないように。DB側の検索だけを使う） */
   if(els.searchRow) els.searchRow.classList.toggle("hidden", isDir || isSpecials || isStore);
   if(els.searchHint) els.searchHint.classList.toggle("hidden", isDir || isSpecials || isStore);
-  var tabView = isRoute ? "all" : (isDetail ? (view==="artistDetail" ? "artists" : view==="venueDetail" ? "venues" : "all") : (view==="christmas" || view==="expo" || view==="theme" || view==="seasonal" || view==="genre") ? "specials" : view);
+  var tabView = isRoute ? "all" : (isDetail ? (view==="artistDetail" ? "artists" : view==="venueDetail" ? "venues" : "all") : (view==="christmas" || view==="expo" || view==="theme" || view==="seasonal") ? "specials" : view);
   document.querySelectorAll(".view-tab").forEach(function(t){ var on=t.getAttribute("data-view")===tabView; t.setAttribute("aria-selected", on ? "true":"false"); if(on && tabView!==render._lastTabView){ render._lastTabView=tabView; kgTabStripReveal(t); } });
   document.querySelectorAll(".view-tab[data-specialtab]").forEach(function(t){ var k=t.getAttribute("data-specialtab"); var on=(k==="christmas"&&view==="christmas")||(k==="expo"&&view==="expo")||(k==="seasonal"&&view==="seasonal")||((k==="bday"||k==="oneman"||k==="anniv"||k==="hanshin")&&view==="theme"&&typeof themeKey!=="undefined"&&themeKey===k); t.setAttribute("aria-selected", on? "true":"false"); });
   if(typeof syncBnav==="function") syncBnav(tabView);
@@ -16454,7 +16463,10 @@ function closeModal(){
   kgUnmountCircuitMap();
   if(ttNowTimer){ clearInterval(ttNowTimer); ttNowTimer=null; }
   els.overlay.classList.remove("open");
-  if(!(typeof profSheetState!=="undefined" && profSheetState.open)) kgClearPageHash();
+  if(!(typeof profSheetState!=="undefined" && profSheetState.open)){
+    if(typeof view!=="undefined" && view==="genre" && typeof kgStageHashFor==="function") kgSetPageHash(kgStageHashFor(genreKey, genreTheater));
+    else kgClearPageHash();
+  }
   els.overlay.classList.remove("tl-above");
   els.overlay.classList.remove("tl-full");
   els.overlay.classList.remove("kg-full");
@@ -20811,8 +20823,7 @@ els.searchInput.addEventListener("compositionend", function(){ searchComposing=f
 els.clearSearch.addEventListener("click", function(){ els.searchInput.value=""; query=""; exactTarget=null; els.clearSearch.style.display="none"; render(); els.searchInput.focus(); });
 document.getElementById("emptyState").addEventListener("click", function(e){
   if(e.target.closest("[data-genre-relax]")){
-    genreQuery=""; genreArea="all"; genrePrice="all"; genreVenueFilter=""; genreFocus="all"; genreMonth="all";
-    kgGenreSiteSig=""; render(); return;
+    kgGenreResetFilters(); kgGenreSiteSig=""; render(); return;
   }
   var gj=e.target.closest("[data-genre-jump]");
   if(gj){ var gel=document.getElementById(gj.getAttribute("data-genre-jump")); if(gel) gel.scrollIntoView({block:"start"}); return; }
@@ -20948,6 +20959,12 @@ document.querySelectorAll(".view-tab").forEach(function(t){
     }
     if(els.suggest) els.suggest.classList.remove("show");
     var kgPrevView=view;
+    if(nv==="genre" && kgPrevView!=="genre"){
+      openGenrePage(genreKey, "", true); return;
+    }
+    if(nv!=="genre" && kgPrevView==="genre"){
+      try{ history.replaceState(null,"",location.pathname+location.search); }catch(e){}
+    }
     view=nv;
     if(view==="artists"||view==="venues") loadProfiles();
     /* タブの選択表示だけ先に切り替えて即時反応させる（v1116）。
@@ -21197,6 +21214,8 @@ function kgSetPageHash(h){
   }catch(e){}
 }
 function kgPageHash(){
+  var sm=(location.hash||"").match(/^#\/stage(?:\/(comedy|nmb48))?(?:\/theater\/(.+))?$/);
+  if(sm){ var tv=sm[2]||""; try{ tv=decodeURIComponent(tv); }catch(e){} return {kind:"stage", value:sm[1]||"stage", theater:tv}; }
   var m=(location.hash||"").match(/^#\/(event|artist|venue|organizer|curated)\/(.+)$/); if(!m && (location.hash||"")==="#/store") return {kind:"store", value:""};
   if(!m && (location.hash||"")==="#/curated") return {kind:"curated", value:""};
   if(!m) return null;
@@ -21227,6 +21246,8 @@ function kgOpenHashTarget(forceT){
     if(venueProfileFor(t.value) || allEvents.some(function(ev){ return (ev.venue||"")===t.value; })){ kgHashOpened=true; openDirDetail("venue", t.value); }
   } else if(t.kind==="curated"){
     kgHashOpened=true; if(window.kgOpenCurated) window.kgOpenCurated(t.value);
+  } else if(t.kind==="stage"){
+    kgHashOpened=true; openGenrePage(t.value, t.theater||"", false);
   } else if(t.kind==="store"){
     kgHashOpened=true; view="store"; render();
   } else if(t.kind==="organizer"){
@@ -21245,9 +21266,19 @@ if(/[?&]kgpanel=event/.test(location.search||"")){
   },700);
 }
 window.addEventListener("hashchange", function(){
-  var t=kgPageHash(); if(!t) return;
+  var t=kgPageHash();
+  if(!t){
+    if(view==="genre"){
+      var back=genreReturnView && genreReturnView!=="genre" ? genreReturnView : "home";
+      var bt=document.querySelector('.view-tab[data-view="'+back+'"]');
+      view=back; genreTheater="";
+      if(bt) bt.click(); else render();
+    }
+    return;
+  }
   if(els.overlay && els.overlay.classList.contains("open")) closeModal();
   if(typeof profSheetState!=="undefined" && profSheetState.open) closeProfSheet();
+  if(t.kind==="stage"){ kgHashOpened=false; kgOpenHashTarget(t); return; }
   kgSetPageHash("#/"+t.kind+"/"+encodeURIComponent(t.value));
   kgOpenHashTarget(t);
 });
@@ -26723,7 +26754,7 @@ var SETTINGS_INDEX=[
 {t:"設定プリセット", s:"設定 › 設定プリセット", kw:"プリセット 設定 保存 切り替え 3つ 名前", j:["sec","設定プリセット"]},
 {t:"スキン", s:"設定 › スキン", kw:"スキン デザイン 着せ替え チケット フォルダ 写真 ライブハウス 横型 自作 共有 取り込み 書き出し 外部AI 面ごと 部分 詳細 タイムライン マイタイムテーブル 回し データベース", j:["sec","スキン"]},
 {t:"ポスター表示（映画紹介風）", s:"設定 › 表示", kw:"ポスター 映画 紹介 画像 縦長 フライヤー 大きく", j:["tog","poster"]},
-{t:"舞台・お笑い・NMB48劇場公演まとめ", s:"設定 › 表示", kw:"舞台 演劇 ミュージカル 大衆演劇 お笑い 漫才 落語 NMB48 劇場公演 まとめ 特集", j:["tog","genresummary"]},
+{t:"舞台・お笑い・NMB48劇場公演まとめ", s:"設定 › 表示", kw:"舞台 演劇 ミュージカル 大衆演劇 お笑い 漫才 落語 NMB48 劇場公演 ステージ 独立ページ 劇場", j:["tog","genresummary"]},
 {t:"公演期間カード", s:"設定 › 表示", kw:"公演期間 カード 舞台 劇団 主催 期間 公演中 千秋楽", j:["tog","periodcard"]},
 {t:"面ごとのスキン（同時設定）", s:"設定 › スキン", kw:"面ごと 部分 スキン 同時 一覧カード イベント詳細 タイムライン マイタイムテーブル 回し データベース", j:["txt","面ごとのスキン（同時設定）"]},
 {t:"今日・明日・週末の入口とエリア別表示", s:"設定 › 表示", kw:"今日 明日 週末 今夜 入口 エリア別 カレンダー帯 徒歩 最寄り駅 ライブハウス", j:["tog","liveui"]},
@@ -26920,7 +26951,7 @@ function renderSettings(){
   h+=togRow("liveui", "今日・明日・週末の入口とエリア別表示", "一覧の上に件数付きの入口・カレンダー帯・エリアチップを出し、今日・明日・週末ではエリア別に分けて表示します。最寄り駅からの徒歩分も出ます。オフにすると今まで通りの表示に戻ります", prefs.liveUiOff!==true);
   h+=togRow("dirgroup", "データベースの地域・カテゴリ見出し", "会場データベースを府県→エリア→小エリア、アーティストデータベースをカテゴリの見出しで分けて件数を出します。オフにすると今まで通りの並び・表示に戻ります", prefs.dirGroupOff!==true);
   h+=togRow("dirsign", "会場データベースのストリート表示", "会場データベースを一本の道のように表示します。左にアスファルトと黄色センターライン、見出しは緑・青・白の道路標識、会場カードは道沿いの店の看板風になります。オフは標準表示です", prefs.dirStyle==="sign");
-  h+=togRow("genresummary", "舞台・お笑い・NMB48劇場公演まとめ", "特集一覧に「舞台・お笑い・NMB48劇場公演 まとめ」の入口を出します。ジャンル切替・今月／来月・状態バッジ付きです。オフにすると入口を隠します", prefs.genreSummaryOff!==true);
+  h+=togRow("genresummary", "関西ステージガイド（独立ページ）", "上部タブとドックに「ステージ」の入口を出します。舞台・お笑い・NMB48劇場公演の独立ページです。オフにすると入口を隠します", prefs.genreSummaryOff!==true);
   h+=togRow("periodcard", "公演期間カード", "舞台系・お笑いの期間公演・NMB48劇場公演の期間レコードで、劇団・主催を頭に公演期間を大きく出します。単日の寄席などは従来カードのままです。オフにすると今まで通りのカードに戻ります", prefs.periodCardOff!==true);
   h+=togRow("poster", "ポスター表示（映画紹介風）", "一覧の画像を縦長ポスター比率で大きく見せ、タイトル・日付・会場を映画紹介のように組みます。イベント詳細の画像もポスター比率になります。オフにすると今まで通りの表示に戻ります", !!prefs.posterView);
   h+=togRow("gcal", "共有メニューにGoogleカレンダー追加を出す", "イベント詳細の共有ボタンの中にだけ出ます。詳細のボタンは増えません。オフにすると共有が直接動きます", prefs.gcalOff!==true);
@@ -27263,7 +27294,7 @@ function settingsAction(act){
       else if(k==="liveui"){ prefs.liveUiOff=(prefs.liveUiOff!==true); savePrefs(); render(); }
       else if(k==="gcal"){ prefs.gcalOff=(prefs.gcalOff!==true); savePrefs(); }
       else if(k==="poster"){ prefs.posterView=!prefs.posterView; savePrefs(); kgPosterApply(); render(); }
-      else if(k==="genresummary"){ prefs.genreSummaryOff=!prefs.genreSummaryOff; savePrefs(); render(); }
+      else if(k==="genresummary"){ prefs.genreSummaryOff=!prefs.genreSummaryOff; savePrefs(); try{ kgNavApply(); kgBnavApply(); }catch(e){} if(prefs.genreSummaryOff && view==="genre") view="home"; render(); }
       else if(k==="periodcard"){ prefs.periodCardOff=!prefs.periodCardOff; savePrefs(); render(); }
       else if(k==="dirgroup"){ prefs.dirGroupOff=(prefs.dirGroupOff!==true); savePrefs(); render(); }
       else if(k==="dirsign"){ prefs.dirStyle=(prefs.dirStyle==="sign")?"standard":"sign"; savePrefs(); render(); }
@@ -32225,13 +32256,13 @@ profSave(d);
 var NAV_FIXED={home:1, all:1};
 var SPECIAL_TABS=[["christmas","クリスマス","クリスマス特集"],["seasonal","年末年始・十日戎","年末年始・十日戎 特集"],["expo","アフター万博","アフター万博特集"],["bday","生誕祭","生誕祭 特集"],["oneman","ワンマン","ワンマン 特集"],["anniv","周年","周年 特集"],["hanshin","第5回阪神競馬","第5回阪神競馬 特集"],["recap","ふりかえり","あなたの2026年（ふりかえり）"],["nmb48ajihen","NMB48握手会","NMB48『人生 味変や！』グループ握手会 特設"]];
 function specialLabel(key){ var lb=""; SPECIAL_TABS.forEach(function(x){ if(x[0]===key) lb=x[1]; }); return lb; }
-var NAV_TABS=[["specials","特集"],["calendar","カレンダー"],["artists","アーティスト"],["venues","会場DB"],["fav","お気に入り"],["oshi","推しが出る"],["lists","リスト"],["plan","回しプラン"],["prefs","好み"],["imghub","画像スタジオ"],["mytt","マイTT"],["timeline","タイムライン"],["lognote","推し活ノート"]];
+var NAV_TABS=[["specials","特集"],["genre","ステージ"],["calendar","カレンダー"],["artists","アーティスト"],["venues","会場DB"],["fav","お気に入り"],["oshi","推しが出る"],["lists","リスト"],["plan","回しプラン"],["prefs","好み"],["imghub","画像スタジオ"],["mytt","マイTT"],["timeline","タイムライン"],["lognote","推し活ノート"]];
 var NAV_DEFHIDDEN={imghub:1, mytt:1, timeline:1, lognote:1};
 function navCfgLoad(){
   var d={order:NAV_TABS.map(function(x){ return x[0]; }), hidden:NAV_TABS.filter(function(x){ return NAV_DEFHIDDEN[x[0]]; }).map(function(x){ return x[0]; }), specials:[]};
   try{ var c=JSON.parse(localStorage.getItem("kg_nav_cfg_v1")||"null");
     if(c){ if(Array.isArray(c.specials)) d.specials=c.specials.filter(function(k){ return SPECIAL_TABS.some(function(x){ return x[0]===k; }); });
-    if(Array.isArray(c.order)){ var o=c.order.filter(function(k){ return NAV_TABS.some(function(x){ return x[0]===k; }) || (k.indexOf("sp:")===0 && d.specials.indexOf(k.slice(3))>=0); }); var hd=(c.hidden||[]).filter(function(k){ return NAV_TABS.some(function(x){ return x[0]===k; }); }); NAV_TABS.forEach(function(x){ if(o.indexOf(x[0])<0){ o.push(x[0]); if(NAV_DEFHIDDEN[x[0]] && hd.indexOf(x[0])<0) hd.push(x[0]); } }); d.specials.forEach(function(k){ var sk="sp:"+k; if(o.indexOf(sk)<0){ var si=o.indexOf("specials"); if(si>=0) o.splice(si+1, 0, sk); else o.push(sk); } }); d.order=o; d.hidden=hd; } }
+    if(Array.isArray(c.order)){ var o=c.order.filter(function(k){ return NAV_TABS.some(function(x){ return x[0]===k; }) || (k.indexOf("sp:")===0 && d.specials.indexOf(k.slice(3))>=0); }); var hd=(c.hidden||[]).filter(function(k){ return NAV_TABS.some(function(x){ return x[0]===k; }); }); NAV_TABS.forEach(function(x){ if(o.indexOf(x[0])<0){ if(x[0]==="genre"){ var gsi=o.indexOf("specials"); if(gsi>=0) o.splice(gsi+1,0,x[0]); else o.push(x[0]); } else o.push(x[0]); if(NAV_DEFHIDDEN[x[0]] && hd.indexOf(x[0])<0) hd.push(x[0]); } }); d.specials.forEach(function(k){ var sk="sp:"+k; if(o.indexOf(sk)<0){ var si=o.indexOf("specials"); if(si>=0) o.splice(si+1, 0, sk); else o.push(sk); } }); d.order=o; d.hidden=hd; } }
   }catch(e){}
   try{ if(!localStorage.getItem("kg_nav_imghub_def_v1")){ if(d.hidden.indexOf("imghub")<0) d.hidden.push("imghub"); localStorage.setItem("kg_nav_imghub_def_v1", "1"); } }catch(e){}
   return d;
@@ -32253,7 +32284,7 @@ function kgNavApply(){
     spTabs[k]=b;
   });
   ["home", "all"].concat(cfg.order).forEach(function(k){ var t= k.indexOf("sp:")===0? spTabs[k.slice(3)] : tabs[k]; if(t) bar.appendChild(t); });
-  Object.keys(tabs).forEach(function(k){ if(NAV_FIXED[k]) return; tabs[k].style.display= cfg.hidden.indexOf(k)>=0? "none" : ""; });
+  Object.keys(tabs).forEach(function(k){ if(NAV_FIXED[k]) return; tabs[k].style.display= (cfg.hidden.indexOf(k)>=0 || (k==="genre" && typeof prefs!=="undefined" && prefs.genreSummaryOff))? "none" : ""; });
   var active=bar.querySelector('.view-tab[aria-selected="true"]');
   if(active && active.style.display==="none" && tabs["home"]) tabs["home"].click();
 }
@@ -32277,16 +32308,16 @@ function renderNavEditor(){
   p.innerHTML=h;
 }
 try{ kgNavApply(); }catch(e){}
-var BNAV_ITEMS=[["all","イベント"],["timeline","タイムライン"],["calendar","カレンダー"],["plan","回しプラン"],["mytt","マイTT"],["imghub","画像スタジオ"],["specials","特集"],["store","ストア"],["artists","アーティスト"],["fav","お気に入り"],["oshi","推しが出る"],["lists","リスト"],["lognote","推し活ノート"],["prefs","好み"],["admin","管理画面"]];
-var BNAV_DEFVIS={all:1, timeline:1, calendar:1, plan:1, mytt:1};
-var BNAV_EMOJI={all:["🎫","🎟️","📋"], timeline:["▶️","🎬","🕐"], calendar:["📅","🗓️"], plan:["🔀","🗺️","🧭"], mytt:["⏰","🎤","📝"], imghub:["🖼️","🎨","📸"], specials:["⭐","🌟","🎉"], store:["🛍️","🏪","🛒"], artists:["🎤","🎸","🎵"], fav:["❤️","📌"], oshi:["🌟","💖","🎀"], lists:["📋","🗂️","📝"], lognote:["📓","📔","💗"], prefs:["🎚️","⚙️","💡"], admin:["🛠️","🔧","🗝️"], home:["🏠"], help:["📖","❓"], settings:["⚙️","🔧"]};
+var BNAV_ITEMS=[["all","イベント"],["timeline","タイムライン"],["calendar","カレンダー"],["plan","回しプラン"],["mytt","マイTT"],["imghub","画像スタジオ"],["specials","特集"],["genre","ステージ"],["store","ストア"],["artists","アーティスト"],["fav","お気に入り"],["oshi","推しが出る"],["lists","リスト"],["lognote","推し活ノート"],["prefs","好み"],["admin","管理画面"]];
+var BNAV_DEFVIS={all:1, timeline:1, calendar:1, plan:1, mytt:1, genre:1};
+var BNAV_EMOJI={all:["🎫","🎟️","📋"], timeline:["▶️","🎬","🕐"], calendar:["📅","🗓️"], plan:["🔀","🗺️","🧭"], mytt:["⏰","🎤","📝"], imghub:["🖼️","🎨","📸"], specials:["⭐","🌟","🎉"], genre:["🎭","🏛️","🎟️"], store:["🛍️","🏪","🛒"], artists:["🎤","🎸","🎵"], fav:["❤️","📌"], oshi:["🌟","💖","🎀"], lists:["📋","🗂️","📝"], lognote:["📓","📔","💗"], prefs:["🎚️","⚙️","💡"], admin:["🛠️","🔧","🗝️"], home:["🏠"], help:["📖","❓"], settings:["⚙️","🔧"]};
 var BNAV_LINKS=[["glossary","用語集","📖"],["mix","MIX","🔥"],["call","コール","📣"],["wotagei","ヲタ芸","✨"]];
 var BNAV_LINK_URL={mix:"static/mix.html", call:"static/call.html", wotagei:"static/wotagei.html"};
 function bnavCfgLoad(){
   var d={order:BNAV_ITEMS.map(function(x){ return x[0]; }), hidden:BNAV_ITEMS.filter(function(x){ return !BNAV_DEFVIS[x[0]]; }).map(function(x){ return x[0]; }), icons:{}, oshi:[], links:[], specials:[]};
   try{ var c=JSON.parse(localStorage.getItem("kg_bnav_cfg_v1")||"null");
     if(c){ if(Array.isArray(c.specials)) d.specials=c.specials.filter(function(k){ return SPECIAL_TABS.some(function(x){ return x[0]===k; }); });
-    if(Array.isArray(c.order)){ var o=c.order.filter(function(k){ return BNAV_ITEMS.some(function(x){ return x[0]===k; }) || (k.indexOf("sp:")===0 && d.specials.indexOf(k.slice(3))>=0); }); var newKeys=[]; BNAV_ITEMS.forEach(function(x){ if(o.indexOf(x[0])<0){ o.push(x[0]); newKeys.push(x[0]); } }); d.specials.forEach(function(k){ var sk="sp:"+k; if(o.indexOf(sk)<0){ var si=o.indexOf("specials"); if(si>=0) o.splice(si+1, 0, sk); else o.push(sk); } }); d.order=o; d.hidden=(c.hidden||[]).filter(function(k){ return BNAV_ITEMS.some(function(x){ return x[0]===k; }); }); newKeys.forEach(function(k){ if(!BNAV_DEFVIS[k] && d.hidden.indexOf(k)<0) d.hidden.push(k); }); if(c.icons && typeof c.icons==="object"){ Object.keys(c.icons).forEach(function(k){ if(typeof c.icons[k]==="string" && c.icons[k]) d.icons[k]=c.icons[k]; }); } if(Array.isArray(c.oshi)) d.oshi=c.oshi.filter(function(x){ return typeof x==="string" && !!x; }).slice(0, 8); if(Array.isArray(c.links)) d.links=c.links.filter(function(x){ return BNAV_LINKS.some(function(L){ return L[0]===x; }); }); } }
+    if(Array.isArray(c.order)){ var o=c.order.filter(function(k){ return BNAV_ITEMS.some(function(x){ return x[0]===k; }) || (k.indexOf("sp:")===0 && d.specials.indexOf(k.slice(3))>=0); }); var newKeys=[]; BNAV_ITEMS.forEach(function(x){ if(o.indexOf(x[0])<0){ if(x[0]==="genre"){ var gbi=o.indexOf("specials"); if(gbi>=0) o.splice(gbi+1,0,x[0]); else o.push(x[0]); } else o.push(x[0]); newKeys.push(x[0]); } }); d.specials.forEach(function(k){ var sk="sp:"+k; if(o.indexOf(sk)<0){ var si=o.indexOf("specials"); if(si>=0) o.splice(si+1, 0, sk); else o.push(sk); } }); d.order=o; d.hidden=(c.hidden||[]).filter(function(k){ return BNAV_ITEMS.some(function(x){ return x[0]===k; }); }); newKeys.forEach(function(k){ if(!BNAV_DEFVIS[k] && d.hidden.indexOf(k)<0) d.hidden.push(k); }); if(c.icons && typeof c.icons==="object"){ Object.keys(c.icons).forEach(function(k){ if(typeof c.icons[k]==="string" && c.icons[k]) d.icons[k]=c.icons[k]; }); } if(Array.isArray(c.oshi)) d.oshi=c.oshi.filter(function(x){ return typeof x==="string" && !!x; }).slice(0, 8); if(Array.isArray(c.links)) d.links=c.links.filter(function(x){ return BNAV_LINKS.some(function(L){ return L[0]===x; }); }); } }
   }catch(e){}
   return d;
 }
@@ -32303,7 +32334,7 @@ function kgBnavApply(){
   /* v763: 表示数の上限は置かない。ドックは横スクロールできるピル型なので、
      利用者が下部ナビ編集で配置した項目は、数に関係なく全部出す（Kota指示:
      固定ではなく、配置できることが大事。上限で切れると配置の意味がなくなる） */
-  cfg.order.forEach(function(k){ var b=btns[k]; if(!b) return; if(cfg.hidden.indexOf(k)>=0){ b.style.display="none"; return; } b.style.display=""; });
+  cfg.order.forEach(function(k){ var b=btns[k]; if(!b) return; if(cfg.hidden.indexOf(k)>=0 || (k==="genre" && typeof prefs!=="undefined" && prefs.genreSummaryOff)){ b.style.display="none"; return; } b.style.display=""; });
   Object.keys(btns).forEach(function(k){ if(k==="home"||k==="help"||k==="settings") btns[k].style.display=""; });
   if(btns["admin"] && !(typeof kgAdminOn==="function" && kgAdminOn())) btns["admin"].style.display="none";
   try{ kgBnavIconApply(btns, cfg); }catch(e){}
@@ -34038,19 +34069,19 @@ function themeHit(ev, key){
    （カテゴリ／サブカテゴリ／会場／出演者／タイトル）だけで行い、
    ランキング・人気順・注目選定・販売導線の強調は入れない */
 var KG_GENRE_SUMMARIES=[
-  {key:"stage", label:"舞台", title:"舞台 まとめ", site:"関西ステージガイド", kicker:"KANSAI STAGE GUIDE",
+  {key:"stage", label:"舞台", title:"関西ステージガイド", site:"関西ステージガイド", kicker:"KANSAI STAGE GUIDE",
    venueLabel:"劇場で探す", troupeLabel:"劇団・主催で探す",
    secToday:"本日公演中", secWeek:"今週開幕", secClosing:"千秋楽間近",
    desc:"演劇・ミュージカル・伝統芸能・大衆演劇など、舞台系の公演を公演期間順に集めました。劇団・主催と公演期間を主表示にし、日単位の重複表示を抑えています。",
    cats:["舞台・その他","演劇"], subs:["演劇","ミュージカル","伝統芸能","大衆演劇","舞台","歌舞伎","能","狂言","文楽","落語会"],
    badgeStyle:"run", periodCard:true},
-  {key:"comedy", label:"お笑い", title:"お笑い まとめ", site:"関西お笑いガイド", kicker:"KANSAI COMEDY GUIDE",
+  {key:"comedy", label:"お笑い", title:"関西お笑いガイド", site:"関西お笑いガイド", kicker:"KANSAI COMEDY GUIDE",
    venueLabel:"寄席・劇場で探す", troupeLabel:"芸人・主催で探す",
    secToday:"本日開催", secWeek:"今週の公演", secClosing:"開催中・終盤",
    desc:"漫才・コント・落語・寄席など、お笑いの公演を開催日順に集めました。単日の寄席・ライブは従来カードのまま、期間公演だけ公演期間カードになります。",
    cats:["お笑い"], subs:["お笑い","漫才","コント","落語","寄席","大喜利"],
    badgeStyle:"day", periodCard:true},
-  {key:"nmb48", label:"NMB48劇場公演", title:"NMB48劇場公演 まとめ", site:"NMB48劇場公演ガイド", kicker:"NMB48 THEATER GUIDE",
+  {key:"nmb48", label:"NMB48劇場公演", title:"NMB48劇場公演ガイド", site:"NMB48劇場公演ガイド", kicker:"NMB48 THEATER GUIDE",
    venueLabel:"劇場で探す", troupeLabel:"チームで探す",
    secToday:"本日公演", secWeek:"今週公演", secClosing:"千秋楽間近",
    desc:"NMB48劇場の公演を公演名・チーム・日程の順で集めました。同じ公演の複数日程は、詳細を開くと日程切り替えでその日の時刻・出演者が見られます。",
@@ -34058,7 +34089,7 @@ var KG_GENRE_SUMMARIES=[
    badgeStyle:"nmb", periodCard:true}
 ];
 var genreKey="stage", genreMonth="all", genreFocus="all";
-var genreQuery="", genreArea="all", genrePrice="all", genreVenueFilter="";
+var genreQuery="", genreArea="all", genreSubArea="all", genreCat="all", genreDate="", genrePrice="all", genreVenueFilter="", genreTheater="", genreReturnView="home";
 function kgGenreDef(key){
   for(var i=0;i<KG_GENRE_SUMMARIES.length;i++) if(KG_GENRE_SUMMARIES[i].key===key) return KG_GENRE_SUMMARIES[i];
   return KG_GENRE_SUMMARIES[0];
@@ -34269,6 +34300,30 @@ function kgGenreQueryHit(hay, qNorm){
   if(h.indexOf(String(qNorm))>=0) return true;
   return terms.every(function(t){ return h.indexOf(t)>=0; });
 }
+function kgGenreCatHit(ev, def, cat){
+  if(!cat || cat==="all") return true;
+  if(def && def.key==="nmb48") return kgGenreTeamOf(ev)===cat;
+  return kgGenreCats(ev).indexOf(cat)>=0;
+}
+function kgGenreCatOptions(def, list){
+  var base=def && def.key==="stage" ? ["演劇","ミュージカル","伝統芸能","大衆演劇","歌舞伎","能","狂言","文楽"]
+    : def && def.key==="comedy" ? ["寄席","漫才","コント","落語","大喜利"] : [];
+  var counts={};
+  (list||[]).forEach(function(ev){
+    if(def && def.key==="nmb48"){ var t=kgGenreTeamOf(ev); if(t) counts[t]=(counts[t]||0)+1; }
+    else base.forEach(function(c){ if(kgGenreCatHit(ev, def, c)) counts[c]=(counts[c]||0)+1; });
+  });
+  var keys=def && def.key==="nmb48" ? Object.keys(counts).sort(function(a,b){ return a.localeCompare(b,"ja"); }) : base;
+  return keys.map(function(c){ return {key:c, count:counts[c]||0}; });
+}
+function kgGenreResetFilters(){
+  genreFocus="all"; genreMonth="all"; genreQuery=""; genreArea="all"; genreSubArea="all";
+  genreCat="all"; genreDate=""; genrePrice="all"; genreVenueFilter=""; genreTheater="";
+}
+function kgStageHashFor(key, theater){
+  var base="#/stage"+(key && key!=="stage" ? "/"+key : "");
+  return theater ? base+"/theater/"+encodeURIComponent(theater) : base;
+}
 function kgGenrePriceHit(priceClass, mode){
   if(!mode || mode==="all") return true;
   if(mode==="free") return priceClass==="free";
@@ -34307,14 +34362,25 @@ function kgStageDetailFacts(ev, today){
   return facts;
 }
 
+function openGenrePage(key, theater, pushHash){
+  if(typeof prefs!=="undefined" && prefs.genreSummaryOff && view!=="genre") return;
+  if(view!=="genre") genreReturnView=view||"home";
+  genreKey=kgGenreDef(key||genreKey).key;
+  kgGenreResetFilters();
+  genreTheater=theater||"";
+  if(genreTheater) genreVenueFilter=genreTheater;
+  view="genre";
+  if(pushHash!==false){ try{ history.pushState(null,"",location.pathname+location.search+kgStageHashFor(genreKey, genreTheater)); }catch(e){} }
+  kgSwitchPaint(); window.scrollTo(0,0); kgScheduleTabRender();
+  if(typeof kgHistPush==="function") kgHistPush();
+}
 function openSpecial(key){
   if(key==="recap"){ openRecap(); return; }
   if(key==="nmb48ajihen"){ location.href="special/nmb48-34th-ajihen.html"; return; }
   if(key==="seasonal"){ goSeasonalView(); return; }
   if(key==="genre" || key.indexOf("genre:")===0){
-    var gk=key.indexOf("genre:")===0? key.slice(6) : genreKey;
-    genreKey=kgGenreDef(gk).key; genreFocus="all"; genreMonth="all";
-    genreQuery=""; genreArea="all"; genrePrice="all"; genreVenueFilter=""; view="genre";
+    openGenrePage(key.indexOf("genre:")===0? key.slice(6) : genreKey, "", true);
+    return;
   }
   else if(key==="christmas"){ view="christmas"; }
   else if(key==="expo"){ view="expo"; }
@@ -34327,15 +34393,6 @@ function renderSpecials(){
   function cnt(key){ return allEvents.filter(function(ev){ return themeHit(ev, key) && !isEnded(ev); }).length; }
   var rcEl=document.getElementById("recapCnt"); if(rcEl){ var rd0=recapData(new Date().getFullYear()); rcEl.textContent= rd0.total? ("今年 "+rd0.total+"公演の記録から集計") : ""; }
   var rcT=document.getElementById("recapCardTitle"); if(rcT) rcT.textContent="あなたの"+new Date().getFullYear()+"年";
-  if(els.genreCnt){
-    var gCard=document.querySelector('[data-special="genre"]');
-    if(gCard) gCard.classList.toggle("hidden", !!(typeof prefs!=="undefined" && prefs.genreSummaryOff));
-    var gTotal=0;
-    KG_GENRE_SUMMARIES.forEach(function(def){
-      gTotal+=allEvents.filter(function(ev){ return kgGenreHit(ev, def) && !isEnded(ev); }).length;
-    });
-    els.genreCnt.textContent="開催予定・開催中 "+gTotal.toLocaleString()+"件（ジャンル切替）";
-  }
   if(els.themeCntBday) els.themeCntBday.textContent="開催予定 "+cnt("bday")+"件";
   if(els.themeCntOneman) els.themeCntOneman.textContent="開催予定 "+cnt("oneman")+"件";
   if(els.themeCntAnniv) els.themeCntAnniv.textContent="開催予定 "+cnt("anniv")+"件";
@@ -34441,6 +34498,82 @@ function kgStageDetailHTML(ev){
     + '</div></section>';
 }
 
+function kgStageVenueMatch(ev, key){
+  if(!ev || !key) return false;
+  var prof=venueProfileFor(ev.venue||"");
+  var target=venueProfileFor(key);
+  if(prof && target && prof._key===target._key) return true;
+  return stripVenueSuffix(ev.venue||"")===stripVenueSuffix(key);
+}
+function kgStageTheaterHTML(def, today){
+  var key=genreTheater, prof=venueProfileFor(key);
+  var name=stripVenueSuffix((prof && (prof.n||prof._key)) || key);
+  var evs=allEvents.filter(function(ev){ return kgGenreHit(ev, def) && kgStageVenueMatch(ev, key); });
+  var upcoming=evs.filter(function(ev){ return !isEnded(ev); })
+    .sort(function(a,b){ return String(a.date).localeCompare(String(b.date)) || ((a.startMin==null?99999:a.startMin)-(b.startMin==null?99999:b.startMin)); });
+  var ongoing=upcoming.filter(function(ev){ return kgGenreFocusHit(ev, def, "today", today); });
+  var past=evs.filter(function(ev){ return isEnded(ev); })
+    .sort(function(a,b){ return String(b.dateEnd||b.date).localeCompare(String(a.dateEnd||a.date)); });
+  var entry=null, sameArea=[];
+  (typeof buildVenues==="function"? buildVenues() : []).forEach(function(it){
+    var levels=kgVenueGroupLevels(it);
+    var rec={name:stripVenueSuffix(it.name||""), venueKey:it.name, prefecture:levels[0]?levels[0].label:"", area:levels[1]?levels[1].label:"", profile:it.profile||null};
+    var isTarget=(prof && it.profile && it.profile._key===prof._key) || stripVenueSuffix(it.name||"")===name;
+    if(isTarget && !entry) entry=rec;
+    else sameArea.push(rec);
+  });
+  if(entry){
+    sameArea=sameArea.filter(function(r){
+      if(r.prefecture!==entry.prefecture || r.area!==entry.area) return false;
+      var parts=r.profile? venueGenreParts(r.profile) : {form:"",sub:""};
+      var gt=(parts.form||"")+" "+(parts.sub||"")+" "+((r.profile&&r.profile.gn)||"")+" "+((r.profile&&r.profile.gs)||"");
+      return /劇場|寄席|演芸|大衆演劇|舞台|小屋/.test(gt) || /劇場|寄席/.test(r.name)
+        || allEvents.some(function(ev){ return kgGenreHit(ev, def) && kgStageVenueMatch(ev, r.venueKey); });
+    }).slice(0,12);
+  } else sameArea=[];
+  var genreText="";
+  if(prof){ var vp2=venueGenreParts(prof); genreText=genrePath(vp2.form, vp2.sub); }
+  var rows="";
+  if(entry && (entry.prefecture||entry.area)) rows+='<dt>地域</dt><dd>'+esc([entry.prefecture,entry.area].filter(Boolean).join(" ・ "))+'</dd>';
+  if(genreText) rows+='<dt>施設ジャンル</dt><dd>'+esc(genreText)+'</dd>';
+  if(prof && prof.ad) rows+='<dt>住所</dt><dd>'+esc(prof.ad)+'</dd>';
+  if(prof && prof.ac) rows+='<dt>アクセス</dt><dd>'+esc(prof.ac)+'</dd>';
+  if(prof && prof.cp) rows+='<dt>収容人数</dt><dd>'+esc(prof.cp)+'</dd>';
+  if(prof && prof.hr) rows+='<dt>営業時間</dt><dd>'+esc(prof.hr)+'</dd>';
+  if(prof && prof.tp) rows+='<dt>施設種別</dt><dd>'+esc(prof.tp)+'</dd>';
+  var links="";
+  if(prof && prof.ws) links+='<a href="'+esc(prof.ws)+'" target="_blank" rel="noopener">公式サイト</a>';
+  if(prof && prof.x) links+='<a href="'+esc(prof.x)+'" target="_blank" rel="noopener">X</a>';
+  if(prof && prof.ig) links+='<a href="'+esc(prof.ig)+'" target="_blank" rel="noopener">Instagram</a>';
+  var h='<section class="stage-theater-head" aria-label="劇場ページ">'
+    + '<p class="stage-kicker" style="color:var(--stage-c)">THEATER</p>'
+    + '<h3 class="stage-theater-name">'+esc(name)+'</h3>'
+    + (prof && prof.sm? '<p class="stage-theater-meta">'+esc(prof.sm)+'</p>' : "")
+    + (rows? '<dl class="detail">'+rows+'</dl>' : '<p class="stage-theater-meta">会場データベースに住所・アクセス等の登録がまだありません。</p>')
+    + '<p class="stage-theater-meta">公演中 '+ongoing.length.toLocaleString()+'件 ・ 開催予定・開催中 '+upcoming.length.toLocaleString()+'件 ・ 過去公演 '+past.length.toLocaleString()+'件（'+esc(def.label)+'）</p>'
+    + '<div class="stage-theater-actions"><button type="button" data-stage-theater-back>← 劇場一覧へ戻る</button>'
+    + '<button type="button" data-stage-venue="'+esc(key)+'">会場プロフィール</button>'+links+'</div></section>';
+  h+='<section class="stage-sec" id="stageTheaterUpcoming"><div class="stage-sec-head"><h3>公演中・今後の公演<span class="stage-sec-en">UPCOMING</span></h3></div>'
+    + (upcoming.length? '<div class="stage-grid">'+upcoming.slice(0,24).map(function(ev){ return kgStageCardHTML(ev, def, today); }).join("")+'</div>'
+       + (upcoming.length>24? '<p class="stage-sec-note">ほか '+(upcoming.length-24).toLocaleString()+'件は下のすべての公演に出ます。</p>' : "")
+       : '<div class="stage-empty">この劇場の開催予定・開催中の公演は、掲載データの中にまだありません。</div>')
+    + '</section>';
+  h+='<section class="stage-sec" id="stageTheaterPast"><div class="stage-sec-head"><h3>過去公演<span class="stage-sec-en">PAST</span></h3></div>'
+    + (past.length? '<div class="stage-cal">'+past.slice(0,20).map(function(ev){
+        return '<button type="button" class="stage-cal-row" data-stage-ev="'+esc(ev.id)+'"><span class="stage-cal-date">'+esc(fmtDate(ev.date))+'</span>'
+          + '<span class="stage-cal-main"><span class="stage-cal-title">'+esc(ev.title)+'</span>'
+          + '<span class="stage-cal-sub" style="display:block">'+esc([kgGenreHeadOf(ev,def), dateLabel(ev)].filter(Boolean).join(" ・ "))+'</span></span></button>';
+      }).join("")+'</div>'+(past.length>20? '<p class="stage-sec-note">ほか '+(past.length-20).toLocaleString()+'件の過去公演があります。</p>' : "")
+       : '<div class="stage-empty">この劇場の過去公演は、掲載データの中にまだありません。</div>')
+    + '</section>';
+  if(sameArea.length){
+    h+='<section class="stage-sec" id="stageSameArea"><div class="stage-sec-head"><h3>同じエリアの劇場<span class="stage-sec-en">NEARBY THEATERS</span></h3></div>'
+      + '<div class="stage-same-area">'+sameArea.map(function(r){
+          return '<button type="button" data-stage-theater="'+esc(r.venueKey)+'">'+esc(r.name)+'</button>';
+        }).join("")+'</div></section>';
+  }
+  return h;
+}
 function renderGenreChrome(){
   if(els.genreHero) els.genreHero.classList.toggle("hidden", view!=="genre");
   if(view!=="genre") return;
@@ -34448,7 +34581,9 @@ function renderGenreChrome(){
   if(els.genreHero) els.genreHero.setAttribute("data-genre", def.key);
   var site=document.getElementById("genreSite");
   if(!site) return;
-  var sig=def.key+"|"+genreMonth+"|"+genreFocus+"|"+genreArea+"|"+genrePrice+"|"+genreVenueFilter+"|"+today+"|"+allEvents.length+"|"+(window.__kgDataAt||0)+"|"+(showEnded?1:0);
+  var sig=def.key+"|"+genreMonth+"|"+genreFocus+"|"+genreArea+"|"+genreSubArea+"|"+genreCat+"|"+genreDate+"|"+genreQuery+"|"+genrePrice+"|"+genreVenueFilter+"|"+genreTheater+"|"+today+"|"+allEvents.length+"|"+(window.__kgDataAt||0)+"|"+(showEnded?1:0);
+  var kgGenreFocusRestore=(document.activeElement && document.activeElement.id==="genreSearchInput")
+    ? {start:document.activeElement.selectionStart, end:document.activeElement.selectionEnd} : null;
   if(sig===kgGenreSiteSig && site.innerHTML) return;
   kgGenreSiteSig=sig;
   var counts={}, mine=[];
@@ -34468,7 +34603,7 @@ function renderGenreChrome(){
     + '<p class="stage-kicker">'+esc(def.kicker||"KANSAI STAGE GUIDE")+'</p>'
     + '<h2 class="stage-site-name">'+esc(def.site||def.title)+'</h2>'
     + '<p class="stage-lead">'+esc(def.desc)+'</p></div>'
-    + '<button type="button" class="stage-back" id="genreBackBtn">← 特集の一覧へ</button></div>'
+    + '<button type="button" class="stage-back" id="genreBackBtn">'+(genreTheater? "← 劇場一覧へ" : "← 戻る")+'</button></div>'
     + '<div class="stage-stats" id="genreStats">'
     + '<span class="stage-stat"><b>'+(counts[def.key]||0).toLocaleString()+'</b>開催予定・開催中</span>'
     + '<span class="stage-stat"><b>'+secs.today.length.toLocaleString()+'</b>'+esc(def.secToday)+'</span>'
@@ -34490,30 +34625,93 @@ function renderGenreChrome(){
         return '<button type="button" class="genre-chip" data-genre-focus="'+fl[0]+'" aria-pressed="'+(genreFocus===fl[0])+'">'+esc(fl[1])+'</button>';
       }).join("")
     + '</nav></div>';
-  /* 専門ページ専用検索・絞り込み */
+  /* 専門ページ専用検索・絞り込み（v1130）: カテゴリ・地域（府県→エリア）・
+     劇場・月・日付・状態・料金・キーワードを組み合わせ、条件はチップで外せる */
+  var prefOrder=["大阪府","京都府","兵庫県","滋賀県","奈良県","和歌山県"];
   var areaCounts={};
   mine.forEach(function(ev){ var a=String(ev.prefecture||""); if(a) areaCounts[a]=(areaCounts[a]||0)+1; });
-  var areaList=Object.keys(areaCounts).sort(function(a,b){ return areaCounts[b]-areaCounts[a]; }).slice(0,8);
+  var areaList=Object.keys(areaCounts).sort(function(a,b){
+    var ia=prefOrder.indexOf(a), ib=prefOrder.indexOf(b);
+    if(ia<0) ia=99; if(ib<0) ib=99; return ia-ib || a.localeCompare(b,"ja");
+  });
+  var subCounts={};
+  if(genreArea!=="all") mine.forEach(function(ev){
+    if(String(ev.prefecture||"")!==genreArea) return;
+    var sa=String(ev.area||""); if(sa) subCounts[sa]=(subCounts[sa]||0)+1;
+  });
+  var subList=Object.keys(subCounts).sort(function(a,b){ return a.localeCompare(b,"ja"); }).slice(0,16);
+  var catOpts=kgGenreCatOptions(def, mine);
+  var filteredMine=mine.filter(function(ev){
+    if(!kgGenreMonthHit(ev, genreMonth, today)) return false;
+    if(!kgGenreFocusHit(ev, def, genreFocus, today)) return false;
+    if(genreCat!=="all" && !kgGenreCatHit(ev, def, genreCat)) return false;
+    if(genreArea!=="all" && String(ev.prefecture||"")!==genreArea && String(ev.area||"")!==genreArea) return false;
+    if(genreSubArea!=="all" && String(ev.area||"")!==genreSubArea) return false;
+    if(genreDate && !(String(ev.date||"")<=genreDate && genreDate<=String(ev.dateEnd||ev.date||""))) return false;
+    if(genreVenueFilter && !kgStageVenueMatch(ev, genreVenueFilter)) return false;
+    if(genrePrice!=="all" && !kgGenrePriceHit(priceClassOf(ev), genrePrice)) return false;
+    if(genreQuery && !kgGenreQueryHit(searchHay(ev), normSearch(genreQuery))) return false;
+    return true;
+  });
+  var activeFilters=[];
+  if(genreCat!=="all") activeFilters.push(["cat","カテゴリ："+genreCat]);
+  if(genreArea!=="all") activeFilters.push(["area","地域："+genreArea]);
+  if(genreSubArea!=="all") activeFilters.push(["subarea","エリア："+genreSubArea]);
+  if(genreMonth!=="all") activeFilters.push(["month","月："+(genreMonth==="this"?"今月":"来月")]);
+  if(genreDate) activeFilters.push(["date","日付："+genreDate]);
+  if(genreFocus!=="all") activeFilters.push(["focus","状態："+(genreFocus==="today"?def.secToday:genreFocus==="week"?def.secWeek:def.secClosing)]);
+  if(genreVenueFilter) activeFilters.push(["venue","劇場："+stripVenueSuffix(genreVenueFilter)]);
+  if(genrePrice!=="all") activeFilters.push(["price","料金："+(genrePrice==="free"?"無料":"有料")]);
+  if(genreQuery) activeFilters.push(["query","検索："+genreQuery]);
   h+='<div class="stage-search" role="search" aria-label="'+esc(def.site)+'内検索">'
     + '<div class="stage-search-row"><input type="search" class="stage-search-input" id="genreSearchInput" '
     + 'placeholder="公演名・'+esc(def.key==="comedy"? "芸人" : def.key==="nmb48"? "チーム・公演名" : "劇団")+'・キャスト・劇場で検索" '
     + 'value="'+esc(genreQuery)+'" autocomplete="off" enterkeyhint="search">'
     + '<button type="button" class="stage-search-clear" data-genre-clear>条件をクリア</button></div>'
-    + '<p class="stage-filter-label">エリアで絞る</p><nav class="stage-nav" aria-label="エリア">'
+    + '<p class="stage-filter-label">'+(def.key==="nmb48"?"チームで絞る":"カテゴリで絞る")+'</p><nav class="stage-nav" aria-label="カテゴリ">'
+    + '<button type="button" class="genre-chip" data-genre-cat="all" aria-pressed="'+(genreCat==="all")+'">すべて</button>'
+    + catOpts.map(function(c){
+        return '<button type="button" class="genre-chip" data-genre-cat="'+esc(c.key)+'" aria-pressed="'+(genreCat===c.key)+'">'
+          + esc(c.key)+'<span class="cnt">'+c.count.toLocaleString()+'</span></button>';
+      }).join("")
+    + '</nav>'
+    + '<p class="stage-filter-label">地域で絞る（府県）</p><nav class="stage-nav" aria-label="府県">'
     + '<button type="button" class="genre-chip" data-genre-area="all" aria-pressed="'+(genreArea==="all")+'">すべて</button>'
     + areaList.map(function(a){
         return '<button type="button" class="genre-chip" data-genre-area="'+esc(a)+'" aria-pressed="'+(genreArea===a)+'">'
           + esc(a)+'<span class="cnt">'+areaCounts[a].toLocaleString()+'</span></button>';
       }).join("")
     + '</nav>'
+    + (subList.length? '<p class="stage-filter-label">エリアで絞る</p><nav class="stage-nav" aria-label="エリア">'
+      + '<button type="button" class="genre-chip" data-genre-subarea="all" aria-pressed="'+(genreSubArea==="all")+'">すべて</button>'
+      + subList.map(function(a){
+          return '<button type="button" class="genre-chip" data-genre-subarea="'+esc(a)+'" aria-pressed="'+(genreSubArea===a)+'">'
+            + esc(a)+'<span class="cnt">'+subCounts[a].toLocaleString()+'</span></button>';
+        }).join("")+'</nav>' : "")
+    + '<p class="stage-filter-label">日付で絞る</p><nav class="stage-nav" aria-label="日付">'
+    + '<input type="date" class="stage-date-input" id="genreDateInput" value="'+esc(genreDate)+'" aria-label="公演日">'
+    + (genreDate? '<button type="button" class="genre-chip" data-genre-remove="date" aria-pressed="true">'+esc(genreDate)+' ×</button>' : "")
+    + '</nav>'
     + '<p class="stage-filter-label">料金で絞る</p><nav class="stage-nav" aria-label="料金">'
     + [["all","すべて"],["free","無料"],["paid","有料"]].map(function(pr){
         return '<button type="button" class="genre-chip" data-genre-price="'+pr[0]+'" aria-pressed="'+(genrePrice===pr[0])+'">'+pr[1]+'</button>';
       }).join("")
-    + (genreVenueFilter? '<button type="button" class="genre-chip" data-genre-venue-clear aria-pressed="true">劇場：'+esc(stripVenueSuffix(genreVenueFilter))+' ×</button>' : "")
     + '</nav>'
-    + '<p class="stage-result-count" id="genreResultCount">状態・月・エリア・料金・劇場とキーワードを組み合わせて絞れます。読み・別名・検索辞書も効きます。</p>'
+    + (activeFilters.length? '<div class="stage-active-filters" aria-label="適用中の絞り込み条件">'
+      + activeFilters.map(function(f){
+          return '<button type="button" class="genre-chip" data-genre-remove="'+f[0]+'" aria-pressed="true">'+esc(f[1])+' ×</button>';
+        }).join("")+'</div>' : "")
+    + '<p class="stage-result-count" id="genreResultCount">絞り込み結果 '+filteredMine.length.toLocaleString()+'件（開催予定・開催中）。カテゴリ・地域・劇場・月・日付・状態・料金・キーワードを組み合わせられます。読み・別名・検索辞書も効きます。</p>'
     + '</div>';
+  if(genreTheater){
+    h+=kgStageTheaterHTML(def, today);
+    h+='<section class="stage-sec" id="stageAll"><div class="stage-sec-head"><h3>すべての公演'
+      + '<span class="stage-sec-en">ALL</span></h3>'
+      + '<span class="stage-sec-note">検索・絞り込み・並び替えは下の一覧に効きます</span></div></section>';
+    site.innerHTML=h;
+    if(kgGenreFocusRestore){ var gi0=document.getElementById("genreSearchInput"); if(gi0){ gi0.focus(); try{ gi0.setSelectionRange(kgGenreFocusRestore.start, kgGenreFocusRestore.end); }catch(e){} } }
+    return;
+  }
   /* 探し方入口 */
   h+='<div class="stage-find" role="group" aria-label="探し方">'
     + '<button type="button" data-stage-jump="stageVenueIndex">'+esc(def.venueLabel||"劇場で探す")+'<small>劇場ごとの公演一覧へ</small></button>'
@@ -34631,6 +34829,7 @@ function renderGenreChrome(){
             + ((v.address||v.access)? '<span class="stage-venue-meta">'+esc([v.address, v.access].filter(Boolean).join(" ・ "))+'</span>' : "")
             + '<span class="stage-venue-counts">公演中 '+v.ongoing.toLocaleString()+'件 ・ 開催予定・開催中 '+v.total.toLocaleString()+'件</span>'
             + '<span class="stage-venue-actions">'
+            + '<button type="button" data-stage-theater="'+esc(v.venueKey)+'">劇場ページ</button>'
             + '<button type="button" data-stage-venue="'+esc(v.venueKey)+'">会場プロフィール</button>'
             + '<button type="button" data-genre-venue-filter="'+esc(v.venueKey)+'">この劇場の公演だけ</button>'
             + '</span></div>';
@@ -34700,6 +34899,7 @@ function renderGenreChrome(){
       + '<span class="stage-sec-note">検索・絞り込み・並び替えは下の一覧に効きます</span></div></section>';
   }
   site.innerHTML=h;
+  if(kgGenreFocusRestore){ var gi1=document.getElementById("genreSearchInput"); if(gi1){ gi1.focus(); try{ gi1.setSelectionRange(kgGenreFocusRestore.start, kgGenreFocusRestore.end); }catch(e){} } }
 }
 (function(){
   var list=document.getElementById("specialsList");
@@ -34715,9 +34915,51 @@ function renderGenreChrome(){
   if(bb) bb.addEventListener("click", function(){ view="specials"; render(); window.scrollTo({top:0, behavior:"smooth"}); });
   var gh=document.getElementById("genreHero");
   if(gh) gh.addEventListener("click", function(e){
-    if(e.target.closest("#genreBackBtn")){ view="specials"; render(); window.scrollTo({top:0, behavior:"smooth"}); return; }
+    if(e.target.closest("#genreBackBtn") || e.target.closest("[data-stage-theater-back]")){
+      if(genreTheater){
+        genreTheater=""; genreVenueFilter=""; kgGenreSiteSig="";
+        try{ history.pushState(null,"",location.pathname+location.search+kgStageHashFor(genreKey,"")); }catch(err){}
+        render(); window.scrollTo(0,0);
+        var vi=document.getElementById("stageVenueIndex"); if(vi) vi.scrollIntoView({block:"start"});
+        return;
+      }
+      var back2=genreReturnView && genreReturnView!=="genre" ? genreReturnView : "home";
+      var bt2=document.querySelector('.view-tab[data-view="'+back2+'"]');
+      if(bt2) bt2.click(); else { view=back2; render(); }
+      return;
+    }
+    var thb=e.target.closest("[data-stage-theater]");
+    if(thb){
+      genreTheater=thb.getAttribute("data-stage-theater")||"";
+      genreVenueFilter=genreTheater; kgGenreSiteSig="";
+      try{ history.pushState(null,"",location.pathname+location.search+kgStageHashFor(genreKey,genreTheater)); }catch(err){}
+      render(); window.scrollTo(0,0); return;
+    }
     var kc=e.target.closest("[data-genre-key]");
-    if(kc){ genreKey=kgGenreDef(kc.getAttribute("data-genre-key")).key; genreFocus="all"; genreMonth="all"; genreQuery=""; genreArea="all"; genrePrice="all"; genreVenueFilter=""; kgGenreSiteSig=""; render(); window.scrollTo(0,0); return; }
+    if(kc){
+      genreKey=kgGenreDef(kc.getAttribute("data-genre-key")).key;
+      kgGenreResetFilters(); kgGenreSiteSig="";
+      try{ history.pushState(null,"",location.pathname+location.search+kgStageHashFor(genreKey,"")); }catch(err){}
+      render(); window.scrollTo(0,0); return;
+    }
+    var rm=e.target.closest("[data-genre-remove]");
+    if(rm){
+      var rk=rm.getAttribute("data-genre-remove");
+      if(rk==="cat") genreCat="all";
+      else if(rk==="area"){ genreArea="all"; genreSubArea="all"; }
+      else if(rk==="subarea") genreSubArea="all";
+      else if(rk==="month") genreMonth="all";
+      else if(rk==="date") genreDate="";
+      else if(rk==="focus") genreFocus="all";
+      else if(rk==="venue"){ genreVenueFilter=""; genreTheater=""; }
+      else if(rk==="price") genrePrice="all";
+      else if(rk==="query") genreQuery="";
+      kgGenreSiteSig=""; render(); return;
+    }
+    var gc=e.target.closest("[data-genre-cat]");
+    if(gc){ genreCat=gc.getAttribute("data-genre-cat")||"all"; kgGenreSiteSig=""; render(); return; }
+    var gs=e.target.closest("[data-genre-subarea]");
+    if(gs){ genreSubArea=gs.getAttribute("data-genre-subarea")||"all"; kgGenreSiteSig=""; render(); return; }
     var mc=e.target.closest("[data-genre-month]");
     if(mc){ genreMonth=mc.getAttribute("data-genre-month"); render(); return; }
     var fc=e.target.closest("[data-genre-focus]");
@@ -34725,7 +34967,7 @@ function renderGenreChrome(){
       var all=document.getElementById("stageAll"); if(all) all.scrollIntoView({behavior:"smooth", block:"start"});
       return; }
     var ga=e.target.closest("[data-genre-area]");
-    if(ga){ genreArea=ga.getAttribute("data-genre-area")||"all"; kgGenreSiteSig=""; render(); return; }
+    if(ga){ genreArea=ga.getAttribute("data-genre-area")||"all"; genreSubArea="all"; kgGenreSiteSig=""; render(); return; }
     var gp=e.target.closest("[data-genre-price]");
     if(gp){ genrePrice=gp.getAttribute("data-genre-price")||"all"; kgGenreSiteSig=""; render(); return; }
     if(e.target.closest("[data-genre-venue-clear]")){ genreVenueFilter=""; kgGenreSiteSig=""; render(); return; }
@@ -34734,7 +34976,9 @@ function renderGenreChrome(){
       var all3=document.getElementById("stageAll"); if(all3) all3.scrollIntoView({behavior:"smooth", block:"start"});
       return; }
     if(e.target.closest("[data-genre-clear]")){
-      genreQuery=""; genreArea="all"; genrePrice="all"; genreVenueFilter=""; genreFocus="all"; genreMonth="all";
+      var keepTheater=genreTheater;
+      kgGenreResetFilters();
+      genreTheater=keepTheater; genreVenueFilter=keepTheater;
       kgGenreSiteSig=""; render(); return;
     }
     var jp=e.target.closest("[data-stage-jump]");
@@ -34771,13 +35015,15 @@ function renderGenreChrome(){
       kgGenreComposing=false; genreQuery=e.target.value||""; render();
     });
     gh.addEventListener("input", function(e){
+      if(e.target && e.target.id==="genreDateInput"){
+        genreDate=e.target.value||""; kgGenreSiteSig=""; render(); return;
+      }
       if(!e.target || e.target.id!=="genreSearchInput" || kgGenreComposing) return;
       genreQuery=e.target.value||"";
       clearTimeout(kgGenreSearchTimer);
       kgGenreSearchTimer=setTimeout(function(){
         render();
-        var rc=document.getElementById("genreResultCount");
-        if(rc) rc.textContent=genreQuery? "「"+genreQuery+"」の検索結果は下の「すべての公演」に表示しています。" : "状態・月・エリア・料金・劇場とキーワードを組み合わせて絞れます。読み・別名・検索辞書も効きます。";
+        /* 件数は renderGenreChrome が絞り込み結果として出し直す */
       }, 220);
     });
   }

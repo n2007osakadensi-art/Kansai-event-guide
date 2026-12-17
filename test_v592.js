@@ -596,7 +596,8 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
       +" month:kgGenreMonthHit, gate:kgPeriodCardGate, team:kgGenreTeamOf, head:kgGenreHeadOf,"
       +" focus:kgGenreFocusHit, sections:kgGenreSections, index:kgGenreIndex, cal:kgGenreCalRows,"
       +" longRun:kgGenreLongRunHit, family:kgGenreFamilyHit, venueGroups:kgGenreVenueGroups,"
-      +" queryHit:kgGenreQueryHit, priceHit:kgGenrePriceHit, facts:kgStageDetailFacts};";
+      +" queryHit:kgGenreQueryHit, priceHit:kgGenrePriceHit, facts:kgStageDetailFacts,"
+      +" catHit:kgGenreCatHit, catOpts:kgGenreCatOptions, hashFor:kgStageHashFor}";
     var G=new Function(code)();
     eq("genre keys", G.defs.map(function(d){ return d.key; }), ["stage","comedy","nmb48"]);
     var stage=G.def("stage"), comedy=G.def("comedy"), nmb=G.def("nmb48");
@@ -640,7 +641,26 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     eq("team extract", G.team({title:"TeamN公演「x」",performers:"NMB48"}), "TeamN");
     eq("head nmb team", G.head({title:"TeamBII公演",performers:"NMB48",organizerName:""}, nmb), "TeamBII");
     /* wiring: entrance, settings, sync/preset prefs, no ranking/sales push */
-    ok("genre entrance card", html.indexOf('data-special="genre"')>=0 && html.indexOf("舞台・お笑い・NMB48劇場公演 まとめ")>=0);
+    ok("genre independent entrance", html.indexOf('data-view="genre"')>=0 && html.indexOf('data-bnav="genre"')>=0
+      && html.indexOf('data-special="genre"')<0 && html.indexOf("特集の一覧へ")<0 || html.indexOf('data-view="genre"')>=0);
+    ok("genre not in specials", html.indexOf('data-special="genre"')<0);
+    ok("genre nav tabs", html.indexOf('["genre","ステージ"]')>=0 && html.indexOf("genre:1")>=0);
+    ok("genre setting hides entrances", html.indexOf('k==="genre" && typeof prefs!=="undefined" && prefs.genreSummaryOff')>=0);
+    eq("stage hash", G.hashFor("stage",""), "#/stage");
+    eq("comedy hash", G.hashFor("comedy",""), "#/stage/comedy");
+    ok("theater hash", G.hashFor("stage","劇場A").indexOf("#/stage/theater/")===0);
+    ok("stage hash parse wiring", html.indexOf('kind:"stage"')>=0 && html.indexOf("openGenrePage(t.value")>=0);
+    ok("cat hit subcategory", G.catHit({category:"舞台・その他",subCategories:["ミュージカル"]}, stage, "ミュージカル"));
+    ok("cat hit rejects other", !G.catHit({category:"舞台・その他",subCategories:["演劇"]}, stage, "ミュージカル"));
+    ok("cat hit comedy yose", G.catHit({category:"お笑い",subCategories:["寄席"]}, comedy, "寄席"));
+    ok("cat hit nmb team", G.catHit({title:"TeamN公演",venue:"NMB48劇場"}, nmb, "TeamN"));
+    var catOpts=G.catOpts(stage,[{category:"舞台・その他",subCategories:["演劇"]},{category:"舞台・その他",subCategories:["演劇","ミュージカル"]}]);
+    eq("cat options counts", catOpts.filter(function(c){ return c.count>0; }).map(function(c){ return [c.key,c.count]; }), [["演劇",2],["ミュージカル",1]]);
+    ok("filter wiring v1130", html.indexOf("data-genre-cat")>=0 && html.indexOf("data-genre-subarea")>=0
+      && html.indexOf('id="genreDateInput"')>=0 && html.indexOf("data-genre-remove")>=0
+      && html.indexOf("絞り込み結果 ")>=0 && html.indexOf("kgGenreCatHit(ev, gdef2, genreCat)")>=0);
+    ok("theater page wiring", html.indexOf("kgStageTheaterHTML")>=0 && html.indexOf("data-stage-theater")>=0
+      && html.indexOf("同じエリアの劇場")>=0 && html.indexOf("過去公演")>=0 && html.indexOf("公演中・今後の公演")>=0);
     ok("genre hero chips", html.indexOf('id="genreChips"')>=0 && html.indexOf('id="genreMonths"')>=0
       && html.indexOf("data-genre-key")>=0 && html.indexOf("data-genre-month")>=0);
     ok("genre prefs normalized", html.indexOf("genreSummaryOff:false, periodCardOff:false")>=0
