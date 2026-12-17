@@ -50,7 +50,7 @@ Arena AI型（入力はテキスト、出力はファイル）の外部AI向け�
     "音楽": "#00897b"
   },
   "card": {                    // イベントカード
-    "style": "ticket",         // standard / ticket（半券風）/ folder（フォルダタブ型）/ photo（写真大）
+    "style": "ticket",         // standard / ticket（半券風）/ folder（フォルダタブ型）/ photo（写真大）/ live（横型リスト・白地＋赤）
     "radius": 10,              // 角丸 0〜28
     "density": "normal",       // compact / normal / roomy
     "photoRatio": "4/3",       // 4/3 / 3/2 / 1/1 / 3/4 / 16/9
@@ -67,8 +67,8 @@ Arena AI型（入力はテキスト、出力はファイル）の外部AI向け�
   },
   "surfaces": {                // 面ごとの指定。指定した項目だけが効きます
     "card":      { "style": "ticket", "bg": "#fffdf5", "ink": "#26221a", "muted": "#6d6455", "line": "#e3d9c2", "accent": "#d81b60", "accentInk": "#ffffff", "radius": 10, "borderWidth": 2, "shadow": "soft" },
-    "detail":    { "style": "ticket" },   // イベント詳細の見出し部。standard / ticket / folder / photo
-    "profile":   { "style": "folder" },   // アーティスト・会場プロフィール。standard / ticket / folder / photo
+    "detail":    { "style": "ticket" },   // イベント詳細の見出し部。standard / ticket / folder / photo / live
+    "profile":   { "style": "folder" },   // アーティスト・会場プロフィール。standard / ticket / folder / photo / live
     "member":    { "style": "card" },     // メンバー行。standard / card / photo
     "heading":   { "style": "tab", "bg": "#d81b60", "ink": "#ffffff" },  // 見出し・タブ。standard / tab / pill / bar
     "button":    { "style": "pill" },     // ボタン。standard / pill / square / outline

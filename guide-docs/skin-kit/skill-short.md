@@ -18,7 +18,7 @@
   "css": ".card .ev-title{letter-spacing:.02em}"
 }
 
-選択肢: card.style = standard/ticket/folder/photo、density = compact/normal/roomy、
+選択肢: card.style = standard/ticket/folder/photo/live、density = compact/normal/roomy、
 photoRatio = 4/3・3/2・1/1・3/4・16/9、shadow = none/soft/strong、member.cols = 0/2/3/4、
 background.pattern = none/gradient/dots/stripes/grid/diagonal、
 typography.family = system/rounded/serif/mono/pop、scale = 0.85〜1.2。
