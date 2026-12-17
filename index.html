@@ -2400,7 +2400,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1099';
+  window.__kgShell='v1100';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -13995,34 +13995,58 @@ if(kgInPanelFrame() && document.body){ document.body.classList.add("kg-in-panel"
    一覧で確認できる。開く・編集・今すぐ確認・表示取消つき */
 /* 反映待ちの正しい待機状態（v888）: シート由来データと突合し、反映済みは外し、
    残るものには「なぜ待っているか」を出す。データ未読込のときは判定しない */
-function kgPendingReason(p){
+function kgPendPayloadOf(p){
+  if(!p) return null;
+  if(p.payload) return p.payload;
+  /* 旧版の削除反映待ちはpayloadを保存しておらず再送できず滞留した
+     （2026-12-17 YOLOZ削除）。対象IDと表示情報から再送用に復元する */
+  if(p.kind==="delete" && p.targetId){
+    var ev=p.ev||{};
+    return {kind:"delete", targetId:String(p.targetId), title:ev.title||"", date:ev.date||"", venue:ev.venue||"", submitter:"admin", _subject:"【イベント削除】"+(ev.title||"")};
+  }
+  return null;
+}
+function kgPendingStatus(p){
   var src=(typeof lastSheetEvents!=="undefined" && lastSheetEvents) || [];
-  if(!src.length) return "データ読み込み中（判定保留）";
-  if(p.kind==="delete" && p.targetId) return "対象イベントがまだシートにあります";
+  var kindLabel=(p.kind==="edit"?"変更":p.kind==="delete"?"削除":"新規");
+  if(src.length<=100) return {state:"checking", label:"確認中", reason:"シートデータを読み込んでいます。読み込み後に自動で判定します", next:"判定が終わるまでお待ちください"};
+  var resendN=p.resendCount||0;
+  var canResend=!!kgPendPayloadOf(p);
+  var nextTxt=!canResend? "再送用データが無いため要確認です" : (resendN>=3? "自動再送の上限（3回）に達しました。「再送」ボタンで手動再送できます" : "未反映の間、自動で再送・再確認します（自動再送 "+resendN+"回／上限3回）");
+  if(p.kind==="delete" && p.targetId){
+    var still=src.some(function(ev){ return String(ev.id)===String(p.targetId); });
+    if(!still) return {state:"done", label:"反映済み（削除済み）", reason:"対象イベントはシートから消えています", next:"この項目は自動で一覧から外れます"};
+    var f0=p.ev||{};
+    var dup=src.some(function(ev){ return String(ev.id)!==String(p.targetId) && pendNormText(ev.title)===pendNormText(f0.title) && String(ev.date||"")===String(f0.date||""); });
+    return {state:(resendN>=3?"stuck":"waiting"), label:"未反映（削除できていない）", reason:"対象イベント（id "+p.targetId+"）がまだシートに残っています"+(dup?"。同じタイトル・日付の別レコードもあります":""), next:nextTxt};
+  }
   if(p.kind==="edit" && p.targetId){
     var base=null; for(var i=0;i<src.length;i++){ if(String(src[i].id)===String(p.targetId)){ base=src[i]; break; } }
-    if(!base) return "対象イベントがシートに見つかりません";
+    if(!base) return {state:"stuck", label:"未反映（対象が見つかりません）", reason:"対象イベント（id "+p.targetId+"）がシートにありません。削除済みかIDが変わった可能性があります", next:"要確認です。内容を確認してから再送してください"};
     var f=p.ev||{}, diff=[];
     if(pendNormText(base.title)!==pendNormText(f.title)) diff.push("タイトル");
     if(String(base.date||"")!==String(f.date||"")) diff.push("日付");
-    if(pendVenueKey(base.venue)!==pendVenueKey(f.venue)) diff.push("会場");
+    if(pendDateEndKey(base)!==pendDateEndKey(f)) diff.push("終了日");
+    if(!pendVenueMatch(base.venue,f.venue)) diff.push("会場");
     if(pendTimeKey(base.timeLabel)!==pendTimeKey(f.timeLabel)) diff.push("時刻");
     if(pendPriceKey(base.price)!==pendPriceKey(f.price)) diff.push("料金");
-    if(String(base.dateEnd||"")!==String(f.dateEnd||"")) diff.push("終了日");
-    var _pn=function(x){ return String(x||"").split(/[、,，\n\r／/｜|]/).map(function(p){return p.trim();}).filter(Boolean).sort().join("、"); };
+    var _pn=function(x){ return String(x||"").split(/[、,，\n\r／/｜|]/).map(function(q){return pendNormText(q);}).filter(Boolean).sort().join("、"); };
     if(_pn(base.performers)!==_pn(f.performers)) diff.push("出演者");
     if(f.description && pendNormText(base.description)!==pendNormText(f.description)) diff.push("詳細文");
     if(f.imagesTouched && f.imageCount>0){
       var _n=0; try{ _n=eventImageList(base).length; }catch(e){ _n=base.imageUrl?1:0; }
       if(_n<f.imageCount) diff.push("画像（シート"+_n+"枚／送信"+f.imageCount+"枚）");
     }
-    return diff.length? ("掲載済み・シート側と違う項目："+diff.join("・")) : "掲載済み・主要項目は一致（判定の差で待機中）";
+    if(!diff.length) return {state:"checking", label:"確認中（主要項目は反映済み）", reason:"タイトル・日付・会場・時刻・料金・出演者はシートと一致しています。詳細・画像の確認が終わると自動で外れます", next:"自動で再確認します"};
+    return {state:(resendN>=3?"stuck":"waiting"), label:"未反映（変更）", reason:"シート側と違う項目："+diff.join("・"), next:nextTxt};
   }
   var _f=p.ev||{};
+  var reflected=src.some(function(ev){ return pendingReflectedIn(ev,_f); });
+  if(reflected) return {state:"done", label:"反映済み", reason:"同じタイトル・日付・会場の掲載がシートにあります", next:"この項目は自動で一覧から外れます"};
   var _same=src.some(function(ev){ return pendNormText(ev.title)===pendNormText(_f.title) && String(ev.date||"")===String(_f.date||""); });
-  if(_same) return "同じタイトル・日付の掲載はあります（会場表記か画像枚数の差で待機中）";
-  return "未掲載：シートに同じタイトル・日付・会場の掲載がまだありません";
+  return {state:(resendN>=3?"stuck":"waiting"), label:"未反映（新規）", reason:_same? "同じタイトル・日付の掲載はありますが、会場表記か画像枚数が送信内容と違います" : "シートに同じタイトル・日付・会場の掲載がまだありません", next:nextTxt};
 }
+function kgPendingReason(p){ var st=kgPendingStatus(p); return st.label+"："+st.reason; }
 function kgPendingRender(body){
   var allPend=loadPendings();
   var dataReady=(typeof lastSheetEvents!=="undefined" && lastSheetEvents && lastSheetEvents.length>100);
@@ -14039,15 +14063,17 @@ function kgPendingRender(body){
   if(!list.length) h+='<p style="color:var(--muted);line-height:1.7">反映待ちの送信はありません。送信したものがガイドへ反映されると、ここから消えます。</p>';
   list.forEach(function(p){
     var done=window.KGPendingReflected? KGPendingReflected(p):false;
+    var st=kgPendingStatus(p); if(done && st.state!=="done") st={state:"done",label:"反映済み",reason:st.reason,next:"この項目は自動で一覧から外れます"};
     var d=new Date(p.ts||0);
     h+='<div style="border-top:1px solid var(--line,#ddd);padding:8px 0">'
       +'<div style="font-size:13.5px;font-weight:700">'+esc((p.kind==="edit"?"修正：":p.kind==="delete"?"削除：":"新規：")+((p.ev&&p.ev.title)||""))+'</div>'
       +'<div style="font-size:12.5px;color:var(--muted)">'+esc((p.ev&&p.ev.date)||"")+' '+esc((p.ev&&p.ev.venue)||"")+'／送信 '+(d.getMonth()+1)+'/'+d.getDate()+' '+("0"+d.getHours()).slice(-2)+':'+("0"+d.getMinutes()).slice(-2)+'</div>'
-      +'<div style="font-size:12px;color:var(--muted);margin-top:2px">'+esc(kgPendingReason(p))+'</div>'
+      +'<div style="font-size:12px;color:var(--muted);margin-top:2px">'+esc(st.reason)+'</div>'
+      +'<div style="font-size:12px;color:var(--muted);margin-top:2px">次：'+esc(st.next)+'</div>'
       +(p.resendCount? '<div style="font-size:12px;color:var(--muted);margin-top:2px">自動再送 '+p.resendCount+'回'+(p.lastResendError? '／直近の失敗: '+esc(p.lastResendError) : '')+'</div>' : '')
-      +'<div style="display:flex;gap:6px;align-items:center;margin-top:5px;flex-wrap:wrap"><span style="font-size:12.5px;font-weight:800;color:'+(done?"#1a7f37":"#b26a00")+'">'+(done?"反映済み":"反映待ち")+'</span>'
+      +'<div style="display:flex;gap:6px;align-items:center;margin-top:5px;flex-wrap:wrap"><span style="font-size:12.5px;font-weight:800;color:'+(st.state==="done"?"#1a7f37":st.state==="stuck"?"#b92b37":st.state==="checking"?"#555":"#b26a00")+'">'+esc(st.label)+'</span>'
       +(p.targetId? '<button type="button" data-pend-open="'+esc(String(p.targetId))+'" style="min-height:34px">開く</button><button type="button" data-pend-edit="'+esc(String(p.targetId))+'" style="min-height:34px">編集</button>' : "")
-      +(p.payload && !done? '<button type="button" data-pend-resend="'+(p.ts||0)+'" style="min-height:34px">再送</button>' : "")
+      +(kgPendPayloadOf(p) && !done? '<button type="button" data-pend-resend="'+(p.ts||0)+'" style="min-height:34px">'+(p.kind==="delete"?"削除を再送":"再送")+'</button>' : "")
       +'<button type="button" data-pend-hide="'+(p.ts||0)+'" style="min-height:34px">一覧から隠す</button>'
       +'<button type="button" data-pend-cancel="'+(p.ts||0)+'" style="min-height:34px">仮表示も取り消す</button></div></div>';
   });
@@ -14060,9 +14086,9 @@ function kgPendingRender(body){
   body.querySelectorAll("[data-pend-resend]").forEach(function(b){ b.onclick=async function(){
     var ts=Number(b.getAttribute("data-pend-resend"));
     var entry=loadPendings().find(function(x){ return (x.ts||0)===ts; });
-    if(!entry || !entry.payload || !window.KGSendPayload) return;
+    if(!entry || !kgPendPayloadOf(entry) || !window.KGSendPayload) return;
     b.disabled=true; b.textContent="再送中…";
-    var res=await window.KGSendPayload(JSON.parse(JSON.stringify(entry.payload)));
+    var res=await window.KGSendPayload(JSON.parse(JSON.stringify(kgPendPayloadOf(entry))));
     if(res && res.ok){ b.textContent="再送済み"; try{ startNetworkLoad(true); }catch(e){} setTimeout(function(){ kgPendingRender(body); },4000); }
     else { b.disabled=false; b.textContent="再送"; if(typeof toast==="function") toast("再送できませんでした："+((res&&res.error)||"不明")); }
   }; });
@@ -14103,14 +14129,14 @@ async function kgPendAutoResend(){
   if(!window.KGSendPayload) return;
   var now=Date.now();
   var target=loadPendings().find(function(p){
-    return p && p.payload && (now-(p.ts||0))>5*60*1000
+    return p && kgPendPayloadOf(p) && (now-(p.ts||0))>5*60*1000
       && (p.resendCount||0)<3 && (now-(p.lastResendAt||0))>10*60*1000
       && !(window.KGPendingReflected && KGPendingReflected(p));
   });
   if(!target) return;
   kgPendResendBusy=true;
   try{
-    var res=await window.KGSendPayload(JSON.parse(JSON.stringify(target.payload)));
+    var res=await window.KGSendPayload(JSON.parse(JSON.stringify(kgPendPayloadOf(target))));
     var list=loadPendings().map(function(p){
       if((p.ts||0)===(target.ts||0)){ p.resendCount=(p.resendCount||0)+1; p.lastResendAt=Date.now(); p.lastResendError=(res&&res.ok)?"":((res&&res.error)||"送信結果不明"); }
       return p;
@@ -14143,6 +14169,11 @@ function kgPendWatch(){
 }
 window.addEventListener("kg:pending-change", function(){ setTimeout(kgPendWatch,300); });
 setTimeout(kgPendWatch,3000);
+/* 起動時・復帰時・オンライン復帰時に古い反映待ちをシートで再確認する */
+function kgPendRecheck(){ if(!loadPendings().length || document.hidden || !navigator.onLine) return; try{ startNetworkLoad(true); }catch(e){} setTimeout(function(){ kgPendAutoResend(); kgPendWatch(); },4000); }
+document.addEventListener("visibilitychange", function(){ if(!document.hidden) kgPendRecheck(); });
+window.addEventListener("online", kgPendRecheck);
+window.addEventListener("pageshow", kgPendRecheck);
 function kgWireRelDatepager(scope){
   if(!scope) return;
   scope.querySelectorAll("[data-rel-datepager]").forEach(function(strip){
@@ -17714,7 +17745,8 @@ function pendingOverlayObject(base, p){
    （会場の自治体名つきキー化、時刻ラベルの空白、料金のカンマ・円）で
    食い違うと、反映済みでも「反映待ち」が消えなかったための緩和。
    項目の対応づけ自体は変えず、同じ項目どうしの表記差だけを吸収する */
-function pendNormText(x){ return String(x==null? "":x).replace(/[　]/g," ").replace(/\s+/g," ").trim(); }
+function pendNormText(x){ var t=String(x==null? "":x); try{ t=t.normalize("NFKC"); }catch(e){} return t.replace(/[　]/g," ").replace(/\s+/g," ").trim(); }
+function pendDateEndKey(f){ var d=String((f&&f.date)||""), e=String((f&&f.dateEnd)||""); return (!e||e===d)?"":e; }
 function pendVenueKey(x){ return pendNormText(x).replace(/[（(][^（）()]*[）)]\s*$/,"").replace(/\s+/g,""); }
 /* 会場名の表記差（空白・自治体名・「心斎橋BIGCAT」対「BIGCAT」のような
    地名接頭辞）で反映済みでも消えなかったための照合（2026-12-16実測9件） */
@@ -17725,8 +17757,8 @@ function pendVenueMatch(a,b){
   var short=ka.length<kb.length?ka:kb, long=ka.length<kb.length?kb:ka;
   return short.length>=4 && long.slice(-short.length)===short;
 }
-function pendPriceKey(x){ return String(x==null? "":x).replace(/[,，\s円]/g,""); }
-function pendTimeKey(x){ return pendNormText(x).replace(/^(開場|開演|START|start)\s*/,"").replace(/\s/g,""); }
+function pendPriceKey(x){ var t=String(x==null? "":x); try{ t=t.normalize("NFKC"); }catch(e){} return t.replace(/[,，\s円¥￥]/g,"").replace(/[～〜~]/g,"~"); }
+function pendTimeKey(x){ return pendNormText(x).replace(/(開場|開演|終演|START|start|OPEN|open)/g,"").replace(/[\s／/|｜・:：]/g,"").replace(/[～〜~]/g,"~"); }
 function pendImageOk(sheetEv, f){
   if(!f || !f.imagesTouched || !(f.imageCount>0)) return true;
   if(typeof eventImagesLoaded!=="undefined" && !eventImagesLoaded) return false;
@@ -17762,7 +17794,7 @@ function pendingEditReflected(sheetEv, f){
   function perfNormSorted(x){ return perfNorm(x).split("、").filter(function(p){ return !!p; }).sort().join("、"); }
   function minEq(a, b){ var x=n(a), y=n(b); return (x==null || y==null) ? true : x===y; }
   return pendNormText(sheetEv.title)===pendNormText(f.title) && s(sheetEv.date)===s(f.date)
-    && s(sheetEv.dateEnd)===s(f.dateEnd)
+    && pendDateEndKey(sheetEv)===pendDateEndKey(f)
     && pendVenueMatch(sheetEv.venue, f.venue)
     && pendTimeKey(sheetEv.timeLabel)===pendTimeKey(f.timeLabel) && pendPriceKey(sheetEv.price)===pendPriceKey(f.price)
     && perfNormSorted(sheetEv.performers)===perfNormSorted(f.performers)
@@ -17787,12 +17819,12 @@ function mergePendingEvents(sheetEvents){
   try{ if(localStorage.getItem('kg_admin_mode_v1')!=='1') sheetEvents=sheetEvents.filter(function(ev){ return String(ev.title||"").indexOf("【ダミーテスト】")!==0; }); }catch(e){}
   var list=loadPendings();
   if(!list.length) return sheetEvents;
-  var now=Date.now(), kept=[], out=null, pruned=false;
+  var now=Date.now(), kept=[], out=null, pruned=false, dataReady=sheetEvents.length>100;
   list.forEach(function(p){
     if(!p || !p.ev || !p.ts || (now-p.ts)>PENDING_TTL_MS){ pruned=true; return; }
     if(p.kind==="delete" && p.targetId){
       var dStill=sheetEvents.some(function(ev2){ return String(ev2.id)===String(p.targetId); });
-      if(!dStill && sheetEvents.length>100){ pruned=true; return; }
+      if(!dStill && dataReady){ pruned=true; return; }
       kept.push(p);
       if(!out) out=sheetEvents.slice();
       out=out.filter(function(ev2){ return String(ev2.id)!==String(p.targetId); });
@@ -17803,15 +17835,15 @@ function mergePendingEvents(sheetEvents){
       for(var i=0;i<sheetEvents.length;i++){ if(String(sheetEvents[i].id)===String(p.targetId)){ base=sheetEvents[i]; break; } }
       if(!base){
         var moved=sheetEvents.some(function(ev2){ return pendNormText(ev2.title)===pendNormText(p.ev.title) && String(ev2.date||"")===String(p.ev.date||""); });
-        if(moved && (now-p.ts)>30*60*1000){ pruned=true; return; }
+        if(moved && dataReady && (now-p.ts)>30*60*1000){ pruned=true; return; }
         kept.push(p); return;
       }
-      if(pendingEditReflected(base, p.ev) || ((now-p.ts)>30*60*1000 && (window.__kgDataAt||0)>(p.ts||0) && pendNormText(base.title)===pendNormText(p.ev.title) && String(base.date||"")===String(p.ev.date||"") && pendVenueMatch(base.venue,p.ev.venue) && pendImageOk(base,p.ev))){ pruned=true; return; }
+      if(dataReady && (pendingEditReflected(base, p.ev) || ((now-p.ts)>30*60*1000 && (window.__kgDataAt||0)>(p.ts||0) && pendNormText(base.title)===pendNormText(p.ev.title) && String(base.date||"")===String(p.ev.date||"") && pendVenueMatch(base.venue,p.ev.venue) && pendImageOk(base,p.ev)))){ pruned=true; return; }
       kept.push(p);
       if(!out) out=sheetEvents.slice();
       for(var j=0;j<out.length;j++){ if(String(out[j].id)===String(p.targetId)){ out[j]=pendingOverlayObject(base, p); break; } }
     } else {
-      var reflected=sheetEvents.some(function(ev){ return pendingReflectedIn(ev, p.ev); });
+      var reflected=dataReady && sheetEvents.some(function(ev){ return pendingReflectedIn(ev, p.ev); });
       if(reflected){ pruned=true; return; }
       kept.push(p);
       if(!out) out=sheetEvents.slice();
@@ -17823,8 +17855,8 @@ function mergePendingEvents(sheetEvents){
 }
 window.KGPendingReflected = function(p){
   try{
-    var src = lastSheetEvents || allEvents;
-    if(!p || !p.ev || !src) return false;
+    var src = lastSheetEvents || [];
+    if(!p || !p.ev || !src || src.length<=100) return false; /* 未読込・部分データを反映済みと誤判定しない */
     if(p.kind === "delete" && p.targetId){
       return !src.some(function(ev){ return String(ev.id)===String(p.targetId); });
     }
@@ -20661,10 +20693,11 @@ finally{ if(timer) clearTimeout(timer);}
 async function evDeleteRequest(ev){
   var submitter=tagLoggedIn();
   if(submitter!=="admin"){ toast("削除は管理者だけが使えます"); return false; }
-  var ok=await tagSendPayload({ kind:"delete", targetId:String(ev.id), title:ev.title||"", date:ev.date||"", venue:ev.venue||"", submitter:submitter, _subject:"【イベント削除】"+(ev.title||"") });
+  var delPayload={ kind:"delete", targetId:String(ev.id), title:ev.title||"", date:ev.date||"", venue:ev.venue||"", submitter:submitter, _subject:"【イベント削除】"+(ev.title||"") };
+  var ok=await tagSendPayload(delPayload);
   if(!ok){ toast("送信できませんでした。通信の状態を確認してください"); return false; }
   var list=loadPendings().filter(function(p){ return !(p.kind==="delete" && String(p.targetId)===String(ev.id)); });
-  list.push({ kind:"delete", targetId:String(ev.id), ts:Date.now(), ev:{ title:ev.title||"", date:ev.date||"", venue:ev.venue||"" } });
+  list.push({ kind:"delete", targetId:String(ev.id), ts:Date.now(), ev:{ title:ev.title||"", date:ev.date||"", venue:ev.venue||"" }, payload:delPayload });
   savePendings(list);
   window.dispatchEvent(new CustomEvent("kg:pending-change"));
   closeModal();
@@ -33124,7 +33157,7 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1098"></script>
+<script src="account.js?v=1100"></script>
 <script src="editor-config.js?v=1085"></script>
 <script src="./pwa-ui.js"></script>
 <script>
@@ -33171,7 +33204,7 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1081"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1100"); });
   };
   window.kgLoadProfileEditor=function(){
     return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1081"); });

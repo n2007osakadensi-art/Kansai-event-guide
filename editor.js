@@ -2456,7 +2456,7 @@ function normalizeTimeLabel(s) {
       try {
         var key = 'kg_trial_pending_events_v1';
         var list = JSON.parse(localStorage.getItem(key) || '[]'); if (!Array.isArray(list)) list = [];
-        list.push({ kind: 'delete', targetId: String(tid), ts: Date.now(), ev: { title: payload.title, date: $('ke-date').value } });
+        list.push({ kind: 'delete', targetId: String(tid), ts: Date.now(), ev: { title: payload.title, date: $('ke-date').value, venue: ($('ke-venue') ? $('ke-venue').value : '') }, payload: payload });
         if (window.kgSavePendings) window.kgSavePendings(list); else localStorage.setItem(key, JSON.stringify(list));
         window.dispatchEvent(new CustomEvent('kg:pending-change'));
       } catch (_) {}
