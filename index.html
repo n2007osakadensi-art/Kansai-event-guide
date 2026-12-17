@@ -2928,7 +2928,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1127';
+  window.__kgShell='v1128';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -4499,6 +4499,23 @@ var SHEET_BASE = "https://docs.google.com/spreadsheets/d/1oUuy1PvoQgNa5f1HoXqMHg
    窓側は storage イベントと起動時チェックで受け取る（editor.js の kewin 処理）。
    この窓自身では委譲しない（__kgInWin） */
 window.__kgInWin = /[?&]kewin=1/.test(location.search);
+/* KG-TL-OPEN-BEGIN (v1128): PCでタイムラインが開けない対策の判定部。
+   開き方は設定・幅・子窓かどうかだけで決め、既存の子窓が使えるかは
+   閉じていない＋中身が入っていることで判定する（about:blank のまま
+   残った窓へ focus だけして無言で終わらないため） */
+function kgTlOpenPlan(style, width, inWin, hasWinFn){
+  if(!inWin && style==="window" && width>=700 && hasWinFn) return "window";
+  return "page";
+}
+function kgTlWinUsable(w){
+  if(!w) return false;
+  try{ if(w.closed) return false; }catch(e){ return false; }
+  try{
+    var href=w.location && w.location.href;
+    return !!(href && href!=="about:blank");
+  }catch(e){ return false; }
+}
+/* KG-TL-OPEN-END */
 window.kgOpenViewWindow = function (req, onFail) {
   /* 閲覧用と編集用で郵便受けを分ける（v885）: 1つの箱を共有すると、詳細と編集の
      要求が上書きし合い、違う詳細・違うページが開く。旧キーにも書いて旧版の子窓と互換 */
@@ -4516,8 +4533,17 @@ window.kgOpenViewWindow = function (req, onFail) {
   }
   var winRef = isTl ? "__kgTlWin" : "__kgViewWin";
   if (window[winRef] && !window[winRef].closed) {
-    try { window[winRef].focus(); } catch (e) {}
-    return true;
+    if (kgTlWinUsable(window[winRef])) {
+      try { window[winRef].focus(); } catch (e) {}
+      return true;
+    }
+    /* v1128: 中身の入っていない窓（about:blank 等）が残っていると、
+       focus だけでは何も見えず「開けない」になる。対象URLへ移動させる */
+    try {
+      window[winRef].location.href = childUrl;
+      window[winRef].focus();
+      return true;
+    } catch (e) { window[winRef] = null; }
   }
   function openPlain() {
     var w = null;
@@ -10106,7 +10132,7 @@ function calMgrRender(){
   var list=document.getElementById("calMgrList"); if(!list) return;
   list.innerHTML=myCalendars.length? myCalendars.map(function(c){
     return '<div class="cal-mgr-row"><span class="nm">'+esc(c.name)+(c.tabHide? '<span style="font-weight:400;font-size:11.5px;color:var(--muted)">（タブ非表示）</span>':"")+'</span><button type="button" data-cal-view="cal" data-cal-id="'+esc(c.id)+'">カレンダー</button><button type="button" data-cal-view="list" data-cal-id="'+esc(c.id)+'">通常表示</button><button type="button" data-cal-view="tl" data-cal-id="'+esc(c.id)+'">タイムライン</button><button type="button" data-cal-tabvis="'+esc(c.id)+'">'+(c.tabHide? "タブに出す":"タブから外す")+'</button><button type="button" data-cal-edit="'+esc(c.id)+'">編集</button><button type="button" data-cal-del="'+esc(c.id)+'">削除</button>'
-      + (((typeof kgAdminOn==="function" && kgAdminOn()) || (window.kgTabStore && window.kgTabStore.signedIn()))? '<button type="button" data-cal-pub="'+esc(c.id)+'">'+(calStorePublishedSrc[c.id]? "公開中（取り消す）":"ストアに公開")+'</button>' : '')
+      + (((typeof kgAdminOn==="function" && kgAdminOn()) || (window.kgTabStore && window.kgTabStore.signedIn()))? '<button type="button" data-cal-pub="'+esc(c.id)+'">'+kgPubLabel(c, calStorePublishedSrc[c.id])+'</button>' : '')
       + '</div>';
   }).join("") : '<p style="font-size:13px;color:var(--muted);margin:4px 0">まだカレンダーがありません。下のフォームで作れます。</p>';
   if(!calDraft || calDraftFor!==calEditId) calDraftSync();
@@ -10123,6 +10149,36 @@ function calMgrRender(){
 /* ストア（v253）: 管理者が公開したタブを読み、保存できるようにする。
    書き換え（公開・取り消し）は入口側で管理者照合される */
 var calStoreCache=null, calStoreCacheAt=0, calStorePublishedSrc={}, calStoreMyHash=null;
+/* KG-PUB-STATE-BEGIN (v1128): マイタブ／リストの公開状態。
+   以前は公開状態をタブ自体に持たず、サーバー一覧＋所有者照合だけで
+   「公開中」を判定していたため、ログイン復元が遅れたり所有者照合が
+   外れたりすると公開がリセットされたように見え、押し直すと重複公開
+   になり得た。公開状態（pubId/pubOn/pubAt）をタブ・リスト自体に持ち、
+   明示的に公開／取り消ししたときだけ変える。同期では pubAt の新しい
+   方を優先する（account.js の統合）。サーバー側に自分の公開が残って
+   いれば、そこから表示を復元する（公開状態自体は勝手に変えない） */
+function kgPubOf(row){ return (row && row.pubOn && row.pubId)? String(row.pubId) : ""; }
+function kgPubLabel(row, serverPubId){
+  if(serverPubId) return "公開中（取り消す）";
+  if(kgPubOf(row)) return "公開中（要確認・取り消す）";
+  return "ストアに公開";
+}
+function kgPubSet(row, pubId, on){
+  if(!row) return;
+  row.pubId=on? String(pubId||"") : "";
+  row.pubOn=on? 1:0;
+  row.pubAt=Date.now();
+}
+/* KG-PUB-STATE-END */
+function calPubRowOf(id){
+  var r=null;
+  myCalendars.forEach(function(c){ if(c.id===id) r=c; });
+  if(!r && typeof myLists!=="undefined") myLists.forEach(function(c){ if(c.id===id) r=c; });
+  return r;
+}
+function calPubIdOf(id){
+  return calStorePublishedSrc[id] || kgPubOf(calPubRowOf(id)) || "";
+}
 async function calStoreLoad(force){
   if(!window.kgTabStore) return null;
   if(!force && calStoreCache && (Date.now()-calStoreCacheAt)<30000) return calStoreCache;
@@ -10134,6 +10190,20 @@ async function calStoreLoad(force){
        自分のローカルIDが偶然一致しても誤判定しない）。所有者の無い旧タブは
        管理者モードのときだけ自分のものとして扱う */
     calStorePublishedSrc={}; tabs.forEach(function(t){ if(t && t.srcId && ((calStoreMyHash && t.owner===calStoreMyHash) || (!t.owner && typeof kgAdminOn==="function" && kgAdminOn()))) calStorePublishedSrc[t.srcId]=t.id; });
+    /* v1128: サーバーに残っている自分の公開から、タブ・リスト側の公開
+       状態表示を復元する。pubAt は進めない（明示操作ではないため）。
+       サーバーに無いものはここでは消さない（照合外れでリセットしない） */
+    var pubRestored=false, listRestored=false;
+    Object.keys(calStorePublishedSrc).forEach(function(srcId){
+      var row=calPubRowOf(srcId);
+      if(row && (!row.pubOn || row.pubId!==calStorePublishedSrc[srcId])){
+        row.pubId=calStorePublishedSrc[srcId]; row.pubOn=1;
+        if(!row.pubAt) row.pubAt=Date.now();
+        if(myCalendars.indexOf(row)>=0) pubRestored=true; else listRestored=true;
+      }
+    });
+    if(pubRestored) saveMyCalendars();
+    if(listRestored && typeof saveMyLists==="function") saveMyLists();
     calStoreRefreshFollows(tabs);
     return tabs;
   }catch(e){ return null; }
@@ -10164,8 +10234,8 @@ async function calStoreRender(){
   var box=document.getElementById("calMgrStore"); if(!box) return;
   var tabs=await calStoreLoad(false);
   if(!tabs){ box.innerHTML='<p style="font-size:12.5px;color:var(--muted);margin:4px 0">ストアを読み込めませんでした。通信を確認して、開き直してください。</p>'; return; }
-  document.querySelectorAll("[data-cal-pub]").forEach(function(b){ var cid=b.getAttribute("data-cal-pub"); b.textContent=calStorePublishedSrc[cid]? "公開中（取り消す）" : "ストアに公開"; });
-  document.querySelectorAll("[data-lists-pub]").forEach(function(b){ var lid=b.getAttribute("data-lists-pub"); b.textContent=calStorePublishedSrc[lid]? "公開中（取り消す）" : "ストアに公開"; });
+  document.querySelectorAll("[data-cal-pub]").forEach(function(b){ var cid=b.getAttribute("data-cal-pub"); b.textContent=kgPubLabel(calPubRowOf(cid), calStorePublishedSrc[cid]); });
+  document.querySelectorAll("[data-lists-pub]").forEach(function(b){ var lid=b.getAttribute("data-lists-pub"); b.textContent=kgPubLabel(calPubRowOf(lid), calStorePublishedSrc[lid]); });
   if(!tabs.length){ box.innerHTML='<p style="font-size:12.5px;color:var(--muted);margin:4px 0">まだ公開されたマイタブがありません。ログインすると、自分のマイタブも公開できます。</p>'; return; }
   box.innerHTML=calStoreRowsHTML(tabs);
 }
@@ -10270,12 +10340,15 @@ async function calStoreTogglePublish(calId){
   if(!window.kgTabStore){ toast("ストアに接続できませんでした"); return; }
   var cal=null; myCalendars.forEach(function(c){ if(c.id===calId) cal=c; });
   if(!cal) return;
-  var pubId=calStorePublishedSrc[calId];
+  /* v1128: 押し直しで重複公開しないよう、公開前にサーバー側を再確認する */
+  await calStoreLoad(true);
+  var pubId=calPubIdOf(calId);
   try{
     if(pubId){
       await window.kgTabStore.unpublish(pubId);
       calStoreCache=(calStoreCache||[]).filter(function(t){ return t.id!==pubId; });
       delete calStorePublishedSrc[calId];
+      kgPubSet(cal, "", false); saveMyCalendars();
       toast("ストアへの公開を取り消しました");
     } else {
       var entry={ id:"store"+Date.now().toString(36), srcId:calId, name:cal.name||"（無題）", artists:(cal.artists||[]).slice(), venues:(cal.venues||[]).slice(), organizers:(cal.organizers||[]).slice(), events:(cal.events||[]).map(String), conds:(cal.conds||null) };
@@ -10283,6 +10356,7 @@ async function calStoreTogglePublish(calId){
       var saved=await window.kgTabStore.publish(entry);
       calStoreCache=(calStoreCache||[]).concat([saved]);
       calStorePublishedSrc[calId]=saved.id;
+      kgPubSet(cal, saved.id, true); saveMyCalendars();
       toast("マイタブ「"+(cal.name||"")+"」をストアに公開しました");
     }
     calStoreCacheAt=Date.now();
@@ -10292,18 +10366,21 @@ async function calStoreTogglePublish(calId){
 async function listStoreTogglePublish(listId){
   if(!window.kgTabStore){ toast("ストアに接続できませんでした"); return; }
   var l=findList(listId); if(!l) return;
-  var pubId=calStorePublishedSrc[listId];
+  await calStoreLoad(true);
+  var pubId=calPubIdOf(listId);
   try{
     if(pubId){
       await window.kgTabStore.unpublish(pubId);
       calStoreCache=(calStoreCache||[]).filter(function(t){ return t.id!==pubId; });
       delete calStorePublishedSrc[listId];
+      kgPubSet(l, "", false); saveMyLists();
       toast("リストのストア公開を取り消しました");
     } else {
       var entry={ id:"store"+Date.now().toString(36), srcId:l.id, kind:"list", name:l.name||"（無題）", artists:(l.artists||[]).slice(), venues:(l.venues||[]).slice(), organizers:(l.organizers||[]).slice(), events:(l.events||[]).map(String), conds:null };
       var saved=await window.kgTabStore.publish(entry);
       calStoreCache=(calStoreCache||[]).concat([saved]);
       calStorePublishedSrc[listId]=saved.id;
+      kgPubSet(l, saved.id, true); saveMyLists();
       toast("リスト「"+(l.name||"")+"」をストアに公開しました");
     }
     calStoreCacheAt=Date.now();
@@ -17135,7 +17212,7 @@ function renderListsBar(){
         + l.organizers.map(function(o){ return '<button type="button" class="lists-artist" data-lists-org="'+esc(o)+'">'+esc(o)+'</button>'; }).join("") + '</div>' : "")
     + '<div class="lists-actions"><button type="button" class="btn-ghost" data-lists-rename="1">名前を変更</button><button type="button" class="btn-ghost" data-lists-delete="1">このリストを削除</button></div>'
     + '<div class="lists-actions"><button type="button" class="btn-ghost" data-lists-store="1">ストアを開く</button>'
-    + (((typeof kgAdminOn==="function" && kgAdminOn()) || (window.kgTabStore && window.kgTabStore.signedIn()))? '<button type="button" class="btn-ghost" data-lists-pub="'+esc(l.id)+'">'+(calStorePublishedSrc[l.id]? "公開中（取り消す）":"ストアに公開")+'</button>' : '')
+    + (((typeof kgAdminOn==="function" && kgAdminOn()) || (window.kgTabStore && window.kgTabStore.signedIn()))? '<button type="button" class="btn-ghost" data-lists-pub="'+esc(l.id)+'">'+kgPubLabel(l, calStorePublishedSrc[l.id])+'</button>' : '')
     + '</div>'
     + listsEditHTML();
 }
@@ -20781,7 +20858,7 @@ function syncBnav(tv){
 var kgDockSeq=0;
 function kgDockOpen(fn){
   var seq=++kgDockSeq, done=false;
-  var run=function(){ if(done || seq!==kgDockSeq) return; done=true; try{ fn(); }catch(e){} };
+  var run=function(){ if(done || seq!==kgDockSeq) return; done=true; try{ fn(); }catch(e){ try{ toast("開けませんでした。もう一度押してください"); }catch(e2){} } };
   if(window.requestAnimationFrame) requestAnimationFrame(function(){ setTimeout(run, 0); });
   setTimeout(run, 250);
 }
@@ -20813,7 +20890,10 @@ function kgDockOpen(fn){
     if(ob){ var obn=ob.getAttribute("data-bnavoshi"); kgDockOpen(function(){ openDirDetail("artist", obn); }); return; }
     var b=e.target.closest("button[data-bnav]"); if(!b) return;
     var k=b.getAttribute("data-bnav");
-    if(k==="timeline"){ kgDockOpen(openTimeline); return; }
+    /* v1128: タイムラインは遅延させず同期で開く。PCの「ウィンドウで開く」は
+       クリック直後でないとブラウザにブロックされ、開けないまま無言になるため。
+       画面内の表示も押した直後に開く（重い描画は開いた後の通常処理） */
+    if(k==="timeline"){ openTimeline(); return; }
     if(k==="mytt"){ kgDockOpen(function(){ openMytt(); }); return; }
     if(k==="help"){ kgDockOpen(function(){ var hb=document.querySelector("[data-open-help]"); if(hb) hb.click(); }); return; }
     if(k==="settings"){ kgDockOpen(openSettings); return; }
@@ -29576,10 +29656,42 @@ function tlApplySort(arr){
 /* 子ウィンドウ（editor.js）から呼べるよう公開する（v748: これが無く、タイムラインの
    ウィンドウ表示だけが子側で無言のまま開けずにいた） */
 window.openTimeline=openTimeline;
+/* v1128: 開けなかったときに無言で止まらず、再試行できる表示を出す */
+function kgTlErrorBar(msg){
+  try{
+    var old=document.getElementById("kgTlErrorBar"); if(old) old.remove();
+    var bar=document.createElement("div");
+    bar.id="kgTlErrorBar";
+    bar.setAttribute("style","position:fixed;top:0;left:0;right:0;z-index:140;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;padding:8px 12px;background:var(--card,#fff);color:var(--ink,#222);border-bottom:1.5px solid var(--line,#ddd);font-size:13px");
+    var sp=document.createElement("span"); sp.textContent=msg; bar.appendChild(sp);
+    var rb=document.createElement("button"); rb.type="button"; rb.textContent="もう一度開く";
+    rb.setAttribute("style","padding:5px 12px;border-radius:999px;border:1.5px solid var(--line,#ccc);background:transparent;color:inherit;font:inherit;cursor:pointer");
+    rb.addEventListener("click", function(){ bar.remove(); openTimeline(); });
+    bar.appendChild(rb);
+    var cb=document.createElement("button"); cb.type="button"; cb.textContent="閉じる";
+    cb.setAttribute("style","padding:5px 12px;border-radius:999px;border:1.5px solid var(--line,#ccc);background:transparent;color:inherit;font:inherit;cursor:pointer");
+    cb.addEventListener("click", function(){ bar.remove(); });
+    bar.appendChild(cb);
+    document.body.appendChild(bar);
+  }catch(e){ try{ toast(msg); }catch(e2){} }
+}
 function openTimeline(){
-  /* タイムライン設定が「ウィンドウで開く」のときだけ別ウィンドウ側で開く（この窓自身は除く） */
-  if(!window.__kgInWin && (typeof prefs!=="undefined" && prefs.tlPcStyle==="window") && window.innerWidth>=700 && window.kgOpenViewWindow && kgOpenViewWindow({kind:"timeline"})) return;
-  if(!allEvents.length){ toast("データの読み込みが終わってから開始できます"); return; }
+  try{
+    /* タイムライン設定が「ウィンドウで開く」のときだけ別ウィンドウ側で開く（この窓自身は除く）。
+       窓がブロックされたら画面内表示へ落とす（無言で終わらせない、v1128） */
+    var plan=kgTlOpenPlan((typeof prefs!=="undefined" && prefs)? prefs.tlPcStyle : "", window.innerWidth, !!window.__kgInWin, !!window.kgOpenViewWindow);
+    if(plan==="window"){
+      var opened=false;
+      try{ opened=!!kgOpenViewWindow({kind:"timeline"}, function(){ kgTlOpenPage(); }); }catch(e){ opened=false; }
+      if(opened) return;
+    }
+    kgTlOpenPage();
+  }catch(e){
+    kgTlErrorBar("タイムラインを開けませんでした。");
+  }
+}
+function kgTlOpenPage(){
+  if(!allEvents.length){ toast("データの読み込みが終わってから開始できます"); kgTlErrorBar("データの読み込みが終わってから、タイムラインを開けます。"); return; }
   tlState.suspended=false; tlState.baseView=view;
   /* スコープは開くたび「すべて」から始める（v66）。カレンダーから
      「タイムラインで見る」で来たときだけ、そのタブを引き継ぐ（v249） */
@@ -29591,9 +29703,12 @@ function openTimeline(){
      見て切り替えられるようにするためで、通常の開き方は従来どおり */
   if(!tlState.items.length && !tlCalId){ toast("表示できるイベントがありません"); return; }
   refreshTlLogin();
-  var ov=tlEl("tlOverlay"); if(!ov) return;
+  var ov=tlEl("tlOverlay"); if(!ov){ kgTlErrorBar("タイムラインの画面が見つかりませんでした。"); return; }
   var tcp=tlEl("tlCalPanel"); if(tcp) tcp.classList.add("hidden");
   ov.classList.add("open");
+  /* v1128: スキン・自作CSSで表示が消えていても開けるよう、開いている間だけ
+     表示を明示する（閉じるときに戻す）。幅・配置の規則は従来どおり */
+  ov.style.display="flex";
   ov.classList.toggle("tl-fullpc", (typeof prefs!=="undefined" && prefs.tlPcStyle==="full"));
   tlState.open=true;
   document.body.style.overflow="hidden";
@@ -29620,7 +29735,7 @@ function closeTimeline(){
   if(typeof syncBnav==="function") syncBnav();
   if(tlState.timer) clearTimeout(tlState.timer);
   if(tlState.clockTimer) clearInterval(tlState.clockTimer);
-  var ov=tlEl("tlOverlay"); if(ov) ov.classList.remove("open");
+  var ov=tlEl("tlOverlay"); if(ov){ ov.classList.remove("open"); ov.style.display=""; }
   document.body.style.overflow="";
   try{ if(document.fullscreenElement && document.exitFullscreen) document.exitFullscreen(); }catch(e){}
 }
@@ -29730,7 +29845,7 @@ function tlSuspend(){
   if(tlState.timer) clearTimeout(tlState.timer);
   if(tlState.clockTimer) clearInterval(tlState.clockTimer);
   var feed=tlEl("tlFeed"); tlState.feedScroll = feed? feed.scrollTop : 0;
-  var ov=tlEl("tlOverlay"); if(ov) ov.classList.remove("open");
+  var ov=tlEl("tlOverlay"); if(ov){ ov.classList.remove("open"); ov.style.display=""; }
   tlState.open=false; tlState.suspended=true;
   document.body.style.overflow="";
 }
@@ -29740,7 +29855,7 @@ function tlResume(){
   var ov=tlEl("tlOverlay"); if(!ov) return;
   view=tlState.baseView||"all";
   render();
-  ov.classList.add("open");
+  ov.classList.add("open"); ov.style.display="flex";
   tlState.open=true;
   document.body.style.overflow="hidden";
   if(typeof syncBnav==="function") syncBnav();
@@ -35792,7 +35907,7 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1124"></script>
+<script src="account.js?v=1128"></script>
 <script src="editor-config.js?v=1085"></script>
 <script src="./pwa-ui.js"></script>
 <script>

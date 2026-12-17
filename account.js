@@ -973,6 +973,34 @@
   }
   function udSig(){ try{ return JSON.stringify(udReadLocal()); }catch(e){ return ''; } }
   function udUnion(a,b){ var s=new Set((a||[]).map(String)); (b||[]).forEach(function(x){ s.add(String(x)); }); return Array.from(s); }
+  /* KG-PUB-MERGE-BEGIN (v1128): マイタブ／リストの公開状態（pubId/pubOn/pubAt）は
+     明示的に公開／取り消しした時刻 pubAt の新しい方を優先する。古い端末値や
+     本体の updatedAt 競合で、公開設定だけが巻き戻らないようにするため */
+  function kgPubPick(a,b){
+    var aa=(a && Number(a.pubAt))||0, bb=(b && Number(b.pubAt))||0;
+    if(!aa && !bb) return null;
+    return aa>=bb? a : b;
+  }
+  function kgPubApply(row, src){
+    if(!row || !src) return row;
+    row.pubId=src.pubOn? String(src.pubId||"") : "";
+    row.pubOn=src.pubOn? 1:0;
+    row.pubAt=Number(src.pubAt)||0;
+    return row;
+  }
+  function kgPubMergeRows(rows, localRows, cloudRows){
+    var byId={};
+    [cloudRows, localRows].forEach(function(arr){ (arr||[]).forEach(function(row){
+      if(!row || row.id==null) return;
+      var id=String(row.id);
+      byId[id]=kgPubPick(byId[id], row) || byId[id];
+    }); });
+    (rows||[]).forEach(function(row){
+      if(row && row.id!=null && byId[String(row.id)]) kgPubApply(row, byId[String(row.id)]);
+    });
+    return rows;
+  }
+  /* KG-PUB-MERGE-END */
   function udClone(x){ return JSON.parse(JSON.stringify(x)); }
   function udMerge(local, cloud){
     if(!cloud || typeof cloud!=='object') return local;
@@ -989,6 +1017,7 @@
       if(i>=0){ lists[i].events=udUnion(lists[i].events,row.events); lists[i].artists=udUnion(lists[i].artists,row.artists); lists[i].venues=udUnion(lists[i].venues,row.venues); lists[i].organizers=udUnion(lists[i].organizers,row.organizers); if(row.name) lists[i].name=row.name; }
       else lists.push(udClone(row));
     });
+    kgPubMergeRows(lists, local.lists, cloud.lists);
     lists=lists.filter(function(row){ return !delIs(delMap,'list',row.id); });
     lists.forEach(function(row){ ['events','artists','venues','organizers'].forEach(function(k){ row[k]=(row[k]||[]).filter(function(v){ return !delIs(delMap,'listItem',row.id+'|'+k+'|'+v); }); }); });
     out.lists=lists;
@@ -1088,6 +1117,7 @@
       }
     }); });
     var calOrder=[]; [local.cals, cloud.cals].forEach(function(arr){ (arr||[]).forEach(function(row){ if(row && row.id!=null && calOrder.indexOf(String(row.id))<0) calOrder.push(String(row.id)); }); });
+    kgPubMergeRows(Object.keys(calById).map(function(id){ return calById[id]; }), local.cals, cloud.cals);
     out.cals=calOrder.map(function(id){ return calById[id]; }).filter(function(c){
       if(!c) return false;
       var del=calsDeleted[String(c.id)]||0;

@@ -315,7 +315,9 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   ok("skeleton fallback after paint", html.indexOf("setTimeout(run, 250); /* 非表示タブ等")>=0 && html.indexOf("setTimeout(run, 60); /* 非表示タブ等")<0);
   ok("chrome deferred idle", html.indexOf("function kgDeferChrome()")>=0 && html.indexOf("requestIdleCallback(run, {timeout:300})")>=0 && html.indexOf("renderChips(); renderOshiBar(); renderTagBar(); renderXmasChrome();")<0);
   ok("chrome visibility sync first", html.indexOf('els.themeHero.classList.toggle("hidden", view!=="theme")')>=0 && html.indexOf("kgChromeFirst")>=0);
-  ok("dock open yields", html.indexOf("function kgDockOpen(fn)")>=0 && html.indexOf('kgDockOpen(openTimeline)')>=0 && html.indexOf('kgDockOpen(openSettings)')>=0 && html.indexOf('window.open(BNAV_LINK_URL[kk2], "_blank")')>=0);
+  /* v1128: タイムラインだけは同期で開く（PCの窓表示がブロックされるため）。
+     他のドック画面の遅延と外部リンク同期は従来どおり */
+  ok("dock open yields", html.indexOf("function kgDockOpen(fn)")>=0 && html.indexOf('if(k==="timeline"){ openTimeline(); return; }')>=0 && html.indexOf('kgDockOpen(openSettings)')>=0 && html.indexOf('window.open(BNAV_LINK_URL[kk2], "_blank")')>=0);
   ok("strip reveal no scrollIntoView", html.indexOf("function kgTabStripReveal(t)")>=0 && html.indexOf("kgTabStripReveal(onBtn);")>=0 && html.indexOf("kgTabStripReveal(t);")>=0);
   ok("plan scroll retry", html.indexOf("kgPlanScroll(4)")>=0);
   /* skin translucent surfaces (v1119): opaque dark grounds under white
@@ -736,6 +738,83 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     ok("detail wiring", html.indexOf("kgStageDetailHTML(ev)")>=0 && html.indexOf("data-stage-detail-nav")>=0
       && html.indexOf("公演スケジュール")>=0 && html.indexOf("同じ劇場の公演")>=0);
     eq("modal max-width still 4 (specialist)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
+  })();
+  /* PC timeline open + mytab publish persistence (v1128) */
+  (function(){
+    var t0=html.indexOf("/* KG-TL-OPEN-BEGIN"), t1=html.indexOf("/* KG-TL-OPEN-END */");
+    ok("tl open extract", t0>=0 && t1>t0);
+    var TL=new Function(html.slice(t0,t1)+"; return {plan:kgTlOpenPlan, usable:kgTlWinUsable};")();
+    eq("tl plan pc window", TL.plan("window",1280,false,true), "window");
+    eq("tl plan pc popup page", TL.plan("popup",1280,false,true), "page");
+    eq("tl plan pc full page", TL.plan("full",1280,false,true), "page");
+    eq("tl plan phone window-setting page", TL.plan("window",390,false,true), "page");
+    eq("tl plan tablet window", TL.plan("window",820,false,true), "window");
+    eq("tl plan child window page", TL.plan("window",1280,true,true), "page");
+    eq("tl plan no win fn page", TL.plan("window",1280,false,false), "page");
+    ok("tl win usable real", TL.usable({closed:false,location:{href:"https://example.jp/?kewin=1"}}));
+    ok("tl win blank unusable", !TL.usable({closed:false,location:{href:"about:blank"}}));
+    ok("tl win closed unusable", !TL.usable({closed:true,location:{href:"https://example.jp/"}}));
+    ok("tl win null unusable", !TL.usable(null));
+    ok("tl win throwing location unusable", !TL.usable({closed:false,get location(){ throw new Error("x"); }}));
+    ok("tl bnav synchronous", html.indexOf('if(k==="timeline"){ openTimeline(); return; }')>=0
+      && html.indexOf('kgDockOpen(openTimeline)')<0);
+    ok("tl dock failure visible", html.indexOf('toast("開けませんでした。もう一度押してください")')>=0);
+    ok("tl error bar retry", html.indexOf("function kgTlErrorBar(msg)")>=0
+      && html.indexOf('rb.textContent="もう一度開く"')>=0
+      && html.indexOf('kgTlErrorBar("タイムラインを開けませんでした。")')>=0);
+    ok("tl blocked window falls to page", html.indexOf('kgOpenViewWindow({kind:"timeline"}, function(){ kgTlOpenPage(); })')>=0
+      && html.indexOf("if(opened) return;")>=0);
+    ok("tl blank window navigated", html.indexOf("window[winRef].location.href = childUrl;")>=0
+      && html.indexOf("kgTlWinUsable(window[winRef])")>=0);
+    ok("tl overlay display explicit", html.indexOf('ov.style.display="flex";')>=0
+      && html.indexOf('ov.classList.remove("open"); ov.style.display="";')>=0);
+    ok("tl overlay css pc popup kept", /@media\(min-width:700px\)\{\.tl-overlay:not\(\.tl-fullpc\)\{left:50%/.test(html));
+    eq("modal max-width still 4 (tl)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
+
+    var p0=html.indexOf("/* KG-PUB-STATE-BEGIN"), p1=html.indexOf("/* KG-PUB-STATE-END */");
+    ok("pub state extract", p0>=0 && p1>p0);
+    var P=new Function(html.slice(p0,p1)+"; return {of:kgPubOf, label:kgPubLabel, set:kgPubSet};")();
+    eq("pub of on", P.of({pubOn:1,pubId:"store1"}), "store1");
+    eq("pub of off", P.of({pubOn:0,pubId:"store1"}), "");
+    eq("pub of none", P.of({}), "");
+    eq("pub label server", P.label({}, "store1"), "公開中（取り消す）");
+    eq("pub label local only", P.label({pubOn:1,pubId:"store1"}, ""), "公開中（要確認・取り消す）");
+    eq("pub label unpublished", P.label({}, ""), "ストアに公開");
+    var prow={}; P.set(prow,"store9",true);
+    ok("pub set on stamps", prow.pubId==="store9" && prow.pubOn===1 && prow.pubAt>0);
+    P.set(prow,"",false);
+    ok("pub set off stamps", prow.pubId==="" && prow.pubOn===0 && prow.pubAt>0);
+    ok("pub restore wiring", html.indexOf("サーバーに残っている自分の公開から")>=0
+      && html.indexOf("if(pubRestored) saveMyCalendars();")>=0);
+    ok("pub toggle rechecks server", (html.match(/await calStoreLoad\(true\);/g)||[]).length>=2
+      && html.indexOf("var pubId=calPubIdOf(calId);")>=0
+      && html.indexOf("var pubId=calPubIdOf(listId);")>=0);
+    ok("pub toggle stamps cal", html.indexOf("kgPubSet(cal, saved.id, true); saveMyCalendars();")>=0
+      && html.indexOf('kgPubSet(cal, "", false); saveMyCalendars();')>=0);
+    ok("pub toggle stamps list", html.indexOf("kgPubSet(l, saved.id, true); saveMyLists();")>=0
+      && html.indexOf('kgPubSet(l, "", false); saveMyLists();')>=0);
+    ok("pub labels wired", html.indexOf("kgPubLabel(c, calStorePublishedSrc[c.id])")>=0
+      && html.indexOf("kgPubLabel(l, calStorePublishedSrc[l.id])")>=0);
+
+    var accountJs2=fs.readFileSync("account.js","utf8");
+    var a0=accountJs2.indexOf("/* KG-PUB-MERGE-BEGIN"), a1=accountJs2.indexOf("/* KG-PUB-MERGE-END */");
+    ok("pub merge extract", a0>=0 && a1>a0);
+    var M=new Function(accountJs2.slice(a0,a1)+"; return {pick:kgPubPick, apply:kgPubApply, merge:kgPubMergeRows};")();
+    eq("pub pick newer unpublish", M.pick({pubOn:1,pubId:"s1",pubAt:100},{pubOn:0,pubId:"",pubAt:200}).pubOn, 0);
+    eq("pub pick newer publish", M.pick({pubOn:0,pubAt:100},{pubOn:1,pubId:"s2",pubAt:200}).pubId, "s2");
+    eq("pub pick none", M.pick({pubOn:1,pubId:"s1"},{pubOn:0}), null);
+    var rows=[{id:"cal1",updatedAt:999,pubOn:0,pubId:"",pubAt:100}];
+    M.merge(rows,[{id:"cal1",pubOn:0,pubAt:100}],[{id:"cal1",pubOn:1,pubId:"store1",pubAt:200}]);
+    eq("pub merge cloud newer wins over updatedAt", [rows[0].pubOn,rows[0].pubId,rows[0].pubAt], [1,"store1",200]);
+    var rows2=[{id:"cal1",pubOn:1,pubId:"store1",pubAt:300}];
+    M.merge(rows2,[{id:"cal1",pubOn:1,pubId:"store1",pubAt:300}],[{id:"cal1",pubOn:0,pubAt:200}]);
+    eq("pub merge old cloud does not reset", [rows2[0].pubOn,rows2[0].pubId], [1,"store1"]);
+    var rows3=[{id:"l1",pubOn:0,pubAt:0}];
+    M.merge(rows3,[],[{id:"l1",pubOn:1,pubId:"store2",pubAt:50}]);
+    eq("pub merge list restored", [rows3[0].pubOn,rows3[0].pubId], [1,"store2"]);
+    ok("pub merge wired lists/cals", accountJs2.indexOf("kgPubMergeRows(lists, local.lists, cloud.lists);")>=0
+      && accountJs2.indexOf("local.cals, cloud.cals);")>=0);
+    ok("account version bumped", html.indexOf('account.js?v=1128')>=0);
   })();
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
