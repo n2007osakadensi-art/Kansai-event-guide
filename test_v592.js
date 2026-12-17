@@ -162,5 +162,63 @@ ok("fit all called in openModal", html.indexOf("stampFitAll(els.modal);")>=0);
 ok("toggle button present", html.indexOf("modalStampToggleBtn")>=0);
 ok("body wrapper present", html.indexOf("modalStampBody")>=0);
 ok("toggle state key present", html.indexOf("kg_stamp_ui_open_v1")>=0);
+ok("pending new match ignores time format", html.indexOf("新規の反映判定では見ない")>=0);
+ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
+
+/* ---- v1108: settings operability (Kota: toggles unpressable) ----
+   Every rendered settings control must have a handler, every toggle key
+   must be handled, and the settings click registration must sit right
+   after the settings definitions (not near the end of the big script,
+   where an earlier init failure would leave all items unpressable). */
+(function(){
+  var rsStart=html.indexOf("function renderSettings()");
+  var rsEnd=html.indexOf("function kgForceUpdate()");
+  var rs=html.slice(rsStart,rsEnd);
+  var wireStart=html.indexOf("window.__kgSetWired=true;");
+  ok("settings wired guard present", wireStart>0);
+  ok("settings registration right after settings definitions",
+     wireStart>rsEnd && wireStart < html.indexOf("var ttNowTimer=null;"));
+  ok("settings registration before filter/myTT init",
+     wireStart < html.indexOf("var filterTouchY=null;"));
+  var handler=html.slice(wireStart, html.indexOf("var ttNowTimer=null;"));
+  var rendered={}, m;
+  var re=/data-(set-[a-z]+)=/g;
+  while((m=re.exec(rs))!==null) rendered[m[1]]=1;
+  Object.keys(rendered).forEach(function(a){
+    ok("settings control handled: "+a, handler.indexOf("[data-"+a+"]")>=0);
+  });
+  var togRe=/togRow\("([^"]+)"/g, togs={};
+  while((m=togRe.exec(rs))!==null) togs[m[1]]=1;
+  Object.keys(togs).forEach(function(k){
+    if(k.indexOf("fab:")===0){ ok("toggle handled: fab:*", handler.indexOf('k.indexOf("fab:")===0')>=0); return; }
+    ok("toggle handled: "+k, handler.indexOf('k==="'+k+'"')>=0);
+  });
+  ok("no identity toggle !(x!==true) (never flips)",
+     !/prefs\.\w+=!\(prefs\.\w+!==true\)/.test(html));
+  ok("toggle re-renders even if side effect throws",
+     handler.indexOf("副作用で止まっても保存済みの状態で描き直す")>=0);
+  ok("settings panel pointer-events guard",
+     html.indexOf("#setPanel button,#setPanel input")>=0);
+  /* other settings surfaces: prefs tab controls must have handlers */
+  var pf={}, pfRe=/data-(pf-[a-z-]+)=/g;
+  while((m=pfRe.exec(html))!==null) pf[m[1]]=1;
+  Object.keys(pf).forEach(function(a){
+    ok("prefs control handled: "+a, html.indexOf("[data-"+a+"]")>=0);
+  });
+  /* sign style: heading colors keep contrast >= 4.5 */
+  function lum(hex){ var c=[1,3,5].map(function(i){ var v=parseInt(hex.substr(i,2),16)/255; return v<=0.03928? v/12.92 : Math.pow((v+0.055)/1.055,2.4); }); return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2]; }
+  function contrast(a,b){ var x=lum(a),y=lum(b); return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05); }
+  ok("sign h1 contrast", contrast("#ffffff","#0a5c36")>=4.5);
+  ok("sign h2 contrast", contrast("#ffffff","#17457c")>=4.5);
+  ok("sign h3 contrast", contrast("#141414","#ffffff")>=4.5);
+  ok("sign h3 count contrast", contrast("#333333","#ffffff")>=4.5);
+  ok("sign css present", html.indexOf(".dir-list.dir-sign .dir-h1{background:#0a5c36")>=0);
+  ok("sign old cream card gone", html.indexOf(".dir-list.dir-sign .dir-row{background:#fff8e6")<0);
+  /* version sync */
+  var pwa=fs.readFileSync("pwa-worker.js","utf8");
+  var vm=html.match(/__kgShell='(v\d+)'/), cm=pwa.match(/CACHE_NAME=CACHE_PREFIX\+'(v\d+)'/);
+  ok("version sync index/pwa", !!(vm&&cm&&vm[1]===cm[1]));
+})();
+
 console.log("v602 tests: "+pass+" passed, "+fail+" failed");
 process.exit(fail? 1:0);
