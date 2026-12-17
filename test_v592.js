@@ -526,6 +526,19 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     eq("modal max-width still 4", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
     ok("poster detail no modal width", !/data-poster[^}]*\.modal\{[^}]*\b(max-)?width\s*:/.test(html));
   })();
+  /* pill overflow (v1123 add): long venue-supplement pills wrap inside
+     the screen on cards and detail, never clipped with ellipsis */
+  (function(){
+    ok("vschip wraps", html.indexOf(".vschip{display:inline-block")>=0
+      && /\.vschip\{[^}]*white-space:normal[^}]*overflow-wrap:anywhere[^}]*max-width:100%/.test(html)
+      && !/\.vschip\{[^}]*white-space:nowrap/.test(html));
+    ok("pills wrap all surfaces", html.indexOf(".badge-long,.cat-chip,.st-chip,.db-badge,.gsel,.mytt-badge,.tt-now-badge,.sh-pill{max-width:100%;white-space:normal;overflow-wrap:anywhere")>=0);
+    ok("absolute badges capped", html.indexOf(".badge-now,.badge-pending,.badge-ended,.badge-soon,.oshi-badge{max-width:calc(100% - 16px)")>=0);
+    ok("walk text wraps", html.indexOf(".kg-walk{white-space:normal;overflow-wrap:anywhere}")>=0);
+    ok("long names wrap", html.indexOf(".card-title,.card-venue,.card-date,.ent-ev-title,.ent-ev-venue,.dir-name,.dir-sub,.tl-sub")>=0);
+    ok("no ellipsis clip on venue rows", html.indexOf(".ent-ev-venue{white-space:normal;overflow:visible;text-overflow:clip}")>=0
+      && html.indexOf(".plan-pick-name{white-space:normal;overflow:visible;text-overflow:clip}")>=0);
+  })();
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
   var vm=html.match(/__kgShell='(v\d+)'/), cm=pwa.match(/CACHE_NAME=CACHE_PREFIX\+'(v\d+)'/);
