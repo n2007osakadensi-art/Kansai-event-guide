@@ -1074,7 +1074,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     eq("day cast 12/21", C.day(ev)["12/21"], ["高橋凛"]);
     eq("day cast none", C.day({performers:"山田花子",description:"あらすじ：x"}), {});
     ok("cast index section wiring", html.indexOf('id="stageCastIndex"')>=0 && html.indexOf("出演俳優・女優で探す")>=0
-      && html.indexOf('data-stage-jump="stageCastIndex"')>=0);
+      && html.indexOf('data-stage-tab="cast"')>=0);
     ok("cast page wiring", html.indexOf("kgStageCastHTML(def, today)")>=0 && html.indexOf("共演者")>=0
       && html.indexOf("data-stage-cast-prof")>=0 && html.indexOf("data-stage-cast-back")>=0);
     ok("cast hash", html.indexOf('base+"/cast/"+encodeURIComponent(cast)')>=0
@@ -1082,6 +1082,38 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     ok("detail cast chips", html.indexOf("data-stage-cast-open")>=0 && html.indexOf("<dt>出演俳優・女優</dt>")>=0);
     ok("detail day cast in schedule", html.indexOf("kgStageDayCast(ev)")>=0 && html.indexOf(" ・ 出演：")>=0);
     eq("modal max-width still 4 (v1138)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
+  })();
+  /* v1139 ステージガイド厳密判定・タブ分け・スマホタブ帯 */
+  (function(){
+    ok("strict hit defined", html.indexOf("function kgGenreHitStrict(ev, def){")>=0);
+    ok("strict used in list filter", html.indexOf("if(!kgGenreHitStrict(ev, gdef2)) return false;")>=0);
+    ok("strict used in counts", html.indexOf("if(kgGenreHitStrict(ev, d2)) counts[d2.key]++;")>=0);
+    ok("no loose hit in genre page", (html.match(/kgGenreHit\(ev/g)||[]).length===1);
+    var g0=html.indexOf("var KG_GENRE_SUMMARIES="), g1=html.indexOf("function openSpecial(key){");
+    var code="function evCategories(ev){ var set=[]; if(ev.category) set.push(ev.category); return set; }\n"
+      +html.slice(g0,g1)
+      +"; return {def:kgGenreDef, strict:kgGenreHitStrict};";
+    var G3=new Function(code)();
+    ok("strict stage play", G3.strict({category:"舞台・その他",title:"劇団X『公演』",venue:"京都劇場"}, G3.def("stage")));
+    ok("strict stage rejects pro wrestling", !G3.strict({category:"舞台・その他",title:"大阪プロレス大会",venue:"アゼリア大正"}, G3.def("stage")));
+    ok("strict stage rejects summit", !G3.strict({category:"舞台・その他",title:"地域サミット",venue:"ホール"}, G3.def("stage")));
+    ok("strict comedy rakugo", G3.strict({category:"お笑い",title:"落語会",venue:"寄席"}, G3.def("comedy")));
+    ok("strict comedy rejects festival sub", !G3.strict({category:"地域イベント",categories:"お笑い",title:"夏まつり",venue:"公園"}, G3.def("comedy")));
+    ok("strict musical sub", G3.strict({category:"舞台・その他",subCategories:["ミュージカル"],title:"公演『x』",venue:"劇場"}, G3.def("musical")));
+    ok("strict musical rejects play", !G3.strict({category:"舞台・その他",subCategories:["演劇"],title:"劇団X『公演』",venue:"京都劇場"}, G3.def("musical")));
+    ok("tabs state", html.indexOf('genreTab="shows"')>=0 && html.indexOf('data-stage-tab="')>=0);
+    ok("tabs labels", html.indexOf('["shows","公演"],["theaters","劇場"]')>=0
+      && html.indexOf('stageTabs.push(["cast","俳優・女優"])')>=0
+      && html.indexOf('stageTabs.push(["calendar","月別"])')>=0);
+    ok("tab conditional blocks", html.indexOf('if(genreTab==="shows"){')>=0
+      && html.indexOf('if(genreTab==="theaters"){')>=0
+      && html.indexOf('if(genreTab==="troupes"){')>=0
+      && html.indexOf('if(genreTab==="cast"){')>=0
+      && html.indexOf('if(genreTab==="calendar"){')>=0);
+    ok("grid hidden on non-shows", html.indexOf("body.kg-genre-notshows #grid")>=0
+      && html.indexOf('document.body.classList.toggle("kg-genre-notshows"')>=0);
+    ok("mobile tab strip scroll", html.indexOf(".genre-hero .stage-tabs{flex-wrap:nowrap;overflow-x:auto")>=0);
+    eq("modal max-width still 4 (v1139)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
   })();
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
