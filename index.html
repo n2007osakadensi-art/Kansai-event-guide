@@ -2928,7 +2928,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1128';
+  window.__kgShell='v1129';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -4504,7 +4504,9 @@ window.__kgInWin = /[?&]kewin=1/.test(location.search);
    閉じていない＋中身が入っていることで判定する（about:blank のまま
    残った窓へ focus だけして無言で終わらないため） */
 function kgTlOpenPlan(style, width, inWin, hasWinFn){
-  if(!inWin && style==="window" && width>=700 && hasWinFn) return "window";
+  /* v1129: タイムラインは別ウィンドウでは開かない（Kota指摘
+     「タイムラインが開けずにウィンドウが立ち上がる」）。設定に
+     "window" が残っていても、その場（画面内）で開く */
   return "page";
 }
 function kgTlWinUsable(w){
@@ -4517,6 +4519,9 @@ function kgTlWinUsable(w){
 }
 /* KG-TL-OPEN-END */
 window.kgOpenViewWindow = function (req, onFail) {
+  /* v1129: タイムラインは別ウィンドウで開かない。万一この経路に
+     来ても窓を立てず、呼び出し側の画面内表示へ落とす */
+  if (req && req.kind === "timeline") { if (onFail) onFail(); return false; }
   /* 閲覧用と編集用で郵便受けを分ける（v885）: 1つの箱を共有すると、詳細と編集の
      要求が上書きし合い、違う詳細・違うページが開く。旧キーにも書いて旧版の子窓と互換 */
   var reqJson = JSON.stringify({ kind: req.kind || "event", target: "view", id: (req.id == null ? null : req.id), ev: (req.ev || null), ts: Date.now() });
@@ -17397,7 +17402,7 @@ function normalizePrefs(o){
       /* 詳細表示と期間イベントの日付行（v688）: 許可リストに入れないと再読み込み・同期で消える（E-2の欠陥修正を含む） */
       p.detailMapOff=!!o.detailMapOff; p.detailMapProvider=["google","yahoo"].indexOf(o.detailMapProvider)>=0? o.detailMapProvider : "leaflet"; p.mawariOff=!!o.mawariOff;
       p.periodDateRows=["on","off"].indexOf(o.periodDateRows)>=0? o.periodDateRows : "legacy";
-      p.detailTtOff=!!o.detailTtOff; p.detailViewChipsOff=!!o.detailViewChipsOff; p.detailRelatedOff=!!o.detailRelatedOff; p.detailPerfOff=!!o.detailPerfOff; p.detailCalOff=!!o.detailCalOff; p.detailCalMode=["show","hideSwitch","hide"].indexOf(o.detailCalMode)>=0? o.detailCalMode : (p.detailCalOff? "hide":"show"); p.detailLognoteOff=!!o.detailLognoteOff; p.entityCardOff=!!o.entityCardOff; p.liveUiOff=!!o.liveUiOff; p.gcalOff=!!o.gcalOff; p.dirGroupOff=!!o.dirGroupOff; p.dirStyle=o.dirStyle==="sign"?"sign":"standard"; p.skinId=(typeof o.skinId==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(o.skinId))? o.skinId : "standard"; p.skinByDevice={phone:"",tablet:"",pc:""}; p.skinByDeviceAt={phone:0,tablet:0,pc:0}; if(o.skinByDevice && typeof o.skinByDevice==="object"){ ["phone","tablet","pc"].forEach(function(dk){ var dv=o.skinByDevice[dk]; if(typeof dv==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(dv)) p.skinByDevice[dk]=dv; var da=(o.skinByDeviceAt && typeof o.skinByDeviceAt==="object")? Number(o.skinByDeviceAt[dk]) : 0; if(isFinite(da) && da>0) p.skinByDeviceAt[dk]=da; }); } p.skinBySurface={card:"",detail:"",timeline:"",myttplan:"",database:""}; p.skinBySurfaceAt={card:0,detail:0,timeline:0,myttplan:0,database:0}; if(o.skinBySurface && typeof o.skinBySurface==="object"){ ["card","detail","timeline","myttplan","database"].forEach(function(gk){ var gv=o.skinBySurface[gk]; if(typeof gv==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(gv)) p.skinBySurface[gk]=gv; var ga=(o.skinBySurfaceAt && typeof o.skinBySurfaceAt==="object")? Number(o.skinBySurfaceAt[gk]) : 0; if(isFinite(ga) && ga>0) p.skinBySurfaceAt[gk]=ga; }); } p.posterView=!!o.posterView; p.genreSummaryOff=!!o.genreSummaryOff; p.periodCardOff=!!o.periodCardOff; p.partStyle=["merge","split"].indexOf(o.partStyle)>=0? o.partStyle : "asis"; p.ttBand=["accent","red","blue","green","purple","gray","dark"].indexOf(o.ttBand)>=0? o.ttBand:"accent"; p.yearStyle=o.yearStyle==="reiwa"? "reiwa":"seireki"; p.tlPcStyle=(o.tlPcStyle==="full")? "full":((o.tlPcStyle==="window")? "window":"popup"); p.editorPcStyle=(o.editorPcStyle==="full")? "full":"popup"; p.pcOpenMode=["window","panel","full"].indexOf(o.pcOpenMode)>=0? o.pcOpenMode : (((o.tlPcStyle==="full")||(o.editorPcStyle==="full"))? "full":"window"); p.panelCount=[1,2,3,4].indexOf(o.panelCount)>=0? o.panelCount:2; p.panelDetailOpen=["same","fixed"].indexOf(o.panelDetailOpen)>=0? o.panelDetailOpen:"neighbor"; p.panelLayout=["row","column","grid"].indexOf(o.panelLayout)>=0? o.panelLayout:"row"; p.panelDockWidth=[40,55,70].indexOf(o.panelDockWidth)>=0? o.panelDockWidth:55; p.gridColsPC=[0,1,2,3,4,5,6].indexOf(o.gridColsPC)>=0? o.gridColsPC:0; p.pcWinPip=(o.pcWinPip==="plain")? "plain":"pip"; p.phoneWinBoot=!!o.phoneWinBoot; p.editorTtTools=!!o.editorTtTools; p.editorGen=!!o.editorGen; p.fabItems=(o.fabItems&&typeof o.fabItems==="object")?o.fabItems:{event:true,sched:true,prof:true}; p.theme=(["light","dark"].indexOf(o.theme)>=0)? o.theme:"auto"; p.bright=([70,85,100,115].indexOf(o.bright)>=0)? o.bright:100;
+      p.detailTtOff=!!o.detailTtOff; p.detailViewChipsOff=!!o.detailViewChipsOff; p.detailRelatedOff=!!o.detailRelatedOff; p.detailPerfOff=!!o.detailPerfOff; p.detailCalOff=!!o.detailCalOff; p.detailCalMode=["show","hideSwitch","hide"].indexOf(o.detailCalMode)>=0? o.detailCalMode : (p.detailCalOff? "hide":"show"); p.detailLognoteOff=!!o.detailLognoteOff; p.entityCardOff=!!o.entityCardOff; p.liveUiOff=!!o.liveUiOff; p.gcalOff=!!o.gcalOff; p.dirGroupOff=!!o.dirGroupOff; p.dirStyle=o.dirStyle==="sign"?"sign":"standard"; p.skinId=(typeof o.skinId==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(o.skinId))? o.skinId : "standard"; p.skinByDevice={phone:"",tablet:"",pc:""}; p.skinByDeviceAt={phone:0,tablet:0,pc:0}; if(o.skinByDevice && typeof o.skinByDevice==="object"){ ["phone","tablet","pc"].forEach(function(dk){ var dv=o.skinByDevice[dk]; if(typeof dv==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(dv)) p.skinByDevice[dk]=dv; var da=(o.skinByDeviceAt && typeof o.skinByDeviceAt==="object")? Number(o.skinByDeviceAt[dk]) : 0; if(isFinite(da) && da>0) p.skinByDeviceAt[dk]=da; }); } p.skinBySurface={card:"",detail:"",timeline:"",myttplan:"",database:""}; p.skinBySurfaceAt={card:0,detail:0,timeline:0,myttplan:0,database:0}; if(o.skinBySurface && typeof o.skinBySurface==="object"){ ["card","detail","timeline","myttplan","database"].forEach(function(gk){ var gv=o.skinBySurface[gk]; if(typeof gv==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(gv)) p.skinBySurface[gk]=gv; var ga=(o.skinBySurfaceAt && typeof o.skinBySurfaceAt==="object")? Number(o.skinBySurfaceAt[gk]) : 0; if(isFinite(ga) && ga>0) p.skinBySurfaceAt[gk]=ga; }); } p.posterView=!!o.posterView; p.genreSummaryOff=!!o.genreSummaryOff; p.periodCardOff=!!o.periodCardOff; p.partStyle=["merge","split"].indexOf(o.partStyle)>=0? o.partStyle : "asis"; p.ttBand=["accent","red","blue","green","purple","gray","dark"].indexOf(o.ttBand)>=0? o.ttBand:"accent"; p.yearStyle=o.yearStyle==="reiwa"? "reiwa":"seireki"; p.tlPcStyle=(o.tlPcStyle==="full")? "full":"popup"; /* v1129: "window" は廃止しポップアップへ寄せる */ p.editorPcStyle=(o.editorPcStyle==="full")? "full":"popup"; p.pcOpenMode=["window","panel","full"].indexOf(o.pcOpenMode)>=0? o.pcOpenMode : (((o.tlPcStyle==="full")||(o.editorPcStyle==="full"))? "full":"window"); p.panelCount=[1,2,3,4].indexOf(o.panelCount)>=0? o.panelCount:2; p.panelDetailOpen=["same","fixed"].indexOf(o.panelDetailOpen)>=0? o.panelDetailOpen:"neighbor"; p.panelLayout=["row","column","grid"].indexOf(o.panelLayout)>=0? o.panelLayout:"row"; p.panelDockWidth=[40,55,70].indexOf(o.panelDockWidth)>=0? o.panelDockWidth:55; p.gridColsPC=[0,1,2,3,4,5,6].indexOf(o.gridColsPC)>=0? o.gridColsPC:0; p.pcWinPip=(o.pcWinPip==="plain")? "plain":"pip"; p.phoneWinBoot=!!o.phoneWinBoot; p.editorTtTools=!!o.editorTtTools; p.editorGen=!!o.editorGen; p.fabItems=(o.fabItems&&typeof o.fabItems==="object")?o.fabItems:{event:true,sched:true,prof:true}; p.theme=(["light","dark"].indexOf(o.theme)>=0)? o.theme:"auto"; p.bright=([70,85,100,115].indexOf(o.bright)>=0)? o.bright:100;
       p.detailDaySwitchModes={}; if(o.detailDaySwitchModes && typeof o.detailDaySwitchModes==="object"){ Object.keys(o.detailDaySwitchModes).slice(0,100).forEach(function(k){ var v=o.detailDaySwitchModes[k]; if(v==="split"||v==="single") p.detailDaySwitchModes[String(k)]=v; }); }
       p.listCalId=typeof o.listCalId==="string"? o.listCalId : "";
       p.stab750=!!o.stab750;
@@ -26899,14 +26904,14 @@ function renderSettings(){
     h+='<button type="button" class="set-row" data-set-panelwidth="'+o[0]+'"><span>'+o[1]+(o[2]?'<span class="set-sub">'+o[2]+'</span>':"")+'</span>'+(((prefs.panelDockWidth||55)===o[0])?'<span class="set-state on">選択中</span>':"")+'</button>';
   });
   h+='<div class="set-sub" style="padding:8px 2px 2px">ウィンドウを手前に固定（PCのみ）</div>';
-  [["pip","手前に固定する","「ウィンドウで開く」のとき、詳細・編集・タイムライン・スマホモードを常に手前に浮く小窓で開きます。専用ソフトは不要で、サイトの機能だけで実現しています"],["plain","固定しない","通常の別ウィンドウで開きます。メイン画面を触ると裏側に回ることがあります"]].forEach(function(o){
+  [["pip","手前に固定する","「ウィンドウで開く」のとき、詳細・編集・スマホモードを常に手前に浮く小窓で開きます。専用ソフトは不要で、サイトの機能だけで実現しています"],["plain","固定しない","通常の別ウィンドウで開きます。メイン画面を触ると裏側に回ることがあります"]].forEach(function(o){
     h+='<button type="button" class="set-row" data-set-pcwinpip="'+o[0]+'"><span>'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+(((prefs.pcWinPip||"pip")===o[0])?'<span class="set-state on">選択中</span>':"")+'</button>';
   });
   h+='<div class="set-sub" style="padding:8px 2px 2px">スマホモード（PCのみ）</div>';
   h+='<button type="button" class="set-row" data-set-phonewin="open"><span>スマホモードのウィンドウを開く<span class="set-sub">スマホ幅のウィンドウでガイドを開きます。「ウィンドウを手前に固定」がオンのときは、詳細と同じ手前に浮く小窓になります。詳細などを開かなくても、ここから直接立ち上げられます</span></span></button>';
   h+='<button type="button" class="set-row" data-set-phonewin="boot"><span>起動時にスマホモードで開く<span class="set-sub">PCで開いたとき、スマホモードのウィンドウも一緒に開きます。ブラウザにブロックされたときは、最初のクリックで開きます</span></span>'+(prefs.phoneWinBoot?'<span class="set-state on">オン</span>':'<span class="set-state">オフ</span>')+'</button>';
   h+='<div class="set-sub" style="padding:8px 2px 2px">タイムラインの表示（PCのみ）</div>';
-  [["popup","ポップアップ","画面の中央に幅を絞って出します（今の形式）"],["window","ウィンドウで開く","ブラウザの別ウィンドウで開きます"],["full","全画面（従来）","画面いっぱいに広げて出します"]].forEach(function(o){
+  [["popup","ポップアップ","画面の中央に幅を絞って出します（今の形式）"],["full","全画面（従来）","画面いっぱいに広げて出します"]].forEach(function(o){
     h+='<button type="button" class="set-row" data-set-tlpcstyle="'+o[0]+'"><span>'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+(((prefs.tlPcStyle||"popup")===o[0])?'<span class="set-state on">選択中</span>':"")+'</button>';
   });
   h+=togRow("tlacct", "タイムラインにアカウント表示", "タイムラインの各イベントの上に、出演者・会場のアカウント（アイコン・名前・@ID）を出します", prefs.tlAcctHead!==false);
@@ -27223,7 +27228,7 @@ function settingsAction(act){
     var brt=e.target.closest("[data-set-bright]");
     if(brt){ var brv=parseInt(brt.getAttribute("data-set-bright"),10); prefs.bright=([70,85,100,115].indexOf(brv)>=0)? brv:100; savePrefs(); kgApplyDisplay(); renderSettings(); return; }
     var tpv=e.target.closest("[data-set-tlpcstyle]");
-    if(tpv){ var tpvv=tpv.getAttribute("data-set-tlpcstyle"); prefs.tlPcStyle=(["popup","window","full"].indexOf(tpvv)>=0)? tpvv:"popup"; savePrefs(); renderSettings(); var tov=document.getElementById("tlOverlay"); if(tov) tov.classList.toggle("tl-fullpc", prefs.tlPcStyle==="full"); return; }
+    if(tpv){ var tpvv=tpv.getAttribute("data-set-tlpcstyle"); prefs.tlPcStyle=(["popup","full"].indexOf(tpvv)>=0)? tpvv:"popup"; savePrefs(); renderSettings(); var tov=document.getElementById("tlOverlay"); if(tov) tov.classList.toggle("tl-fullpc", prefs.tlPcStyle==="full"); return; }
     var cmv=e.target.closest("[data-set-calmode]");
     if(cmv){ var cm=cmv.getAttribute("data-set-calmode"); prefs.detailCalMode=["show","hideSwitch","hide"].indexOf(cm)>=0? cm:"show"; prefs.detailCalOff=(prefs.detailCalMode==="hide"); savePrefs(); renderSettings(); return; }
     var dsy=e.target.closest("[data-set-daystyle]");
@@ -29677,14 +29682,8 @@ function kgTlErrorBar(msg){
 }
 function openTimeline(){
   try{
-    /* タイムライン設定が「ウィンドウで開く」のときだけ別ウィンドウ側で開く（この窓自身は除く）。
-       窓がブロックされたら画面内表示へ落とす（無言で終わらせない、v1128） */
-    var plan=kgTlOpenPlan((typeof prefs!=="undefined" && prefs)? prefs.tlPcStyle : "", window.innerWidth, !!window.__kgInWin, !!window.kgOpenViewWindow);
-    if(plan==="window"){
-      var opened=false;
-      try{ opened=!!kgOpenViewWindow({kind:"timeline"}, function(){ kgTlOpenPage(); }); }catch(e){ opened=false; }
-      if(opened) return;
-    }
+    /* タイムラインは画面内で開く（ポップアップ形式／全画面は設定どおり） */
+    /* v1129: 別ウィンドウ・パネルへは委譲しない。常にその場で開く */
     kgTlOpenPage();
   }catch(e){
     kgTlErrorBar("タイムラインを開けませんでした。");

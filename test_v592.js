@@ -744,11 +744,11 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     var t0=html.indexOf("/* KG-TL-OPEN-BEGIN"), t1=html.indexOf("/* KG-TL-OPEN-END */");
     ok("tl open extract", t0>=0 && t1>t0);
     var TL=new Function(html.slice(t0,t1)+"; return {plan:kgTlOpenPlan, usable:kgTlWinUsable};")();
-    eq("tl plan pc window", TL.plan("window",1280,false,true), "window");
+    eq("tl plan pc window-setting still page", TL.plan("window",1280,false,true), "page");
     eq("tl plan pc popup page", TL.plan("popup",1280,false,true), "page");
     eq("tl plan pc full page", TL.plan("full",1280,false,true), "page");
     eq("tl plan phone window-setting page", TL.plan("window",390,false,true), "page");
-    eq("tl plan tablet window", TL.plan("window",820,false,true), "window");
+    eq("tl plan tablet window-setting still page", TL.plan("window",820,false,true), "page");
     eq("tl plan child window page", TL.plan("window",1280,true,true), "page");
     eq("tl plan no win fn page", TL.plan("window",1280,false,false), "page");
     ok("tl win usable real", TL.usable({closed:false,location:{href:"https://example.jp/?kewin=1"}}));
@@ -762,8 +762,12 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     ok("tl error bar retry", html.indexOf("function kgTlErrorBar(msg)")>=0
       && html.indexOf('rb.textContent="もう一度開く"')>=0
       && html.indexOf('kgTlErrorBar("タイムラインを開けませんでした。")')>=0);
-    ok("tl blocked window falls to page", html.indexOf('kgOpenViewWindow({kind:"timeline"}, function(){ kgTlOpenPage(); })')>=0
-      && html.indexOf("if(opened) return;")>=0);
+    ok("tl never delegates to window", html.indexOf('kgOpenViewWindow({kind:"timeline"}')<0
+      && html.indexOf('if (req && req.kind === "timeline") { if (onFail) onFail(); return false; }')>=0
+      && html.indexOf("別ウィンドウ・パネルへは委譲しない")>=0);
+    ok("tl window setting abolished", html.indexOf('["popup","ポップアップ","画面の中央に幅を絞って出します（今の形式）"],["full","全画面（従来）"')>=0
+      && html.indexOf('p.tlPcStyle=(o.tlPcStyle==="full")? "full":"popup";')>=0
+      && html.indexOf('["popup","window","full"]')<0);
     ok("tl blank window navigated", html.indexOf("window[winRef].location.href = childUrl;")>=0
       && html.indexOf("kgTlWinUsable(window[winRef])")>=0);
     ok("tl overlay display explicit", html.indexOf('ov.style.display="flex";')>=0
