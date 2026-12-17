@@ -801,7 +801,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
       && html.indexOf("data-lp-sel-genre")>=0 && html.indexOf("data-lp-sel-cat")>=0
       && html.indexOf("data-lp-select-toggle")>=0 && html.indexOf("従来通り")>=0
       && html.indexOf("全部適用")>=0);
-    ok("lp legacy modal adds nothing", html.indexOf('kgLpPattern()==="legacy") return "";')>=0);
+    ok("lp legacy modal entry only", html.indexOf('if(kgLpPattern()==="legacy"){')>=0 && html.indexOf("lp-modal-entry")>=0);
     ok("lp editor kept in legacy", html.indexOf("新しい編集機能は表示パターンによらず残す")>=0
       && html.indexOf('data-lp-edit="')>=0);
     ok("detail skin covers modal and LP", html.indexOf("body[data-skin] .lp-page{background:var(--skin-detail-bg")>=0
@@ -948,7 +948,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     var page=L.page(ev);
     ok("lp page poster/title/tabs", page.indexOf("lp-poster")>=0 && page.indexOf("公演")>=0 && page.indexOf("data-lp-tab=\"tt\"")>=0);
     ok("lp page editor entry", page.indexOf("ページ表示の編集")>=0);
-    ok("lp legacy modal untouched", L.modal(ev)==="");
+    ok("lp legacy modal entry only no db", L.modal(ev).indexOf("lp-modal-entry")>=0 && L.modal(ev).indexOf("イベントページで開く")>=0 && L.modal(ev).indexOf("アーティストDB")<0);
     L.setPrefs({detailDisplayPattern:"all"});
     ok("lp modal entry+db in all pattern", L.modal(ev).indexOf("イベントページで開く")>=0 && L.modal(ev).indexOf("アーティストDB")>=0);
     L.setPrefs({eventPageOff:true});
@@ -1199,9 +1199,34 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
       && html.indexOf("facts.staff && !(stageFacts && stageFacts.staff")>=0);
     ok("v1140 db venue dedup tab keeps", html.indexOf('kgLpDbHTML(ev, "tab")')>=0
       && html.indexOf('ctx!=="tab" && typeof kgStageVenueShownFields==="function"')>=0);
-    ok("v1140 legacy db gate kept", html.indexOf('kgLpPattern()==="legacy") return "";')>=0);
+    ok("v1140 legacy db gate kept", html.indexOf('if(kgLpPattern()==="legacy"){')>=0 && html.indexOf("DB情報は出さず")>=0);
     eq("modal max-width still 4 (v1140)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
-    ok("v1140 version", html.indexOf("__kgShell='v1140'")>=0);
+    ok("v1140 version superseded", html.indexOf("__kgShell='v114")>=0);
+  })();
+  /* v1141 表示設定の見つけやすさ・項目の使い方 */
+  (function(){
+    ok("v1141 version", html.indexOf("__kgShell='v1141'")>=0);
+    ok("v1141 modal entry label", (html.match(/LP・表示設定/g)||[]).length>=2
+      && html.indexOf('aria-label="表示設定（イベントページ・LP、タブ、DB情報）"')>=0);
+    ok("v1141 entry prominent css", html.indexOf(".kg-dset-entry{flex:none;min-height:40px")>=0
+      && html.indexOf(".lp-modal-entry{")>=0);
+    ok("v1141 legacy entry strip wording", html.indexOf("イベントページ（LP）表示：従来通り")>=0
+      && html.indexOf("スマホ既定）</span>")>=0 && html.indexOf("表示設定を開く")>=0);
+    ok("v1141 smartphone default legacy", html.indexOf('detailDisplayPattern:"legacy"')>=0
+      && html.indexOf("従来通り（モーダルで開く・スマホ既定）")>=0);
+    ok("v1141 pattern heading lp", html.indexOf("イベント詳細の表示パターン（LP・イベントページ）")>=0
+      && html.indexOf("現在の表示パターン：")>=0);
+    ok("v1141 panel title tabs db", html.indexOf("表示設定（イベントページ・LP／タブ／DB情報）")>=0
+      && html.indexOf("タブ表示、DB情報表示を切り替えます")>=0);
+    ok("v1141 settings search jumps live", html.indexOf('j:["txt","イベント詳細の表示パターン（LP・イベントページ）"]')>=0
+      && html.indexOf('j:["txt","従来通り（モーダルで開く・スマホ既定）"]')>=0
+      && html.indexOf('j:["txt","現在の表示パターン"]')>=0
+      && html.indexOf("イベントを開くときの既定")<0);
+    ok("v1141 original items as-is note", html.indexOf("元の詳細項目（日時・会場・料金・出演者・詳細文）は項目通りにそのまま出し")>=0
+      && html.indexOf("関西ステージガイド独自の公演情報・俳優女優・劇場ページは追加項目として柔軟に確認できます")>=0);
+    ok("v1141 original rows still kept", html.indexOf("'<dt>日時</dt><dd>'+esc(dateLabel(ev))+(dispTimeLabel?")>=0
+      && html.indexOf("kgStageDetailHTML(ev)")>=0);
+    eq("modal max-width still 4 (v1141)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
   })();
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
