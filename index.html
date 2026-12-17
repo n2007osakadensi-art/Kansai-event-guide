@@ -2983,7 +2983,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1132';
+  window.__kgShell='v1133';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -34173,11 +34173,15 @@ function kgGenreDef(key){
   for(var i=0;i<KG_GENRE_SUMMARIES.length;i++) if(KG_GENRE_SUMMARIES[i].key===key) return KG_GENRE_SUMMARIES[i];
   return KG_GENRE_SUMMARIES[0];
 }
+function kgGenreSubs(ev){
+  var out=[], subs=ev && ev.subCategories;
+  if(Array.isArray(subs)) subs.forEach(function(x){ x=String(x||"").trim(); if(x&&out.indexOf(x)<0) out.push(x); });
+  else if(subs) String(subs).split(/[、,，\/|／｜]/).forEach(function(x){ x=x.trim(); if(x&&out.indexOf(x)<0) out.push(x); });
+  return out;
+}
 function kgGenreCats(ev){
   var set=evCategories(ev).slice();
-  var subs=ev.subCategories;
-  if(Array.isArray(subs)) subs.forEach(function(x){ x=String(x||"").trim(); if(x&&set.indexOf(x)<0) set.push(x); });
-  else if(subs) String(subs).split(/[、,，\/|／｜]/).forEach(function(x){ x=x.trim(); if(x&&set.indexOf(x)<0) set.push(x); });
+  kgGenreSubs(ev).forEach(function(x){ if(set.indexOf(x)<0) set.push(x); });
   return set;
 }
 function kgGenreAnyIn(text, words){
@@ -34416,12 +34420,54 @@ function kgGenrePriceHit(priceClass, mode){
 
 /* 詳細の公演情報（v1127）: 既存データ・詳細文から表示整形だけで出す。
    新規データ形式は作らず、項目が無い公演は空のまま（現行表示） */
+/* 詳細・LP専用のジャンル判定（v1133）: 専門ページの一覧判定
+   （kgGenreHit）より厳しくする。一覧は副カテゴリ一致でも拾うが、
+   詳細に「○○ガイド ・ 公演情報」を出すのは主カテゴリ／サブカテゴリが
+   該当する公演だけに限る。実データでは「舞台・その他」がプロレス・
+   観察会・サミット等も入る受け皿カテゴリで、学祭・地域まつり・
+   食フェス等に副カテゴリ「お笑い」「舞台・その他」が付く例も多いため、
+   受け皿・副カテゴリだけでは出さず、タイトル・会場・主催・出演者の
+   舞台／お笑いの手がかりが揃ったときだけ出す */
+function kgStageDetailDef(ev){
+  if(!ev) return null;
+  var primary=String(ev.category||"").trim();
+  var subs=kgGenreSubs(ev);
+  var cats=kgGenreCats(ev);
+  function subHit(words){ return words.some(function(w){ return subs.indexOf(w)>=0; }); }
+  var text=[ev.title, ev.venue, ev.organizerName, ev.performers]
+    .concat(ev.venuesList||[]).concat(ev._perfList||[]).join(" ");
+  var nmb=kgGenreDef("nmb48");
+  /* NMB48は劇場公演だけ。「劇場盤」発売記念の握手会等を拾わないよう、
+     会場がNMB48劇場か、タイトルに劇場公演の明記がある場合に限る */
+  var nmbVenue=[ev.venue].concat(ev.venuesList||[]).join(" ").replace(/[\s　]/g,"");
+  if(!/握手会|撮影会|サイン会|特典会/.test(text)
+     && (nmbVenue.indexOf("NMB48劇場")>=0
+         || /NMB48劇場.*公演|劇場公演/.test(String(ev.title||"")) && /NMB48/.test(text))){
+    return nmb;
+  }
+  var comedy=kgGenreDef("comedy");
+  var comedyEvidence=/寄席|落語|漫才|コント|お笑い|新喜劇|独演会|演芸|大喜利/.test(text);
+  if(primary==="お笑い" || primary==="お笑い・演芸" || primary==="落語・演芸"
+     || subHit(comedy.subs||[])
+     || ((!primary || cats.indexOf("お笑い")>=0) && cats.indexOf("お笑い")>=0 && comedyEvidence)){
+    return comedy;
+  }
+  var stage=kgGenreDef("stage");
+  var stageSubs=(stage.subs||[]).filter(function(w){ return w!=="落語会"; });
+  if(subHit(stageSubs)) return stage;
+  if(["演劇","舞台","伝統芸能","舞台・演劇"].indexOf(primary)>=0) return stage;
+  var stageEvidence=/舞台『|舞台「|演劇|劇団|ミュージカル|歌舞伎|能楽|狂言|文楽|大衆演劇|朗読劇|音楽劇|バレエ|オペラ|宝塚歌劇|座組|呉服座|劇場|シアター|アート館|南座|松竹座|バウホール|ウイングフィールド|ピロティホール|芸術文化センター|ミュージアムキューブ|プロデュース『|プロデュース「|リーディングアクト|リーディングドラマ|The Stage|THE STAGE|再演|公演『|公演「|周年公演|自主公演|特別公演|本公演|第[0-9０-９]+回公演|『[^』]{1,60}』/.test(text)
+    || /^(?:あらすじ|ストーリー|作・演出|脚本|演出)[：:]/m.test(String(ev.description||""));
+  var nonStage=/プロレス|GLEAT|観察会|サミット|シンポジウム|セミナー|研修|講座|ワークショップ|クラフト|マルシェ|大道芸|上映会|トークショー|展示|即売会|撮影会|サイン会|握手会|準決勝|決勝戦/.test(text);
+  if(stageEvidence && !nonStage
+     && (primary==="舞台・その他" || !primary || cats.indexOf("舞台・その他")>=0 || cats.indexOf("演劇")>=0)){
+    return stage;
+  }
+  return null;
+}
 function kgStageDetailFacts(ev, today){
   if(!ev) return null;
-  var def=null;
-  for(var i=0;i<KG_GENRE_SUMMARIES.length;i++){
-    if(kgGenreHit(ev, KG_GENRE_SUMMARIES[i])){ def=KG_GENRE_SUMMARIES[i]; break; }
-  }
+  var def=kgStageDetailDef(ev);
   if(!def) return null;
   var d=String(ev.date||""), end=String(ev.dateEnd||ev.date||"");
   var state="";

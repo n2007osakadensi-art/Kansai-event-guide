@@ -596,7 +596,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
       +" month:kgGenreMonthHit, gate:kgPeriodCardGate, team:kgGenreTeamOf, head:kgGenreHeadOf,"
       +" focus:kgGenreFocusHit, sections:kgGenreSections, index:kgGenreIndex, cal:kgGenreCalRows,"
       +" longRun:kgGenreLongRunHit, family:kgGenreFamilyHit, venueGroups:kgGenreVenueGroups,"
-      +" queryHit:kgGenreQueryHit, priceHit:kgGenrePriceHit, facts:kgStageDetailFacts,"
+      +" queryHit:kgGenreQueryHit, priceHit:kgGenrePriceHit, facts:kgStageDetailFacts, detailDef:kgStageDetailDef,"
       +" catHit:kgGenreCatHit, catOpts:kgGenreCatOptions, hashFor:kgStageHashFor}";
     var G=new Function(code)();
     eq("genre keys", G.defs.map(function(d){ return d.key; }), ["stage","taishu","musical","dento","comedy","nmb48"]);
@@ -757,6 +757,34 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     eq("detail facts comedy", [f2.defKey,f2.state,f2.cast], ["comedy","開催前","芸人X"]);
     ok("detail wiring", html.indexOf("kgStageDetailHTML(ev)")>=0 && html.indexOf("data-stage-detail-nav")>=0
       && html.indexOf("公演スケジュール")>=0 && html.indexOf("同じ劇場の公演")>=0);
+    /* detail/LP gate (v1133): only stage/comedy/NMB48 theatre performances.
+       「舞台・その他」は受け皿カテゴリ、副カテゴリ一致だけでは出さない */
+    eq("detail gate idol null", G.detailDef({category:"アイドル",title:"ワンマンライブ",venue:"大阪城ホール"}), null);
+    eq("detail gate music null", G.detailDef({category:"音楽",categories:"音楽",title:"ライブ",venue:"なんばHatch"}), null);
+    eq("detail gate festival secondary comedy null",
+      G.detailDef({category:"食フェス",categories:"食フェス|アイドル|お笑い",title:"チーズEXPO",venue:"万博記念公園"}), null);
+    eq("detail gate catch-all pro wrestling null",
+      G.detailDef({category:"舞台・その他",categories:"舞台・その他",title:"大阪プロレス年末の祭典",venue:"YAMATO ARENA"}), null);
+    eq("detail gate catch-all nature walk null",
+      G.detailDef({category:"舞台・その他",categories:"舞台・その他",title:"紅葉の観察会",venue:"万博記念公園"}), null);
+    eq("detail gate catch-all summit null",
+      G.detailDef({category:"舞台・その他",categories:"舞台・その他",title:"中高生みらいサミット2026",venue:"京都大学 百周年時計台記念館"}), null);
+    eq("detail gate catch-all screening null",
+      G.detailDef({category:"舞台・その他",categories:"舞台・その他",title:"宝塚歌劇花組公演『エリザベート』Blu-ray先行上映会",venue:"宝塚バウホール"}), null);
+    eq("detail gate stage play", G.detailDef({category:"舞台・その他",categories:"舞台・その他",
+      title:"劇団四季『コーラスライン』",venue:"京都劇場"}).key, "stage");
+    eq("detail gate musical subcategory", G.detailDef({category:"音楽",subCategories:["ミュージカル"],title:"x"}).key, "stage");
+    eq("detail gate comedy primary", G.detailDef({category:"お笑い",title:"なんばグランド花月 本公演",venue:"なんばグランド花月"}).key, "comedy");
+    eq("detail gate comedy yose at festival", G.detailDef({category:"学祭",categories:"学祭|お笑い",
+      title:"落語大学「第55回 千里寄席」",venue:"関西大学"}).key, "comedy");
+    eq("detail gate nmb theatre", G.detailDef({category:"アイドル",title:"TeamN公演",venue:"NMB48劇場",performers:"NMB48"}).key, "nmb48");
+    eq("detail gate nmb handshake null", G.detailDef({category:"アイドル",
+      title:"NMB48 34thシングル劇場盤発売記念 個別握手会",venue:"インテックス大阪",performers:"NMB48"}), null);
+    eq("detail facts catch-all null", G.facts({category:"舞台・その他",date:"2026-12-20",
+      title:"道頓堀プロレス2026 年内最終戦",venue:"世界館"}, T), null);
+    ok("detail gate shared by modal and LP",
+      (html.match(/kgStageDetailHTML\(ev\)/g)||[]).length>=2
+      && html.indexOf("var def=kgStageDetailDef(ev);")>=0);
     eq("modal max-width still 4 (specialist)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
   })();
   /* PC timeline open + mytab publish persistence (v1128) */
