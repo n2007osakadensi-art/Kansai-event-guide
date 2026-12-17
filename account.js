@@ -111,6 +111,121 @@
   function fsQueueWrite(uid,q) { safeSet(fsQueueKey(uid),JSON.stringify(q.slice(-500))); }
   function fsEnqueue(uid, ops) { var q=fsQueueRead(uid); fsQueueWrite(uid,q.concat(ops)); }
   function sameUser(uid,g) { return !!user && user.id===uid && generation===g; }
+  /* ===== 削除墓標（v1103、Kota報告 2026-12-17「お気に入りの解除が戻される」） =====
+     和集合マージだけでは、解除・削除した項目が古いクラウド値や別端末の
+     古い端末値から復活する。項目ごとに {d:削除時刻, a:再追加時刻} を持ち、
+     d>a の項目はマージ結果から外す。再追加は a を更新するので正しく戻る。
+     墓標は userdata の del 欄で同期する（推し・お気に入りも同じ欄）。
+     削除・追加の検知は、前回読み取り時の項目一覧（スナップショット）と
+     現在の差分で行う。初回はスナップショットを作るだけで墓標は作らない
+     （過去の削除は判定できないため。もう一度解除すれば墓標が付く） */
+  /* kg-del-begin */
+  var DEL_KEY='kg_del_tomb_v1', DEL_SNAP='kg_del_snap_v1';
+  function delLoad(){ try{ var m=JSON.parse(localStorage.getItem(DEL_KEY)||'null'); return (m && typeof m==='object' && !Array.isArray(m))? m : {}; }catch(e){ return {}; } }
+  function delSave(m){ try{ localStorage.setItem(DEL_KEY, JSON.stringify(m)); }catch(e){} }
+  function delEntry(map,scope,key){ var sc=map&&map[scope]; var e=sc? sc[String(key)] : null; return (e && typeof e==='object')? e : null; }
+  function delIs(map,scope,key){ var e=delEntry(map,scope,key); return !!(e && (Number(e.d)||0)>(Number(e.a)||0)); }
+  function delFilter(map,scope,arr){ return (arr||[]).filter(function(v){ return !delIs(map,scope,v); }); }
+  function delMergeMaps(a,b){
+    var out={}, cutoff=Date.now()-180*24*60*60*1000;
+    [a,b].forEach(function(m){
+      if(!m || typeof m!=='object') return;
+      Object.keys(m).forEach(function(scope){
+        var sc=m[scope]; if(!sc || typeof sc!=='object') return;
+        if(!out[scope]) out[scope]={};
+        Object.keys(sc).forEach(function(k){
+          var e=sc[k]; if(!e || typeof e!=='object') return;
+          var cur=out[scope][k]||{d:0,a:0};
+          cur.d=Math.max(cur.d, Number(e.d)||0);
+          cur.a=Math.max(cur.a, Number(e.a)||0);
+          out[scope][k]=cur;
+        });
+      });
+    });
+    Object.keys(out).forEach(function(scope){
+      Object.keys(out[scope]).forEach(function(k){
+        var e=out[scope][k];
+        if(Math.max(e.d,e.a)<cutoff) delete out[scope][k];
+      });
+      if(!Object.keys(out[scope]).length) delete out[scope];
+    });
+    return out;
+  }
+  function delExtract(ud,fav){
+    var out={};
+    function put(scope,arr){ out[scope]=(arr||[]).map(String); }
+    put('favEvent', fav&&fav.event); put('favArtist', fav&&fav.artist);
+    if(!ud) return out;
+    put('want', ud.want); put('interest', ud.interest);
+    put('followVenue', (ud.follows||{}).venues); put('followOrg', (ud.follows||{}).organizers);
+    var listIds=[], listItems=[];
+    (ud.lists||[]).forEach(function(row){ if(!row||typeof row.id!=='string')return; listIds.push(row.id);
+      ['events','artists','venues','organizers'].forEach(function(k){ (row[k]||[]).forEach(function(v){ listItems.push(row.id+'|'+k+'|'+v); }); }); });
+    put('list', listIds); put('listItem', listItems);
+    var planIds=[], planItems=[];
+    ((ud.plans&&ud.plans.patterns)||[]).forEach(function(row){ if(!row||row.id==null)return; planIds.push(String(row.id));
+      (row.ids||[]).forEach(function(v){ planItems.push(String(row.id)+'|'+v); }); });
+    put('plan', planIds); put('planItem', planItems);
+    put('word', (ud.words||[]).filter(function(x){return x&&x.w;}).map(function(x){return x.w;}));
+    put('wordOn', (ud.words||[]).filter(function(x){return x&&x.w&&x.on!==false;}).map(function(x){return x.w;}));
+    put('snippet', (ud.snippets||[]).filter(function(x){return x&&x.t;}).map(function(x){return x.t;}));
+    put('mytt', (ud.mytt||[]).filter(function(x){return x&&x.key;}).map(function(x){return x.key;}));
+    put('myttpin', ud.myttpins); put('ttf', ud.ttf);
+    put('profile', (ud.profiles||[]).filter(function(x){return x&&x.name;}).map(function(x){return x.name;}));
+    var aliasItems=[];
+    if(ud.aliases && typeof ud.aliases==='object') Object.keys(ud.aliases).forEach(function(n){ (ud.aliases[n]||[]).forEach(function(w){ aliasItems.push(n+'|'+w); }); });
+    put('alias', aliasItems);
+    put('heat', Object.keys(ud.heat||{}));
+    put('memo', Object.keys(ud.memos||{}));
+    put('showEnded', ud.showEnded? ['1'] : []);
+    return out;
+  }
+  function delSnapLoad(){ try{ var m=JSON.parse(localStorage.getItem(DEL_SNAP)||'null'); return (m && typeof m==='object' && !Array.isArray(m))? m : null; }catch(e){ return null; } }
+  function delSnapSave(snap){ try{ localStorage.setItem(DEL_SNAP, JSON.stringify(snap)); }catch(e){} }
+  function delSnapSync(ud,fav){ delSnapSave(delExtract(ud,fav)); }
+  function delSnapSyncFav(fav){
+    var snap=delSnapLoad(); if(!snap) return;
+    var ex=delExtract(null,fav); snap.favEvent=ex.favEvent; snap.favArtist=ex.favArtist; delSnapSave(snap);
+  }
+  function delScan(ud,fav){
+    var map=delLoad(), cur=delExtract(ud,fav), snap=delSnapLoad();
+    if(!snap){ delSnapSave(cur); return map; }
+    var now=Date.now(), changed=false;
+    Object.keys(cur).forEach(function(scope){
+      var before=new Set((snap[scope]||[]).map(String)), after=new Set(cur[scope]);
+      before.forEach(function(k){ if(!after.has(k)){ if(!map[scope]) map[scope]={}; var e=map[scope][k]||{d:0,a:0}; if(now>e.d){ e.d=now; map[scope][k]=e; changed=true; } } });
+      after.forEach(function(k){ if(!before.has(k)){ if(!map[scope]) map[scope]={}; var e=map[scope][k]||{d:0,a:0}; if(now>e.a){ e.a=now; map[scope][k]=e; changed=true; } } });
+    });
+    if(changed) delSave(map);
+    delSnapSave(cur);
+    return map;
+  }
+  function delFilterFav(map,data){
+    return {event:delFilter(map,'favEvent',(data&&data.event)||[]), artist:delFilter(map,'favArtist',(data&&data.artist)||[])};
+  }
+  /* kg-del-end */
+  /* クラウド由来の置き換えで入った推し・お気に入りを、削除検知の
+     スナップショットへ反映する（後で解除したときに墓標が付くように） */
+  if(bridge && bridge.replace && !bridge._kgDelWrapped){
+    var _origReplace=bridge.replace;
+    bridge.replace=function(data){ _origReplace(data); try{ delSnapSyncFav(data); }catch(e){} };
+    bridge._kgDelWrapped=true;
+  }
+  /* 墓標に当たる推し・お気に入りを端末から外し、クラウド側の削除も送る */
+  function applyFavTombstones(map){
+    if(!bridge) return false;
+    var cur=bridge.read(), next=delFilterFav(map,cur);
+    if(next.event.length===cur.event.length && next.artist.length===cur.artist.length) return false;
+    bridge.replace(next);
+    var ops=[];
+    ['event','artist'].forEach(function(k){ var keep=new Set(next[k].map(String)); cur[k].forEach(function(v){ if(!keep.has(String(v))) ops.push({op:'delete',kind:k,value:String(v)}); }); });
+    if(member && memberReady && !(user && initialized)){ scheduleMemberPush(); return true; }
+    var uid=user? user.id : null;
+    if(!uid){ try{ uid=localStorage.getItem(currentMarker); }catch(_){} }
+    if(uid && ops.length){ try{ enqueue(uid,ops); fsEnqueue(uid,ops); }catch(e){} if(user && initialized) flush(uid,generation).then(function(){ fsDrain(uid); }); }
+    return true;
+  }
+
   function favoriteId(kind,value) {
     var bytes=new TextEncoder().encode(kind+':'+value), binary='';
     bytes.forEach(function(b){binary+=String.fromCharCode(b);});
@@ -349,6 +464,7 @@
       Object.keys(LOCALCFG_KEYS).forEach(function(k){ localStorage.removeItem(LOCALCFG_KEYS[k]); });
       localStorage.removeItem(LOCALCFG_META);
       localStorage.removeItem(bridge.keys.event); localStorage.removeItem(bridge.keys.artist);
+      localStorage.removeItem(DEL_KEY); localStorage.removeItem(DEL_SNAP);
       localStorage.removeItem('kg_member_session_v2'); localStorage.removeItem('kg_member_selected_v2');
       localStorage.removeItem('kg_member_code_v1'); localStorage.removeItem('kg_member_selected_v1');
       try{ sessionStorage.removeItem('kg_ud_reloaded'); }catch(_){}
@@ -523,7 +639,12 @@
      （2026-11-28、同期不良の期間中の追加フォローが消えた実害を受けて追加）。
      置き換えの前に必ず端末分をクラウドへ足し、足した分は送信まで行う */
   async function mergeFavLocal(uid,g,cloud){
-    var local=bridge.read(), operations=[];
+    var local=bridge.read(), operations=[], delMap=delLoad();
+    /* v1103: 解除済み（墓標）の項目は、古いクラウド値・古い端末値の
+       どちらからも戻さない。クラウドに残っている分は削除も送る */
+    ['event','artist'].forEach(function(k){ var scope=(k==='event'?'favEvent':'favArtist');
+      cloud[k]=(cloud[k]||[]).filter(function(v){ if(delIs(delMap,scope,v)){ operations.push({op:'delete',kind:k,value:String(v)}); return false; } return true; });
+      local[k]=delFilter(delMap,scope,local[k]); });
     ['event','artist'].forEach(function(k){ var present=new Set(cloud[k]); local[k].forEach(function(v){ if(!present.has(v)){ operations.push({op:'add',kind:k,value:String(v)}); present.add(v); } }); cloud[k]=Array.from(present); });
     if(operations.length){ enqueue(uid,operations); fsEnqueue(uid,operations); await flushWait(uid,g); fsDrain(uid); }
     return cloud;
@@ -535,7 +656,8 @@
       fsDrain(uid);
       var cloud=await pull(uid); if(!sameUser(uid,g)) return;
       if(merge) {
-        var local=bridge.read(), operations=[];
+        var local=bridge.read(), operations=[], delMap2=delLoad();
+        cloud=delFilterFav(delMap2,cloud); local=delFilterFav(delMap2,local);
         ['event','artist'].forEach(function(k){ var present=new Set(cloud[k]); local[k].forEach(function(v){if(!present.has(v)){operations.push({op:'add',kind:k,value:v});present.add(v);}}); cloud[k]=Array.from(present); });
         enqueue(uid,operations); fsEnqueue(uid,operations); if(!await flushWait(uid,g)){ scheduleInitRetry(uid,g,function(){ if(!initialized) applyChoice(merge); }); return; } fsDrain(uid);
       }
@@ -780,7 +902,7 @@
   function udArr(v){ return Array.isArray(v)? v : []; }
   function udParse(k, fb){ try{ var v=localStorage.getItem(k); return v==null? fb : JSON.parse(v); }catch(e){ return fb; } }
   function udReadLocal(){
-    return {
+    var _udOut = {
       want:udArr(udParse(UD_KEYS.want,[])),
       interest:udArr(udParse(UD_KEYS.interest,[])),
       lists:udArr(udParse(UD_KEYS.lists,[])),
@@ -810,6 +932,10 @@
       chkdeleted:udArr(udParse(UD_KEYS.chkdeleted,[])),
       localcfg:localcfgRead()
     };
+    /* v1103: 読み取りのたびに前回との差分で解除・再追加を検知し、
+       墓標を付けて userdata に載せる（定期送信・即時送信のどちらでも拾う） */
+    try{ _udOut.del=delScan(_udOut, bridge? bridge.read() : null); }catch(e){ _udOut.del=delLoad(); }
+    return _udOut;
   }
   function udSig(){ try{ return JSON.stringify(udReadLocal()); }catch(e){ return ''; } }
   function udUnion(a,b){ var s=new Set((a||[]).map(String)); (b||[]).forEach(function(x){ s.add(String(x)); }); return Array.from(s); }
@@ -817,8 +943,11 @@
   function udMerge(local, cloud){
     if(!cloud || typeof cloud!=='object') return local;
     var out={};
-    out.want=udUnion(local.want, cloud.want);
-    out.interest=udUnion(local.interest, cloud.interest);
+    /* v1103: 削除墓標を統合し、解除済み項目は和集合から外す */
+    var delMap=delMergeMaps(local.del, cloud.del);
+    out.del=delMap;
+    out.want=delFilter(delMap,'want',udUnion(local.want, cloud.want));
+    out.interest=delFilter(delMap,'interest',udUnion(local.interest, cloud.interest));
     var lists=(local.lists||[]).map(udClone);
     (cloud.lists||[]).forEach(function(row){
       if(!row || typeof row.id!=='string') return;
@@ -826,8 +955,10 @@
       if(i>=0){ lists[i].events=udUnion(lists[i].events,row.events); lists[i].artists=udUnion(lists[i].artists,row.artists); lists[i].venues=udUnion(lists[i].venues,row.venues); lists[i].organizers=udUnion(lists[i].organizers,row.organizers); if(row.name) lists[i].name=row.name; }
       else lists.push(udClone(row));
     });
+    lists=lists.filter(function(row){ return !delIs(delMap,'list',row.id); });
+    lists.forEach(function(row){ ['events','artists','venues','organizers'].forEach(function(k){ row[k]=(row[k]||[]).filter(function(v){ return !delIs(delMap,'listItem',row.id+'|'+k+'|'+v); }); }); });
     out.lists=lists;
-    out.follows={ venues:udUnion((local.follows||{}).venues,(cloud.follows||{}).venues), organizers:udUnion((local.follows||{}).organizers,(cloud.follows||{}).organizers) };
+    out.follows={ venues:delFilter(delMap,'followVenue',udUnion((local.follows||{}).venues,(cloud.follows||{}).venues)), organizers:delFilter(delMap,'followOrg',udUnion((local.follows||{}).organizers,(cloud.follows||{}).organizers)) };
     /* 設定は項目ごとに変更時刻で比べ、新しい方を勝ちとする（v778）。
        時刻が無い旧データ同士は従来どおり端末側を優先し、選択系は和集合で消さない */
     var lp=local.prefs||{}, cp=cloud.prefs||{}, lm=local.prefsMeta||{}, cm=cloud.prefsMeta||{}, prefs={}, prefsMeta={};
@@ -867,11 +998,11 @@
     out.prefsMeta=prefsMeta;
     var profs=(local.profiles||[]).map(udClone);
     (cloud.profiles||[]).forEach(function(row){ if(!row||typeof row.name!=='string')return; var i=profs.findIndex(function(x){return x.name===row.name;}); if(i>=0) profs[i]=udClone(row); else profs.push(udClone(row)); });
-    out.profiles=profs.slice(0,30);
+    out.profiles=profs.filter(function(row){ return !delIs(delMap,'profile',row.name); }).slice(0,30);
     var ll=local.learned||{}, cl=cloud.learned||{}, learned={};
     ['cats','artists','areas'].forEach(function(k){ learned[k]={}; var a=ll[k]||{}, b=cl[k]||{}; Object.keys(a).forEach(function(n){ learned[k][n]=a[n]; }); Object.keys(b).forEach(function(n){ learned[k][n]=Math.max(Number(learned[k][n])||0, Number(b[n])||0); }); });
     out.learned=learned;
-    out.showEnded=!!(local.showEnded||cloud.showEnded);
+    out.showEnded=!!(local.showEnded||cloud.showEnded) && !delIs(delMap,'showEnded','1');
     var pats=(local.plans&&Array.isArray(local.plans.patterns)? local.plans.patterns:[]).map(udClone);
     ((cloud.plans&&cloud.plans.patterns)||[]).forEach(function(row){
       if(!row || row.id==null) return;
@@ -879,6 +1010,8 @@
       if(i>=0){ pats[i].ids=udUnion(pats[i].ids,row.ids); if(!pats[i].name && row.name) pats[i].name=row.name; }
       else pats.push(udClone(row));
     });
+    pats=pats.filter(function(row){ return !delIs(delMap,'plan',row.id); });
+    pats.forEach(function(row){ row.ids=(row.ids||[]).filter(function(v){ return !delIs(delMap,'planItem',String(row.id)+'|'+v); }); });
     var act=(local.plans&&local.plans.active)||null;
     if(!pats.some(function(p){ return String(p.id)===String(act); })) act=(cloud.plans&&cloud.plans.active)||null;
     if(!pats.some(function(p){ return String(p.id)===String(act); })) act=pats.length? pats[0].id : null;
@@ -924,14 +1057,18 @@
       if(ex) ex.on=(ex.on!==false || row.on!==false);
       else words.push({w:String(row.w), on:row.on!==false});
     });
+    words=words.filter(function(x){ return !delIs(delMap,'word',x.w); });
+    words.forEach(function(x){ if(delIs(delMap,'wordOn',x.w)) x.on=false; });
     out.words=words.slice(0,50);
     /* 熱量（v257）: イベントごとに段階の大きい方を取る */
     var heat={};
     [local.heat, cloud.heat].forEach(function(h){ if(h && typeof h==='object'){ Object.keys(h).forEach(function(k){ var v=Number(h[k]); if(v>=1 && v<=5 && (!heat[k] || v>heat[k])) heat[k]=v; }); } });
+    Object.keys(heat).forEach(function(k){ if(delIs(delMap,'heat',k)) delete heat[k]; });
     out.heat=heat;
     /* 個人メモ（v261）: イベントごとに新しい方を取る */
     var memos={};
     [cloud.memos, local.memos].forEach(function(mm){ if(mm && typeof mm==='object'){ Object.keys(mm).forEach(function(k){ var v=mm[k]; if(!v || typeof v.t!=='string') return; if(!memos[k] || (v.at||0)>=(memos[k].at||0)) memos[k]={t:v.t, at:v.at||0}; }); } });
+    Object.keys(memos).forEach(function(k){ if(delIs(delMap,'memo',k)) delete memos[k]; });
     out.memos=memos;
     /* シグナル履歴（v262）: (種別・対象・時刻) で union し、時刻順・直近400件 */
     var slSeen={}, sl=[];
@@ -943,6 +1080,7 @@
     /* 自分の読み・略称（v289）: 名前ごとに和集合（消さない） */
     var aliases={};
     [cloud.aliases, local.aliases].forEach(function(am){ if(am && typeof am==='object'){ Object.keys(am).forEach(function(n){ (Array.isArray(am[n])? am[n]:[]).forEach(function(w){ if(typeof w!=='string' || !w) return; if(!aliases[n]) aliases[n]=[]; if(aliases[n].indexOf(w)<0) aliases[n].push(w); }); }); } });
+    Object.keys(aliases).forEach(function(n){ aliases[n]=aliases[n].filter(function(w){ return !delIs(delMap,'alias',n+'|'+w); }); if(!aliases[n].length) delete aliases[n]; });
     out.aliases=aliases;
     /* 定型文（v304）: テキストごとに和集合（消さない）。at は新しい方を取る */
     var snips=(local.snippets||[]).map(udClone).filter(function(x){ return x && typeof x.t==='string' && x.t; });
@@ -952,17 +1090,17 @@
       if(ex){ if((+row.at||0)>(+ex.at||0)) ex.at=+row.at||0; }
       else snips.push({t:String(row.t), at:+row.at||0});
     });
-    out.snippets=snips.slice(0,30);
+    out.snippets=snips.filter(function(x){ return !delIs(delMap,'snippet',x.t); }).slice(0,30);
     /* マイタイムテーブル（v351）: 選択はキーで和集合（消さない）。同じキーの競合は端末側を優先 */
     var mpicks=(local.mytt||[]).map(udClone).filter(function(x){ return x && typeof x.key==='string' && x.key; });
     (cloud.mytt||[]).forEach(function(row){
       if(!row || typeof row.key!=='string' || !row.key) return;
       if(!mpicks.some(function(x){ return x.key===row.key; })) mpicks.push(udClone(row));
     });
-    out.mytt=mpicks;
-    out.myttpins=udUnion(local.myttpins, cloud.myttpins);
-    /* TTフォロー（v508）: 和集合（消さない） */
-    out.ttf=udUnion(local.ttf, cloud.ttf);
+    out.mytt=mpicks.filter(function(x){ return !delIs(delMap,'mytt',x.key); });
+    out.myttpins=delFilter(delMap,'myttpin',udUnion(local.myttpins, cloud.myttpins));
+    /* TTフォロー（v508）: 和集合。解除は墓標で伝える（v1103） */
+    out.ttf=delFilter(delMap,'ttf',udUnion(local.ttf, cloud.ttf));
     /* 閲覧数（v508）: イベントごとに大きい方を取る */
     var views={};
     [local.views, cloud.views].forEach(function(vm){ if(vm && typeof vm==='object'){ Object.keys(vm).forEach(function(k){ var v=Number(vm[k])||0; if(v>0 && (!views[k] || v>views[k])) views[k]=v; }); } });
@@ -1066,6 +1204,11 @@
       if(Array.isArray(d.chkimports)) safeSet(UD_KEYS.chkimports, JSON.stringify(d.chkimports));
       if(Array.isArray(d.chkdeleted)) safeSet(UD_KEYS.chkdeleted, JSON.stringify(d.chkdeleted));
       if(d.localcfg) localcfgWrite(d.localcfg);
+      if(d.del && typeof d.del==='object') delSave(delMergeMaps(delLoad(), d.del));
+      /* 統合結果を削除検知の基準にする（クラウドから来た項目を
+         後で解除したときに墓標が付き、来たばかりの項目を
+         再追加と誤認しない） */
+      try{ delSnapSync(d, bridge? bridge.read() : null); }catch(e2){}
     }catch(e){}
   }
   var udBusy=false, udLastSig='';
@@ -1143,6 +1286,9 @@
          統合し直してから書く */
       for(var mg=0; mg<3 && udSig()!==before; mg++){ before=udSig(); merged=udMerge(udReadLocal(), cloud); }
       udWriteLocal(merged);
+      /* v1103: 別端末で解除された推し・お気に入りをこの端末からも外し、
+         クラウド側にも削除を送る（古い端末値の和集合で戻さない） */
+      try{ applyFavTombstones(merged.del||{}); }catch(e){}
       /* 統合結果がクラウドと同一なら書き戻さない（v156）: 変化なしの
          書き込みは入口のロックを無駄に取り、詰まりを悪化させる */
       if(JSON.stringify(merged)!==JSON.stringify(cloud)){
@@ -1192,7 +1338,7 @@
     saveMemberSession();
     renderMember(); renderState();
     if(syncAutoOff()){ text('自動同期はオフです。この端末のデータは自動では送受信されません。同期パネルから手動で実行できます。'); syncPanelRender(); return true; }
-    if(localStorage.getItem('kg_member_selected_v2')===acct){ var cd=cloudOf(d); var lc=bridge.read(); ['event','artist'].forEach(function(k){ var s=new Set(cd[k]); lc[k].forEach(function(v){ s.add(v); }); cd[k]=Array.from(s); }); bridge.replace(cd); memberReady=true; text('同期済み（会員コード）。'); udPullMerge(); }
+    if(localStorage.getItem('kg_member_selected_v2')===acct){ var cd=delFilterFav(delLoad(),cloudOf(d)); var lc=delFilterFav(delLoad(),bridge.read()); ['event','artist'].forEach(function(k){ var s=new Set(cd[k]); lc[k].forEach(function(v){ s.add(v); }); cd[k]=Array.from(s); }); bridge.replace(cd); memberReady=true; text('同期済み（会員コード）。'); scheduleMemberPush(); udPullMerge(); }
     else {
       /* 会員コードの初回ログインも自動で統合して同期を始める（v151） */
       pendingMemberCloud=cloudOf(d);
@@ -1205,7 +1351,8 @@
     if(!member) return;
     try {
       var cloud = pendingMemberCloud || {event:[],artist:[]};
-      if(merge){ var local=bridge.read(); ['event','artist'].forEach(function(k){ var s=new Set(cloud[k]); local[k].forEach(function(v){s.add(v);}); cloud[k]=Array.from(s); }); }
+      cloud=delFilterFav(delLoad(),cloud);
+      if(merge){ var local=delFilterFav(delLoad(),bridge.read()); ['event','artist'].forEach(function(k){ var s=new Set(cloud[k]); local[k].forEach(function(v){s.add(v);}); cloud[k]=Array.from(s); }); }
       bridge.replace(cloud);
       await memberPushFavorites(member.acct);
       localStorage.setItem('kg_member_selected_v2', member.acct);
