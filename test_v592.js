@@ -757,7 +757,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     var f2=G.facts({category:"お笑い",date:"2026-12-20",performers:"芸人X",price:"無料"}, T);
     eq("detail facts comedy", [f2.defKey,f2.state,f2.cast], ["comedy","開催前","芸人X"]);
     ok("detail wiring", html.indexOf("kgStageDetailHTML(ev)")>=0 && html.indexOf("data-stage-detail-nav")>=0
-      && html.indexOf("公演スケジュール")>=0 && html.indexOf("同じ劇場の公演")>=0);
+      && html.indexOf("日替わり出演")>=0 && html.indexOf("同じ劇場の公演")>=0);
     /* detail/LP gate (v1133): only stage/comedy/NMB48 theatre performances.
        「舞台・その他」は受け皿カテゴリ、副カテゴリ一致だけでは出さない */
     eq("detail gate idol null", G.detailDef({category:"アイドル",title:"ワンマンライブ",venue:"大阪城ホール"}), null);
@@ -1114,6 +1114,94 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
       && html.indexOf('document.body.classList.toggle("kg-genre-notshows"')>=0);
     ok("mobile tab strip scroll", html.indexOf(".genre-hero .stage-tabs{flex-wrap:nowrap;overflow-x:auto")>=0);
     eq("modal max-width still 4 (v1139)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
+  })();
+  /* v1140 詳細の重複整理: 元の詳細項目は削除せず、公演情報側の
+     重複行だけ落とす（Kota注意: 通常のイベント詳細から消さない） */
+  (function(){
+    var g0=html.indexOf("var KG_GENRE_SUMMARIES="), g1=html.indexOf("function openSpecial(key){");
+    var code="var prefs={};"
+      +"function evCategories(ev){ var set=[]; if(ev.category) set.push(ev.category); return set; }"
+      +"function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\"/g,'&quot;');}"
+      +"function todayStr(){return '2026-12-19';}"
+      +"function stripVenueSuffix(v){return String(v||'').replace(/（[^）]*）\s*$/,'');}"
+      +"function venueProfileFor(n){return n==='京都劇場'?{n:'京都劇場',ad:'京都市下京区烏丸通塩小路下ル',ac:'京都駅直結',cp:'941席'}:null;}\n"
+      +html.slice(g0,g1)
+      +html.slice(html.indexOf("function kgStageCastOf(ev){"), html.indexOf("\nfunction kgStageVenueMatch"))
+      +"; return {detail:kgStageDetailHTML, seats:kgStageSeatsShown, castDup:kgStageCastTextDup,"
+      +" venueFields:kgStageVenueShownFields, facts:kgStageDetailFacts};";
+    var D=new Function(code)();
+    /* 舞台ロングラン: 期間・時刻・料金・出演者名・会場名は元の詳細に
+       あるので公演情報側に出さず、状態・日替わり・あらすじ・作演出・
+       役名キャスト・席種内訳・劇場住所・導線だけ残す */
+    var stageEv={id:1,category:"舞台・その他",subCategories:["演劇"],title:"劇団X『星の劇場』",
+      date:"2026-12-18",dateEnd:"2026-12-21",timeLabel:"12/18 14:00／12/19 18:00／12/20 14:00",
+      venue:"京都劇場",price:"S席 5,000円",organizerName:"劇団X",
+      performers:"山田花子、佐藤健",_perfList:["山田花子","佐藤健"],
+      description:"あらすじ：星を巡る物語\n作・演出：甲乙\nキャスト：山田花子（主役役）、佐藤健\nS席 5,000円\nA席 3,000円\n12/20 山田花子 出演\n注意：未就学児入場不可"};
+    var sh=D.detail(stageEv);
+    ok("v1140 stage section present", sh.indexOf("公演情報")>=0);
+    ok("v1140 no period row dup", sh.indexOf("<dt>公演期間</dt>")<0 && sh.indexOf("2026-12-18 〜 2026-12-21")<0);
+    ok("v1140 state kept", sh.indexOf("<dt>公演状態</dt>")>=0 && sh.indexOf("公演中")>=0);
+    ok("v1140 no schedule time dup", sh.indexOf("公演スケジュール")<0 && sh.indexOf("14:00")<0 && sh.indexOf("18:00")<0);
+    ok("v1140 day cast kept", sh.indexOf("<dt>日替わり出演</dt>")>=0 && sh.indexOf("12/20 ・ 出演：山田花子")>=0);
+    ok("v1140 synopsis/staff kept", sh.indexOf("星を巡る物語")>=0 && sh.indexOf("作・演出：甲乙")>=0);
+    ok("v1140 role cast kept", sh.indexOf("data-stage-cast-open=\"山田花子\"")>=0 && sh.indexOf("主役役")>=0);
+    ok("v1140 plain cast name not repeated", sh.indexOf("佐藤健")<0);
+    ok("v1140 seat breakdown kept price dup dropped", sh.indexOf("A席 3,000円")>=0 && sh.indexOf("S席")<0);
+    ok("v1140 theater info kept venue name once", sh.indexOf("京都市下京区")>=0 && sh.indexOf("収容 941席")>=0
+      && (sh.match(/京都劇場/g)||[]).length===1);
+    ok("v1140 nav kept", sh.indexOf("同じ劇団・主催の公演")>=0 && sh.indexOf("同じ劇場の公演")>=0);
+    /* お笑い単日: 時刻・出演・料金は元の詳細にあるので公演情報側は
+       状態と導線だけ（情報は元の詳細に残る） */
+    var comedyEv={id:2,category:"お笑い",title:"なんばグランド花月 本公演",date:"2026-12-20",
+      timeLabel:"開場13:30 開演14:00",venue:"なんばグランド花月",price:"3,000円",
+      organizerName:"吉本興業",performers:"芸人X、芸人Y",_perfList:["芸人X","芸人Y"],
+      description:"出演：芸人X、芸人Y\n料金：3,000円\n当日券あり"};
+    var ch=D.detail(comedyEv);
+    ok("v1140 comedy state/nav kept", ch.indexOf("開催前")>=0 && ch.indexOf("同じ劇場の公演")>=0);
+    ok("v1140 comedy no dup rows", ch.indexOf("公演スケジュール")<0 && ch.indexOf("13:30")<0
+      && ch.indexOf("<dt>出演</dt>")<0 && ch.indexOf("芸人X")<0
+      && ch.indexOf("<dt>席種・料金</dt>")<0 && ch.indexOf("3,000円")<0);
+    /* NMB48: 出演者欄に無いメンバー名は公演情報側に残す */
+    var nmbEv={id:3,category:"アイドル",title:"TeamN公演「星空」",date:"2026-12-20",
+      timeLabel:"開演18:30",venue:"NMB48劇場",price:"4,800円",
+      performers:"NMB48",_perfList:["NMB48"],
+      description:"キャスト：メンバーA、メンバーB\n注意書き"};
+    var nh=D.detail(nmbEv);
+    ok("v1140 nmb extra cast kept", nh.indexOf("<dt>キャスト</dt>")>=0 && nh.indexOf("メンバーA")>=0);
+    ok("v1140 nmb no time/price dup", nh.indexOf("18:30")<0 && nh.indexOf("4,800円")<0);
+    /* 役名なし舞台: キャスト行は出さない（元の出演者欄に残る） */
+    var plainEv={id:4,category:"舞台・その他",subCategories:["演劇"],title:"劇団Y『海』",
+      date:"2026-12-20",venue:"京都劇場",price:"4,000円",organizerName:"劇団Y",
+      performers:"田中美咲、高橋凛",_perfList:["田中美咲","高橋凛"],description:"あらすじ：海の物語"};
+    var ph=D.detail(plainEv);
+    ok("v1140 plain cast row dropped synopsis kept", ph.indexOf("田中美咲")<0 && ph.indexOf("海の物語")>=0);
+    /* helper単体: 席種・キャスト重複・劇場項目の判定 */
+    eq("v1140 seats shown filter", D.seats(stageEv, D.facts(stageEv,"2026-12-19")), ["A席 3,000円"]);
+    eq("v1140 seats fallback dup", D.seats(plainEv, D.facts(plainEv,"2026-12-19")), []);
+    ok("v1140 cast dup true", D.castDup(comedyEv, D.facts(comedyEv,"2026-12-19")));
+    ok("v1140 cast dup false extra", !D.castDup(nmbEv, D.facts(nmbEv,"2026-12-19")));
+    eq("v1140 venue fields stage", D.venueFields(stageEv), {ad:true,ac:true,cp:true});
+    eq("v1140 venue fields non-stage", D.venueFields({category:"アイドル",title:"ライブ",venue:"京都劇場"}),
+      {ad:false,ac:false,cp:false});
+    /* 元の詳細項目が残っていること（モーダル・LPとも削除していない） */
+    ok("v1140 modal original rows kept", html.indexOf("'<dt>日時</dt><dd>'+esc(dateLabel(ev))+(dispTimeLabel?")>=0
+      && html.indexOf("'<dt>会場</dt>")>=0 && html.indexOf("'<dt>料金</dt>")>=0
+      && html.indexOf("'<dt>主催</dt>")>=0);
+    ok("v1140 modal perf chips kept", html.indexOf("出演者名をタップすると")>=0
+      && html.indexOf("ev._perfList.map(function(p){ var on=favPerfs.has(p);")>=0);
+    ok("v1140 modal desc kept", html.indexOf("'<h3 style=\"margin:20px 0 8px;font-size:15px\">詳細・タイムテーブル</h3>'+descHTML")>=0
+      && html.indexOf("descHTML='<div class=\"desc\">'+esc(ev.description)+'</div>';")>=0);
+    ok("v1140 lp original rows kept", html.indexOf("'<dt>日時</dt><dd>'+esc(dateLabel(ev))+(ev.timeLabel?")>=0
+      && html.indexOf("'<p class=\"lp-lead\">'")>=0
+      && html.indexOf("esc(kgLpNoteOf(ev)||\"詳細情報はありません。\")")>=0);
+    ok("v1140 lp headings dedup only", html.indexOf("facts.synopsis && !(stageFacts && stageFacts.synopsis)")>=0
+      && html.indexOf("facts.staff && !(stageFacts && stageFacts.staff")>=0);
+    ok("v1140 db venue dedup tab keeps", html.indexOf('kgLpDbHTML(ev, "tab")')>=0
+      && html.indexOf('ctx!=="tab" && typeof kgStageVenueShownFields==="function"')>=0);
+    ok("v1140 legacy db gate kept", html.indexOf('kgLpPattern()==="legacy") return "";')>=0);
+    eq("modal max-width still 4 (v1140)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
+    ok("v1140 version", html.indexOf("__kgShell='v1140'")>=0);
   })();
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");

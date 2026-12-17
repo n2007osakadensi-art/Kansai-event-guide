@@ -3053,7 +3053,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1139';
+  window.__kgShell='v1140';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -34643,6 +34643,59 @@ function kgStageDetailFacts(ev, today){
   if(!facts.seats.length && ev.price) facts.seats=[String(ev.price)];
   return facts;
 }
+/* 詳細の重複整理（v1140、Kota指示）: 元のイベント詳細の項目
+   （日時・会場・料金・出演者・詳細文など）は一切削除・変更しない。
+   寄せるのは公演情報セクション側だけで、既存項目と重なる行は
+   公演情報側から落とし、公演情報にしか無い情報（状態・あらすじ・
+   作・演出・役名付きキャスト・日替わり出演・席種の内訳・劇場の
+   住所等・導線）だけを残す */
+function kgStageNorm(s){
+  return String(s||"").replace(/[\s　、,，・/／|｜:：]/g,"");
+}
+/* 席種・料金: 基本表の料金欄にそのまま含まれる行は公演情報側で出さない。
+   料金欄に無い席種の内訳だけ残す（料金欄自体は元のまま） */
+function kgStageSeatsShown(ev, facts){
+  var price=kgStageNorm(ev && ev.price);
+  return ((facts && facts.seats) || []).filter(function(line){
+    var core=kgStageNorm(String(line).replace(/^(?:席種・料金|席種|料金|チケット)[：:]/,""));
+    return !(price && core && price.indexOf(core)>=0);
+  });
+}
+/* キャスト文が元の出演者欄（チップ）で既に見えているか。
+   見えている場合は公演情報側のキャスト行を落とす。出演者欄に無い
+   名前・情報が混ざる場合は公演情報側に残す（情報を落とさない） */
+function kgStageCastTextDup(ev, facts){
+  if(!ev || !facts || !facts.cast) return false;
+  var perf=ev._perfList || [];
+  if(!perf.length || (typeof prefs!=="undefined" && prefs && prefs.detailPerfOff)) return false;
+  if(ev.performers && String(facts.cast).trim()===String(ev.performers).trim()) return true;
+  var tokens=String(facts.cast).split(/[、,，／/\n]/).map(function(x){
+    return x.trim().replace(/[（(].*$/,"").replace(/(?:ほか|他|など)$/,"").trim();
+  }).filter(Boolean);
+  return tokens.length>0 && tokens.every(function(t){ return perf.indexOf(t)>=0; });
+}
+/* 劇場情報で公演情報側に出す項目。会場名は元の会場欄にあるので出さない。
+   アクセスは、元の詳細にアクセス行が出る表示（ライブ表示）では
+   重なるので公演情報側から落とす */
+function kgStageVenueShownFields(ev){
+  var out={ad:false, ac:false, cp:false};
+  if(!ev || typeof venueProfileFor!=="function") return out;
+  /* 公演情報セクションが出ない公演では劇場情報行も出ないので、
+     DB情報側の住所等を落とす根拠にしない */
+  if(typeof kgStageDetailDef==="function" && !kgStageDetailDef(ev)) return out;
+  var vp=null;
+  try{ vp=venueProfileFor(ev.venue||""); }catch(e){}
+  if(!vp) return out;
+  out.ad=!!vp.ad; out.cp=!!vp.cp;
+  var liveAccess=false;
+  try{
+    liveAccess=(((typeof kgLiveUiOn==="function" && kgLiveUiOn())
+      || (typeof window!=="undefined" && window.kgSkinDetailStyle==="live"))
+      && ev.venue && typeof kgVenueWalkText==="function" && !!kgVenueWalkText(ev.venue));
+  }catch(e){}
+  out.ac=!!vp.ac && !liveAccess;
+  return out;
+}
 
 /* KG-EVENTPAGE-BEGIN v1131 イベントページ（LP）・詳細DB情報・専用編集・設定ハブ
    取り消し手順: (1) 設定 › イベント詳細・ページ設定 ›「イベントページと詳細のDB情報」を
@@ -34783,13 +34836,13 @@ function kgLpUpcomingScan(match, ev){
   }
   return best;
 }
-function kgLpDbHTML(ev){
+function kgLpDbHTML(ev, ctx){
   if(!kgLpDbOn() || !ev) return "";
   var local=kgLpLocalPrefs(ev.id);
   /* v1135 軽量化: DB情報の集計は詳細／ページを開いた時だけ行い、
      同じイベント・同じデータ世代では再計算しない（1件だけ保持）。
      一覧・タイムラインの初期描画では呼ばれない */
-  var cacheKey=String(ev.id)+"|"+allEvents.length+"|"+(typeof profGen!=="undefined"? profGen:0)+"|"+JSON.stringify(local);
+  var cacheKey=String(ev.id)+"|"+(ctx||"")+"|"+allEvents.length+"|"+(typeof profGen!=="undefined"? profGen:0)+"|"+JSON.stringify(local);
   if(kgLpDbCache.key===cacheKey) return kgLpDbCache.html;
   var h="";
   if(local.dbArtists!==false && ev._perfList && ev._perfList.length){
@@ -34810,9 +34863,15 @@ function kgLpDbHTML(ev){
     var vup=kgLpUpcomingHTML(kgLpUpcomingScan(function(x){ return sameVenueFacility((x.venue||"").trim(), ev.venue); }, ev), ev);
     if(vp || vup){
       var rows="";
-      if(vp){ if(vp.ad) rows+='<dt>住所</dt><dd>'+esc(vp.ad)+'</dd>';
-        if(vp.ac) rows+='<dt>アクセス</dt><dd>'+esc(vp.ac)+'</dd>';
-        if(vp.cp) rows+='<dt>収容人数</dt><dd>'+esc(vp.cp)+'</dd>';
+      /* v1140: 公演情報セクションの劇場情報と同じ画面に出る場合は、
+         住所・アクセス・収容人数をDB側で繰り返さない（公演情報側に残す）。
+         タブ表示（ctx="tab"）では公演情報が出ないのでDB側に残す。
+         元の詳細項目（会場欄など）はどちらでもそのまま */
+      var vf=(ctx!=="tab" && typeof kgStageVenueShownFields==="function")
+        ? kgStageVenueShownFields(ev) : {ad:false, ac:false, cp:false};
+      if(vp){ if(vp.ad && !vf.ad) rows+='<dt>住所</dt><dd>'+esc(vp.ad)+'</dd>';
+        if(vp.ac && !vf.ac) rows+='<dt>アクセス</dt><dd>'+esc(vp.ac)+'</dd>';
+        if(vp.cp && !vf.cp) rows+='<dt>収容人数</dt><dd>'+esc(vp.cp)+'</dd>';
         if(vp.hr) rows+='<dt>営業時間</dt><dd>'+esc(vp.hr)+'</dd>'; }
       h+='<details class="lp-db" open><summary>会場の情報（会場DB）</summary><div class="lp-db-card">'
         + '<button type="button" class="venue-link lp-db-name" data-lp-venue="'+esc(ev.venue)+'">'+esc(ev.venue)+'</button>'
@@ -34897,11 +34956,11 @@ function kgLpPageHTML(ev){
   var body="";
   if(kgLpTab==="perf"){
     body='<h3 class="lp-h">出演者</h3>'+(ev._perfList.length? '<div class="perf-list">'+ev._perfList.map(function(p){ return '<button class="perf" type="button" data-lp-artist="'+esc(p)+'">'+esc(p)+'</button>'; }).join("")+'</div>' : '<p>出演者情報はありません。</p>')
-      + kgLpDbHTML(ev);
+      + kgLpDbHTML(ev, "tab");
   } else if(kgLpTab==="venue"){
     body='<h3 class="lp-h">会場</h3><dl class="detail"><dt>会場</dt><dd><button type="button" class="venue-link" data-lp-venue="'+esc(ev.venue||"")+'">'+esc(ev.venue||"")+'</button></dd>'
       + ([ev.area,ev.prefecture].filter(Boolean).length? '<dt>エリア</dt><dd>'+esc([ev.area,ev.prefecture].filter(Boolean).join(" ・ "))+'</dd>' : "")
-      + '</dl>' + kgLpDbHTML(ev);
+      + '</dl>' + kgLpDbHTML(ev, "tab");
   } else if(kgLpTab==="tt"){
     var desc=parseDesc(ev.description);
     body='<h3 class="lp-h">タイムテーブル</h3>'+(desc? ttDetailHTML(ev, desc, {}, {}, ttNowSlots(ev)) : '<p>タイムテーブルはありません。</p>')
@@ -34909,6 +34968,9 @@ function kgLpPageHTML(ev){
   } else if(kgLpTab==="related"){
     body='<h3 class="lp-h">関連イベント</h3><div id="kgLpRelatedSlot"></div>';
   } else {
+    var stageHtml=(typeof kgStageDetailHTML==="function")? kgStageDetailHTML(ev) : "";
+    var stageFacts=(stageHtml && typeof kgStageDetailFacts==="function" && typeof todayStr==="function")
+      ? kgStageDetailFacts(ev, todayStr()) : null;
     body='<dl class="detail">'
       + '<dt>日時</dt><dd>'+esc(dateLabel(ev))+(ev.timeLabel? "　"+esc(ev.timeLabel):"")+'</dd>'
       + (ev.venue? '<dt>会場</dt><dd><button type="button" class="venue-link" data-lp-venue="'+esc(ev.venue)+'">'+esc(ev.venue)+'</button></dd>' : "")
@@ -34917,9 +34979,11 @@ function kgLpPageHTML(ev){
       + (ev.price? '<dt>料金</dt><dd>'+esc(ev.price)+'</dd>' : "")
       + (ev.organizerName? '<dt>主催</dt><dd><button type="button" class="venue-link" data-lp-organizer="'+esc(ev.organizerName)+'">'+esc(ev.organizerName)+'</button></dd>' : "")
       + '</dl>'
-      + (typeof kgStageDetailHTML==="function"? kgStageDetailHTML(ev) : "")
-      + (facts.synopsis? '<h3 class="lp-h">あらすじ</h3><p class="lp-text">'+esc(facts.synopsis)+'</p>' : "")
-      + (facts.staff? '<h3 class="lp-h">作・演出</h3><p class="lp-text">'+esc(facts.staff)+'</p>' : "")
+      + stageHtml
+      /* あらすじ・作演出は公演情報セクションに出ている場合はLP見出しで
+         繰り返さない（元の詳細文・日時・会場・料金・出演者はそのまま） */
+      + (facts.synopsis && !(stageFacts && stageFacts.synopsis)? '<h3 class="lp-h">あらすじ</h3><p class="lp-text">'+esc(facts.synopsis)+'</p>' : "")
+      + (facts.staff && !(stageFacts && stageFacts.staff && stageFacts.staff.length)? '<h3 class="lp-h">作・演出</h3><p class="lp-text">'+esc(facts.staff)+'</p>' : "")
       + (links? '<h3 class="lp-h">チケット・公式リンク</h3><div class="link-row">'+links+'</div>' : "")
       + (ev._perfList.length && !(typeof prefs!=="undefined" && prefs.detailPerfOff)? '<h3 class="lp-h">出演者</h3><div class="perf-list">'+ev._perfList.map(function(p){ return '<button class="perf" type="button" data-lp-artist="'+esc(p)+'">'+esc(p)+'</button>'; }).join("")+'</div>' : "")
       + '<h3 class="lp-h">詳細</h3><div class="desc">'+esc(kgLpNoteOf(ev)||"詳細情報はありません。")+'</div>'
@@ -35445,36 +35509,45 @@ function kgStageDetailHTML(ev){
   if(!facts) return "";
   var def=kgGenreDef(facts.defKey);
   var rows="";
-  if(facts.period) rows+='<dt>公演期間</dt><dd>'+esc(facts.period)+(facts.state? ' <span class="badge-long">'+esc(facts.state)+'</span>' : "")+'</dd>';
-  /* 日ごとの開演時刻: 時刻欄の日付つき表記をそのまま日別に分ける */
-  var sched=[];
-  var tl=String(ev.timeLabel||"");
-  var re=/(\d{1,2})[\/月](\d{1,2})日?\s*([^／\n]+)/g, mm;
-  while((mm=re.exec(tl))!==null){ sched.push(mm[1]+"/"+mm[2]+" "+mm[3].trim()); }
-  if(!sched.length && tl) sched=[tl];
+  /* v1140 重複整理: 元の詳細（日時・会場・料金・出演者・詳細文）は
+     そのまま残し、公演情報側は重なる行を出さない。
+     公演期間・時刻は元の日時欄にあるので、ここは状態だけ */
+  if(facts.state) rows+='<dt>公演状態</dt><dd><span class="badge-long">'+esc(facts.state)+'</span></dd>';
+  /* 日替わり出演だけは元の項目に無いので残す（時刻は元の日時欄と
+     重なるため繰り返さず、日付と出演者だけを出す） */
   var dayCast=kgStageDayCast(ev);
-  if(sched.length) rows+='<dt>公演スケジュール</dt><dd><ul class="stage-detail-sched">'
-    + sched.slice(0,31).map(function(x){
-        var dm=x.match(/^(\d{1,2})\/(\d{1,2})/);
-        var dc=dm? dayCast[(+dm[1])+"/"+(+dm[2])] : null;
-        return '<li>'+esc(x)+(dc && dc.length? ' ・ 出演：'+esc(dc.join("、")) : "")+'</li>';
-      }).join("")+'</ul>'
-    + (ev.dateEnd && ev.dateEnd>ev.date? '<span style="font-size:12.5px;color:var(--muted)">日程切り替えは下の「詳細・タイムテーブル」で、その日の時刻・出演者が見られます。</span>' : "")
-    + '</dd>';
+  var dayKeys=Object.keys(dayCast).filter(function(k){ return dayCast[k] && dayCast[k].length; });
+  if(dayKeys.length) rows+='<dt>日替わり出演</dt><dd><ul class="stage-detail-sched">'
+    + dayKeys.slice(0,31).map(function(k){
+        return '<li>'+esc(k)+' ・ 出演：'+esc(dayCast[k].join("、"))+'</li>';
+      }).join("")+'</ul></dd>';
   if(facts.synopsis) rows+='<dt>あらすじ</dt><dd>'+esc(facts.synopsis)+'</dd>';
   if(facts.staff.length) rows+='<dt>作・演出</dt><dd>'+facts.staff.map(esc).join("<br>")+'</dd>';
+  /* キャスト: 名前だけなら元の出演者欄と重なるので出さない。
+     役名付きキャスト（公演情報にしか無い情報）だけボタンで残す。
+     お笑い・NMB48のキャスト文も、出演者欄で見えている分は出さず、
+     出演者欄に無い名前が混ざる場合だけ残す */
   var castList=kgStageCastOf(ev);
-  if(castList.length && def.key!=="comedy" && def.key!=="nmb48"){
+  var roleCast=(def.key!=="comedy" && def.key!=="nmb48")
+    ? castList.filter(function(c){ return !!c.role; }) : [];
+  if(roleCast.length){
     rows+='<dt>出演俳優・女優</dt><dd><span class="stage-index">'
-      + castList.map(function(c){
+      + roleCast.map(function(c){
           return '<button type="button" data-stage-cast-open="'+esc(c.name)+'" data-stage-cast-genre="'+esc(def.key)+'">'
-            + esc(c.name)+(c.role? '<span class="cnt">'+esc(c.role)+'</span>' : "")+'</button>';
+            + esc(c.name)+'<span class="cnt">'+esc(c.role)+'</span></button>';
         }).join("")+'</span></dd>';
-  } else if(facts.cast) rows+='<dt>'+(def.key==="comedy"? "出演" : "キャスト")+'</dt><dd>'+esc(facts.cast)+'</dd>';
-  if(facts.seats.length) rows+='<dt>席種・料金</dt><dd>'+facts.seats.map(esc).join("<br>")+'</dd>';
+  } else if(facts.cast && !kgStageCastTextDup(ev, facts)){
+    rows+='<dt>'+(def.key==="comedy"? "出演" : "キャスト")+'</dt><dd>'+esc(facts.cast)+'</dd>';
+  }
+  /* 席種・料金: 元の料金欄に含まれる行は出さず、内訳だけ残す */
+  var seatsShown=kgStageSeatsShown(ev, facts);
+  if(seatsShown.length) rows+='<dt>席種・料金</dt><dd>'+seatsShown.map(esc).join("<br>")+'</dd>';
+  /* 劇場情報: 会場名は元の会場欄にあるので出さず、住所等だけ残す */
   var vp=venueProfileFor(ev.venue||"");
-  if(vp && (vp.ad || vp.ac || vp.cp)){
-    rows+='<dt>劇場情報</dt><dd>'+esc([vp.n||ev.venue, vp.ad, vp.ac, vp.cp? "収容 "+vp.cp : ""].filter(Boolean).join(" ・ "))+'</dd>';
+  var vf=kgStageVenueShownFields(ev);
+  if(vp && (vf.ad || vf.ac || vf.cp)){
+    var formal=(vp.n && stripVenueSuffix(vp.n)!==stripVenueSuffix(ev.venue||""))? vp.n : "";
+    rows+='<dt>劇場情報</dt><dd>'+esc([formal, vf.ad? vp.ad : "", vf.ac? vp.ac : "", vf.cp? "収容 "+vp.cp : ""].filter(Boolean).join(" ・ "))+'</dd>';
   }
   var nav="";
   var head=kgGenreHeadOf(ev, def);
