@@ -101,7 +101,7 @@ CSSで触れる主要クラス・変数:
 - カード: .card（.ev-thumb 写真 / .ev-title タイトル / .ev-date 日付 / .ev-venue 会場 / .ev-meta 時刻・出演 / .ev-price 料金 / .cat-chip カテゴリ / .badge-today 今日バッジ）
 - 詳細: .modal-in / #modalTitle / dl.detail（dt ラベル・dd 値）/ .skin-detail-ticket（チケット風見出し）/ .tt-head タイムテーブル帯
 - プロフィール: .prof-hero / .prof-name / .member-grid / .member-item（.member-photo / .member-name）
-- 見出し・タブ・ボタン: .set-sec / .chip / .tab-btn / button / .preset-btn
+- 見出し・ボタン: .reco-title（内容の見出し）/ .link-btn / .ent-btn / #modal .modal-fav。ヘッダー・ナビ・検索・設定などの基盤UI（header.site / .bnav / .controls / .search-box / .view-tab / .chip / #setPanel / .set-sec / .preset-btn / .filter-btn 等）はスキンの対象外で、CSSで指定しても除去されます
 - CSS変数: --skin-bg --skin-surface --skin-ink --skin-muted --skin-line --skin-accent --skin-badge --skin-radius --skin-cat（カテゴリ色）
   面ごと: --skin-card-* --skin-detail-* --skin-profile-* --skin-member-* --skin-heading-* --skin-button-* --skin-tt-*（bg/ink/muted/line/accent）
 

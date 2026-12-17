@@ -24,7 +24,7 @@ background.pattern = none/gradient/dots/stripes/grid/diagonal、
 typography.family = system/rounded/serif/mono/pop、scale = 0.85〜1.2。
 css は自由なCSS（最大20000文字）。@import・url()・javascript: は書かない（除去されます）。
 セレクタは自動でスキン範囲に限定されます。触れるクラス: .card .ev-title .ev-date .ev-venue
-.modal-in #modalTitle dl.detail .tt-head .member-grid .member-item .chip .preset-btn。
+.modal-in #modalTitle dl.detail .tt-head .member-row .ent-card .dir-row。ヘッダー・ナビ・検索・設定などの基盤UIは対象外で、指定しても除去されます。
 星評価・ランキングなど格付け表示とJavaScriptは作らない。開場・開演時刻は消さない。
 検証エラーのテキストを受け取ったら、指摘項目だけ直して全体を再出力してください。
 
