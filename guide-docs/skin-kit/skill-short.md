@@ -10,7 +10,7 @@
   "name": "スキンの名前",
   "author": "作者名",
   "description": "説明",
-  "colors": {"bg":"#fdf6e3","surface":"#fffdf5","ink":"#26221a","muted":"#6d6455","line":"#e3d9c2","accent":"#d81b60","accentInk":"#ffffff","badge":"#f57c00","badgeInk":"#ffffff"},
+  "colors": {"bg":"#fdf6e3","surface":"#fffdf5","ink":"#26221a","muted":"#6d6455","line":"#e3d9c2","accent":"#d81b60","accentInk":"#ffffff","badge":"#bf4d00","badgeInk":"#ffffff"},
   "card": {"style":"ticket","radius":10,"density":"normal","photoRatio":"4/3","borderWidth":2,"shadow":"soft","badge":"show","labelRows":true},
   "member": {"cols":3,"photoRatio":"1/1","colorFrame":true,"frameColor":"#d81b60"},
   "background": {"pattern":"dots","from":"#fdf6e3","to":"#eadfc0","angle":180},

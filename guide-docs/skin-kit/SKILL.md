@@ -23,6 +23,7 @@
 スキンはJSONオブジェクト1つで定義します。自由なCSSはcss項目に書けます。JavaScriptは書けません。
 不正な値と未知の項目は取り込み時に落とされ、検証結果の一覧で確認できます。
 色は #rgb または #rrggbb 形式だけです。省略した項目は標準のままになります。
+文字色と背景色のコントラスト比は4.5以上を目安にしてください。本文・補足・アクセント文字・バッジ・見出し・タイムテーブル帯で不足する組み合わせは、取り込み時に文字色が自動補正され、検証結果に表示されます。カテゴリ色の地に乗る文字とラベル行の文字は、ガイド側で読める色に自動調整されます。
 ファイル名は「<id>.kgskin.json」（例: my-skin.kgskin.json）としてください。
 
 {
@@ -40,7 +41,7 @@
     "line": "#e3d9c2",         // 罫線
     "accent": "#d81b60",       // アクセント（ボタン・選択中など）
     "accentInk": "#ffffff",    // アクセント上の文字
-    "badge": "#f57c00",        // 「今日」「本日開催」バッジの地
+    "badge": "#bf4d00",        // 「今日」「本日開催」バッジの地
     "badgeInk": "#ffffff"      // バッジの文字
   },
   "categoryColors": {          // カテゴリ色の上書き（カテゴリ名→色、最大60件）
@@ -70,7 +71,7 @@
     "member":    { "style": "card" },     // メンバー行。standard / card / photo
     "heading":   { "style": "tab", "bg": "#d81b60", "ink": "#ffffff" },  // 見出し・タブ。standard / tab / pill / bar
     "button":    { "style": "pill" },     // ボタン。standard / pill / square / outline
-    "badge":     { "style": "pill", "bg": "#f57c00", "ink": "#ffffff" }, // バッジ。standard / pill / square / outline
+    "badge":     { "style": "pill", "bg": "#bf4d00", "ink": "#ffffff" }, // バッジ。standard / pill / square / outline
     "timetable": { "style": "ticket", "bg": "#d81b60", "ink": "#ffffff" } // タイムテーブル帯。standard / ticket / folder / soft
   },
   "background": {              // 背景の模様
@@ -131,7 +132,7 @@ accentInk / radius（0〜28）/ borderWidth（0〜4）/ shadow（none / soft / s
     "line": "#e3d9c2",
     "accent": "#d81b60",
     "accentInk": "#ffffff",
-    "badge": "#f57c00",
+    "badge": "#bf4d00",
     "badgeInk": "#ffffff"
   },
   "categoryColors": {
@@ -174,7 +175,7 @@ accentInk / radius（0〜28）/ borderWidth（0〜4）/ shadow（none / soft / s
     },
     "badge": {
       "style": "pill",
-      "bg": "#f57c00",
+      "bg": "#bf4d00",
       "ink": "#ffffff"
     },
     "timetable": {
@@ -216,7 +217,7 @@ accentInk / radius（0〜28）/ borderWidth（0〜4）/ shadow（none / soft / s
 - [ ] 様式・模様・フォントは仕様の選択肢の中にある
 - [ ] 数値は範囲内（角丸0〜28、枠0〜4、角度0〜360、文字倍率0.85〜1.2、css最大20000文字）
 - [ ] css に @import・url()・expression・javascript: が無い
-- [ ] 文字と背景のコントラストが読みやすい
+- [ ] 文字と背景のコントラスト比が4.5以上（不足分は自動補正され検証結果に出る）
 - [ ] 開場・開演時刻を消したり極端に小さくしていない
 - [ ] コメントや仕様外の項目が無い
 

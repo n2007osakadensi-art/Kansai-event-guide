@@ -11,7 +11,7 @@ Arena AI型（入力はテキスト、出力はファイル）の外部AI向け�
 - スキンファイルとして書き出せる場合は、必ずファイルで出力してください。ファイル名は「<id>.kgskin.json」（例: neon-night.kgskin.json）です。
 - ファイルの中身はスキンJSONオブジェクト1つだけにしてください。説明文やコードブロック記号はファイルに入れないでください。
 - JSONの中にコメント（//）は書かないでください。仕様に無い項目は書かないでください。
-- 色は #rrggbb 形式、文字と背景のコントラストは読みやすさを優先してください。
+- 色は #rrggbb 形式、文字と背景のコントラストは4.5以上を目安に読みやすさを優先してください（不足する組み合わせは取り込み時に文字色が自動補正され、検証結果に表示されます）。
 - 星評価・ランキングなど格付けの表示は作らないでください。
 - 出力後に、ファイル名とスキンの名前・狙いを一言だけ添えてください。
 
@@ -25,6 +25,7 @@ Arena AI型（入力はテキスト、出力はファイル）の外部AI向け�
 スキンはJSONオブジェクト1つで定義します。自由なCSSはcss項目に書けます。JavaScriptは書けません。
 不正な値と未知の項目は取り込み時に落とされ、検証結果の一覧で確認できます。
 色は #rgb または #rrggbb 形式だけです。省略した項目は標準のままになります。
+文字色と背景色のコントラスト比は4.5以上を目安にしてください。本文・補足・アクセント文字・バッジ・見出し・タイムテーブル帯で不足する組み合わせは、取り込み時に文字色が自動補正され、検証結果に表示されます。カテゴリ色の地に乗る文字とラベル行の文字は、ガイド側で読める色に自動調整されます。
 ファイル名は「<id>.kgskin.json」（例: my-skin.kgskin.json）としてください。
 
 {
@@ -42,7 +43,7 @@ Arena AI型（入力はテキスト、出力はファイル）の外部AI向け�
     "line": "#e3d9c2",         // 罫線
     "accent": "#d81b60",       // アクセント（ボタン・選択中など）
     "accentInk": "#ffffff",    // アクセント上の文字
-    "badge": "#f57c00",        // 「今日」「本日開催」バッジの地
+    "badge": "#bf4d00",        // 「今日」「本日開催」バッジの地
     "badgeInk": "#ffffff"      // バッジの文字
   },
   "categoryColors": {          // カテゴリ色の上書き（カテゴリ名→色、最大60件）
@@ -72,7 +73,7 @@ Arena AI型（入力はテキスト、出力はファイル）の外部AI向け�
     "member":    { "style": "card" },     // メンバー行。standard / card / photo
     "heading":   { "style": "tab", "bg": "#d81b60", "ink": "#ffffff" },  // 見出し・タブ。standard / tab / pill / bar
     "button":    { "style": "pill" },     // ボタン。standard / pill / square / outline
-    "badge":     { "style": "pill", "bg": "#f57c00", "ink": "#ffffff" }, // バッジ。standard / pill / square / outline
+    "badge":     { "style": "pill", "bg": "#bf4d00", "ink": "#ffffff" }, // バッジ。standard / pill / square / outline
     "timetable": { "style": "ticket", "bg": "#d81b60", "ink": "#ffffff" } // タイムテーブル帯。standard / ticket / folder / soft
   },
   "background": {              // 背景の模様

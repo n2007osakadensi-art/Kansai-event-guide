@@ -15,7 +15,7 @@ JSONスキン（安全・共有向き）とCSSスキン（自由・上級者向�
 - ファイルで出力できない場合は、CSSをコードブロック（```css 〜 ```）で出力してください。
 - @import、url()による外部読み込み、expression、javascript: は書かないでください（除去されます）。
 - セレクタは自動で body[data-skin] 配下に限定されます。そのまま .card 等を書いてください。
-- 文字と背景のコントラストは読みやすさを優先してください。星評価・ランキングなど格付けの表示は作らないでください。
+- 文字と背景のコントラストは4.5以上を目安に読みやすさを優先してください（不足する組み合わせは取り込み時に文字色が自動補正され、検証結果に表示されます）。星評価・ランキングなど格付けの表示は作らないでください。
 - 開場・開演時刻は一覧で読める形を維持してください（消したり極端に小さくしない）。
 
 【作ってほしいスキン】
@@ -27,6 +27,7 @@ JSONスキン（安全・共有向き）とCSSスキン（自由・上級者向�
 スキンはJSONオブジェクト1つで定義します。自由なCSSはcss項目に書けます。JavaScriptは書けません。
 不正な値と未知の項目は取り込み時に落とされ、検証結果の一覧で確認できます。
 色は #rgb または #rrggbb 形式だけです。省略した項目は標準のままになります。
+文字色と背景色のコントラスト比は4.5以上を目安にしてください。本文・補足・アクセント文字・バッジ・見出し・タイムテーブル帯で不足する組み合わせは、取り込み時に文字色が自動補正され、検証結果に表示されます。カテゴリ色の地に乗る文字とラベル行の文字は、ガイド側で読める色に自動調整されます。
 ファイル名は「<id>.kgskin.json」（例: my-skin.kgskin.json）としてください。
 
 {
@@ -44,7 +45,7 @@ JSONスキン（安全・共有向き）とCSSスキン（自由・上級者向�
     "line": "#e3d9c2",         // 罫線
     "accent": "#d81b60",       // アクセント（ボタン・選択中など）
     "accentInk": "#ffffff",    // アクセント上の文字
-    "badge": "#f57c00",        // 「今日」「本日開催」バッジの地
+    "badge": "#bf4d00",        // 「今日」「本日開催」バッジの地
     "badgeInk": "#ffffff"      // バッジの文字
   },
   "categoryColors": {          // カテゴリ色の上書き（カテゴリ名→色、最大60件）
@@ -74,7 +75,7 @@ JSONスキン（安全・共有向き）とCSSスキン（自由・上級者向�
     "member":    { "style": "card" },     // メンバー行。standard / card / photo
     "heading":   { "style": "tab", "bg": "#d81b60", "ink": "#ffffff" },  // 見出し・タブ。standard / tab / pill / bar
     "button":    { "style": "pill" },     // ボタン。standard / pill / square / outline
-    "badge":     { "style": "pill", "bg": "#f57c00", "ink": "#ffffff" }, // バッジ。standard / pill / square / outline
+    "badge":     { "style": "pill", "bg": "#bf4d00", "ink": "#ffffff" }, // バッジ。standard / pill / square / outline
     "timetable": { "style": "ticket", "bg": "#d81b60", "ink": "#ffffff" } // タイムテーブル帯。standard / ticket / folder / soft
   },
   "background": {              // 背景の模様
