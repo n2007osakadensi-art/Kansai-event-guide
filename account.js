@@ -850,6 +850,18 @@
     if(cp.stab750 && !lp.stab750){
       ['pcOpenMode','editorPcStyle','tlPcStyle'].forEach(function(k){ if(k in cp) prefs[k]=udClone(cp[k]); });
     }
+    /* 端末別スキン選択（v1095）は区分ごとの変更時刻で比べる。スマホで選んだ
+       スキンを、古い状態のPC側の保存で消さないため */
+    (function(){
+      var lb=lp.skinByDevice||{}, cb=cp.skinByDevice||{}, la=lp.skinByDeviceAt||{}, ca=cp.skinByDeviceAt||{};
+      var by={}, at={};
+      ['phone','tablet','pc'].forEach(function(dk){
+        var lt2=Number(la[dk])||0, ct2=Number(ca[dk])||0;
+        if(ct2>lt2){ by[dk]=cb[dk]||''; at[dk]=ct2; }
+        else { by[dk]=lb[dk]||''; at[dk]=lt2; }
+      });
+      prefs.skinByDevice=by; prefs.skinByDeviceAt=at;
+    })();
     prefs.stab750=!!(lp.stab750||cp.stab750);
     out.prefs=prefs;
     out.prefsMeta=prefsMeta;
