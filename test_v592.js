@@ -234,6 +234,27 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   ok("dir sign selected chip contrast", contrast("#ffffff","#17457c")>=4.5);
   ok("dir sign label contrast", contrast("#ffffff","#0a5c36")>=4.5);
   ok("dir count pill contrast", contrast("#5f666e","#ffffff")>=4.5 && contrast("#a7adb5","#1e2126")>=4.5);
+  /* member fields (v1111): editor pending/draft/reset + index overlay/reflected */
+  var editorJs=fs.readFileSync("editor.js","utf8");
+  ok("editor pending carries members", editorJs.indexOf("appearingMembers: payload.appearingMembers")>=0 && editorJs.indexOf("cancelledPerformers: payload.cancelledPerformers")>=0);
+  ok("editor draft+reset include ke-cancelled", (editorJs.match(/'ke-cancelled'/g)||[]).length>=2);
+  ok("editor payload members", editorJs.indexOf("cancelledPerformers: $('ke-cancelled').value.trim()")>=0);
+  ok("pending object members", html.indexOf("cancelledPerformers:(f.cancelledPerformers!=null")>=0);
+  ok("pending overlay members", html.indexOf('"appearingMembers","absentMembers","cancelledPerformers","_freeSheet"')>=0);
+  ok("pending reflected checks members", html.indexOf("pendMembersMatch(sheetEv, f)")>=0 && html.indexOf("pendMembersMatch(base, pendEvOf(p))")>=0);
+  ok("detail shows members", html.indexOf("<dt>出演メンバー</dt>")>=0 && html.indexOf("<dt>欠席メンバー</dt>")>=0 && html.indexOf("<dt>出演キャンセル</dt>")>=0);
+  /* profile buttons (v1112): horizontal grouped actions, main vs sub */
+  ok("prof actions css", html.indexOf(".prof-actions{display:flex;flex-wrap:wrap;gap:8px")>=0);
+  ok("prof actions main css", html.indexOf(".prof-actions .prof-act-main{flex:1.4 1 170px")>=0);
+  ok("prof actions sub css", html.indexOf(".prof-actions-sub .modal-fav{flex:1 1 128px")>=0);
+  ok("prof actions skin css", html.indexOf("body[data-skin] .prof-actions .modal-fav")>=0);
+  ok("artist buttons grouped", html.indexOf('class="prof-actions"><button class="modal-fav prof-act-main')>=0 && html.indexOf('id="detailDayBtn"')>html.indexOf('id="detailOshiBtn"'));
+  ok("venue buttons grouped", html.indexOf('id="detailFollowBtn"')>=0 && html.indexOf("venueFollowed(name)")>=0);
+  ok("share row grouped", html.indexOf('srow.className="prof-actions prof-actions-sub"')>=0);
+  ok("prof sheet buttons grouped", html.indexOf('id="psFollowBtn"')>=0 && html.indexOf('class="prof-actions prof-actions-sub"><button class="modal-fav" type="button" id="psShareBtn"')>=0);
+  ok("no vertical profile button stacks", html.indexOf('<div style="margin-top:10px"><button class="modal-fav" type="button" id="detailListBtn">')<0 && html.indexOf('<div style="margin-top:10px"><button class="modal-fav" type="button" id="detailProfEditBtn">')<0);
+  ok("prof main contrast", contrast("#ffffff","#c62828")>=4.5 && contrast("#ffffff","#6a1b9a")>=4.5);
+  ok("prof sub contrast", contrast("#1a1d21","#f0efec")>=4.5 && contrast("#f1f2f3","#262a30")>=4.5);
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
   var vm=html.match(/__kgShell='(v\d+)'/), cm=pwa.match(/CACHE_NAME=CACHE_PREFIX\+'(v\d+)'/);

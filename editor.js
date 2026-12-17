@@ -1583,7 +1583,7 @@ function normalizeTimeLabel(s) {
         area: payload.area || '', prefecture: payload.prefecture || '',
         category: payload.category || '', categories: [payload.category || ''].concat(payload.categories || []).filter(function (c) { return !!c; }).join('、'),
         price: payload.price || '', performers: (payload.performers || []).join('、'), performersNone: !!payload.performersNone,
-        description: descText, imageUrl: (payload.importImageUrls || [])[0] || '', imageCount: (payload.importImageUrls || []).length + (payload.attachedImages || []).length, imagesTouched: !!payload.imagesTouched,
+        description: descText, appearingMembers: payload.appearingMembers || '', absentMembers: payload.absentMembers || '', cancelledPerformers: payload.cancelledPerformers || '', imageUrl: (payload.importImageUrls || [])[0] || '', imageCount: (payload.importImageUrls || []).length + (payload.attachedImages || []).length, imagesTouched: !!payload.imagesTouched,
         linkWeb: payload.linkWeb || '', linkTicket: payload.linkTicket || '', linkX: payload.linkX || '', linkInstagram: payload.linkInstagram || '',
         organizerName: payload.organizerName || '', isFree: !!payload.isFree, priceClass: payload.priceClass || ''
       };
@@ -2131,7 +2131,7 @@ function normalizeTimeLabel(s) {
   var draftTimer = null;
   function collectFormState() {
     var st = { v: 1, ts: Date.now(), fields: {}, checks: {}, tt: ttRows(), ttStages: ttStagesFromBlocks() };
-    ['ke-kind', 'ke-target', 'ke-paste', 'ke-images', 'ke-title', 'ke-date', 'ke-dateend', 'ke-time', 'ke-start', 'ke-end', 'ke-venue', 'ke-venuespace', 'ke-venues', 'ke-performers', 'ke-appearing', 'ke-absent', 'ke-category', 'ke-categories', 'ke-subcategories', 'ke-area', 'ke-price', 'ke-ticket', 'ke-tickets', 'ke-linkweb', 'ke-linkx', 'ke-linkig', 'ke-linkeventpage', 'ke-photonote', 'ke-desc', 'ke-organizer', 'ke-orgweb', 'ke-orgx', 'ke-orgig', 'ke-notes', 'ke-related', 'ke-next-title', 'ke-next-date', 'ke-next-dateend', 'ke-next-venue', 'ke-next-image'].forEach(function (id) { var el = $(id); if (el) st.fields[id] = el.value; });
+    ['ke-kind', 'ke-target', 'ke-paste', 'ke-images', 'ke-title', 'ke-date', 'ke-dateend', 'ke-time', 'ke-start', 'ke-end', 'ke-venue', 'ke-venuespace', 'ke-venues', 'ke-performers', 'ke-appearing', 'ke-absent', 'ke-cancelled', 'ke-category', 'ke-categories', 'ke-subcategories', 'ke-area', 'ke-price', 'ke-ticket', 'ke-tickets', 'ke-linkweb', 'ke-linkx', 'ke-linkig', 'ke-linkeventpage', 'ke-photonote', 'ke-desc', 'ke-organizer', 'ke-orgweb', 'ke-orgx', 'ke-orgig', 'ke-notes', 'ke-related', 'ke-next-title', 'ke-next-date', 'ke-next-dateend', 'ke-next-venue', 'ke-next-image'].forEach(function (id) { var el = $(id); if (el) st.fields[id] = el.value; });
     ['ke-isfree', 'ke-collab', 'ke-closed', 'ke-tba', 'ke-next-inherit', 'ke-perf-none', 'ke-view-live', 'ke-view-delayed', 'ke-view-paid', 'ke-view-free'].forEach(function (id) { var el = $(id); if (el) st.checks[id] = !!el.checked; });
     st.pref = $('ke-pref').value; st.source = $('ke-source').value;
     st.keEndAuto = keEndAutoValue;
@@ -3990,7 +3990,7 @@ function normalizeTimeLabel(s) {
      誰が見えても掲載に直接は影響しない。「ログイン・同期」ダイアログの中からも開ける。 */
   /* 開くたびに前回の入力を残さない（下書き扱いはしない） */
   function resetEditorForm() {
-    ['ke-target', 'ke-pick-q', 'ke-paste', 'ke-images', 'ke-title', 'ke-time', 'ke-venue', 'ke-venuespace', 'ke-venues', 'ke-performers', 'ke-appearing', 'ke-absent', 'ke-category', 'ke-categories', 'ke-subcategories', 'ke-area', 'ke-price', 'ke-ticket', 'ke-tickets', 'ke-linkweb', 'ke-linkx', 'ke-linkig', 'ke-photonote', 'ke-desc', 'ke-organizer', 'ke-orgweb', 'ke-orgx', 'ke-orgig', 'ke-linkeventpage', 'ke-notes', 'ke-related', 'ke-start', 'ke-end', 'ke-rel-q', 'ke-tt-import', 'ke-tt-paste2', 'ke-next-title', 'ke-next-date', 'ke-next-dateend', 'ke-next-venue', 'ke-next-image', 'ke-url-in', 'ke-venue-bulk', 'ke-perf-add', 'ke-reuse-q', 'ke-tmpl-q', 'ke-gen-start', 'ke-gen-turn', 'ke-shift-time'].forEach(function (id) { var el = $(id); if (el) el.value = ''; });
+    ['ke-target', 'ke-pick-q', 'ke-paste', 'ke-images', 'ke-title', 'ke-time', 'ke-venue', 'ke-venuespace', 'ke-venues', 'ke-performers', 'ke-appearing', 'ke-absent', 'ke-cancelled', 'ke-category', 'ke-categories', 'ke-subcategories', 'ke-area', 'ke-price', 'ke-ticket', 'ke-tickets', 'ke-linkweb', 'ke-linkx', 'ke-linkig', 'ke-photonote', 'ke-desc', 'ke-organizer', 'ke-orgweb', 'ke-orgx', 'ke-orgig', 'ke-linkeventpage', 'ke-notes', 'ke-related', 'ke-start', 'ke-end', 'ke-rel-q', 'ke-tt-import', 'ke-tt-paste2', 'ke-next-title', 'ke-next-date', 'ke-next-dateend', 'ke-next-venue', 'ke-next-image', 'ke-url-in', 'ke-venue-bulk', 'ke-perf-add', 'ke-reuse-q', 'ke-tmpl-q', 'ke-gen-start', 'ke-gen-turn', 'ke-shift-time'].forEach(function (id) { var el = $(id); if (el) el.value = ''; });
     /* 前回の作業の残り（URL・各種メッセージ・削除の確認状態）を消す（Kota 2026-12-10） */
     ['ke-url-status', 'ke-ocr-status', 'ke-gen-msg', 'ke-fix-msg', 'ke-shift-msg', 'ke-tt-split-msg', 'ke-tt-import-msg', 'ke-tt-paste-msg', 'ke-days-status'].forEach(function (id) { var el = $(id); if (el) el.textContent = ''; });
     deleteArmed = false;

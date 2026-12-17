@@ -754,6 +754,21 @@
   .prof-stats .ps b{display:block;font-size:17px;line-height:1.25}
   .prof-stats .ps span{font-size:11.5px;color:var(--muted);font-weight:700}
   .prof-note{font-size:12.5px;color:var(--muted);margin-top:8px}
+  /* プロフィールのボタン並び（v1112、Kota指示 2026-12-17）:
+     フォロー等の主要ボタンと、共有・QR・コピー等の補助操作を
+     横並び（折り返し）のグループに分け、強弱を付ける。
+     縦に1つずつ積む並びはやめる。色はコントラスト4.5以上 */
+  .prof-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:stretch}
+  .prof-actions .modal-fav{flex:1 1 150px;display:inline-flex;align-items:center;justify-content:center;text-align:center;line-height:1.3;padding:10px 14px;cursor:pointer;font-family:inherit;background:var(--surface2);border:1.5px solid var(--line);color:var(--ink)}
+  .prof-actions .modal-fav:hover{border-color:var(--muted)}
+  .prof-actions .modal-fav:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .prof-actions .prof-act-main{flex:1.4 1 170px;font-size:15px;background:var(--accent);border-color:var(--accent);color:#fff}
+  .prof-actions .prof-act-main.on{background:var(--surface2);border-color:var(--line);color:var(--ink)}
+  .prof-actions-sub{margin-top:8px}
+  .prof-actions-sub .modal-fav{flex:1 1 128px;font-size:13.5px;font-weight:700;min-height:42px;padding:8px 10px}
+  body[data-skin] .prof-actions .modal-fav{background:var(--skin-button-bg,var(--surface2));color:var(--skin-button-ink,var(--ink));border-color:var(--skin-button-line,var(--line));border-radius:var(--skin-button-radius,999px)}
+  body[data-skin] .prof-actions .prof-act-main{background:var(--skin-accent,var(--accent));border-color:var(--skin-accent,var(--accent));color:var(--skin-on-accent,#fff)}
+  body[data-skin] .prof-actions .prof-act-main.on{background:var(--skin-button-bg,var(--surface2));border-color:var(--skin-button-line,var(--line));color:var(--skin-button-ink,var(--ink))}
   /* おすすめフォロー（v83）: SNSの「おすすめアカウント」風の行 */
   .follow-list{display:flex;flex-direction:column;gap:8px}
   .follow-row{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer}
@@ -2587,7 +2602,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1110';
+  window.__kgShell='v1112';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -8161,7 +8176,7 @@ function profSchedPostBtnHTML(kind, name){
   var logged=false;
   try{ logged = localStorage.getItem('kg_admin_mode_v1')==='1' || !!localStorage.getItem('kg_member_session_v2'); }catch(e){}
   if(!logged) return "";
-  return '<div style="margin-top:8px"><button class="modal-fav" type="button" data-sched-post="'+esc(kind)+'" data-sched-name="'+esc(name)+'">スケジュールを投稿・編集</button></div>';
+  return '<div class="prof-actions prof-actions-sub"><button class="modal-fav" type="button" data-sched-post="'+esc(kind)+'" data-sched-name="'+esc(name)+'">スケジュールを投稿・編集</button></div>';
 }
 document.addEventListener("click", function(e){
   var b=e.target && e.target.closest ? e.target.closest("[data-sched-post]") : null;
@@ -11098,15 +11113,14 @@ function renderDetailInner(){
       + (upcoming.length? '<button type="button" class="next-ev" data-next-ev="'+esc(String(upcoming[0].id))+'"><span class="next-label">次の出演</span><span class="next-main">'+esc(fmtDate(upcoming[0].date))+(upcoming[0].timeLabel?' '+esc(upcoming[0].timeLabel):"")+'「'+esc(upcoming[0].title)+'」</span><span class="next-sub">'+esc(upcoming[0].venue||"")+'</span></button>' : "")
       + profSchedHTML(aprof0)
       + profSchedPostBtnHTML("artist", name)
-      +'<div style="margin-top:10px"><button class="modal-fav'+(isOshi?" on":"")+'" type="button" id="detailOshiBtn" style="border-color:var(--oshi);color:'+(isOshi?"#fff":"var(--oshi)")+';'+(isOshi?"background:var(--oshi)":"")+'">'+(isOshi?"★ 推し登録中":"☆ 推しに登録")+'</button></div>'
-      +'<p class="prof-note">推し登録が、このアーティストのフォローです。タイムラインの「フォロー中」に公演が流れます。</p>'
-      +'<div style="margin-top:10px"><button class="modal-fav" type="button" id="detailListBtn">リストに追加</button></div>'
-      +'<div style="margin-top:10px"><button class="modal-fav" type="button" id="detailDayBtn">その日の回しスケジュール</button></div>';
+      +'<div class="prof-actions"><button class="modal-fav prof-act-main'+(isOshi?" on":"")+'" type="button" id="detailOshiBtn" style="'+(isOshi?"":"background:var(--oshi);border-color:var(--oshi)")+'">'+(isOshi?"★ 推し登録中":"☆ 推しに登録")+'</button>'
+      +'<button class="modal-fav" type="button" id="detailListBtn">リストに追加</button>'
+      +'<button class="modal-fav" type="button" id="detailDayBtn">その日の回しスケジュール</button></div>'
+      +'<p class="prof-note">推し登録が、このアーティストのフォローです。タイムラインの「フォロー中」に公演が流れます。</p>';
     var aprof=artistProfileFor(name);
     var resolvedCat=artistCategoryOf(name);
     if(resolvedCat || readingByName[name]) head+='<p style="margin-top:10px">'+(resolvedCat?'カテゴリ：'+esc(resolvedCat):"")+(readingByName[name]?' ／ 読み：'+esc(readingByName[name]):"")+'</p>';
-    head+='<div style="margin-top:10px"><button class="modal-fav" type="button" id="detailProfEditBtn">プロフィールの追加・修正を送る</button></div>';
-    head+=kgSpaceEditBtnHTML("detailSpaceEditBtn");
+    head+='<div class="prof-actions prof-actions-sub"><button class="modal-fav" type="button" id="detailProfEditBtn">プロフィールの追加・修正を送る</button>'+kgSpaceEditBtnInline("detailSpaceEditBtn")+'</div>';
     if(aprof){
       if(aprof.p) head+='<p class="prof-text">'+esc(aprof.p)+'</p>';
       var alinks="";
@@ -11134,12 +11148,11 @@ function renderDetailInner(){
       +'<div style="display:flex;align-items:center;gap:12px;margin-top:8px"><span class="prof-ava-ph" style="background:var(--accent)">'+esc(String(name).slice(0,1))+'</span><h2 style="margin:0">'+esc(name)+'</h2></div>'
       + profStatsHTML("organizer", evs, upcoming)
       +(upcoming.length? '<p style="margin-top:4px">次の開催：'+esc(fmtDate(upcoming[0].date))+'「'+esc(upcoming[0].title)+'」</p>' : '<p style="margin-top:4px">開催予定のイベントはまだ掲載されていません。</p>')
-      +'<div style="margin-top:10px"><button class="modal-fav" type="button" id="detailFollowBtn" style="border-color:var(--accent);color:'+(followHas("organizer",name)?"#fff":"var(--accent)")+';'+(followHas("organizer",name)?"background:var(--accent)":"")+'">'+(followHas("organizer",name)?"フォロー中":"フォローする")+'</button></div>'
+      +'<div class="prof-actions"><button class="modal-fav prof-act-main'+(followHas("organizer",name)?" on":"")+'" type="button" id="detailFollowBtn">'+(followHas("organizer",name)?"フォロー中":"フォローする")+'</button>'
+      +'<button class="modal-fav" type="button" id="detailListBtn">リストに追加</button>'+kgSpaceEditBtnInline("detailSpaceEditBtn")+'</div>'
+      +'<p class="prof-note">フォローすると、この主催のイベントがタイムラインの「フォロー中」に流れます。</p>'
       + (function(){ var oprof=organizerProfileFor(name); if(!oprof) return ""; var oh=[psHandleOf(oprof.x), psHandleOf(oprof.i)].filter(Boolean).join(" ・ "); var ol=""; if(oprof.w) ol+='<a class="link-btn lb-web" href="'+esc(oprof.w)+'" target="_blank" rel="noopener">公式サイト</a>'; if(oprof.x) ol+='<a class="link-btn lb-x" href="'+esc(oprof.x)+'" target="_blank" rel="noopener">X</a>'; if(oprof.i) ol+='<a class="link-btn lb-ig" href="'+esc(oprof.i)+'" target="_blank" rel="noopener">Instagram</a>'; return (oprof.p? '<p class="prof-text">'+esc(oprof.p)+'</p>' : "")+(oh? '<p class="ps-handle">'+esc(oh)+'</p>' : "")+(ol? '<div class="link-row">'+ol+'</div>' : "")+profSchedHTML(oprof); })()
       + profSchedPostBtnHTML("organizer", name)
-      +'<p class="prof-note">フォローすると、この主催のイベントがタイムラインの「フォロー中」に流れます。</p>'
-      +'<div style="margin-top:10px"><button class="modal-fav" type="button" id="detailListBtn">リストに追加</button></div>'
-      +kgSpaceEditBtnHTML("detailSpaceEditBtn")
       +'</div>';
   } else {
     var vinfo=buildVenues().filter(function(v){ return v.name===name; })[0]||{};
@@ -11181,11 +11194,10 @@ function renderDetailInner(){
       head+='<div class="link-row">'+mapLinksHTML(name, null, null)+'</div>';
       if(!(typeof prefs!=="undefined" && prefs && prefs.detailMapOff)) head+='<div style="margin-top:10px"><iframe title="地図" src="https://www.google.com/maps?q='+encodeURIComponent(name)+'&output=embed" style="width:100%;height:240px;border:0;border-radius:12px;display:block" loading="lazy" allowfullscreen></iframe></div>';
     }
-    head+='<div style="margin-top:10px"><button class="modal-fav" type="button" id="detailFollowBtn" style="border-color:var(--accent);color:'+(venueFollowed(name)?"#fff":"var(--accent)")+';'+(venueFollowed(name)?"background:var(--accent)":"")+'">'+(venueFollowed(name)?"フォロー中":"フォローする")+'</button></div>';
+    head+='<div class="prof-actions"><button class="modal-fav prof-act-main'+(venueFollowed(name)?" on":"")+'" type="button" id="detailFollowBtn">'+(venueFollowed(name)?"フォロー中":"フォローする")+'</button>'
+      +'<button class="modal-fav" type="button" id="detailListBtn">リストに追加</button></div>';
     head+='<p class="prof-note">フォローすると、この会場のイベントがタイムラインの「フォロー中」に流れます。</p>';
-    head+='<div style="margin-top:10px"><button class="modal-fav" type="button" id="detailListBtn">リストに追加</button></div>';
-    head+='<div style="margin-top:10px"><button class="modal-fav" type="button" id="detailProfEditBtn">プロフィールの追加・修正を送る</button></div>';
-    head+=kgSpaceEditBtnHTML("detailSpaceEditBtn");
+    head+='<div class="prof-actions prof-actions-sub"><button class="modal-fav" type="button" id="detailProfEditBtn">プロフィールの追加・修正を送る</button>'+kgSpaceEditBtnInline("detailSpaceEditBtn")+'</div>';
     head+='</div>';
   }
   var shownUpcoming=(typeof kgPartTransformList==="function")? kgPartTransformList(upcoming) : upcoming;
@@ -11225,7 +11237,7 @@ function renderDetailInner(){
   var dNote=els.detailBody.querySelector(".prof-note");
   if(dNote){
     var srow=document.createElement("div");
-    srow.style.cssText="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap";
+    srow.className="prof-actions prof-actions-sub";
     srow.innerHTML='<button class="modal-fav" type="button" id="detailShareBtn">共有する</button><button class="modal-fav" type="button" id="detailQrBtn">QRコード</button><button class="modal-fav" type="button" id="detailCopyBtn">テキストをコピー</button>'+(kind==="artist"? '<button class="modal-fav" type="button" id="detailSchedImgBtn">スケジュールを画像で共有</button>' : '');
     dNote.parentNode.insertBefore(srow, dNote.nextSibling);
     var dsb=document.getElementById("detailShareBtn"); if(dsb) dsb.addEventListener("click", function(){ kgShareProfile(kind, name); });
@@ -18421,6 +18433,9 @@ function pendingEventObject(p){
     category:f.category||"", categories:f.categories||"", price:f.price||"", performers:f.performers||"", performersNone:!!f.performersNone,
     description:f.description||"", linkWeb:f.linkWeb||"", linkTicket:f.linkTicket||"", linkX:f.linkX||"",
     linkInstagram:f.linkInstagram||"", organizerName:f.organizerName||"", imageUrl:f.imageUrl||"",
+    appearingMembers:(f.appearingMembers!=null?f.appearingMembers:((p.payload||{}).appearingMembers||"")),
+    absentMembers:(f.absentMembers!=null?f.absentMembers:((p.payload||{}).absentMembers||"")),
+    cancelledPerformers:(f.cancelledPerformers!=null?f.cancelledPerformers:((p.payload||{}).cancelledPerformers||"")),
     isFree:f.isFree?"TRUE":"", priceClass:f.priceClass||"",
     _freeSheet:!!f.isFree, _pcSheet:(f.priceClass==="paid"||f.priceClass==="free"||f.priceClass==="drink"||f.priceClass==="partial")?f.priceClass:"",
     _views:null, _impressions:null, _pending:true
@@ -18432,7 +18447,7 @@ function pendingOverlayObject(base, p){
   var ev=pendingEventObject(p);
   var out={};
   Object.keys(base).forEach(function(k){ out[k]=base[k]; });
-  ["title","date","dateEnd","timeLabel","startMin","endMin","venue","sheetVs","area","prefecture","category","categories","price","performers","performersNone","description","linkWeb","linkTicket","linkX","linkInstagram","organizerName","imageUrl","_freeSheet","_pcSheet"].forEach(function(k){ out[k]=ev[k]; });
+  ["title","date","dateEnd","timeLabel","startMin","endMin","venue","sheetVs","area","prefecture","category","categories","price","performers","performersNone","description","linkWeb","linkTicket","linkX","linkInstagram","organizerName","imageUrl","appearingMembers","absentMembers","cancelledPerformers","_freeSheet","_pcSheet"].forEach(function(k){ out[k]=ev[k]; });
   out.id=base.id;
   out._perfList=ev._perfList;
   out._pending=true;
@@ -18471,6 +18486,20 @@ function pendingReflectedIn(sheetEv, f){
 /* 修正の反映済み判定: 対象IDが固定されているので、上書きされる項目が
    すべてシート側と一致したときだけ「反映済み」とする。タイトル等の
    一部だけ見ると、それ以外だけを変えた編集が即座に消えてしまう */
+function pendMembersMatch(sheetEv, f){
+  if(!f) return true;
+  function norm(x){ return String(x==null?"":x).split(/[、,，\n\r／/｜|・]+/).map(function(p){ return p.trim(); }).filter(Boolean).sort().join("、"); }
+  return ["appearingMembers","absentMembers","cancelledPerformers"].every(function(k){
+    return f[k]==null || norm(sheetEv[k])===norm(f[k]);
+  });
+}
+function pendEvOf(p){
+  var f={}; var src=(p&&p.ev)||{}; for(var k in src) f[k]=src[k];
+  ["appearingMembers","absentMembers","cancelledPerformers"].forEach(function(k){
+    if(f[k]==null && p && p.payload && p.payload[k]!=null) f[k]=p.payload[k];
+  });
+  return f;
+}
 function pendingEditReflected(sheetEv, f){
   if(!sheetEv) return false;
   function s(x){ return x==null ? "" : String(x); }
@@ -18497,7 +18526,7 @@ function pendingEditReflected(sheetEv, f){
     && perfNormSorted(sheetEv.performers)===perfNormSorted(f.performers)
     && minEq(sheetEv.startMin, f.startMin) && minEq(sheetEv.endMin, f.endMin)
     && (!f.description || pendNormText(sheetEv.description)===pendNormText(f.description))
-    && (!!sheetEv.performersNone)===(!!f.performersNone) && pendImageOk(sheetEv, f);
+    && (!!sheetEv.performersNone)===(!!f.performersNone) && pendMembersMatch(sheetEv, f) && pendImageOk(sheetEv, f);
 }
 function mergePendingEvents(sheetEvents){
   /* 表示側の多重防止（v886）: 同一タイトル＋日付＋会場＋時刻の行が複数あっても
@@ -18535,7 +18564,7 @@ function mergePendingEvents(sheetEvents){
         if(moved && dataReady && (now-p.ts)>30*60*1000){ pruned=true; return; }
         kept.push(p); return;
       }
-      if(dataReady && (pendingEditReflected(base, p.ev) || ((now-p.ts)>30*60*1000 && (window.__kgDataAt||0)>(p.ts||0) && pendNormText(base.title)===pendNormText(p.ev.title) && String(base.date||"")===String(p.ev.date||"") && pendVenueMatch(base.venue,p.ev.venue) && pendImageOk(base,p.ev)))){ pruned=true; return; }
+      if(dataReady && (pendingEditReflected(base, pendEvOf(p)) || ((now-p.ts)>30*60*1000 && (window.__kgDataAt||0)>(p.ts||0) && pendNormText(base.title)===pendNormText(p.ev.title) && String(base.date||"")===String(p.ev.date||"") && pendVenueMatch(base.venue,p.ev.venue) && pendMembersMatch(base, pendEvOf(p)) && pendImageOk(base,p.ev)))){ pruned=true; return; }
       kept.push(p);
       if(!out) out=sheetEvents.slice();
       for(var j=0;j<out.length;j++){ if(String(out[j].id)===String(p.targetId)){ out[j]=pendingOverlayObject(base, p); break; } }
@@ -18558,7 +18587,7 @@ window.KGPendingReflected = function(p){
       return !src.some(function(ev){ return String(ev.id)===String(p.targetId); });
     }
     if(p.kind === "edit" && p.targetId){
-      for(var i=0;i<src.length;i++){ if(String(src[i].id)===String(p.targetId)) return pendingEditReflected(src[i], p.ev) || ((Date.now()-(p.ts||0))>30*60*1000 && (window.__kgDataAt||0)>(p.ts||0) && pendNormText(src[i].title)===pendNormText(p.ev.title) && String(src[i].date||"")===String(p.ev.date||"") && pendVenueMatch(src[i].venue,p.ev.venue) && pendImageOk(src[i],p.ev)); }
+      for(var i=0;i<src.length;i++){ if(String(src[i].id)===String(p.targetId)) return pendingEditReflected(src[i], pendEvOf(p)) || ((Date.now()-(p.ts||0))>30*60*1000 && (window.__kgDataAt||0)>(p.ts||0) && pendNormText(src[i].title)===pendNormText(p.ev.title) && String(src[i].date||"")===String(p.ev.date||"") && pendVenueMatch(src[i].venue,p.ev.venue) && pendMembersMatch(src[i], pendEvOf(p)) && pendImageOk(src[i],p.ev)); }
       return false;
     }
     return src.some(function(ev){ return pendingReflectedIn(ev, p.ev); });
@@ -32969,9 +32998,9 @@ function renderProfSheet(){
     + (handle? '<p class="ps-handle">'+esc(handle)+'</p>' : "")
     + (bio? '<p class="ps-bio">'+esc(bio)+'</p>' : "")
     + profStatsHTML(kind, evs, upcoming)
-    + '<div style="margin-top:10px"><button class="modal-fav'+(followed?" on":"")+'" type="button" id="psFollowBtn">'+followLabel+'</button></div>'
-    + '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="modal-fav" type="button" id="psShareBtn">共有する</button><button class="modal-fav" type="button" id="psQrBtn">QRコード</button>'+kgSpaceEditBtnInline("psEditBtn")+'</div>'
-    + (kind==="artist" ? '<div style="margin-top:8px"><button class="modal-fav" type="button" id="psDayBtn">その日の回しスケジュール</button></div>' : "")
+    + '<div class="prof-actions"><button class="modal-fav prof-act-main'+(followed?" on":"")+'" type="button" id="psFollowBtn"'+((kind==="artist"&&!followed)?' style="background:var(--oshi);border-color:var(--oshi)"':"")+'>'+followLabel+'</button></div>'
+    + '<div class="prof-actions prof-actions-sub"><button class="modal-fav" type="button" id="psShareBtn">共有する</button><button class="modal-fav" type="button" id="psQrBtn">QRコード</button>'
+    + (kind==="artist" ? '<button class="modal-fav" type="button" id="psDayBtn">その日の回しスケジュール</button>' : "")+kgSpaceEditBtnInline("psEditBtn")+'</div>'
     + '<p class="prof-note">'+(kind==="artist" ? "推し登録がフォローです。公演がタイムラインの「フォロー中」に流れます。" : "フォローすると、タイムラインの「フォロー中」に流れます。")+'</p>'
     + '</div>'
     + '<div id="psChk" style="padding:0 16px"></div>'
@@ -33145,7 +33174,7 @@ function psInfoHTML(kind, name, prof, upcoming, evs){
     var oPerfs=perfPairs(6);
     if(oPerfs.length) h+='<p class="ps-sec">よく出演するアーティスト</p>'+relRows(oPerfs, "data-ps-co");
   }
-  h+='<div style="margin-top:14px"><button class="modal-fav" type="button" id="psProfEditBtn">プロフィールの追加・修正を送る</button></div>';
+  h+='<div class="prof-actions prof-actions-sub" style="margin-top:14px"><button class="modal-fav" type="button" id="psProfEditBtn">プロフィールの追加・修正を送る</button></div>';
   h+='<p class="prof-note" style="margin-top:14px">表示しているのは、ガイドのデータベースに登録された公式プロフィール（公開情報）です。フォロー・推しの状態はこの端末の中だけのもので、ほかの人に公開されることはありません。</p>';
   return h;
 }
@@ -33924,7 +33953,7 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1106"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1111"); });
   };
   window.kgLoadProfileEditor=function(){
     return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1081"); });
