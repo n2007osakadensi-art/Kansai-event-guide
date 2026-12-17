@@ -295,6 +295,18 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   ok("group counts cached", html.indexOf("kgGroupCountsCache.list===currentList")>=0);
   ok("dir search debounced", html.indexOf("kgDirSearchTimer=setTimeout(renderDir, 80);")>=0);
   ok("plan prefs ttf html guards", html.indexOf("kgSetHTML(els.planBody, groupSlots(slots).map(")>=0 && html.indexOf("kgSetHTML(el, myttSec + framesSec +")>=0 && html.indexOf("var ttfChanged=kgSetHTML(els.ttfList,")>=0);
+  /* perf v1117: search query ctx, suggest dup defer, expansion/sound
+     prefilter, resolve/entity indexes, input throttle max-wait */
+  ok("query ctx once", html.indexOf("function kgQueryCtx()")>=0 && html.indexOf("var _qc2=kgQueryCtx();")>=0 && html.indexOf("var range=opts.ignorePeriod? null : _qc2.range;")>=0);
+  ok("contentPass no per-event query norm", html.indexOf('var q=normSearch(String(query||"").trim()')<0 && html.indexOf("var epQ=_qc2.epQ;")>=0 && html.indexOf("var sq=_qc2.simpleQ;")>=0);
+  ok("seg dates ctx", html.indexOf("var _qc=kgQueryCtx(), q=_qc.q, termNorms=_qc.andNorms;")>=0);
+  ok("suggest dup deferred", html.indexOf("sub:dupT? null : (t.stat.min||\"\"), _t:t,")>=0 && html.indexOf("if(t._dupSub==null){")>=0 && html.indexOf("it.sub=t._dupSub;")>=0);
+  ok("suggest member norms precomputed", html.indexOf("memberNorms:_mems.map(function(m){ return normSearch(m); })")>=0 && html.indexOf("a.memberNorms[mi].indexOf(text)>=0")>=0);
+  ok("expansion hay prefilter", html.indexOf("var hay=searchHay(ev), mv=null;")>=0 && html.indexOf("return contentPass(ev, {qOverride:mv});")>=0);
+  ok("sound prefilter", html.indexOf("soundUnitMatch(sks[ski2], qo)")>=0 && html.indexOf("return contentPass(ev, {qSound:qo});")>=0);
+  ok("resolve name index", html.indexOf("function kgResolveNameIndex()")>=0 && html.indexOf("(_rIdx.venue[q]||[])")>=0 && html.indexOf("(_rIdx.organizer[q]||[])")>=0);
+  ok("entity index", html.indexOf("function kgEntIndex()")>=0 && html.indexOf("var _eHit=kgEntIndex()[q];")>=0);
+  ok("search input throttle max-wait", html.indexOf("function kgScheduleSearchRender()")>=0 && html.indexOf("90-(Date.now()-kgSearchLastRender)")>=0 && html.indexOf("if(seq!==kgSearchSeq) return;")>=0 && html.indexOf("searchRenderTimer=setTimeout(render, 110)")<0);
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
   var vm=html.match(/__kgShell='(v\d+)'/), cm=pwa.match(/CACHE_NAME=CACHE_PREFIX\+'(v\d+)'/);
