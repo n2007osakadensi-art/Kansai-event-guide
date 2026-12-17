@@ -840,6 +840,86 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
       && accountJs2.indexOf("local.cals, cloud.cals);")>=0);
     ok("account version bumped", html.indexOf('account.js?v=1128')>=0);
   })();
+  /* v1131 event page (LP) / detail DB / editor / settings hub */
+  (function(){
+    var b0=html.indexOf("/* KG-EVENTPAGE-BEGIN"), b1=html.indexOf("/* KG-EVENTPAGE-END */");
+    ok("lp block extract", b0>=0 && b1>b0);
+    ok("lp css block", html.indexOf("KG-EVENTPAGE-CSS-BEGIN")>=0 && html.indexOf("KG-EVENTPAGE-CSS-END")>html.indexOf("KG-EVENTPAGE-CSS-BEGIN"));
+    var src=html.slice(b0,b1);
+    var sandbox="var prefs={}; var allEvents=[]; var view='home'; var currentEv=null;"
+      +"function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\"/g,'&quot;');}"
+      +"function isEnded(ev){return ev.date<'2026-12-18';}"
+      +"function fmtDate(d){return d;}"
+      +"function dateLabel(ev){return ev.date;}"
+      +"function catColor(){return '#333';}"
+      +"function evCategories(ev){return [ev.category];}"
+      +"function eventImageList(ev){return ev.imageUrl?[ev.imageUrl]:[];}"
+      +"function kgDriveDisp(u){return u;} function kgThumbUrl(u){return u;}"
+      +"function kgEventLinks(){return {web:'',eventPage:'',tickets:[],x:'',ig:''};}"
+      +"function parseDesc(d){try{var o=JSON.parse(d);return o.rows&&o.rows.length?o:null;}catch(e){return null;}}"
+      +"function ttDetailHTML(){return '<div>TT</div>';} function ttNowSlots(){return {rows:[],list:[]};}"
+      +"function daySwitchHTML(){return '';} function kgStageDetailHTML(){return '';}"
+      +"function artistProfileFor(n){return n==='A'?{p:'紹介A',av:'a.png',x:'https://x.example/a'}:null;}"
+      +"function venueProfileFor(n){return n==='V'?{ad:'住所',ac:'駅から5分',cp:'100人'}:null;}"
+      +"function organizerProfileFor(n){return n==='O'?{p:'主催紹介'}:null;}"
+      +"function artistEvents(n){return n==='A'?[{id:2,title:'次のA',date:'2026-12-20'}]:[];}"
+      +"function sameVenueFacility(a,b){return a===b;}"
+      +"function relatedEventsHTML(){return '<div>関連</div>';}"
+      +"function render(){} function closeModal(){} function openModal(){} function openDirDetail(){} function toast(){}"
+      +"var els={detailView:{innerHTML:''}};"
+      +"var localStorage={_:{},getItem:function(k){return this._[k]||null;},setItem:function(k,v){this._[k]=v;}};"
+      +"var document={addEventListener:function(){},getElementById:function(){return null;},querySelector:function(){return null;},createElement:function(){return {};},body:{appendChild:function(){}}};"
+      +"var window={}; var navigator={}; var history={pushState:function(){}}; var location={pathname:'/',search:''};"
+      + src
+      + "; return {on:kgLpOn, dbOn:kgLpDbOn, tabs:kgLpTabsFor, facts:kgLpFacts, merge:kgLpMergeNote, payload:kgLpBuildPayload, db:kgLpDbHTML, modal:kgLpModalHTML, page:kgLpPageHTML, settings:kgLpSettingsHTML, setPrefs:function(p){prefs=p;}, setEvents:function(e){allEvents=e;}};";
+    var L=new Function(sandbox)();
+    var ev={id:1,title:"公演",date:"2026-12-19",venue:"V",area:"大阪市",prefecture:"大阪府",category:"舞台・その他",price:"S席 5000円",organizerName:"O",performers:"A、B",_perfList:["A","B"],imageUrl:"p.jpg",description:JSON.stringify({rows:[["13:00","開演"]],note:"あらすじ：物語\n作・演出：甲\nキャスト：A、B\n席種・料金：S席 5000円\n注意書き"})};
+    L.setEvents([ev,{id:3,title:"会場の次",date:"2026-12-21",venue:"V",organizerName:"O"}]);
+    ok("lp on default", L.on()===true && L.dbOn()===true);
+    eq("lp tabs full", L.tabs(ev,{},{}).map(function(t){return t.k;}), ["overview","perf","venue","tt","related"]);
+    eq("lp tabs off setting", L.tabs(ev,{lpTabsOff:true},{}).map(function(t){return t.k;}), ["overview"]);
+    eq("lp tabs local hide", L.tabs(ev,{},{hideTabs:{tt:true,related:true}}).map(function(t){return t.k;}), ["overview","perf","venue"]);
+    var f=L.facts(ev);
+    eq("lp facts", [f.synopsis,f.staff,f.cast,f.seats], ["物語","甲","A、B","S席 5000円"]);
+    var merged=L.merge("あらすじ：旧\n注意書き",{synopsis:"新",staff:"乙",cast:"C",seats:"A席 3000円"});
+    ok("lp merge note replaces headings keeps rest", merged.indexOf("あらすじ：新")===0 && merged.indexOf("旧")<0 && merged.indexOf("注意書き")>0);
+    var pay=L.payload(ev,{synopsis:"新",staff:"乙",cast:"C、D",seats:"A席 3000円",price:"A席 3000円",timeLabel:"開場12:30 開演13:00"},"admin");
+    eq("lp payload kind/target", [pay.kind,pay.targetId,pay.submitter], ["edit","1","admin"]);
+    eq("lp payload performers from cast", pay.performers, ["C","D"]);
+    ok("lp payload keeps timetable", pay.timetableStages.length===1 && pay.timetableStages[0].rows[0].act==="開演");
+    ok("lp payload images untouched", pay.imagesTouched===false && pay.importImageUrls.length===0);
+    ok("lp payload description headings", pay.description.indexOf("あらすじ：新")>=0 && pay.description.indexOf("注意書き")>0);
+    var db=L.db(ev);
+    ok("lp db artist/venue/organizer", db.indexOf("アーティストDB")>=0 && db.indexOf("会場DB")>=0 && db.indexOf("主催者DB")>=0);
+    ok("lp db upcoming", db.indexOf("次のA")>=0 && db.indexOf("会場の次")>=0);
+    ok("lp db no-info artist omitted", db.indexOf(">B<")<0);
+    var page=L.page(ev);
+    ok("lp page poster/title/tabs", page.indexOf("lp-poster")>=0 && page.indexOf("公演")>=0 && page.indexOf("data-lp-tab=\"tt\"")>=0);
+    ok("lp page editor entry", page.indexOf("ページ表示の編集")>=0);
+    ok("lp modal entry+db", L.modal(ev).indexOf("イベントページで開く")>=0 && L.modal(ev).indexOf("アーティストDB")>=0);
+    L.setPrefs({eventPageOff:true});
+    ok("lp off master", L.on()===false && L.modal(ev)==="" && L.db(ev)==="");
+    L.setPrefs({detailDbOff:true});
+    ok("lp db off only", L.on()===true && L.db(ev)==="" && L.modal(ev).indexOf("イベントページで開く")>=0);
+    L.setPrefs({});
+    var tog=function(k,main,sub,on){ return '<button data-set-tog="'+k+'">'+main+'</button>'; };
+    var hub=L.settings(tog);
+    ["eventpage","detaildb","lptabs","lpposter","poster","detailmap","detailnote","periodcard","entitycard"].forEach(function(k){
+      ok("lp hub has "+k, hub.indexOf('data-set-tog="'+k+'"')>=0);
+    });
+    ok("lp hub mode choice", hub.indexOf('data-set-lpmode="page"')>=0 && hub.indexOf('data-set-lpmode="modal"')>=0);
+    ok("lp hub partstyle same attr", hub.indexOf('data-set-partstyle="merge"')>=0);
+    /* wiring in shipped file */
+    ok("lp prefs normalize", html.indexOf('p.detailOpenMode=o.detailOpenMode==="page"? "page":"modal"')>=0);
+    ok("lp modal html wired", html.indexOf("kgLpModalHTML(ev)")>=0);
+    ok("lp default page branch", html.indexOf('prefs.detailOpenMode==="page"')>=0 && html.indexOf("openEventPage(ev); return;")>=0);
+    ok("lp hash opens page", html.indexOf("openEventPage(ev, false)")>=0);
+    ok("lp share hash", html.indexOf('/#/event/"+encodeURIComponent(ev.id)')>=0);
+    ok("lp settings hub wired", html.indexOf("h+=kgLpSettingsHTML(togRow);")>=0);
+    ok("lp settings index", html.indexOf("イベント詳細・ページ設定")>=0 && html.indexOf('j:["tog","eventpage"]')>=0);
+    ok("lp editor save route", html.indexOf("window.KGSendPayload(payload)")>=0 && html.indexOf("kgLpBuildPayload(ev, fields)")>=0);
+    eq("modal max-width still 4 (lp)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
+  })();
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
   var vm=html.match(/__kgShell='(v\d+)'/), cm=pwa.match(/CACHE_NAME=CACHE_PREFIX\+'(v\d+)'/);
