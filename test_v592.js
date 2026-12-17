@@ -390,6 +390,14 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     ok("daytimes ongoing wiring", html.indexOf("return dts.some(function(x){ return x.date===t; });")>=0);
     ok("editor daytimes hint", editorJs.indexOf("12/18 17:00-20:00／12/20 15:00-20:00")>=0 && editorJs.indexOf("function parseDayTimesLabel(label, date, dateEnd)")>=0);
   })();
+  /* detail overflow (v1120): modal must not spill sideways on phones */
+  ok("modal overflow clip", html.indexOf(".modal{max-width:100%;overflow-x:clip}")>=0);
+  ok("detail dl minmax", html.indexOf("dl.detail{grid-template-columns:86px minmax(0,1fr)}")>=0 && html.indexOf("dl.detail dt,dl.detail dd{min-width:0;overflow-wrap:anywhere}")>=0);
+  ok("tt row wrap", html.indexOf(".tt-row>*{min-width:0;overflow-wrap:anywhere}")>=0);
+  ok("title wrap", html.indexOf(".modal-in h2,#modalTitle,.detail-head h2{overflow-wrap:anywhere}")>=0);
+  ok("perf chip wrap", html.indexOf(".perf,.mawari-name{max-width:100%;white-space:normal;overflow-wrap:anywhere")>=0);
+  ok("modal img cap", html.indexOf(".modal-in img:not(.ent-ava):not(.artist-avatar):not(.micon){height:auto}")>=0);
+  ok("small width detail", html.indexOf("@media(max-width:380px)")>=0 && html.indexOf("dl.detail{grid-template-columns:74px minmax(0,1fr)")>=0);
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
   var vm=html.match(/__kgShell='(v\d+)'/), cm=pwa.match(/CACHE_NAME=CACHE_PREFIX\+'(v\d+)'/);
