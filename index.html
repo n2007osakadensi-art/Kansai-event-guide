@@ -1780,6 +1780,17 @@
   .stage-result-count{font-size:13px;color:var(--muted);margin:10px 0 0;overflow-wrap:anywhere}
   .stage-venue-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
   .stage-venue-actions button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:800;cursor:pointer;touch-action:manipulation;max-width:100%}
+  .stage-detail{margin:18px 0 0;border:1px solid var(--line);border-radius:14px;overflow:hidden;max-width:100%;box-sizing:border-box}
+  .stage-detail-head{color:#fff;padding:10px 14px;font-weight:900;font-size:15px;overflow-wrap:anywhere}
+  .stage-detail[data-genre="stage"] .stage-detail-head{background:linear-gradient(120deg,#4a235a,#7b1e3b)}
+  .stage-detail[data-genre="comedy"] .stage-detail-head{background:linear-gradient(120deg,#b3541e,#7a3b12)}
+  .stage-detail[data-genre="nmb48"] .stage-detail-head{background:linear-gradient(120deg,#d6336c,#8e1e4f)}
+  .stage-detail-body{padding:12px 14px;background:var(--surface)}
+  .stage-detail dl.detail{margin:0}
+  .stage-detail-sched{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0;padding:0;list-style:none}
+  .stage-detail-sched li{border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12.5px;max-width:100%;overflow-wrap:anywhere}
+  .stage-detail-nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .stage-detail-nav button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 14px;font-weight:800;font-size:13px;cursor:pointer;touch-action:manipulation;max-width:100%}
   .genre-hero h2{margin:0 0 6px;font-size:20px;overflow-wrap:anywhere}
   .genre-lead{margin:0 0 8px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
   .genre-chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 6px;max-width:100%}
@@ -2917,7 +2928,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1126';
+  window.__kgShell='v1127';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -15726,6 +15737,7 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
     + (ev.price||pc?'<dt>料金</dt><dd>'+esc(ev.price||"")+(pc?(ev.price?" ":"")+'<span class="badge-long">'+PRICE_LABELS[pc]+'</span>':"")+'</dd>':"")+extrasHTML(ev)
     + (ev.organizerName?'<dt>主催</dt><dd><button type="button" class="venue-link" data-org-open="'+esc(ev.organizerName)+'">'+esc(ev.organizerName)+'</button></dd>':"")
     + '</dl>'
+    + kgStageDetailHTML(ev)
     + ((window.kgSkinDetailStyle==="ticket")? '</div>' : "")
     + '<label id="kgCmapConcWrap" style="display:none;margin:14px 0 0;font-size:13px"><input type="checkbox" id="kgCmapConc"> 同日開催の関連イベント会場も表示</label>'
     + '<div id="event-circuit-map" style="margin-top:12px'+(prefs.detailMapOff?"":';min-height:300px')+'"></div>'
@@ -15777,6 +15789,15 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
   document.body.style.overflow="hidden";
   if(/^\d+$/.test(String(ev.id))) kgSetPageHash("#/event/"+ev.id);
   document.getElementById("modalClose").addEventListener("click", closeModal);
+  els.modal.querySelectorAll("[data-stage-detail-nav]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var gk=b.getAttribute("data-stage-detail-nav"), q=b.getAttribute("data-stage-detail-q")||"";
+      closeModal();
+      openSpecial("genre:"+gk);
+      genreQuery=q; kgGenreSiteSig="";
+      setTimeout(function(){ render(); }, 60);
+    });
+  });
   wireDaySwitch(ev);
   var mbb=document.getElementById("modalBackBar"); if(mbb) mbb.addEventListener("click", closeModal);
   document.getElementById("modalFav").addEventListener("click", function(){ toggleFav(String(ev.id)); openModal(ev); render(); });
@@ -34141,6 +34162,37 @@ function kgGenrePriceHit(priceClass, mode){
   return true;
 }
 
+/* 詳細の公演情報（v1127）: 既存データ・詳細文から表示整形だけで出す。
+   新規データ形式は作らず、項目が無い公演は空のまま（現行表示） */
+function kgStageDetailFacts(ev, today){
+  if(!ev) return null;
+  var def=null;
+  for(var i=0;i<KG_GENRE_SUMMARIES.length;i++){
+    if(kgGenreHit(ev, KG_GENRE_SUMMARIES[i])){ def=KG_GENRE_SUMMARIES[i]; break; }
+  }
+  if(!def) return null;
+  var d=String(ev.date||""), end=String(ev.dateEnd||ev.date||"");
+  var state="";
+  if(end && end<today) state="終了";
+  else if(d && d<=today && today<=end) state=(def.key==="stage"? "公演中" : "開催中");
+  else if(d>today) state=(def.key==="stage"? "開幕前" : "開催前");
+  var facts={defKey:def.key, site:def.site, state:state,
+    period:(d? d+(end&&end!==d? " 〜 "+end : "") : ""),
+    synopsis:"", staff:[], cast:"", seats:[]};
+  var desc=String(ev.description||"");
+  desc.split(/\n+/).forEach(function(line){
+    var t=line.trim(); if(!t) return;
+    var m;
+    if(!facts.synopsis && (m=t.match(/^(?:あらすじ|ストーリー|作品紹介|公演内容)[：:]\s*(.+)$/))) facts.synopsis=m[1];
+    else if(m=t.match(/^(作・演出|作|脚本|演出|構成|振付|音楽|原作)[：:]\s*(.+)$/)) facts.staff.push(m[1]+"："+m[2]);
+    else if(!facts.cast && (m=t.match(/^(?:キャスト|出演者|出演)[：:]\s*(.+)$/))) facts.cast=m[1];
+    else if(/(席|チケット|料金)/.test(t) && /(円|無料)/.test(t) && t.length<=80) facts.seats.push(t);
+  });
+  if(!facts.cast && ev.performers) facts.cast=String(ev.performers);
+  if(!facts.seats.length && ev.price) facts.seats=[String(ev.price)];
+  return facts;
+}
+
 function openSpecial(key){
   if(key==="recap"){ openRecap(); return; }
   if(key==="nmb48ajihen"){ location.href="special/nmb48-34th-ajihen.html"; return; }
@@ -34239,6 +34291,42 @@ function kgStageSectionHTML(id, title, en, note, list, def, today, focusKey){
   }
   return h+'</section>';
 }
+function kgStageDetailHTML(ev){
+  var facts=kgStageDetailFacts(ev, todayStr());
+  if(!facts) return "";
+  var def=kgGenreDef(facts.defKey);
+  var rows="";
+  if(facts.period) rows+='<dt>公演期間</dt><dd>'+esc(facts.period)+(facts.state? ' <span class="badge-long">'+esc(facts.state)+'</span>' : "")+'</dd>';
+  /* 日ごとの開演時刻: 時刻欄の日付つき表記をそのまま日別に分ける */
+  var sched=[];
+  var tl=String(ev.timeLabel||"");
+  var re=/(\d{1,2})[\/月](\d{1,2})日?\s*([^／\n]+)/g, mm;
+  while((mm=re.exec(tl))!==null){ sched.push(mm[1]+"/"+mm[2]+" "+mm[3].trim()); }
+  if(!sched.length && tl) sched=[tl];
+  if(sched.length) rows+='<dt>公演スケジュール</dt><dd><ul class="stage-detail-sched">'
+    + sched.slice(0,31).map(function(x){ return '<li>'+esc(x)+'</li>'; }).join("")+'</ul>'
+    + (ev.dateEnd && ev.dateEnd>ev.date? '<span style="font-size:12.5px;color:var(--muted)">日程切り替えは下の「詳細・タイムテーブル」で、その日の時刻・出演者が見られます。</span>' : "")
+    + '</dd>';
+  if(facts.synopsis) rows+='<dt>あらすじ</dt><dd>'+esc(facts.synopsis)+'</dd>';
+  if(facts.staff.length) rows+='<dt>作・演出</dt><dd>'+facts.staff.map(esc).join("<br>")+'</dd>';
+  if(facts.cast) rows+='<dt>'+(def.key==="comedy"? "出演" : "キャスト")+'</dt><dd>'+esc(facts.cast)+'</dd>';
+  if(facts.seats.length) rows+='<dt>席種・料金</dt><dd>'+facts.seats.map(esc).join("<br>")+'</dd>';
+  var vp=venueProfileFor(ev.venue||"");
+  if(vp && (vp.ad || vp.ac || vp.cp)){
+    rows+='<dt>劇場情報</dt><dd>'+esc([vp.n||ev.venue, vp.ad, vp.ac, vp.cp? "収容 "+vp.cp : ""].filter(Boolean).join(" ・ "))+'</dd>';
+  }
+  var nav="";
+  var head=kgGenreHeadOf(ev, def);
+  if(head) nav+='<button type="button" data-stage-detail-nav="'+esc(facts.defKey)+'" data-stage-detail-q="'+esc(head)+'">同じ'+(def.key==="nmb48"? "チーム" : def.key==="comedy"? "芸人・主催" : "劇団・主催")+'の公演</button>';
+  if(ev.venue) nav+='<button type="button" data-stage-detail-nav="'+esc(facts.defKey)+'" data-stage-detail-q="'+esc(stripVenueSuffix(ev.venue))+'">同じ劇場の公演</button>';
+  if(!rows && !nav) return "";
+  return '<section class="stage-detail" data-genre="'+esc(facts.defKey)+'" aria-label="公演情報">'
+    + '<div class="stage-detail-head">'+esc(def.site)+' ・ 公演情報</div>'
+    + '<div class="stage-detail-body"><dl class="detail">'+rows+'</dl>'
+    + (nav? '<div class="stage-detail-nav">'+nav+'</div>' : "")
+    + '</div></section>';
+}
+
 function renderGenreChrome(){
   if(els.genreHero) els.genreHero.classList.toggle("hidden", view!=="genre");
   if(view!=="genre") return;

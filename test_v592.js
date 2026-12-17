@@ -594,7 +594,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
       +" month:kgGenreMonthHit, gate:kgPeriodCardGate, team:kgGenreTeamOf, head:kgGenreHeadOf,"
       +" focus:kgGenreFocusHit, sections:kgGenreSections, index:kgGenreIndex, cal:kgGenreCalRows,"
       +" longRun:kgGenreLongRunHit, family:kgGenreFamilyHit, venueGroups:kgGenreVenueGroups,"
-      +" queryHit:kgGenreQueryHit, priceHit:kgGenrePriceHit};";
+      +" queryHit:kgGenreQueryHit, priceHit:kgGenrePriceHit, facts:kgStageDetailFacts};";
     var G=new Function(code)();
     eq("genre keys", G.defs.map(function(d){ return d.key; }), ["stage","comedy","nmb48"]);
     var stage=G.def("stage"), comedy=G.def("comedy"), nmb=G.def("nmb48");
@@ -722,6 +722,19 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     ok("genre search wiring", html.indexOf("genreSearchInput")>=0 && html.indexOf("kgGenreQueryHit(searchHay(ev)")>=0
       && html.indexOf("data-genre-area")>=0 && html.indexOf("data-genre-price")>=0
       && html.indexOf("data-genre-venue-filter")>=0 && html.indexOf("data-genre-relax")>=0);
+    var f1=G.facts({category:"舞台・その他",date:"2026-12-10",dateEnd:"2026-12-25",
+      description:"あらすじ：テストの物語\n作・演出：山田太郎\nキャスト：A、B\nS席 5,000円",price:"5,000円"}, T);
+    eq("detail facts def", f1.defKey, "stage");
+    eq("detail facts state", f1.state, "公演中");
+    eq("detail facts synopsis", f1.synopsis, "テストの物語");
+    eq("detail facts staff", f1.staff, ["作・演出：山田太郎"]);
+    eq("detail facts cast", f1.cast, "A、B");
+    ok("detail facts seats", f1.seats.length>=1);
+    eq("detail facts other genre null", G.facts({category:"アイドル",date:"2026-12-18"}, T), null);
+    var f2=G.facts({category:"お笑い",date:"2026-12-20",performers:"芸人X",price:"無料"}, T);
+    eq("detail facts comedy", [f2.defKey,f2.state,f2.cast], ["comedy","開催前","芸人X"]);
+    ok("detail wiring", html.indexOf("kgStageDetailHTML(ev)")>=0 && html.indexOf("data-stage-detail-nav")>=0
+      && html.indexOf("公演スケジュール")>=0 && html.indexOf("同じ劇場の公演")>=0);
     eq("modal max-width still 4 (specialist)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
   })();
   /* version sync */
