@@ -266,6 +266,21 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   ok("pwa standalone no blur", html.indexOf("@media (display-mode:standalone){.bnav{")>=0 && html.indexOf("-webkit-backdrop-filter:none;backdrop-filter:none")>=0);
   var pwaSrc=fs.readFileSync("pwa-worker.js","utf8");
   ok("sw image reval throttled", pwaSrc.indexOf("imgRevalSeen")>=0 && pwaSrc.indexOf("imgRevalActive<2")>=0 && pwaSrc.indexOf("now-imgTrimLast<60000")>=0);
+  /* perf v1115: sort keys precomputed, todayStr cached, cache memory caps,
+     scroll content-visibility, preconnect, no nav blur, hidden timers */
+  ok("todayStr cached", html.indexOf("_kgTodayCache")>=0 && html.indexOf("now-_kgTodayAt<30000")>=0);
+  ok("sort keys precomputed", html.indexOf("var deco=list.map(function(ev){")>=0 && html.indexOf("list=deco.map(function(x){ return x.ev; });")>=0);
+  ok("period memo", html.indexOf("_kgPeriodMemo")>=0 && html.indexOf("function periodRangeCalc(preset)")>=0);
+  ok("term memos", html.indexOf("_kgAndMemo")>=0 && html.indexOf("_kgOrMemo")>=0 && html.indexOf("_kgEpMemo")>=0);
+  ok("norm cache long-string skip", html.indexOf("var nsCacheable=strIn.length<=80;")>=0 && html.indexOf("normSearchCache.size>30000")>=0);
+  ok("guide ep cache cap", html.indexOf("Object.keys(guideEpCache).length>40")>=0);
+  ok("lcObj hoisted", html.indexOf('var lcObj=(view==="all"||view==="home")? listCalObj() : null;\n  var passWith=')>=0);
+  ok("scroll content-visibility rows", html.indexOf(".tl-row{content-visibility:auto")>=0 && html.indexOf(".dir-row{content-visibility:auto")>=0 && html.indexOf(".member-row{content-visibility:auto")>=0);
+  ok("preconnect data hosts", html.indexOf('rel="preconnect" href="https://docs.google.com"')>=0 && html.indexOf('rel="preconnect" href="https://www.notion.so"')>=0);
+  ok("bnav no blur all env", html.indexOf("backdrop-filter:blur(16px)")<0);
+  ok("clocks hidden guard", html.indexOf("if(!document.hidden) sgUpdateClock();")>=0 && html.indexOf("if(!document.hidden) tlUpdateClock();")>=0);
+  ok("panel iframe lazy", html.indexOf('ifr.loading="lazy";')>=0);
+  ok("scroll fx raf throttle", html.indexOf("window.__kgScrollFx")>=0);
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
   var vm=html.match(/__kgShell='(v\d+)'/), cm=pwa.match(/CACHE_NAME=CACHE_PREFIX\+'(v\d+)'/);
