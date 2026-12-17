@@ -3048,7 +3048,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1143';
+  window.__kgShell='v1144';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -21394,7 +21394,7 @@ if(/[?&]kgpanel=event/.test(location.search||"")){
 window.addEventListener("hashchange", function(){
   var t=kgPageHash();
   if(!t){
-    if(view==="eventpage"){ var bk=(typeof kgLpReturnView!=="undefined" && kgLpReturnView && kgLpReturnView!=="eventpage")? kgLpReturnView : "home"; view=bk; var bbt=document.querySelector('.view-tab[data-view="'+bk+'"]'); if(bbt) bbt.click(); else render(); return; }
+    if(view==="eventpage"){ if(typeof tlState!=="undefined" && tlState.suspended && typeof tlResume==="function"){ tlResume(); return; } var bk=(typeof kgLpReturnView!=="undefined" && kgLpReturnView && kgLpReturnView!=="eventpage")? kgLpReturnView : "home"; view=bk; var bbt=document.querySelector('.view-tab[data-view="'+bk+'"]'); if(bbt) bbt.click(); else render(); return; }
     if(view==="genre"){
       var back=genreReturnView && genreReturnView!=="genre" ? genreReturnView : "home";
       var bt=document.querySelector('.view-tab[data-view="'+back+'"]');
@@ -29893,7 +29893,7 @@ function tlApplySort(arr){
    ウィンドウ表示だけが子側で無言のまま開けずにいた） */
 window.openTimeline=openTimeline;
 /* v1128: 開けなかったときに無言で止まらず、再試行できる表示を出す */
-function kgTlErrorBar(msg){
+function kgTlErrorBar(msg, retryFn){
   try{
     var old=document.getElementById("kgTlErrorBar"); if(old) old.remove();
     var bar=document.createElement("div");
@@ -29902,7 +29902,7 @@ function kgTlErrorBar(msg){
     var sp=document.createElement("span"); sp.textContent=msg; bar.appendChild(sp);
     var rb=document.createElement("button"); rb.type="button"; rb.textContent="もう一度開く";
     rb.setAttribute("style","padding:5px 12px;border-radius:999px;border:1.5px solid var(--line,#ccc);background:transparent;color:inherit;font:inherit;cursor:pointer");
-    rb.addEventListener("click", function(){ bar.remove(); openTimeline(); });
+    rb.addEventListener("click", function(){ bar.remove(); if(retryFn) retryFn(); else openTimeline(); });
     bar.appendChild(rb);
     var cb=document.createElement("button"); cb.type="button"; cb.textContent="閉じる";
     cb.setAttribute("style","padding:5px 12px;border-radius:999px;border:1.5px solid var(--line,#ccc);background:transparent;color:inherit;font:inherit;cursor:pointer");
@@ -30062,12 +30062,45 @@ function tlOpenPost(){
   var b=document.getElementById("kg-editor-open");
   if(b) b.click();
 }
-function tlOpenDetail(ev){
-  /* タイムラインは閉じない。詳細を上に重ね、閉じれば同じ位置のフィードに戻る（v88 シームレス化） */
+function tlOpenEventPage(ev){
+  /* v1144: イベントページは通常画面側に描くため、タイムラインを開いたまま
+     呼ぶと全画面のタイムライン（z-index:120）の下に隠れて開かないように
+     見えていた。一時停止してから開き、戻る操作で同じ位置へ復帰する */
+  if(!ev){ kgTlErrorBar("イベントページを開けませんでした。"); return; }
   if(tlState.timer) clearTimeout(tlState.timer);
-  els.overlay.classList.add("tl-above");
-  els.overlay.classList.add("tl-full");
-  openModal(ev);
+  try{
+    if(typeof openEventPage!=="function") throw new Error("no event page");
+    openEventPage(ev);
+    if(view!=="eventpage") throw new Error("event page not shown");
+  }catch(e){
+    kgTlErrorBar("イベントページを開けませんでした。", function(){ tlOpenEventPage(ev); });
+  }
+}
+function tlOpenDetail(ev){
+  /* タイムラインは閉じない。詳細を上に重ね、閉じれば同じ位置のフィードに戻る（v88 シームレス化）。
+     v1144: 表示パターンでイベントページになる場合は tlOpenEventPage へ回し、
+     モーダルの場合はPCウィンドウモードへ委譲せずその場で開く（別窓が
+     タイムラインの裏に回る／ブロックされると開かないように見えるため）。
+     パネル表示のときだけ従来どおりパネル経路に任せる */
+  if(!ev){ kgTlErrorBar("イベント詳細を開けませんでした。"); return; }
+  if(tlState.timer) clearTimeout(tlState.timer);
+  try{
+    var panel=(typeof kgPanelModeOn==="function" && kgPanelModeOn());
+    if(!panel && !window.__kgInWin && typeof kgLpShouldPage==="function" && kgLpShouldPage(ev)){
+      tlOpenEventPage(ev);
+      return;
+    }
+    els.overlay.classList.add("tl-above");
+    els.overlay.classList.add("tl-full");
+    if(panel){ openModal(ev); }
+    else {
+      ev._keepInPage=true;
+      try{ openModal(ev); } finally { ev._keepInPage=false; }
+    }
+    if(!els.overlay.classList.contains("open")) throw new Error("modal not shown");
+  }catch(e){
+    kgTlErrorBar("イベント詳細を開けませんでした。", function(){ tlOpenDetail(ev); });
+  }
 }
 /* プロフィールへ移るときはタイムラインを保持して隠す（v89）。戻るボタンで同じ位置に復帰する */
 function tlSuspend(){
@@ -34926,6 +34959,9 @@ function kgLpModalHTML(ev){
 function kgLpEvById(id){ return allEvents.find(function(x){ return String(x.id)===String(id); }) || null; }
 function openEventPage(ev, pushHash){
   if(!ev || !kgLpOn()) return;
+  /* v1144: タイムライン表示中は一時停止してから開く（下に隠れないように）。
+     戻る操作（kgLpBack）で同じ位置のタイムラインへ復帰する */
+  if(typeof tlState!=="undefined" && tlState.open && typeof tlSuspend==="function") tlSuspend();
   if(view!=="eventpage") kgLpReturnView=(view && view!=="eventpage")? view : "home";
   kgLpEvId=String(ev.id); kgLpTab="overview"; view="eventpage";
   if(pushHash!==false && /^\d+$/.test(String(ev.id))){
@@ -34935,6 +34971,12 @@ function openEventPage(ev, pushHash){
   if(typeof kgHistPush==="function") kgHistPush();
 }
 function kgLpBack(){
+  /* v1144: タイムラインから来た場合は同じ位置のタイムラインへ戻る */
+  if(typeof tlState!=="undefined" && tlState.suspended && typeof tlResume==="function"){
+    try{ history.pushState(null,"",location.pathname+location.search); }catch(e){}
+    tlResume();
+    return;
+  }
   var back=(kgLpReturnView && kgLpReturnView!=="eventpage")? kgLpReturnView : "home";
   view=back;
   try{ history.pushState(null,"",location.pathname+location.search); }catch(e){}
@@ -36942,7 +36984,7 @@ function refreshTlLogin(){
         var lpBtn = e.target && e.target.closest ? e.target.closest("[data-tl-lp-open]") : null;
         /* チップ等の明確な対象は、長く触れていても受け付ける（自動送りは押下中に止まっている） */
         if((prof || postBtn || again || moreBtn || lpBtn) && dt<5000){
-          if(lpBtn){ if(tlState.idx<tlState.items.length && typeof openEventPage==="function"){ if(tlState.timer) clearTimeout(tlState.timer); openEventPage(tlState.items[tlState.idx]); } return; }
+          if(lpBtn){ if(tlState.idx<tlState.items.length) tlOpenEventPage(tlState.items[tlState.idx]); return; }
           if(prof){ tlOpenProfile(prof.getAttribute("data-tl-prof"), prof.getAttribute("data-tl-name")); return; }
           if(postBtn){ tlOpenPost(); return; }
           if(moreBtn){ if(tlState.idx<tlState.items.length) tlOpenDetail(tlState.items[tlState.idx]); return; }
@@ -36985,7 +37027,7 @@ function refreshTlLogin(){
       var lpOpen = e.target && e.target.closest ? e.target.closest("[data-tl-lp-open]") : null;
       if(lpOpen){ var lw=lpOpen.getAttribute("data-tl-lp-open"), lf=null;
         for(var li=0;li<tlState.items.length;li++){ if(String(tlState.items[li].id)===lw){ lf=tlState.items[li]; break; } }
-        if(lf && typeof openEventPage==="function"){ if(tlState.timer) clearTimeout(tlState.timer); openEventPage(lf); }
+        if(lf) tlOpenEventPage(lf);
         return; }
       var card = e.target && e.target.closest ? e.target.closest("[data-tl-id]") : null;
       if(!card) return;

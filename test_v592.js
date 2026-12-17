@@ -831,7 +831,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     ok("tl bnav synchronous", html.indexOf('if(k==="timeline"){ openTimeline(); return; }')>=0
       && html.indexOf('kgDockOpen(openTimeline)')<0);
     ok("tl dock failure visible", html.indexOf('toast("開けませんでした。もう一度押してください")')>=0);
-    ok("tl error bar retry", html.indexOf("function kgTlErrorBar(msg)")>=0
+    ok("tl error bar retry", html.indexOf("function kgTlErrorBar(msg, retryFn)")>=0
       && html.indexOf('rb.textContent="もう一度開く"')>=0
       && html.indexOf('kgTlErrorBar("タイムラインを開けませんでした。")')>=0);
     ok("tl never delegates to window", html.indexOf('kgOpenViewWindow({kind:"timeline"}')<0
@@ -1230,7 +1230,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1142 ポスター表示はサムネイルだけ（詳細・LPには適用しない） */
   (function(){
-    ok("v1142 version", html.indexOf("__kgShell='v1143'")>=0);
+    ok("v1142 version superseded", html.indexOf("__kgShell='v1144'")>=0);
     ok("v1142 thumbnail ratio top crop", html.indexOf('body[data-poster="on"] .card-media{flex:none;max-width:none;margin:0;aspect-ratio:2/3')>=0
       && html.indexOf('body[data-poster="on"] .card-media img{width:100%;height:100%;object-fit:cover;object-position:50% 18%}')>=0
       && html.indexOf('body[data-poster="on"] .ent-ev-media{height:198px}')>=0);
@@ -1250,7 +1250,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1143 LP個別指定ボタンは設定ボタンと分けて常に出す */
   (function(){
-    ok("v1143 version", html.indexOf("__kgShell='v1143'")>=0);
+    ok("v1143 version superseded", html.indexOf("__kgShell='v1144'")>=0);
     ok("v1143 select btn helper separate", html.indexOf("function kgLpSelectBtnHTML(ev)")>=0
       && html.indexOf("このイベントをLPにする（個別指定）")>=0
       && html.indexOf("LP個別指定中（外す）")>=0
@@ -1263,6 +1263,48 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
       && html.indexOf("data-lp-sel-remove")>=0
       && html.indexOf("個別指定をすべて外す")>=0);
     eq("modal max-width still 4 (v1143)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
+  })();
+  /* v1144 タイムラインからイベント詳細が開く（LPは下に隠れない・PC別窓へ委譲しない） */
+  (function(){
+    ok("v1144 version", html.indexOf("__kgShell='v1144'")>=0);
+    ok("v1144 tl detail branches to page", html.indexOf("function tlOpenEventPage(ev)")>=0
+      && html.indexOf("kgLpShouldPage(ev)){\n      tlOpenEventPage(ev);")>=0);
+    ok("v1144 tl modal in-page not window", html.indexOf("ev._keepInPage=true;\n      try{ openModal(ev); } finally { ev._keepInPage=false; }")>=0
+      && html.indexOf('els.overlay.classList.add("tl-above")')>=0);
+    ok("v1144 event page suspends timeline", html.indexOf('if(typeof tlState!=="undefined" && tlState.open && typeof tlSuspend==="function") tlSuspend();')>=0);
+    ok("v1144 back resumes timeline", (html.match(/tlState\.suspended && typeof tlResume==="function"/g)||[]).length>=2
+      && html.indexOf("function kgLpBack()")>=0);
+    ok("v1144 lp buttons use helper", html.indexOf("tlOpenEventPage(tlState.items[tlState.idx])")>=0
+      && html.indexOf("if(lf) tlOpenEventPage(lf);")>=0
+      && html.indexOf("openEventPage(tlState.items[tlState.idx])")<0);
+    ok("v1144 failure retry visible", html.indexOf("function kgTlErrorBar(msg, retryFn)")>=0
+      && html.indexOf('kgTlErrorBar("イベント詳細を開けませんでした。", function(){ tlOpenDetail(ev); })')>=0
+      && html.indexOf('kgTlErrorBar("イベントページを開けませんでした。", function(){ tlOpenEventPage(ev); })')>=0
+      && html.indexOf('if(!els.overlay.classList.contains("open")) throw')>=0);
+    /* タイムライン周辺機能の配線が残っていること */
+    ok("v1144 tl feed chunked scroll", html.indexOf("kgFillChunked(tlCards, tlState.items")>=0
+      && html.indexOf("{first:12, step:12")>=0
+      && html.indexOf('feed.addEventListener("click"')>=0
+      && html.indexOf('closest("[data-tl-id]")')>=0);
+    ok("v1144 tl story nav more", html.indexOf('closest("[data-tl-more]")')>=0
+      && html.indexOf("tlOpenDetail(tlState.items[tlState.idx])")>=0
+      && html.indexOf("function tlApplyMode()")>=0
+      && html.indexOf("function tlBuildTicker()")>=0);
+    ok("v1144 tl oshi follow scope", html.indexOf("function buildTimelineItems()")>=0
+      && html.indexOf('closest("[data-tlme-oshi]")')>=0
+      && html.indexOf('closest("[data-tlme-unfollow]")')>=0
+      && html.indexOf("function renderTlScope()")>=0
+      && html.indexOf("function renderTlMe()")>=0);
+    ok("v1144 tl prof sheet above", html.indexOf("function tlOpenProfile(kind, name)")>=0
+      && html.indexOf(".psheet{position:fixed;inset:0;z-index:150")>=0
+      && html.indexOf(".tl-overlay{position:fixed;inset:0;z-index:120")>=0
+      && html.indexOf(".overlay.tl-above{z-index:130}")>=0);
+    ok("v1144 tl skin surface kept", html.indexOf('body[data-skin-timeline="live"] .tl-row')>=0
+      && html.indexOf('skinBySurface:{card:"",detail:"",timeline:""')>=0);
+    ok("v1144 tl calendar search kept", html.indexOf("function tlCalRender()")>=0
+      && html.indexOf("tlOpenDetail(t);")>=0
+      && html.indexOf("function renderTlSuggest()")>=0);
+    eq("modal max-width still 4 (v1144)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
   })();
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
