@@ -214,6 +214,14 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   ok("sign h3 count contrast", contrast("#333333","#ffffff")>=4.5);
   ok("sign css present", html.indexOf(".dir-list.dir-sign .dir-h1{background:#0a5c36")>=0);
   ok("sign old cream card gone", html.indexOf(".dir-list.dir-sign .dir-row{background:#fff8e6")<0);
+  /* street style (v1109): removable block, road strip, venue-only, labels */
+  ok("street removable block markers", html.indexOf("KG-STREET-BEGIN")>=0 && html.indexOf("KG-STREET-END")>html.indexOf("KG-STREET-BEGIN"));
+  ok("street road strip css", html.indexOf(".dir-list.dir-sign::before")>=0 && html.indexOf("#343a40")>=0 && html.indexOf("#f7c948")>=0);
+  ok("street card signboard css", html.indexOf(".dir-list.dir-sign .dir-name{font-size:17px")>=0);
+  ok("street button label", html.indexOf('data-dirstyle="sign"')>=0 && html.indexOf(">ストリート</button>")>=0);
+  ok("street settings label", html.indexOf("会場データベースのストリート表示")>=0);
+  ok("street venue only", html.indexOf('classList.toggle("dir-sign", false)')>=0);
+  ok("street default standard", html.indexOf('dirStyle:"standard"')>=0);
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
   var vm=html.match(/__kgShell='(v\d+)'/), cm=pwa.match(/CACHE_NAME=CACHE_PREFIX\+'(v\d+)'/);
