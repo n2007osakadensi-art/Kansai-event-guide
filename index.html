@@ -3048,7 +3048,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1142';
+  window.__kgShell='v1143';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -27412,6 +27412,8 @@ function settingsAction(act){
     if(lsf){ if(lsf.getAttribute("data-lp-sel-flag")==="fav") prefs.lpSelectFav=!prefs.lpSelectFav; else prefs.lpSelectOshi=!prefs.lpSelectOshi; savePrefs(); renderSettings(); return; }
     var lsc=e.target.closest("[data-lp-sel-cat]");
     if(lsc){ var cc=lsc.getAttribute("data-lp-sel-cat"); prefs.lpSelectCats=prefs.lpSelectCats||[]; var ci=prefs.lpSelectCats.indexOf(cc); if(ci>=0) prefs.lpSelectCats.splice(ci,1); else prefs.lpSelectCats.push(cc); savePrefs(); renderSettings(); return; }
+    var lsrm=e.target.closest("[data-lp-sel-remove]");
+    if(lsrm){ var rid=String(lsrm.getAttribute("data-lp-sel-remove")); prefs.lpSelectIds=(prefs.lpSelectIds||[]).map(String).filter(function(x){ return x!==rid; }); savePrefs(); renderSettings(); render(); return; }
     var lscl=e.target.closest("[data-lp-sel-clear]");
     if(lscl){ prefs.lpSelectIds=[]; savePrefs(); renderSettings(); return; }
     var dps2=e.target.closest("[data-set-partstyle]");
@@ -34893,6 +34895,16 @@ function kgLpDbHTML(ev, ctx){
   kgLpDbCache={key:cacheKey, html:out};
   return out;
 }
+function kgLpIsSelected(ev){
+  return !!(ev && typeof prefs!=="undefined" && prefs && (prefs.lpSelectIds||[]).map(String).indexOf(String(ev.id))>=0);
+}
+function kgLpSelectBtnHTML(ev){
+  /* v1143: 設定ボタンとは別の、個別指定専用ボタン（いっしょくたにしない）。
+     表示パターンによらず常に出し、指定状態が分かる表示にする */
+  var sel=kgLpIsSelected(ev);
+  return '<button type="button" class="mini-btn kg-lp-select-btn'+(sel? " on":"")+'" data-lp-select-toggle="'+esc(ev.id)+'" aria-pressed="'+sel+'" title="表示パターンが「特定のイベントだけ」のとき、このイベントをイベントページ（LP）で開きます">'
+    + (sel? "LP個別指定中（外す）" : "このイベントをLPにする（個別指定）") + '</button>';
+}
 function kgLpModalHTML(ev){
   /* v1141: 元の詳細項目は項目通りにそのまま。従来通り（スマホ既定）でも
      LP・表示設定の入口だけは1行で見えるようにする（DB情報は出さず、
@@ -34901,15 +34913,14 @@ function kgLpModalHTML(ev){
   if(kgLpPattern()==="legacy"){
     return '<div class="lp-modal-entry"><span class="lp-entry-txt"><b>イベントページ（LP）表示：従来通り</b>（モーダルで開いています。スマホ既定）</span>'
       + '<button type="button" class="mini-btn" data-lp-open="'+esc(ev.id)+'">イベントページで開く</button>'
+      + kgLpSelectBtnHTML(ev)
       + '<button type="button" class="mini-btn" data-detail-settings="'+esc(ev.id)+'">表示設定を開く</button></div>';
   }
-  var sel=(typeof prefs!=="undefined" && prefs && (prefs.lpSelectIds||[]).map(String).indexOf(String(ev.id))>=0);
   return '<div class="lp-modal-acts">'
     + '<button type="button" class="mini-btn" data-lp-open="'+esc(ev.id)+'">イベントページで開く</button>'
+    + kgLpSelectBtnHTML(ev)
     + '<button type="button" class="mini-btn" data-lp-edit="'+esc(ev.id)+'">ページ表示の編集</button>'
-    + (kgLpPattern()==="select"
-        ? '<button type="button" class="mini-btn" data-lp-select-toggle="'+esc(ev.id)+'">'+(sel? "ページ表示の個別指定を外す" : "このイベントをページ表示にする")+'</button>'
-        : "")
+    + '<button type="button" class="mini-btn" data-detail-settings="'+esc(ev.id)+'">表示設定を開く</button>'
     + '</div>' + kgLpDbHTML(ev);
 }
 function kgLpEvById(id){ return allEvents.find(function(x){ return String(x.id)===String(id); }) || null; }
@@ -34998,6 +35009,7 @@ function kgLpPageHTML(ev){
     + '<div class="lp-topbar"><button type="button" class="mini-btn" data-lp-back>‹ 戻る</button>'
     + '<span class="lp-acts"><button type="button" class="mini-btn" data-lp-modal="'+esc(ev.id)+'">詳細モーダルで開く</button>'
     + '<button type="button" class="mini-btn" data-lp-edit="'+esc(ev.id)+'">ページ表示の編集</button>'
+    + kgLpSelectBtnHTML(ev)
     + '<button type="button" class="mini-btn kg-dset-entry" data-detail-settings="'+esc(ev.id)+'" aria-label="表示設定（イベントページ・LP、タブ、DB情報）">LP・表示設定</button>'
     + '<button type="button" class="mini-btn" data-lp-share="'+esc(ev.id)+'">共有</button></span></div>'
     + media
@@ -35151,9 +35163,15 @@ function kgLpSettingsHTML(togRow){
       h+='<button type="button" class="mini-btn'+(on? " on":"")+'" data-lp-sel-cat="'+esc(c)+'" aria-pressed="'+on+'">'+esc(c)+'</button>';
     });
     h+='</div>';
-    h+='<div class="set-sub" style="padding:8px 2px 2px">個別指定：'+((prefs.lpSelectIds||[]).length)+'件（詳細・ページの「このイベントをページ表示にする」から指定できます）</div>';
-    if((prefs.lpSelectIds||[]).length) h+='<button type="button" class="set-row" data-lp-sel-clear="1"><span>個別指定をすべて外す</span></button>';
   }
+  /* v1143: 個別指定の一覧・解除は表示パターンによらず常に出す */
+  h+='<div class="set-sub" style="padding:8px 2px 2px">LP個別指定：'+((prefs.lpSelectIds||[]).length)+'件（イベント詳細の「このイベントをLPにする（個別指定）」ボタンから指定できます。表示パターンが「特定のイベントだけ」のときにイベントページで開きます）</div>';
+  (prefs.lpSelectIds||[]).map(String).forEach(function(sid){
+    var sev=(typeof allEvents!=="undefined"? allEvents : []).find(function(x){ return String(x.id)===sid; });
+    var label=sev? ((sev.date? sev.date+" " : "")+(sev.title||"")) : ("イベントID "+sid+"（読み込み中・掲載終了の可能性）");
+    h+='<div class="set-row" style="cursor:default"><span>'+esc(label)+'</span><button type="button" class="mini-btn" data-lp-sel-remove="'+esc(sid)+'">個別指定を外す</button></div>';
+  });
+  if((prefs.lpSelectIds||[]).length) h+='<button type="button" class="set-row" data-lp-sel-clear="1"><span>個別指定をすべて外す</span></button>';
   h+=togRow("lptabs", "イベントページのタブを表示", "概要／出演者／会場／タイムテーブル／関連のタブで切り替えます。オフにすると概要だけを縦に並べます", prefs.lpTabsOff!==true);
   h+=togRow("poster", "ポスター表示（映画紹介風・サムネイル）", "一覧カード等のサムネイルだけを縦長ポスター比率（2:3）で見せます。イベント詳細・イベントページの画像には適用しません。表示の設定と同じ値です", !!prefs.posterView);
   h+='<div class="set-sub" style="padding:10px 2px 2px;font-weight:700">イベント詳細に表示するもの</div>';
@@ -35197,7 +35215,7 @@ if(typeof document!=="undefined" && !window.__kgLpWired){
         prefs.lpSelectIds=(prefs.lpSelectIds||[]).map(String);
         var si=prefs.lpSelectIds.indexOf(sid);
         if(si>=0) prefs.lpSelectIds.splice(si,1); else prefs.lpSelectIds.push(sid);
-        savePrefs(); toast(si>=0? "個別指定を外しました" : "このイベントをページ表示にしました");
+        savePrefs(); toast(si>=0? "LP個別指定を外しました" : "このイベントをLPに個別指定しました（表示パターン「特定のイベントだけ」でイベントページが開きます）");
         var evs=kgLpEvById(sid);
         if(view==="eventpage") render(); else if(evs) openModal(evs);
       }
@@ -35273,6 +35291,8 @@ function kgDetailSettingsOpen(ev){
     if(lsf){ if(lsf.getAttribute("data-lp-sel-flag")==="fav") prefs.lpSelectFav=!prefs.lpSelectFav; else prefs.lpSelectOshi=!prefs.lpSelectOshi; savePrefs(); paint(true); return; }
     var lsc=t.closest("[data-lp-sel-cat]");
     if(lsc){ var cc=lsc.getAttribute("data-lp-sel-cat"); prefs.lpSelectCats=prefs.lpSelectCats||[]; var ci=prefs.lpSelectCats.indexOf(cc); if(ci>=0) prefs.lpSelectCats.splice(ci,1); else prefs.lpSelectCats.push(cc); savePrefs(); paint(true); return; }
+    var lsrm2=t.closest("[data-lp-sel-remove]");
+    if(lsrm2){ var rid2=String(lsrm2.getAttribute("data-lp-sel-remove")); prefs.lpSelectIds=(prefs.lpSelectIds||[]).map(String).filter(function(x){ return x!==rid2; }); savePrefs(); paint(true); return; }
     if(t.closest("[data-lp-sel-clear]")){ prefs.lpSelectIds=[]; savePrefs(); paint(true); return; }
     var cmv=t.closest("[data-set-calmode]");
     if(cmv){ var cm=cmv.getAttribute("data-set-calmode"); prefs.detailCalMode=["show","hideSwitch","hide"].indexOf(cm)>=0? cm:"show"; prefs.detailCalOff=(prefs.detailCalMode==="hide"); savePrefs(); paint(true); return; }

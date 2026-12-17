@@ -1018,7 +1018,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     ok("perf tl判定cache", html.indexOf("kgTlLpCache")>=0 && html.indexOf("WeakMap")>=0);
     ok("tl skin timeline vars", html.indexOf("--skin-timeline-accent")>=0);
     eq("modal max-width still 4 (v1135)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
-    eq("lp select toggle once", (html.match(/ページ表示の個別指定を外す/g)||[]).length, 1);
+    eq("lp select toggle once", (html.match(/LP個別指定中（外す）/g)||[]).length, 1);
   })();
   /* v1136 stage guide mobile single column (699px以下は通常表示と同じ1列) */
   (function(){
@@ -1230,7 +1230,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1142 ポスター表示はサムネイルだけ（詳細・LPには適用しない） */
   (function(){
-    ok("v1142 version", html.indexOf("__kgShell='v1142'")>=0);
+    ok("v1142 version", html.indexOf("__kgShell='v1143'")>=0);
     ok("v1142 thumbnail ratio top crop", html.indexOf('body[data-poster="on"] .card-media{flex:none;max-width:none;margin:0;aspect-ratio:2/3')>=0
       && html.indexOf('body[data-poster="on"] .card-media img{width:100%;height:100%;object-fit:cover;object-position:50% 18%}')>=0
       && html.indexOf('body[data-poster="on"] .ent-ev-media{height:198px}')>=0);
@@ -1247,6 +1247,22 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
       && html.indexOf('body.kg-in-panel[data-poster="on"]:not([data-gridcols]) .grid')>=0
       && html.indexOf('document.body.removeAttribute("data-poster")')>=0);
     eq("modal max-width still 4 (v1142)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
+  })();
+  /* v1143 LP個別指定ボタンは設定ボタンと分けて常に出す */
+  (function(){
+    ok("v1143 version", html.indexOf("__kgShell='v1143'")>=0);
+    ok("v1143 select btn helper separate", html.indexOf("function kgLpSelectBtnHTML(ev)")>=0
+      && html.indexOf("このイベントをLPにする（個別指定）")>=0
+      && html.indexOf("LP個別指定中（外す）")>=0
+      && html.indexOf('aria-pressed="')>=0);
+    ok("v1143 modal legacy has separate buttons", html.indexOf("イベントページ（LP）表示：従来通り")>=0
+      && (html.match(/kgLpSelectBtnHTML\(ev\)/g)||[]).length>=3
+      && html.indexOf("表示設定を開く")>=0);
+    ok("v1143 not select-pattern only", html.indexOf('kgLpPattern()==="select"\n        ? \'<button type="button" class="mini-btn" data-lp-select-toggle=')<0);
+    ok("v1143 settings list always", html.indexOf("LP個別指定：")>=0
+      && html.indexOf("data-lp-sel-remove")>=0
+      && html.indexOf("個別指定をすべて外す")>=0);
+    eq("modal max-width still 4 (v1143)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
   })();
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
