@@ -336,7 +336,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   ok("editor press bind", editorJs.indexOf("function keBindPress(id)")>=0 && editorJs.indexOf("keBindPress('ke-send'); keBindPress('ke-send-cont');")>=0 && editorJs.indexOf("keBindPress('ke-confirm-send');")>=0);
   ok("editor paint yield before send work", editorJs.indexOf("await kePaintYield();")>=0 && editorJs.indexOf("kePaintYield().then(function () { return keDoSend(continueAfter); })")>=0);
   ok("editor send busy guard", editorJs.indexOf("if (keSendBusy) { status('保存処理中です。")>=0 && editorJs.indexOf("keDoSendSafe(false, $('ke-send'))")>=0 && editorJs.indexOf("keDoSendSafe(pendingContinue, confirmSendBtn)")>=0);
-  ok("editor query version", html.indexOf('loadScript("editor.js?v=1120")')>=0);
+  ok("editor query version", html.indexOf('loadScript("editor.js?v=1121")')>=0);
   /* day-times (v1120): one record, per-day times in the time label.
      12/18 17:00-20:00 / 12/20 15:00-20:00, nothing on 12/19 */
   (function(){
@@ -391,13 +391,32 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     ok("editor daytimes hint", editorJs.indexOf("12/18 17:00-20:00／12/20 15:00-20:00")>=0 && editorJs.indexOf("function parseDayTimesLabel(label, date, dateEnd)")>=0);
   })();
   /* detail overflow (v1120): modal must not spill sideways on phones */
-  ok("modal overflow clip", html.indexOf(".modal{max-width:100%;overflow-x:clip}")>=0);
+  ok("modal overflow clip", html.indexOf(".modal{overflow-x:clip}")>=0 && html.indexOf("@media(max-width:699px){.modal{max-width:100%}}")>=0);
   ok("detail dl minmax", html.indexOf("dl.detail{grid-template-columns:86px minmax(0,1fr)}")>=0 && html.indexOf("dl.detail dt,dl.detail dd{min-width:0;overflow-wrap:anywhere}")>=0);
   ok("tt row wrap", html.indexOf(".tt-row>*{min-width:0;overflow-wrap:anywhere}")>=0);
   ok("title wrap", html.indexOf(".modal-in h2,#modalTitle,.detail-head h2{overflow-wrap:anywhere}")>=0);
   ok("perf chip wrap", html.indexOf(".perf,.mawari-name{max-width:100%;white-space:normal;overflow-wrap:anywhere")>=0);
   ok("modal img cap", html.indexOf(".modal-in img:not(.ent-ava):not(.artist-avatar):not(.micon){height:auto}")>=0);
   ok("small width detail", html.indexOf("@media(max-width:380px)")>=0 && html.indexOf("dl.detail{grid-template-columns:74px minmax(0,1fr)")>=0);
+  /* v1121: editor button response, idol/mens separation,
+     part-confirm only on title match, PC detail width restored */
+  ok("editor all buttons touch-action", editorJs.indexOf("#kg-editor button{touch-action:manipulation")>=0 && editorJs.indexOf("#kg-editor button:active{filter:brightness(.94)}")>=0);
+  ok("editor dict load deferred", editorJs.indexOf("function keScheduleDictLoad()")>=0 && editorJs.indexOf("requestIdleCallback(run, { timeout: 800 })")>=0 && editorJs.indexOf("loadDictNames(); resetEditorForm()")<0);
+  ok("editor jumpProgress coalesced", editorJs.indexOf("var jumpProgQueued = false;")>=0 && editorJs.indexOf("function jumpProgressNow()")>=0);
+  ok("pc modal width cap kept", html.indexOf("@media(min-width:700px){.modal{max-width:640px;border-radius:18px}}")>=0 && html.indexOf(".modal{max-width:100%;overflow-x:clip}")<0);
+  ok("part warn title only", editorJs.indexOf("var hitsTitle = cands2.filter")>=0 && editorJs.indexOf("同じ日付・同じ会場の既存イベントがあります")>=0 && editorJs.indexOf("タイトルまたは会場が一致する既存イベント")<0);
+  (function(){
+    var a=editorJs.indexOf("var KE_MENS_CATS");
+    var b=editorJs.indexOf("function syncCatFieldsFromSel()");
+    ok("idol separate extract", a>=0 && b>a);
+    var F=new Function(editorJs.slice(a,b)+"; return keSeparateIdolCats;")();
+    eq("idol wins removes mens", F(["メンズアイドル","アイドル"],"アイドル"), ["アイドル"]);
+    eq("mens wins removes idol", F(["アイドル","メンズ地下アイドル","音楽"],"メンズ地下アイドル"), ["メンズ地下アイドル","音楽"]);
+    eq("paste first wins idol", F(["アイドル","メンズアイドル"]), ["アイドル"]);
+    eq("paste first wins mens", F(["メンズアイドル","アイドル"]), ["メンズアイドル"]);
+    eq("no mix untouched", F(["アイドル","音楽"]), ["アイドル","音楽"]);
+    ok("chip uses separation", editorJs.indexOf("selCats = keSeparateIdolCats(selCats, c);")>=0);
+  })();
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
   var vm=html.match(/__kgShell='(v\d+)'/), cm=pwa.match(/CACHE_NAME=CACHE_PREFIX\+'(v\d+)'/);

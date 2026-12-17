@@ -21,6 +21,8 @@
     + '#kg-editor .kg-sendbar #ke-send{background:var(--accent,#333);color:var(--accent-ink,#fff);border-color:var(--accent,#333);font-weight:800}'
     /* 保存ボタンの反応（v1119）: 押した瞬間に見える反応と、送信中の
        不透明な表示。無効化で白文字が半透明グレーに透けるのを防ぐ */
+    + '#kg-editor button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}'
+    + '#kg-editor button:active{filter:brightness(.94)}'
     + '#kg-editor .kg-sendbar button,#kg-editor #ke-confirm-send,#kg-editor #ke-confirm-back,#kg-editor #ke-send-next,#kg-editor #ke-send-nextinc{touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .08s ease,filter .08s ease}'
     + '#kg-editor .kg-sendbar button:active,#kg-editor #ke-confirm-send:active,#kg-editor #ke-confirm-back:active,#kg-editor .ke-pressing{transform:scale(.97);filter:brightness(.92)}'
     + '#kg-editor #ke-confirm-send{background:var(--accent,#333);color:var(--accent-ink,#fff);border-color:var(--accent,#333);font-weight:800}'
@@ -378,6 +380,18 @@
   }
   /* パリティ第4弾: スペース版と同じ単一チップ群（選択順＝主→追加） */
   var selCats = [];
+  /* アイドルとメンズアイドルは完全に分離（Kota常時指示）。
+     どちらかを選んだら反対側は外す。既存データの読み込みでは
+     勝手に変えない（選択操作と貼り付け採用のときだけ効かせる） */
+  var KE_MENS_CATS = ['メンズアイドル', 'メンズ地下アイドル'];
+  function keSeparateIdolCats(list, winner) {
+    var hasIdol = list.indexOf('アイドル') >= 0;
+    var hasMens = KE_MENS_CATS.some(function (c) { return list.indexOf(c) >= 0; });
+    if (!hasIdol || !hasMens) return list.slice();
+    var keepMens = winner ? KE_MENS_CATS.indexOf(winner) >= 0
+      : list.indexOf('アイドル') > Math.min.apply(null, KE_MENS_CATS.map(function (c) { var i = list.indexOf(c); return i < 0 ? 999 : i; }));
+    return list.filter(function (c) { return keepMens ? c !== 'アイドル' : KE_MENS_CATS.indexOf(c) < 0; });
+  }
   function syncCatFieldsFromSel() {
     $('ke-category').value = selCats[0] || '';
     setLines('ke-categories', selCats.slice(1));
@@ -393,7 +407,7 @@
       if (!b) {
         b = chipBtn(c, false, function () {
           var i = selCats.indexOf(c);
-          if (i >= 0) selCats.splice(i, 1); else selCats.push(c);
+          if (i >= 0) selCats.splice(i, 1); else { selCats.push(c); selCats = keSeparateIdolCats(selCats, c); }
           syncCatFieldsFromSel(); renderCatChips(); renderSubChips();
         });
         /* 選択を変えずに主だけを入れ替えるための「主へ」を内蔵する
@@ -910,6 +924,16 @@
       return name;
     });
     if (changed) { setLines('ke-performers', out); perfPreview(); scheduleDraftSave(); }
+  }
+  var keDictLoadQueued = false;
+  function keScheduleDictLoad() {
+    /* 辞書・会場DBの構築は重く、開いた直後のボタン反応を塞ぐため
+       描画後に回す（サジェスト入力時には loadVenues が即時走る） */
+    if (keDictLoadQueued || loadDictNames.done) return;
+    keDictLoadQueued = true;
+    var run = function () { keDictLoadQueued = false; loadDictNames(); };
+    if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 800 });
+    else setTimeout(run, 60);
   }
   function loadDictNames() {
     if (loadDictNames.done) return; loadDictNames.done = true;
@@ -1885,8 +1909,18 @@ function normalizeTimeLabel(s) {
       var venueVal2 = $('ke-venue').value.trim();
       var exact2 = cands2.filter(function (c) { return c.title === title && venueVal2 && c.venue === venueVal2; });
       if (exact2.length) warns.push('この公演は既に登録されています（ID ' + exact2[0].id + '）。修正したい場合は、その公演を開いて編集してください。このまま保存すると重複登録になります。');
-      var hits2 = cands2.filter(function (c) { return c.title === title || (venueVal2 && c.venue === venueVal2); });
-      if (hits2.length) warns.push('同じ日付でタイトルまたは会場が一致する既存イベントがあります: ' + hits2.slice(0, 5).map(function (c) { return '「' + c.title + '」(' + (c.venue || '会場未定') + '/ID ' + c.id + ')'; }).join('、') + '。1部・2部や別公演であれば別件として登録できます。');
+      /* 部確認はタイトル（部の表記を除いた本体）が一致するときだけ。
+         会場だけ同じ別公演に「1部・2部ですか」と聞かない（v1121） */
+      var partBase = function (t) {
+        return String(t || '').normalize('NFKC').replace(/[\s　]/g, '')
+          .replace(/[（(【\[［](?:第?[0-9]+部|昼公演|夜公演|夕公演|昼回|夜回|夕方回|午前公演|午後公演)[）)】\]］]$/, '')
+          .replace(/(?:第?[0-9]+部|昼公演|夜公演|夕公演|昼回|夜回|夕方回|午前公演|午後公演)$/, '');
+      };
+      var titleBase2 = partBase(title);
+      var hitsTitle = cands2.filter(function (c) { return titleBase2 && partBase(c.title) === titleBase2; });
+      var hitsVenue = cands2.filter(function (c) { return venueVal2 && c.venue === venueVal2 && hitsTitle.indexOf(c) < 0; });
+      if (hitsTitle.length) warns.push('同じ日付でタイトルが一致する既存イベントがあります: ' + hitsTitle.slice(0, 5).map(function (c) { return '「' + c.title + '」(' + (c.venue || '会場未定') + '/ID ' + c.id + ')'; }).join('、') + '。1部・2部や別公演であれば別件として登録できます。');
+      if (hitsVenue.length) warns.push('同じ日付・同じ会場の既存イベントがあります: ' + hitsVenue.slice(0, 5).map(function (c) { return '「' + c.title + '」(' + (c.venue || '会場未定') + '/ID ' + c.id + ')'; }).join('、') + '。別の公演であれば別件として登録できます。');
     }
     if (venueKeys.length && $('ke-venue').value.trim() && venueKeys.indexOf($('ke-venue').value.trim()) < 0) warns.push('会場が会場DBの正式キーと一致しません（表記ゆれの可能性があります）。');
     var sig = [$('ke-kind').value, $('ke-target').value.trim(), title, date, $('ke-venue').value.trim()].join('|');
@@ -2202,7 +2236,15 @@ function normalizeTimeLabel(s) {
     var h = (mode === 'follow' && !bar.classList.contains('jhide')) ? bar.offsetHeight : 0;
     dlg.style.scrollPaddingTop = (52 + h) + 'px';
   }
+  var jumpProgQueued = false;
   function jumpProgress() {
+    /* 入力のたびに offsetHeight 読みでレイアウトを強制しないよう
+       1フレームにまとめる（ボタンの反応を塞がない） */
+    if (jumpProgQueued) return;
+    jumpProgQueued = true;
+    requestAnimationFrame(function () { jumpProgQueued = false; jumpProgressNow(); });
+  }
+  function jumpProgressNow() {
     var names = Object.keys(REQUIRED_SECTIONS), done = 0, miss = {};
     names.forEach(function (n) { var el = $(REQUIRED_SECTIONS[n]); var ok = el && String(el.value || '').trim(); if (ok) done++; else miss[n] = 1; });
     var prog = $('ke-jump-prog');
@@ -3852,7 +3894,7 @@ function normalizeTimeLabel(s) {
       case 'linkX': $('ke-linkx').value = v; break;
       case 'linkInstagram': $('ke-linkig').value = v; break;
       case 'organizerName': $('ke-organizer').value = v; break;
-      case 'categories': selCats = c.extra.cats.slice(); syncCatFieldsFromSel(); renderCatChips(); renderSubChips(); break;
+      case 'categories': selCats = keSeparateIdolCats(c.extra.cats.slice()); syncCatFieldsFromSel(); renderCatChips(); renderSubChips(); break;
       case 'photoNote': $('ke-photonote').value = v; break;
       case 'notes': $('ke-notes').value = v; break;
       case 'desc': $('ke-desc').value = v; noteTouched = true; break;
@@ -4267,7 +4309,7 @@ function normalizeTimeLabel(s) {
     openEditorInPage(false);
   }
   function openEditorInPage(forcePanel) {
-    loadDictNames(); resetEditorForm(); applyEditorGate(); refreshDraftBar(); jumpProgress(); keShowDialog(forcePanel);
+    resetEditorForm(); applyEditorGate(); refreshDraftBar(); jumpProgress(); keShowDialog(forcePanel); keScheduleDictLoad();
   }
   /* 詳細モーダルからの導線: 対象イベントがセット済みの状態で開く */
   window.KGEditorOpenWithId = function (id, focusId) {
@@ -4276,7 +4318,7 @@ function normalizeTimeLabel(s) {
     KGEditorOpenWithIdInPage(id, focusId, false);
   };
   function KGEditorOpenWithIdInPage(id, focusId, forcePanel) {
-    loadDictNames(); resetEditorForm(); applyEditorGate(); refreshDraftBar();
+    resetEditorForm(); applyEditorGate(); refreshDraftBar(); keScheduleDictLoad();
     /* パネル表示時は、詳細モーダルの下に隠れないよう詳細を閉じてから開く */
     if ((forcePanel || kePopupMode()) && !dlg.open) { try { if (typeof window.closeModal === 'function') window.closeModal(); } catch (err) {} }
     $('ke-kind').value = 'edit';
