@@ -284,14 +284,14 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   /* perf v1116: tab render yields, dir build cache, chunked dir/grid,
      group-count cache, dir search debounce, plan/prefs/ttf html guards */
   ok("tab render scheduled", html.indexOf("function kgScheduleTabRender()")>=0 && html.indexOf("kgScheduleTabRender();")>=0);
-  ok("tab presync instant scroll", html.indexOf('syncBnav(nv);')>=0 && html.indexOf('window.scrollTo(0,0);\n    kgScheduleTabRender();')>=0);
+  ok("tab presync instant scroll", html.indexOf('syncBnav(nv);')>=0 && html.indexOf('if(nv!==kgPrevView) kgSwitchPaint();\n    window.scrollTo(0,0);\n    kgScheduleTabRender();')>=0);
   ok("render cancels stale tab render", html.indexOf("kgTabRenderToken++;\n  kgHomeSigMemo=null;")>=0);
   ok("dir build cache", html.indexOf("function kgDirBuildKey(kind)")>=0 && html.indexOf("function buildArtistsInner()")>=0 && html.indexOf("function buildVenuesInner()")>=0 && html.indexOf("_cc.src===allEvents")>=0);
-  ok("dir chunked fill", html.indexOf("function kgDirGroupedPieces(")>=0 && html.indexOf("function kgDirFill(pieces, noteHTML)")>=0 && html.indexOf("{first:60, step:120}")>=0);
+  ok("dir chunked fill", html.indexOf("function kgDirGroupedPieces(")>=0 && html.indexOf("function kgDirFill(pieces, noteHTML)")>=0 && html.indexOf("{first:30, step:120}")>=0);
   ok("dir no sync 600-row innerHTML", html.indexOf("els.dirList.innerHTML=kgDirGroupedHTML(")<0 && html.indexOf("els.dirList.innerHTML=shownA.slice(0,dirCap)")<0 && html.indexOf("els.dirList.innerHTML=shown.slice(0,300)")<0);
-  ok("grid first paint chunked", html.indexOf("var firstN=Math.min(rowsMode?60:24, gridShown);")>=0 && html.indexOf("function kgGridFlushPending()")>=0);
+  ok("grid first paint chunked", html.indexOf("var firstN=Math.min(rowsMode?30:12, gridShown);")>=0 && html.indexOf("function kgGridFlushPending()")>=0);
   ok("more flushes pending grid", html.indexOf("if(typeof kgGridFlushPending===\"function\") kgGridFlushPending();")>=0);
-  ok("expo chunked", html.indexOf("kgFillChunked(els.grid, currentList, _expoPiece, {first:24, step:48")>=0);
+  ok("expo chunked", html.indexOf("kgFillChunked(els.grid, currentList, _expoPiece, {first:12, step:48")>=0);
   ok("group counts cached", html.indexOf("kgGroupCountsCache.list===currentList")>=0);
   ok("dir search debounced", html.indexOf("kgDirSearchTimer=setTimeout(renderDir, 80);")>=0);
   ok("plan prefs ttf html guards", html.indexOf("kgSetHTML(els.planBody, groupSlots(slots).map(")>=0 && html.indexOf("kgSetHTML(el, myttSec + framesSec +")>=0 && html.indexOf("var ttfChanged=kgSetHTML(els.ttfList,")>=0);
@@ -307,6 +307,17 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   ok("resolve name index", html.indexOf("function kgResolveNameIndex()")>=0 && html.indexOf("(_rIdx.venue[q]||[])")>=0 && html.indexOf("(_rIdx.organizer[q]||[])")>=0);
   ok("entity index", html.indexOf("function kgEntIndex()")>=0 && html.indexOf("var _eHit=kgEntIndex()[q];")>=0);
   ok("search input throttle max-wait", html.indexOf("function kgScheduleSearchRender()")>=0 && html.indexOf("90-(Date.now()-kgSearchLastRender)")>=0 && html.indexOf("if(seq!==kgSearchSeq) return;")>=0 && html.indexOf("searchRenderTimer=setTimeout(render, 110)")<0);
+  /* perf v1118: tap feedback, switch skeleton, deferred chrome,
+     dock open yield, strip reveal without scrollIntoView, smaller first paint */
+  ok("press feedback css", html.indexOf(".view-tab,.bnav button{touch-action:manipulation")>=0 && html.indexOf(".bnav button.kg-pressing")>=0 && html.indexOf('b.classList.add("kg-pressing")')>=0);
+  ok("press clears on move/up", html.indexOf('Math.abs(e.clientX-pressX)+Math.abs(e.clientY-pressY)>12')>=0 && html.indexOf('document.addEventListener("pointerup", clearPress')>=0);
+  ok("switch skeleton paint", html.indexOf("function kgSwitchPaint()")>=0 && html.indexOf("kg-switch-skel")>=0 && html.indexOf("kgSwitchPaintDone();")>=0);
+  ok("skeleton fallback after paint", html.indexOf("setTimeout(run, 250); /* 非表示タブ等")>=0 && html.indexOf("setTimeout(run, 60); /* 非表示タブ等")<0);
+  ok("chrome deferred idle", html.indexOf("function kgDeferChrome()")>=0 && html.indexOf("requestIdleCallback(run, {timeout:300})")>=0 && html.indexOf("renderChips(); renderOshiBar(); renderTagBar(); renderXmasChrome();")<0);
+  ok("chrome visibility sync first", html.indexOf('els.themeHero.classList.toggle("hidden", view!=="theme")')>=0 && html.indexOf("kgChromeFirst")>=0);
+  ok("dock open yields", html.indexOf("function kgDockOpen(fn)")>=0 && html.indexOf('kgDockOpen(openTimeline)')>=0 && html.indexOf('kgDockOpen(openSettings)')>=0 && html.indexOf('window.open(BNAV_LINK_URL[kk2], "_blank")')>=0);
+  ok("strip reveal no scrollIntoView", html.indexOf("function kgTabStripReveal(t)")>=0 && html.indexOf("kgTabStripReveal(onBtn);")>=0 && html.indexOf("kgTabStripReveal(t);")>=0);
+  ok("plan scroll retry", html.indexOf("kgPlanScroll(4)")>=0);
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
   var vm=html.match(/__kgShell='(v\d+)'/), cm=pwa.match(/CACHE_NAME=CACHE_PREFIX\+'(v\d+)'/);

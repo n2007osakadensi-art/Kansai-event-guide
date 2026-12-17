@@ -2103,6 +2103,20 @@
   .bnav-oshi-img{width:21px;height:21px;border-radius:50%;object-fit:cover;display:block}
   .bnav-oshi-ini{width:21px;height:21px;border-radius:50%;background:var(--surface2);color:var(--muted);font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center}
   .bnav button .bnav-lbl{max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+  /* 軽量化 v1118: タップ直後の反応。touch-action でタップ判定の待ちを無くし、
+     pointerdown で付く .kg-pressing が押した瞬間に見える（iOS の :active は
+     touchstart 無しでは効かないことがあるため自前で付ける） */
+  .view-tab,.bnav button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  .bnav button{transition:transform .08s ease}
+  .view-tab.kg-pressing{background:var(--surface);color:var(--ink)}
+  .bnav button.kg-pressing{color:var(--accent);background:color-mix(in srgb,var(--accent) 15%,transparent);transform:scale(.94)}
+  /* タブ切替の骨格表示: 重い描画が終わるまで旧画面が固まって見えないよう、
+     切り替えた瞬間に旧画面を隠してこれを出す。アニメーションは opacity のみ */
+  .kg-switch-skel{padding:14px 2px}
+  .kg-skel-bar{height:18px;border-radius:8px;background:var(--surface2);margin:0 0 12px;animation:kgSkelPulse .9s ease-in-out infinite alternate}
+  .kg-skel-bar.w40{width:40%}.kg-skel-bar.w70{width:70%}.kg-skel-card{height:110px;border-radius:14px}
+  @keyframes kgSkelPulse{from{opacity:.45}to{opacity:1}}
+  @media (prefers-reduced-motion:reduce){.kg-skel-bar{animation:none}.bnav button{transition:none}}
   .bnav-ico-pick{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 10px;background:var(--surface2)}
   .bnav-ico-pick p{margin:0 0 8px;font-size:13px;font-weight:700}
   .bnav-ico-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
@@ -2625,7 +2639,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1117';
+  window.__kgShell='v1118';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -11035,7 +11049,7 @@ function kgDirFill(pieces, noteHTML){
   els.dirList._kgFillSeq=(els.dirList._kgFillSeq||0)+1; /* 前回の分割描画の残りを無効化 */
   els.dirList.innerHTML="";
   els.dirList._kgHtml=null;
-  if(typeof kgFillChunked==="function") kgFillChunked(els.dirList, pieces, function(x){ return x; }, {first:60, step:120});
+  if(typeof kgFillChunked==="function") kgFillChunked(els.dirList, pieces, function(x){ return x; }, {first:30, step:120});
   else els.dirList.innerHTML=pieces.join("");
 }
 function renderDir(){
@@ -12039,7 +12053,7 @@ function renderGrid(){
       }
       return head+cardHTML(ev);
     };
-    if(typeof kgFillChunked==="function") kgFillChunked(els.grid, currentList, _expoPiece, {first:24, step:48, after:function(g){ wireCardImages(g); }});
+    if(typeof kgFillChunked==="function") kgFillChunked(els.grid, currentList, _expoPiece, {first:12, step:48, after:function(g){ wireCardImages(g); }});
     else { els.grid.innerHTML=currentList.map(_expoPiece).join(""); wireCardImages(els.grid); }
     updateMore();
     return;
@@ -12050,7 +12064,7 @@ function renderGrid(){
      表示件数（gridShown）・順序・「もっと見る」の扱いは従来通りで、
      途中で「もっと見る」が押されたら残りを先に埋めてから追加する */
   var rowsMode=kgListStyle()==="rows";
-  var firstN=Math.min(rowsMode?60:24, gridShown);
+  var firstN=Math.min(rowsMode?30:12, gridShown);
   els.grid._kgFillSeq=(els.grid._kgFillSeq||0)+1; /* 特集等の分割描画の残りを無効化 */
   els.grid.innerHTML=rowsMode? gridChunkRowsHTML(0, firstN) : gridChunkHTML(0, firstN);
   if(!rowsMode) wireCardImages(els.grid);
@@ -12203,6 +12217,27 @@ function kgSyncSearchingClass(){
    重い画面描画は次の描画機会へ譲る。押した瞬間に反応が見え、連打時は
    最後のタブだけ描く。通常の render()（保存・絞り込み等）は従来通り同期 */
 var kgRenderSeq=0, kgTabRenderToken=0;
+/* 軽量化 v1118: タップ→切り替わりまでの「固まった」見え方を無くす。
+   従来はタブ表示だけ先に変わり、旧画面がそのまま残った状態で重い描画
+   （全件絞り込み・並び替え・カード描画・画像）が終わるまで何も変わらな
+   かった。切替の瞬間に旧画面を隠して骨格表示を出し、先頭移動も旧画面の
+   大きなDOMではなく骨格に対して行う。描画が終われば通常表示に戻る */
+var kgSwitchSkel=null;
+function kgSwitchPaint(){
+  try{
+    if(!kgSwitchSkel){
+      kgSwitchSkel=document.createElement("div");
+      kgSwitchSkel.className="kg-switch-skel hidden";
+      kgSwitchSkel.setAttribute("aria-hidden","true");
+      kgSwitchSkel.innerHTML='<div class="kg-skel-bar w40"></div><div class="kg-skel-bar kg-skel-card"></div><div class="kg-skel-bar kg-skel-card"></div><div class="kg-skel-bar w70"></div>';
+      if(els.listMain && els.listMain.parentNode) els.listMain.parentNode.insertBefore(kgSwitchSkel, els.listMain);
+    }
+    [els.listMain,els.calView,els.dirView,els.detailView,els.prefsView,els.routeView].forEach(function(el){ if(el) el.classList.add("hidden"); });
+    [els.planView,els.specialsView,els.storeView].forEach(function(el){ if(el) el.classList.remove("show"); });
+    kgSwitchSkel.classList.remove("hidden");
+  }catch(e){}
+}
+function kgSwitchPaintDone(){ if(kgSwitchSkel) kgSwitchSkel.classList.add("hidden"); }
 function kgScheduleTabRender(){
   var token=++kgTabRenderToken;
   var done=false;
@@ -12212,7 +12247,36 @@ function kgScheduleTabRender(){
     render();
   };
   if(window.requestAnimationFrame) requestAnimationFrame(function(){ setTimeout(run, 0); });
-  setTimeout(run, 60); /* 非表示タブ等で rAF が来ない場合の保険 */
+  setTimeout(run, 250); /* 非表示タブ等で rAF が来ない場合の保険。短いと骨格表示が描かれる前に描画が始まり固まって見える */
+}
+var kgChromeSeq=0, kgChromeFirst=true;
+function kgDeferChrome(){
+  /* 帯・見出しの表示／非表示だけは同期で先に揃える（旧画面の帯が
+     新画面に残って見えないため）。件数・統計などの中身は後回し */
+  try{
+    if(els.xmasHero) els.xmasHero.classList.toggle("hidden", view!=="christmas");
+    if(els.expoHero) els.expoHero.classList.toggle("hidden", view!=="expo");
+    if(els.seasonHero) els.seasonHero.classList.toggle("hidden", view!=="seasonal");
+    if(els.themeHero) els.themeHero.classList.toggle("hidden", view!=="theme");
+    if(view!=="home"){
+      if(els.xmasBanner) els.xmasBanner.classList.add("hidden");
+      if(els.expoBanner) els.expoBanner.classList.add("hidden");
+      if(els.glossBanner) els.glossBanner.classList.add("hidden");
+      var sgb=document.getElementById("sgBanner"); if(sgb) sgb.classList.add("hidden");
+    }
+  }catch(e){}
+  var seq=++kgChromeSeq;
+  if(kgChromeFirst){ /* 初回描画は従来通り同期（初期レイアウトを崩さない） */
+    kgChromeFirst=false;
+    try{ renderXmasChrome(); renderExpoChrome(); renderSignageChrome(); renderSeasonChrome(); renderThemeChrome(); renderCountsOnly(); }catch(e){}
+    return;
+  }
+  var run=function(){
+    if(seq!==kgChromeSeq) return;
+    try{ renderXmasChrome(); renderExpoChrome(); renderSignageChrome(); renderSeasonChrome(); renderThemeChrome(); renderCountsOnly(); }catch(e){}
+  };
+  if(window.requestIdleCallback) requestIdleCallback(run, {timeout:300});
+  else setTimeout(run, 0);
 }
 function render(){
   kgTabRenderToken++;
@@ -12220,6 +12284,7 @@ function render(){
   var _pt=(window.performance&&performance.now)?performance.now():0;
   if(window.__kgMark){ window.__kgMark('render'); try{ renderInner(); }catch(e){ kgRenderError('render', e); }finally{ window.__kgUnmark(); } }
   else { try{ renderInner(); }catch(e){ kgRenderError('render', e); } }
+  kgSwitchPaintDone();
   try{
     if(_pt&&window.__kgPerfNote){
       if(!window.__kgPerfFirstRender){ window.__kgPerfFirstRender=1; window.__kgPerfSinceBoot('firstRender'); }
@@ -12232,9 +12297,11 @@ function renderInner(){
   if(deepLinkDone && view!=="store" && view!=="artistDetail" && view!=="venueDetail" && !(els.overlay && els.overlay.classList.contains("open")) && !(typeof profSheetState!=="undefined" && profSheetState.open)) kgClearPageHash();
   kgUiRestoreKick();
   kgSyncSearchingClass();
-  renderChips(); renderOshiBar(); renderTagBar(); renderXmasChrome(); renderExpoChrome(); renderSignageChrome(); renderSeasonChrome(); renderThemeChrome();
+  renderChips(); renderOshiBar(); renderTagBar();
   if(!els.filterPanel.classList.contains("hidden")) renderFilterOpts(); else updateFilterBadge();
-  renderCountsOnly();
+  /* 軽量化 v1118: バナー類とタブ件数は本文の描画を塞がないよう後回しにする。
+     表示内容は従来通りで、描画直後のアイドル時に揃う。連打時は最後の1回だけ */
+  kgDeferChrome();
   var isPlan = view==="plan";
   var isCal = view==="calendar";
   var isDir = view==="artists" || view==="venues";
@@ -12259,7 +12326,7 @@ function renderInner(){
   if(els.searchRow) els.searchRow.classList.toggle("hidden", isDir || isSpecials || isStore);
   if(els.searchHint) els.searchHint.classList.toggle("hidden", isDir || isSpecials || isStore);
   var tabView = isRoute ? "all" : (isDetail ? (view==="artistDetail" ? "artists" : view==="venueDetail" ? "venues" : "all") : (view==="christmas" || view==="expo" || view==="theme" || view==="seasonal") ? "specials" : view);
-  document.querySelectorAll(".view-tab").forEach(function(t){ var on=t.getAttribute("data-view")===tabView; t.setAttribute("aria-selected", on ? "true":"false"); if(on && tabView!==render._lastTabView){ render._lastTabView=tabView; try{ t.scrollIntoView({block:"nearest", inline:"nearest"}); }catch(e){} } });
+  document.querySelectorAll(".view-tab").forEach(function(t){ var on=t.getAttribute("data-view")===tabView; t.setAttribute("aria-selected", on ? "true":"false"); if(on && tabView!==render._lastTabView){ render._lastTabView=tabView; kgTabStripReveal(t); } });
   document.querySelectorAll(".view-tab[data-specialtab]").forEach(function(t){ var k=t.getAttribute("data-specialtab"); var on=(k==="christmas"&&view==="christmas")||(k==="expo"&&view==="expo")||(k==="seasonal"&&view==="seasonal")||((k==="bday"||k==="oneman"||k==="anniv"||k==="hanshin")&&view==="theme"&&typeof themeKey!=="undefined"&&themeKey===k); t.setAttribute("aria-selected", on? "true":"false"); });
   if(typeof syncBnav==="function") syncBnav(tabView);
   if(isPlan){ renderPlan(); return; }
@@ -19991,6 +20058,17 @@ document.getElementById("emptyState").addEventListener("click", function(e){
   render();
 });
 /* 下部ナビ（v218）: どこからでもトップ／タイムラインへ1タップで戻れる */
+/* 軽量化 v1118: scrollIntoView はレイアウト計算と横スクロールを誘発し、
+   切替直後の描画と競合する。見えている範囲の外にあるときだけ、
+   親の scrollLeft を直接動かす（縦スクロールには触れない） */
+function kgTabStripReveal(t){
+  try{
+    var bar=t.parentNode; if(!bar || bar.scrollWidth<=bar.clientWidth) return;
+    var l=t.offsetLeft, r=l+t.offsetWidth;
+    if(l<bar.scrollLeft) bar.scrollLeft=l-8;
+    else if(r>bar.scrollLeft+bar.clientWidth) bar.scrollLeft=r-bar.clientWidth+8;
+  }catch(e){}
+}
 function syncBnav(tv){
   var bn=document.getElementById("bnav"); if(!bn) return;
   var cur=tv||view;
@@ -20005,34 +20083,63 @@ function syncBnav(tv){
   });
   if(onBtn && syncBnav._last!==onBtn.getAttribute("data-bnav")){
     syncBnav._last=onBtn.getAttribute("data-bnav");
-    try{ onBtn.scrollIntoView({block:"nearest", inline:"nearest"}); }catch(e){}
+    kgTabStripReveal(onBtn);
   }
 }
+/* 軽量化 v1118: ドックの重い画面（タイムライン／マイTT／設定等）は、
+   押下の反応が描かれてから開く。同期で開くとタップから開くまで
+   画面が固まって見える。外部リンクだけはポップアップ制限のため同期のまま */
+var kgDockSeq=0;
+function kgDockOpen(fn){
+  var seq=++kgDockSeq, done=false;
+  var run=function(){ if(done || seq!==kgDockSeq) return; done=true; try{ fn(); }catch(e){} };
+  if(window.requestAnimationFrame) requestAnimationFrame(function(){ setTimeout(run, 0); });
+  setTimeout(run, 250);
+}
+/* 押した瞬間の反応（タブ・ドック共通）。スクロール操作では付けないよう、
+   動いたら外す。click 自体の処理は従来通り */
+(function(){
+  var pressEl=null, pressX=0, pressY=0;
+  function clearPress(){ if(pressEl) pressEl.classList.remove("kg-pressing"); pressEl=null; }
+  document.addEventListener("pointerdown", function(e){
+    var b=e.target && e.target.closest ? e.target.closest(".view-tab, .bnav button") : null;
+    if(!b) return;
+    clearPress(); pressEl=b; pressX=e.clientX; pressY=e.clientY;
+    b.classList.add("kg-pressing");
+  }, {passive:true});
+  document.addEventListener("pointermove", function(e){
+    if(pressEl && Math.abs(e.clientX-pressX)+Math.abs(e.clientY-pressY)>12) clearPress();
+  }, {passive:true});
+  document.addEventListener("pointerup", clearPress, {passive:true});
+  document.addEventListener("pointercancel", clearPress, {passive:true});
+})();
 (function(){
   var bn=document.getElementById("bnav"); if(!bn) return;
   bn.addEventListener("click", function(e){
     var lk=e.target.closest("button[data-bnavlink]");
     if(lk){ var kk2=lk.getAttribute("data-bnavlink"); if(kk2==="glossary"){ if(window.openGlossary) openGlossary(); } else if(BNAV_LINK_URL[kk2]){ window.open(BNAV_LINK_URL[kk2], "_blank"); } return; }
     var sb=e.target.closest("button[data-bnavspecial]");
-    if(sb){ openSpecial(sb.getAttribute("data-bnavspecial")); return; }
+    if(sb){ var spk=sb.getAttribute("data-bnavspecial"); kgDockOpen(function(){ openSpecial(spk); }); return; }
     var ob=e.target.closest("button[data-bnavoshi]");
-    if(ob){ openDirDetail("artist", ob.getAttribute("data-bnavoshi")); return; }
+    if(ob){ var obn=ob.getAttribute("data-bnavoshi"); kgDockOpen(function(){ openDirDetail("artist", obn); }); return; }
     var b=e.target.closest("button[data-bnav]"); if(!b) return;
     var k=b.getAttribute("data-bnav");
-    if(k==="timeline"){ openTimeline(); return; }
-    if(k==="mytt"){ openMytt(); return; }
-    if(k==="help"){ var hb=document.querySelector("[data-open-help]"); if(hb) hb.click(); return; }
-    if(k==="settings"){ openSettings(); return; }
-    if(k==="admin"){ openAdminHub(); return; }
+    if(k==="timeline"){ kgDockOpen(openTimeline); return; }
+    if(k==="mytt"){ kgDockOpen(function(){ openMytt(); }); return; }
+    if(k==="help"){ kgDockOpen(function(){ var hb=document.querySelector("[data-open-help]"); if(hb) hb.click(); }); return; }
+    if(k==="settings"){ kgDockOpen(openSettings); return; }
+    if(k==="admin"){ kgDockOpen(openAdminHub); return; }
     var t=document.querySelector('.view-tab[data-view="'+k+'"]');
     if(t) t.click();
     /* 下部ナビの「回しプラン」は今日のスケジュールへすぐアクセスできるよう、
        その日のグループまでスクロールする（v323、Kota指示） */
     if(k==="plan"){
-      setTimeout(function(){
+      var kgPlanScroll=function(tries){
         var pd=document.querySelector('.plan-day[data-plan-date="'+todayStr()+'"]');
-        if(pd) pd.scrollIntoView({block:"start"});
-      }, 120);
+        if(pd && els.planView.classList.contains("show")){ pd.scrollIntoView({block:"start"}); return; }
+        if(tries>0) setTimeout(function(){ kgPlanScroll(tries-1); }, 150);
+      };
+      setTimeout(function(){ kgPlanScroll(4); }, 120);
     }
   });
 })();
@@ -20066,6 +20173,7 @@ document.querySelectorAll(".view-tab").forEach(function(t){
       dirQuery=""; if(els.dirSearch) els.dirSearch.value="";
     }
     if(els.suggest) els.suggest.classList.remove("show");
+    var kgPrevView=view;
     view=nv;
     if(view==="artists"||view==="venues") loadProfiles();
     /* タブの選択表示だけ先に切り替えて即時反応させる（v1116）。
@@ -20073,6 +20181,7 @@ document.querySelectorAll(".view-tab").forEach(function(t){
        フリーズ感が出る）をやめ即時にする */
     document.querySelectorAll(".view-tab").forEach(function(x){ x.setAttribute("aria-selected", x.getAttribute("data-view")===nv ? "true":"false"); });
     if(typeof syncBnav==="function") syncBnav(nv);
+    if(nv!==kgPrevView) kgSwitchPaint();
     window.scrollTo(0,0);
     kgScheduleTabRender();
   });
@@ -29552,7 +29661,7 @@ function loadSeasonData(){
     if(ov && ov.classList.contains("open")) renderSeason();
   }).catch(function(){ seasonLoading=null; });
 }
-function goSeasonalView(){ view="seasonal"; render(); window.scrollTo({top:0, behavior:"smooth"}); }
+function goSeasonalView(){ view="seasonal"; kgSwitchPaint(); window.scrollTo(0,0); kgScheduleTabRender(); }
 function renderSeasonChrome(){
   if(els.seasonHero) els.seasonHero.classList.toggle("hidden", view!=="seasonal");
   if(view!=="seasonal") return;
@@ -33097,7 +33206,8 @@ function openSpecial(key){
   else if(key==="expo"){ view="expo"; }
   else if(THEMES[key]){ themeKey=key; view="theme"; }
   else return;
-  render(); window.scrollTo({top:0, behavior:"smooth"});
+  /* 軽量化 v1118: ドックからの特集切替もタブ切替と同じく骨格表示＋譲渡 */
+  kgSwitchPaint(); window.scrollTo(0,0); kgScheduleTabRender();
 }
 function renderSpecials(){
   function cnt(key){ return allEvents.filter(function(ev){ return themeHit(ev, key) && !isEnded(ev); }).length; }
