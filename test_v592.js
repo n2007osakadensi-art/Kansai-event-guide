@@ -391,7 +391,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     ok("editor daytimes hint", editorJs.indexOf("12/18 17:00-20:00／12/20 15:00-20:00")>=0 && editorJs.indexOf("function parseDayTimesLabel(label, date, dateEnd)")>=0);
   })();
   /* detail overflow (v1120): modal must not spill sideways on phones */
-  ok("modal overflow clip", html.indexOf(".modal{overflow-x:clip}")>=0 && html.indexOf("@media(max-width:699px){.modal{max-width:100%}}")>=0);
+  ok("modal overflow clip", html.indexOf("overflow-x:clip")>=0 && html.indexOf("@media(max-width:699px){.modal{max-width:100%}}")>=0);
   ok("detail dl minmax", html.indexOf("dl.detail{grid-template-columns:86px minmax(0,1fr)}")>=0 && html.indexOf("dl.detail dt,dl.detail dd{min-width:0;overflow-wrap:anywhere}")>=0);
   ok("tt row wrap", html.indexOf(".tt-row>*{min-width:0;overflow-wrap:anywhere}")>=0);
   ok("title wrap", html.indexOf(".modal-in h2,#modalTitle,.detail-head h2{overflow-wrap:anywhere}")>=0);
@@ -416,6 +416,40 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     eq("paste first wins mens", F(["メンズアイドル","アイドル"]), ["メンズアイドル"]);
     eq("no mix untouched", F(["アイドル","音楽"]), ["アイドル","音楽"]);
     ok("chip uses separation", editorJs.indexOf("selCats = keSeparateIdolCats(selCats, c);")>=0);
+  })();
+  /* detail width guard (v1122): width rules in one marked block,
+     phone=within screen / PC=640px cap, no later override,
+     skin cannot change detail width, inner overflow closed in #modal */
+  (function(){
+    var a=html.indexOf("KG-DETAIL-WIDTH-BEGIN"), b=html.indexOf("KG-DETAIL-WIDTH-END");
+    ok("detail width block exists", a>=0 && b>a);
+    var block=html.slice(a,b);
+    ok("detail width phone rule in block", block.indexOf("@media(max-width:699px){.modal{max-width:100%}}")>=0);
+    ok("detail width pc cap in block", block.indexOf("@media(min-width:700px){.modal{max-width:640px;border-radius:18px}}")>=0);
+    ok("detail width clip in block", block.indexOf("overflow-x:clip")>=0);
+    /* .modal{max-width:...} は集約ブロック内の2件だけ。
+       例外は詳細度で勝つパネル表示520pxとパネル内100%のみ */
+    eq("modal max-width rules only block+exceptions", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
+    ok("panel modal exception kept", html.indexOf(".overlay.kg-panel .modal{max-width:520px;width:520px")>=0);
+    ok("in-panel modal exception kept", html.indexOf("body.kg-in-panel .modal{max-width:100%}")>=0);
+    /* 組み込みスキンは詳細幅を変えない */
+    ok("builtin skin no modal width", !/body\[data-skin[^\]]*\]\s+(#modal|\.modal)\{[^}]*\b(max-)?width\s*:/.test(html));
+    /* 中身のはみ出し防止は #modal 配下に閉じる。横スクロール帯は維持 */
+    ok("detail inner cap closed in modal", html.indexOf("#modal .modal-in,#modal .detail-head,#modal .modal-media{max-width:100%;min-width:0}")>=0
+      && html.indexOf("#modal img,#modal iframe,#modal video,#modal table,#modal pre{max-width:100%}")>=0);
+    ok("detail scroll bands kept", html.indexOf("#modal .gal-track,#modal .kg-day-tabs,#modal .kg-day-slide,#modal .ent-row{max-width:100%;overflow-x:auto}")>=0
+      && html.indexOf(".gal-track{display:flex;overflow-x:auto")>=0
+      && html.indexOf(".ent-row{display:flex;gap:10px;overflow-x:auto")>=0);
+    /* カスタムスキンCSSは詳細幅を変えられない（実動作） */
+    var c0=html.indexOf("var KG_SKIN_CSS_MAX"), c1=html.indexOf("var kgSkinCssCache");
+    ok("skin css extract", c0>=0 && c1>c0);
+    var sanitize=new Function(html.slice(c0,c1)+"; return kgSkinSanitizeCSS;")();
+    var r1=sanitize("#modal{max-width:1200px;color:#123456}");
+    ok("skin css modal max-width removed", r1.scoped.indexOf("max-width")<0 && r1.scoped.indexOf("color:#123456")>=0 && r1.removed.join(" ").indexOf("イベント詳細の幅")>=0);
+    var r2=sanitize(".modal{width:90vw;min-width:800px;background:#fff}");
+    ok("skin css modal width removed", r2.scoped.indexOf("width")<0 && r2.scoped.indexOf("background:#fff")>=0);
+    var r3=sanitize("#modal .modal-in{max-width:500px}");
+    ok("skin css inner width kept", r3.scoped.indexOf("max-width:500px")>=0);
   })();
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");

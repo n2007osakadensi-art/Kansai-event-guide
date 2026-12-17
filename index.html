@@ -594,8 +594,17 @@
   }
   body.kg-dock-open .bnav{left:12px;transform:none;max-width:calc(100vw - var(--kg-dock-w,55vw) - 24px)}
   @media(min-width:1100px){body.kg-dock .wrap{margin-right:var(--kg-dock-w,55vw)}}
-  .modal{background:var(--surface);color:var(--ink);width:100%;max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;border-radius:18px 18px 0 0;padding:0 0 28px}
+  /* KG-DETAIL-WIDTH-BEGIN 詳細モーダルの幅規則はここだけ（v1122再発防止）。
+     スマホ（699px以下）=画面幅内、PC（700px以上）=従来上限640px。
+     .modal / #modal の width・max-width をこのブロックの外に書かないこと。
+     後から足した規則の後勝ちで上限が外れ、PCで横長に崩れた（v1120→v1121）。
+     例外は詳細度で勝つ2件だけ: パネル表示 .overlay.kg-panel .modal（520px）と
+     パネル内 body.kg-in-panel .modal（パネル幅100%）。スキン（組み込み・
+     カスタムCSSとも）は詳細の幅を変えない。 */
+  .modal{background:var(--surface);color:var(--ink);width:100%;max-height:92dvh;overflow-y:auto;overflow-x:clip;overscroll-behavior:contain;border-radius:18px 18px 0 0;padding:0 0 28px}
+  @media(max-width:699px){.modal{max-width:100%}}
   @media(min-width:700px){.modal{max-width:640px;border-radius:18px}}
+  /* KG-DETAIL-WIDTH-END */
   /* タイムラインから開いた詳細: スマホでは全画面＋戻るバー（v131） */
   .modal-backbar{display:none}
   @media (max-width:699px){
@@ -657,10 +666,14 @@
      ボタン行・表組みが画面からはみ出す件。意図した横スクロール帯
      （ギャラリー・日付タブ・対象カードの横列）以外は横に伸ばさない。
      見た目は変えず、折り返しと min-width:0 で収める */
-  .modal{overflow-x:clip}
-  /* v1121: max-width:100% はスマホ幅だけ。PCでは従来の640px上限
-     （@media(min-width:700px)）を効かせ、横長にしない */
-  @media(max-width:699px){.modal{max-width:100%}}
+  /* 幅そのものは KG-DETAIL-WIDTH ブロックが正本。ここは中身のはみ出し防止だけ。
+     詳細コンテナ（#modal）配下に閉じて一括で効かせる（v1122）。
+     意図した横スクロール帯（.gal-track・.kg-day-tabs・.kg-day-slide・
+     .ent-row）は overflow-x:auto のまま維持し、その子は帯の中で横に並ぶ */
+  #modal{min-width:0}
+  #modal .modal-in,#modal .detail-head,#modal .modal-media{max-width:100%;min-width:0}
+  #modal img,#modal iframe,#modal video,#modal table,#modal pre{max-width:100%}
+  #modal .gal-track,#modal .kg-day-tabs,#modal .kg-day-slide,#modal .ent-row{max-width:100%;overflow-x:auto}
   .modal-in{min-width:0;overflow-wrap:break-word}
   .modal-in h2,#modalTitle,.detail-head h2{overflow-wrap:anywhere}
   .modal-in img,.modal-in iframe,.modal-in video{max-width:100%}
@@ -2702,7 +2715,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1121';
+  window.__kgShell='v1122';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -17269,6 +17282,12 @@ function kgSkinCssLenPx(tok){
 function kgSkinCssCleanDecls(body, removed, selectors, inKeyframes){
   var sels=selectors||[];
   var pseudoOnly=sels.length>0 && sels.every(function(x){ return /::(before|after|marker|placeholder|selection|first-line|first-letter)\b/i.test(x); });
+  /* 詳細モーダルの幅はスキンで変えない（v1122再発防止）。
+     #modal / .modal 自体への width 系指定は除去する */
+  var detailWidthTarget=sels.some(function(x){
+    var t=x.replace(/^body\[data-skin\](\s+|$)/,"").trim();
+    return /(^|[\s>+~])(#modal|\.modal)(:[a-z-]+(\([^)]*\))?)*$/i.test(t);
+  });
   var broad=sels.some(function(x){
     var t=x.replace(/^body\[data-skin\](\s+|$)/,"").trim();
     return t===""||t==="*"||/^(html|body|main|header|footer|nav|button|input|select|textarea|a|dialog)\b/i.test(t)
@@ -17314,6 +17333,9 @@ function kgSkinCssCleanDecls(body, removed, selectors, inKeyframes){
       removed.push("危険・外部読み込みの宣言を除去: "+d.text.slice(0,60)); return;
     }
     if(prop.indexOf("--")===0){ out.push(d.text); return; }
+    if(detailWidthTarget && /^(width|min-width|max-width|inline-size|min-inline-size|max-inline-size)$/.test(prop)){
+      removed.push("イベント詳細の幅を変える指定を除去（詳細幅はスマホ=画面内／PC=640px上限で固定）: "+d.text.slice(0,60)); return;
+    }
     if(broad && /^(font|font-family|font-size|line-height|letter-spacing)$/.test(prop)){
       removed.push("基盤UIまで文字が変わる指定を除去（スキンの文字は対象面だけ）: "+d.text.slice(0,60)); return;
     }
