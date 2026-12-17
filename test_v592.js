@@ -599,7 +599,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
       +" queryHit:kgGenreQueryHit, priceHit:kgGenrePriceHit, facts:kgStageDetailFacts,"
       +" catHit:kgGenreCatHit, catOpts:kgGenreCatOptions, hashFor:kgStageHashFor}";
     var G=new Function(code)();
-    eq("genre keys", G.defs.map(function(d){ return d.key; }), ["stage","comedy","nmb48"]);
+    eq("genre keys", G.defs.map(function(d){ return d.key; }), ["stage","taishu","musical","dento","comedy","nmb48"]);
     var stage=G.def("stage"), comedy=G.def("comedy"), nmb=G.def("nmb48");
     ok("stage by category", G.hit({category:"舞台・その他",title:"x"}, stage));
     ok("stage by subcategory", G.hit({category:"音楽",subCategories:["ミュージカル"],title:"x"}, stage));
@@ -675,7 +675,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     eq("modal max-width still 4 (genre)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
     /* specialist page (v1126): sections, index, calendar, genre faces */
     eq("genre site names", G.defs.map(function(d){ return d.site; }),
-      ["関西ステージガイド","関西お笑いガイド","NMB48劇場公演ガイド"]);
+      ["関西ステージガイド","関西大衆演劇ガイド","関西ミュージカルガイド","関西伝統芸能ガイド","関西お笑いガイド","NMB48劇場公演ガイド"]);
     var secList=[
       {id:1,category:"舞台・その他",date:"2026-12-10",dateEnd:"2026-12-20",title:"終盤",venue:"劇場A（大阪市）",organizerName:"劇団A"},
       {id:2,category:"舞台・その他",date:"2026-12-18",dateEnd:"2027-01-10",title:"本日開幕",venue:"劇場B",organizerName:"劇団B"},
@@ -919,6 +919,31 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     ok("lp settings index", html.indexOf("イベント詳細・ページ設定")>=0 && html.indexOf('j:["tog","eventpage"]')>=0);
     ok("lp editor save route", html.indexOf("window.KGSendPayload(payload)")>=0 && html.indexOf("kgLpBuildPayload(ev, fields)")>=0);
     eq("modal max-width still 4 (lp)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
+  })();
+  /* v1132 stage filter collapse / readable chips / more tabs / NMB判定 */
+  (function(){
+    ok("filter closed by default", html.indexOf("var genreFilterOpen=false;")>=0);
+    ok("filter toggle wired", html.indexOf("data-genre-filter-toggle")>=0 && html.indexOf("絞り込みを開く")>=0);
+    ok("filter body hidden when closed", html.indexOf("stage-filter-body\" hidden")>=0);
+    ok("filter chips readable", html.indexOf(".stage-search .stage-nav .genre-chip{border-color:var(--line);background:var(--surface);color:var(--ink)}")>=0);
+    ok("filter venue/month/state axes", html.indexOf("劇場で絞る")>=0 && html.indexOf("月で絞る")>=0 && html.indexOf("状態で絞る")>=0);
+    ok("zero tabs hidden", html.indexOf("(counts[d2.key]||0)>0 || genreKey===d2.key")>=0);
+    ok("theaters tab chip", html.indexOf('data-stage-jump="stageVenueIndex" aria-pressed="false">劇場一覧')>=0);
+    ok("hash new genre keys", html.indexOf("(comedy|nmb48|taishu|musical|dento)")>=0);
+    var g0=html.indexOf("var KG_GENRE_SUMMARIES="), g1=html.indexOf("function openSpecial(key){");
+    var code="function evCategories(ev){ var set=[]; if(ev.category) set.push(ev.category); return set; }\n"
+      +html.slice(g0,g1)
+      +"; return {def:kgGenreDef, hit:kgGenreHit, catOpts:kgGenreCatOptions};";
+    var G2=new Function(code)();
+    ok("taishu tab hit", G2.hit({category:"舞台・その他",subCategories:["大衆演劇"],title:"x"}, G2.def("taishu")));
+    ok("musical tab hit", G2.hit({category:"舞台・その他",subCategories:["ミュージカル"],title:"x"}, G2.def("musical")));
+    ok("dento tab hit kabuki", G2.hit({category:"舞台・その他",subCategories:["歌舞伎"],title:"x"}, G2.def("dento")));
+    ok("nmb by title", G2.hit({category:"アイドル",venue:"なんば",title:"NMB48劇場「公演」",performers:""}, G2.def("nmb48")));
+    ok("nmb by perfList+venue", G2.hit({category:"アイドル",venue:"なんば劇場",title:"公演",performers:"",_perfList:["NMB48"]}, G2.def("nmb48")));
+    ok("nmb by venuesList", G2.hit({category:"アイドル",venue:"",venuesList:["NMB48劇場"],title:"公演",performers:""}, G2.def("nmb48")));
+    ok("nmb space variant", G2.hit({category:"アイドル",venue:"NMB48 劇場",title:"公演",performers:""}, G2.def("nmb48")));
+    var opts=G2.catOpts(G2.def("stage"), [{category:"舞台・その他",subCategories:["演劇"],title:"a"}]);
+    eq("cat options drop zero", opts.map(function(o){return o.key;}), ["演劇"]);
   })();
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
