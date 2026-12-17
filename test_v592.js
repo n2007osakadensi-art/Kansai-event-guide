@@ -1041,7 +1041,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     ok("stage desktop grid kept", /\.stage-grid\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(html)
       && html.indexOf("@media(min-width:700px){.stage-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}")>=0
       && html.indexOf("@media(min-width:1100px){.stage-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}")>=0);
-    ok("stage tablet find/tiles kept", html.indexOf("@media(min-width:700px){.stage-find{grid-template-columns:repeat(4,minmax(0,1fr))}}")>=0
+    ok("stage tablet find/tiles kept", html.indexOf("@media(min-width:700px){.stage-find{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}}")>=0
       && html.indexOf("@media(min-width:1100px){.stage-tiles{grid-template-columns:repeat(5,minmax(0,1fr))}}")>=0);
     eq("modal max-width still 4 (v1136)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
   })();
@@ -1057,6 +1057,31 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     ok("stage thumb mobile 320", html.indexOf("window.innerWidth<=699)?320:640")>=0);
     ok("stage img lazy kept", html.indexOf('loading="lazy" decoding="async"')>=0);
     eq("modal max-width still 4 (v1137)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
+  })();
+  /* v1138 出演俳優・女優: キャスト索引・個別ページ・日替わり出演 */
+  (function(){
+    var c0=html.indexOf("function kgStageCastOf(ev){"), c1=html.indexOf("function kgStageDetailHTML(ev){");
+    ok("cast functions present", c0>=0 && c1>c0);
+    var C=new Function(html.slice(c0,c1)+";return{of:kgStageCastOf,index:kgStageCastIndex,day:kgStageDayCast};")();
+    var ev={performers:"山田花子（主役役）、佐藤健、ほか",description:"キャスト：鈴木一郎役：高橋凛\n12/20 山田花子・佐藤健 出演\n12/21 高橋凛 出演"};
+    var cast=C.of(ev);
+    eq("cast names", cast.map(function(c){return c.name;}), ["山田花子","佐藤健","高橋凛"]);
+    eq("cast role paren", cast[0].role, "主役役");
+    eq("cast role prefix", cast[2].role, "鈴木一郎役");
+    var idx=C.index([ev,{performers:"山田花子、田中美咲"}]);
+    eq("cast index count", idx.filter(function(c){return c.name==="山田花子";})[0].count, 2);
+    eq("day cast 12/20", C.day(ev)["12/20"], ["山田花子","佐藤健"]);
+    eq("day cast 12/21", C.day(ev)["12/21"], ["高橋凛"]);
+    eq("day cast none", C.day({performers:"山田花子",description:"あらすじ：x"}), {});
+    ok("cast index section wiring", html.indexOf('id="stageCastIndex"')>=0 && html.indexOf("出演俳優・女優で探す")>=0
+      && html.indexOf('data-stage-jump="stageCastIndex"')>=0);
+    ok("cast page wiring", html.indexOf("kgStageCastHTML(def, today)")>=0 && html.indexOf("共演者")>=0
+      && html.indexOf("data-stage-cast-prof")>=0 && html.indexOf("data-stage-cast-back")>=0);
+    ok("cast hash", html.indexOf('base+"/cast/"+encodeURIComponent(cast)')>=0
+      && html.indexOf("(theater|cast)")>=0);
+    ok("detail cast chips", html.indexOf("data-stage-cast-open")>=0 && html.indexOf("<dt>出演俳優・女優</dt>")>=0);
+    ok("detail day cast in schedule", html.indexOf("kgStageDayCast(ev)")>=0 && html.indexOf(" ・ 出演：")>=0);
+    eq("modal max-width still 4 (v1138)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
   })();
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
