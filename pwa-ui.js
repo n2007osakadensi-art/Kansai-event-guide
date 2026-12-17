@@ -19,8 +19,16 @@
         swStatus='オフライン用の画面キャッシュを準備しました。';
         if(reg&&reg.update) reg.update().catch(function(){});
         /* 開きっぱなしのタブでも新版を取りに行く: 30分ごと＋画面に戻ったとき */
-        setInterval(function(){ if(reg&&reg.update) reg.update().catch(function(){}); }, 30*60*1000);
-        document.addEventListener('visibilitychange',function(){ if(!document.hidden&&reg&&reg.update) reg.update().catch(function(){}); });
+        var lastSwCheck=Date.now();
+        setInterval(function(){ if(reg&&reg.update){ lastSwCheck=Date.now(); reg.update().catch(function(){}); } }, 30*60*1000);
+        /* v1124: 復帰のたびに更新確認を走らせない（30分に1回まで）。
+           新しい版は裏で受け取り、次回起動で切り替わる */
+        document.addEventListener('visibilitychange',function(){
+          if(document.hidden||!reg||!reg.update) return;
+          if(Date.now()-lastSwCheck<30*60*1000) return;
+          lastSwCheck=Date.now();
+          setTimeout(function(){ reg.update().catch(function(){}); },3000);
+        });
         setStatus();
       })
       .catch(function(err){

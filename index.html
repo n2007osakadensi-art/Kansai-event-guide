@@ -2819,7 +2819,14 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1123';
+  window.__kgShell='v1124';
+  /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
+     先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
+  window.kgIdle=function(fn,delay){
+    var run=function(){ try{ fn(); }catch(e){} };
+    var later=function(){ if(window.requestIdleCallback) requestIdleCallback(run,{timeout:2000}); else setTimeout(run,50); };
+    if(delay) setTimeout(later,delay); else later();
+  };
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -7827,8 +7834,8 @@ async function stampRetryPending(){
   }
   }finally{ stampRetryBusy=false; }
 }
-if(document.addEventListener) document.addEventListener("visibilitychange", function(){ if(!document.hidden) stampRetryPending(); });
-if(window.addEventListener){ window.addEventListener("focus", function(){ stampRetryPending(); }); window.addEventListener("online", function(){ stampRetryPending(); }); }
+if(document.addEventListener) document.addEventListener("visibilitychange", function(){ if(!document.hidden) window.kgIdle(stampRetryPending,1200); });
+if(window.addEventListener){ window.addEventListener("focus", function(){ window.kgIdle(stampRetryPending,1200); }); window.addEventListener("online", function(){ window.kgIdle(stampRetryPending,800); }); }
 setTimeout(function(){ stampRetryPending(); }, 8000); /* v1087: 再読み込み後も保留分を送り直す */
 /* 状態スタンプ（v407）: 中止・雨天中止・延期・完売を実施記録の印から判定する。
    hasCancelChange と同じ流儀で、条件文の角括弧（雨天決行・荒天中止・〜の場合）は
@@ -9567,71 +9574,34 @@ function kgPickRender(q){
     }catch(e){}
     try{ if(window.innerWidth<1200 && location.hash) localStorage.setItem('kg_last_page_v1', location.hash); }catch(e){}
     try{
-      /* 版ずれ確認（v1020）: 従来は起動時に1回だけ確認し、再読み込みも
-         10分に1回まで抑制していたため、開きっぱなし・PWA復帰では新版に
-         切り替わらなかった。5分ごと＋画面復帰時に確認し、新版があれば
-         入力中でない限り即切り替える。抑制は同一版への無限再読み込み
-         防止の60秒だけ */
+      /* 版ずれ確認（v1124、Kota指示 2026-12-18）: 機能・デザイン（アプリ
+         本体）の更新では勝手に再読み込みしない。新しい版は次にページを
+         開き直したとき／設定の「最新版に更新」で切り替わる。ここでは
+         30分に1回だけ確認し、新版があれば邪魔にならない形で1回だけ
+         知らせる。イベントデータの自動読み込みは別経路で従来どおり
+         （復帰時2分・開きっぱなし10分・反映待ち60秒）続けるため、
+         新規掲載・変更・中止・画像・タイムテーブルの反映は遅れない */
       if(!window.__kgVerCheckInit){ window.__kgVerCheckInit=true;
         window.__kgVerCheck=function(){
           if(typeof kgInPanelFrame==="function" && kgInPanelFrame()) return;
-          if(Date.now()-(window.__kgVerCheckedAt||0)<55*1000) return;
+          if(Date.now()-(window.__kgVerCheckedAt||0)<30*60*1000) return;
           window.__kgVerCheckedAt=Date.now();
           try{ if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations) navigator.serviceWorker.getRegistrations().then(function(rs){ rs.forEach(function(r){ r.update().catch(function(){}); }); }).catch(function(){}); }catch(e){}
           fetch('./pwa-worker.js?check='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
             var m=t.match(/CACHE_PREFIX\+'(v\d+)'/);
             if(!m) return;
-            if(m[1]===window.__kgShell){
-              try{ localStorage.removeItem('kg_ver_reload_target'); localStorage.removeItem('kg_ver_reload_at'); localStorage.removeItem('kg_ver_reload_count'); }catch(e){}
-              return;
+            if(m[1]===window.__kgShell){ window.__kgUpdateReady=null; return; }
+            window.__kgUpdateReady=m[1];
+            if(window.__kgVerToasted!==m[1]){
+              window.__kgVerToasted=m[1];
+              try{ toast('新しい版（'+m[1]+'）があります。次に開き直したときに切り替わります（イベント情報は自動で最新になります）'); }catch(e){}
             }
-            var target=m[1], lastTarget='', lastAt=0, lastCount=0;
-            try{ lastTarget=localStorage.getItem('kg_ver_reload_target')||''; lastAt=Number(localStorage.getItem('kg_ver_reload_at')||0); lastCount=Number(localStorage.getItem('kg_ver_reload_count')||0); }catch(e){}
-            /* 自動再読み込みの連発防止（2026-12-15 Kota報告）:
-               切り替わらない端末では60秒ごとに再読み込みが繰り返された。
-               同じ版への自動切り替えは最大2回・間隔3分までとし、
-               それでも切り替わらなければ30分止めて手動更新を案内する */
-            if(lastTarget===target){
-              if(lastCount>=2 && Date.now()-lastAt<30*60*1000){
-                if(window.__kgVerStuckToasted!==target){ window.__kgVerStuckToasted=target; try{ toast('新しい版（'+target+'）に自動で切り替わりませんでした。設定の「最新版に更新」を押してください'); }catch(e){} }
-                return;
-              }
-              if(Date.now()-lastAt<3*60*1000) return;
-            }
-            var ae=document.activeElement;
-            var editing=ae && (ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||ae.isContentEditable);
-            var editorEl=document.getElementById('kg-editor');
-            var editorOpen=!!(editorEl && editorEl.offsetParent!==null);
-            if(editorOpen) editing=true;
-            /* 入力欄にフォーカスが残ったままだと永久に切り替わらなかった
-               (2026-12-15 Kota報告)。編集フォーム以外は90秒待ったら切り替える */
-            if(editing && !editorOpen){
-              if(window.__kgVerEditTarget!==target){ window.__kgVerEditTarget=target; window.__kgVerEditSince=Date.now(); }
-              if(Date.now()-window.__kgVerEditSince>90*1000) editing=false;
-            }
-            if(editing){
-              if(window.__kgVerToasted!==target){ window.__kgVerToasted=target; try{ toast('新しい版（'+target+'）があります。入力を終えると自動で切り替わります'); }catch(e){} }
-              window.__kgVerCheckedAt=Date.now()-30*1000; /* 30秒後に再判定 */
-              window.__kgVerRetryAt=Date.now()+30*1000;
-              return;
-            }
-            try{ localStorage.setItem('kg_ver_reload_target', target); localStorage.setItem('kg_ver_reload_at', String(Date.now())); localStorage.setItem('kg_ver_reload_count', String(lastTarget===target? lastCount+1 : 1)); }catch(e){}
-            /* キャッシュは消さない。消してから再読み込みすると、公開の
-               合間に404が返ったとき落ちる先が無く、GitHubの404画面が出る。
-               ただし同じURLの再読み込みは、端末のHTTPキャッシュ
-               (max-age=600)が旧画面を返して切り替わらないことがある
-               (2026-12-15 Kota報告: 掲載は更新されるのに版が変わらない)。
-               版数入りのURLへ移って、確実に新しい画面を取りに行く */
-            location.replace('./?kgv='+target+'-'+Date.now());
           }).catch(function(){});
         };
-        document.addEventListener('visibilitychange', function(){ if(!document.hidden && window.__kgVerCheck) window.__kgVerCheck(); });
-        window.addEventListener('pageshow', function(){ if(window.__kgVerCheck) window.__kgVerCheck(); });
-        window.addEventListener('focus', function(){ if(window.__kgVerCheck) window.__kgVerCheck(); });
-        window.__kgVerCheck();
-      } else if(window.__kgVerCheck && (Date.now()-(window.__kgVerCheckedAt||0)>=60*1000 || (window.__kgVerRetryAt && Date.now()>=window.__kgVerRetryAt))){ window.__kgVerRetryAt=0;
-        window.__kgVerCheck();
-      }
+        document.addEventListener('visibilitychange', function(){ if(!document.hidden && window.__kgVerCheck) window.kgIdle(window.__kgVerCheck,3000); });
+        window.addEventListener('pageshow', function(){ if(window.__kgVerCheck) window.kgIdle(window.__kgVerCheck,3000); });
+        window.kgIdle(window.__kgVerCheck,5000);
+      } else if(window.__kgVerCheck){ window.__kgVerCheck(); }
     }catch(e){}
     var el=document.getElementById("kgTtTimer"); if(!el) return;
     /* タイマーはオンタイムでも常に出す（枠の終了までの残り） */
@@ -10944,8 +10914,8 @@ function refreshEventImages(){
   try{ sheetProfilesLoaded=false; loadSheetProfiles(); }catch(e){}
   try{ sheetDictLoaded=false; sheetDictAttempts=0; loadSheetDict(); }catch(e){}
 }
-document.addEventListener("visibilitychange", function(){ if(!document.hidden) refreshEventImages(); });
-window.addEventListener("pageshow", function(){ refreshEventImages(); });
+document.addEventListener("visibilitychange", function(){ if(!document.hidden) window.kgIdle(refreshEventImages,1500); });
+window.addEventListener("pageshow", function(){ window.kgIdle(refreshEventImages,1500); });
 /* オフライン・再接続（v382）: 状態を見えるようにし、接続が戻ったら
    古くなったデータを裏で取り直す。データの保存時刻は evCachePut（取得成功時）と
    起動時のキャッシュ適用で window.__kgDataAt に記録する */
@@ -10985,12 +10955,12 @@ function kgTryReconnectRefresh(minAgeMin){
   }
 }
 if(!window.__kgIsPanel) setInterval(function(){ if(!document.hidden){ kgTryReconnectRefresh(10); refreshEventImages(); } }, 60*1000);
-window.addEventListener("online", function(){ kgNetBarRender(); kgTryReconnectRefresh(); });
+window.addEventListener("online", function(){ kgNetBarRender(); window.kgIdle(function(){ kgTryReconnectRefresh(); },400); });
 window.addEventListener("offline", function(){ kgNetBarRender(); });
-document.addEventListener("visibilitychange", function(){ if(!document.hidden){ kgNetBarRender(); kgTryReconnectRefresh(); } });
+document.addEventListener("visibilitychange", function(){ if(!document.hidden){ kgNetBarRender(); window.kgIdle(function(){ kgTryReconnectRefresh(); },600); } });
 /* bfcache復帰（Safariの戻る・タブ復元）ではvisibilitychangeが来ないことが
    あるため、pageshowでもデータ再取得を判定する（2026-12-15キャッシュ調査） */
-window.addEventListener("pageshow", function(){ kgNetBarRender(); kgTryReconnectRefresh(); });
+window.addEventListener("pageshow", function(){ kgNetBarRender(); window.kgIdle(function(){ kgTryReconnectRefresh(); },600); });
 kgNetBarRender();
 function loadEventImages(){
   if(eventImagesLoaded) return Promise.resolve();
@@ -15455,9 +15425,9 @@ window.addEventListener("kg:pending-change", function(){ setTimeout(kgPendWatch,
 setTimeout(kgPendWatch,3000);
 /* 起動時・復帰時・オンライン復帰時に古い反映待ちをシートで再確認する */
 function kgPendRecheck(){ if(!loadPendings().length || document.hidden || !navigator.onLine) return; try{ startNetworkLoad(true); }catch(e){} setTimeout(function(){ kgPendAutoResend(); kgPendWatch(); },4000); }
-document.addEventListener("visibilitychange", function(){ if(!document.hidden) kgPendRecheck(); });
-window.addEventListener("online", kgPendRecheck);
-window.addEventListener("pageshow", kgPendRecheck);
+document.addEventListener("visibilitychange", function(){ if(!document.hidden) window.kgIdle(kgPendRecheck,900); });
+window.addEventListener("online", function(){ window.kgIdle(kgPendRecheck,500); });
+window.addEventListener("pageshow", function(){ window.kgIdle(kgPendRecheck,900); });
 function kgWireRelDatepager(scope){
   if(!scope) return;
   scope.querySelectorAll("[data-rel-datepager]").forEach(function(strip){
@@ -21702,7 +21672,17 @@ function shardFastPath(done){
   }, function(){ fin(); });
 }
 function kgDataStatus(t){ var el=document.getElementById("kgDataStatus"); if(el) el.textContent=t||""; }
+var kgLoadBusy=false, kgLoadQueued=false;
+function kgLoadDone(){
+  kgLoadBusy=false;
+  if(kgLoadQueued){ kgLoadQueued=false; setTimeout(function(){ startNetworkLoad(true); },300); }
+}
 function startNetworkLoad(background){
+  /* v1124: 復帰時に複数の経路（データ・反映待ち・再接続）が同時に
+     全件取得を始め、解析と再描画が重なって数秒固まっていた。
+     裏取得は1本にまとめ、重なった分は完了後に1回だけ取り直す。
+     取得間隔そのものは変えないので反映速度は落ちない */
+  if(background && kgLoadBusy){ kgLoadQueued=true; return; }
   kgDataStatus("（最新データ取得中…）");
   if(!background && shardModeOn() && !window.__shardFastTried){
     window.__shardFastTried=1;
@@ -21713,6 +21693,7 @@ function startNetworkLoad(background){
 }
 var kgLoadGen=0;
 function startNetworkLoadInner(background){
+  kgLoadBusy=true;
   var __perfLoadT=(window.performance&&performance.now)?performance.now():0;
   /* 世代ガード（v1024）: 並行取得で古い応答が新しい表示・保存を上書きしない。
      最新の取得だけが apply / evCachePut できる */
@@ -21728,6 +21709,7 @@ function startNetworkLoadInner(background){
   var hint2=setTimeout(function(){ if(els.loadHint) els.loadHint.textContent="通信が混み合っているようです。別の方法でも取得を試しています。"; }, 16000);
   function clearTimers(){ clearTimeout(hint1); clearTimeout(hint2); }
   function finishFail(err){
+    kgLoadDone();
     clearTimers();
     var kgRetryScheduled=kgScheduleLoadRetry(background);
     if(background){ els.updatedAt.textContent += "（最新を取得できませんでした）"; }
@@ -21741,6 +21723,7 @@ function startNetworkLoadInner(background){
       clearTimers();
       if(applyDataSafe(fullEvents)){ kgLoadRetryN=0; evCachePut(fullEvents, false); }
       else { showError(err); }
+      kgLoadDone();
     }, function(e2){ finishFail(e2||err); });
   }
   loadSheetSourcesConfig(function(sources){
@@ -21787,6 +21770,7 @@ function startNetworkLoadInner(background){
             try{ applyDataSafe(mergeDetails(liteEvents, allEvents)); }catch(e){}
           }
           if(allEvents.length) render();
+          kgLoadDone();
           return;
         }
         var allDet=[];
@@ -21822,6 +21806,7 @@ function startNetworkLoadInner(background){
             try{ applyDataSafe(mergeDetails(liteEvents, allEvents)); }catch(e){}
           }
           if(allEvents.length) render();
+          kgLoadDone();
           return;
         }
         if(detMissing>0){ window.__kgDetMissing=detMissing; kgScheduleLoadRetry(true); }
@@ -21830,6 +21815,7 @@ function startNetworkLoadInner(background){
         clearTimers();
         if(applyDataSafe(merged)){ try{ if(__perfLoadT&&window.__kgPerfNote) window.__kgPerfNote(background?'dataDetailsBg':'dataDetails',performance.now()-__perfLoadT); }catch(e){} kgLoadRetryN=0; evCachePut(merged, false); }
         else if(!background){ showError(new Error("詳細を結合した表示に失敗しました")); }
+        kgLoadDone();
       }
     }
   });
@@ -34915,7 +34901,7 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1123"></script>
+<script src="account.js?v=1124"></script>
 <script src="editor-config.js?v=1085"></script>
 <script src="./pwa-ui.js"></script>
 <script>

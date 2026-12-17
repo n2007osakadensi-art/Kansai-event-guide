@@ -539,6 +539,48 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     ok("no ellipsis clip on venue rows", html.indexOf(".ent-ev-venue{white-space:normal;overflow:visible;text-overflow:clip}")>=0
       && html.indexOf(".plan-pick-name{white-space:normal;overflow:visible;text-overflow:clip}")>=0);
   })();
+  /* resume freeze / login keep / no auto reload (v1124) */
+  (function(){
+    var accountJs=fs.readFileSync("account.js","utf8");
+    var pwaUi=fs.readFileSync("pwa-ui.js","utf8");
+    /* 1. 復帰時の重い処理はアイドル時間へ */
+    ok("kgIdle helper", html.indexOf("window.kgIdle=function")>=0 && html.indexOf("requestIdleCallback")>=0);
+    ok("resume data idle", html.indexOf("window.kgIdle(function(){ kgTryReconnectRefresh(); },600)")>=0);
+    ok("resume images idle", html.indexOf("window.kgIdle(refreshEventImages,1500)")>=0);
+    ok("resume pending idle", html.indexOf("window.kgIdle(kgPendRecheck,900)")>=0);
+    ok("resume stamp idle", html.indexOf("window.kgIdle(stampRetryPending,1200)")>=0);
+    ok("resume account push idle", accountJs.indexOf("window.kgIdle(function(){ udPushNow(); },1500)")>=0);
+    /* 裏取得は1本に集約（重なったら完了後に1回だけ） */
+    ok("load coalesce", html.indexOf("if(background && kgLoadBusy){ kgLoadQueued=true; return; }")>=0
+      && html.indexOf("function kgLoadDone()")>=0);
+    /* 2. ログイン保持: 復元待ち30秒・Cookie控え180日・ミラー拾い直し */
+    ok("auth grace 30s", accountJs.indexOf("graceTries<15")>=0 && accountJs.indexOf("setTimeout(graceTick,2000)")>=0);
+    ok("member cookie backup", accountJs.indexOf("kg_member_backup_v1=")>=0
+      && accountJs.indexOf("180*24*60*60")>=0
+      && accountJs.indexOf("memberCookieRead()")>=0);
+    ok("member cookie cleared on logout", (accountJs.match(/memberCookieWrite\(null\)/g)||[]).length>=3);
+    ok("member mirror recheck", accountJs.indexOf("bootMember.mirrorTries")>=0);
+    ok("firebase persistence kept", accountJs.indexOf("indexedDBLocalPersistence")>=0
+      && accountJs.indexOf("navigator.storage.persist")>=0);
+    /* 3. 自動再読み込みなし: 版確認は知らせるだけ、同期マージも読み直さない */
+    var verBlock=html.slice(html.indexOf("版ずれ確認（v1124"), html.indexOf("版ずれ確認（v1124")+2600);
+    ok("vercheck no reload", verBlock.indexOf("location.replace")<0 && verBlock.indexOf("location.reload")<0);
+    ok("vercheck 30min gate", verBlock.indexOf("30*60*1000")>=0);
+    ok("vercheck toast once", verBlock.indexOf("次に開き直したときに切り替わります")>=0
+      && verBlock.indexOf("window.__kgUpdateReady=m[1]")>=0);
+    ok("ud merge no reload", accountJs.indexOf("kgWaitBoot")<0
+      && accountJs.indexOf("kg:userdata-merged")>=0
+      && accountJs.indexOf("window.resyncLocalState")>=0);
+    ok("sw update check gated", pwaUi.indexOf("Date.now()-lastSwCheck<30*60*1000")>=0);
+    ok("manual update kept", html.indexOf("最新版に更新（表示が古いとき）")>=0
+      && html.indexOf("function kgForceUpdate()")>=0);
+    /* データ反映速度の維持: 取得間隔は従来どおり */
+    ok("data refresh gates kept", html.indexOf("(minAgeMin||2)*60000")>=0
+      && html.indexOf("kgTryReconnectRefresh(10)")>=0
+      && html.indexOf("},60000);")>=0
+      && html.indexOf("[45000, 120000, 240000]")>=0
+      && html.indexOf("now-lastImgRefresh<5*60*1000")>=0);
+  })();
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
   var vm=html.match(/__kgShell='(v\d+)'/), cm=pwa.match(/CACHE_NAME=CACHE_PREFIX\+'(v\d+)'/);
