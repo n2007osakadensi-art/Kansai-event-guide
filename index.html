@@ -1829,6 +1829,15 @@
   .lp-up-row span:last-child{min-width:0;overflow-wrap:anywhere}
   .lp-editor-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1200;overflow-y:auto;padding:14px;box-sizing:border-box}
   .lp-editor{max-width:640px;margin:20px auto;background:var(--surface);color:var(--ink);border-radius:16px;padding:16px;box-sizing:border-box}
+  .kg-dset-entry{flex:none}
+  .tl-fcard.tl-lp .tl-media{aspect-ratio:4/5}
+  .tl-fcard.tl-lp .tl-media img{object-position:top center}
+  .tl-lp-extra{margin-top:10px;display:grid;gap:8px}
+  .tl-lp-period{font-weight:800;font-size:13px}
+  .tl-lp-chips{display:flex;flex-wrap:wrap;gap:6px}
+  .tl-lp-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--skin-timeline-line,rgba(255,255,255,.25));border-radius:999px;padding:4px 10px 4px 5px;font-size:12.5px;font-weight:700;max-width:100%;overflow-wrap:anywhere}
+  .tl-lp-chip img{width:22px;height:22px;border-radius:50%;object-fit:cover;flex:none}
+  .tl-lp-open{display:inline-flex;align-items:center;min-height:40px;padding:8px 14px;border-radius:999px;background:var(--skin-timeline-accent,var(--accent));color:#fff;font-weight:800;font-size:13.5px;cursor:pointer;justify-self:start}
   .lp-ed-note{font-size:13px;color:var(--muted);line-height:1.65}
   .lp-ed-field{display:block;margin:12px 0}
   .lp-ed-field span{display:block;font-weight:800;font-size:13.5px;margin-bottom:6px}
@@ -2992,7 +3001,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1134';
+  window.__kgShell='v1135';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -12197,7 +12206,7 @@ function kgFixAspectBoxes(scope){
   try{
     scope.querySelectorAll(".card-media").forEach(function(el){ if(el.clientWidth) el.style.height=Math.round(el.clientWidth*3/4)+"px"; });
     scope.querySelectorAll(".modal-media").forEach(function(el){ if(el.clientWidth) el.style.height=Math.round(el.clientWidth*9/16)+"px"; });
-    scope.querySelectorAll(".tl-fcard .tl-media").forEach(function(el){ if(el.clientWidth) el.style.height=Math.round(el.clientWidth*9/16)+"px"; });
+    scope.querySelectorAll(".tl-fcard .tl-media").forEach(function(el){ if(el.clientWidth){ var lp=el.closest && el.closest(".tl-fcard.tl-lp"); el.style.height=Math.round(el.clientWidth*(lp? 5/4 : 9/16))+"px"; } });
     scope.querySelectorAll(".sg-card-media").forEach(function(el){ if(el.clientWidth) el.style.height=Math.round(el.clientWidth*9/16)+"px"; });
   }catch(e){}
 }
@@ -15870,7 +15879,7 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
     + '<div class="modal-media'+(imgList.length?"":" noimg")+'">'+media+(imgList.length?'<button class="zoom-btn" type="button" data-lbopen="cur" aria-label="'+esc(ev.title)+' の画像を拡大表示">画像を拡大</button>':"")+(imgList.length>=2? "" : '<span class="stamp-layer">'+stampsHTML(ev, 0)+'</span>')+'</div><div class="modal-in">'
     + ((window.kgSkinDetailStyle==="ticket")? '<div class="skin-detail-ticket" style="--skin-cat:'+esc(catColor(ev.category))+';--skin-cat-ink:'+kgSkinFixFg(catColor(ev.category),window.kgSkinSurface||"#ffffff",4.5)+';--skin-cat-on:'+kgSkinOnColor(catColor(ev.category))+'">' : "")
     + '<div class="close-row"><span class="cat-chip" style="background:'+catColor(ev.category)+(window.kgSkinActive? ';--skin-cat-on:'+kgSkinOnColor(catColor(ev.category)) : '')+'">'+catIcon(ev.category,13)+esc(ev.category||"イベント")+'</span>'
-    + '<button class="close-btn" type="button" id="modalClose" aria-label="閉じる">✕</button></div>'
+    + '<span style="display:flex;gap:6px;align-items:center;flex:none"><button type="button" class="mini-btn kg-dset-entry" data-detail-settings="'+esc(ev.id)+'">表示設定</button><button class="close-btn" type="button" id="modalClose" aria-label="閉じる">✕</button></span></div>'
     + '<h2 id="modalTitle">'+esc(dispTitle)+'</h2>'
     + (window.__kgUrgHTML||'')
     + changeNoticeHTML(ev)
@@ -29289,6 +29298,52 @@ function tlAccountHeadHTML(ev){
     + (handle ? '<span class="tl-acct-handle">' + esc(handle) + '</span>' : '')
     + '</span></span>';
 }
+
+/* v1135: タイムラインにもイベントページ寄りの見せ方を、表示パターン
+   （従来通り／全部適用／特定イベントだけ）で選べる形で適用する。
+   既定は従来通りで、パターン対象外のカードは一切変わらない。
+   推し・フォロー・新着・遅延描画（kgFillChunked）・面ごとスキンの
+   タイムライン面は既存のまま */
+var kgTlLpCache=(typeof WeakMap!=="undefined")? new WeakMap() : null;
+function kgTlLpOn(ev){
+  if(!ev || typeof kgLpShouldPage!=="function") return false;
+  /* v1135 軽量化: カード1枚で複数回呼ばれる判定（ジャンル判定の正規表現含む）を
+     イベント単位でキャッシュする。設定が変われば署名が変わって再判定。
+     お気に入り・推しの変化は署名に入れて取りこぼさない */
+  var p=(typeof prefs!=="undefined" && prefs)? prefs : {};
+  var sig=[p.detailDisplayPattern||"", p.eventPageOff?1:0, (p.lpSelectGenres||[]).join(","), (p.lpSelectCats||[]).join(","),
+    p.lpSelectFav?1:0, p.lpSelectOshi?1:0, (p.lpSelectIds||[]).length,
+    (typeof favEvents!=="undefined" && favEvents && favEvents.has(String(ev.id)))?1:0,
+    (p.lpSelectIds||[]).map(String).indexOf(String(ev.id))>=0?1:0].join("|");
+  if(kgTlLpCache){
+    var hit=kgTlLpCache.get(ev);
+    if(hit && hit.sig===sig) return hit.on;
+  }
+  var on=!!kgLpShouldPage(ev);
+  if(kgTlLpCache) kgTlLpCache.set(ev, {sig:sig, on:on});
+  return on;
+}
+function kgTlLpExtraHTML(ev){
+  if(!kgTlLpOn(ev)) return "";
+  var chips="";
+  (ev._perfList||[]).slice(0,3).forEach(function(name){
+    var p=(typeof artistProfileFor==="function")? artistProfileFor(name) : null;
+    chips+='<span class="tl-lp-chip" data-tl-prof="artist" data-tl-name="'+esc(name)+'">'
+      + (p&&p.av? '<img src="'+esc(p.av)+'" alt="" loading="lazy" decoding="async" onerror="this.remove()">' : "")
+      + esc(name)+'</span>';
+  });
+  if(ev.venue){
+    var vp=(typeof venueProfileFor==="function")? venueProfileFor(ev.venue) : null;
+    var area=vp? [vp.ar||vp.area||"", vp.pr||vp.prefecture||""].filter(Boolean).join(" ・ ") : [ev.area,ev.prefecture].filter(Boolean).join(" ・ ");
+    chips+='<span class="tl-lp-chip" data-tl-prof="venue" data-tl-name="'+esc(ev.venue)+'">'+esc(ev.venue)+(area? "（"+esc(area)+"）" : "")+'</span>';
+  }
+  var org=(ev.organizerName||"").trim();
+  if(org) chips+='<span class="tl-lp-chip" data-tl-prof="organizer" data-tl-name="'+esc(org)+'">主催：'+esc(org)+'</span>';
+  var period=(ev.dateEnd && ev.dateEnd>ev.date)? '<div class="tl-lp-period">公演期間：'+esc(dateLabel(ev))+'</div>' : "";
+  return '<div class="tl-lp-extra">'+period
+    + (chips? '<div class="tl-lp-chips">'+chips+'</div>' : "")
+    + '<span class="tl-lp-open" role="button" tabindex="0" data-tl-lp-open="'+esc(String(ev.id))+'">イベントページで開く ›</span></div>';
+}
 function tlBodyHTML(ev, titleTag){
   return '<div class="tl-body">'
     + '<div class="tl-date">'+esc(dateLabel(ev))+(ev.timeLabel?' '+esc(ev.timeLabel):"")+'</div>'
@@ -29296,7 +29351,7 @@ function tlBodyHTML(ev, titleTag){
     + (ev.venue? '<p class="tl-venue">'+esc(ev.venue)+vsChipHTML(ev)+'</p>' : "")
     + (ev._perfList.length? '<p class="tl-perfs">'+esc(ev._perfList.join("、"))+'</p>' : "")
     + tlChipsHTML(ev)
-    + tlProfLinksHTML(ev)
+    + (kgTlLpOn(ev)? kgTlLpExtraHTML(ev) : tlProfLinksHTML(ev))
     + '</div>';
 }
 function tlSegsHTML(){
@@ -29320,7 +29375,7 @@ function tlSlideHTML(ev){
   var body=tlBodyHTML(ev, "h2");
   var pill='<button type="button" class="tl-more" data-tl-more="1">詳細を見る ›</button>';
   body=body.slice(0,-6)+pill+'</div>';
-  return '<section class="tl-slide story" aria-label="'+esc(ev.title)+'">'+tlSegsHTML()+tlMediaHTML(ev)+tlStoryHeadHTML(ev)+body+'</section>';
+  return '<section class="tl-slide story'+(kgTlLpOn(ev)? " tl-lp":"")+'" aria-label="'+esc(ev.title)+'">'+tlSegsHTML()+tlMediaHTML(ev)+tlStoryHeadHTML(ev)+body+'</section>';
 }
 function tlEndSlideHTML(){
   return '<section class="tl-slide story storyend">'+tlSegsHTML()+'<div class="tl-end"><h2>ここまでがタイムラインです</h2>'
@@ -29391,7 +29446,7 @@ function tlRenderFeed(){
   if(keepMe) feed.insertBefore(keepMe, feed.firstChild);
   var tlCards=feed.querySelector('[data-kg-tl-cards="1"]');
   kgFillChunked(tlCards, tlState.items, function(ev){
-    return '<button type="button" class="tl-fcard" data-tl-id="'+esc(String(ev.id))+'">'+tlAccountHeadHTML(ev)+tlMediaHTML(ev)+tlBodyHTML(ev, "h3")+'</button>';
+    return '<button type="button" class="tl-fcard'+(kgTlLpOn(ev)? " tl-lp":"")+'" data-tl-id="'+esc(String(ev.id))+'">'+tlAccountHeadHTML(ev)+tlMediaHTML(ev)+tlBodyHTML(ev, "h3")+'</button>';
   }, {first:12, step:12, after:function(g){ kgFixAspectBoxes(g); }, done:function(g){
     g.insertAdjacentHTML("afterend", '<div class="tl-feed-end"><p>ここまでがタイムラインです（推し・お気に入り・好みから選んでいます）</p>'
       + '<button type="button" class="tl-post" data-tl-post="1">＋ 投稿する（新規登録・修正）</button></div>');
@@ -34639,9 +34694,27 @@ function kgLpLinksHTML(p){
   if(p.t) h+='<a class="link-btn lb-tt" href="'+esc(p.t)+'" target="_blank" rel="noopener">TikTok</a>';
   return h? '<div class="link-row">'+h+'</div>' : "";
 }
+var kgLpDbCache={key:"", html:""};
+function kgLpUpcomingScan(match, ev){
+  /* v1135 軽量化: 全件filter+sortせず、走査しながら直近3件だけ保持する */
+  var best=[];
+  for(var i=0;i<allEvents.length;i++){
+    var x=allEvents[i];
+    if(!x || String(x.id)===String(ev.id) || isEnded(x) || !match(x)) continue;
+    var j=best.length;
+    while(j>0 && best[j-1].date>x.date) j--;
+    if(j<3){ best.splice(j,0,x); if(best.length>3) best.length=3; }
+  }
+  return best;
+}
 function kgLpDbHTML(ev){
   if(!kgLpDbOn() || !ev) return "";
   var local=kgLpLocalPrefs(ev.id);
+  /* v1135 軽量化: DB情報の集計は詳細／ページを開いた時だけ行い、
+     同じイベント・同じデータ世代では再計算しない（1件だけ保持）。
+     一覧・タイムラインの初期描画では呼ばれない */
+  var cacheKey=String(ev.id)+"|"+allEvents.length+"|"+(typeof profGen!=="undefined"? profGen:0)+"|"+JSON.stringify(local);
+  if(kgLpDbCache.key===cacheKey) return kgLpDbCache.html;
   var h="";
   if(local.dbArtists!==false && ev._perfList && ev._perfList.length){
     var cards=ev._perfList.map(function(name){
@@ -34658,7 +34731,7 @@ function kgLpDbHTML(ev){
   }
   if(local.dbVenue!==false && ev.venue){
     var vp=venueProfileFor(ev.venue);
-    var vup=kgLpUpcomingHTML(allEvents.filter(function(x){ return sameVenueFacility((x.venue||"").trim(), ev.venue); }), ev);
+    var vup=kgLpUpcomingHTML(kgLpUpcomingScan(function(x){ return sameVenueFacility((x.venue||"").trim(), ev.venue); }, ev), ev);
     if(vp || vup){
       var rows="";
       if(vp){ if(vp.ad) rows+='<dt>住所</dt><dd>'+esc(vp.ad)+'</dd>';
@@ -34674,7 +34747,7 @@ function kgLpDbHTML(ev){
   }
   if(local.dbOrganizer!==false && ev.organizerName){
     var op=organizerProfileFor(ev.organizerName);
-    var oup=kgLpUpcomingHTML(allEvents.filter(function(x){ return (x.organizerName||"").trim()===String(ev.organizerName).trim(); }), ev);
+    var oup=kgLpUpcomingHTML(kgLpUpcomingScan(function(x){ return (x.organizerName||"").trim()===String(ev.organizerName).trim(); }, ev), ev);
     if(op || oup){
       h+='<details class="lp-db" open><summary>主催者の情報（主催者DB）</summary><div class="lp-db-card">'
         + '<button type="button" class="venue-link lp-db-name" data-lp-organizer="'+esc(ev.organizerName)+'">'+esc(ev.organizerName)+'</button>'
@@ -34682,7 +34755,9 @@ function kgLpDbHTML(ev){
         + kgLpLinksHTML(op) + oup + '</div></details>';
     }
   }
-  return h? '<section class="lp-db-wrap" aria-label="データベース情報">'+h+'</section>' : "";
+  var out=h? '<section class="lp-db-wrap" aria-label="データベース情報">'+h+'</section>' : "";
+  kgLpDbCache={key:cacheKey, html:out};
+  return out;
 }
 function kgLpModalHTML(ev){
   /* 従来通りパターンではモーダルに何も足さない（項目の重なり防止）。
@@ -34692,7 +34767,6 @@ function kgLpModalHTML(ev){
   return '<div class="lp-modal-acts">'
     + '<button type="button" class="mini-btn" data-lp-open="'+esc(ev.id)+'">イベントページで開く</button>'
     + '<button type="button" class="mini-btn" data-lp-edit="'+esc(ev.id)+'">ページ表示の編集</button>'
-    + (kgLpPattern()==="select"? '<button type="button" class="mini-btn" data-lp-select-toggle="'+esc(ev.id)+'">'+(((typeof prefs!=="undefined" && prefs && (prefs.lpSelectIds||[]).map(String).indexOf(String(ev.id))>=0))? "個別指定を外す" : "個別指定する")+'</button>' : "")
     + (kgLpPattern()==="select"
         ? '<button type="button" class="mini-btn" data-lp-select-toggle="'+esc(ev.id)+'">'+(sel? "ページ表示の個別指定を外す" : "このイベントをページ表示にする")+'</button>'
         : "")
@@ -34780,6 +34854,7 @@ function kgLpPageHTML(ev){
     + '<div class="lp-topbar"><button type="button" class="mini-btn" data-lp-back>‹ 戻る</button>'
     + '<span class="lp-acts"><button type="button" class="mini-btn" data-lp-modal="'+esc(ev.id)+'">詳細モーダルで開く</button>'
     + '<button type="button" class="mini-btn" data-lp-edit="'+esc(ev.id)+'">ページ表示の編集</button>'
+    + '<button type="button" class="mini-btn" data-detail-settings="'+esc(ev.id)+'">表示設定</button>'
     + '<button type="button" class="mini-btn" data-lp-share="'+esc(ev.id)+'">共有</button></span></div>'
     + media
     + '<div class="lp-in"><span class="cat-chip" style="background:'+esc(catColor(ev.category))+'">'+esc(ev.category||"イベント")+'</span>'
@@ -34911,8 +34986,8 @@ function kgLpSettingsHTML(togRow){
   h+=togRow("detaildb", "詳細・ページにDB情報を表示", "出演者・会場・主催者の紹介・公式リンク・今後の予定を、折りたたみで出します", prefs.detailDbOff!==true);
   h+='<div class="set-sub" style="padding:8px 2px 2px">イベント詳細の表示パターン</div>';
   [["legacy","従来通り","詳細モーダルは今まで通りの項目・デザインです。DB情報とイベントページ入口はモーダルに出ません（ページ表示の編集は残ります）"],
-   ["all","全部適用","全イベントをイベントページ（LP）で開き、詳細とページにDB情報を載せます"],
-   ["select","イベントページ・LP（特定のイベントだけ）","選んだ条件に合うイベントだけイベントページで開き、それ以外は従来通りのモーダルです"]].forEach(function(o){
+   ["all","全部適用","全イベントをイベントページ（LP）で開き、詳細・ページ・タイムラインのカードにDB情報と大きいポスターを載せます"],
+   ["select","イベントページ・LP（特定のイベントだけ）","選んだ条件に合うイベントだけイベントページで開き、タイムラインでもそのカードだけ新しい見せ方になります。それ以外は従来通りです"]].forEach(function(o){
     h+='<button type="button" class="set-row" data-set-lppattern="'+o[0]+'"><span>'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+((kgLpPattern()===o[0])?'<span class="set-state on">選択中</span>':"")+'</button>';
   });
   if(kgLpPattern()==="select"){
@@ -34963,8 +35038,9 @@ function kgLpSettingsHTML(togRow){
 if(typeof document!=="undefined" && !window.__kgLpWired){
   window.__kgLpWired=true;
   document.addEventListener("click", function(e){
-    var b=e.target && e.target.closest ? e.target.closest("[data-lp-open],[data-lp-edit],[data-lp-back],[data-lp-tab],[data-lp-ev],[data-lp-artist],[data-lp-venue],[data-lp-organizer],[data-lp-modal],[data-lp-share],[data-lp-select-toggle]") : null;
+    var b=e.target && e.target.closest ? e.target.closest("[data-lp-open],[data-lp-edit],[data-lp-back],[data-lp-tab],[data-lp-ev],[data-lp-artist],[data-lp-venue],[data-lp-organizer],[data-lp-modal],[data-lp-share],[data-lp-select-toggle],[data-detail-settings]") : null;
     if(!b) return;
+    if(b.hasAttribute("data-detail-settings")){ var ev0=kgLpEvById(b.getAttribute("data-detail-settings")) || currentEv; kgDetailSettingsOpen(ev0); return; }
     if(b.hasAttribute("data-lp-back")){ kgLpBack(); return; }
     if(b.hasAttribute("data-lp-tab")){ kgLpTab=b.getAttribute("data-lp-tab"); render(); return; }
     if(b.hasAttribute("data-lp-open")){ var ev1=kgLpEvById(b.getAttribute("data-lp-open")); if(ev1){ closeModal(); openEventPage(ev1); } return; }
@@ -34994,6 +35070,89 @@ if(typeof document!=="undefined" && !window.__kgLpWired){
     if(b.hasAttribute("data-lp-artist")){ closeModal(); openDirDetail("artist", b.getAttribute("data-lp-artist")); return; }
     if(b.hasAttribute("data-lp-venue")){ closeModal(); openDirDetail("venue", b.getAttribute("data-lp-venue")); return; }
     if(b.hasAttribute("data-lp-organizer")){ closeModal(); openDirDetail("organizer", b.getAttribute("data-lp-organizer")); return; }
+  });
+}
+
+/* v1135: 表示設定は設定画面の中ではなくイベント詳細（モーダル／ページ）の中に
+   新設する（Kota訂正 2026-12-18）。値は既存設定と同一で、設定画面側の
+   「イベント詳細・ページ設定」とどちらで変えても反映される */
+function kgDetailSettingsHTML(){
+  function togRow(key, main, sub, on){
+    return '<button type="button" class="set-row" aria-pressed="'+!!on+'" data-set-tog="'+key+'"><span>'+esc(main)+'<span class="set-sub">'+esc(sub)+'</span></span><span class="set-state'+(on?" on":"")+'">'+(on?"オン":"オフ")+'</span></button>';
+  }
+  var h=kgLpSettingsHTML(togRow);
+  var cur=(prefs.skinBySurface && prefs.skinBySurface.detail) || "";
+  h+='<div class="set-sec">スキン（イベント詳細の面）</div>';
+  h+='<div style="font-size:12.5px;color:var(--muted);line-height:1.6;margin:0 2px 8px">詳細モーダルとイベントページの見た目です。標準では従来通りのモーダル表示です。詳細の幅（スマホは画面内／PCは640px上限）はスキンでも変わりません。</div>';
+  h+='<div style="display:flex;align-items:center;gap:8px;margin-top:8px"><span style="flex:none;font-size:13px;font-weight:700;min-width:9.5em">イベント詳細</span>'
+    +'<select data-detail-skin-select="detail" aria-label="イベント詳細のスキン" style="flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font:inherit;font-size:13.5px">'
+    +'<option value=""'+(cur===""?" selected":"")+'>全体と同じ</option>';
+  (typeof KG_SKIN_BUILTINS!=="undefined"? KG_SKIN_BUILTINS : []).forEach(function(sk){ h+='<option value="'+esc(sk.id)+'"'+(cur===sk.id?" selected":"")+'>'+esc(sk.name)+'</option>'; });
+  (typeof kgSkinCustomList==="function"? kgSkinCustomList() : []).forEach(function(sk){ var k="custom:"+sk.id; h+='<option value="'+esc(k)+'"'+(cur===k?" selected":"")+'>'+esc(sk.name)+'（自作）</option>'; });
+  h+='</select></div>';
+  return h;
+}
+function kgDetailSettingsOpen(ev){
+  var old=document.getElementById("kgDetailSettings"); if(old) old.remove();
+  var wrap=document.createElement("div");
+  wrap.id="kgDetailSettings"; wrap.className="lp-editor-overlay";
+  function paint(keepScroll){
+    var sc=keepScroll? wrap.scrollTop : 0;
+    wrap.innerHTML='<div class="lp-editor" role="dialog" aria-label="イベント詳細の表示設定">'
+      + '<div class="lp-topbar"><b>表示設定</b><button type="button" class="mini-btn" data-detail-settings-close>閉じる</button></div>'
+      + '<p class="lp-ed-note">イベント詳細とイベントページ（LP）・タイムラインの見せ方の設定です。設定画面の「イベント詳細・ページ設定」と同じ値で、どちらで変えても反映されます。</p>'
+      + kgDetailSettingsHTML()
+      + '</div>';
+    wrap.scrollTop=sc;
+  }
+  function refreshUnder(){
+    if(view==="eventpage") render();
+    else if(ev && currentEv && String(currentEv.id)===String(ev.id) && els.overlay.classList.contains("open")) openModal(ev);
+  }
+  paint(false);
+  document.body.appendChild(wrap);
+  wrap.addEventListener("change", function(e){
+    var sel=e.target && e.target.closest ? e.target.closest("[data-detail-skin-select]") : null;
+    if(sel){ e.stopPropagation(); if(typeof kgSkinSelectForSurface==="function") kgSkinSelectForSurface("detail", sel.value); paint(true); refreshUnder(); }
+  });
+  wrap.addEventListener("click", function(e){
+    e.stopPropagation();
+    if(e.target===wrap || (e.target.closest && e.target.closest("[data-detail-settings-close]"))){ wrap.remove(); refreshUnder(); return; }
+    var t=e.target.closest ? e.target : null; if(!t) return;
+    var lpp=t.closest("[data-set-lppattern]");
+    if(lpp){ var pat=lpp.getAttribute("data-set-lppattern"); prefs.detailDisplayPattern=["legacy","all","select"].indexOf(pat)>=0? pat:"legacy"; prefs.detailOpenMode=prefs.detailDisplayPattern==="all"? "page":"modal"; if(prefs.detailDisplayPattern!=="legacy") prefs.eventPageOff=false; savePrefs(); paint(true); return; }
+    var lsg=t.closest("[data-lp-sel-genre]");
+    if(lsg){ var gk=lsg.getAttribute("data-lp-sel-genre"); prefs.lpSelectGenres=prefs.lpSelectGenres||[]; var gi=prefs.lpSelectGenres.indexOf(gk); if(gi>=0) prefs.lpSelectGenres.splice(gi,1); else prefs.lpSelectGenres.push(gk); savePrefs(); paint(true); return; }
+    var lsf=t.closest("[data-lp-sel-flag]");
+    if(lsf){ if(lsf.getAttribute("data-lp-sel-flag")==="fav") prefs.lpSelectFav=!prefs.lpSelectFav; else prefs.lpSelectOshi=!prefs.lpSelectOshi; savePrefs(); paint(true); return; }
+    var lsc=t.closest("[data-lp-sel-cat]");
+    if(lsc){ var cc=lsc.getAttribute("data-lp-sel-cat"); prefs.lpSelectCats=prefs.lpSelectCats||[]; var ci=prefs.lpSelectCats.indexOf(cc); if(ci>=0) prefs.lpSelectCats.splice(ci,1); else prefs.lpSelectCats.push(cc); savePrefs(); paint(true); return; }
+    if(t.closest("[data-lp-sel-clear]")){ prefs.lpSelectIds=[]; savePrefs(); paint(true); return; }
+    var cmv=t.closest("[data-set-calmode]");
+    if(cmv){ var cm=cmv.getAttribute("data-set-calmode"); prefs.detailCalMode=["show","hideSwitch","hide"].indexOf(cm)>=0? cm:"show"; prefs.detailCalOff=(prefs.detailCalMode==="hide"); savePrefs(); paint(true); return; }
+    var dps=t.closest("[data-set-partstyle]");
+    if(dps){ var pv=dps.getAttribute("data-set-partstyle"); prefs.partStyle=["merge","split"].indexOf(pv)>=0? pv : "asis"; savePrefs(); paint(true); return; }
+    var tg=t.closest("[data-set-tog]");
+    if(tg){
+      var k=tg.getAttribute("data-set-tog");
+      if(k==="detailmap") prefs.detailMapOff=!prefs.detailMapOff;
+      else if(k==="mawari") prefs.mawariOff=!prefs.mawariOff;
+      else if(k==="detailtt") prefs.detailTtOff=!prefs.detailTtOff;
+      else if(k==="detailview") prefs.detailViewChipsOff=!prefs.detailViewChipsOff;
+      else if(k==="detailperf") prefs.detailPerfOff=!prefs.detailPerfOff;
+      else if(k==="detailrelated") prefs.detailRelatedOff=!prefs.detailRelatedOff;
+      else if(k==="detailnote") prefs.detailLognoteOff=!prefs.detailLognoteOff;
+      else if(k==="entitycard") prefs.entityCardOff=(prefs.entityCardOff!==true);
+      else if(k==="gcal") prefs.gcalOff=(prefs.gcalOff!==true);
+      else if(k==="poster"){ prefs.posterView=!prefs.posterView; if(typeof kgPosterApply==="function") kgPosterApply(); }
+      else if(k==="periodcard") prefs.periodCardOff=!prefs.periodCardOff;
+      else if(k==="eventpage") prefs.eventPageOff=!prefs.eventPageOff;
+      else if(k==="detaildb") prefs.detailDbOff=!prefs.detailDbOff;
+      else if(k==="lptabs") prefs.lpTabsOff=!prefs.lpTabsOff;
+      else if(k==="lpposter") prefs.lpPosterOff=!prefs.lpPosterOff;
+      else return;
+      savePrefs(); paint(true); return;
+    }
   });
 }
 /* KG-EVENTPAGE-END */
@@ -36403,8 +36562,10 @@ function refreshTlLogin(){
         var postBtn = e.target && e.target.closest ? e.target.closest("[data-tl-post]") : null;
         var again = e.target && e.target.closest ? e.target.closest("[data-tl-again]") : null;
         var moreBtn = e.target && e.target.closest ? e.target.closest("[data-tl-more]") : null;
+        var lpBtn = e.target && e.target.closest ? e.target.closest("[data-tl-lp-open]") : null;
         /* チップ等の明確な対象は、長く触れていても受け付ける（自動送りは押下中に止まっている） */
-        if((prof || postBtn || again || moreBtn) && dt<5000){
+        if((prof || postBtn || again || moreBtn || lpBtn) && dt<5000){
+          if(lpBtn){ if(tlState.idx<tlState.items.length && typeof openEventPage==="function"){ if(tlState.timer) clearTimeout(tlState.timer); openEventPage(tlState.items[tlState.idx]); } return; }
           if(prof){ tlOpenProfile(prof.getAttribute("data-tl-prof"), prof.getAttribute("data-tl-name")); return; }
           if(postBtn){ tlOpenPost(); return; }
           if(moreBtn){ if(tlState.idx<tlState.items.length) tlOpenDetail(tlState.items[tlState.idx]); return; }
@@ -36428,7 +36589,7 @@ function refreshTlLogin(){
     stage.addEventListener("click", function(e){
       if(prefs.tlMode==="feed") return;
       if(window.__tlPtrNavAt && Date.now()-window.__tlPtrNavAt<400) return;
-      if(e.target && e.target.closest && e.target.closest("[data-tl-prof],[data-tl-post],[data-tl-again],[data-tl-more],button,a")) return;
+      if(e.target && e.target.closest && e.target.closest("[data-tl-prof],[data-tl-post],[data-tl-again],[data-tl-more],[data-tl-lp-open],button,a")) return;
       var slideEl=stage.querySelector(".tl-slide");
       var r=(slideEl||stage).getBoundingClientRect();
       if(!r.width) return;
@@ -36444,6 +36605,11 @@ function refreshTlLogin(){
       if(prof){ tlOpenProfile(prof.getAttribute("data-tl-prof"), prof.getAttribute("data-tl-name")); return; }
       var postBtn = e.target && e.target.closest ? e.target.closest("[data-tl-post]") : null;
       if(postBtn){ tlOpenPost(); return; }
+      var lpOpen = e.target && e.target.closest ? e.target.closest("[data-tl-lp-open]") : null;
+      if(lpOpen){ var lw=lpOpen.getAttribute("data-tl-lp-open"), lf=null;
+        for(var li=0;li<tlState.items.length;li++){ if(String(tlState.items[li].id)===lw){ lf=tlState.items[li]; break; } }
+        if(lf && typeof openEventPage==="function"){ if(tlState.timer) clearTimeout(tlState.timer); openEventPage(lf); }
+        return; }
       var card = e.target && e.target.closest ? e.target.closest("[data-tl-id]") : null;
       if(!card) return;
       var want=card.getAttribute("data-tl-id"), found=null;

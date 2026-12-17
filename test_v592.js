@@ -999,6 +999,27 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     var opts=G2.catOpts(G2.def("stage"), [{category:"舞台・その他",subCategories:["演劇"],title:"a"}]);
     eq("cat options drop zero", opts.map(function(o){return o.key;}), ["演劇"]);
   })();
+  /* v1135 detail in-panel settings + timeline lp pattern */
+  (function(){
+    ok("dset entry in modal", html.indexOf("data-detail-settings=")>=0);
+    ok("dset entry label", (html.match(/表示設定/g)||[]).length>=4);
+    ok("dset panel reuses settings html", html.indexOf("kgDetailSettingsHTML")>=0 && html.indexOf("h=kgLpSettingsHTML(togRow)")>=0);
+    ok("dset skin detail select", html.indexOf('data-detail-skin-select="detail"')>=0 && html.indexOf('kgSkinSelectForSurface("detail", sel.value)')>=0);
+    ok("dset panel stops propagation", html.indexOf('wrap.id="kgDetailSettings"')>=0);
+    ok("dset refresh under on close", html.indexOf("refreshUnder")>=0);
+    ok("tl lp gated by pattern", html.indexOf("function kgTlLpOn(ev)")>=0 && html.indexOf("kgLpShouldPage(ev)")>=0);
+    ok("tl lp card class", html.indexOf("tl-fcard")>=0 && html.indexOf("kgTlLpOn(ev)? \" tl-lp\"")>=0);
+    ok("tl lp poster ratio", html.indexOf(".tl-fcard.tl-lp .tl-media{aspect-ratio:4/5}")>=0);
+    ok("tl lp db chips", html.indexOf("tl-lp-chip")>=0 && html.indexOf("公演期間：")>=0);
+    ok("tl lp open link", html.indexOf("data-tl-lp-open")>=0 && html.indexOf("イベントページで開く ›")>=0);
+    ok("tl legacy body unchanged path", html.indexOf("kgTlLpOn(ev)? kgTlLpExtraHTML(ev) : tlProfLinksHTML(ev)")>=0);
+    ok("tl chunked render kept", html.indexOf("kgFillChunked(tlCards, tlState.items")>=0);
+    ok("perf db cache", html.indexOf("kgLpDbCache")>=0 && html.indexOf("kgLpUpcomingScan")>=0);
+    ok("perf tl判定cache", html.indexOf("kgTlLpCache")>=0 && html.indexOf("WeakMap")>=0);
+    ok("tl skin timeline vars", html.indexOf("--skin-timeline-accent")>=0);
+    eq("modal max-width still 4 (v1135)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
+    eq("lp select toggle once", (html.match(/ページ表示の個別指定を外す/g)||[]).length, 1);
+  })();
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
   var vm=html.match(/__kgShell='(v\d+)'/), cm=pwa.match(/CACHE_NAME=CACHE_PREFIX\+'(v\d+)'/);
