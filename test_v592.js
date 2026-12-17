@@ -256,6 +256,16 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   ok("no vertical profile button stacks", html.indexOf('<div style="margin-top:10px"><button class="modal-fav" type="button" id="detailListBtn">')<0 && html.indexOf('<div style="margin-top:10px"><button class="modal-fav" type="button" id="detailProfEditBtn">')<0);
   ok("prof main contrast", contrast("#ffffff","#c62828")>=4.5 && contrast("#ffffff","#6a1b9a")>=4.5);
   ok("prof sub contrast", contrast("#5f666e","#ffffff")>=4.5 && contrast("#5f666e","#f6f6f4")>=4.5 && contrast("#a7adb5","#1e2126")>=4.5 && contrast("#a7adb5","#131518")>=4.5);
+  /* perf v1114: home scans cached, html guards, timers thinned, PWA blur/SW */
+  ok("home cache helper", html.indexOf("function kgCachedHome(key, fn)")>=0 && html.indexOf("function kgHomeSig()")>=0);
+  ok("signage cached", html.indexOf('kgCachedHome("signage", buildSignageDataInner)')>=0);
+  ok("shelves cached", html.indexOf('kgCachedHome("reco"')>=0 && html.indexOf('kgCachedHome("rank"')>=0 && html.indexOf('kgCachedHome("followSug", buildFollowSuggestions)')>=0 && html.indexOf('kgCachedHome("forYou"')>=0 && html.indexOf('kgCachedHome("oshiQuick"')>=0);
+  ok("html guard", html.indexOf("function kgSetHTML(el, html)")>=0 && html.indexOf("kgSetHTML(els.catChips,")>=0 && html.indexOf("kgSetHTML(els.recoGrid,")>=0);
+  ok("ui save change-only", html.indexOf("var ts=snap.ts; snap.ts=0;")>=0);
+  ok("img watch capped", html.indexOf("checked<24")>=0);
+  ok("pwa standalone no blur", html.indexOf("@media (display-mode:standalone){.bnav{")>=0 && html.indexOf("-webkit-backdrop-filter:none;backdrop-filter:none")>=0);
+  var pwaSrc=fs.readFileSync("pwa-worker.js","utf8");
+  ok("sw image reval throttled", pwaSrc.indexOf("imgRevalSeen")>=0 && pwaSrc.indexOf("imgRevalActive<2")>=0 && pwaSrc.indexOf("now-imgTrimLast<60000")>=0);
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
   var vm=html.match(/__kgShell='(v\d+)'/), cm=pwa.match(/CACHE_NAME=CACHE_PREFIX\+'(v\d+)'/);

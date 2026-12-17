@@ -2083,6 +2083,7 @@
   @media(min-width:700px){.kg-pick{align-items:center;padding:16px;box-sizing:border-box}.kg-pick-panel{width:min(880px,96vw);max-height:88dvh;border-radius:16px}}
   .kg-pick-list button{text-align:left;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);padding:11px 8px;font-size:14.5px;cursor:pointer;font-family:inherit}
   .kg-pick-list button span{color:var(--muted);font-size:12px;margin-left:8px}
+  @media (display-mode:standalone){.bnav{background:color-mix(in srgb, var(--surface) 96%, transparent);-webkit-backdrop-filter:none;backdrop-filter:none}}
   .bnav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));width:auto;max-width:min(94vw,720px);z-index:60;display:flex;gap:2px;background:color-mix(in srgb, var(--surface) 82%, transparent);-webkit-backdrop-filter:blur(16px) saturate(1.5);backdrop-filter:blur(16px) saturate(1.5);border:1px solid var(--line);border-radius:24px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.18);overflow-x:auto;scrollbar-width:none}
   .bnav::-webkit-scrollbar{display:none}
   .bnav button{flex:0 0 auto;border:0;background:transparent;color:var(--muted);font-size:11px;font-weight:700;padding:6px 9px 7px;min-height:52px;min-width:54px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;font-family:inherit}
@@ -2614,7 +2615,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1113';
+  window.__kgShell='v1114';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -2671,7 +2672,7 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
   }catch(e){}
   window.__kgLastStall=function(){ try{ return localStorage.getItem('kg_laststall_v1')||''; }catch(e){ return ''; } };
   window.__kgIsPanel=/[?&]kgpanel=/.test(location.search||'') && window.parent && window.parent!==window;
-  if(!window.__kgIsPanel) setInterval(function(){ if(document.hidden) return; try{ localStorage.setItem('kg_hb_v1', String(Date.now())); }catch(e){} }, 5000);
+  if(!window.__kgIsPanel) setInterval(function(){ if(document.hidden) return; try{ localStorage.setItem('kg_hb_v1', String(Date.now())); }catch(e){} }, 15000);
   /* 保存データの隔離: 形式が壊れている保存データは、アプリ本体が読み込む前に
      退避して初期状態で起動できるようにする（本体は消さず kg_quarantine_ に残す） */
   (function(){
@@ -2702,6 +2703,7 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
      状態を引きずらないための保険（アプリ本体が死んでも効くよう head 側に置く） */
   setInterval(function(){
     try{
+      if(document.hidden) return;
       var b=document.body; if(!b) return;
       if(b.style.overflow!=='hidden' && !b.classList.contains('filter-open')) return;
       var anyOpen=document.querySelector('.overlay.open, .lb.open, .ob-overlay.open, .sg-overlay.open, .tl-overlay.open, .psheet.open, .page-overlay.open, #kgChkOv, #kgPendingSheet, #kgCuratedSheet, .kg-pick.open, dialog[open]');
@@ -2719,7 +2721,7 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
       if(fp) fp.classList.add('hidden');
       diagPush('残っていたスクロールロックを自動解除しました');
     }catch(e){}
-  }, 2500);
+  }, 5000);
   function readMirrorBackup(){
     /* 復旧ワイプで DB ごと消す前に、お気に入り・推しの控え（local-mirror-v1）だけ退避する（v53） */
     return new Promise(function(res){
@@ -7848,15 +7850,63 @@ function activeFilterCount(){
   return n;
 }
 
+/* 軽量化 v1114: ホーム描画の全件走査（サイネージ集計・おすすめ・ランキング・
+   フォロー提案・今週・推しクイック等）は、データと利用者状態が同じ間は
+   結果が変わらない。render のたびに約12,000件を何度も走査・整列し直すと
+   PWA（iPhone）でタブ切替・検索・お気に入り操作のたびに引っかかるため、
+   署名が同じ間は前回結果を使い回す。署名にはデータ世代（allEvents の
+   差し替え）・日付・プロフィール世代・印/推し/フォロー/熱量/好みの状態を入れる */
+var kgHomeCache={};
+var kgHomeSigMemo=null;
+function kgSigSet(set){
+  var h=0,n=0;
+  if(set&&set.forEach) set.forEach(function(x){ n++; var v=parseInt(x,10); h=(h+(isNaN(v)? String(x).length*131 : v))%1000000007; });
+  return n+":"+h;
+}
+function kgHomeSig(){
+  if(kgHomeSigMemo) return kgHomeSigMemo;
+  try{
+    var pv=(typeof prefs!=="undefined"&&prefs)?prefs:{};
+    var sig=[todayStr(), (typeof profGen!=="undefined"?profGen:0), (typeof detailsState!=="undefined"?detailsState:""),
+      kgSigSet(typeof favEvents!=="undefined"?favEvents:null), kgSigSet(typeof wantEvents!=="undefined"?wantEvents:null),
+      kgSigSet(typeof intEvents!=="undefined"?intEvents:null), kgSigSet(typeof planIds!=="undefined"?planIds:null),
+      kgSigSet(typeof favPerfs!=="undefined"?favPerfs:null),
+      (typeof follows!=="undefined"&&follows)? follows.venues.join(",")+"|"+follows.organizers.join(",") : "",
+      (typeof savedWords!=="undefined")? savedWords.map(function(x){return (x.on?1:0)+":"+x.w;}).join(",") : "",
+      (typeof heatMap!=="undefined")? Object.keys(heatMap).length+":"+Object.keys(heatMap).reduce(function(a,k){return a+(heatMap[k]||0);},0) : "",
+      (typeof learnTotal==="function")? learnTotal() : 0,
+      (pv.cats||[]).join(","), (pv.artists||[]).join(","), (pv.prefs||[]).join(","), (pv.areas||[]).join(","),
+      pv.free?1:0, pv.weekend?1:0, pv.collab?1:0, pv.recoOff?1:0, pv.topBand||"", pv.weekShowAll===false?0:1, pv.weekShowMine===false?0:1,
+      pv.tickerMode||"",
+      (typeof calScope!=="undefined"?calScope:""), (typeof calActiveId!=="undefined"?calActiveId:""),
+      (typeof myCalendars!=="undefined"&&myCalendars)? myCalendars.length+":"+JSON.stringify(myCalendars).length : 0].join("|");
+    kgHomeSigMemo=sig;
+    return sig;
+  }catch(e){ return String(Date.now()); }
+}
+function kgCachedHome(key, fn){
+  var sig=kgHomeSig(), c=kgHomeCache[key];
+  if(c && c.src===allEvents && c.sig===sig) return c.val;
+  var val=fn();
+  kgHomeCache[key]={src:allEvents, sig:sig, val:val};
+  return val;
+}
+/* 同じHTMLなら innerHTML を触らない（画像の再デコード・レイアウト・
+   アニメーション再開を避ける）。棚・チップ等の毎render再構築対策 */
+function kgSetHTML(el, html){
+  if(!el) return false;
+  if(el._kgHtml===html) return false;
+  el._kgHtml=html; el.innerHTML=html; return true;
+}
 function renderChips(){
   /* 正規カテゴリ（CAT_ORDER・全28種）はイベント0件でも常に出す（ガイド本体と同仕様）。
      データにだけある正規外の値（旧表記など）は正規分の後ろに出現順で足す */
   var cats=kgAggregates().cats;
   if(activeCat!=="すべて" && cats.indexOf(activeCat)<0) activeCat="すべて";
-  els.catChips.innerHTML = cats.map(function(c){
+  kgSetHTML(els.catChips, cats.map(function(c){
     var dot = c==="すべて" ? "" : '<span class="dot" style="background:'+catColor(c)+'"></span>';
     return '<button class="chip" type="button" data-cat="'+esc(c)+'" aria-pressed="'+(activeCat===c)+'">'+dot+catIcon(c,15)+esc(c)+'</button>';
-  }).join("");
+  }).join(""));
 }
 
 /* ---------- filter panel ---------- */
@@ -10326,19 +10376,26 @@ window.evImgErr=evImgErr;
    一次情報元の予備URLがある画像は10秒でそちらへ切り替え（evImgErr経由）、
    無い画像は遅い経路（notion/jsdelivr）に限って1回だけ取り直す。
    予備が無い画像を強制的に失敗扱いにはしない（遅くても届く方がよい）。 */
+var kgImgWatchOff=0;
 function kgImgWatchTick(){
   try{
     var now=Date.now();
-    document.querySelectorAll("img[data-fbk]").forEach(function(img){
-      if(!img.isConnected || img.dataset.fbTried || img.complete) return;
+    var imgs=document.querySelectorAll("img[data-fbk]");
+    /* 全画像の位置取得（強制レイアウト）を1回24件までに抑え、続きは次回へ。
+       「もっと見る」で数百枚積み上がった画面でも15秒ごとに固まらない */
+    var checked=0, total=imgs.length;
+    for(var ii=0; ii<total && checked<24; ii++){
+      var img=imgs[(kgImgWatchOff+ii)%total];
+      if(!img.isConnected || img.dataset.fbTried || img.complete) continue;
+      checked++;
       var r=img.getBoundingClientRect();
-      if(r.bottom<-600 || r.top>(window.innerHeight||0)+600) return;
+      if(r.bottom<-600 || r.top>(window.innerHeight||0)+600) continue;
       var t0=Number(img.dataset.kgW0||0);
-      if(!t0){ img.dataset.kgW0=String(now); return; }
-      if(now-t0<10000) return;
+      if(!t0){ img.dataset.kgW0=String(now); continue; }
+      if(now-t0<10000) continue;
       var spec=(img.getAttribute("data-fbk")||"").split(":");
       var fb=(typeof fbUrlFor==="function")? fbUrlFor(spec[0], parseInt(spec[1]||"0",10)||0) : "";
-      if(fb && typeof eventImageFallbacksLoaded!=="undefined" && eventImageFallbacksLoaded){ evImgErr(img); return; }
+      if(fb && typeof eventImageFallbacksLoaded!=="undefined" && eventImageFallbacksLoaded){ evImgErr(img); continue; }
       if(!img.dataset.kgRetried){
         var src=img.getAttribute("src")||"";
         if(/notion\.so|cdn\.jsdelivr\.net|drive\.google\.com|googleusercontent\.com/.test(src)){
@@ -10346,7 +10403,8 @@ function kgImgWatchTick(){
           img.src=src+(src.indexOf("?")>=0?"&":"?")+"kgretry=1";
         }
       }
-    });
+    }
+    kgImgWatchOff=total? (kgImgWatchOff+Math.max(checked,1))%total : 0;
   }catch(e){}
 }
 setInterval(function(){ if(!document.hidden) kgImgWatchTick(); }, 15000);
@@ -11398,10 +11456,10 @@ function renderOshiBar(){
   /* タグの名前部分をタップすると、その推しだけの出演イベントに絞る（v104）。
      もう一度タップで全員表示に戻る。✕は従来どおり解除 */
   var oir=document.getElementById("oshiImgRow"); if(oir) oir.style.display=list.length? "" : "none";
-  els.oshiList.innerHTML = list.map(function(p){
+  kgSetHTML(els.oshiList, list.map(function(p){
     var on = oshiFocus===p;
     return '<span class="oshi-tag'+(on?" on":"")+'"><button type="button" class="oshi-name" data-oshi-focus="'+esc(p)+'" aria-pressed="'+on+'">★ '+esc(p)+'</button><button type="button" data-unoshi="'+esc(p)+'" aria-label="'+esc(p)+' を推しから外す">✕</button></span>';
-  }).join("");
+  }).join(""));
 }
 
 /* ---------- 一覧の分割表示（スマホで数千件を一度に描画しない） ---------- */
@@ -11930,6 +11988,7 @@ function kgSyncSearchingClass(){
   if(t) t.addEventListener("click", function(){ document.body.classList.toggle("kg-controls-open"); kgSyncSearchingClass(); });
 })();
 function render(){
+  kgHomeSigMemo=null;
   var _pt=(window.performance&&performance.now)?performance.now():0;
   if(window.__kgMark){ window.__kgMark('render'); try{ renderInner(); }catch(e){ kgRenderError('render', e); }finally{ window.__kgUnmark(); } }
   else { try{ renderInner(); }catch(e){ kgRenderError('render', e); } }
@@ -19121,10 +19180,14 @@ function renderHomeExtras(){
     var showOq = isHome && !searching && favPerfs.size>0;
     oq.classList.toggle("hidden", !showOq);
     if(showOq){
-      var td2=todayStr();
-      var todayN=allEvents.filter(function(ev){ return ev.date===td2 && hasOshi(ev); }).length;
-      var nx=null;
-      allEvents.forEach(function(ev){ if(ev.date>=td2 && !isEnded(ev) && hasOshi(ev)){ if(!nx || ev.date<nx.date || (ev.date===nx.date && (ev.startMin||99999)<(nx.startMin||99999))) nx=ev; } });
+      var oqRes=kgCachedHome("oshiQuick", function(){
+        var td2=todayStr();
+        var todayN=allEvents.filter(function(ev){ return ev.date===td2 && hasOshi(ev); }).length;
+        var nx=null;
+        allEvents.forEach(function(ev){ if(ev.date>=td2 && !isEnded(ev) && hasOshi(ev)){ if(!nx || ev.date<nx.date || (ev.date===nx.date && (ev.startMin||99999)<(nx.startMin||99999))) nx=ev; } });
+        return {todayN:todayN, nx:nx};
+      });
+      var todayN=oqRes.todayN, nx=oqRes.nx;
       var ot=document.getElementById("oshiQuickText");
       if(ot) ot.textContent=(todayN? ("今日の推し公演 "+todayN+"件") : "今日の推し公演はありません")+(nx? ("／次は "+fmtDate(nx.date)+"「"+(nx.title||"")+"」") : "");
     }
@@ -19133,20 +19196,22 @@ function renderHomeExtras(){
   if(fyS && fyL){
     var fyItems=[];
     if(isHome && !searching){
-      var td3=todayStr();
-      fyItems=allEvents.filter(function(ev){ return ev.date>=td3 && !isEnded(ev) && myCalKinds(ev).length>0; }).sort(function(a,b){ if(a.date!==b.date) return a.date<b.date? -1:1; var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin; return as-bs; }).slice(0, 10);
+      fyItems=kgCachedHome("forYou", function(){
+        var td3=todayStr();
+        return allEvents.filter(function(ev){ return ev.date>=td3 && !isEnded(ev) && myCalKinds(ev).length>0; }).sort(function(a,b){ if(a.date!==b.date) return a.date<b.date? -1:1; var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin; return as-bs; }).slice(0, 10);
+      });
     }
     fyS.classList.toggle("hidden", !fyItems.length);
     if(fyItems.length){
       var KINDL={fav:"お気に入り", want:"行きたい", int:"印", oshi:"推し", plan:"回しプラン", follow:"フォロー中"};
       var WDS="日月火水木金土";
-      fyL.innerHTML=fyItems.map(function(ev){
+      kgSetHTML(fyL, fyItems.map(function(ev){
         var d=new Date(ev.date+"T00:00:00"), wd=d.getDay();
         var ks=myCalKinds(ev).map(function(k){ return KINDL[k]||k; });
         if(ks.indexOf("推し")>=0){ var on2=oshiIn(ev).slice(0,2); if(on2.length) ks=["★"+on2.join("・")].concat(ks.filter(function(x){ return x!=="推し"; })); }
         var sub=(ev.timeLabel||"")+(ev.venue? ("　"+stripVenueSuffix(ev.venue)) : "");
         return '<button type="button" class="fy-row" data-fy-ev="' + esc(String(ev.id)) + '"><span class="fy-date"><span class="fy-md">' + (d.getMonth()+1) + '/' + d.getDate() + '</span><span class="fy-wd ' + (wd===0 ? 'sun' : wd===6 ? 'sat' : '') + '">' + WDS[wd] + '曜</span></span><span class="fy-main"><span class="fy-title">' + esc(ev.title||'') + '<span class="fy-badges">' + esc(ks.join('・')) + '</span></span><span class="fy-sub">' + esc(sub) + '</span></span></button>';
-      }).join("");
+      }).join(""));
     }
   }
   if(els.genreSuggest){
@@ -19168,7 +19233,7 @@ function renderHomeExtras(){
     var showShelf = isHome && !searching && activeCat==="すべて" && selCats.size===0 && !prefs.recoOff && (hasPrefSelection() || learnTotal()>0);
     els.recoShelf.classList.toggle("hidden", !showShelf);
     if(showShelf){
-      var recos=allEvents.filter(function(ev){ return !isEnded(ev); })
+      var recos=kgCachedHome("reco", function(){ return allEvents.filter(function(ev){ return !isEnded(ev); })
         .map(function(ev){ return {ev:ev, s:scoreEvent(ev)}; })
         .sort(function(a,b){
           if(b.s!==a.s) return b.s-a.s;
@@ -19176,11 +19241,11 @@ function renderHomeExtras(){
           var as=a.ev.startMin==null?99999:a.ev.startMin, bs=b.ev.startMin==null?99999:b.ev.startMin;
           return as-bs;
         })
-        .slice(0,8);
-      els.recoGrid.innerHTML=recos.map(function(r){ return cardHTML(r.ev); }).join("");
-      wireCardImages(els.recoGrid);
+        .slice(0,8); });
+      var recoChanged=kgSetHTML(els.recoGrid, recos.map(function(r){ return cardHTML(r.ev); }).join(""));
+      if(recoChanged) wireCardImages(els.recoGrid);
       /* おすすめカードに理由チップを差し込む（この棚のカードだけ） */
-      els.recoGrid.querySelectorAll(".card").forEach(function(card){
+      if(recoChanged) els.recoGrid.querySelectorAll(".card").forEach(function(card){
         var ev2=allEvents.find(function(x){ return String(x.id)===card.getAttribute("data-id"); });
         if(!ev2) return;
         var rs=recoReasonsFor(ev2, prefs);
@@ -19198,7 +19263,7 @@ function renderHomeExtras(){
     var showRank = isHome && !searching && activeCat==="すべて" && selCats.size===0 && !prefs.recoOff;
     var ranked=[];
     if(showRank){
-      ranked=allEvents.filter(function(ev){ return !isEnded(ev); })
+      ranked=kgCachedHome("rank", function(){ return allEvents.filter(function(ev){ return !isEnded(ev); })
         .map(function(ev){ var r=rankScore(ev); return {ev:ev, s:r.s, why:r.why}; })
         .filter(function(r){ return r.s>0; })
         .sort(function(a,b){
@@ -19207,21 +19272,21 @@ function renderHomeExtras(){
           var as=a.ev.startMin==null?99999:a.ev.startMin, bs=b.ev.startMin==null?99999:b.ev.startMin;
           return as-bs;
         })
-        .slice(0,10);
+        .slice(0,10); });
       showRank = ranked.length>=3;
     }
     els.rankShelf.classList.toggle("hidden", !showRank);
     if(showRank){
-      els.rankList.innerHTML=ranked.map(function(r,i){ return rankRowHTML(r.ev, i+1, r.why); }).join("");
+      kgSetHTML(els.rankList, ranked.map(function(r,i){ return rankRowHTML(r.ev, i+1, r.why); }).join(""));
     }
   }
   if(els.followShelf){
     /* おすすめフォローもトップページの初期表示だけ（おすすめ棚と同じ条件・同じオフ設定） */
     var showFollow = isHome && !searching && activeCat==="すべて" && selCats.size===0 && !prefs.recoOff;
-    var sugs = showFollow ? buildFollowSuggestions() : [];
+    var sugs = showFollow ? kgCachedHome("followSug", buildFollowSuggestions) : [];
     showFollow = showFollow && sugs.length>=3;
     els.followShelf.classList.toggle("hidden", !showFollow);
-    if(showFollow) els.followList.innerHTML=sugs.map(followRowHTML).join("");
+    if(showFollow) kgSetHTML(els.followList, sugs.map(followRowHTML).join(""));
   }
   if(els.ttfShelf){
     /* フォロー中のタイムテーブル（v432）: 終わったイベントは自動で消える。
@@ -19257,7 +19322,7 @@ function renderHomeExtras(){
     if(showPickup){
       if(!pickupCache || pickupCache.day!==todayStr()) pickupCache={day:todayStr(), picks:buildPickups()};
       showPickup = pickupCache.picks.length>0;
-      if(showPickup) els.pickupList.innerHTML=pickupCache.picks.map(function(p){ return pickupRowHTML(p.ev, p.why); }).join("");
+      if(showPickup) kgSetHTML(els.pickupList, pickupCache.picks.map(function(p){ return pickupRowHTML(p.ev, p.why); }).join(""));
     }
     els.pickupShelf.classList.toggle("hidden", !showPickup);
   }
@@ -26805,10 +26870,9 @@ function renderSignageChrome(){
   if(show){
     var t=sgEl("sgBannerText");
     if(t){
-      /* 反映待ち（この端末だけの送信分）は公開表示の集計に入れない（v57） */
-      var pub=allEvents.filter(function(ev){ return !ev._pending; });
-      var tc=pub.filter(isOngoing).length;
-      t.textContent="全"+pub.length.toLocaleString()+"件から、本日開催 "+tc.toLocaleString()+"件・今週末・新着・人気などを大画面で自動ローテーション表示します。";
+      /* 集計はキャッシュ済みサイネージデータから（毎renderの全件走査を避ける） */
+      var sd=buildSignageData();
+      t.textContent="全"+sd.total.toLocaleString()+"件から、本日開催 "+sd.todayCount.toLocaleString()+"件・今週末・新着・人気などを大画面で自動ローテーション表示します。";
     }
   }
   buildHomeTicker();
@@ -26944,6 +27008,9 @@ function buildTickerEvents(upcoming, horizon, today){
   return out;
 }
 function buildSignageData(){
+  return kgCachedHome("signage", buildSignageDataInner);
+}
+function buildSignageDataInner(){
   /* 反映待ち（この端末だけの送信分）はサイネージの集計・スライドに入れない（v57） */
   var src=allEvents.filter(function(ev){ return !ev._pending; });
   var upcoming=src.filter(function(ev){ return !isEnded(ev); });
@@ -27163,6 +27230,7 @@ function buildHomeWeek(){
   var dowT=new Date(today+"T00:00:00").getDay();
   var start=addDays(today, -((dowT-ws+7)%7));
   var end=addDays(start,6);
+  var hwRes=kgCachedHome("homeWeek:"+start+":"+end, function(){
   var counts={}, myCounts={};
   allEvents.forEach(function(ev){
     if(ev._pending) return;
@@ -27192,6 +27260,9 @@ function buildHomeWeek(){
       }
     }
   });
+  return {counts:counts, myCounts:myCounts};
+  });
+  var counts=hwRes.counts, myCounts=hwRes.myCounts;
   var DOWK=["日","月","火","水","木","金","土"];
   var html="";
   for(var i=0;i<7;i++){
@@ -33679,9 +33750,17 @@ function refreshTlLogin(){
     return {v:1, ts:Date.now(), view:view, q:query, cats:Array.from(selCats), scrollY:Math.round(window.scrollY||0), tl:tl, modalId:(typeof currentEv!=="undefined" && currentEv && els.overlay.classList.contains("open"))? String(currentEv.id) : null, dir:dir};
   }
   function kgUiSave(){
+    if(document.hidden && kgUiLast) return;
     if(localStorage.getItem(KG_UI_KEY) && !kgUiTouched) return;
     if(!kgUiRestored && localStorage.getItem(KG_UI_KEY)) return;
-    try{ var snap=kgUiSnapshot(); var s=JSON.stringify(snap); if(s!==kgUiLast){ kgUiLast=s; localStorage.setItem(KG_UI_KEY, s); kgUiSaveCount++; } }catch(e){}
+    try{
+      var snap=kgUiSnapshot();
+      /* ts は毎回変わるため、比較は ts を除いて行う。従来は4秒ごとに
+         必ず localStorage へ書いており、同期書き込みが引っかかりの元だった */
+      var ts=snap.ts; snap.ts=0;
+      var s=JSON.stringify(snap);
+      if(s!==kgUiLast){ kgUiLast=s; snap.ts=ts; localStorage.setItem(KG_UI_KEY, JSON.stringify(snap)); kgUiSaveCount++; }
+    }catch(e){}
   }
   if(!window.__kgIsPanel) setInterval(kgUiSave, 4000);
   window.addEventListener("pagehide", kgUiSave);

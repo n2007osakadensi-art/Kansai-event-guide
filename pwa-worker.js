@@ -10,7 +10,7 @@
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v1113';
+var CACHE_NAME=CACHE_PREFIX+'v1114';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
@@ -112,8 +112,13 @@ self.addEventListener('activate',function(event){
 var IMG_CACHE='kg-event-guide-imgcache-v1';
 var IMG_HOSTS=['www.notion.so','notion.so','storage.googleapis.com','pbs.twimg.com','prod-files-secure.s3.us-west-2.amazonaws.com','n2007osakadensi-art.github.io','cdn.jsdelivr.net'];
 var imgTrimBusy=false;
+var imgTrimLast=0;
 function trimImgCache(cache){
   if(imgTrimBusy)return;
+  /* keys() の全走査を毎回やらない（画像表示のたびに走っていた） */
+  var now=Date.now();
+  if(now-imgTrimLast<60000)return;
+  imgTrimLast=now;
   imgTrimBusy=true;
   cache.keys().then(function(keys){
     if(keys.length>500){
@@ -121,6 +126,32 @@ function trimImgCache(cache){
       return Promise.all(extra.map(function(k){return cache.delete(k);}));
     }
   }).catch(function(){}).then(function(){ imgTrimBusy=false; });
+}
+
+var imgRevalSeen={};
+var imgRevalQueue=[];
+var imgRevalActive=0;
+function imgRevalidate(cache,request){
+  return new Promise(function(resolve){
+    imgRevalQueue.push({cache:cache,request:request,resolve:resolve});
+    imgRevalPump();
+  });
+}
+function imgRevalPump(){
+  while(imgRevalActive<2 && imgRevalQueue.length){
+    var job=imgRevalQueue.shift();
+    imgRevalActive++;
+    (async function(){
+      try{
+        await new Promise(function(r){ setTimeout(r,3000); });
+        var r2=await fetch(job.request);
+        if(r2&&(r2.status===200||r2.type==='opaque')){ await job.cache.put(job.request,r2.clone()); trimImgCache(job.cache); }
+      }catch(e){}
+      imgRevalActive--;
+      job.resolve();
+      imgRevalPump();
+    })();
+  }
 }
 
 self.addEventListener('fetch',function(event){
@@ -136,10 +167,14 @@ self.addEventListener('fetch',function(event){
       if(hit){
         /* 差し替え反映（v615）: キャッシュを即返しつつ裏で取り直し、
            次に表示するときは新しい画像にする。従来はキャッシュ優先のみで、
-           同じURLのまま画像が差し替わっても端末に反映されなかった */
-        event.waitUntil((async function(){
-          try{ var r2=await fetch(request); if(r2&&(r2.status===200||r2.type==='opaque')){ await cache.put(request,r2.clone()); trimImgCache(cache); } }catch(e){}
-        })());
+           同じURLのまま画像が差し替わっても端末に反映されなかった。
+           v1114: 一覧スクロールで画像が何十枚も出るたびに全枚を裏で
+           取り直すと通信とキャッシュ書き込みが競合して引っかかるため、
+           同じURLはSW起動中1回だけ・同時2件まで・少し遅らせて取り直す */
+        if(!imgRevalSeen[request.url]){
+          imgRevalSeen[request.url]=1;
+          event.waitUntil(imgRevalidate(cache,request));
+        }
         return hit;
       }
       try{
