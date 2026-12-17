@@ -1794,6 +1794,11 @@
   .stage-venue-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
   .stage-venue-actions button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:800;cursor:pointer;touch-action:manipulation;max-width:100%}
   .stage-detail{margin:18px 0 0;border:1px solid var(--line);border-radius:14px;overflow:hidden;max-width:100%;box-sizing:border-box}
+  /* v1137 軽量化: ステージガイドの画面外カードは描画を省く（見た目不変） */
+  .stage-card{content-visibility:auto;contain-intrinsic-size:auto 200px}
+  .stage-venue-card{content-visibility:auto;contain-intrinsic-size:auto 120px}
+  .stage-tile{content-visibility:auto;contain-intrinsic-size:auto 90px}
+  .stage-cal-row{content-visibility:auto;contain-intrinsic-size:auto 56px}
   /* v1136: スマホ(699px以下)の関西ステージガイドは通常表示と同じ1列縦スクロール。
      ポスター2列・タイル2列・探し方2列で横に詰まって崩れて見えたため、
      カード列/棚/探し方/劇場/索引/月別をすべて1列にし、カードは
@@ -3034,7 +3039,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1136';
+  window.__kgShell='v1137';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -35260,12 +35265,13 @@ function renderThemeChrome(){
    劇場・劇団索引＋月別カレンダーで構成し、下の通常グリッドは「すべての公演」。
    データは既存掲載データの連動のみ。ランキング・販売導線の強調は入れない */
 var kgGenreSiteSig="";
+var kgGenreAggCache=null; /* v1137: 全件×全ジャンル判定の集計キャッシュ（検索・絞り込み変更では再計算しない） */
 function kgStageCardHTML(ev, def, today){
   var imgs=(typeof eventImageList==="function")? eventImageList(ev) : (ev.imageUrl? [ev.imageUrl] : []);
   var badge=kgGenreBadge(ev, def, today);
   var org=kgGenreHeadOf(ev, def);
   var media=imgs.length
-    ? '<img src="'+esc(kgThumbUrl(imgs[0],640))+'" alt="" loading="lazy" decoding="async">'
+    ? '<img src="'+esc(kgThumbUrl(imgs[0],(typeof window!=="undefined"&&window.innerWidth&&window.innerWidth<=699)?320:640))+'" alt="" loading="lazy" decoding="async">'
     : '<div class="stage-card-ph" style="background:'+esc(catColor(ev.category))+'"><span class="ph-cat">'+esc(ev.category||def.label)+'</span><span class="ph-sub">'+esc(fmtDate(ev.date))+'</span></div>';
   return '<button type="button" class="stage-card" data-stage-ev="'+esc(ev.id)+'" aria-label="'+esc(ev.title)+' の詳細を開く">'
     + '<span class="stage-card-media">'+media
@@ -35414,14 +35420,23 @@ function renderGenreChrome(){
     ? {start:document.activeElement.selectionStart, end:document.activeElement.selectionEnd} : null;
   if(sig===kgGenreSiteSig && site.innerHTML) return;
   kgGenreSiteSig=sig;
-  var counts={}, mine=[];
-  KG_GENRE_SUMMARIES.forEach(function(d2){ counts[d2.key]=0; });
-  allEvents.forEach(function(ev){
-    if(isEnded(ev)) return;
-    KG_GENRE_SUMMARIES.forEach(function(d2){ if(kgGenreHit(ev, d2)) counts[d2.key]++; });
-    if(kgGenreHit(ev, def)) mine.push(ev);
-  });
-  var secs=kgGenreSections(mine, def, today);
+  /* v1137: counts/mine/secs はデータ世代・日付・ジャンルが同じ間キャッシュする。
+     検索語・絞り込みの変更では全件判定をやり直さない（反映経路には触れない） */
+  var aggKey=def.key+"|"+today+"|"+allEvents.length+"|"+(window.__kgDataAt||0)+"|"+(showEnded?1:0);
+  var counts, mine, secs;
+  if(kgGenreAggCache && kgGenreAggCache.key===aggKey && kgGenreAggCache.src===allEvents){
+    counts=kgGenreAggCache.counts; mine=kgGenreAggCache.mine; secs=kgGenreAggCache.secs;
+  } else {
+    counts={}; mine=[];
+    KG_GENRE_SUMMARIES.forEach(function(d2){ counts[d2.key]=0; });
+    allEvents.forEach(function(ev){
+      if(isEnded(ev)) return;
+      KG_GENRE_SUMMARIES.forEach(function(d2){ if(kgGenreHit(ev, d2)) counts[d2.key]++; });
+      if(kgGenreHit(ev, def)) mine.push(ev);
+    });
+    secs=kgGenreSections(mine, def, today);
+    kgGenreAggCache={key:aggKey, src:allEvents, counts:counts, mine:mine, secs:secs};
+  }
   var ym=today.slice(0,7), np=ym.split("-"), ny=+np[0], nm=+np[1]+1;
   if(nm>12){ nm=1; ny++; }
   var nextYm=ny+"-"+(nm<10?"0":"")+nm;

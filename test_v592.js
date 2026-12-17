@@ -1045,6 +1045,19 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
       && html.indexOf("@media(min-width:1100px){.stage-tiles{grid-template-columns:repeat(5,minmax(0,1fr))}}")>=0);
     eq("modal max-width still 4 (v1136)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
   })();
+  /* v1137 PWA軽量化: ステージ集計キャッシュ・画面外描画省略・スマホ用サムネイル */
+  (function(){
+    ok("genre agg cache declared", html.indexOf("var kgGenreAggCache=null;")>=0);
+    ok("genre agg cache key", html.indexOf('var aggKey=def.key+"|"+today+"|"+allEvents.length')>=0
+      && html.indexOf("kgGenreAggCache.src===allEvents")>=0);
+    ok("genre agg cache store", html.indexOf("kgGenreAggCache={key:aggKey, src:allEvents, counts:counts, mine:mine, secs:secs};")>=0);
+    ok("stage card content-visibility", html.indexOf(".stage-card{content-visibility:auto;contain-intrinsic-size:auto 200px}")>=0);
+    ok("stage venue content-visibility", html.indexOf(".stage-venue-card{content-visibility:auto")>=0);
+    ok("stage cal content-visibility", html.indexOf(".stage-cal-row{content-visibility:auto")>=0);
+    ok("stage thumb mobile 320", html.indexOf("window.innerWidth<=699)?320:640")>=0);
+    ok("stage img lazy kept", html.indexOf('loading="lazy" decoding="async"')>=0);
+    eq("modal max-width still 4 (v1137)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
+  })();
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
   var vm=html.match(/__kgShell='(v\d+)'/), cm=pwa.match(/CACHE_NAME=CACHE_PREFIX\+'(v\d+)'/);
