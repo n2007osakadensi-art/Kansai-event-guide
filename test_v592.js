@@ -451,6 +451,81 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     var r3=sanitize("#modal .modal-in{max-width:500px}");
     ok("skin css inner width kept", r3.scoped.indexOf("max-width:500px")>=0);
   })();
+  /* skin surface groups + poster (v1123): per-surface simultaneous skins,
+     detail/timeline/myTT/plan surfaces, poster view, backward compat */
+  (function(){
+    var b0=html.indexOf("var KG_SKIN_BUILTINS="), b1=html.indexOf("function kgSkinIsStandard");
+    var m0=html.indexOf("function kgSkinMergeDevice"), m1=html.indexOf("function kgSkinApply(");
+    var g0=html.indexOf("var KG_SKIN_GROUPS="), g1=html.indexOf("function kgSkinApplySelected");
+    ok("skin compose extract", b0>=0 && b1>b0 && m0>=0 && m1>m0 && g0>=0 && g1>g0);
+    var code=html.slice(b0,b1)
+      +"function kgSkinIsStandard(skin){ return !skin || skin.id==='standard'; }\n"
+      +html.slice(m0,m1)+html.slice(g0,g1)
+      +"; return {builtins:KG_SKIN_BUILTINS, compose:kgSkinCompose, groups:KG_SKIN_GROUPS};";
+    var F=new Function(code)();
+    var byId={}; F.builtins.forEach(function(x){ byId[x.id]=x; });
+    var resolve=function(id){ return byId[id] || byId.standard; };
+    /* 後方互換: 面指定なしは全体スキンそのまま */
+    var plain=F.compose(byId.livehouse, {}, resolve, "phone");
+    eq("surface none keeps base", plain.id, "livehouse");
+    eq("surface none card live", plain.card.style, "live");
+    /* 面ごと上書きが全体より優先 */
+    var mix=F.compose(byId.livehouse, {card:"standard", timeline:"ticket", myttplan:"folder"}, resolve, "phone");
+    eq("surface mixed id", mix.id, "mixed");
+    eq("surface card standard wins", mix.card.style, "standard");
+    eq("surface card labelRows off", mix.card.labelRows, false);
+    eq("surface card style attr standard", mix.surfaces.card.style, "standard");
+    eq("surface detail keeps live", mix.surfaces.detail.style, "live");
+    eq("surface timeline ticket wins", mix.surfaces.timeline.style, "ticket");
+    eq("surface mytt folder wins", mix.surfaces.mytt.style, "folder");
+    eq("surface plan folder wins", mix.surfaces.plan.style, "folder");
+    /* 全体標準＋面だけ指定: 他の面は標準のまま */
+    var only=F.compose(byId.standard, {detail:"livehouse"}, resolve, "pc");
+    eq("surface only detail live", only.surfaces.detail.style, "live");
+    eq("surface only tt accent", only.surfaces.timetable.bg, "#e11d2e");
+    ok("surface only card untouched", !only.card || only.card.style!=="live");
+    /* surfaces 未指定のカスタムスキンでも面が補われる */
+    var custom={id:"cx",name:"x",colors:{surface:"#fff8e1",ink:"#26221a",muted:"#6d6455",line:"#e3d9c2",accent:"#d81b60",accentInk:"#ffffff"},card:{style:"folder",labelRows:true}};
+    var cmix=F.compose(byId.standard, {timeline:"custom:cx", myttplan:"custom:cx"}, function(id){ return id==="custom:cx"? custom : resolve(id); }, "phone");
+    eq("surface custom timeline synth", cmix.surfaces.timeline.style, "folder");
+    eq("surface custom timeline accent", cmix.surfaces.timeline.accent, "#d81b60");
+    eq("surface custom mytt synth", cmix.surfaces.mytt.style, "folder");
+    eq("surface custom tt synth", cmix.surfaces.timetable.style, "folder");
+    /* 組み込み全スキンが詳細/タイムライン/マイTT/回しの面を持つ（標準除く） */
+    F.builtins.filter(function(x){ return x.id!=="standard"; }).forEach(function(x){
+      ["detail","timeline","mytt","plan","checklist"].forEach(function(sn){
+        ok("builtin surface "+x.id+" "+sn, !!(x.surfaces && x.surfaces[sn] && x.surfaces[sn].style));
+      });
+    });
+    /* 設定・同期・プリセット対象（prefs正規化に含まれる） */
+    ok("prefs surface normalized", html.indexOf("p.skinBySurface={card:\"\",detail:\"\",timeline:\"\",myttplan:\"\",database:\"\"}")>=0
+      && html.indexOf("p.posterView=!!o.posterView")>=0);
+    ok("settings surface ui", html.indexOf("面ごとのスキン（同時設定）")>=0 && html.indexOf("data-skin-surface-select")>=0
+      && html.indexOf("ポスター表示（映画紹介風）")>=0);
+    var accountJs=fs.readFileSync("account.js","utf8");
+    ok("sync surface merge", accountJs.indexOf("skinBySurfaceAt")>=0 && accountJs.indexOf("'card','detail','timeline','myttplan','database'")>=0);
+    /* ポスター: オン時だけ属性、オフで現行。列数設定を尊重、遅延読み込み維持 */
+    ok("poster css gated", html.indexOf('body[data-poster="on"] .card-media{flex:none;max-width:none;margin:0;aspect-ratio:2/3')>=0
+      && html.indexOf('body[data-poster="on"]:not(.kg-in-panel):not([data-gridcols]) .grid')>=0
+      && html.indexOf("object-position:50% 18%")>=0);
+    ok("poster apply toggle", html.indexOf('document.body.setAttribute("data-poster","on")')>=0
+      && html.indexOf('document.body.removeAttribute("data-poster")')>=0);
+    ok("card lazy kept", html.indexOf('loading="lazy"')>=0);
+    /* スキン切替で検索索引を作り直さない */
+    var after=html.slice(html.indexOf("function kgSkinAfterSelect"), html.indexOf("function kgSkinAfterSelect")+400);
+    ok("skin switch no search rebuild", after.indexOf("buildSearch")<0 && after.indexOf("hay")<0);
+    /* ライブハウス風のコントラスト（白地） */
+    function lum(hex){ var c=[1,3,5].map(function(i){ var v=parseInt(hex.slice(i,i+2),16)/255; return v<=0.03928? v/12.92 : Math.pow((v+0.055)/1.055,2.4); }); return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2]; }
+    function ratio(a,b){ var x=lum(a),y=lum(b); return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05); }
+    ok("live contrast ink", ratio("#111111","#ffffff")>=4.5);
+    ok("live contrast red text", ratio("#c8102e","#ffffff")>=4.5);
+    ok("live contrast white on red", ratio("#ffffff","#c8102e")>=4.5);
+    ok("live contrast muted", ratio("#555555","#ffffff")>=4.5);
+    ok("live contrast soon badge", ratio("#ffffff","#c2410c")>=4.5);
+    /* 詳細幅ガード維持: 面スキンでも .modal 幅規則は増えない */
+    eq("modal max-width still 4", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
+    ok("poster detail no modal width", !/data-poster[^}]*\.modal\{[^}]*\b(max-)?width\s*:/.test(html));
+  })();
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
   var vm=html.match(/__kgShell='(v\d+)'/), cm=pwa.match(/CACHE_NAME=CACHE_PREFIX\+'(v\d+)'/);

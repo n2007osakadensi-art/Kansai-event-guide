@@ -993,6 +993,18 @@
       });
       prefs.skinByDevice=by; prefs.skinByDeviceAt=at;
     })();
+    /* 面ごとのスキン選択（v1123）も面ごとの変更時刻で比べる。
+       片方の端末で選んだ面を、古い状態の別端末の保存で消さないため */
+    (function(){
+      var lb=lp.skinBySurface||{}, cb=cp.skinBySurface||{}, la=lp.skinBySurfaceAt||{}, ca=cp.skinBySurfaceAt||{};
+      var by={}, at={};
+      ['card','detail','timeline','myttplan','database'].forEach(function(gk){
+        var lt2=Number(la[gk])||0, ct2=Number(ca[gk])||0;
+        if(ct2>lt2){ by[gk]=cb[gk]||''; at[gk]=ct2; }
+        else { by[gk]=lb[gk]||''; at[gk]=lt2; }
+      });
+      prefs.skinBySurface=by; prefs.skinBySurfaceAt=at;
+    })();
     prefs.stab750=!!(lp.stab750||cp.stab750);
     out.prefs=prefs;
     out.prefsMeta=prefsMeta;
