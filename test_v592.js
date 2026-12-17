@@ -281,6 +281,20 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   ok("clocks hidden guard", html.indexOf("if(!document.hidden) sgUpdateClock();")>=0 && html.indexOf("if(!document.hidden) tlUpdateClock();")>=0);
   ok("panel iframe lazy", html.indexOf('ifr.loading="lazy";')>=0);
   ok("scroll fx raf throttle", html.indexOf("window.__kgScrollFx")>=0);
+  /* perf v1116: tab render yields, dir build cache, chunked dir/grid,
+     group-count cache, dir search debounce, plan/prefs/ttf html guards */
+  ok("tab render scheduled", html.indexOf("function kgScheduleTabRender()")>=0 && html.indexOf("kgScheduleTabRender();")>=0);
+  ok("tab presync instant scroll", html.indexOf('syncBnav(nv);')>=0 && html.indexOf('window.scrollTo(0,0);\n    kgScheduleTabRender();')>=0);
+  ok("render cancels stale tab render", html.indexOf("kgTabRenderToken++;\n  kgHomeSigMemo=null;")>=0);
+  ok("dir build cache", html.indexOf("function kgDirBuildKey(kind)")>=0 && html.indexOf("function buildArtistsInner()")>=0 && html.indexOf("function buildVenuesInner()")>=0 && html.indexOf("_cc.src===allEvents")>=0);
+  ok("dir chunked fill", html.indexOf("function kgDirGroupedPieces(")>=0 && html.indexOf("function kgDirFill(pieces, noteHTML)")>=0 && html.indexOf("{first:60, step:120}")>=0);
+  ok("dir no sync 600-row innerHTML", html.indexOf("els.dirList.innerHTML=kgDirGroupedHTML(")<0 && html.indexOf("els.dirList.innerHTML=shownA.slice(0,dirCap)")<0 && html.indexOf("els.dirList.innerHTML=shown.slice(0,300)")<0);
+  ok("grid first paint chunked", html.indexOf("var firstN=Math.min(rowsMode?60:24, gridShown);")>=0 && html.indexOf("function kgGridFlushPending()")>=0);
+  ok("more flushes pending grid", html.indexOf("if(typeof kgGridFlushPending===\"function\") kgGridFlushPending();")>=0);
+  ok("expo chunked", html.indexOf("kgFillChunked(els.grid, currentList, _expoPiece, {first:24, step:48")>=0);
+  ok("group counts cached", html.indexOf("kgGroupCountsCache.list===currentList")>=0);
+  ok("dir search debounced", html.indexOf("kgDirSearchTimer=setTimeout(renderDir, 80);")>=0);
+  ok("plan prefs ttf html guards", html.indexOf("kgSetHTML(els.planBody, groupSlots(slots).map(")>=0 && html.indexOf("kgSetHTML(el, myttSec + framesSec +")>=0 && html.indexOf("var ttfChanged=kgSetHTML(els.ttfList,")>=0);
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
   var vm=html.match(/__kgShell='(v\d+)'/), cm=pwa.match(/CACHE_NAME=CACHE_PREFIX\+'(v\d+)'/);

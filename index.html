@@ -2625,7 +2625,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1115';
+  window.__kgShell='v1116';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -10769,7 +10769,19 @@ function buildDictRevMap(){
   dictRevMap={};
   Object.keys(dictByName).forEach(function(k){ (dictByName[k]||[]).forEach(function(word){ if(!dictRevMap[word]) dictRevMap[word]=k; }); });
 }
+var kgDirBuildCache={};
+function kgDirBuildKey(kind){
+  return kind+"|"+todayStr()+"|"+(typeof profGen!=="undefined"?profGen:0)+"|"+(typeof dictDataVer!=="undefined"?dictDataVer:0)
+    +"|"+(typeof detailsState!=="undefined"?detailsState:"")+"|"+(profilesLoaded?1:0);
+}
 function buildArtists(){
+  var _ck=kgDirBuildKey("artists"), _cc=kgDirBuildCache.artists;
+  if(_cc && _cc.src===allEvents && _cc.prof===artistProfiles && _cc.key===_ck) return _cc.val;
+  var _val=buildArtistsInner();
+  kgDirBuildCache.artists={src:allEvents, prof:artistProfiles, key:_ck, val:_val};
+  return _val;
+}
+function buildArtistsInner(){
   var idx=buildPerfIndex();
   var map={};
   allEvents.forEach(function(ev){
@@ -10812,6 +10824,13 @@ function buildArtists(){
   });
 }
 function buildVenues(){
+  var _ck=kgDirBuildKey("venues"), _cc=kgDirBuildCache.venues;
+  if(_cc && _cc.src===allEvents && _cc.prof===venueProfiles && _cc.key===_ck) return _cc.val;
+  var _val=buildVenuesInner();
+  kgDirBuildCache.venues={src:allEvents, prof:venueProfiles, key:_ck, val:_val};
+  return _val;
+}
+function buildVenuesInner(){
   var map={}, matchedProf={};
   allEvents.forEach(function(ev){
     var v=(ev.venue||"").trim(); if(!v) return;
@@ -10941,6 +10960,37 @@ function kgDirGroupedHTML(list, cap, levelsFn, rowFn){
   }
   return html;
 }
+/* 軽量化 v1116: DB一覧（最大600行）を一度に innerHTML へ入れると、タブ切替の
+   たびに数百行分のレイアウト・描画で固まる。見出し＋行を部品に分け、
+   先頭だけ即時、残りはアイドル時に分割して足す（表示内容・順序は従来通り） */
+function kgDirGroupedPieces(list, cap, levelsFn, rowFn){
+  var counts={};
+  list.forEach(function(it){ levelsFn(it).forEach(function(lv){ counts[lv.key]=(counts[lv.key]||0)+1; }); });
+  var pieces=[], lastKeys=[], shownRows=0;
+  for(var i=0;i<list.length && shownRows<cap;i++){
+    var levels=levelsFn(list[i]), h="";
+    for(var li=0;li<levels.length;li++){
+      if(lastKeys[li]!==levels[li].key){
+        var tag=li===0?"h3":li===1?"h4":"h5";
+        h+='<'+tag+' class="dir-group-h dir-h'+(li+1)+'"><span class="dir-h-arrow" aria-hidden="true">➤</span>'
+          +esc(levels[li].label)+'<span class="n">'+counts[levels[li].key].toLocaleString()+'件</span></'+tag+'>';
+        lastKeys[li]=levels[li].key;
+        for(var dj=li+1;dj<lastKeys.length;dj++) lastKeys[dj]=null;
+      }
+    }
+    pieces.push(h+rowFn(list[i]));
+    shownRows++;
+  }
+  return pieces;
+}
+function kgDirFill(pieces, noteHTML){
+  if(noteHTML) pieces=pieces.concat([noteHTML]);
+  els.dirList._kgFillSeq=(els.dirList._kgFillSeq||0)+1; /* 前回の分割描画の残りを無効化 */
+  els.dirList.innerHTML="";
+  els.dirList._kgHtml=null;
+  if(typeof kgFillChunked==="function") kgFillChunked(els.dirList, pieces, function(x){ return x; }, {first:60, step:120});
+  else els.dirList.innerHTML=pieces.join("");
+}
 function renderDir(){
   if(window.__kgMark){ window.__kgMark('dir'); try{ renderDirInner(); }catch(e){ kgRenderError('dir', e); }finally{ window.__kgUnmark(); } return; }
   try{ renderDirInner(); }catch(e){ kgRenderError('dir', e); }
@@ -11027,13 +11077,13 @@ function renderDirInner(){
         if(ca<0) ca=999; if(cb<0) cb=999;
         return ca!==cb ? ca-cb : a.i-b.i;
       }).map(function(x){ return x.it; });
-      els.dirList.innerHTML=kgDirGroupedHTML(groupedA, dirCap, function(it){
+      kgDirFill(kgDirGroupedPieces(groupedA, dirCap, function(it){
         var c=it.cat||"未分類・要確認"; return [{key:c,label:c}];
-      }, artistRowHTML)
-        + (shownA.length>dirCap ? '<p style="font-size:13px;color:var(--muted);text-align:center">カテゴリ順に先頭'+dirCap+'件まで表示しています。検索や絞り込みで探してください。</p>' : "");
+      }, artistRowHTML),
+        (shownA.length>dirCap ? '<p style="font-size:13px;color:var(--muted);text-align:center">カテゴリ順に先頭'+dirCap+'件まで表示しています。検索や絞り込みで探してください。</p>' : ""));
     } else {
-      els.dirList.innerHTML=shownA.slice(0,dirCap).map(artistRowHTML).join("")
-        + (shownA.length>dirCap ? '<p style="font-size:13px;color:var(--muted);text-align:center">'+(dirArtistSort==="count"?"上位":"先頭")+dirCap+'件まで表示しています。検索や絞り込みで探してください。</p>' : "");
+      kgDirFill(shownA.slice(0,dirCap).map(artistRowHTML),
+        (shownA.length>dirCap ? '<p style="font-size:13px;color:var(--muted);text-align:center">'+(dirArtistSort==="count"?"上位":"先頭")+dirCap+'件まで表示しています。検索や絞り込みで探してください。</p>' : ""));
     }
     return;
   }
@@ -11129,11 +11179,11 @@ function renderDirInner(){
       if(sla!==slb) return sla.localeCompare(slb,"ja");
       return a.i-b.i;
     }).map(function(x){ return x.it; });
-    els.dirList.innerHTML=kgDirGroupedHTML(groupedV, venueCap, kgVenueGroupLevels, venueRowHTML)
-      + (shown.length>venueCap ? '<p style="font-size:13px;color:var(--muted);text-align:center">地域・エリア順に先頭'+venueCap+'件まで表示しています。検索や都道府県・エリアで絞り込んでください。</p>' : "");
+    kgDirFill(kgDirGroupedPieces(groupedV, venueCap, kgVenueGroupLevels, venueRowHTML),
+      (shown.length>venueCap ? '<p style="font-size:13px;color:var(--muted);text-align:center">地域・エリア順に先頭'+venueCap+'件まで表示しています。検索や都道府県・エリアで絞り込んでください。</p>' : ""));
   } else {
-    els.dirList.innerHTML=shown.slice(0,300).map(venueRowHTML).join("")
-      + (shown.length>300 ? '<p style="font-size:13px;color:var(--muted);text-align:center">上位300件まで表示しています。検索や都道府県・エリアで絞り込んでください。</p>' : "");
+    kgDirFill(shown.slice(0,300).map(venueRowHTML),
+      (shown.length>300 ? '<p style="font-size:13px;color:var(--muted);text-align:center">上位300件まで表示しています。検索や都道府県・エリアで絞り込んでください。</p>' : ""));
   }
   renderVenueSuggest(shown);
 }
@@ -11679,11 +11729,18 @@ function kgGcalUrl(ev){
     +(loc? "&location="+encodeURIComponent(loc) : "")
     +(details? "&details="+encodeURIComponent(details) : "");
 }
+var kgGroupCountsCache={list:null, counts:{}};
 function gridChunkHTML(from, to){
   var html="";
   var groupOn=(typeof kgLiveGroupActive==="function" && kgLiveGroupActive());
   var groupCounts={};
-  if(groupOn) currentList.forEach(function(ev){ var g=kgLiveGroupKey(ev); groupCounts[g]=(groupCounts[g]||0)+1; });
+  if(groupOn){
+    /* 軽量化 v1116: グループ件数は一覧が同じ間は変わらない。分割描画の
+       たびに全件を数え直さない */
+    if(kgGroupCountsCache.list===currentList) groupCounts=kgGroupCountsCache.counts;
+    else { currentList.forEach(function(ev){ var g=kgLiveGroupKey(ev); groupCounts[g]=(groupCounts[g]||0)+1; });
+      kgGroupCountsCache={list:currentList, counts:groupCounts}; }
+  }
   var lastGroup=from>0 && currentList[from-1]? kgLiveGroupKey(currentList[from-1]) : null;
   for(var i=from;i<to;i++){
     if(groupOn){
@@ -11885,36 +11942,65 @@ function renderGrid(){
   if(view==="expo"){
     /* 特集ビューはグループ見出しを挟んで全件表示する（件数が小さい特集のため） */
     gridShown=currentList.length;
-    var html="", lastG=null;
-    currentList.forEach(function(ev){
-      var g=expoGroupOf(ev);
-      if(!g && ev.spOnly) g="SP";
-      if(g!==lastG){
-        if(g==="A") html+='<h3 class="expo-group-h">夢洲とアフター万博</h3>';
-        else if(g==="B") html+='<h3 class="expo-group-h">パビリオンの再展示・移設</h3>';
-        else if(g==="Dc") html+='<h3 class="expo-group-h">ミャクミャクがやってくる</h3><p class="expo-sub-h">参加確認（出演者欄に掲載があるもの）</p>';
-        else if(g==="Dm"){ if(lastG!=="Dc") html+='<h3 class="expo-group-h">ミャクミャクがやってくる</h3>'; html+='<p class="expo-sub-h">名前の言及のみ（参加は未確認）</p>'; }
-        else if(g==="C") html+='<h3 class="expo-group-h">万博記念公園・EXPOCITY</h3>';
-        else if(g==="E") html+='<h3 class="expo-group-h">万博関連のいろいろ</h3>';
-        else if(g==="SP") html+='<h3 class="expo-group-h">コラボ・関連情報</h3>';
-        lastG=g;
+    /* 特集も全件同期描画にしない（v1116）: 見出し＋カードを部品に分け、
+       先頭だけ即時、残りはアイドル時に分割して足す */
+    els.grid._kgFillSeq=(els.grid._kgFillSeq||0)+1;
+    els.grid.innerHTML="";
+    kgGridPending=null;
+    var _lastG2=null;
+    var _expoPiece=function(ev){
+      var g2=expoGroupOf(ev); if(!g2 && ev.spOnly) g2="SP";
+      var head="";
+      if(g2!==_lastG2){
+        if(g2==="A") head='<h3 class="expo-group-h">夢洲とアフター万博</h3>';
+        else if(g2==="B") head='<h3 class="expo-group-h">パビリオンの再展示・移設</h3>';
+        else if(g2==="Dc") head='<h3 class="expo-group-h">ミャクミャクがやってくる</h3><p class="expo-sub-h">参加確認（出演者欄に掲載があるもの）</p>';
+        else if(g2==="Dm"){ if(_lastG2!=="Dc") head='<h3 class="expo-group-h">ミャクミャクがやってくる</h3>'; head+='<p class="expo-sub-h">名前の言及のみ（参加は未確認）</p>'; }
+        else if(g2==="C") head='<h3 class="expo-group-h">万博記念公園・EXPOCITY</h3>';
+        else if(g2==="E") head='<h3 class="expo-group-h">万博関連のいろいろ</h3>';
+        else if(g2==="SP") head='<h3 class="expo-group-h">コラボ・関連情報</h3>';
+        _lastG2=g2;
       }
-      html+=cardHTML(ev);
-    });
-    els.grid.innerHTML=html;
-    wireCardImages(els.grid);
+      return head+cardHTML(ev);
+    };
+    if(typeof kgFillChunked==="function") kgFillChunked(els.grid, currentList, _expoPiece, {first:24, step:48, after:function(g){ wireCardImages(g); }});
+    else { els.grid.innerHTML=currentList.map(_expoPiece).join(""); wireCardImages(els.grid); }
     updateMore();
     return;
   }
   gridShown=Math.min(PAGE_SIZE, currentList.length);
-  if(kgListStyle()==="rows"){
-    els.grid.innerHTML=gridChunkRowsHTML(0, gridShown);
-    updateMore();
-    return;
-  }
-  els.grid.innerHTML=gridChunkHTML(0, gridShown);
-  wireCardImages(els.grid);
+  /* 軽量化 v1116: カード48件（画像つき）を一度に描くとタブ切替・検索の
+     たびに固まる。先頭24件だけ即時描画し、残りはアイドル時に足す。
+     表示件数（gridShown）・順序・「もっと見る」の扱いは従来通りで、
+     途中で「もっと見る」が押されたら残りを先に埋めてから追加する */
+  var rowsMode=kgListStyle()==="rows";
+  var firstN=Math.min(rowsMode?60:24, gridShown);
+  els.grid._kgFillSeq=(els.grid._kgFillSeq||0)+1; /* 特集等の分割描画の残りを無効化 */
+  els.grid.innerHTML=rowsMode? gridChunkRowsHTML(0, firstN) : gridChunkHTML(0, firstN);
+  if(!rowsMode) wireCardImages(els.grid);
   updateMore();
+  kgGridPending=null;
+  if(firstN<gridShown){
+    var pend={list:currentList, from:firstN, to:gridShown, rows:rowsMode, token:++kgGridSeq};
+    kgGridPending=pend;
+    var fillRest=function(){
+      if(kgGridPending!==pend) return;
+      kgGridPending=null;
+      if(currentList!==pend.list) return;
+      els.grid.insertAdjacentHTML("beforeend", pend.rows? gridChunkRowsHTML(pend.from, pend.to) : gridChunkHTML(pend.from, pend.to));
+      if(!pend.rows) wireCardImages(els.grid);
+    };
+    if(window.requestIdleCallback) requestIdleCallback(fillRest, {timeout:250});
+    else setTimeout(fillRest, 30);
+  }
+}
+var kgGridSeq=0, kgGridPending=null;
+function kgGridFlushPending(){
+  var pend=kgGridPending; if(!pend) return;
+  kgGridPending=null;
+  if(currentList!==pend.list) return;
+  els.grid.insertAdjacentHTML("beforeend", pend.rows? gridChunkRowsHTML(pend.from, pend.to) : gridChunkHTML(pend.from, pend.to));
+  if(!pend.rows) wireCardImages(els.grid);
 }
 function updateMore(){
   var remain=currentList.length-gridShown;
@@ -12025,7 +12111,23 @@ function kgSyncSearchingClass(){
   var t=document.getElementById("controlsToggle");
   if(t) t.addEventListener("click", function(){ document.body.classList.toggle("kg-controls-open"); kgSyncSearchingClass(); });
 })();
+/* 軽量化 v1116: タブ切替はまずタブ表示と先頭スクロールだけ即時に反映し、
+   重い画面描画は次の描画機会へ譲る。押した瞬間に反応が見え、連打時は
+   最後のタブだけ描く。通常の render()（保存・絞り込み等）は従来通り同期 */
+var kgRenderSeq=0, kgTabRenderToken=0;
+function kgScheduleTabRender(){
+  var token=++kgTabRenderToken;
+  var done=false;
+  var run=function(){
+    if(done || token!==kgTabRenderToken) return;
+    done=true;
+    render();
+  };
+  if(window.requestAnimationFrame) requestAnimationFrame(function(){ setTimeout(run, 0); });
+  setTimeout(run, 60); /* 非表示タブ等で rAF が来ない場合の保険 */
+}
 function render(){
+  kgTabRenderToken++;
   kgHomeSigMemo=null;
   var _pt=(window.performance&&performance.now)?performance.now():0;
   if(window.__kgMark){ window.__kgMark('render'); try{ renderInner(); }catch(e){ kgRenderError('render', e); }finally{ window.__kgUnmark(); } }
@@ -12797,7 +12899,7 @@ function renderPlan(){
   document.getElementById("copyPlanBtn").disabled = slots.length===0;
   document.getElementById("icsBtn").disabled = slots.length===0;
   document.getElementById("shioriBtn").disabled = slots.length===0;
-  els.planBody.innerHTML = groupSlots(slots).map(function(g){
+  kgSetHTML(els.planBody, groupSlots(slots).map(function(g){
     var conf={}; g.items.forEach(function(a,ai){ var as=a.startMin, ae=(a.endMin!=null)?a.endMin:((a.ev&&a.ev.endMin!=null)?a.ev.endMin:(as!=null?as+120:null)); if(as==null||ae==null) return; g.items.forEach(function(b,bi){ if(ai===bi) return; var bs=b.startMin, be=(b.endMin!=null)?b.endMin:((b.ev&&b.ev.endMin!=null)?b.ev.endMin:(bs!=null?bs+120:null)); if(bs==null||be==null) return; if(as<be && bs<ae){ conf[ai]=1; conf[bi]=1; } }); });
     var gpsBtn = (g.date===todayStr() && g.items.length)? '<p style="margin:0 0 8px"><button type="button" class="btn-ghost" data-plan-gps="'+esc(String(g.items[0].id))+'">現在地（GPS）から最初の現場への経路</button></p>' : "";
     var dayHtml = '<div class="plan-day" data-plan-date="'+esc(g.date)+'"><h3>'+esc(fmtDateFull(g.date))+'</h3>' + gpsBtn + planDayBarHTML(g) + g.items.map(function(s, si){
@@ -12817,7 +12919,7 @@ function renderPlan(){
       }
     }
     return dayHtml + '</div>';
-  }).join("");
+  }).join(""));
 }
 /* 回しプランの移動区間（v173）：前の予定→次の予定の経路リンクを、次スロットの
    日付・開始時刻（タイムテーブル由来の時刻を含む）への到着指定で出す */
@@ -18974,7 +19076,7 @@ function renderPrefsView(){
     +'<p class="pf-note" style="margin:10px 0 0">ガイドに載っていない撮影会の枠は、ここから手入力で記録できます（この端末内のみ）。</p>'
     +'<div class="frames-form"><input type="date" id="pfFrDate" class="frames-input" aria-label="日付" value="'+esc(todayStr())+'"><input type="text" id="pfFrTitle" class="frames-input" placeholder="撮影会名" aria-label="撮影会名"><input type="text" id="pfFrVenue" class="frames-input" placeholder="会場" aria-label="会場"><input type="text" id="pfFrModel" class="frames-input" placeholder="モデル名" aria-label="モデル名"><input type="text" id="pfFrPart" class="frames-input" placeholder="枠・部（例：第2部 13:00〜13:50）" aria-label="枠・部"><input type="text" id="pfFrMemo" class="frames-input" placeholder="メモ（衣装・チェキなど）" aria-label="メモ"><button type="button" class="mini-btn" data-pf-frame-add="1">枠を追加</button></div>'
     +'</div>';
-  el.innerHTML = myttSec + framesSec +
+  kgSetHTML(el, myttSec + framesSec +
     '<div class="pf-sec"><h3>好きなジャンル</h3>'+genreTilesHTML(prefs.cats, data, "pf-")+'</div>'
     + '<div class="pf-sec"><h3>気になるアーティスト</h3><input class="fsearch" id="pfArtistSearch" type="search" placeholder="アーティスト名で検索" aria-label="アーティスト名で検索" value="'+esc(pfArtistQ)+'"><div id="pfArtistChips">'+artistChipsHTML(prefs.artists, data, pfArtistQ, "pf-")+'</div></div>'
     + '<div class="pf-sec"><h3>よく行くエリア</h3>'+areaChipsHTML(prefs, data, "pf-")+'</div>'
@@ -19065,7 +19167,7 @@ function renderPrefsView(){
     + (tagLoggedIn()==="admin"? '<div class="pf-sec"><h3>利用状況（管理者のみ）</h3><p class="pf-note" style="margin:0 0 8px">全ユーザー（あなた自身も含みます）の合算です。集計は6時間ごとに更新されます。行をタップすると公演の詳細が開きます。</p><div>'+adminStatsListHTML()+'</div></div>' : '')
     + '<div class="pf-actions"><button type="button" class="btn-accent" id="pfRedo">'+(prefs.onboarded?"アンケートを最初からやり直す":"アンケートに答える")+'</button>'
     + '<button type="button" class="btn-ghost" id="pfReset">好みをリセット</button></div>'
-    + '<p class="pf-note">タップするとその場で保存されます（この端末内のみ・外部送信なし）。</p>';
+    + '<p class="pf-note">タップするとその場で保存されます（この端末内のみ・外部送信なし）。</p>');
 }
 document.getElementById("prefsBody").addEventListener("click", function(e){
   var pae=e.target.closest("[data-pf-admin-ev]"); if(pae){ var aev=allEvents.find(function(x){ return String(x.id)===pae.getAttribute("data-pf-admin-ev"); }); if(aev) openModal(aev); return; }
@@ -19344,8 +19446,8 @@ function renderHomeExtras(){
     }
     els.ttfShelf.classList.toggle("hidden", !ttfRows.length);
     if(ttfRows.length){
-      els.ttfList.innerHTML=ttfRows.map(function(ev){ return ttfRowHTML(ev); }).join("")+'<button type="button" class="ttfm-openbtn" data-ttfm-open>分類して管理する ›</button>';
-      els.ttfList.querySelectorAll("[data-ttf-open]").forEach(function(b){
+      var ttfChanged=kgSetHTML(els.ttfList, ttfRows.map(function(ev){ return ttfRowHTML(ev); }).join("")+'<button type="button" class="ttfm-openbtn" data-ttfm-open>分類して管理する ›</button>');
+      if(ttfChanged) els.ttfList.querySelectorAll("[data-ttf-open]").forEach(function(b){
         b.addEventListener("click", function(){
           var t=allEvents.find(function(x){ return String(x.id)===b.getAttribute("data-ttf-open"); });
           if(t) openModal(t);
@@ -19848,7 +19950,13 @@ document.querySelectorAll(".view-tab").forEach(function(t){
     if(els.suggest) els.suggest.classList.remove("show");
     view=nv;
     if(view==="artists"||view==="venues") loadProfiles();
-    render(); window.scrollTo({top:0,behavior:"smooth"});
+    /* タブの選択表示だけ先に切り替えて即時反応させる（v1116）。
+       先頭への移動も滑らかスクロール（大きな画面では描画と競合して
+       フリーズ感が出る）をやめ即時にする */
+    document.querySelectorAll(".view-tab").forEach(function(x){ x.setAttribute("aria-selected", x.getAttribute("data-view")===nv ? "true":"false"); });
+    if(typeof syncBnav==="function") syncBnav(nv);
+    window.scrollTo(0,0);
+    kgScheduleTabRender();
   });
 });
 /* ---------- アプリ内履歴（戻る・進む、v401、Kota依頼 2026-12-01） ----------
@@ -26773,7 +26881,15 @@ els.detailBody.addEventListener("click", function(e){
 var dirComposing=false;
 els.dirSearch.addEventListener("compositionstart", function(){ dirComposing=true; });
 els.dirSearch.addEventListener("compositionend", function(){ dirComposing=false; dirQuery=els.dirSearch.value; renderDir(); });
-els.dirSearch.addEventListener("input", function(){ if(dirComposing) return; dirQuery=els.dirSearch.value; renderDir(); });
+var kgDirSearchTimer=null;
+els.dirSearch.addEventListener("input", function(){
+  if(dirComposing) return;
+  dirQuery=els.dirSearch.value;
+  /* DB検索は入力のたびに全件照合＋数百行描画が走るため少し間引く（v1116）。
+     変換確定（compositionend）は従来通り即時 */
+  clearTimeout(kgDirSearchTimer);
+  kgDirSearchTimer=setTimeout(renderDir, 80);
+});
 els.dirFilters.addEventListener("click", function(e){
   var c=e.target.closest("[data-dircat]"); if(c){ dirCatFilter=c.getAttribute("data-dircat"); renderDir(); return; }
   var ds=e.target.closest("[data-dirsort]"); if(ds){ dirArtistSort=ds.getAttribute("data-dirsort"); dirArtistInitial="すべて"; renderDir(); return; }
@@ -26824,6 +26940,7 @@ document.getElementById("retryBtn").addEventListener("click", load);
 document.getElementById("reloadBtn").addEventListener("click", function(){ load(true); });
 /* もっと見る：次の48件を末尾に追加する */
 els.moreBtn.addEventListener("click", function(){
+  if(typeof kgGridFlushPending==="function") kgGridFlushPending();
   var start=gridShown;
   gridShown=Math.min(gridShown+PAGE_SIZE, currentList.length);
   if(gridShown<=start) return;
