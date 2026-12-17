@@ -1945,7 +1945,36 @@
   .detail-head p{margin:0;font-size:13.5px;color:var(--muted)}
   .back-btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:8px 14px;font-weight:700;min-height:42px;margin-bottom:12px}
   .team-chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
-  .dir-filters{margin:0 0 12px}
+  /* データベースのボタン周り（v1110、Kota指示 2026-12-17）:
+     絞り込み全体を1枚のパネルにし、府県／エリア／種別／表示を
+     ラベル＋横並びチップ（折り返し）のグループに分ける。件数は
+     小さなピル、標準／ストリートはセグメント切り替え。
+     文字色と地色はコントラスト4.5以上（テストで検証） */
+  .dir-filters{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:2px 14px;margin:0 0 14px;box-shadow:var(--shadow)}
+  .dir-fgroup{display:flex;gap:10px;align-items:flex-start;padding:10px 0}
+  .dir-fgroup+.dir-fgroup{border-top:1px dashed var(--line)}
+  .dir-flabel{flex:none;width:48px;padding-top:9px;font-size:11.5px;font-weight:800;letter-spacing:.08em;color:var(--muted)}
+  .dir-fgroup .fopts{flex:1;min-width:0;gap:6px}
+  .dir-filters .fopt{display:inline-flex;align-items:center;gap:6px;background:var(--surface2);border-color:transparent;padding:6px 12px;min-height:36px;font-size:13px;line-height:1.25;cursor:pointer;transition:border-color .15s,background .15s,color .15s}
+  .dir-filters .fopt:hover{border-color:var(--accent)}
+  .dir-filters .fopt:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .dir-filters .fopt[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#ffffff}
+  .dir-chip-n{font-size:11px;font-weight:800;color:var(--muted);background:var(--surface);border-radius:999px;padding:1px 7px;line-height:1.5}
+  .dir-filters .fopt[aria-pressed="true"] .dir-chip-n{color:#ffffff;background:rgba(0,0,0,.22)}
+  .dir-seg{display:inline-flex;gap:2px;background:var(--surface2);border-radius:999px;padding:3px}
+  .dir-seg-btn{border:0;background:transparent;color:var(--ink);border-radius:999px;padding:5px 14px;min-height:30px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+  .dir-seg-btn[aria-pressed="true"]{background:var(--ink);color:var(--bg);font-weight:800}
+  .dir-seg-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  /* ストリート表示中はパネルも標識寄りに（緑ラベル・青の選択チップ） */
+  .dir-filters-sign{border:2px solid #343a40}
+  .dir-filters-sign .dir-flabel{width:auto;background:#0a5c36;color:#ffffff;border-radius:6px;padding:3px 8px;margin-top:5px}
+  .dir-filters-sign .fopt[aria-pressed="true"]{background:#17457c;border-color:#17457c}
+  @media (max-width:560px){
+    .dir-filters{padding:2px 10px;border-radius:14px}
+    .dir-fgroup{gap:8px;padding:9px 0}
+    .dir-flabel{width:40px;font-size:11px}
+    .dir-filters .fopt{padding:6px 10px;font-size:12.5px}
+  }
   .prof-text{white-space:pre-wrap;word-break:break-word;font-size:14.5px;margin:10px 0 0}
   .member-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
   .member-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--surface2);border-radius:10px;padding:8px 12px;font-size:14px}
@@ -2558,7 +2587,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1109';
+  window.__kgShell='v1110';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -10732,12 +10761,16 @@ function abcInitOf(name){
    カードだけの別スタイルで、標準は従来表示。主催者は一覧画面が無いため対象外 */
 function kgDirGroupOn(){ return !(typeof prefs!=="undefined" && prefs && prefs.dirGroupOff===true); }
 function kgDirSignOn(){ return (typeof prefs!=="undefined" && prefs && prefs.dirStyle==="sign"); }
-function kgDirViewRowHTML(groupLabel, withStreet){
-  return '<div class="fopts" style="margin-top:6px"><span style="font-size:12px;color:var(--muted);align-self:center">表示</span>'
+function kgDirCountHTML(n){ return '<span class="dir-chip-n">'+n+'</span>'; }
+function kgDirGroupHTML(label, chipsHTML){
+  return '<div class="dir-fgroup"><span class="dir-flabel">'+esc(label)+'</span><div class="fopts">'+chipsHTML+'</div></div>';
+}
+function kgDirViewRowHTML(groupLabel, withStreet, extraChipHTML){
+  return kgDirGroupHTML("表示", (extraChipHTML||"")
     + '<button type="button" class="fopt" data-dirgroup aria-pressed="'+kgDirGroupOn()+'">'+esc(groupLabel)+'見出し</button>'
-    + (withStreet ? '<button type="button" class="fopt" data-dirstyle="standard" aria-pressed="'+(!kgDirSignOn())+'">標準</button>'
-    + '<button type="button" class="fopt" data-dirstyle="sign" aria-pressed="'+kgDirSignOn()+'">ストリート</button>' : '')
-    + '</div>';
+    + (withStreet ? '<span class="dir-seg" role="group" aria-label="表示スタイル">'
+    + '<button type="button" class="dir-seg-btn" data-dirstyle="standard" aria-pressed="'+(!kgDirSignOn())+'">標準</button>'
+    + '<button type="button" class="dir-seg-btn" data-dirstyle="sign" aria-pressed="'+kgDirSignOn()+'">ストリート</button></span>' : ''));
 }
 function kgVenueSubArea(it){
   var ad=(it && it.profile && it.profile.ad) ? String(it.profile.ad) : "";
@@ -10809,18 +10842,18 @@ function renderDirInner(){
       catList.splice(insAt<0?0:insAt+1, 0, "ユニドル");
     }
     if(catList.indexOf(dirCatFilter)<0 && dirCatFilter!=="すべて" && dirCatFilter!=="未分類・要確認") dirCatFilter="すべて";
-    var catRow='<div class="fopts">'+["すべて"].concat(catList).concat(["未分類・要確認"]).map(function(c){
+    var catRow=kgDirGroupHTML("カテゴリ", ["すべて"].concat(catList).concat(["未分類・要確認"]).map(function(c){
       var n = c==="すべて" ? null : (c==="未分類・要確認" ? uncCount : catCount[c]);
-      return '<button type="button" class="fopt" data-dircat="'+esc(c)+'" aria-pressed="'+(dirCatFilter===c)+'">'+(c==="未分類・要確認"?"":catIcon(c,13))+esc(c)+(n!=null?'（'+n+'）':'')+'</button>';
-    }).join("")+'</div>';
+      return '<button type="button" class="fopt" data-dircat="'+esc(c)+'" aria-pressed="'+(dirCatFilter===c)+'">'+(c==="未分類・要確認"?"":catIcon(c,13))+esc(c)+(n!=null?kgDirCountHTML(n):'')+'</button>';
+    }).join(""));
     var shownCat=items.filter(function(it){
       if(dirCatFilter==="未分類・要確認") return !it.cat;
       if(dirCatFilter!=="すべて") return it.cat===dirCatFilter;
       return true;
     });
-    var sortRow='<div class="fopts" style="margin-top:6px"><span style="font-size:12px;color:var(--muted);align-self:center">並び順</span>'+[["count","件数順"],["gojuon","五十音順"],["abc","アルファベット順"]].map(function(m){
+    var sortRow=kgDirGroupHTML("並び順", [["count","件数順"],["gojuon","五十音順"],["abc","アルファベット順"]].map(function(m){
       return '<button type="button" class="fopt" data-dirsort="'+m[0]+'" aria-pressed="'+(dirArtistSort===m[0])+'">'+m[1]+'</button>';
-    }).join("")+'</div>';
+    }).join(""));
     var indexRow="";
     if(dirArtistSort!=="count"){
       var initCount={};
@@ -10828,9 +10861,9 @@ function renderDirInner(){
       var initList = dirArtistSort==="gojuon" ? ["あ","か","さ","た","な","は","ま","や","ら","わ"].filter(function(k){ return initCount[k]; }) : Object.keys(initCount).filter(function(k){ return k!=="その他"; }).sort();
       if(initCount["その他"]) initList.push("その他");
       if(initList.indexOf(dirArtistInitial)<0 && dirArtistInitial!=="すべて") dirArtistInitial="すべて";
-      indexRow='<div class="fopts" style="margin-top:6px">'+["すべて"].concat(initList).map(function(k){
-        return '<button type="button" class="fopt" data-dirinit="'+esc(k)+'" aria-pressed="'+(dirArtistInitial===k)+'">'+esc(k)+(k!=="すべて"?'（'+initCount[k]+'）':'')+'</button>';
-      }).join("")+'</div>';
+      indexRow=kgDirGroupHTML("頭文字", ["すべて"].concat(initList).map(function(k){
+        return '<button type="button" class="fopt" data-dirinit="'+esc(k)+'" aria-pressed="'+(dirArtistInitial===k)+'">'+esc(k)+(k!=="すべて"?kgDirCountHTML(initCount[k]):'')+'</button>';
+      }).join(""));
     } else if(dirArtistInitial!=="すべて"){ dirArtistInitial="すべて"; }
     els.dirFilters.innerHTML=catRow+sortRow+indexRow+kgDirViewRowHTML("カテゴリ");
     var shownA=shownCat.filter(function(it){
@@ -10855,6 +10888,7 @@ function renderDirInner(){
     els.dirEmpty.hidden = shownA.length>0;
     var dirCap = dirArtistSort==="count" ? 300 : 600;
     els.dirList.classList.toggle("dir-sign", false); /* ストリート表示は会場DBのみ（v1109） */
+    els.dirFilters.classList.toggle("dir-filters-sign", false);
     function artistRowHTML(it){
       var sub = it.cat || (readingByName[it.name]||"");
       if(it.next) sub=(sub? sub+" ・ " : "")+"次の出演 "+fmtDate(it.next.date)+"「"+it.next.title+"」";
@@ -10898,18 +10932,18 @@ function renderDirInner(){
   var PREF_TABS=["大阪府","京都府","兵庫県","滋賀県","奈良県","和歌山県","その他・未設定"];
   var prefCount={}; items.forEach(function(it){ prefCount[it._prefTab]=(prefCount[it._prefTab]||0)+1; });
   if(PREF_TABS.indexOf(dirPrefFilter)<0 && dirPrefFilter!=="すべて") dirPrefFilter="すべて";
-  var fHTML='<div class="fopts">'+["すべて"].concat(PREF_TABS).map(function(p){
-    return '<button type="button" class="fopt" data-dirpref="'+esc(p)+'" aria-pressed="'+(dirPrefFilter===p)+'">'+esc(p)+(p!=="すべて"?'（'+(prefCount[p]||0)+'）':'')+'</button>';
-  }).join("")+'</div>';
+  var fHTML=kgDirGroupHTML("府県", ["すべて"].concat(PREF_TABS).map(function(p){
+    return '<button type="button" class="fopt" data-dirpref="'+esc(p)+'" aria-pressed="'+(dirPrefFilter===p)+'">'+esc(p)+(p!=="すべて"?kgDirCountHTML(prefCount[p]||0):'')+'</button>';
+  }).join(""));
   if(dirPrefFilter!=="すべて"){
     var areaCount={};
     items.forEach(function(it){ if(it._prefTab===dirPrefFilter && it._area) areaCount[it._area]=(areaCount[it._area]||0)+1; });
     var areaList=Object.keys(areaCount).sort(function(a,b){ return areaCount[b]-areaCount[a]; });
     if(areaList.indexOf(dirAreaFilter)<0) dirAreaFilter="すべて";
     if(areaList.length){
-      fHTML+='<div class="fopts">'+["すべて"].concat(areaList).map(function(a){
-        return '<button type="button" class="fopt" data-dirarea="'+esc(a)+'" aria-pressed="'+(dirAreaFilter===a)+'">'+esc(a)+(a!=="すべて"?'（'+areaCount[a]+'）':'')+'</button>';
-      }).join("")+'</div>';
+      fHTML+=kgDirGroupHTML("エリア", ["すべて"].concat(areaList).map(function(a){
+        return '<button type="button" class="fopt" data-dirarea="'+esc(a)+'" aria-pressed="'+(dirAreaFilter===a)+'">'+esc(a)+(a!=="すべて"?kgDirCountHTML(areaCount[a]):'')+'</button>';
+      }).join(""));
     }
   } else if(dirAreaFilter!=="すべて"){ dirAreaFilter="すべて"; }
   var typeCount={};
@@ -10917,12 +10951,12 @@ function renderDirInner(){
   var typeList=Object.keys(typeCount).sort(function(a,b){ return typeCount[b]-typeCount[a]; }).slice(0,12);
   if(typeList.indexOf(dirTypeFilter)<0 && dirTypeFilter!=="すべて") dirTypeFilter="すべて";
   if(typeList.length){
-    fHTML+='<div class="fopts"><span style="font-size:12.5px;color:var(--muted);align-self:center">種別</span>'+["すべて"].concat(typeList).map(function(t){
-      return '<button type="button" class="fopt" data-dirtype="'+esc(t)+'" aria-pressed="'+(dirTypeFilter===t)+'">'+esc(t)+(t!=="すべて"?'（'+typeCount[t]+'）':'')+'</button>';
-    }).join("")+'</div>';
+    fHTML+=kgDirGroupHTML("種別", ["すべて"].concat(typeList).map(function(t){
+      return '<button type="button" class="fopt" data-dirtype="'+esc(t)+'" aria-pressed="'+(dirTypeFilter===t)+'">'+esc(t)+(t!=="すべて"?kgDirCountHTML(typeCount[t]):'')+'</button>';
+    }).join(""));
   }
-  fHTML+='<div class="fopts"><button type="button" class="fopt" data-direvents aria-pressed="'+dirEventsOnly+'">イベント掲載のある会場のみ</button></div>';
-  fHTML+=kgDirViewRowHTML("地域・エリア", true);
+  fHTML+=kgDirViewRowHTML("地域・エリア", true,
+    '<button type="button" class="fopt" data-direvents aria-pressed="'+dirEventsOnly+'">イベント掲載のある会場のみ</button>');
   els.dirFilters.innerHTML=fHTML;
   els.dirVenueNote.textContent=""; els.dirVenueNote.classList.add("hidden");
   var shown=items.filter(function(it){
@@ -10941,6 +10975,7 @@ function renderDirInner(){
   els.dirCount.innerHTML="<strong>"+shown.length+"件</strong> の会場（全"+items.length+"件）"+dbNote;
   els.dirEmpty.hidden = shown.length>0;
   els.dirList.classList.toggle("dir-sign", kgDirSignOn());
+  els.dirFilters.classList.toggle("dir-filters-sign", kgDirSignOn());
   function venueRowHTML(it){
     var prof=it.profile||{};
     var place=[it.area,it.prefecture].filter(Boolean).join(" ・ ");

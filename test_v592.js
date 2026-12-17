@@ -222,6 +222,18 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   ok("street settings label", html.indexOf("会場データベースのストリート表示")>=0);
   ok("street venue only", html.indexOf('classList.toggle("dir-sign", false)')>=0);
   ok("street default standard", html.indexOf('dirStyle:"standard"')>=0);
+  /* dir filter buttons (v1110): grouped horizontal chips, count pills, segmented style switch */
+  ok("dir filter panel css", html.indexOf(".dir-filters{background:var(--surface)")>=0);
+  ok("dir filter group css", html.indexOf(".dir-fgroup{display:flex;gap:10px")>=0 && html.indexOf(".dir-fgroup .fopts{flex:1;min-width:0")>=0);
+  ok("dir filter labels", ["府県","エリア","種別","カテゴリ","並び順","頭文字"].every(function(l){ return html.indexOf('kgDirGroupHTML("'+l+'"')>=0; }));
+  ok("dir count pill", html.indexOf("dir-chip-n")>=0 && html.indexOf("kgDirCountHTML(prefCount[p]||0)")>=0);
+  ok("dir segmented style switch", html.indexOf('class="dir-seg"')>=0 && html.indexOf('class="dir-seg-btn" data-dirstyle="sign"')>=0);
+  ok("dir events-only in view row", html.indexOf('kgDirViewRowHTML("地域・エリア", true,')>=0);
+  ok("dir sign panel toggle", html.indexOf('dirFilters.classList.toggle("dir-filters-sign", kgDirSignOn())')>=0 && html.indexOf('dirFilters.classList.toggle("dir-filters-sign", false)')>=0);
+  ok("dir selected chip contrast", contrast("#ffffff","#c62828")>=4.5);
+  ok("dir sign selected chip contrast", contrast("#ffffff","#17457c")>=4.5);
+  ok("dir sign label contrast", contrast("#ffffff","#0a5c36")>=4.5);
+  ok("dir count pill contrast", contrast("#5f666e","#ffffff")>=4.5 && contrast("#a7adb5","#1e2126")>=4.5);
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
   var vm=html.match(/__kgShell='(v\d+)'/), cm=pwa.match(/CACHE_NAME=CACHE_PREFIX\+'(v\d+)'/);
