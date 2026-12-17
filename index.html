@@ -1893,6 +1893,36 @@
   .dir-sub{font-size:13px;color:var(--muted);margin-top:2px}
   .dir-counts{flex:none;text-align:right;font-size:12.5px;color:var(--muted)}
   .dir-counts strong{display:block;font-size:17px;color:var(--accent)}
+  /* データベースの地域・エリア見出しと看板風表示（v1107、Kota指示 2026-12-17）:
+     会場は府県→エリア→小エリア、アーティストはカテゴリで見出しを出し、
+     件数は絞り込み後の全件で数える。看板風は表示設定で選ぶ別スタイルで、
+     標準は従来表示。文字色と地色はコントラスト4.5以上を保つ */
+  .dir-group-h{margin:16px 0 2px;font-weight:900;color:var(--ink);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .dir-group-h .n{font-size:12px;color:var(--muted);font-weight:700}
+  .dir-group-h .dir-h-arrow{display:none}
+  .dir-h1{font-size:18px;border-bottom:3px solid var(--accent);padding-bottom:6px}
+  .dir-h2{font-size:15.5px;margin-top:12px}
+  .dir-h2::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--accent);flex:none}
+  .dir-h3{font-size:13.5px;color:var(--muted);margin-top:10px}
+  .dir-list.dir-sign .dir-group-h{border-radius:9px;padding:9px 14px;letter-spacing:.04em}
+  .dir-list.dir-sign .dir-group-h .dir-h-arrow{display:inline;font-size:.85em}
+  .dir-list.dir-sign .dir-h1{background:#0b5d2a;color:#ffffff;border:3px solid #ffffff;outline:2px solid #0b5d2a;box-shadow:0 3px 8px rgba(0,0,0,.28);border-bottom:3px solid #ffffff;font-size:19px}
+  .dir-list.dir-sign .dir-h1 .n{color:#ffffff}
+  .dir-list.dir-sign .dir-h2{background:#1e3a8a;color:#ffffff;border:2px solid #ffffff;outline:2px solid #1e3a8a;box-shadow:0 2px 6px rgba(0,0,0,.24)}
+  .dir-list.dir-sign .dir-h2::before{display:none}
+  .dir-list.dir-sign .dir-h2 .n{color:#ffffff}
+  .dir-list.dir-sign .dir-h3{background:#facc15;color:#111111;border:2px solid #111111;width:fit-content;max-width:100%}
+  .dir-list.dir-sign .dir-h3 .n{color:#111111}
+  .dir-list.dir-sign .dir-row{background:#fff8e6;color:#1a1a1a;border:3px solid #1a1a1a;border-radius:10px;box-shadow:0 3px 0 #1a1a1a;position:relative;overflow:hidden}
+  .dir-list.dir-sign .dir-row::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:linear-gradient(180deg,#b91c1c 0 50%,#1e3a8a 50% 100%)}
+  .dir-list.dir-sign .dir-main{padding-left:8px !important}
+  .dir-list.dir-sign .dir-name{font-weight:900;letter-spacing:.02em}
+  .dir-list.dir-sign .dir-sub{color:#444444}
+  .dir-list.dir-sign .dir-counts{color:#444444}
+  .dir-list.dir-sign .dir-counts strong{color:#b91c1c}
+  .dir-list.dir-sign .db-badge{color:#92400e;border-color:#92400e;background:#fff8e6}
+  .dir-list.dir-sign .oshi-mini{border-color:#6a1b9a;color:#6a1b9a;background:#fff8e6}
+  .dir-list.dir-sign .oshi-mini.on{background:#6a1b9a;color:#ffffff}
   .oshi-mini{border:1.5px solid var(--oshi);background:transparent;color:var(--oshi);border-radius:999px;width:44px;height:44px;min-height:44px;font-size:18px;padding:0;flex:none}
   .oshi-mini.on{background:var(--oshi);color:#fff}
   .detail-head{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:var(--shadow)}
@@ -2513,7 +2543,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1106';
+  window.__kgShell='v1107';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -10680,6 +10710,65 @@ function abcInitOf(name){
   var src=readingByName[name]||name;
   return ROMAJI_INIT[kanaBase(src.charAt(0))]||"";
 }
+/* データベースの見出し表示と看板風表示（v1107、Kota指示 2026-12-17）:
+   会場DBは府県→エリア→小エリア、アーティストDBはカテゴリで見出しを出す。
+   設定「データベースの地域・カテゴリ見出し」オフ（prefs.dirGroupOff）で
+   従来の並び・表示に戻る。看板風（prefs.dirStyle="sign"）は見出しと
+   カードだけの別スタイルで、標準は従来表示。主催者は一覧画面が無いため対象外 */
+function kgDirGroupOn(){ return !(typeof prefs!=="undefined" && prefs && prefs.dirGroupOff===true); }
+function kgDirSignOn(){ return (typeof prefs!=="undefined" && prefs && prefs.dirStyle==="sign"); }
+function kgDirViewRowHTML(groupLabel){
+  return '<div class="fopts" style="margin-top:6px"><span style="font-size:12px;color:var(--muted);align-self:center">表示</span>'
+    + '<button type="button" class="fopt" data-dirgroup aria-pressed="'+kgDirGroupOn()+'">'+esc(groupLabel)+'見出し</button>'
+    + '<button type="button" class="fopt" data-dirstyle="standard" aria-pressed="'+(!kgDirSignOn())+'">標準</button>'
+    + '<button type="button" class="fopt" data-dirstyle="sign" aria-pressed="'+kgDirSignOn()+'">看板風</button></div>';
+}
+function kgVenueSubArea(it){
+  var ad=(it && it.profile && it.profile.ad) ? String(it.profile.ad) : "";
+  var t=ad.replace(/^〒?\d{3}-?\d{4}\s*/,"").trim()
+    .replace(/^(大阪府|京都府|兵庫県|滋賀県|奈良県|和歌山県)/,"");
+  var m=t.match(/^(.+?市)(.+?区)/); if(m) return m[1]+m[2];
+  m=t.match(/郡(.+?[町村])/); if(m) return m[1];
+  m=t.match(/^(.+?[市区町村])/); if(m) return m[1];
+  var suf=String((it && it.name) || "").match(/（([^（）]+)）$/);
+  if(suf){
+    var x=suf[1].replace(/^(大阪府|京都府|兵庫県|滋賀県|奈良県|和歌山県)/,"");
+    var mm=x.match(/^(.+?市)(.+?区)/); if(mm) return mm[1]+mm[2];
+    mm=x.match(/郡(.+?[町村])/); if(mm) return mm[1];
+    mm=x.match(/^(.+?[市区町村])/); if(mm) return mm[1];
+  }
+  return "";
+}
+function kgVenueGroupLevels(it){
+  var pref=it._prefTab || it.prefecture || "その他・未設定";
+  var sub=kgVenueSubArea(it);
+  var area=it._area || sub || "エリア未設定";
+  var levels=[{key:pref,label:pref},{key:pref+"\u0001"+area,label:area}];
+  if(sub && sub!==area) levels.push({key:pref+"\u0001"+area+"\u0001"+sub,label:sub});
+  return levels;
+}
+function kgDirGroupedHTML(list, cap, levelsFn, rowFn){
+  var counts={};
+  list.forEach(function(it){
+    levelsFn(it).forEach(function(lv){ counts[lv.key]=(counts[lv.key]||0)+1; });
+  });
+  var html="", lastKeys=[], shownRows=0;
+  for(var i=0;i<list.length && shownRows<cap;i++){
+    var levels=levelsFn(list[i]);
+    for(var li=0;li<levels.length;li++){
+      if(lastKeys[li]!==levels[li].key){
+        var tag=li===0?"h3":li===1?"h4":"h5";
+        html+='<'+tag+' class="dir-group-h dir-h'+(li+1)+'"><span class="dir-h-arrow" aria-hidden="true">➤</span>'
+          +esc(levels[li].label)+'<span class="n">'+counts[levels[li].key].toLocaleString()+'件</span></'+tag+'>';
+        lastKeys[li]=levels[li].key;
+        for(var dj=li+1;dj<lastKeys.length;dj++) lastKeys[dj]=null;
+      }
+    }
+    html+=rowFn(list[i]);
+    shownRows++;
+  }
+  return html;
+}
 function renderDir(){
   if(window.__kgMark){ window.__kgMark('dir'); try{ renderDirInner(); }catch(e){ kgRenderError('dir', e); }finally{ window.__kgUnmark(); } return; }
   try{ renderDirInner(); }catch(e){ kgRenderError('dir', e); }
@@ -10727,7 +10816,7 @@ function renderDirInner(){
         return '<button type="button" class="fopt" data-dirinit="'+esc(k)+'" aria-pressed="'+(dirArtistInitial===k)+'">'+esc(k)+(k!=="すべて"?'（'+initCount[k]+'）':'')+'</button>';
       }).join("")+'</div>';
     } else if(dirArtistInitial!=="すべて"){ dirArtistInitial="すべて"; }
-    els.dirFilters.innerHTML=catRow+sortRow+indexRow;
+    els.dirFilters.innerHTML=catRow+sortRow+indexRow+kgDirViewRowHTML("カテゴリ");
     var shownA=shownCat.filter(function(it){
       if(dirArtistSort!=="count" && dirArtistInitial!=="すべて"){
         var kk = dirArtistSort==="gojuon" ? (gojuonRowOf(it.name)||"その他") : (abcInitOf(it.name)||"その他");
@@ -10749,14 +10838,30 @@ function renderDirInner(){
     els.dirCount.innerHTML="<strong>"+shownA.length+"件</strong> のアーティスト（全"+items.length+"件）"+dbNoteA;
     els.dirEmpty.hidden = shownA.length>0;
     var dirCap = dirArtistSort==="count" ? 300 : 600;
-    els.dirList.innerHTML=shownA.slice(0,dirCap).map(function(it){
+    els.dirList.classList.toggle("dir-sign", kgDirSignOn());
+    function artistRowHTML(it){
       var sub = it.cat || (readingByName[it.name]||"");
       if(it.next) sub=(sub? sub+" ・ " : "")+"次の出演 "+fmtDate(it.next.date)+"「"+it.next.title+"」";
       if(it.memberOf && !it.total) sub=(sub? sub+" ・ " : "")+it.memberOf+"のメンバー";
       var oshiBtn = '<button class="oshi-mini'+(oshiNameHas(it.name)?" on":"")+'" type="button" data-oshi-toggle="'+esc(it.name)+'" aria-label="推し登録">'+(oshiNameHas(it.name)?"★":"☆")+'</button>';
       var counts = '<span class="dir-counts"><strong>'+it.upcoming+'件</strong>開催予定（全'+it.total+'件）</span>';
       return '<div class="dir-row" data-folder-tab="'+esc(it.cat||"アーティスト")+'">'+(it.profile&&it.profile.av?'<img class="dicon" src="'+esc(it.profile.av)+'" alt="" loading="lazy" onerror="this.style.display=\'none\'">':"")+'<button class="dir-main" type="button" data-dir-open="'+esc(it.name)+'" style="border:0;background:transparent;text-align:left;padding:0;color:inherit;cursor:pointer"><span class="dir-name">'+esc(it.name)+(it.profile?' <span class="db-badge">プロフィール</span>':"")+(oshiNameHas(it.name)?'<span style="color:var(--oshi);font-size:12.5px">★ 推し</span>':"")+'</span><span class="dir-sub" style="display:block">'+esc(sub)+'</span></button>'+oshiBtn+counts+'</div>';
-    }).join("") + (shownA.length>dirCap ? '<p style="font-size:13px;color:var(--muted);text-align:center">'+(dirArtistSort==="count"?"上位":"先頭")+dirCap+'件まで表示しています。検索や絞り込みで探してください。</p>' : "");
+    }
+    if(kgDirGroupOn()){
+      var catOrder=catList.concat(["未分類・要確認"]);
+      var groupedA=shownA.map(function(it,i){ return {it:it,i:i}; }).sort(function(a,b){
+        var ca=catOrder.indexOf(a.it.cat||"未分類・要確認"), cb=catOrder.indexOf(b.it.cat||"未分類・要確認");
+        if(ca<0) ca=999; if(cb<0) cb=999;
+        return ca!==cb ? ca-cb : a.i-b.i;
+      }).map(function(x){ return x.it; });
+      els.dirList.innerHTML=kgDirGroupedHTML(groupedA, dirCap, function(it){
+        var c=it.cat||"未分類・要確認"; return [{key:c,label:c}];
+      }, artistRowHTML)
+        + (shownA.length>dirCap ? '<p style="font-size:13px;color:var(--muted);text-align:center">カテゴリ順に先頭'+dirCap+'件まで表示しています。検索や絞り込みで探してください。</p>' : "");
+    } else {
+      els.dirList.innerHTML=shownA.slice(0,dirCap).map(artistRowHTML).join("")
+        + (shownA.length>dirCap ? '<p style="font-size:13px;color:var(--muted);text-align:center">'+(dirArtistSort==="count"?"上位":"先頭")+dirCap+'件まで表示しています。検索や絞り込みで探してください。</p>' : "");
+    }
     return;
   }
   /* ----- 会場DB：都道府県とエリアを主軸にする（イベント絞り込みとは独立に動く） -----
@@ -10801,6 +10906,7 @@ function renderDirInner(){
     }).join("")+'</div>';
   }
   fHTML+='<div class="fopts"><button type="button" class="fopt" data-direvents aria-pressed="'+dirEventsOnly+'">イベント掲載のある会場のみ</button></div>';
+  fHTML+=kgDirViewRowHTML("地域・エリア");
   els.dirFilters.innerHTML=fHTML;
   els.dirVenueNote.textContent=""; els.dirVenueNote.classList.add("hidden");
   var shown=items.filter(function(it){
@@ -10818,7 +10924,8 @@ function renderDirInner(){
   var dbNote = profilesLoaded ? "（ガイドの会場データベース "+Object.keys(venueProfiles).length+"件を含む／催しのない建物も含みます）" : "（プロフィールを読み込み中…）";
   els.dirCount.innerHTML="<strong>"+shown.length+"件</strong> の会場（全"+items.length+"件）"+dbNote;
   els.dirEmpty.hidden = shown.length>0;
-  els.dirList.innerHTML=shown.slice(0,300).map(function(it){
+  els.dirList.classList.toggle("dir-sign", kgDirSignOn());
+  function venueRowHTML(it){
     var prof=it.profile||{};
     var place=[it.area,it.prefecture].filter(Boolean).join(" ・ ");
     if(!place && prof.ad) place=prof.ad;
@@ -10827,7 +10934,33 @@ function renderDirInner(){
     if(it.dbOnly) counts='<span class="dir-counts"><strong>DB</strong>イベント掲載なし</span>';
     else counts='<span class="dir-counts"><strong>'+it.upcoming+'件</strong>開催予定（全'+it.total+'件）</span>';
     return '<div class="dir-row" data-folder-tab="'+esc(it.area||it.prefecture||"会場")+'"><button class="dir-main" type="button" data-dir-open="'+esc(it.name)+'" style="border:0;background:transparent;text-align:left;padding:0;color:inherit;cursor:pointer"><span class="dir-name">'+esc(it.name)+(it.profile?' <span class="db-badge">会場DB</span>':"")+'</span><span class="dir-sub" style="display:block">'+esc(sub)+'</span></button>'+counts+'</div>';
-  }).join("") + (shown.length>300 ? '<p style="font-size:13px;color:var(--muted);text-align:center">上位300件まで表示しています。検索や都道府県・エリアで絞り込んでください。</p>' : "");
+  }
+  if(kgDirGroupOn()){
+    var venueCap=600;
+    var areaTotals={}, subTotals={};
+    shown.forEach(function(it){
+      var lv=kgVenueGroupLevels(it);
+      areaTotals[lv[1].key]=(areaTotals[lv[1].key]||0)+1;
+      if(lv[2]) subTotals[lv[2].key]=(subTotals[lv[2].key]||0)+1;
+    });
+    var groupedV=shown.map(function(it,i){ return {it:it,i:i,lv:kgVenueGroupLevels(it)}; }).sort(function(a,b){
+      var pa=PREF_TABS.indexOf(a.lv[0].label), pb=PREF_TABS.indexOf(b.lv[0].label);
+      if(pa!==pb) return pa-pb;
+      var aa=areaTotals[a.lv[1].key]||0, ab=areaTotals[b.lv[1].key]||0;
+      if(aa!==ab) return ab-aa;
+      if(a.lv[1].label!==b.lv[1].label) return a.lv[1].label.localeCompare(b.lv[1].label,"ja");
+      var sa=a.lv[2]? (subTotals[a.lv[2].key]||0) : 0, sb=b.lv[2]? (subTotals[b.lv[2].key]||0) : 0;
+      if(sa!==sb) return sb-sa;
+      var sla=a.lv[2]? a.lv[2].label : "", slb=b.lv[2]? b.lv[2].label : "";
+      if(sla!==slb) return sla.localeCompare(slb,"ja");
+      return a.i-b.i;
+    }).map(function(x){ return x.it; });
+    els.dirList.innerHTML=kgDirGroupedHTML(groupedV, venueCap, kgVenueGroupLevels, venueRowHTML)
+      + (shown.length>venueCap ? '<p style="font-size:13px;color:var(--muted);text-align:center">地域・エリア順に先頭'+venueCap+'件まで表示しています。検索や都道府県・エリアで絞り込んでください。</p>' : "");
+  } else {
+    els.dirList.innerHTML=shown.slice(0,300).map(venueRowHTML).join("")
+      + (shown.length>300 ? '<p style="font-size:13px;color:var(--muted);text-align:center">上位300件まで表示しています。検索や都道府県・エリアで絞り込んでください。</p>' : "");
+  }
   renderVenueSuggest(shown);
 }
 function openDirDetail(kind, name){
@@ -16176,7 +16309,7 @@ function renderListPicker(){
    おすすめはスコア式で、適用先はホームの棚「あなたへのおすすめ」と
    並び替え「おすすめ順」だけ。一覧の並び順・絞り込みの初期値には干渉しない */
 var LS_PREFS="kg_trial_prefs_v1", LS_LEARN="kg_trial_learn_v1";
-function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", tlFollowSort:"date", tlAcctHead:true, psFeedCards:true, startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", periodStyle:"single", listStyle:"cards", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true, detailMapOff:false, detailMapProvider:"leaflet", mawariOff:false, periodDateRows:"legacy", detailTtOff:false, detailViewChipsOff:false, detailRelatedOff:false, detailPerfOff:false, detailCalOff:false, detailCalMode:"show", ttBand:"accent", yearStyle:"seireki", tlPcStyle:"popup", editorPcStyle:"popup", pcOpenMode:"full", panelCount:2, panelLayout:"row", panelDetailOpen:"neighbor", panelDockWidth:55, gridColsPC:0, pcWinPip:"pip", phoneWinBoot:false, editorTtTools:false, editorGen:false, fabItems:{event:true,sched:true,prof:true}, theme:"auto", bright:100, detailLognoteOff:false, entityCardOff:false, liveUiOff:false, gcalOff:false, partStyle:"asis", skinId:"standard", skinByDevice:{phone:"",tablet:"",pc:""}, skinByDeviceAt:{phone:0,tablet:0,pc:0}, detailDaySwitchModes:{}, listCalId:"", stab750:false}; }
+function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", tlFollowSort:"date", tlAcctHead:true, psFeedCards:true, startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", periodStyle:"single", listStyle:"cards", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true, detailMapOff:false, detailMapProvider:"leaflet", mawariOff:false, periodDateRows:"legacy", detailTtOff:false, detailViewChipsOff:false, detailRelatedOff:false, detailPerfOff:false, detailCalOff:false, detailCalMode:"show", ttBand:"accent", yearStyle:"seireki", tlPcStyle:"popup", editorPcStyle:"popup", pcOpenMode:"full", panelCount:2, panelLayout:"row", panelDetailOpen:"neighbor", panelDockWidth:55, gridColsPC:0, pcWinPip:"pip", phoneWinBoot:false, editorTtTools:false, editorGen:false, fabItems:{event:true,sched:true,prof:true}, theme:"auto", bright:100, detailLognoteOff:false, entityCardOff:false, liveUiOff:false, gcalOff:false, dirGroupOff:false, dirStyle:"standard", partStyle:"asis", skinId:"standard", skinByDevice:{phone:"",tablet:"",pc:""}, skinByDeviceAt:{phone:0,tablet:0,pc:0}, detailDaySwitchModes:{}, listCalId:"", stab750:false}; }
 function normalizePrefs(o){
     if(o && typeof o==="object"){
       var p=emptyPrefs();
@@ -16206,7 +16339,7 @@ function normalizePrefs(o){
       /* 詳細表示と期間イベントの日付行（v688）: 許可リストに入れないと再読み込み・同期で消える（E-2の欠陥修正を含む） */
       p.detailMapOff=!!o.detailMapOff; p.detailMapProvider=["google","yahoo"].indexOf(o.detailMapProvider)>=0? o.detailMapProvider : "leaflet"; p.mawariOff=!!o.mawariOff;
       p.periodDateRows=["on","off"].indexOf(o.periodDateRows)>=0? o.periodDateRows : "legacy";
-      p.detailTtOff=!!o.detailTtOff; p.detailViewChipsOff=!!o.detailViewChipsOff; p.detailRelatedOff=!!o.detailRelatedOff; p.detailPerfOff=!!o.detailPerfOff; p.detailCalOff=!!o.detailCalOff; p.detailCalMode=["show","hideSwitch","hide"].indexOf(o.detailCalMode)>=0? o.detailCalMode : (p.detailCalOff? "hide":"show"); p.detailLognoteOff=!!o.detailLognoteOff; p.entityCardOff=!!o.entityCardOff; p.liveUiOff=!!o.liveUiOff; p.gcalOff=!!o.gcalOff; p.skinId=(typeof o.skinId==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(o.skinId))? o.skinId : "standard"; p.skinByDevice={phone:"",tablet:"",pc:""}; p.skinByDeviceAt={phone:0,tablet:0,pc:0}; if(o.skinByDevice && typeof o.skinByDevice==="object"){ ["phone","tablet","pc"].forEach(function(dk){ var dv=o.skinByDevice[dk]; if(typeof dv==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(dv)) p.skinByDevice[dk]=dv; var da=(o.skinByDeviceAt && typeof o.skinByDeviceAt==="object")? Number(o.skinByDeviceAt[dk]) : 0; if(isFinite(da) && da>0) p.skinByDeviceAt[dk]=da; }); } p.partStyle=["merge","split"].indexOf(o.partStyle)>=0? o.partStyle : "asis"; p.ttBand=["accent","red","blue","green","purple","gray","dark"].indexOf(o.ttBand)>=0? o.ttBand:"accent"; p.yearStyle=o.yearStyle==="reiwa"? "reiwa":"seireki"; p.tlPcStyle=(o.tlPcStyle==="full")? "full":((o.tlPcStyle==="window")? "window":"popup"); p.editorPcStyle=(o.editorPcStyle==="full")? "full":"popup"; p.pcOpenMode=["window","panel","full"].indexOf(o.pcOpenMode)>=0? o.pcOpenMode : (((o.tlPcStyle==="full")||(o.editorPcStyle==="full"))? "full":"window"); p.panelCount=[1,2,3,4].indexOf(o.panelCount)>=0? o.panelCount:2; p.panelDetailOpen=["same","fixed"].indexOf(o.panelDetailOpen)>=0? o.panelDetailOpen:"neighbor"; p.panelLayout=["row","column","grid"].indexOf(o.panelLayout)>=0? o.panelLayout:"row"; p.panelDockWidth=[40,55,70].indexOf(o.panelDockWidth)>=0? o.panelDockWidth:55; p.gridColsPC=[0,1,2,3,4,5,6].indexOf(o.gridColsPC)>=0? o.gridColsPC:0; p.pcWinPip=(o.pcWinPip==="plain")? "plain":"pip"; p.phoneWinBoot=!!o.phoneWinBoot; p.editorTtTools=!!o.editorTtTools; p.editorGen=!!o.editorGen; p.fabItems=(o.fabItems&&typeof o.fabItems==="object")?o.fabItems:{event:true,sched:true,prof:true}; p.theme=(["light","dark"].indexOf(o.theme)>=0)? o.theme:"auto"; p.bright=([70,85,100,115].indexOf(o.bright)>=0)? o.bright:100;
+      p.detailTtOff=!!o.detailTtOff; p.detailViewChipsOff=!!o.detailViewChipsOff; p.detailRelatedOff=!!o.detailRelatedOff; p.detailPerfOff=!!o.detailPerfOff; p.detailCalOff=!!o.detailCalOff; p.detailCalMode=["show","hideSwitch","hide"].indexOf(o.detailCalMode)>=0? o.detailCalMode : (p.detailCalOff? "hide":"show"); p.detailLognoteOff=!!o.detailLognoteOff; p.entityCardOff=!!o.entityCardOff; p.liveUiOff=!!o.liveUiOff; p.gcalOff=!!o.gcalOff; p.dirGroupOff=!!o.dirGroupOff; p.dirStyle=o.dirStyle==="sign"?"sign":"standard"; p.skinId=(typeof o.skinId==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(o.skinId))? o.skinId : "standard"; p.skinByDevice={phone:"",tablet:"",pc:""}; p.skinByDeviceAt={phone:0,tablet:0,pc:0}; if(o.skinByDevice && typeof o.skinByDevice==="object"){ ["phone","tablet","pc"].forEach(function(dk){ var dv=o.skinByDevice[dk]; if(typeof dv==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(dv)) p.skinByDevice[dk]=dv; var da=(o.skinByDeviceAt && typeof o.skinByDeviceAt==="object")? Number(o.skinByDeviceAt[dk]) : 0; if(isFinite(da) && da>0) p.skinByDeviceAt[dk]=da; }); } p.partStyle=["merge","split"].indexOf(o.partStyle)>=0? o.partStyle : "asis"; p.ttBand=["accent","red","blue","green","purple","gray","dark"].indexOf(o.ttBand)>=0? o.ttBand:"accent"; p.yearStyle=o.yearStyle==="reiwa"? "reiwa":"seireki"; p.tlPcStyle=(o.tlPcStyle==="full")? "full":((o.tlPcStyle==="window")? "window":"popup"); p.editorPcStyle=(o.editorPcStyle==="full")? "full":"popup"; p.pcOpenMode=["window","panel","full"].indexOf(o.pcOpenMode)>=0? o.pcOpenMode : (((o.tlPcStyle==="full")||(o.editorPcStyle==="full"))? "full":"window"); p.panelCount=[1,2,3,4].indexOf(o.panelCount)>=0? o.panelCount:2; p.panelDetailOpen=["same","fixed"].indexOf(o.panelDetailOpen)>=0? o.panelDetailOpen:"neighbor"; p.panelLayout=["row","column","grid"].indexOf(o.panelLayout)>=0? o.panelLayout:"row"; p.panelDockWidth=[40,55,70].indexOf(o.panelDockWidth)>=0? o.panelDockWidth:55; p.gridColsPC=[0,1,2,3,4,5,6].indexOf(o.gridColsPC)>=0? o.gridColsPC:0; p.pcWinPip=(o.pcWinPip==="plain")? "plain":"pip"; p.phoneWinBoot=!!o.phoneWinBoot; p.editorTtTools=!!o.editorTtTools; p.editorGen=!!o.editorGen; p.fabItems=(o.fabItems&&typeof o.fabItems==="object")?o.fabItems:{event:true,sched:true,prof:true}; p.theme=(["light","dark"].indexOf(o.theme)>=0)? o.theme:"auto"; p.bright=([70,85,100,115].indexOf(o.bright)>=0)? o.bright:100;
       p.detailDaySwitchModes={}; if(o.detailDaySwitchModes && typeof o.detailDaySwitchModes==="object"){ Object.keys(o.detailDaySwitchModes).slice(0,100).forEach(function(k){ var v=o.detailDaySwitchModes[k]; if(v==="split"||v==="single") p.detailDaySwitchModes[String(k)]=v; }); }
       p.listCalId=typeof o.listCalId==="string"? o.listCalId : "";
       p.stab750=!!o.stab750;
@@ -25268,6 +25401,8 @@ var SETTINGS_INDEX=[
 {t:"設定プリセット", s:"設定 › 設定プリセット", kw:"プリセット 設定 保存 切り替え 3つ 名前", j:["sec","設定プリセット"]},
 {t:"スキン", s:"設定 › スキン", kw:"スキン デザイン 着せ替え チケット フォルダ 写真 ライブハウス 横型 自作 共有 取り込み 書き出し 外部AI", j:["sec","スキン"]},
 {t:"今日・明日・週末の入口とエリア別表示", s:"設定 › 表示", kw:"今日 明日 週末 今夜 入口 エリア別 カレンダー帯 徒歩 最寄り駅 ライブハウス", j:["tog","liveui"]},
+{t:"データベースの地域・カテゴリ見出し", s:"設定 › 表示", kw:"会場 データベース 地域 エリア 見出し 府県 小エリア カテゴリ アーティスト", j:["tog","dirgroup"]},
+{t:"データベースの看板風表示", s:"設定 › 表示", kw:"会場 データベース 看板 標識 アメリカン デザイン アーティスト", j:["tog","dirsign"]},
 {t:"共有メニューにGoogleカレンダー追加を出す", s:"設定 › 表示", kw:"Google カレンダー 追加 共有 詳細 予定", j:["tog","gcal"]},
 {t:"好みタブを開く", s:"設定 › 好み", kw:"好み ジャンル アーティスト エリア", j:["act","prefs"]},
 {t:"データを再読み込み", s:"設定 › データ", kw:"再読み込み 更新 リロード データ 最新", j:["act","reload"]},
@@ -25457,6 +25592,8 @@ function renderSettings(){
   h+=togRow("psfeed", "プロフィールに投稿カード表示", "アーティスト・会場・主催者のプロフィールで、開催予定の公演をSNSの投稿のようなカード（画像つき）で出します。オフにすると今まで通りの行表示です", prefs.psFeedCards!==false);
   h+=togRow("entitycard", "検索結果に対象カードを表示", "アーティスト・会場・主催者の名前で検索したとき、結果の先頭にプロフィールと今後のスケジュールの横列を出します。オフにすると今まで通りの検索結果だけになります", prefs.entityCardOff!==true);
   h+=togRow("liveui", "今日・明日・週末の入口とエリア別表示", "一覧の上に件数付きの入口・カレンダー帯・エリアチップを出し、今日・明日・週末ではエリア別に分けて表示します。最寄り駅からの徒歩分も出ます。オフにすると今まで通りの表示に戻ります", prefs.liveUiOff!==true);
+  h+=togRow("dirgroup", "データベースの地域・カテゴリ見出し", "会場データベースを府県→エリア→小エリア、アーティストデータベースをカテゴリの見出しで分けて件数を出します。オフにすると今まで通りの並び・表示に戻ります", prefs.dirGroupOff!==true);
+  h+=togRow("dirsign", "データベースの看板風表示", "会場・アーティストデータベースの見出しとカードを、色帯と矢印のある看板・標識風の見せ方にします。オフは標準表示です", prefs.dirStyle==="sign");
   h+=togRow("gcal", "共有メニューにGoogleカレンダー追加を出す", "イベント詳細の共有ボタンの中にだけ出ます。詳細のボタンは増えません。オフにすると共有が直接動きます", prefs.gcalOff!==true);
   h+='<div class="set-sub" style="padding:10px 2px 2px;font-weight:700">編集画面</div>';
   h+=togRow("editorgen", "出演者から自動生成を表示", "編集画面のタイムテーブル欄に「出演者から自動生成」の道具を出します", !!prefs.editorGen);
@@ -26228,7 +26365,9 @@ els.dirFilters.addEventListener("click", function(e){
   var vg=e.target.closest("[data-vgenre]"); if(vg){ var g=vg.getAttribute("data-vgenre"); if(venueGenres.has(g)) venueGenres.delete(g); else venueGenres.add(g); renderDir(); return; }
   var vs=e.target.closest("[data-vgsub]"); if(vs){ var sk=vs.getAttribute("data-vgsub"); if(venueGenreSubs.has(sk)) venueGenreSubs.delete(sk); else venueGenreSubs.add(sk); renderDir(); return; }
   if(e.target.closest("[data-vgclear]")){ venueGenres.clear(); venueGenreSubs.clear(); venueGenreGroups.clear(); renderDir(); return; }
-  if(e.target.closest("[data-direvents]")){ dirEventsOnly=!dirEventsOnly; renderDir(); }
+  if(e.target.closest("[data-direvents]")){ dirEventsOnly=!dirEventsOnly; renderDir(); return; }
+  if(e.target.closest("[data-dirgroup]")){ prefs.dirGroupOff=!(prefs.dirGroupOff!==true); savePrefs(); renderDir(); return; }
+  var dst=e.target.closest("[data-dirstyle]"); if(dst){ prefs.dirStyle=dst.getAttribute("data-dirstyle")==="sign"?"sign":"standard"; savePrefs(); renderDir(); return; }
 });
 els.venueSuggest.addEventListener("click", function(e){
   var b=e.target.closest("[data-vsug]"); if(!b) return;
@@ -28900,6 +29039,8 @@ function closeProfSheet(){
       else if(k==="entitycard"){ prefs.entityCardOff=!(prefs.entityCardOff!==true); savePrefs(); }
       else if(k==="liveui"){ prefs.liveUiOff=!(prefs.liveUiOff!==true); savePrefs(); render(); }
       else if(k==="gcal"){ prefs.gcalOff=!(prefs.gcalOff!==true); savePrefs(); }
+      else if(k==="dirgroup"){ prefs.dirGroupOff=!(prefs.dirGroupOff!==true); savePrefs(); render(); }
+      else if(k==="dirsign"){ prefs.dirStyle=(prefs.dirStyle==="sign")?"standard":"sign"; savePrefs(); render(); }
       else if(k==="editorgen"){ prefs.editorGen=!prefs.editorGen; savePrefs(); }
       else if(k==="editortttools"){ prefs.editorTtTools=!prefs.editorTtTools; savePrefs(); }
       else if(k.indexOf("fab:")===0){ var fid=k.slice(4); if(!prefs.fabItems||typeof prefs.fabItems!=="object") prefs.fabItems={event:true,sched:true,prof:true}; var _fit=(window.KG_FAB_ITEMS||[]).filter(function(x){return x.id===fid;})[0]; prefs.fabItems[fid]=(prefs.fabItems[fid]===undefined)? !(_fit&&_fit.defaultOn) : !prefs.fabItems[fid]; savePrefs(); }
