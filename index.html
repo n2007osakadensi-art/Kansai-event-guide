@@ -2400,7 +2400,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1097';
+  window.__kgShell='v1098';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -13374,6 +13374,31 @@ function kgPartPerfSegment(ev, label){
   }
   return "";
 }
+/* まとめて表示（merge）の詳細ヘッダー用: 部文言は表示上だけ外す（データ不変）。
+   部ごとの帯・時刻・出演者は kgPartSectionHTML 側で今まで通り出す（v1098）。 */
+function kgPartStripTimeLabel(tl){
+  return String(tl||"").split(/\s*\/\s*/).map(function(seg){
+    return seg.replace(new RegExp("^[【\\[<＜（(]?\\s*(?:"+KG_PART_PAT+"|昼|夜|夕方|朝|午前|午後)\\s*[】\\]>＞）)]?\\s*[:：]?\\s*"), "").trim();
+  }).filter(Boolean).join(" / ");
+}
+function kgPartMergedDetailInfo(ev){
+  if(!ev || kgPartStyle()!=="merge") return null;
+  var grp=kgPartGroupOf(ev);
+  if(grp){
+    var ids=[]; grp.entries.forEach(function(en){ var id=String(en.ev.id); if(ids.indexOf(id)<0) ids.push(id); });
+    return {group:grp, inner:null, title:grp.base,
+      timeLabel:grp.entries.map(function(en){ return kgPartStripTimeLabel(en.timeLabel); }).filter(Boolean).join(" / "),
+      editIds:ids};
+  }
+  var inner=kgPartInnerParts(ev);
+  if(inner.length>=2){
+    var tp=kgPartTitleParse(ev.title);
+    return {group:null, inner:inner, title:tp.base || ev.title,
+      timeLabel:inner.map(function(p){ return kgPartStripTimeLabel(p.timeLabel); }).filter(Boolean).join(" / ") || kgPartStripTimeLabel(ev.timeLabel),
+      editIds:[String(ev.id)]};
+  }
+  return null;
+}
 function kgPartEntryHTML(en, mainEv){
   var pev=en.ev;
   var h='<div class="tt-row tt-head" style="margin-top:12px"><span>'+esc(en.label)+(en.timeLabel? '　'+esc(en.timeLabel) : '')+'</span></div>';
@@ -13406,7 +13431,9 @@ function kgPartEntryHTML(en, mainEv){
   h+='<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">'
     + '<button type="button" class="mini-btn'+(inPlan?" on":"")+'" data-part-plan="'+esc(String(pev.id))+'">'+(inPlan? "✓ 回しプラン（"+esc(en.label)+"）" : "＋ 回しプラン（"+esc(en.label)+"）")+'</button>'
     + (String(pev.id)!==String(mainEv.id)? '<button type="button" class="mini-btn" data-dayopen="'+esc(String(pev.id))+'">この部を単独で開く</button>' : '')
+    + '<button type="button" class="mini-btn" data-part-edit="'+esc(String(pev.id))+'">この部を編集（'+esc(en.label)+'）</button>'
     + '</div>';
+  if(en.combined) h+='<p style="font-size:12px;color:var(--muted);margin:6px 0 0">この部はまとめレコードに入っているため、編集はそのレコード全体が対象です。</p>';
   return h;
 }
 function kgPartSectionHTML(ev){
@@ -13416,7 +13443,7 @@ function kgPartSectionHTML(ev){
     var grp=kgPartGroupOf(ev);
     if(grp){
       return '<div id="kgPartSection"><h3 style="margin:20px 0 4px;font-size:15px">昼・夜／1部・2部（まとめて表示中）</h3>'
-        + '<p style="font-size:12.5px;color:var(--muted);margin:0 0 4px">設定「昼・夜／1部・2部の表示」でまとめています。部ごとに回しプランへ入れることも、単独で開いてマイタイムテーブルへ入れることもできます。</p>'
+        + '<p style="font-size:12.5px;color:var(--muted);margin:0 0 4px">設定「昼・夜／1部・2部の表示」でまとめています。部ごとに回しプランへ入れることも、単独で開いてマイタイムテーブルへ入れることもできます。編集は部ごとの「この部を編集」から行ってください（1つの部だけを編集しても、他の部は変わりません）。</p>'
         + grp.entries.map(function(en){ return kgPartEntryHTML(en, ev); }).join("")
         + '</div>';
     }
@@ -13426,7 +13453,8 @@ function kgPartSectionHTML(ev){
   if(inner.length<2) return "";
   var sel=ev._partSelKey||"";
   var h='<div id="kgPartSection"><h3 style="margin:20px 0 4px;font-size:15px">昼・夜／1部・2部（'+(style==="split"? "分けて表示中" : "まとめて表示中")+'）</h3>'
-    + '<p style="font-size:12.5px;color:var(--muted);margin:0 0 4px">部ごとに回しプランへ入れられます。タイムテーブルの行は上の表からマイタイムテーブルへ入れられます。</p>';
+    + '<p style="font-size:12.5px;color:var(--muted);margin:0 0 4px">部ごとに回しプランへ入れられます。タイムテーブルの行は上の表からマイタイムテーブルへ入れられます。'+(style==="merge"? 'この公演は1つのレコードに全ての部が入っているため、編集はレコード全体が対象です。' : '')+'</p>'
+    + (style==="merge"? '<div style="margin-top:8px"><button type="button" class="mini-btn" data-part-edit="'+esc(String(ev.id))+'">この公演を編集（全ての部）</button></div>' : '');
   inner.forEach(function(p){
     var on=(sel && kgPartLabelKey(sel)===p.key);
     h+='<div class="tt-row tt-head" style="margin-top:12px'+(on? ';outline:2px solid var(--accent);outline-offset:-2px' : '')+'"><span>'+esc(p.label)+(p.timeLabel? '　'+esc(p.timeLabel) : '')+(on? '（選択中）' : '')+'</span></div>';
@@ -13591,6 +13619,15 @@ document.addEventListener("click", function(e){
   var dev=null;
   allEvents.forEach(function(x){ if(String(x.id)===b.getAttribute("data-dayopen")) dev=x; });
   if(dev) openModal(dev);
+});
+/* まとめて表示の部ごとの編集（v1098）: 対象レコードのIDで編集フォームを開く */
+document.addEventListener("click", function(e){
+  var b=e.target && e.target.closest ? e.target.closest("[data-part-edit]") : null;
+  if(!b) return;
+  var id=b.getAttribute("data-part-edit");
+  if(typeof closeModal==="function") closeModal();
+  if(window.KGEditorOpenWithId){ window.KGEditorOpenWithId(id); }
+  else if(typeof toast==="function"){ toast("編集フォームを開けませんでした"); }
 });
 /* ===== 詳細タイムテーブルのステージ対応＋出演者リンク（v654） =====
 スペース版はステージ単位（見出し・会場・物販の区別）で表を出し、行の
@@ -13955,6 +13992,10 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
     } else if(kgPanelOpen({kind:"event",id:ev.id,title:ev.title||"イベント詳細"})) return;
   }
   currentEv=ev;
+  /* まとめて表示（v1098）: 詳細ヘッダーの部文言は表示上だけ外す（データ不変） */
+  var kgPartInfo=(typeof kgPartMergedDetailInfo==="function")? kgPartMergedDetailInfo(ev) : null;
+  var dispTitle=kgPartInfo? kgPartInfo.title : ev.title;
+  var dispTimeLabel=kgPartInfo? kgPartInfo.timeLabel : ev.timeLabel;
   /* パネルモード（PC）: 画面を左右に分けて詳細を右側に並べ、左の元の画面もそのまま操作できる */
   try{ var kgPanelOn=(typeof prefs!=="undefined" && prefs.pcOpenMode==="panel") && window.innerWidth>=700; els.overlay.classList.toggle("kg-panel", kgPanelOn); document.body.classList.toggle("kg-split", kgPanelOn); }catch(e){}
   /* 画像の追加・差し替えの反映を早める（v615）: 詳細を開くたびに、
@@ -14013,12 +14054,12 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
     /* 複数画像: 横スワイプのギャラリー（スナップ＋ドット＋カウンタ）。
        タップでその画像をライトボックスで開く */
     media='<div class="gal-track" id="galTrack">'
-      + imgList.map(function(u,i){ return '<div class="gal-slide">'+phHTML+'<img src="'+esc(kgDriveDisp(u))+'" data-orig="'+esc(u)+'" alt="'+esc(ev.title)+' のフライヤー画像（'+(i+1)+'枚目）" data-lbopen="'+i+'" draggable="false"'+(i>0?' loading="lazy" decoding="async"':"")+' data-fbk="'+esc(ev.id)+':'+i+'" data-fbmode="gal" onerror="evImgErr(this)" onload="stampImgFit(this)"><span class="stamp-layer">'+stampsHTML(ev, i)+'</span></div>'; }).join("")
+      + imgList.map(function(u,i){ return '<div class="gal-slide">'+phHTML+'<img src="'+esc(kgDriveDisp(u))+'" data-orig="'+esc(u)+'" alt="'+esc(dispTitle)+' のフライヤー画像（'+(i+1)+'枚目）" data-lbopen="'+i+'" draggable="false"'+(i>0?' loading="lazy" decoding="async"':"")+' data-fbk="'+esc(ev.id)+':'+i+'" data-fbmode="gal" onerror="evImgErr(this)" onload="stampImgFit(this)"><span class="stamp-layer">'+stampsHTML(ev, i)+'</span></div>'; }).join("")
       + '</div>'
       + '<div class="gal-ui"><button class="gal-nav" type="button" id="galPrev" aria-label="前の画像" disabled>‹</button>'+(imgList.length<9?'<span class="gal-dots">'+imgList.map(function(_,i){ return '<span class="gal-dot'+(i===0?" on":"")+'"></span>'; }).join("")+'</span>':"")+'<span class="gal-count" id="galCount">1/'+imgList.length+'</span><button class="gal-nav" type="button" id="galNext" aria-label="次の画像">›</button></div>';
   } else if(imgList.length===1){
     // fix fallback layering: placeholder behind image
-    media=phHTML+'<img src="'+esc(kgDriveDisp(imgList[0]))+'" data-orig="'+esc(imgList[0])+'" alt="'+esc(ev.title)+' のフライヤー画像" class="lb-openable" data-lbopen="0" style="position:relative" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)" onload="stampImgFit(this)">';
+    media=phHTML+'<img src="'+esc(kgDriveDisp(imgList[0]))+'" data-orig="'+esc(imgList[0])+'" alt="'+esc(dispTitle)+' のフライヤー画像" class="lb-openable" data-lbopen="0" style="position:relative" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)" onload="stampImgFit(this)">';
   } else {
     media='<div class="ph" style="background:'+catColor(ev.category)+'"><div class="ph-cat">'+catIcon(ev.category,24)+esc(ev.category||"イベント")+'</div><div class="ph-sub">'+esc(fmtDate(ev.date))+'</div></div>';
   }
@@ -14028,13 +14069,13 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
     + ((window.kgSkinDetailStyle==="ticket")? '<div class="skin-detail-ticket" style="--skin-cat:'+esc(catColor(ev.category))+'">' : "")
     + '<div class="close-row"><span class="cat-chip" style="background:'+catColor(ev.category)+'">'+catIcon(ev.category,13)+esc(ev.category||"イベント")+'</span>'
     + '<button class="close-btn" type="button" id="modalClose" aria-label="閉じる">✕</button></div>'
-    + '<h2 id="modalTitle">'+esc(ev.title)+'</h2>'
+    + '<h2 id="modalTitle">'+esc(dispTitle)+'</h2>'
     + (window.__kgUrgHTML||'')
     + changeNoticeHTML(ev)
     + (ev._pending?'<p class="pending-note">反映待ち：あなたが送信した内容を、この端末だけに表示しています。確認のうえガイドへ反映されると、正式な掲載に切り替わります。</p>':"")
     + (relIsMinimal(ev) && !isEnded(ev)?'<p class="pending-note">次回開催の告知時点の情報です。時刻・出演者・料金などの詳細は後日発表されます。</p>':"")
     + '<dl class="detail">'
-    + '<dt>日時</dt><dd>'+esc(dateLabel(ev))+(ev.timeLabel?"　"+esc(ev.timeLabel):"")+'</dd>'
+    + '<dt>日時</dt><dd>'+esc(dateLabel(ev))+(dispTimeLabel?"　"+esc(dispTimeLabel):"")+'</dd>'
     + ((ev.venuesList && ev.venuesList.length>=2)?'<dt>会場</dt><dd class="venue-multi">'+ev.venuesList.map(function(v){ return '<button type="button" class="venue-link" data-venue-open="'+esc(v)+'">'+esc(v)+'</button>'; }).join("")+vsChipHTML(ev)+'</dd>':(ev.venue?'<dt>会場</dt><dd><button type="button" class="venue-link" data-venue-open="'+esc(ev.venue)+'">'+esc(ev.venue)+'</button>'+vsChipHTML(ev)+'</dd>':""))
     + (place?'<dt>エリア</dt><dd>'+esc(place)+'</dd>':"")
     + '<dt>カテゴリ</dt><dd>'+esc(evCategories(ev).join("、")||"—")+'</dd>'
@@ -14076,7 +14117,7 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
     + '</div>'
     + tagSectionHTML(ev)
     + (prefs.detailRelatedOff? "" : '<div id="kgRelatedSlot"></div>')
-    + '<div class="modal-edit-row"><div class="modal-edit-links"><button class="modal-text-link" type="button" id="modalEdit">修正を送る</button>'
+    + '<div class="modal-edit-row"><div class="modal-edit-links"><button class="modal-text-link" type="button" id="modalEdit">'+(kgPartInfo && kgPartInfo.editIds.length>1? "修正を送る（編集する部を選ぶ）" : (kgPartInfo && kgPartInfo.inner? "修正を送る（全ての部）" : "修正を送る"))+'</button>'
     + ((tagLoggedIn()==="admin" && /^\d+$/.test(String(ev.id)))? '<button class="modal-text-link" type="button" id="modalDelete" style="color:#c22f2f">削除する</button>' : '')
     + '</div>' + ((tagLoggedIn()==="admin" && /^\d+$/.test(String(ev.id)))? '<div id="modalDeleteBox"></div><div id="modalStampBox"></div>' : '') + '</div>' 
     + '</div>';
@@ -14102,7 +14143,7 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
     /* SNS共有は本文に全部入れる（URLを別枠で渡すとSNS側が本文を落としてURLだけになるため）。
        日程・イベント名・時間・場所を軸に簡潔にし、認証付きアカウントの文字数上限にも収まる長さにする。
        画像は付けない（付けたい人は自分で添付する前提）。 */
-    var lines=[ev.title, dateLabel(ev)+(ev.timeLabel?" "+ev.timeLabel:"")];
+    var lines=[dispTitle, dateLabel(ev)+(dispTimeLabel?" "+dispTimeLabel:"")];
     if(ev.venue) lines.push(ev.venue);
     if(ev._perfList && ev._perfList.length) lines.push("出演："+ev._perfList.slice(0,4).join("、")+(ev._perfList.length>4?" ほか":""));
     if(hasId) lines.push(url);
@@ -14111,7 +14152,7 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
     else if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(shareText).then(function(){ toast("共有文をコピーしました"); }, function(){ toast("コピーできませんでした"); }); }
     else { toast("このブラウザでは共有できません"); }
   });
-  var mqr=document.getElementById("modalQr"); if(mqr) mqr.addEventListener("click", function(){ kgShowQr(ev.title, KG_ORIGIN+"#/event/"+ev.id); });
+  var mqr=document.getElementById("modalQr"); if(mqr) mqr.addEventListener("click", function(){ kgShowQr(dispTitle, KG_ORIGIN+"#/event/"+ev.id); });
   document.getElementById("modalList").addEventListener("click", function(){ openListPicker("event", String(ev.id)); });
   document.getElementById("modalPlan").addEventListener("click", function(){
     var grp=(typeof kgPartStyle==="function" && kgPartStyle()==="merge")? kgPartGroupOf(ev) : null;
@@ -14130,6 +14171,14 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
     closeModal(); view="routefit"; render(); window.scrollTo(0,0);
   });
   document.getElementById("modalEdit").addEventListener("click", function(){
+    /* まとめて表示で部が複数レコードに分かれている場合は、代表レコードだけを
+       開かず、部セクションへ誘導して編集対象を選ばせる（v1098） */
+    if(kgPartInfo && kgPartInfo.editIds.length>1){
+      var sec=document.getElementById("kgPartSection");
+      if(sec && sec.scrollIntoView) sec.scrollIntoView({behavior:"smooth", block:"start"});
+      toast("編集する部を選んでください（部ごとの「この部を編集」）");
+      return;
+    }
     var id=String(ev.id);
     closeModal();
     if(window.KGEditorOpenWithId){ window.KGEditorOpenWithId(id); }
@@ -32886,7 +32935,7 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1097"></script>
+<script src="account.js?v=1098"></script>
 <script src="editor-config.js?v=1085"></script>
 <script src="./pwa-ui.js"></script>
 <script>
