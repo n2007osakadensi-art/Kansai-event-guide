@@ -2484,7 +2484,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1103';
+  window.__kgShell='v1104';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -13925,7 +13925,7 @@ function wireDaySwitch(ev){
   var applyDay=function(key){
     ev._daySelKey=key;
     var body=document.getElementById("kgDayBody"); if(!body) return;
-    body.innerHTML=dayBodyHTML(dayEntryByKey(ev, key));
+    body.innerHTML=dayBodyHTML(dayEntryByKey(ev, key), ev);
     kgDayWrap.querySelectorAll("[data-daykey]").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-daykey")===key); });
     var sel=kgDayWrap.querySelector("#kgDaySel"); if(sel) sel.value=key;
     var sc=kgDayWrap.querySelector(".kg-day-slide");
@@ -13985,12 +13985,34 @@ function wireDaySwitch(ev){
     applyDay(keys[nx]);
   }, { passive:true });
 }
-function dayBodyHTML(dev){
-  if(!dev) return '<p style="color:var(--muted)">まとめ（全日程）の内容は上の「詳細・タイムテーブル」にあります。日付を選ぶと、その日の公演内容を表示します。</p>';
+function daySummaryHTML(ev){
+  if(!ev) return '<p style="color:var(--muted)">日付を選ぶと、その日の公演内容を表示します。</p>';
+  var days=dayEventsOf(ev);
+  if(!days.length) return '<p style="color:var(--muted)">まとめ（全日程）の内容は上の「詳細・タイムテーブル」にあります。日付を選ぶと、その日の公演内容を表示します。</p>';
+  var h='<p style="font-size:12.5px;color:var(--muted);margin:10px 0 0">全日程の出演者・詳細・タイムテーブルを日付ごとに表示します。</p>';
+  /* 内訳データが無く各日に全体内容を使う指定公演は、同じ内容を日数分
+     繰り返さず「全日程共通」として1回だけ出す（内容は欠かさない） */
+  if(days.every(function(d2){ return d2._selected; })){
+    return h+dayBodyHTML(days[0], null, "全日程共通");
+  }
+  if(days.length<=3){
+    return h+days.map(function(d2){ return dayBodyHTML(d2); }).join("");
+  }
+  /* 日数が多いときは日付ごとの開閉にして長くなりすぎないようにする。
+     先頭の日だけ開いておき、残りもタップで同じ内容が見られる */
+  return h+days.map(function(d2, i){
+    return '<details'+(i===0?' open':'')+' style="margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px">'
+      + '<summary style="font-weight:700;cursor:pointer">'+esc(fmtDate(d2.date))+(d2.timeLabel?'　'+esc(d2.timeLabel):'')+'</summary>'
+      + dayBodyHTML(d2)
+      + '</details>';
+  }).join("");
+}
+function dayBodyHTML(dev, ev, headingText){
+  if(!dev) return daySummaryHTML(ev);
   /* FM802型に統一（v1099）: 日付＋時刻の見出し、出演者、料金・リンク、
      タイムテーブル（詳細画面と同じ ttDetailHTML）の順で、実レコードでも
      組み立てでも同じ見た目にする。演者名・行の日付表記は外す */
-  var h='<div style="margin-top:10px"><div style="font-weight:700">'+esc(fmtDate(dev.date))+(dev.timeLabel?'　'+esc(dev.timeLabel):'')+'</div>';
+  var h='<div style="margin-top:10px"><div style="font-weight:700">'+esc(headingText || fmtDate(dev.date))+(dev.timeLabel?'　'+esc(dev.timeLabel):'')+'</div>';
   var perfs=(dev._perfList||[]).map(kgStripDateText).filter(Boolean);
   if(perfs.length){
     h+='<div style="margin-top:8px"><span style="font-size:12.5px;color:var(--muted)">出演者</span><div class="perf-list" style="margin-top:4px">'+perfs.map(function(p){ return '<span class="perf" style="cursor:default">'+esc(p)+'</span>'; }).join("")+'</div></div>';
@@ -14077,9 +14099,9 @@ function daySwitchHTML(ev){
     + '</select></label></div>'
     + (days.every(function(d2){ return d2._selected; })
       ? '<p style="font-size:12.5px;color:var(--muted);margin:0 0 8px">設定で指定した公演です。日ごとの内訳データが無いため、各日に公演全体の内容を表示します。左右スワイプでも日付を切り替えられます。</p>'
-      : '<p style="font-size:12.5px;color:var(--muted);margin:0 0 8px">日付を選ぶと、その日の出演者・詳細・タイムテーブルを表示します。左右スワイプでも日付を切り替えられます。切替方法は設定→表示とマイタイムテーブルの設定と共通です。</p>')
+      : '<p style="font-size:12.5px;color:var(--muted);margin:0 0 8px">まとめ（全日程）では全ての日の出演者・詳細・タイムテーブルを日付ごとに表示します。日付を選ぶと、その日だけを表示します。左右スワイプでも日付を切り替えられます。切替方法は設定→表示とマイタイムテーブルの設定と共通です。</p>')
     + '<div id="kgDaySwitchWrap">'+ctl
-    + '<div id="kgDayBody">'+dayBodyHTML(dayEntryByKey(ev, cur))+'</div></div></div>';
+    + '<div id="kgDayBody">'+dayBodyHTML(dayEntryByKey(ev, cur), ev)+'</div></div></div>';
 }
 document.addEventListener("click", function(e){
   var b=e.target && e.target.closest ? e.target.closest("[data-dayopen]") : null;
