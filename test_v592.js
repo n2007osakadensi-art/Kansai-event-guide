@@ -1020,6 +1020,31 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     eq("modal max-width still 4 (v1135)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
     eq("lp select toggle once", (html.match(/ページ表示の個別指定を外す/g)||[]).length, 1);
   })();
+  /* v1136 stage guide mobile single column (699px以下は通常表示と同じ1列) */
+  (function(){
+    var m=html.indexOf("@media(max-width:699px){\n    .genre-hero{max-width:100%;overflow-x:clip");
+    ok("stage mobile media block", m>=0);
+    var css=m>=0? html.slice(m, html.indexOf("\n  }\n", m)) : "";
+    ok("stage mobile grid 1col", css.indexOf(".genre-hero .stage-grid{grid-template-columns:minmax(0,1fr);gap:16px}")>=0);
+    ok("stage mobile find 1col", css.indexOf(".genre-hero .stage-find{grid-template-columns:minmax(0,1fr)")>=0);
+    ok("stage mobile tiles 1col", css.indexOf(".genre-hero .stage-tiles{grid-template-columns:minmax(0,1fr)")>=0);
+    ok("stage mobile venue 1col", css.indexOf(".genre-hero .stage-venue-grid{grid-template-columns:minmax(0,1fr)")>=0);
+    ok("stage mobile index column", css.indexOf(".genre-hero .stage-index{flex-direction:column;align-items:stretch")>=0
+      && css.indexOf(".genre-hero .stage-index button{width:100%")>=0);
+    ok("stage mobile card row poster", css.indexOf(".genre-hero .stage-card{flex-direction:row")>=0
+      && css.indexOf(".genre-hero .stage-card-media{flex:0 0 118px;width:118px;max-width:118px;aspect-ratio:2/3")>=0
+      && css.indexOf(".genre-hero .stage-card-body{flex:1;min-width:0")>=0);
+    ok("stage mobile search stacked", css.indexOf(".genre-hero .stage-search-row{flex-direction:column;align-items:stretch}")>=0);
+    ok("stage mobile cal contained", css.indexOf(".genre-hero .stage-cal-date{flex:0 0 56px}")>=0
+      && css.indexOf("overflow-x:clip")>=0);
+    ok("stage mobile no 2col grids", !/stage-(grid|find|tiles|venue-grid)\{grid-template-columns:repeat\(2/.test(css));
+    ok("stage desktop grid kept", /\.stage-grid\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(html)
+      && html.indexOf("@media(min-width:700px){.stage-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}")>=0
+      && html.indexOf("@media(min-width:1100px){.stage-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}")>=0);
+    ok("stage tablet find/tiles kept", html.indexOf("@media(min-width:700px){.stage-find{grid-template-columns:repeat(4,minmax(0,1fr))}}")>=0
+      && html.indexOf("@media(min-width:1100px){.stage-tiles{grid-template-columns:repeat(5,minmax(0,1fr))}}")>=0);
+    eq("modal max-width still 4 (v1136)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
+  })();
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
   var vm=html.match(/__kgShell='(v\d+)'/), cm=pwa.match(/CACHE_NAME=CACHE_PREFIX\+'(v\d+)'/);
