@@ -1898,6 +1898,10 @@
   #detailView{position:relative;z-index:1;pointer-events:auto}
   .lp-page button,.lp-page a,.lp-modal-acts button,.lp-modal-entry button{pointer-events:auto!important;touch-action:manipulation;position:relative;z-index:2}
   .lp-acts-row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0}
+  /* v1147: LP表示中は検索・タブの固定コントロールを隠す。残すと画面の
+     半分を占め、スクロール時にLPのボタン・タブの上に重なって押せなくなる */
+  body.kg-eventpage .controls{display:none!important}
+  .lp-tab:active{transform:scale(.97)}
   /* KG-EVENTPAGE-CSS-END */
   .stage-detail-head{color:#fff;padding:10px 14px;font-weight:900;font-size:15px;overflow-wrap:anywhere}
   .stage-detail[data-genre="stage"] .stage-detail-head{background:linear-gradient(120deg,#4a235a,#7b1e3b)}
@@ -3053,7 +3057,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1146';
+  window.__kgShell='v1147';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -13000,6 +13004,7 @@ function renderInner(){
   els.calView.classList.toggle("hidden", !isCal);
   els.dirView.classList.toggle("hidden", !isDir);
   els.detailView.classList.toggle("hidden", !isDetail);
+  document.body.classList.toggle("kg-eventpage", view==="eventpage");
   els.prefsView.classList.toggle("hidden", !isPrefs);
   els.routeView.classList.toggle("hidden", !isRoute);
   /* データベース表示では本体のイベント検索を隠す（検索バーが2つ並ばないように。DB側の検索だけを使う） */
@@ -34746,6 +34751,7 @@ function kgStageVenueShownFields(ev){
    openModal 冒頭の LP 既定分岐、renderInner の eventpage 分岐を削除する。
    既存詳細・既存編集・既存設定の置き場所は消していない。 */
 var kgLpReturnView="home", kgLpTab="overview", kgLpEvId="";
+var kgLpRelatedCache={key:"", html:""};
 function kgLpOn(){ return typeof prefs==="undefined" || !prefs || prefs.eventPageOff!==true; }
 function kgLpDbOn(){ return kgLpOn() && (typeof prefs==="undefined" || !prefs || prefs.detailDbOff!==true); }
 /* 表示パターン（v1134、Kota指示）: 従来通り（モーダルのみ）／全部適用
@@ -34999,8 +35005,9 @@ function kgLpBack(){
   var back=(kgLpReturnView && kgLpReturnView!=="eventpage")? kgLpReturnView : "home";
   view=back;
   try{ history.pushState(null,"",location.pathname+location.search); }catch(e){}
-  var bt=document.querySelector('.view-tab[data-view="'+back+'"]');
-  if(bt) bt.click(); else render();
+  /* v1147: タブのクリック経由だと描画が後回しになり、裏の再描画で
+     取り消されてLPが残ることがあった。戻るはその場で描く */
+  render(); window.scrollTo(0,0);
 }
 function renderEventPage(){
   var ev=kgLpEvById(kgLpEvId);
@@ -35017,7 +35024,12 @@ function renderEventPage(){
   els.detailBody.innerHTML=kgLpPageHTML(ev);
   var slot=document.getElementById("kgLpRelatedSlot");
   if(slot && !(typeof prefs!=="undefined" && prefs.detailRelatedOff)){
-    try{ slot.innerHTML=relatedEventsHTML(ev); if(typeof kgWireRelDatepager==="function") kgWireRelDatepager(slot); }catch(e){}
+    try{
+      var relKey=String(ev.id)+":"+allEvents.length;
+      if(kgLpRelatedCache.key!==relKey) kgLpRelatedCache={key:relKey, html:relatedEventsHTML(ev)};
+      slot.innerHTML=kgLpRelatedCache.html;
+      if(typeof kgWireRelDatepager==="function") kgWireRelDatepager(slot);
+    }catch(e){}
   }
   if(typeof wireDaySwitch==="function"){ try{ wireDaySwitch(ev); }catch(e){} }
 }
@@ -35286,7 +35298,21 @@ function kgLpHandleClick(e){
     if(!b) return false;
     if(b.hasAttribute("data-detail-settings")){ var ev0=kgLpEvById(b.getAttribute("data-detail-settings")) || currentEv; kgDetailSettingsOpen(ev0); return true; }
     if(b.hasAttribute("data-lp-back")){ kgLpBack(); return true; }
-    if(b.hasAttribute("data-lp-tab")){ kgLpTab=b.getAttribute("data-lp-tab"); render(); return true; }
+    if(b.hasAttribute("data-lp-tab")){
+      kgLpTab=b.getAttribute("data-lp-tab");
+      /* v1147: 押した瞬間に選択状態を見せ、描画は次の描画機会へ。
+         重い関連計算でタップが無反応に見える形を避ける */
+      var tabsEl=b.closest ? b.closest(".lp-tabs") : null;
+      if(tabsEl) tabsEl.querySelectorAll("[data-lp-tab]").forEach(function(t){
+        var on=t.getAttribute("data-lp-tab")===kgLpTab;
+        t.classList.toggle("on", on); t.setAttribute("aria-selected", on?"true":"false");
+      });
+      var wantTab=kgLpTab;
+      var doRender=function(){ if(typeof view!=="undefined" && view==="eventpage" && kgLpTab===wantTab) render(); };
+      if(window.requestAnimationFrame) requestAnimationFrame(function(){ setTimeout(doRender,0); });
+      else setTimeout(doRender,0);
+      return true;
+    }
     if(b.hasAttribute("data-lp-open")){ var ev1=kgLpEvById(b.getAttribute("data-lp-open")); if(ev1){ closeModal(); openEventPage(ev1); } return true; }
     if(b.hasAttribute("data-lp-edit")){ var ev2=kgLpEvById(b.getAttribute("data-lp-edit")); if(ev2) kgLpEditorOpen(ev2); return true; }
     if(b.hasAttribute("data-lp-fav")){ toggleFav(String(b.getAttribute("data-lp-fav"))); render(); return true; }

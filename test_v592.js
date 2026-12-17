@@ -1230,7 +1230,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1142 ポスター表示はサムネイルだけ（詳細・LPには適用しない） */
   (function(){
-    ok("v1142 version superseded", html.indexOf("__kgShell='v1146'")>=0);
+    ok("v1142 version superseded", html.indexOf("__kgShell='v1147'")>=0);
     ok("v1142 thumbnail ratio top crop", html.indexOf('body[data-poster="on"] .card-media{flex:none;max-width:none;margin:0;aspect-ratio:2/3')>=0
       && html.indexOf('body[data-poster="on"] .card-media img{width:100%;height:100%;object-fit:cover;object-position:50% 18%}')>=0
       && html.indexOf('body[data-poster="on"] .ent-ev-media{height:198px}')>=0);
@@ -1250,7 +1250,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1143 LP個別指定ボタンは設定ボタンと分けて常に出す */
   (function(){
-    ok("v1143 version superseded", html.indexOf("__kgShell='v1146'")>=0);
+    ok("v1143 version superseded", html.indexOf("__kgShell='v1147'")>=0);
     ok("v1143 select btn helper separate", html.indexOf("function kgLpSelectBtnHTML(ev)")>=0
       && html.indexOf("このイベントをLPにする（個別指定）")>=0
       && html.indexOf("LP個別指定中（外す）")>=0
@@ -1266,7 +1266,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1144 タイムラインからイベント詳細が開く（LPは下に隠れない・PC別窓へ委譲しない） */
   (function(){
-    ok("v1144 version superseded", html.indexOf("__kgShell='v1146'")>=0);
+    ok("v1144 version superseded", html.indexOf("__kgShell='v1147'")>=0);
     ok("v1144 tl detail branches to page", html.indexOf("function tlOpenEventPage(ev)")>=0
       && html.indexOf("kgLpShouldPage(ev)){\n      tlOpenEventPage(ev);")>=0);
     ok("v1144 tl modal in-page not window", html.indexOf("ev._keepInPage=true;\n      try{ openModal(ev); } finally { ev._keepInPage=false; }")>=0
@@ -1308,7 +1308,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1145 LP表示のボタン無反応対策 */
   (function(){
-    ok("v1145 version superseded", html.indexOf("__kgShell='v1146'")>=0);
+    ok("v1145 version superseded", html.indexOf("__kgShell='v1147'")>=0);
     ok("v1145 lp renders into detailBody only", html.indexOf("els.detailBody.innerHTML=kgLpPageHTML(ev);")>=0
       && html.indexOf("els.detailView.innerHTML=kgLpPageHTML(ev);")<0
       && html.indexOf('backBtn.style.display="none"')>=0
@@ -1333,13 +1333,24 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1146 表示・詳細設定へ改名（検索語は維持） */
   (function(){
-    ok("v1146 version", html.indexOf("__kgShell='v1146'")>=0);
+    ok("v1146 version superseded", html.indexOf("__kgShell='v1147'")>=0);
     ok("v1146 renamed button panel", (html.match(/>表示・詳細設定<\/button>/g)||[]).length>=2
       && html.indexOf("<b>表示・詳細設定（イベントページ・LP／タブ／DB情報）</b>")>=0
       && html.indexOf(">LP・表示設定</button>")<0);
     ok("v1146 search words kept", html.indexOf("表示パターン 従来通り 全部適用 特定 イベントページ LP モーダル")>=0
       && html.indexOf("表示・詳細設定 詳細設定")>=0
       && html.indexOf("イベント詳細 › 表示・詳細設定")>=0);
+  })();
+  /* v1147 LPタブ・ボタンが固定コントロールに覆われない */
+  (function(){
+    ok("v1147 version", html.indexOf("__kgShell='v1147'")>=0);
+    ok("v1147 controls hidden on lp", html.indexOf("body.kg-eventpage .controls{display:none!important}")>=0
+      && html.indexOf('document.body.classList.toggle("kg-eventpage", view==="eventpage")')>=0);
+    ok("v1147 tab immediate state", html.indexOf('t.classList.toggle("on", on); t.setAttribute("aria-selected"')>=0
+      && html.indexOf("requestAnimationFrame(function(){ setTimeout(doRender,0); })")>=0);
+    ok("v1147 back synchronous", html.indexOf("render(); window.scrollTo(0,0);")>=0);
+    ok("v1147 related cached", html.indexOf("kgLpRelatedCache")>=0
+      && html.indexOf("slot.innerHTML=kgLpRelatedCache.html;")>=0);
   })();
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
