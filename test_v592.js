@@ -503,7 +503,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     ok("prefs surface normalized", html.indexOf("p.skinBySurface={card:\"\",detail:\"\",timeline:\"\",myttplan:\"\",database:\"\"}")>=0
       && html.indexOf("p.posterView=!!o.posterView")>=0);
     ok("settings surface ui", html.indexOf("面ごとのスキン（同時設定）")>=0 && html.indexOf("data-skin-surface-select")>=0
-      && html.indexOf("ポスター表示（映画紹介風）")>=0);
+      && html.indexOf("ポスター表示（映画紹介風・サムネイル）")>=0);
     var accountJs=fs.readFileSync("account.js","utf8");
     ok("sync surface merge", accountJs.indexOf("skinBySurfaceAt")>=0 && accountJs.indexOf("'card','detail','timeline','myttplan','database'")>=0);
     /* ポスター: オン時だけ属性、オフで現行。列数設定を尊重、遅延読み込み維持 */
@@ -672,7 +672,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
       && html.indexOf('view==="genre" ? "（"+esc(kgGenreDef(genreKey).title)')>=0);
     ok("period card css wrap", /\.card-period \.card-period-main\{[^}]*overflow-wrap:anywhere[^}]*max-width:100%/.test(html)
       && /\.genre-chip\{[^}]*max-width:100%[^}]*overflow-wrap:anywhere/.test(html));
-    ok("poster period order", html.indexOf('body[data-poster="on"] .card-period .card-period-main{order:1')>=0);
+    ok("poster period order normal (v1142)", html.indexOf('body[data-poster="on"] .card-period')<0);
     eq("modal max-width still 4 (genre)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
     /* specialist page (v1126): sections, index, calendar, genre faces */
     eq("genre site names", G.defs.map(function(d){ return d.site; }),
@@ -946,7 +946,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     ok("lp db upcoming", db.indexOf("次のA")>=0 && db.indexOf("会場の次")>=0);
     ok("lp db no-info artist omitted", db.indexOf(">B<")<0);
     var page=L.page(ev);
-    ok("lp page poster/title/tabs", page.indexOf("lp-poster")>=0 && page.indexOf("公演")>=0 && page.indexOf("data-lp-tab=\"tt\"")>=0);
+    ok("lp page no poster/title/tabs", page.indexOf("lp-poster")<0 && page.indexOf("lp-media")>=0 && page.indexOf("公演")>=0 && page.indexOf("data-lp-tab=\"tt\"")>=0);
     ok("lp page editor entry", page.indexOf("ページ表示の編集")>=0);
     ok("lp legacy modal entry only no db", L.modal(ev).indexOf("lp-modal-entry")>=0 && L.modal(ev).indexOf("イベントページで開く")>=0 && L.modal(ev).indexOf("アーティストDB")<0);
     L.setPrefs({detailDisplayPattern:"all"});
@@ -958,7 +958,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     L.setPrefs({});
     var tog=function(k,main,sub,on){ return '<button data-set-tog="'+k+'">'+main+'</button>'; };
     var hub=L.settings(tog);
-    ["eventpage","detaildb","lptabs","lpposter","poster","detailmap","detailnote","periodcard","entitycard"].forEach(function(k){
+    ["eventpage","detaildb","lptabs","poster","detailmap","detailnote","periodcard","entitycard"].forEach(function(k){
       ok("lp hub has "+k, hub.indexOf('data-set-tog="'+k+'"')>=0);
     });
     ok("lp hub pattern choice", hub.indexOf('data-set-lppattern="legacy"')>=0 && hub.indexOf('data-set-lppattern="all"')>=0 && hub.indexOf('data-set-lppattern="select"')>=0);
@@ -1205,7 +1205,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1141 表示設定の見つけやすさ・項目の使い方 */
   (function(){
-    ok("v1141 version", html.indexOf("__kgShell='v1141'")>=0);
+    ok("v1141 version superseded", html.indexOf("__kgShell='v114")>=0);
     ok("v1141 modal entry label", (html.match(/LP・表示設定/g)||[]).length>=2
       && html.indexOf('aria-label="表示設定（イベントページ・LP、タブ、DB情報）"')>=0);
     ok("v1141 entry prominent css", html.indexOf(".kg-dset-entry{flex:none;min-height:40px")>=0
@@ -1227,6 +1227,26 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     ok("v1141 original rows still kept", html.indexOf("'<dt>日時</dt><dd>'+esc(dateLabel(ev))+(dispTimeLabel?")>=0
       && html.indexOf("kgStageDetailHTML(ev)")>=0);
     eq("modal max-width still 4 (v1141)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
+  })();
+  /* v1142 ポスター表示はサムネイルだけ（詳細・LPには適用しない） */
+  (function(){
+    ok("v1142 version", html.indexOf("__kgShell='v1142'")>=0);
+    ok("v1142 thumbnail ratio top crop", html.indexOf('body[data-poster="on"] .card-media{flex:none;max-width:none;margin:0;aspect-ratio:2/3')>=0
+      && html.indexOf('body[data-poster="on"] .card-media img{width:100%;height:100%;object-fit:cover;object-position:50% 18%}')>=0
+      && html.indexOf('body[data-poster="on"] .ent-ev-media{height:198px}')>=0);
+    ok("v1142 text order normal", !/body\[data-poster="on"\] \.card-(date|title|venue|body|foot|next|change|period)/.test(html)
+      && html.indexOf('body[data-poster="on"] .skin-label-rows{display:none}')<0);
+    ok("v1142 detail lp unaffected", html.indexOf('body[data-poster="on"] .modal-media')<0
+      && html.indexOf("lp-poster")<0 && html.indexOf('class="lp-media">')>=0
+      && html.indexOf(".modal-media{position:relative;aspect-ratio:16/9")>=0);
+    ok("v1142 setting wording thumbnail", (html.match(/ポスター表示（映画紹介風・サムネイル）/g)||[]).length>=3
+      && html.indexOf("サムネイルだけを縦長ポスター比率（2:3）")>=0
+      && html.indexOf("イベント詳細・イベントページの画像には適用しません")>=0
+      && html.indexOf("イベントページの画像をポスター比率で表示")<0);
+    ok("v1142 columns respected skin combinable", html.indexOf('body[data-poster="on"]:not(.kg-in-panel):not([data-gridcols]) .grid')>=0
+      && html.indexOf('body.kg-in-panel[data-poster="on"]:not([data-gridcols]) .grid')>=0
+      && html.indexOf('document.body.removeAttribute("data-poster")')>=0);
+    eq("modal max-width still 4 (v1142)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
   })();
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
