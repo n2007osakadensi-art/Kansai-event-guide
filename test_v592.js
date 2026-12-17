@@ -581,6 +581,74 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
       && html.indexOf("[45000, 120000, 240000]")>=0
       && html.indexOf("now-lastImgRefresh<5*60*1000")>=0);
   })();
+
+  /* genre summary + period card (v1125): stage/comedy/NMB48 theatre,
+     state badges per genre, period-card gate, setting-off restores current */
+  (function(){
+    var g0=html.indexOf("var KG_GENRE_SUMMARIES="), g1=html.indexOf("function openSpecial(key){");
+    ok("genre extract", g0>=0 && g1>g0);
+    var code="function evCategories(ev){ var set=[]; if(ev.category) set.push(ev.category);"
+      +" if(ev.categories){ String(ev.categories).split(/[、,，\\/|／｜]/).forEach(function(x){ x=x.trim(); if(x&&set.indexOf(x)<0) set.push(x); }); } return set; }\n"
+      +html.slice(g0,g1)
+      +"; return {defs:KG_GENRE_SUMMARIES, def:kgGenreDef, hit:kgGenreHit, badge:kgGenreBadge,"
+      +" month:kgGenreMonthHit, gate:kgPeriodCardGate, team:kgGenreTeamOf, head:kgGenreHeadOf};";
+    var G=new Function(code)();
+    eq("genre keys", G.defs.map(function(d){ return d.key; }), ["stage","comedy","nmb48"]);
+    var stage=G.def("stage"), comedy=G.def("comedy"), nmb=G.def("nmb48");
+    ok("stage by category", G.hit({category:"舞台・その他",title:"x"}, stage));
+    ok("stage by subcategory", G.hit({category:"音楽",subCategories:["ミュージカル"],title:"x"}, stage));
+    ok("stage taishu", G.hit({category:"舞台・その他",subCategories:["大衆演劇"],title:"x"}, stage));
+    ok("stage rejects idol", !G.hit({category:"アイドル",title:"x"}, stage));
+    ok("comedy by category", G.hit({category:"お笑い",title:"寄席"}, comedy));
+    ok("comedy rejects stage", !G.hit({category:"舞台・その他",title:"x"}, comedy));
+    ok("nmb by venue", G.hit({category:"アイドル",venue:"NMB48劇場",performers:"NMB48",title:"公演"}, nmb));
+    ok("nmb by combo", G.hit({category:"アイドル",venue:"なんば劇場",performers:"NMB48 TeamN",title:"公演"}, nmb));
+    ok("nmb rejects concert hall", !G.hit({category:"アイドル",venue:"大阪城ホール",performers:"NMB48",title:"コンサート"}, nmb));
+    /* badges: run vs day vs nmb wording */
+    var T="2026-12-18";
+    eq("badge run ongoing", G.badge({date:"2026-12-10",dateEnd:"2026-12-30"}, stage, T).text, "公演中");
+    eq("badge run final soon", G.badge({date:"2026-12-10",dateEnd:"2026-12-20"}, stage, T).text, "千秋楽間近");
+    eq("badge run opens week", G.badge({date:"2026-12-22",dateEnd:"2027-01-10"}, stage, T).text, "今週開幕");
+    eq("badge run opens today", G.badge({date:"2026-12-18",dateEnd:"2026-12-30"}, stage, T).text, "千秋楽間近".length? G.badge({date:"2026-12-18",dateEnd:"2027-01-05"}, stage, T).text : "", "公演中");
+    eq("badge run far null", G.badge({date:"2027-02-01",dateEnd:"2027-02-20"}, stage, T), null);
+    eq("badge ended null", G.badge({date:"2026-12-01",dateEnd:"2026-12-10"}, stage, T), null);
+    eq("badge comedy today", G.badge({date:"2026-12-18"}, comedy, T).text, "本日開催");
+    eq("badge comedy week", G.badge({date:"2026-12-21"}, comedy, T).text, "今週");
+    eq("badge comedy run", G.badge({date:"2026-12-15",dateEnd:"2026-12-25"}, comedy, T).text, "開催中");
+    eq("badge nmb today", G.badge({date:"2026-12-18",venue:"NMB48劇場"}, nmb, T).text, "本日公演");
+    eq("badge nmb week", G.badge({date:"2026-12-23",venue:"NMB48劇場"}, nmb, T).text, "今週公演");
+    /* month switching: overlap, this/next */
+    ok("month this overlap", G.month({date:"2026-12-28",dateEnd:"2027-01-05"}, "this", T));
+    ok("month next overlap", G.month({date:"2026-12-28",dateEnd:"2027-01-05"}, "next", T));
+    ok("month next rejects dec only", !G.month({date:"2026-12-20"}, "next", T));
+    ok("month all passes", G.month({date:"2027-05-01"}, "all", T));
+    /* period-card gate: period records only, setting off restores current */
+    var runEv={category:"舞台・その他",date:"2026-12-10",dateEnd:"2026-12-30",organizerName:"劇団X",title:"舞台"};
+    eq("gate stage run", G.gate(runEv, false).key, "stage");
+    eq("gate off restores", G.gate(runEv, true), null);
+    eq("gate single comedy stays", G.gate({category:"お笑い",date:"2026-12-18",title:"寄席"}, false), null);
+    eq("gate comedy run", G.gate({category:"お笑い",date:"2026-12-15",dateEnd:"2026-12-25",title:"公演"}, false).key, "comedy");
+    eq("gate idol run stays", G.gate({category:"アイドル",date:"2026-12-10",dateEnd:"2026-12-30",title:"x"}, false), null);
+    eq("gate same-day end stays", G.gate({category:"舞台・その他",date:"2026-12-18",dateEnd:"2026-12-18",title:"x"}, false), null);
+    /* head: troupe/organizer, NMB48 team */
+    eq("head organizer", G.head(runEv, stage), "劇団X");
+    eq("team extract", G.team({title:"TeamN公演「x」",performers:"NMB48"}), "TeamN");
+    eq("head nmb team", G.head({title:"TeamBII公演",performers:"NMB48",organizerName:""}, nmb), "TeamBII");
+    /* wiring: entrance, settings, sync/preset prefs, no ranking/sales push */
+    ok("genre entrance card", html.indexOf('data-special="genre"')>=0 && html.indexOf("舞台・お笑い・NMB48劇場公演 まとめ")>=0);
+    ok("genre hero chips", html.indexOf('id="genreChips"')>=0 && html.indexOf('id="genreMonths"')>=0
+      && html.indexOf("data-genre-key")>=0 && html.indexOf("data-genre-month")>=0);
+    ok("genre prefs normalized", html.indexOf("genreSummaryOff:false, periodCardOff:false")>=0
+      && html.indexOf("p.genreSummaryOff=!!o.genreSummaryOff; p.periodCardOff=!!o.periodCardOff;")>=0);
+    ok("genre settings ui", html.indexOf('togRow("genresummary"')>=0 && html.indexOf('togRow("periodcard"')>=0
+      && html.indexOf('j:["tog","genresummary"]')>=0 && html.indexOf('j:["tog","periodcard"]')>=0);
+    ok("genre view wiring", html.indexOf('view==="genre"')>=0 && html.indexOf("renderGenreChrome()")>=0
+      && html.indexOf('view==="genre" ? "（"+esc(kgGenreDef(genreKey).title)')>=0);
+    ok("period card css wrap", /\.card-period \.card-period-main\{[^}]*overflow-wrap:anywhere[^}]*max-width:100%/.test(html)
+      && /\.genre-chip\{[^}]*max-width:100%[^}]*overflow-wrap:anywhere/.test(html));
+    ok("poster period order", html.indexOf('body[data-poster="on"] .card-period .card-period-main{order:1')>=0);
+    eq("modal max-width still 4 (genre)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
+  })();
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
   var vm=html.match(/__kgShell='(v\d+)'/), cm=pwa.match(/CACHE_NAME=CACHE_PREFIX\+'(v\d+)'/);

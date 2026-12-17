@@ -1696,6 +1696,24 @@
   body[data-poster="on"] .modal-media img{object-fit:cover;object-position:50% 18%}
   body[data-poster="on"] .ent-ev{flex-basis:132px}
   body[data-poster="on"] .ent-ev-media{height:198px}
+
+  /* 舞台・お笑い・NMB48劇場公演まとめ＋公演期間カード（v1125）。
+     面ごとスキン（card面）とポスター表示の上に乗るだけ。詳細幅規則には触れない */
+  .genre-hero{margin:0 0 14px;max-width:100%}
+  .genre-hero h2{margin:0 0 6px;font-size:20px;overflow-wrap:anywhere}
+  .genre-lead{margin:0 0 8px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+  .genre-chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 6px;max-width:100%}
+  .genre-chip{border:1.5px solid var(--line);background:var(--surface);color:var(--ink);min-height:40px;border-radius:999px;padding:8px 14px;font-size:14px;font-weight:700;max-width:100%;white-space:normal;overflow-wrap:anywhere;touch-action:manipulation}
+  .genre-chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+  .genre-chip .cnt{font-weight:400;font-size:12px;margin-left:6px;opacity:.85}
+  .genre-months{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 0;max-width:100%}
+  .card-period .card-head-org{font-size:12px;font-weight:700;color:var(--muted);margin:0 0 2px;overflow-wrap:anywhere;max-width:100%}
+  .card-period .card-period-main{font-size:16px;font-weight:800;line-height:1.35;margin:0 0 2px;overflow-wrap:anywhere;max-width:100%}
+  .card-period .card-period-main .time{font-size:12px;font-weight:400;color:var(--muted);margin-left:6px;overflow-wrap:anywhere}
+  .badge-genre{display:inline-block;border:1px solid var(--accent);color:var(--accent);border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+  .badge-genre.hot{background:var(--accent);color:#fff}
+  body[data-poster="on"] .card-period .card-head-org{order:0}
+  body[data-poster="on"] .card-period .card-period-main{order:1;font-size:15px}
   .badge-soon{position:absolute;left:6px;bottom:6px;z-index:3;background:#c2410c;color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;pointer-events:none}
   /* スキンの可読性・サムネイル最適化（v1102）: カテゴリ色の地に乗る文字は
      --skin-cat-on、カテゴリ色を文字に使う箇所は地に対して補正済みの
@@ -2819,7 +2837,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1124';
+  window.__kgShell='v1125';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -3190,6 +3208,14 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
       </div>
       <div class="xmas-subs" id="seasonSubs" role="group" aria-label="年末年始・十日戎 特集のテーマで絞る"></div>
     </section>
+    <section id="genreHero" class="hidden genre-hero" aria-label="舞台・お笑い・NMB48劇場公演まとめ">
+      <button type="button" id="genreBackBtn" class="modal-fav" style="margin-bottom:10px">← 特集の一覧へ</button>
+      <h2 id="genreTitle"></h2>
+      <p class="genre-lead" id="genreDesc"></p>
+      <p id="genreStats" style="margin:0;font-size:13px;font-weight:700"></p>
+      <div class="genre-chips" id="genreChips" role="group" aria-label="ジャンルで切り替える"></div>
+      <div class="genre-months" id="genreMonths" role="group" aria-label="月で切り替える"></div>
+    </section>
     <section id="xmasHero" class="hidden" aria-label="クリスマス特集">
       <div class="xmas-hero">
         <h2>クリスマス特集<span class="xmas-year">イルミネーション＆マーケット</span></h2>
@@ -3460,6 +3486,12 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
         <span class="special-band" style="background:#2471a3"></span>
         <h3>アフター万博特集<span class="cnt" id="expoCnt"></span></h3>
         <p>万博のあとも続く、万博関連のイベントを集めました。</p>
+      </button>
+      <button type="button" class="special-card" data-special="genre" data-kw="舞台 演劇 ミュージカル 大衆演劇 伝統芸能 お笑い 漫才 コント 落語 寄席 NMB48 劇場公演 まとめ 公演期間">
+        <span class="special-band" style="background:#546e7a"></span>
+        <h3>舞台・お笑い・NMB48劇場公演 まとめ</h3>
+        <p>舞台・ミュージカル・大衆演劇、お笑い、NMB48劇場公演をジャンルごとに集め、公演期間順に並べます。今月・来月の切り替えと「公演中」「千秋楽間近」などの状態表示付き。</p>
+        <span class="special-cnt" id="genreCnt"></span>
       </button>
       <button type="button" class="special-card" data-special="bday" data-kw="生誕 生誕祭 バースデー 誕生日 birthday">
         <span class="special-band" style="background:#d81b60"></span>
@@ -5958,7 +5990,7 @@ var dirCatFilter="すべて", dirEventsOnly=false;
 var venueGenres=new Set(), venueGenreSubs=new Set(), venueGenreGroups=new Set(), venueGenreClosed={}, venueSugDismissed="";
 try{ showEnded = localStorage.getItem("kg_trial_show_ended")==="1"; }catch(e){}
 var els={};
-["updatedAt","totalCount","controls","loadingState","errorState","errorDetail","grid","emptyState","emptyTitle","emptyText","resultLine","catChips","searchInput","clearSearch","oshiBar","oshiList","oshiEmpty","favCnt","oshiCnt","listMain","planView","planBody","planEmpty","overlay","modal","toast","suggest","filterPanel","filterBadge","showEndedChk","sortSel","prefOpts","areaOpts","areaSearch","priceOpts","themeOpts","venueOpts","venueSearch","dateFrom","dateTo","hideLongBtn","endedBtn","calView","calGrid","calTitle","calNote","calDayList","calScopeAll","calScopeMine","calScopeMix","calScopeFollow","calLegend","dirView","dirSearch","dirCount","dirList","dirEmpty","detailView","detailBody","dirFilters","venueSuggest","dirVenueNote","moreWrap","moreBtn","moreInfo","activeFilters","loadHint","topBtn","perfOpts","perfSearch","dowOpts","timeOpts","durOpts","organizerOpts","organizerSearch","imgOnlyBtn","ticketOnlyBtn","ongoingOnlyBtn","cancelOnlyBtn","filterBackdrop","filterScroll","filterCloseBtn","filterResultCount","catOpts","vgenreOpts","maxPriceOpts","noExtrasBtn","webOnlyBtn","xOnlyBtn","igOnlyBtn","descOnlyBtn","favOnlyBtn","wantOnlyBtn","intOnlyBtn","oshiOnlyBtn","seasonHero","seasonStats","seasonSubs","specialsView","specialsList","specialsSearch","specialsEmpty","storeView","storeList","themeHero","themeTitle","themeDesc","themeStats","seasonCnt","themeCntBday","themeCntOneman","themeCntAnniv","xmasCnt","xmasBanner","xmasBannerText","xmasHero","xmasStats","xmasSubs","expoCnt","expoBanner","expoBannerText","glossBanner","expoHero","expoStats","prefsView","prefsCta","genreSuggest","recoShelf","recoGrid","routeView","routeBody","routeFitBtn","routeBack","rfGpsBtn","rfOriginSel","rfMaxSel","rfCatSel","rfFreeChk","rfOriginInfo","listsBar","listsCnt","lpBackdrop","lpSheet","lpTitle","lpBody","lpClose","tlScope","rankShelf","rankList","followShelf","followList","pickupShelf","pickupList","tlSort","searchRow","searchHint","ttfShelf","ttfList"].forEach(function(id){ els[id]=document.getElementById(id); });
+["updatedAt","totalCount","controls","loadingState","errorState","errorDetail","grid","emptyState","emptyTitle","emptyText","resultLine","catChips","searchInput","clearSearch","oshiBar","oshiList","oshiEmpty","favCnt","oshiCnt","listMain","planView","planBody","planEmpty","overlay","modal","toast","suggest","filterPanel","filterBadge","showEndedChk","sortSel","prefOpts","areaOpts","areaSearch","priceOpts","themeOpts","venueOpts","venueSearch","dateFrom","dateTo","hideLongBtn","endedBtn","calView","calGrid","calTitle","calNote","calDayList","calScopeAll","calScopeMine","calScopeMix","calScopeFollow","calLegend","dirView","dirSearch","dirCount","dirList","dirEmpty","detailView","detailBody","dirFilters","venueSuggest","dirVenueNote","moreWrap","moreBtn","moreInfo","activeFilters","loadHint","topBtn","perfOpts","perfSearch","dowOpts","timeOpts","durOpts","organizerOpts","organizerSearch","imgOnlyBtn","ticketOnlyBtn","ongoingOnlyBtn","cancelOnlyBtn","filterBackdrop","filterScroll","filterCloseBtn","filterResultCount","catOpts","vgenreOpts","maxPriceOpts","noExtrasBtn","webOnlyBtn","xOnlyBtn","igOnlyBtn","descOnlyBtn","favOnlyBtn","wantOnlyBtn","intOnlyBtn","oshiOnlyBtn","seasonHero","seasonStats","seasonSubs","specialsView","specialsList","specialsSearch","specialsEmpty","storeView","storeList","themeHero","themeTitle","themeDesc","themeStats","genreHero","genreTitle","genreDesc","genreStats","genreChips","genreMonths","genreCnt","seasonCnt","themeCntBday","themeCntOneman","themeCntAnniv","xmasCnt","xmasBanner","xmasBannerText","xmasHero","xmasStats","xmasSubs","expoCnt","expoBanner","expoBannerText","glossBanner","expoHero","expoStats","prefsView","prefsCta","genreSuggest","recoShelf","recoGrid","routeView","routeBody","routeFitBtn","routeBack","rfGpsBtn","rfOriginSel","rfMaxSel","rfCatSel","rfFreeChk","rfOriginInfo","listsBar","listsCnt","lpBackdrop","lpSheet","lpTitle","lpBody","lpClose","tlScope","rankShelf","rankList","followShelf","followList","pickupShelf","pickupList","tlSort","searchRow","searchHint","ttfShelf","ttfList"].forEach(function(id){ els[id]=document.getElementById(id); });
 
 var toastTimer=null;
 function toast(msg){
@@ -6123,7 +6155,18 @@ function cardHTML(ev){
     }
     if(lr) skinRows='<div class="skin-label-rows">'+lr+'</div>';
   }
-  return '<article class="card'+(oshi?" has-oshi":"")+((skinStyle==="ticket"&&skinRows)?" ticket-rows":"")+'" data-id="'+esc(ev.id)+'"'+skinAttr+''+(ev._segDate?' data-segdate="'+esc(ev._segDate)+'"':"")+(ev._partMerged?' data-partmode="merge"':"")+(ev._partKey?' data-partkey="'+esc(ev._partKey)+'"':"")+' tabindex="0" role="button" aria-label="'+esc(ev.title)+' の詳細を開く">'
+  /* 公演期間カード（v1125）: 舞台系・お笑い期間公演・NMB48劇場公演の
+     期間レコードだけ、劇団・主催（NMB48はチーム）を頭に、期間を主表示に。
+     設定オフ・単日（お笑いの寄席等）は従来カードのまま。状態バッジは
+     まとめページでは全件、通常一覧では期間カードのときだけ出す */
+  var periodDef=(typeof kgPeriodCardGate==="function")? kgPeriodCardGate(ev, !!(typeof prefs!=="undefined" && prefs.periodCardOff)) : null;
+  var genreBadge=null;
+  if(typeof kgGenreBadge==="function" && (view==="genre" || periodDef)){
+    genreBadge=kgGenreBadge(ev, view==="genre"? kgGenreDef(genreKey) : periodDef, todayStr());
+  }
+  var periodHead=periodDef? kgGenreHeadOf(ev, periodDef) : "";
+  var nmbTeam=(view==="genre" && genreKey==="nmb48")? kgGenreTeamOf(ev) : "";
+  return '<article class="card'+(oshi?" has-oshi":"")+((skinStyle==="ticket"&&skinRows)?" ticket-rows":"")+(periodDef?" card-period":"")+'" data-id="'+esc(ev.id)+'"'+skinAttr+''+(ev._segDate?' data-segdate="'+esc(ev._segDate)+'"':"")+(ev._partMerged?' data-partmode="merge"':"")+(ev._partKey?' data-partkey="'+esc(ev._partKey)+'"':"")+' tabindex="0" role="button" aria-label="'+esc(ev.title)+' の詳細を開く">'
     + '<div class="card-media">'+media+skinTab
     + (oshi?'<span class="oshi-badge">★ 推し出演</span>':"")
     + (ev._pending?'<span class="badge-pending">反映待ち</span>':"")
@@ -6132,7 +6175,10 @@ function cardHTML(ev){
     + '<span class="stamp-layer">'+stampsHTML(ev, null, true)+'</span>'
     + '<button class="fav-btn'+(isFav?" on":"")+'" type="button" data-fav="'+esc(ev.id)+'" aria-label="お気に入り" aria-pressed="'+isFav+'">'+(isFav?"♥":"♡")+'</button>'
     + '</div><div class="card-body">'
-    + '<div class="card-date">'+esc(dateLabel(ev))+(ev.timeLabel?'<span class="time">'+esc(ev.timeLabel)+'</span>':"")+'</div>'
+    + (periodDef
+        ? ((periodHead? '<p class="card-head-org">'+esc(periodHead)+'</p>' : "")
+          + '<p class="card-period-main">'+esc(dateLabel(ev))+(ev.timeLabel?'<span class="time">'+esc(ev.timeLabel)+'</span>':"")+'</p>')
+        : '<div class="card-date">'+esc(dateLabel(ev))+(ev.timeLabel?'<span class="time">'+esc(ev.timeLabel)+'</span>':"")+'</div>')
     + (nextPerf?'<p class="card-next">'+esc(nextPerf)+'</p>':"")
     + '<h3 class="card-title">'+esc(ev.title)+'</h3>'
     + (ev.venue?'<p class="card-venue">'+esc(ev.venue)+vsChipHTML(ev)+(walkText && skinStyle!=="ticket"?'<span class="kg-walk">'+esc(walkText)+'</span>':"")+'</p>':"")
@@ -6143,6 +6189,8 @@ function cardHTML(ev){
     + (pc?'<span class="badge-long" style="border-color:var(--gold);color:var(--gold)">'+PRICE_LABELS[pc]+'</span>':"")
     + (exL.length?'<span class="badge-long">'+esc(exL[0].short)+'</span>':"")
     + (longRun?'<span class="badge-long">長期開催</span>':"")
+    + (genreBadge?'<span class="badge-genre'+(genreBadge.hot?" hot":"")+'">'+esc(genreBadge.text)+'</span>':"")
+    + (nmbTeam && periodHead!==nmbTeam?'<span class="badge-long">'+esc(nmbTeam)+'</span>':"")
     + (ev._partMerged?'<span class="badge-long">昼・夜／部 まとめ</span>':"")
     + (ev._partSplit?'<span class="badge-long">'+esc(ev._partKey||"")+'</span>':"")
     + (view==="expo" && expoGroupOf(ev)==="Dc" ? '<span class="badge-long" style="border-color:#e03a31;color:#e03a31">ミャクミャク参加</span>' : "")
@@ -8159,6 +8207,10 @@ function filtered(){
       if(seasonTheme!=="all" && stk!==seasonTheme) return false;
     }
     if(view==="theme" && !themeHit(ev, themeKey)) return false;
+    if(view==="genre"){
+      if(!kgGenreHit(ev, kgGenreDef(genreKey))) return false;
+      if(!kgGenreMonthHit(ev, genreMonth, todayStr())) return false;
+    }
     return contentPass(ev, opts);
   };
   var list=(view==="expo" ? allEvents.concat(specialEvents) : allEvents).filter(function(ev){ return passWith(ev); });
@@ -8254,6 +8306,34 @@ function filtered(){
       if(a.date!==b.date) return a.date<b.date?-1:1;
       var as2=a.startMin==null?99999:a.startMin, bs2=b.startMin==null?99999:b.startMin;
       return as2-bs2;
+    });
+  }
+  if(view==="genre" && sortMode==="dateAsc"){
+    /* まとめページは公演期間順: 公演中・本日（千秋楽が近い順）→これから開幕
+       （開幕日順）→終了（新しい順）。NMB48も日程順にそろい、同じ公演の
+       複数日程が日付の並びで追える。並び替えを変えたらそちらを尊重する */
+    var gt=todayStr();
+    list.sort(function(a,b){
+      function grp(ev){
+        var end=String(ev.dateEnd||ev.date||"");
+        if(end<gt) return 2;
+        if(String(ev.date||"")<=gt) return 0;
+        return 1;
+      }
+      var ga=grp(a), gb=grp(b);
+      if(ga!==gb) return ga-gb;
+      if(ga===0){
+        var ea2=String(a.dateEnd||a.date), eb2=String(b.dateEnd||b.date);
+        if(ea2!==eb2) return ea2<eb2?-1:1;
+      } else if(ga===1){
+        if(a.date!==b.date) return a.date<b.date?-1:1;
+      } else {
+        if(a.date!==b.date) return a.date<b.date?1:-1;
+      }
+      var ta=String(a.title||""), tb=String(b.title||"");
+      if(ta!==tb) return ta.localeCompare(tb,"ja");
+      var sa=a.startMin==null?99999:a.startMin, sb=b.startMin==null?99999:b.startMin;
+      return sa-sb;
     });
   }
   return list;
@@ -12569,12 +12649,12 @@ function kgDeferChrome(){
   var seq=++kgChromeSeq;
   if(kgChromeFirst){ /* 初回描画は従来通り同期（初期レイアウトを崩さない） */
     kgChromeFirst=false;
-    try{ renderXmasChrome(); renderExpoChrome(); renderSignageChrome(); renderSeasonChrome(); renderThemeChrome(); renderCountsOnly(); }catch(e){}
+    try{ renderXmasChrome(); renderExpoChrome(); renderSignageChrome(); renderSeasonChrome(); renderThemeChrome(); renderGenreChrome(); renderCountsOnly(); }catch(e){}
     return;
   }
   var run=function(){
     if(seq!==kgChromeSeq) return;
-    try{ renderXmasChrome(); renderExpoChrome(); renderSignageChrome(); renderSeasonChrome(); renderThemeChrome(); renderCountsOnly(); }catch(e){}
+    try{ renderXmasChrome(); renderExpoChrome(); renderSignageChrome(); renderSeasonChrome(); renderThemeChrome(); renderGenreChrome(); renderCountsOnly(); }catch(e){}
   };
   if(window.requestIdleCallback) requestIdleCallback(run, {timeout:300});
   else setTimeout(run, 0);
@@ -12626,7 +12706,7 @@ function renderInner(){
   /* データベース表示では本体のイベント検索を隠す（検索バーが2つ並ばないように。DB側の検索だけを使う） */
   if(els.searchRow) els.searchRow.classList.toggle("hidden", isDir || isSpecials || isStore);
   if(els.searchHint) els.searchHint.classList.toggle("hidden", isDir || isSpecials || isStore);
-  var tabView = isRoute ? "all" : (isDetail ? (view==="artistDetail" ? "artists" : view==="venueDetail" ? "venues" : "all") : (view==="christmas" || view==="expo" || view==="theme" || view==="seasonal") ? "specials" : view);
+  var tabView = isRoute ? "all" : (isDetail ? (view==="artistDetail" ? "artists" : view==="venueDetail" ? "venues" : "all") : (view==="christmas" || view==="expo" || view==="theme" || view==="seasonal" || view==="genre") ? "specials" : view);
   document.querySelectorAll(".view-tab").forEach(function(t){ var on=t.getAttribute("data-view")===tabView; t.setAttribute("aria-selected", on ? "true":"false"); if(on && tabView!==render._lastTabView){ render._lastTabView=tabView; kgTabStripReveal(t); } });
   document.querySelectorAll(".view-tab[data-specialtab]").forEach(function(t){ var k=t.getAttribute("data-specialtab"); var on=(k==="christmas"&&view==="christmas")||(k==="expo"&&view==="expo")||(k==="seasonal"&&view==="seasonal")||((k==="bday"||k==="oneman"||k==="anniv"||k==="hanshin")&&view==="theme"&&typeof themeKey!=="undefined"&&themeKey===k); t.setAttribute("aria-selected", on? "true":"false"); });
   if(typeof syncBnav==="function") syncBnav(tabView);
@@ -12646,7 +12726,7 @@ function renderInner(){
   searchTierInfo=null;
   urlPartyInfo=null;
   if(currentTicketUrlQuery()!=null && list.length>1) urlPartyInfo=partyForUrlMatches(list);
-  if(!exactTarget && query.trim() && ["lists","fav","oshi","christmas","expo"].indexOf(view)<0){
+  if(!exactTarget && query.trim() && ["lists","fav","oshi","christmas","expo","genre"].indexOf(view)<0){
     var qres=searchSettings.tier? resolveQueryNameCached(query) : null;
     if(qres){
       var t0=[], t1=[];
@@ -12691,7 +12771,7 @@ function renderInner(){
   renderActiveFilters();
   var endedHidden = showEnded ? 0 : kgAggregates().endedCount;
   els.resultLine.innerHTML = "<strong>"+list.length.toLocaleString()+"件</strong> のイベント（全"+allEvents.length.toLocaleString()+"件中）"
-    + (view==="fav" ? "（お気に入り）" : view==="oshi" ? (oshiFocus? "（推し："+esc(oshiFocus)+"）" : "（推しが出演）") : view==="expo" ? "（アフター万博特集）" : view==="christmas" ? "（クリスマス特集"+(xmasSub!=="all" ? "・"+esc((XMAS_SUBS.filter(function(s){ return s.k===xmasSub; })[0]||{}).label||"") : "")+"）" : "")
+    + (view==="fav" ? "（お気に入り）" : view==="oshi" ? (oshiFocus? "（推し："+esc(oshiFocus)+"）" : "（推しが出演）") : view==="expo" ? "（アフター万博特集）" : view==="genre" ? "（"+esc(kgGenreDef(genreKey).title)+(genreMonth==="this"?"・今月":genreMonth==="next"?"・来月":"")+"）" : view==="christmas" ? "（クリスマス特集"+(xmasSub!=="all" ? "・"+esc((XMAS_SUBS.filter(function(s){ return s.k===xmasSub; })[0]||{}).label||"") : "")+"）" : "")
     + (view==="lists" ? "（"+(listPreset ? esc(presetLabel(listPreset))+"一覧" : "リスト"+(activeList()?"："+esc(activeList().name):""))+"）" : "")
     + (exactTarget ? " ・ 候補で選択中：「"+esc(exactTarget.value)+"」"+(exactTarget.kind==="eventTitle" ? "（タイトルに含む全件）" : "のみ表示") : (query.trim() ? " ・ 検索：「"+esc(query.trim())+"」"+(currentTicketUrlQuery()!=null ? "（URLで検索中）" : "") : ""))
     + (activeCat!=="すべて" ? " ・ カテゴリ："+esc(activeCat) : "")
@@ -12731,6 +12811,7 @@ function renderInner(){
       else { els.emptyTitle.textContent="推しが出演するイベントがありません"; els.emptyText.textContent="イベント詳細で出演者名をタップすると推しに登録でき、ここにその出演イベントが表示されます。「終了したイベントも表示」をONにすると、終了した開催分も含めて表示されます。"; }
     }
     else if(view==="christmas"){ els.emptyTitle.textContent="この種類のクリスマスイベントはまだありません"; els.emptyText.textContent="種類チップを「すべて」に戻すか、検索・絞り込みを外してお試しください。「終了したイベントも表示」をONにすると、終了した開催分も含めて表示されます。"; }
+    else if(view==="genre"){ els.emptyTitle.textContent=kgGenreDef(genreKey).title+"のイベントはまだありません"; els.emptyText.textContent="月チップを「すべて」に戻すか、検索・絞り込みを外してお試しください。「終了したイベントも表示」をONにすると、終了した開催分も含めて表示されます。"; }
     else if(view==="expo"){ els.emptyTitle.textContent="アフター万博特集のイベントはまだありません"; els.emptyText.textContent="検索・絞り込みを外すか、「終了したイベントも表示」をONにしてお試しください。"; }
     else if(query && (detailsState==="pending" || detailsState==="none")){ els.emptyTitle.textContent="詳細情報を読み込み中です"; els.emptyText.textContent="出演者・主催者まで含めた結果は、詳細の取得が終わると自動で表示し直します。"; }
     else if(currentTicketUrlQuery()!=null){
@@ -17100,7 +17181,7 @@ function renderListPicker(){
    おすすめはスコア式で、適用先はホームの棚「あなたへのおすすめ」と
    並び替え「おすすめ順」だけ。一覧の並び順・絞り込みの初期値には干渉しない */
 var LS_PREFS="kg_trial_prefs_v1", LS_LEARN="kg_trial_learn_v1";
-function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", tlFollowSort:"date", tlAcctHead:true, psFeedCards:true, startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", periodStyle:"single", listStyle:"cards", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true, detailMapOff:false, detailMapProvider:"leaflet", mawariOff:false, periodDateRows:"legacy", detailTtOff:false, detailViewChipsOff:false, detailRelatedOff:false, detailPerfOff:false, detailCalOff:false, detailCalMode:"show", ttBand:"accent", yearStyle:"seireki", tlPcStyle:"popup", editorPcStyle:"popup", pcOpenMode:"full", panelCount:2, panelLayout:"row", panelDetailOpen:"neighbor", panelDockWidth:55, gridColsPC:0, pcWinPip:"pip", phoneWinBoot:false, editorTtTools:false, editorGen:false, fabItems:{event:true,sched:true,prof:true}, theme:"auto", bright:100, detailLognoteOff:false, entityCardOff:false, liveUiOff:false, gcalOff:false, dirGroupOff:false, dirStyle:"standard", partStyle:"asis", skinId:"standard", skinByDevice:{phone:"",tablet:"",pc:""}, skinByDeviceAt:{phone:0,tablet:0,pc:0}, skinBySurface:{card:"",detail:"",timeline:"",myttplan:"",database:""}, skinBySurfaceAt:{card:0,detail:0,timeline:0,myttplan:0,database:0}, posterView:false, detailDaySwitchModes:{}, listCalId:"", stab750:false}; }
+function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", tlFollowSort:"date", tlAcctHead:true, psFeedCards:true, startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", periodStyle:"single", listStyle:"cards", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true, detailMapOff:false, detailMapProvider:"leaflet", mawariOff:false, periodDateRows:"legacy", detailTtOff:false, detailViewChipsOff:false, detailRelatedOff:false, detailPerfOff:false, detailCalOff:false, detailCalMode:"show", ttBand:"accent", yearStyle:"seireki", tlPcStyle:"popup", editorPcStyle:"popup", pcOpenMode:"full", panelCount:2, panelLayout:"row", panelDetailOpen:"neighbor", panelDockWidth:55, gridColsPC:0, pcWinPip:"pip", phoneWinBoot:false, editorTtTools:false, editorGen:false, fabItems:{event:true,sched:true,prof:true}, theme:"auto", bright:100, detailLognoteOff:false, entityCardOff:false, liveUiOff:false, gcalOff:false, dirGroupOff:false, dirStyle:"standard", partStyle:"asis", skinId:"standard", skinByDevice:{phone:"",tablet:"",pc:""}, skinByDeviceAt:{phone:0,tablet:0,pc:0}, skinBySurface:{card:"",detail:"",timeline:"",myttplan:"",database:""}, skinBySurfaceAt:{card:0,detail:0,timeline:0,myttplan:0,database:0}, posterView:false, genreSummaryOff:false, periodCardOff:false, detailDaySwitchModes:{}, listCalId:"", stab750:false}; }
 function normalizePrefs(o){
     if(o && typeof o==="object"){
       var p=emptyPrefs();
@@ -17130,7 +17211,7 @@ function normalizePrefs(o){
       /* 詳細表示と期間イベントの日付行（v688）: 許可リストに入れないと再読み込み・同期で消える（E-2の欠陥修正を含む） */
       p.detailMapOff=!!o.detailMapOff; p.detailMapProvider=["google","yahoo"].indexOf(o.detailMapProvider)>=0? o.detailMapProvider : "leaflet"; p.mawariOff=!!o.mawariOff;
       p.periodDateRows=["on","off"].indexOf(o.periodDateRows)>=0? o.periodDateRows : "legacy";
-      p.detailTtOff=!!o.detailTtOff; p.detailViewChipsOff=!!o.detailViewChipsOff; p.detailRelatedOff=!!o.detailRelatedOff; p.detailPerfOff=!!o.detailPerfOff; p.detailCalOff=!!o.detailCalOff; p.detailCalMode=["show","hideSwitch","hide"].indexOf(o.detailCalMode)>=0? o.detailCalMode : (p.detailCalOff? "hide":"show"); p.detailLognoteOff=!!o.detailLognoteOff; p.entityCardOff=!!o.entityCardOff; p.liveUiOff=!!o.liveUiOff; p.gcalOff=!!o.gcalOff; p.dirGroupOff=!!o.dirGroupOff; p.dirStyle=o.dirStyle==="sign"?"sign":"standard"; p.skinId=(typeof o.skinId==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(o.skinId))? o.skinId : "standard"; p.skinByDevice={phone:"",tablet:"",pc:""}; p.skinByDeviceAt={phone:0,tablet:0,pc:0}; if(o.skinByDevice && typeof o.skinByDevice==="object"){ ["phone","tablet","pc"].forEach(function(dk){ var dv=o.skinByDevice[dk]; if(typeof dv==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(dv)) p.skinByDevice[dk]=dv; var da=(o.skinByDeviceAt && typeof o.skinByDeviceAt==="object")? Number(o.skinByDeviceAt[dk]) : 0; if(isFinite(da) && da>0) p.skinByDeviceAt[dk]=da; }); } p.skinBySurface={card:"",detail:"",timeline:"",myttplan:"",database:""}; p.skinBySurfaceAt={card:0,detail:0,timeline:0,myttplan:0,database:0}; if(o.skinBySurface && typeof o.skinBySurface==="object"){ ["card","detail","timeline","myttplan","database"].forEach(function(gk){ var gv=o.skinBySurface[gk]; if(typeof gv==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(gv)) p.skinBySurface[gk]=gv; var ga=(o.skinBySurfaceAt && typeof o.skinBySurfaceAt==="object")? Number(o.skinBySurfaceAt[gk]) : 0; if(isFinite(ga) && ga>0) p.skinBySurfaceAt[gk]=ga; }); } p.posterView=!!o.posterView; p.partStyle=["merge","split"].indexOf(o.partStyle)>=0? o.partStyle : "asis"; p.ttBand=["accent","red","blue","green","purple","gray","dark"].indexOf(o.ttBand)>=0? o.ttBand:"accent"; p.yearStyle=o.yearStyle==="reiwa"? "reiwa":"seireki"; p.tlPcStyle=(o.tlPcStyle==="full")? "full":((o.tlPcStyle==="window")? "window":"popup"); p.editorPcStyle=(o.editorPcStyle==="full")? "full":"popup"; p.pcOpenMode=["window","panel","full"].indexOf(o.pcOpenMode)>=0? o.pcOpenMode : (((o.tlPcStyle==="full")||(o.editorPcStyle==="full"))? "full":"window"); p.panelCount=[1,2,3,4].indexOf(o.panelCount)>=0? o.panelCount:2; p.panelDetailOpen=["same","fixed"].indexOf(o.panelDetailOpen)>=0? o.panelDetailOpen:"neighbor"; p.panelLayout=["row","column","grid"].indexOf(o.panelLayout)>=0? o.panelLayout:"row"; p.panelDockWidth=[40,55,70].indexOf(o.panelDockWidth)>=0? o.panelDockWidth:55; p.gridColsPC=[0,1,2,3,4,5,6].indexOf(o.gridColsPC)>=0? o.gridColsPC:0; p.pcWinPip=(o.pcWinPip==="plain")? "plain":"pip"; p.phoneWinBoot=!!o.phoneWinBoot; p.editorTtTools=!!o.editorTtTools; p.editorGen=!!o.editorGen; p.fabItems=(o.fabItems&&typeof o.fabItems==="object")?o.fabItems:{event:true,sched:true,prof:true}; p.theme=(["light","dark"].indexOf(o.theme)>=0)? o.theme:"auto"; p.bright=([70,85,100,115].indexOf(o.bright)>=0)? o.bright:100;
+      p.detailTtOff=!!o.detailTtOff; p.detailViewChipsOff=!!o.detailViewChipsOff; p.detailRelatedOff=!!o.detailRelatedOff; p.detailPerfOff=!!o.detailPerfOff; p.detailCalOff=!!o.detailCalOff; p.detailCalMode=["show","hideSwitch","hide"].indexOf(o.detailCalMode)>=0? o.detailCalMode : (p.detailCalOff? "hide":"show"); p.detailLognoteOff=!!o.detailLognoteOff; p.entityCardOff=!!o.entityCardOff; p.liveUiOff=!!o.liveUiOff; p.gcalOff=!!o.gcalOff; p.dirGroupOff=!!o.dirGroupOff; p.dirStyle=o.dirStyle==="sign"?"sign":"standard"; p.skinId=(typeof o.skinId==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(o.skinId))? o.skinId : "standard"; p.skinByDevice={phone:"",tablet:"",pc:""}; p.skinByDeviceAt={phone:0,tablet:0,pc:0}; if(o.skinByDevice && typeof o.skinByDevice==="object"){ ["phone","tablet","pc"].forEach(function(dk){ var dv=o.skinByDevice[dk]; if(typeof dv==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(dv)) p.skinByDevice[dk]=dv; var da=(o.skinByDeviceAt && typeof o.skinByDeviceAt==="object")? Number(o.skinByDeviceAt[dk]) : 0; if(isFinite(da) && da>0) p.skinByDeviceAt[dk]=da; }); } p.skinBySurface={card:"",detail:"",timeline:"",myttplan:"",database:""}; p.skinBySurfaceAt={card:0,detail:0,timeline:0,myttplan:0,database:0}; if(o.skinBySurface && typeof o.skinBySurface==="object"){ ["card","detail","timeline","myttplan","database"].forEach(function(gk){ var gv=o.skinBySurface[gk]; if(typeof gv==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(gv)) p.skinBySurface[gk]=gv; var ga=(o.skinBySurfaceAt && typeof o.skinBySurfaceAt==="object")? Number(o.skinBySurfaceAt[gk]) : 0; if(isFinite(ga) && ga>0) p.skinBySurfaceAt[gk]=ga; }); } p.posterView=!!o.posterView; p.genreSummaryOff=!!o.genreSummaryOff; p.periodCardOff=!!o.periodCardOff; p.partStyle=["merge","split"].indexOf(o.partStyle)>=0? o.partStyle : "asis"; p.ttBand=["accent","red","blue","green","purple","gray","dark"].indexOf(o.ttBand)>=0? o.ttBand:"accent"; p.yearStyle=o.yearStyle==="reiwa"? "reiwa":"seireki"; p.tlPcStyle=(o.tlPcStyle==="full")? "full":((o.tlPcStyle==="window")? "window":"popup"); p.editorPcStyle=(o.editorPcStyle==="full")? "full":"popup"; p.pcOpenMode=["window","panel","full"].indexOf(o.pcOpenMode)>=0? o.pcOpenMode : (((o.tlPcStyle==="full")||(o.editorPcStyle==="full"))? "full":"window"); p.panelCount=[1,2,3,4].indexOf(o.panelCount)>=0? o.panelCount:2; p.panelDetailOpen=["same","fixed"].indexOf(o.panelDetailOpen)>=0? o.panelDetailOpen:"neighbor"; p.panelLayout=["row","column","grid"].indexOf(o.panelLayout)>=0? o.panelLayout:"row"; p.panelDockWidth=[40,55,70].indexOf(o.panelDockWidth)>=0? o.panelDockWidth:55; p.gridColsPC=[0,1,2,3,4,5,6].indexOf(o.gridColsPC)>=0? o.gridColsPC:0; p.pcWinPip=(o.pcWinPip==="plain")? "plain":"pip"; p.phoneWinBoot=!!o.phoneWinBoot; p.editorTtTools=!!o.editorTtTools; p.editorGen=!!o.editorGen; p.fabItems=(o.fabItems&&typeof o.fabItems==="object")?o.fabItems:{event:true,sched:true,prof:true}; p.theme=(["light","dark"].indexOf(o.theme)>=0)? o.theme:"auto"; p.bright=([70,85,100,115].indexOf(o.bright)>=0)? o.bright:100;
       p.detailDaySwitchModes={}; if(o.detailDaySwitchModes && typeof o.detailDaySwitchModes==="object"){ Object.keys(o.detailDaySwitchModes).slice(0,100).forEach(function(k){ var v=o.detailDaySwitchModes[k]; if(v==="split"||v==="single") p.detailDaySwitchModes[String(k)]=v; }); }
       p.listCalId=typeof o.listCalId==="string"? o.listCalId : "";
       p.stab750=!!o.stab750;
@@ -26442,6 +26523,8 @@ var SETTINGS_INDEX=[
 {t:"設定プリセット", s:"設定 › 設定プリセット", kw:"プリセット 設定 保存 切り替え 3つ 名前", j:["sec","設定プリセット"]},
 {t:"スキン", s:"設定 › スキン", kw:"スキン デザイン 着せ替え チケット フォルダ 写真 ライブハウス 横型 自作 共有 取り込み 書き出し 外部AI 面ごと 部分 詳細 タイムライン マイタイムテーブル 回し データベース", j:["sec","スキン"]},
 {t:"ポスター表示（映画紹介風）", s:"設定 › 表示", kw:"ポスター 映画 紹介 画像 縦長 フライヤー 大きく", j:["tog","poster"]},
+{t:"舞台・お笑い・NMB48劇場公演まとめ", s:"設定 › 表示", kw:"舞台 演劇 ミュージカル 大衆演劇 お笑い 漫才 落語 NMB48 劇場公演 まとめ 特集", j:["tog","genresummary"]},
+{t:"公演期間カード", s:"設定 › 表示", kw:"公演期間 カード 舞台 劇団 主催 期間 公演中 千秋楽", j:["tog","periodcard"]},
 {t:"面ごとのスキン（同時設定）", s:"設定 › スキン", kw:"面ごと 部分 スキン 同時 一覧カード イベント詳細 タイムライン マイタイムテーブル 回し データベース", j:["txt","面ごとのスキン（同時設定）"]},
 {t:"今日・明日・週末の入口とエリア別表示", s:"設定 › 表示", kw:"今日 明日 週末 今夜 入口 エリア別 カレンダー帯 徒歩 最寄り駅 ライブハウス", j:["tog","liveui"]},
 {t:"データベースの地域・カテゴリ見出し", s:"設定 › 表示", kw:"会場 データベース 地域 エリア 見出し 府県 小エリア カテゴリ アーティスト", j:["tog","dirgroup"]},
@@ -26637,6 +26720,8 @@ function renderSettings(){
   h+=togRow("liveui", "今日・明日・週末の入口とエリア別表示", "一覧の上に件数付きの入口・カレンダー帯・エリアチップを出し、今日・明日・週末ではエリア別に分けて表示します。最寄り駅からの徒歩分も出ます。オフにすると今まで通りの表示に戻ります", prefs.liveUiOff!==true);
   h+=togRow("dirgroup", "データベースの地域・カテゴリ見出し", "会場データベースを府県→エリア→小エリア、アーティストデータベースをカテゴリの見出しで分けて件数を出します。オフにすると今まで通りの並び・表示に戻ります", prefs.dirGroupOff!==true);
   h+=togRow("dirsign", "会場データベースのストリート表示", "会場データベースを一本の道のように表示します。左にアスファルトと黄色センターライン、見出しは緑・青・白の道路標識、会場カードは道沿いの店の看板風になります。オフは標準表示です", prefs.dirStyle==="sign");
+  h+=togRow("genresummary", "舞台・お笑い・NMB48劇場公演まとめ", "特集一覧に「舞台・お笑い・NMB48劇場公演 まとめ」の入口を出します。ジャンル切替・今月／来月・状態バッジ付きです。オフにすると入口を隠します", prefs.genreSummaryOff!==true);
+  h+=togRow("periodcard", "公演期間カード", "舞台系・お笑いの期間公演・NMB48劇場公演の期間レコードで、劇団・主催を頭に公演期間を大きく出します。単日の寄席などは従来カードのままです。オフにすると今まで通りのカードに戻ります", prefs.periodCardOff!==true);
   h+=togRow("poster", "ポスター表示（映画紹介風）", "一覧の画像を縦長ポスター比率で大きく見せ、タイトル・日付・会場を映画紹介のように組みます。イベント詳細の画像もポスター比率になります。オフにすると今まで通りの表示に戻ります", !!prefs.posterView);
   h+=togRow("gcal", "共有メニューにGoogleカレンダー追加を出す", "イベント詳細の共有ボタンの中にだけ出ます。詳細のボタンは増えません。オフにすると共有が直接動きます", prefs.gcalOff!==true);
   h+='<div class="set-sub" style="padding:10px 2px 2px;font-weight:700">編集画面</div>';
@@ -26978,6 +27063,8 @@ function settingsAction(act){
       else if(k==="liveui"){ prefs.liveUiOff=(prefs.liveUiOff!==true); savePrefs(); render(); }
       else if(k==="gcal"){ prefs.gcalOff=(prefs.gcalOff!==true); savePrefs(); }
       else if(k==="poster"){ prefs.posterView=!prefs.posterView; savePrefs(); kgPosterApply(); render(); }
+      else if(k==="genresummary"){ prefs.genreSummaryOff=!prefs.genreSummaryOff; savePrefs(); render(); }
+      else if(k==="periodcard"){ prefs.periodCardOff=!prefs.periodCardOff; savePrefs(); render(); }
       else if(k==="dirgroup"){ prefs.dirGroupOff=(prefs.dirGroupOff!==true); savePrefs(); render(); }
       else if(k==="dirsign"){ prefs.dirStyle=(prefs.dirStyle==="sign")?"standard":"sign"; savePrefs(); render(); }
       else if(k==="editorgen"){ prefs.editorGen=!prefs.editorGen; savePrefs(); }
@@ -33716,11 +33803,135 @@ function themeHit(ev, key){
   }
   return false;
 }
+
+/* 舞台・お笑い・NMB48劇場公演まとめ＋公演期間カード（v1125、Kota指示2026-12-18）。
+   ジャンルは定義表で持ち、後から足せる形にする。判定は既存データ
+   （カテゴリ／サブカテゴリ／会場／出演者／タイトル）だけで行い、
+   ランキング・人気順・注目選定・販売導線の強調は入れない */
+var KG_GENRE_SUMMARIES=[
+  {key:"stage", label:"舞台", title:"舞台 まとめ",
+   desc:"演劇・ミュージカル・伝統芸能・大衆演劇など、舞台系の公演を公演期間順に集めました。劇団・主催と公演期間を主表示にし、日単位の重複表示を抑えています。",
+   cats:["舞台・その他","演劇"], subs:["演劇","ミュージカル","伝統芸能","大衆演劇","舞台","歌舞伎","能","狂言","文楽","落語会"],
+   badgeStyle:"run", periodCard:true},
+  {key:"comedy", label:"お笑い", title:"お笑い まとめ",
+   desc:"漫才・コント・落語・寄席など、お笑いの公演を開催日順に集めました。単日の寄席・ライブは従来カードのまま、期間公演だけ公演期間カードになります。",
+   cats:["お笑い"], subs:["お笑い","漫才","コント","落語","寄席","大喜利"],
+   badgeStyle:"day", periodCard:true},
+  {key:"nmb48", label:"NMB48劇場公演", title:"NMB48劇場公演 まとめ",
+   desc:"NMB48劇場の公演を公演名・チーム・日程の順で集めました。同じ公演の複数日程は、詳細を開くと日程切り替えでその日の時刻・出演者が見られます。",
+   venueAny:["NMB48劇場"], combo:{perfAny:["NMB48"], venueAny:["劇場"]},
+   badgeStyle:"nmb", periodCard:true}
+];
+var genreKey="stage", genreMonth="all";
+function kgGenreDef(key){
+  for(var i=0;i<KG_GENRE_SUMMARIES.length;i++) if(KG_GENRE_SUMMARIES[i].key===key) return KG_GENRE_SUMMARIES[i];
+  return KG_GENRE_SUMMARIES[0];
+}
+function kgGenreCats(ev){
+  var set=evCategories(ev).slice();
+  var subs=ev.subCategories;
+  if(Array.isArray(subs)) subs.forEach(function(x){ x=String(x||"").trim(); if(x&&set.indexOf(x)<0) set.push(x); });
+  else if(subs) String(subs).split(/[、,，\/|／｜]/).forEach(function(x){ x=x.trim(); if(x&&set.indexOf(x)<0) set.push(x); });
+  return set;
+}
+function kgGenreAnyIn(text, words){
+  if(!words || !words.length) return false;
+  var t=String(text||"");
+  for(var i=0;i<words.length;i++) if(words[i] && t.indexOf(words[i])>=0) return true;
+  return false;
+}
+function kgGenreHit(ev, def){
+  if(!ev || !def) return false;
+  var cats=kgGenreCats(ev);
+  var want=(def.cats||[]).concat(def.subs||[]);
+  for(var i=0;i<want.length;i++) if(cats.indexOf(want[i])>=0) return true;
+  if(kgGenreAnyIn(ev.venue, def.venueAny)) return true;
+  if(kgGenreAnyIn(ev.performers, def.perfAny) && !def.combo) return true;
+  if(kgGenreAnyIn(ev.title, def.titleAny)) return true;
+  if(def.combo && kgGenreAnyIn(ev.performers, def.combo.perfAny) && kgGenreAnyIn(ev.venue, def.combo.venueAny)) return true;
+  return false;
+}
+function kgGenreAddDays(ds, n){
+  var p=String(ds||"").split("-"); if(p.length!==3) return ds;
+  var d=new Date(Date.UTC(+p[0], +p[1]-1, +p[2]+n));
+  function z(x){ return (x<10?"0":"")+x; }
+  return d.getUTCFullYear()+"-"+z(d.getUTCMonth()+1)+"-"+z(d.getUTCDate());
+}
+/* 状態バッジ: ジャンルごとに文言を分ける。終了分は既存の「終了」バッジに任せる */
+function kgGenreBadge(ev, def, today){
+  if(!ev || !def || !ev.date) return null;
+  var d=String(ev.date), end=String(ev.dateEnd||ev.date);
+  if(end<today) return null;
+  var ongoing=(d<=today && today<=end);
+  var inWeek=(d>today && d<=kgGenreAddDays(today,7));
+  if(def.badgeStyle==="run"){
+    if(ongoing && end<=kgGenreAddDays(today,3)) return {text:"千秋楽間近", hot:true};
+    if(ongoing) return {text:"公演中", hot:true};
+    if(d===today) return {text:"本日開幕", hot:true};
+    if(inWeek) return {text:"今週開幕", hot:false};
+    return null;
+  }
+  if(def.badgeStyle==="nmb"){
+    if(ongoing && d===end) return {text:"本日公演", hot:true};
+    if(ongoing) return {text:"開催中", hot:true};
+    if(inWeek) return {text:"今週公演", hot:false};
+    return null;
+  }
+  if(ongoing && d===end) return {text:"本日開催", hot:true};
+  if(ongoing) return {text:"開催中", hot:true};
+  if(inWeek) return {text:"今週", hot:false};
+  return null;
+}
+function kgGenreMonthHit(ev, month, today){
+  if(!month || month==="all") return true;
+  var ym=String(today).slice(0,7);
+  if(month==="next"){
+    var p=ym.split("-"), y=+p[0], m=+p[1]+1;
+    if(m>12){ m=1; y++; }
+    ym=y+"-"+(m<10?"0":"")+m;
+  }
+  var ms=ym+"-01";
+  var np=ym.split("-"), ny=+np[0], nm=+np[1]+1;
+  if(nm>12){ nm=1; ny++; }
+  var me=kgGenreAddDays(ny+"-"+(nm<10?"0":"")+nm+"-01", -1);
+  var d=String(ev.date||""), end=String(ev.dateEnd||ev.date||"");
+  return end>=ms && d<=me;
+}
+/* 公演期間カードのゲート: 設定オフ／単日レコードでは従来カードのまま。
+   お笑いの単日寄席・ライブもここで従来表示に残る */
+function kgPeriodCardGate(ev, off){
+  if(off || !ev || !ev.date || !ev.dateEnd || String(ev.dateEnd)<=String(ev.date)) return null;
+  for(var i=0;i<KG_GENRE_SUMMARIES.length;i++){
+    var def=KG_GENRE_SUMMARIES[i];
+    if(def.periodCard && kgGenreHit(ev, def)) return def;
+  }
+  return null;
+}
+function kgGenreTeamOf(ev){
+  var t=String(ev.title||"")+" "+String(ev.performers||"");
+  var m=t.match(/Team\s*[A-ZＡ-Ｚ][A-ZＡ-Ｚ0-9０-９]{0,2}|チーム\s*[A-ZＡ-Ｚ][A-ZＡ-Ｚ0-9０-９]{0,2}/);
+  return m? m[0].replace(/\s+/g,"") : "";
+}
+function kgGenreHeadOf(ev, def){
+  if(def && def.key==="nmb48"){
+    var team=kgGenreTeamOf(ev);
+    if(team) return team;
+  }
+  var org=String(ev.organizerName||"").trim();
+  if(org) return org;
+  var perf=String(ev.performers||"").split(/[、,，\/|／｜\n]/)[0].trim();
+  return perf;
+}
+
 function openSpecial(key){
   if(key==="recap"){ openRecap(); return; }
   if(key==="nmb48ajihen"){ location.href="special/nmb48-34th-ajihen.html"; return; }
   if(key==="seasonal"){ goSeasonalView(); return; }
-  if(key==="christmas"){ view="christmas"; }
+  if(key==="genre" || key.indexOf("genre:")===0){
+    var gk=key.indexOf("genre:")===0? key.slice(6) : genreKey;
+    genreKey=kgGenreDef(gk).key; view="genre";
+  }
+  else if(key==="christmas"){ view="christmas"; }
   else if(key==="expo"){ view="expo"; }
   else if(THEMES[key]){ themeKey=key; view="theme"; }
   else return;
@@ -33731,6 +33942,15 @@ function renderSpecials(){
   function cnt(key){ return allEvents.filter(function(ev){ return themeHit(ev, key) && !isEnded(ev); }).length; }
   var rcEl=document.getElementById("recapCnt"); if(rcEl){ var rd0=recapData(new Date().getFullYear()); rcEl.textContent= rd0.total? ("今年 "+rd0.total+"公演の記録から集計") : ""; }
   var rcT=document.getElementById("recapCardTitle"); if(rcT) rcT.textContent="あなたの"+new Date().getFullYear()+"年";
+  if(els.genreCnt){
+    var gCard=document.querySelector('[data-special="genre"]');
+    if(gCard) gCard.classList.toggle("hidden", !!(typeof prefs!=="undefined" && prefs.genreSummaryOff));
+    var gTotal=0;
+    KG_GENRE_SUMMARIES.forEach(function(def){
+      gTotal+=allEvents.filter(function(ev){ return kgGenreHit(ev, def) && !isEnded(ev); }).length;
+    });
+    els.genreCnt.textContent="開催予定・開催中 "+gTotal.toLocaleString()+"件（ジャンル切替）";
+  }
   if(els.themeCntBday) els.themeCntBday.textContent="開催予定 "+cnt("bday")+"件";
   if(els.themeCntOneman) els.themeCntOneman.textContent="開催予定 "+cnt("oneman")+"件";
   if(els.themeCntAnniv) els.themeCntAnniv.textContent="開催予定 "+cnt("anniv")+"件";
@@ -33765,6 +33985,37 @@ function renderThemeChrome(){
     els.themeStats.textContent="開催予定・開催中 "+n+"件";
   }
 }
+function renderGenreChrome(){
+  if(els.genreHero) els.genreHero.classList.toggle("hidden", view!=="genre");
+  if(view!=="genre") return;
+  var def=kgGenreDef(genreKey), today=todayStr();
+  if(els.genreTitle) els.genreTitle.textContent=def.title;
+  if(els.genreDesc) els.genreDesc.textContent=def.desc;
+  var counts={}, ongoing=0;
+  KG_GENRE_SUMMARIES.forEach(function(d2){ counts[d2.key]=0; });
+  allEvents.forEach(function(ev){
+    if(isEnded(ev)) return;
+    KG_GENRE_SUMMARIES.forEach(function(d2){ if(kgGenreHit(ev, d2)) counts[d2.key]++; });
+    if(kgGenreHit(ev, def) && isOngoing(ev)) ongoing++;
+  });
+  if(els.genreStats) els.genreStats.textContent="開催予定・開催中 "+(counts[def.key]||0).toLocaleString()+"件"
+    +(def.badgeStyle==="run"? "・公演中 "+ongoing.toLocaleString()+"件" : "・本日 "+ongoing.toLocaleString()+"件")
+    +(showEnded? "（終了分も表示中）" : "");
+  if(els.genreChips){
+    els.genreChips.innerHTML=KG_GENRE_SUMMARIES.map(function(d2){
+      return '<button type="button" class="genre-chip" data-genre-key="'+d2.key+'" aria-pressed="'+(genreKey===d2.key)+'">'
+        +esc(d2.label)+'<span class="cnt">'+(counts[d2.key]||0).toLocaleString()+'件</span></button>';
+    }).join("");
+  }
+  if(els.genreMonths){
+    var ym=today.slice(0,7), np=ym.split("-"), ny=+np[0], nm=+np[1]+1;
+    if(nm>12){ nm=1; ny++; }
+    var months=[["all","すべて"],["this","今月（"+(+np[1])+"月）"],["next","来月（"+nm+"月）"]];
+    els.genreMonths.innerHTML=months.map(function(mo){
+      return '<button type="button" class="genre-chip" data-genre-month="'+mo[0]+'" aria-pressed="'+(genreMonth===mo[0])+'">'+esc(mo[1])+'</button>';
+    }).join("");
+  }
+}
 (function(){
   var list=document.getElementById("specialsList");
   if(list) list.addEventListener("click", function(e){ var c=e.target.closest("[data-special]"); if(c) openSpecial(c.getAttribute("data-special")); });
@@ -33777,6 +34028,15 @@ function renderThemeChrome(){
   }
   var bb=document.getElementById("themeBackBtn");
   if(bb) bb.addEventListener("click", function(){ view="specials"; render(); window.scrollTo({top:0, behavior:"smooth"}); });
+  var gb=document.getElementById("genreBackBtn");
+  if(gb) gb.addEventListener("click", function(){ view="specials"; render(); window.scrollTo({top:0, behavior:"smooth"}); });
+  var gh=document.getElementById("genreHero");
+  if(gh) gh.addEventListener("click", function(e){
+    var kc=e.target.closest && e.target.closest("[data-genre-key]");
+    if(kc){ genreKey=kgGenreDef(kc.getAttribute("data-genre-key")).key; render(); return; }
+    var mc=e.target.closest && e.target.closest("[data-genre-month]");
+    if(mc){ genreMonth=mc.getAttribute("data-genre-month"); render(); }
+  });
 })();
 var recapState={year:null, scope:"month"};
 var RECAP_COLS=["#d6336c", "#6a1b9a", "#2471a3", "#00838f", "#b3541e", "#2e7d32", "#c62828", "#5d4037"];
