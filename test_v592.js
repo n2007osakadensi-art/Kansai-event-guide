@@ -1230,7 +1230,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1142 ポスター表示はサムネイルだけ（詳細・LPには適用しない） */
   (function(){
-    ok("v1142 version superseded", html.indexOf("__kgShell='v1144'")>=0);
+    ok("v1142 version superseded", html.indexOf("__kgShell='v1145'")>=0);
     ok("v1142 thumbnail ratio top crop", html.indexOf('body[data-poster="on"] .card-media{flex:none;max-width:none;margin:0;aspect-ratio:2/3')>=0
       && html.indexOf('body[data-poster="on"] .card-media img{width:100%;height:100%;object-fit:cover;object-position:50% 18%}')>=0
       && html.indexOf('body[data-poster="on"] .ent-ev-media{height:198px}')>=0);
@@ -1250,7 +1250,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1143 LP個別指定ボタンは設定ボタンと分けて常に出す */
   (function(){
-    ok("v1143 version superseded", html.indexOf("__kgShell='v1144'")>=0);
+    ok("v1143 version superseded", html.indexOf("__kgShell='v1145'")>=0);
     ok("v1143 select btn helper separate", html.indexOf("function kgLpSelectBtnHTML(ev)")>=0
       && html.indexOf("このイベントをLPにする（個別指定）")>=0
       && html.indexOf("LP個別指定中（外す）")>=0
@@ -1266,7 +1266,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1144 タイムラインからイベント詳細が開く（LPは下に隠れない・PC別窓へ委譲しない） */
   (function(){
-    ok("v1144 version", html.indexOf("__kgShell='v1144'")>=0);
+    ok("v1144 version superseded", html.indexOf("__kgShell='v1145'")>=0);
     ok("v1144 tl detail branches to page", html.indexOf("function tlOpenEventPage(ev)")>=0
       && html.indexOf("kgLpShouldPage(ev)){\n      tlOpenEventPage(ev);")>=0);
     ok("v1144 tl modal in-page not window", html.indexOf("ev._keepInPage=true;\n      try{ openModal(ev); } finally { ev._keepInPage=false; }")>=0
@@ -1305,6 +1305,31 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
       && html.indexOf("tlOpenDetail(t);")>=0
       && html.indexOf("function renderTlSuggest()")>=0);
     eq("modal max-width still 4 (v1144)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
+  })();
+  /* v1145 LP表示のボタン無反応対策 */
+  (function(){
+    ok("v1145 version", html.indexOf("__kgShell='v1145'")>=0);
+    ok("v1145 lp renders into detailBody only", html.indexOf("els.detailBody.innerHTML=kgLpPageHTML(ev);")>=0
+      && html.indexOf("els.detailView.innerHTML=kgLpPageHTML(ev);")<0
+      && html.indexOf('backBtn.style.display="none"')>=0
+      && html.indexOf('if(_db) _db.style.display="";')>=0);
+    ok("v1145 sweep covers on open", html.indexOf("function kgLpSweepCovers()")>=0
+      && html.indexOf("kgLpSweepCovers();")>=0
+      && html.indexOf('document.querySelectorAll(".psheet.open,.page-overlay.open')>=0
+      && html.indexOf("els.lpBackdrop.classList.add")>=0);
+    ok("v1145 direct delegation on detailView", html.indexOf("function kgLpHandleClick(e)")>=0
+      && html.indexOf('els.detailView.addEventListener("click"')>=0
+      && html.indexOf('view==="eventpage" && kgLpHandleClick(e)) e.stopPropagation();')>=0);
+    ok("v1145 all lp buttons wired", ["data-lp-back","data-lp-tab","data-detail-settings","data-lp-select-toggle","data-lp-edit","data-lp-share","data-lp-modal","data-lp-artist","data-lp-venue","data-lp-organizer","data-lp-fav","data-lp-plan","data-lp-list","data-lp-mytt"].every(function(a){ return html.indexOf(a)>=0; }));
+    ok("v1145 inner modal buttons wired in lp", ["data-perf","data-venue-open","data-org-open","data-rel-id","data-mawari-ev","data-mytt-add","data-plan-part"].every(function(a){ return html.indexOf('b.hasAttribute("'+a+'")')>=0; })
+      && html.indexOf("wireDaySwitch(ev);")>=0);
+    ok("v1145 lp buttons operable css", html.indexOf(".lp-page button,.lp-page a")>=0
+      && html.indexOf("pointer-events:auto!important;touch-action:manipulation")>=0
+      && html.indexOf("#detailView{position:relative;z-index:1;pointer-events:auto}")>=0);
+    ok("v1145 modal buttons kept", html.indexOf('document.getElementById("modalFav").addEventListener')>=0
+      && html.indexOf('els.modal.addEventListener("click"')>=0
+      && html.indexOf('kgLpModalHTML(ev)')>=0);
+    eq("modal max-width still 4 (v1145)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
   })();
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
