@@ -591,7 +591,10 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
       +" if(ev.categories){ String(ev.categories).split(/[、,，\\/|／｜]/).forEach(function(x){ x=x.trim(); if(x&&set.indexOf(x)<0) set.push(x); }); } return set; }\n"
       +html.slice(g0,g1)
       +"; return {defs:KG_GENRE_SUMMARIES, def:kgGenreDef, hit:kgGenreHit, badge:kgGenreBadge,"
-      +" month:kgGenreMonthHit, gate:kgPeriodCardGate, team:kgGenreTeamOf, head:kgGenreHeadOf};";
+      +" month:kgGenreMonthHit, gate:kgPeriodCardGate, team:kgGenreTeamOf, head:kgGenreHeadOf,"
+      +" focus:kgGenreFocusHit, sections:kgGenreSections, index:kgGenreIndex, cal:kgGenreCalRows,"
+      +" longRun:kgGenreLongRunHit, family:kgGenreFamilyHit, venueGroups:kgGenreVenueGroups,"
+      +" queryHit:kgGenreQueryHit, priceHit:kgGenrePriceHit};";
     var G=new Function(code)();
     eq("genre keys", G.defs.map(function(d){ return d.key; }), ["stage","comedy","nmb48"]);
     var stage=G.def("stage"), comedy=G.def("comedy"), nmb=G.def("nmb48");
@@ -648,6 +651,78 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
       && /\.genre-chip\{[^}]*max-width:100%[^}]*overflow-wrap:anywhere/.test(html));
     ok("poster period order", html.indexOf('body[data-poster="on"] .card-period .card-period-main{order:1')>=0);
     eq("modal max-width still 4 (genre)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
+    /* specialist page (v1126): sections, index, calendar, genre faces */
+    eq("genre site names", G.defs.map(function(d){ return d.site; }),
+      ["関西ステージガイド","関西お笑いガイド","NMB48劇場公演ガイド"]);
+    var secList=[
+      {id:1,category:"舞台・その他",date:"2026-12-10",dateEnd:"2026-12-20",title:"終盤",venue:"劇場A（大阪市）",organizerName:"劇団A"},
+      {id:2,category:"舞台・その他",date:"2026-12-18",dateEnd:"2027-01-10",title:"本日開幕",venue:"劇場B",organizerName:"劇団B"},
+      {id:3,category:"舞台・その他",date:"2026-12-22",dateEnd:"2027-01-05",title:"来週開幕",venue:"劇場A（大阪市）",organizerName:"劇団A"},
+      {id:4,category:"舞台・その他",date:"2027-02-01",dateEnd:"2027-02-20",title:"先の公演",venue:"劇場C",organizerName:"劇団C"},
+      {id:5,category:"舞台・その他",date:"2026-12-01",dateEnd:"2026-12-10",title:"終了",venue:"劇場A",organizerName:"劇団A"}
+    ];
+    var secs=G.sections(secList, stage, T);
+    eq("section today ids", secs.today.map(function(e){ return e.id; }), [1,2]);
+    eq("section week stage opens only", secs.week.map(function(e){ return e.id; }), [3]);
+    eq("section closing ids", secs.closing.map(function(e){ return e.id; }), [1]);
+    ok("focus all passes", G.focus(secList[3], stage, "all", T));
+    ok("focus today rejects future", !G.focus(secList[2], stage, "today", T));
+    ok("focus closing rejects long run", !G.focus(secList[1], stage, "closing", T));
+    var comedySecs=G.sections([
+      {id:11,category:"お笑い",date:"2026-12-18",title:"本日寄席",venue:"なんばグランド花月"},
+      {id:12,category:"お笑い",date:"2026-12-21",title:"今週ライブ",venue:"よしもと漫才劇場"}
+    ], comedy, T);
+    eq("section comedy today", comedySecs.today.map(function(e){ return e.id; }), [11]);
+    eq("section comedy week", comedySecs.week.map(function(e){ return e.id; }), [12]);
+    var vIdx=G.index(secList.slice(0,4), function(ev){ return String(ev.venue||"").replace(/（[^）]*）\s*$/,""); });
+    eq("venue index names sorted", vIdx.map(function(v){ return v.name; }), ["劇場A","劇場B","劇場C"]);
+    eq("venue index count", vIdx[0].count, 2);
+    var cal=G.cal(secList, "2026-12");
+    eq("calendar dec rows", cal.map(function(r){ return r.ev.id; }), [5,1,2,3]);
+    eq("calendar start day kept", cal[1].day, "2026-12-10");
+    eq("calendar clamp to month start", G.cal([{id:9,date:"2026-11-20",dateEnd:"2026-12-25",title:"跨月"}], "2026-12")[0].day, "2026-12-01");
+    eq("calendar jan rows", G.cal(secList, "2027-01").map(function(r){ return r.ev.id; }), [2,3]);
+    ok("specialist masthead", html.indexOf("stage-mast")>=0 && html.indexOf("stage-site-name")>=0
+      && html.indexOf('id="genreSite"')>=0 && html.indexOf("関西ステージガイド")>=0);
+    ok("specialist sections wiring", html.indexOf("kgStageSectionHTML")>=0
+      && html.indexOf('data-genre-focus')>=0 && html.indexOf("kgGenreFocusHit(ev, gdef2, genreFocus")>=0);
+    ok("specialist index wiring", html.indexOf("data-stage-venue")>=0 && html.indexOf("data-stage-troupe")>=0
+      && html.indexOf("data-stage-team")>=0 && html.indexOf("openProfSheet(")>=0);
+    ok("specialist calendar wiring", html.indexOf("stageCalendar")>=0 && html.indexOf("kgGenreCalRows(mine, m)")>=0);
+    ok("specialist poster default in page", /\.stage-card-media\{aspect-ratio:2\/3/.test(html)
+      && /\.stage-grid\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(html));
+    ok("specialist genre colors", html.indexOf('.genre-hero[data-genre="comedy"]')>=0
+      && html.indexOf('.genre-hero[data-genre="nmb48"]')>=0);
+    ok("specialist overflow guard", /\.stage-card\{[^}]*max-width:100%[^}]*min-width:0/.test(html)
+      && /\.stage-cal-row\{[^}]*max-width:100%/.test(html));
+    ok("long run hit", G.longRun({date:"2026-12-01",dateEnd:"2026-12-20"}, T));
+    ok("long run rejects short", !G.longRun({date:"2026-12-18",dateEnd:"2026-12-20"}, T));
+    ok("long run rejects ended", !G.longRun({date:"2026-11-01",dateEnd:"2026-12-01"}, T));
+    ok("family hit title", G.family({title:"ファミリーミュージカル"}));
+    ok("family hit subcategory", G.family({title:"公演",subCategories:["親子向け"]}));
+    ok("family rejects plain", !G.family({title:"演劇公演",category:"舞台・その他"}));
+    var vg=G.venueGroups([
+      {name:"劇場B",prefecture:"京都府",area:"京都市中京区"},
+      {name:"劇場A",prefecture:"大阪府",area:"大阪市中央区"},
+      {name:"劇場C",prefecture:"大阪府",area:"大阪市北区"}
+    ]);
+    eq("venue groups pref order", vg.map(function(g){ return g.prefecture; }), ["大阪府","京都府"]);
+    eq("venue groups areas", vg[0].areas.map(function(a){ return a.area; }).sort(), ["大阪市中央区","大阪市北区"]);
+    ok("theater directory wiring", html.indexOf("stage-venue-card")>=0 && html.indexOf("buildVenues()")>=0
+      && html.indexOf("kgGenreVenueGroups(theaterEntries)")>=0 && html.indexOf("公演中 ")>=0);
+    ok("shelf wiring", html.indexOf("reco-shelf stage-shelf")>=0 && html.indexOf("今月のロングラン")>=0
+      && html.indexOf("ファミリー向け")>=0 && html.indexOf("条件で自動生成しています")>=0);
+    ok("genre query whole", G.queryHit("abc def", "abc"));
+    ok("genre query AND terms", G.queryHit("abc def", "abc def"));
+    ok("genre query rejects missing term", !G.queryHit("abc", "abc def"));
+    ok("genre query empty passes", G.queryHit("abc", ""));
+    ok("genre price free", G.priceHit("free","free") && !G.priceHit("paid","free"));
+    ok("genre price paid incl drink", G.priceHit("paid","paid") && G.priceHit("drink","paid") && !G.priceHit("free","paid"));
+    ok("genre price all", G.priceHit(null,"all"));
+    ok("genre search wiring", html.indexOf("genreSearchInput")>=0 && html.indexOf("kgGenreQueryHit(searchHay(ev)")>=0
+      && html.indexOf("data-genre-area")>=0 && html.indexOf("data-genre-price")>=0
+      && html.indexOf("data-genre-venue-filter")>=0 && html.indexOf("data-genre-relax")>=0);
+    eq("modal max-width still 4 (specialist)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
   })();
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
