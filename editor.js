@@ -19,6 +19,13 @@
     + '#kg-editor .kg-sendbar{position:sticky;bottom:calc(-14px - env(safe-area-inset-bottom));z-index:5;background:var(--surface,#fff);padding:10px 0 4px;display:flex;gap:8px;border-top:1px solid var(--line,#ccc)}'
     + '#kg-editor .kg-sendbar button{flex:1;min-height:48px;font-size:14.5px;border:1px solid var(--line,#bbb);background:var(--surface,#fff);color:var(--ink,#222);border-radius:12px;cursor:pointer;padding:6px 4px}'
     + '#kg-editor .kg-sendbar #ke-send{background:var(--accent,#333);color:var(--accent-ink,#fff);border-color:var(--accent,#333);font-weight:800}'
+    /* 保存ボタンの反応（v1119）: 押した瞬間に見える反応と、送信中の
+       不透明な表示。無効化で白文字が半透明グレーに透けるのを防ぐ */
+    + '#kg-editor .kg-sendbar button,#kg-editor #ke-confirm-send,#kg-editor #ke-confirm-back,#kg-editor #ke-send-next,#kg-editor #ke-send-nextinc{touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .08s ease,filter .08s ease}'
+    + '#kg-editor .kg-sendbar button:active,#kg-editor #ke-confirm-send:active,#kg-editor #ke-confirm-back:active,#kg-editor .ke-pressing{transform:scale(.97);filter:brightness(.92)}'
+    + '#kg-editor #ke-confirm-send{background:var(--accent,#333);color:var(--accent-ink,#fff);border-color:var(--accent,#333);font-weight:800}'
+    + '#kg-editor .kg-sendbar button:disabled,#kg-editor #ke-confirm-send:disabled,#kg-editor #ke-send-next:disabled,#kg-editor #ke-send-nextinc:disabled{opacity:1;cursor:wait}'
+    + '#kg-editor .kg-sendbar #ke-send:disabled,#kg-editor #ke-confirm-send:disabled{background:#595959;color:#fff;border-color:#595959}'
     + '#kg-editor label{display:block;font-size:13px;line-height:1.45;margin-top:14px}'
     + '#kg-editor input,#kg-editor select,#kg-editor textarea{width:100%;box-sizing:border-box;padding:10px 12px;margin-top:4px;font-size:16px;line-height:1.4;min-height:44px;border:1px solid var(--line,#bbb);border-radius:10px;background:var(--surface,#fff);color:var(--ink,#222)}'
     + '#kg-editor textarea{min-height:64px}'
@@ -1731,11 +1738,29 @@ function normalizeTimeLabel(s) {
     return payload;
   }
   var keSending = false;
+  var KE_SEND_LABELS = { 'ke-send': '保存する', 'ke-send-cont': '保存して続けて登録', 'ke-confirm-send': 'この内容で保存する', 'ke-send-next': '保存して次へ', 'ke-send-nextinc': '保存して次の未完了へ' };
   function keSetSending(on) {
     keSending = !!on;
-    ['ke-send', 'ke-send-cont', 'ke-confirm-send', 'ke-send-next', 'ke-send-nextinc'].forEach(function (id) {
-      var b = $(id); if (b) b.disabled = !!on;
+    Object.keys(KE_SEND_LABELS).forEach(function (id) {
+      var b = $(id); if (!b) return;
+      b.disabled = !!on;
+      b.textContent = on ? '送信中…' : KE_SEND_LABELS[id];
+      if (on) b.setAttribute('aria-busy', 'true'); else b.removeAttribute('aria-busy');
     });
+  }
+  /* 押下の瞬間の反応（v1119）: pointerdown で付けて離したら外す。
+     スクロール操作では付けたままにしない */
+  function keBindPress(id) {
+    var b = $(id); if (!b || b.__kePressBound) return;
+    b.__kePressBound = true;
+    var clear = function () { b.classList.remove('ke-pressing'); };
+    b.addEventListener('pointerdown', function () { if (!b.disabled) b.classList.add('ke-pressing'); });
+    b.addEventListener('pointerup', clear);
+    b.addEventListener('pointerleave', clear);
+    b.addEventListener('pointercancel', clear);
+  }
+  function kePaintYield() {
+    return new Promise(function (r) { requestAnimationFrame(function () { setTimeout(r, 0); }); });
   }
   function keSubmissionId(payload) {
     /* 冪等キーは送信内容全体から作る。以前は主要項目だけだったため、
@@ -1814,6 +1839,9 @@ function normalizeTimeLabel(s) {
     confirmSig = '';
     keSetSending(true);
     try {
+    /* 送信中表示を先に描画してから重い処理（画像・ペイロード構築）へ進む */
+    status('送信しています…');
+    await kePaintYield();
     /* 添付画像（貼り付け・ドロップ・OCR元画像）: ゲートウェイがあれば
        URL化して画像欄へ入れ、無ければペイロードへ同梱する（GAS側で保存） */
     var attachFailed = [];
@@ -1900,10 +1928,18 @@ function normalizeTimeLabel(s) {
   /* keDoSend は async のため、途中で例外が出ると呼び出し側に伝わらず
      「ボタンを押しても何も起きない」状態になる。必ずこのラッパー経由で
      呼び、エラーはステータス表示に出す（v646） */
-  function keDoSendSafe(continueAfter) {
-    keDoSend(continueAfter).catch(function (e) {
+  var keSendBusy = false;
+  function keDoSendSafe(continueAfter, btn) {
+    if (keSendBusy) { status('保存処理中です。完了までお待ちください。'); return; }
+    keSendBusy = true;
+    if (btn) { btn.classList.add('ke-pressing'); btn.setAttribute('aria-busy', 'true'); }
+    /* 押した反応を描画してから検証・確認パネル構築へ進む */
+    kePaintYield().then(function () { return keDoSend(continueAfter); }).catch(function (e) {
       try { status('保存処理でエラーが発生しました（' + (e && e.message ? e.message : e) + '）。入力内容は送信されていません。'); } catch (_) {}
       keSetSending(false);
+    }).then(function () {
+      keSendBusy = false;
+      if (btn) { btn.classList.remove('ke-pressing'); if (!keSending) btn.removeAttribute('aria-busy'); }
     });
   }
   function keEvIncomplete(ev) {
@@ -2079,8 +2115,9 @@ function normalizeTimeLabel(s) {
     var entry = { kind: isEdit ? 'edit' : 'new', targetId: isEdit ? String(payload.targetId) : '', ev: payload };
     setTimeout(function () { keVerifyAsync(entry, 12, 15000, true); }, 6000);
   }
-  $('ke-send').onclick = function () { keDoSendSafe(false); };
-  $('ke-send-cont').onclick = function () { keDoSendSafe(true); };
+  $('ke-send').onclick = function () { keDoSendSafe(false, $('ke-send')); };
+  $('ke-send-cont').onclick = function () { keDoSendSafe(true, $('ke-send-cont')); };
+  keBindPress('ke-send'); keBindPress('ke-send-cont');
   /* ================= パリティ第3弾（v626、2026-12-08） =================
      スペース版との差分表（editor-parity-spec）のうち、シート列や GAS の
      追加を要しないもの: ジャンプバー＋必須進捗／下書き（自動保存と再開）／
@@ -3576,9 +3613,10 @@ function normalizeTimeLabel(s) {
   });
   /* ---------- 保存前の確認パネル ---------- */
   var confirmSendBtn = $('ke-confirm-send'), confirmBackBtn = $('ke-confirm-back');
+  keBindPress('ke-confirm-send'); keBindPress('ke-confirm-back');
   if (confirmSendBtn) confirmSendBtn.addEventListener('click', function () {
     $('ke-confirm').style.display = 'none';
-    keDoSendSafe(pendingContinue);
+    keDoSendSafe(pendingContinue, confirmSendBtn);
   });
   if (confirmBackBtn) confirmBackBtn.addEventListener('click', function () {
     $('ke-confirm').style.display = 'none';
@@ -3608,8 +3646,8 @@ function normalizeTimeLabel(s) {
   if (prevEvBtn) prevEvBtn.addEventListener('click', function () { navEvent(-1); });
   if (nextEvBtn) nextEvBtn.addEventListener('click', function () { navEvent(1); });
   var sendNextBtn = $('ke-send-next'), sendNextIncBtn = $('ke-send-nextinc'), verifyBtn = $('ke-verify');
-  if (sendNextBtn) sendNextBtn.addEventListener('click', function () { keSendModeWanted = 'next'; keDoSendSafe(false); });
-  if (sendNextIncBtn) sendNextIncBtn.addEventListener('click', function () { keSendModeWanted = 'nextIncomplete'; keDoSendSafe(false); });
+  if (sendNextBtn) sendNextBtn.addEventListener('click', function () { keSendModeWanted = 'next'; keDoSendSafe(false, sendNextBtn); });
+  if (sendNextIncBtn) sendNextIncBtn.addEventListener('click', function () { keSendModeWanted = 'nextIncomplete'; keDoSendSafe(false, sendNextIncBtn); });
   if (verifyBtn) verifyBtn.addEventListener('click', function () { keVerifyReflected(); });
   /* ---------- 下書き保存ボタン／節トグルの整理 ---------- */
   var draftSaveBtn = $('ke-draft-save');

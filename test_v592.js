@@ -318,6 +318,25 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   ok("dock open yields", html.indexOf("function kgDockOpen(fn)")>=0 && html.indexOf('kgDockOpen(openTimeline)')>=0 && html.indexOf('kgDockOpen(openSettings)')>=0 && html.indexOf('window.open(BNAV_LINK_URL[kk2], "_blank")')>=0);
   ok("strip reveal no scrollIntoView", html.indexOf("function kgTabStripReveal(t)")>=0 && html.indexOf("kgTabStripReveal(onBtn);")>=0 && html.indexOf("kgTabStripReveal(t);")>=0);
   ok("plan scroll retry", html.indexOf("kgPlanScroll(4)")>=0);
+  /* skin translucent surfaces (v1119): opaque dark grounds under white
+     text only while a skin is active; standard stays untouched */
+  ok("skin lb opaque", html.indexOf("body[data-skin] .lb-btn{background:rgba(18,18,22,.92)")>=0 && html.indexOf("body[data-skin] .gal-count,body[data-skin] .gal-dots{background:rgba(15,15,18,.88)")>=0);
+  ok("skin tl chips opaque", html.indexOf("body[data-skin] .tl-prof,body[data-skin] .tl-zrow")>=0 && html.indexOf("body[data-skin] .tl-search input,body[data-skin] .tl-search #tlSearchClear{background:rgba(18,19,24,.92)")>=0);
+  ok("skin sign count darkened", html.indexOf("body[data-skin] .dir-list.dir-sign .dir-h1 .n,body[data-skin] .dir-list.dir-sign .dir-h2 .n{background:rgba(0,0,0,.38)")>=0);
+  ok("skin pending badge gold", html.indexOf("body[data-skin] .badge-pending{background:var(--skin-gold-bg,#8a5a12);color:var(--skin-gold-on,#fff)}")>=0);
+  ok("skin bnav opaque + no edge fade", html.indexOf("body[data-skin] .bnav{background:var(--surface)}")>=0 && html.indexOf("body[data-skin] .chips,body[data-skin] .view-tabs{-webkit-mask-image:none;mask-image:none}")>=0);
+  ok("skin disabled not translucent", html.indexOf("body[data-skin] .hist-btn:disabled,body[data-skin] .preset-btn:disabled")>=0 && html.indexOf("{opacity:1;color:var(--muted)}")>=0);
+  ok("skin fav opaque", html.indexOf("body[data-skin] .fav-btn{background:var(--surface);color:var(--muted);border:1px solid var(--line)}")>=0);
+  ok("translucent white contrast", contrast("#ffffff","#121216")>=4.5 && contrast("#ffffff","#595959")>=4.5 && contrast("#ffffff","#8a5a12")>=4.5);
+  /* save button response (v1119): press feedback, paint yield,
+     sending label, opaque disabled state; send logic unchanged */
+  ok("editor press css", editorJs.indexOf("touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .08s ease")>=0 && editorJs.indexOf("#kg-editor .ke-pressing{transform:scale(.97)")>=0);
+  ok("editor disabled opaque", editorJs.indexOf("#ke-confirm-send:disabled{background:#595959;color:#fff;border-color:#595959}")>=0 && editorJs.indexOf("button:disabled,#kg-editor #ke-confirm-send:disabled")>=0);
+  ok("editor sending label", editorJs.indexOf("b.textContent = on ? '送信中…' : KE_SEND_LABELS[id];")>=0 && editorJs.indexOf("'ke-confirm-send': 'この内容で保存する'")>=0);
+  ok("editor press bind", editorJs.indexOf("function keBindPress(id)")>=0 && editorJs.indexOf("keBindPress('ke-send'); keBindPress('ke-send-cont');")>=0 && editorJs.indexOf("keBindPress('ke-confirm-send');")>=0);
+  ok("editor paint yield before send work", editorJs.indexOf("await kePaintYield();")>=0 && editorJs.indexOf("kePaintYield().then(function () { return keDoSend(continueAfter); })")>=0);
+  ok("editor send busy guard", editorJs.indexOf("if (keSendBusy) { status('保存処理中です。")>=0 && editorJs.indexOf("keDoSendSafe(false, $('ke-send'))")>=0 && editorJs.indexOf("keDoSendSafe(pendingContinue, confirmSendBtn)")>=0);
+  ok("editor query version", html.indexOf('loadScript("editor.js?v=1119")')>=0);
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
   var vm=html.match(/__kgShell='(v\d+)'/), cm=pwa.match(/CACHE_NAME=CACHE_PREFIX\+'(v\d+)'/);
