@@ -113,7 +113,7 @@ css は自由なCSS（最大20000文字）。@import・url()・javascript: は�
 主なクラス（css項目・CSSファイル用）:
 - `.card .card-title .card-date .card-venue`（イベント一覧・検索結果）
 - `.ent-card .ent-ev`（検索の対象カードと予定行）、`.dir-row .dir-sub`（データベース一覧）
-- `.tl-row .tl-title .tl-sub`（タイムライン）、`.detail-head #modalTitle`（イベント詳細）
+- `.tl-row .tl-title .tl-sub`（タイムライン）、`.detail-head #modalTitle .modal .lp-page .lp-title`（イベント詳細：モーダルとイベントページ両方）
 - `.prof-cover .prof-ava`（プロフィール）、`.member-row`（メンバー）、`.tt-row.tt-head`（帯）
 - `.mytt-entry .mt-time .mt-name .mt-sub .mytt-evcard .mytt-nowline`（マイタイムテーブル・管理）
 - `.tt-row.now .tt-now-badge`（現在の出番の強調。消したり操作できなくしない）
@@ -133,7 +133,7 @@ css は自由なCSS（最大20000文字）。@import・url()・javascript: は�
 - スキンファイル側は `surfaces` の各面（`card` / `detail` / `timeline` /
   `mytt` / `plan` / `database` / `profile` / `search` / `member` /
   `heading` / `button` / `badge` / `timetable` / `checklist`）を書くことで、
-  その面だけの見た目を指定できます。イベント詳細は見出し・帯・ボタン・
+  その面だけの見た目を指定できます。イベント詳細面（`detail`）はモーダル詳細とイベントページ（LP）の両方に効き、見出し・帯・ボタン・
   表組み（`dl.detail`）・タイムテーブル帯、タイムラインは `.tl-row`、
   マイタイムテーブルは `.mytt-entry` / `.mytt-evcard`、回しは
   `.plan-pick-ent` / `.plan-next` / `.plan-day` が対象です。

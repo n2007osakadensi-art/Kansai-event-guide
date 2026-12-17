@@ -1900,6 +1900,15 @@
   /* スキン使用時の詳細可読性（v1105）: 詳細内の固定色・薄地・帯・ピルの
      文字を、スキンの地に対して読める色に寄せる。標準スキンには付かない */
   body[data-skin] .modal{background:var(--skin-detail-bg,var(--surface));color:var(--skin-detail-ink,var(--ink))}
+  /* 面ごとスキンの「イベント詳細」面はモーダル詳細とイベントページ（LP）の両方に効く（v1134）。
+     詳細モーダルの幅規則はスキンでも変えられない（KG-DETAIL-WIDTH） */
+  body[data-skin] .lp-page{background:var(--skin-detail-bg,var(--surface));color:var(--skin-detail-ink,var(--ink))}
+  body[data-skin] .lp-title{color:var(--skin-detail-ink,var(--ink))}
+  body[data-skin-detail="live"] .lp-page{background:#fff;color:#111}
+  body[data-skin-detail="live"] .lp-title{font-weight:900}
+  body[data-skin-detail="folder"] .lp-page{border-top:6px solid var(--skin-detail-accent,var(--accent))}
+  body[data-skin-detail="photo"] .lp-media{border-radius:14px}
+  body[data-skin-detail="standard"] .lp-page{background:var(--surface);color:var(--ink)}
   body[data-skin] .modal-backbar{background:var(--skin-detail-bg,var(--surface));color:var(--skin-detail-ink,var(--ink))}
   body[data-skin] dl.detail dt{color:var(--skin-detail-muted,var(--muted))}
   body[data-skin] dl.detail dd{color:var(--skin-detail-ink,var(--ink))}
@@ -2983,7 +2992,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1133';
+  window.__kgShell='v1134';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -15768,7 +15777,7 @@ function kgWireRelDatepager(scope){
 }
 function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?performance.now():0; window.__kgModalEv=ev; if(window.__kgFabMenuClose) window.__kgFabMenuClose();
   /* KG-EVENTPAGE: 既定がイベントページのときはLPで開く（明示のモーダル指定・子窓・パネル内は除く） */
-  if(ev && !ev._forceModal && !ev._keepInPage && !window.__kgInWin && typeof kgLpOn==="function" && kgLpOn() && typeof prefs!=="undefined" && prefs.detailOpenMode==="page" && !(typeof kgPanelModeOn==="function" && kgPanelModeOn())){ openEventPage(ev); return; }
+  if(ev && !ev._forceModal && !ev._keepInPage && !window.__kgInWin && typeof kgLpShouldPage==="function" && kgLpShouldPage(ev) && !(typeof kgPanelModeOn==="function" && kgPanelModeOn())){ openEventPage(ev); return; }
   /* PC＋ウィンドウモードでは詳細を別ウィンドウで開く（この窓自身・明示の画面内指定・
      既に開いている詳細の再描画は除く） */
   if(ev && !ev._keepInPage && !window.__kgInWin && (typeof prefs!=="undefined" && prefs.pcOpenMode==="window") && window.innerWidth>=700 && !(currentEv && String(currentEv.id)===String(ev.id) && els.overlay && els.overlay.classList.contains("open")) && window.kgOpenViewWindow && kgOpenViewWindow({kind:"event", id:ev.id, ev:ev}, function(){ ev._keepInPage=true; openModal(ev); ev._keepInPage=false; })) return;
@@ -15918,6 +15927,7 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
     + tagSectionHTML(ev)
     + (prefs.detailRelatedOff? "" : '<div id="kgRelatedSlot"></div>')
     + '<div class="modal-edit-row"><div class="modal-edit-links"><button class="modal-text-link" type="button" id="modalEdit">'+(kgPartInfo && kgPartInfo.editIds.length>1? "修正を送る（編集する部を選ぶ）" : (kgPartInfo && kgPartInfo.inner? "修正を送る（全ての部）" : "修正を送る"))+'</button>'
+    + '<button class="modal-text-link" type="button" data-lp-edit="'+esc(ev.id)+'">ページ表示の編集</button>'
     + ((tagLoggedIn()==="admin" && /^\d+$/.test(String(ev.id)))? '<button class="modal-text-link" type="button" id="modalDelete" style="color:#c22f2f">削除する</button>' : '')
     + '</div>' + ((tagLoggedIn()==="admin" && /^\d+$/.test(String(ev.id)))? '<div id="modalDeleteBox"></div><div id="modalStampBox"></div>' : '') + '</div>' 
     + '</div>';
@@ -15953,7 +15963,7 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
   var kgShareBtn=document.getElementById("modalShare");
   function kgDoShare(){
     var hasId=/^\d+$/.test(String(ev.id));
-    var url=(typeof kgLpOn==="function" && kgLpOn())? "https://n2007osakadensi-art.github.io/Kansai-event-guide/#/event/"+encodeURIComponent(ev.id) : "https://n2007osakadensi-art.github.io/Kansai-event-guide/?event="+encodeURIComponent(ev.id);
+    var url=(typeof kgLpShouldPage==="function" && kgLpShouldPage(ev))? "https://n2007osakadensi-art.github.io/Kansai-event-guide/#/event/"+encodeURIComponent(ev.id) : "https://n2007osakadensi-art.github.io/Kansai-event-guide/?event="+encodeURIComponent(ev.id);
     /* SNS共有は本文に全部入れる（URLを別枠で渡すとSNS側が本文を落としてURLだけになるため）。
        日程・イベント名・時間・場所を軸に簡潔にし、認証付きアカウントの文字数上限にも収まる長さにする。
        画像は付けない（付けたい人は自分で添付する前提）。 */
@@ -17434,7 +17444,7 @@ function renderListPicker(){
    おすすめはスコア式で、適用先はホームの棚「あなたへのおすすめ」と
    並び替え「おすすめ順」だけ。一覧の並び順・絞り込みの初期値には干渉しない */
 var LS_PREFS="kg_trial_prefs_v1", LS_LEARN="kg_trial_learn_v1";
-function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", tlFollowSort:"date", tlAcctHead:true, psFeedCards:true, startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", periodStyle:"single", listStyle:"cards", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true, detailMapOff:false, detailMapProvider:"leaflet", mawariOff:false, periodDateRows:"legacy", detailTtOff:false, detailViewChipsOff:false, detailRelatedOff:false, detailPerfOff:false, detailCalOff:false, detailCalMode:"show", ttBand:"accent", yearStyle:"seireki", tlPcStyle:"popup", editorPcStyle:"popup", pcOpenMode:"full", panelCount:2, panelLayout:"row", panelDetailOpen:"neighbor", panelDockWidth:55, gridColsPC:0, pcWinPip:"pip", phoneWinBoot:false, editorTtTools:false, editorGen:false, fabItems:{event:true,sched:true,prof:true}, theme:"auto", bright:100, detailLognoteOff:false, entityCardOff:false, liveUiOff:false, gcalOff:false, dirGroupOff:false, dirStyle:"standard", partStyle:"asis", skinId:"standard", skinByDevice:{phone:"",tablet:"",pc:""}, skinByDeviceAt:{phone:0,tablet:0,pc:0}, skinBySurface:{card:"",detail:"",timeline:"",myttplan:"",database:""}, skinBySurfaceAt:{card:0,detail:0,timeline:0,myttplan:0,database:0}, posterView:false, genreSummaryOff:false, periodCardOff:false, eventPageOff:false, detailDbOff:false, detailOpenMode:"modal", lpTabsOff:false, lpPosterOff:false, detailDaySwitchModes:{}, listCalId:"", stab750:false}; }
+function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", tlFollowSort:"date", tlAcctHead:true, psFeedCards:true, startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", periodStyle:"single", listStyle:"cards", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true, detailMapOff:false, detailMapProvider:"leaflet", mawariOff:false, periodDateRows:"legacy", detailTtOff:false, detailViewChipsOff:false, detailRelatedOff:false, detailPerfOff:false, detailCalOff:false, detailCalMode:"show", ttBand:"accent", yearStyle:"seireki", tlPcStyle:"popup", editorPcStyle:"popup", pcOpenMode:"full", panelCount:2, panelLayout:"row", panelDetailOpen:"neighbor", panelDockWidth:55, gridColsPC:0, pcWinPip:"pip", phoneWinBoot:false, editorTtTools:false, editorGen:false, fabItems:{event:true,sched:true,prof:true}, theme:"auto", bright:100, detailLognoteOff:false, entityCardOff:false, liveUiOff:false, gcalOff:false, dirGroupOff:false, dirStyle:"standard", partStyle:"asis", skinId:"standard", skinByDevice:{phone:"",tablet:"",pc:""}, skinByDeviceAt:{phone:0,tablet:0,pc:0}, skinBySurface:{card:"",detail:"",timeline:"",myttplan:"",database:""}, skinBySurfaceAt:{card:0,detail:0,timeline:0,myttplan:0,database:0}, posterView:false, genreSummaryOff:false, periodCardOff:false, eventPageOff:false, detailDbOff:false, detailOpenMode:"modal", detailDisplayPattern:"legacy", lpSelectGenres:[], lpSelectCats:[], lpSelectFav:false, lpSelectOshi:false, lpSelectIds:[], lpTabsOff:false, lpPosterOff:false, detailDaySwitchModes:{}, listCalId:"", stab750:false}; }
 function normalizePrefs(o){
     if(o && typeof o==="object"){
       var p=emptyPrefs();
@@ -17464,7 +17474,7 @@ function normalizePrefs(o){
       /* 詳細表示と期間イベントの日付行（v688）: 許可リストに入れないと再読み込み・同期で消える（E-2の欠陥修正を含む） */
       p.detailMapOff=!!o.detailMapOff; p.detailMapProvider=["google","yahoo"].indexOf(o.detailMapProvider)>=0? o.detailMapProvider : "leaflet"; p.mawariOff=!!o.mawariOff;
       p.periodDateRows=["on","off"].indexOf(o.periodDateRows)>=0? o.periodDateRows : "legacy";
-      p.detailTtOff=!!o.detailTtOff; p.detailViewChipsOff=!!o.detailViewChipsOff; p.detailRelatedOff=!!o.detailRelatedOff; p.detailPerfOff=!!o.detailPerfOff; p.detailCalOff=!!o.detailCalOff; p.detailCalMode=["show","hideSwitch","hide"].indexOf(o.detailCalMode)>=0? o.detailCalMode : (p.detailCalOff? "hide":"show"); p.detailLognoteOff=!!o.detailLognoteOff; p.entityCardOff=!!o.entityCardOff; p.liveUiOff=!!o.liveUiOff; p.gcalOff=!!o.gcalOff; p.dirGroupOff=!!o.dirGroupOff; p.dirStyle=o.dirStyle==="sign"?"sign":"standard"; p.skinId=(typeof o.skinId==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(o.skinId))? o.skinId : "standard"; p.skinByDevice={phone:"",tablet:"",pc:""}; p.skinByDeviceAt={phone:0,tablet:0,pc:0}; if(o.skinByDevice && typeof o.skinByDevice==="object"){ ["phone","tablet","pc"].forEach(function(dk){ var dv=o.skinByDevice[dk]; if(typeof dv==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(dv)) p.skinByDevice[dk]=dv; var da=(o.skinByDeviceAt && typeof o.skinByDeviceAt==="object")? Number(o.skinByDeviceAt[dk]) : 0; if(isFinite(da) && da>0) p.skinByDeviceAt[dk]=da; }); } p.skinBySurface={card:"",detail:"",timeline:"",myttplan:"",database:""}; p.skinBySurfaceAt={card:0,detail:0,timeline:0,myttplan:0,database:0}; if(o.skinBySurface && typeof o.skinBySurface==="object"){ ["card","detail","timeline","myttplan","database"].forEach(function(gk){ var gv=o.skinBySurface[gk]; if(typeof gv==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(gv)) p.skinBySurface[gk]=gv; var ga=(o.skinBySurfaceAt && typeof o.skinBySurfaceAt==="object")? Number(o.skinBySurfaceAt[gk]) : 0; if(isFinite(ga) && ga>0) p.skinBySurfaceAt[gk]=ga; }); } p.posterView=!!o.posterView; p.genreSummaryOff=!!o.genreSummaryOff; p.periodCardOff=!!o.periodCardOff; p.eventPageOff=!!o.eventPageOff; p.detailDbOff=!!o.detailDbOff; p.detailOpenMode=o.detailOpenMode==="page"? "page":"modal"; p.lpTabsOff=!!o.lpTabsOff; p.lpPosterOff=!!o.lpPosterOff; p.partStyle=["merge","split"].indexOf(o.partStyle)>=0? o.partStyle : "asis"; p.ttBand=["accent","red","blue","green","purple","gray","dark"].indexOf(o.ttBand)>=0? o.ttBand:"accent"; p.yearStyle=o.yearStyle==="reiwa"? "reiwa":"seireki"; p.tlPcStyle=(o.tlPcStyle==="full")? "full":"popup"; /* v1129: "window" は廃止しポップアップへ寄せる */ p.editorPcStyle=(o.editorPcStyle==="full")? "full":"popup"; p.pcOpenMode=["window","panel","full"].indexOf(o.pcOpenMode)>=0? o.pcOpenMode : (((o.tlPcStyle==="full")||(o.editorPcStyle==="full"))? "full":"window"); p.panelCount=[1,2,3,4].indexOf(o.panelCount)>=0? o.panelCount:2; p.panelDetailOpen=["same","fixed"].indexOf(o.panelDetailOpen)>=0? o.panelDetailOpen:"neighbor"; p.panelLayout=["row","column","grid"].indexOf(o.panelLayout)>=0? o.panelLayout:"row"; p.panelDockWidth=[40,55,70].indexOf(o.panelDockWidth)>=0? o.panelDockWidth:55; p.gridColsPC=[0,1,2,3,4,5,6].indexOf(o.gridColsPC)>=0? o.gridColsPC:0; p.pcWinPip=(o.pcWinPip==="plain")? "plain":"pip"; p.phoneWinBoot=!!o.phoneWinBoot; p.editorTtTools=!!o.editorTtTools; p.editorGen=!!o.editorGen; p.fabItems=(o.fabItems&&typeof o.fabItems==="object")?o.fabItems:{event:true,sched:true,prof:true}; p.theme=(["light","dark"].indexOf(o.theme)>=0)? o.theme:"auto"; p.bright=([70,85,100,115].indexOf(o.bright)>=0)? o.bright:100;
+      p.detailTtOff=!!o.detailTtOff; p.detailViewChipsOff=!!o.detailViewChipsOff; p.detailRelatedOff=!!o.detailRelatedOff; p.detailPerfOff=!!o.detailPerfOff; p.detailCalOff=!!o.detailCalOff; p.detailCalMode=["show","hideSwitch","hide"].indexOf(o.detailCalMode)>=0? o.detailCalMode : (p.detailCalOff? "hide":"show"); p.detailLognoteOff=!!o.detailLognoteOff; p.entityCardOff=!!o.entityCardOff; p.liveUiOff=!!o.liveUiOff; p.gcalOff=!!o.gcalOff; p.dirGroupOff=!!o.dirGroupOff; p.dirStyle=o.dirStyle==="sign"?"sign":"standard"; p.skinId=(typeof o.skinId==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(o.skinId))? o.skinId : "standard"; p.skinByDevice={phone:"",tablet:"",pc:""}; p.skinByDeviceAt={phone:0,tablet:0,pc:0}; if(o.skinByDevice && typeof o.skinByDevice==="object"){ ["phone","tablet","pc"].forEach(function(dk){ var dv=o.skinByDevice[dk]; if(typeof dv==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(dv)) p.skinByDevice[dk]=dv; var da=(o.skinByDeviceAt && typeof o.skinByDeviceAt==="object")? Number(o.skinByDeviceAt[dk]) : 0; if(isFinite(da) && da>0) p.skinByDeviceAt[dk]=da; }); } p.skinBySurface={card:"",detail:"",timeline:"",myttplan:"",database:""}; p.skinBySurfaceAt={card:0,detail:0,timeline:0,myttplan:0,database:0}; if(o.skinBySurface && typeof o.skinBySurface==="object"){ ["card","detail","timeline","myttplan","database"].forEach(function(gk){ var gv=o.skinBySurface[gk]; if(typeof gv==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(gv)) p.skinBySurface[gk]=gv; var ga=(o.skinBySurfaceAt && typeof o.skinBySurfaceAt==="object")? Number(o.skinBySurfaceAt[gk]) : 0; if(isFinite(ga) && ga>0) p.skinBySurfaceAt[gk]=ga; }); } p.posterView=!!o.posterView; p.genreSummaryOff=!!o.genreSummaryOff; p.periodCardOff=!!o.periodCardOff; p.eventPageOff=!!o.eventPageOff; p.detailDbOff=!!o.detailDbOff; p.detailOpenMode=o.detailOpenMode==="page"? "page":"modal"; p.detailDisplayPattern=["legacy","all","select"].indexOf(o.detailDisplayPattern)>=0? o.detailDisplayPattern : (o.detailOpenMode==="page"? "all":"legacy"); p.lpSelectGenres=Array.isArray(o.lpSelectGenres)? o.lpSelectGenres.filter(function(x){ return ["stage","comedy","nmb48"].indexOf(x)>=0; }) : []; p.lpSelectCats=Array.isArray(o.lpSelectCats)? o.lpSelectCats.map(String).slice(0,40) : []; p.lpSelectFav=!!o.lpSelectFav; p.lpSelectOshi=!!o.lpSelectOshi; p.lpSelectIds=Array.isArray(o.lpSelectIds)? o.lpSelectIds.map(String).slice(0,500) : []; p.lpTabsOff=!!o.lpTabsOff; p.lpPosterOff=!!o.lpPosterOff; p.partStyle=["merge","split"].indexOf(o.partStyle)>=0? o.partStyle : "asis"; p.ttBand=["accent","red","blue","green","purple","gray","dark"].indexOf(o.ttBand)>=0? o.ttBand:"accent"; p.yearStyle=o.yearStyle==="reiwa"? "reiwa":"seireki"; p.tlPcStyle=(o.tlPcStyle==="full")? "full":"popup"; /* v1129: "window" は廃止しポップアップへ寄せる */ p.editorPcStyle=(o.editorPcStyle==="full")? "full":"popup"; p.pcOpenMode=["window","panel","full"].indexOf(o.pcOpenMode)>=0? o.pcOpenMode : (((o.tlPcStyle==="full")||(o.editorPcStyle==="full"))? "full":"window"); p.panelCount=[1,2,3,4].indexOf(o.panelCount)>=0? o.panelCount:2; p.panelDetailOpen=["same","fixed"].indexOf(o.panelDetailOpen)>=0? o.panelDetailOpen:"neighbor"; p.panelLayout=["row","column","grid"].indexOf(o.panelLayout)>=0? o.panelLayout:"row"; p.panelDockWidth=[40,55,70].indexOf(o.panelDockWidth)>=0? o.panelDockWidth:55; p.gridColsPC=[0,1,2,3,4,5,6].indexOf(o.gridColsPC)>=0? o.gridColsPC:0; p.pcWinPip=(o.pcWinPip==="plain")? "plain":"pip"; p.phoneWinBoot=!!o.phoneWinBoot; p.editorTtTools=!!o.editorTtTools; p.editorGen=!!o.editorGen; p.fabItems=(o.fabItems&&typeof o.fabItems==="object")?o.fabItems:{event:true,sched:true,prof:true}; p.theme=(["light","dark"].indexOf(o.theme)>=0)? o.theme:"auto"; p.bright=([70,85,100,115].indexOf(o.bright)>=0)? o.bright:100;
       p.detailDaySwitchModes={}; if(o.detailDaySwitchModes && typeof o.detailDaySwitchModes==="object"){ Object.keys(o.detailDaySwitchModes).slice(0,100).forEach(function(k){ var v=o.detailDaySwitchModes[k]; if(v==="split"||v==="single") p.detailDaySwitchModes[String(k)]=v; }); }
       p.listCalId=typeof o.listCalId==="string"? o.listCalId : "";
       p.stab750=!!o.stab750;
@@ -18926,6 +18936,8 @@ var KG_SKIN_SPEC_TEXT=[
 "  plan / database / profile / search / member / heading / button / badge /",
 "  timetable / checklist）を書くことで、その面だけの見た目を指定できます。",
 "  面を指定しない項目は card.style と colors から自動で補われます。",
+"- イベント詳細面（detail）はモーダル詳細とイベントページ（LP）の両方に",
+"  効きます。標準スキンではモーダル詳細は従来通りの見た目です。",
 "- イベント詳細の幅はスキンで変えられません（スマホは画面幅内、PCは上限あり）。",
 "  詳細の中身（見出し・帯・ボタン・表組み・タイムテーブル帯）だけが対象です。",
 "- ポスター表示（設定 › 表示）はスキンとは別の表示設定で、縦長ポスター",
@@ -21288,7 +21300,7 @@ function kgOpenHashTarget(forceT){
   var t=forceT||kgPageHash(); if(!t) return;
   if(t.kind==="event"){
     var ev=allEvents.find(function(x){ return String(x.id)===String(t.value); });
-    if(ev){ kgHashOpened=true; if(window.__kgInWin && typeof tlState!=="undefined" && tlState.open && typeof closeTimeline==="function") closeTimeline(); if(typeof kgLpOn==="function" && kgLpOn() && !window.__kgInWin) openEventPage(ev, false); else openModal(ev); }
+    if(ev){ kgHashOpened=true; if(window.__kgInWin && typeof tlState!=="undefined" && tlState.open && typeof closeTimeline==="function") closeTimeline(); if(typeof kgLpShouldPage==="function" && kgLpShouldPage(ev) && !window.__kgInWin) openEventPage(ev, false); else openModal(ev); }
   } else if(t.kind==="artist"){
     var rn=resolveArtistName(t.value);
     if(artistProfileFor(rn) || artistEvents(rn).length){ kgHashOpened=true; openDirDetail("artist", rn); }
@@ -21340,7 +21352,7 @@ function tryDeepLink(){
     if(!id){ kgOpenHashTarget(); return; }
     var ev=allEvents.find(function(x){ return String(x.id)===String(id); });
     var u=new URL(location.href); u.searchParams.delete("event"); history.replaceState(null,"",u.href);
-    if(ev){ if(typeof kgLpOn==="function" && kgLpOn()) openEventPage(ev); else openModal(ev); }
+    if(ev){ if(typeof kgLpShouldPage==="function" && kgLpShouldPage(ev)) openEventPage(ev); else openModal(ev); }
   }catch(e){}
 }
 function applyDataSafe(events){
@@ -27324,7 +27336,17 @@ function settingsAction(act){
     var dps=e.target.closest("[data-set-periodstyle]");
     if(dps){ prefs.periodStyle=dps.getAttribute("data-set-periodstyle")==="split"? "split" : "single"; savePrefs(); renderSettings(); render(); return; }
     var lpm=e.target.closest("[data-set-lpmode]");
-    if(lpm){ prefs.detailOpenMode=lpm.getAttribute("data-set-lpmode")==="page"? "page":"modal"; savePrefs(); renderSettings(); return; }
+    if(lpm){ prefs.detailOpenMode=lpm.getAttribute("data-set-lpmode")==="page"? "page":"modal"; prefs.detailDisplayPattern=prefs.detailOpenMode==="page"? "all":"legacy"; savePrefs(); renderSettings(); return; }
+    var lpp=e.target.closest("[data-set-lppattern]");
+    if(lpp){ var pat=lpp.getAttribute("data-set-lppattern"); prefs.detailDisplayPattern=["legacy","all","select"].indexOf(pat)>=0? pat:"legacy"; prefs.detailOpenMode=prefs.detailDisplayPattern==="all"? "page":"modal"; if(prefs.detailDisplayPattern!=="legacy") prefs.eventPageOff=false; savePrefs(); renderSettings(); render(); return; }
+    var lsg=e.target.closest("[data-lp-sel-genre]");
+    if(lsg){ var gk=lsg.getAttribute("data-lp-sel-genre"); prefs.lpSelectGenres=prefs.lpSelectGenres||[]; var gi=prefs.lpSelectGenres.indexOf(gk); if(gi>=0) prefs.lpSelectGenres.splice(gi,1); else prefs.lpSelectGenres.push(gk); savePrefs(); renderSettings(); return; }
+    var lsf=e.target.closest("[data-lp-sel-flag]");
+    if(lsf){ if(lsf.getAttribute("data-lp-sel-flag")==="fav") prefs.lpSelectFav=!prefs.lpSelectFav; else prefs.lpSelectOshi=!prefs.lpSelectOshi; savePrefs(); renderSettings(); return; }
+    var lsc=e.target.closest("[data-lp-sel-cat]");
+    if(lsc){ var cc=lsc.getAttribute("data-lp-sel-cat"); prefs.lpSelectCats=prefs.lpSelectCats||[]; var ci=prefs.lpSelectCats.indexOf(cc); if(ci>=0) prefs.lpSelectCats.splice(ci,1); else prefs.lpSelectCats.push(cc); savePrefs(); renderSettings(); return; }
+    var lscl=e.target.closest("[data-lp-sel-clear]");
+    if(lscl){ prefs.lpSelectIds=[]; savePrefs(); renderSettings(); return; }
     var dps2=e.target.closest("[data-set-partstyle]");
     if(dps2){ var pv=dps2.getAttribute("data-set-partstyle"); prefs.partStyle=["merge","split"].indexOf(pv)>=0? pv : "asis"; savePrefs(); renderSettings(); render(); return; }
     var ddr=e.target.closest("[data-set-daterows]");
@@ -34502,6 +34524,44 @@ function kgStageDetailFacts(ev, today){
 var kgLpReturnView="home", kgLpTab="overview", kgLpEvId="";
 function kgLpOn(){ return typeof prefs==="undefined" || !prefs || prefs.eventPageOff!==true; }
 function kgLpDbOn(){ return kgLpOn() && (typeof prefs==="undefined" || !prefs || prefs.detailDbOff!==true); }
+/* 表示パターン（v1134、Kota指示）: 従来通り（モーダルのみ）／全部適用
+   （全イベントをイベントページ・LP表示）／イベントページ・LP（特定の
+   イベントだけページ表示）の3パターン。既定は従来通りで、モーダル詳細は
+   項目・デザインとも今まで通り（DB情報・LP入口は出さない）。
+   新しい編集機能（ページ表示の編集）はどのパターンでも残す */
+function kgLpPattern(p){
+  p=p || (typeof prefs!=="undefined"? prefs : null);
+  if(!p || p.eventPageOff===true) return "legacy";
+  if(["legacy","all","select"].indexOf(p.detailDisplayPattern)>=0) return p.detailDisplayPattern;
+  return p.detailOpenMode==="page"? "all" : "legacy";
+}
+function kgLpSelectHit(ev, p, ctx){
+  if(!ev) return false;
+  p=p || (typeof prefs!=="undefined"? prefs : {});
+  ctx=ctx || {};
+  if((p.lpSelectIds||[]).map(String).indexOf(String(ev.id))>=0) return true;
+  var genres=p.lpSelectGenres||[];
+  if(genres.length && typeof kgStageDetailDef==="function"){
+    var def=kgStageDetailDef(ev);
+    if(def && genres.indexOf(def.key)>=0) return true;
+  }
+  var cats=p.lpSelectCats||[];
+  if(cats.length && evCategories(ev).some(function(c){ return cats.indexOf(c)>=0; })) return true;
+  var fav=ctx.favIds || (typeof favEvents!=="undefined"? favEvents : null);
+  if(p.lpSelectFav && fav && fav.has && fav.has(String(ev.id))) return true;
+  if(p.lpSelectOshi){
+    if(ctx.oshiHit) return true;
+    if(typeof hasOshi==="function"){ try{ if(hasOshi(ev)) return true; }catch(e){} }
+  }
+  return false;
+}
+function kgLpShouldPage(ev, p, ctx){
+  if(!ev || !kgLpOn()) return false;
+  var pat=kgLpPattern(p);
+  if(pat==="all") return true;
+  if(pat==="select") return kgLpSelectHit(ev, p, ctx);
+  return false;
+}
 function kgLpLocalPrefs(id){
   try{ var o=JSON.parse(localStorage.getItem("kg_lp_event_prefs_v1")||"{}"); return (o && o[String(id)]) || {}; }catch(e){ return {}; }
 }
@@ -34625,10 +34685,17 @@ function kgLpDbHTML(ev){
   return h? '<section class="lp-db-wrap" aria-label="データベース情報">'+h+'</section>' : "";
 }
 function kgLpModalHTML(ev){
-  if(!kgLpOn() || !ev) return "";
+  /* 従来通りパターンではモーダルに何も足さない（項目の重なり防止）。
+     DB情報とLP入口は全部適用／特定イベントだけのパターンで出す */
+  if(!kgLpOn() || !ev || kgLpPattern()==="legacy") return "";
+  var sel=(typeof prefs!=="undefined" && prefs && (prefs.lpSelectIds||[]).map(String).indexOf(String(ev.id))>=0);
   return '<div class="lp-modal-acts">'
     + '<button type="button" class="mini-btn" data-lp-open="'+esc(ev.id)+'">イベントページで開く</button>'
     + '<button type="button" class="mini-btn" data-lp-edit="'+esc(ev.id)+'">ページ表示の編集</button>'
+    + (kgLpPattern()==="select"? '<button type="button" class="mini-btn" data-lp-select-toggle="'+esc(ev.id)+'">'+(((typeof prefs!=="undefined" && prefs && (prefs.lpSelectIds||[]).map(String).indexOf(String(ev.id))>=0))? "個別指定を外す" : "個別指定する")+'</button>' : "")
+    + (kgLpPattern()==="select"
+        ? '<button type="button" class="mini-btn" data-lp-select-toggle="'+esc(ev.id)+'">'+(sel? "ページ表示の個別指定を外す" : "このイベントをページ表示にする")+'</button>'
+        : "")
     + '</div>' + kgLpDbHTML(ev);
 }
 function kgLpEvById(id){ return allEvents.find(function(x){ return String(x.id)===String(id); }) || null; }
@@ -34761,7 +34828,7 @@ function kgLpBuildPayload(ev, fields, submitter){
   };
 }
 function kgLpEditorOpen(ev){
-  if(!ev || !kgLpOn()) return;
+  if(!ev) return; /* 新しい編集機能は表示パターンによらず残す */
   var old=document.getElementById("kgLpEditor"); if(old) old.remove();
   var f=kgLpFacts(ev), local=kgLpLocalPrefs(ev.id), hide=local.hideTabs||{};
   var wrap=document.createElement("div");
@@ -34842,11 +34909,29 @@ function kgLpSettingsHTML(togRow){
   h+='<div style="font-size:12.5px;color:var(--muted);line-height:1.6;margin:0 2px 8px">イベント詳細とイベントページ（LP）まわりの設定をここにまとめています。既存の置き場所の設定と同じ値で、どちらで変えても反映されます。</div>';
   h+=togRow("eventpage", "イベントページと詳細のDB情報", "詳細からイベントページ（LP）を開けるようにし、詳細とページにアーティスト・会場・主催者のDB情報を載せます。オフにすると入口・DB情報・ページ既定が消え、今までの表示に戻ります", prefs.eventPageOff!==true);
   h+=togRow("detaildb", "詳細・ページにDB情報を表示", "出演者・会場・主催者の紹介・公式リンク・今後の予定を、折りたたみで出します", prefs.detailDbOff!==true);
-  h+='<div class="set-sub" style="padding:8px 2px 2px">イベントを開くときの既定</div>';
-  [["modal","詳細モーダル（今まで通り）","一覧の上で詳細を開きます。モーダルからイベントページへも開けます"],
-   ["page","イベントページ（LP）","ポスターとタブのある1イベントのページで開きます"]].forEach(function(o){
-    h+='<button type="button" class="set-row" data-set-lpmode="'+o[0]+'"><span>'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+(((prefs.detailOpenMode||"modal")===o[0])?'<span class="set-state on">選択中</span>':"")+'</button>';
+  h+='<div class="set-sub" style="padding:8px 2px 2px">イベント詳細の表示パターン</div>';
+  [["legacy","従来通り","詳細モーダルは今まで通りの項目・デザインです。DB情報とイベントページ入口はモーダルに出ません（ページ表示の編集は残ります）"],
+   ["all","全部適用","全イベントをイベントページ（LP）で開き、詳細とページにDB情報を載せます"],
+   ["select","イベントページ・LP（特定のイベントだけ）","選んだ条件に合うイベントだけイベントページで開き、それ以外は従来通りのモーダルです"]].forEach(function(o){
+    h+='<button type="button" class="set-row" data-set-lppattern="'+o[0]+'"><span>'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+((kgLpPattern()===o[0])?'<span class="set-state on">選択中</span>':"")+'</button>';
   });
+  if(kgLpPattern()==="select"){
+    h+='<div class="set-sub" style="padding:8px 2px 2px">ページ表示にする条件（どれかに合えばページ表示）</div>';
+    [["stage","舞台"],["comedy","お笑い"],["nmb48","NMB48劇場公演"]].forEach(function(o){
+      var on=(prefs.lpSelectGenres||[]).indexOf(o[0])>=0;
+      h+='<button type="button" class="set-row" data-lp-sel-genre="'+o[0]+'"><span>ジャンル：'+o[1]+'</span>'+(on?'<span class="set-state on">対象</span>':'<span class="set-state">対象外</span>')+'</button>';
+    });
+    h+='<button type="button" class="set-row" data-lp-sel-flag="fav"><span>お気に入りのイベント</span>'+(prefs.lpSelectFav?'<span class="set-state on">対象</span>':'<span class="set-state">対象外</span>')+'</button>';
+    h+='<button type="button" class="set-row" data-lp-sel-flag="oshi"><span>推しが出演するイベント</span>'+(prefs.lpSelectOshi?'<span class="set-state on">対象</span>':'<span class="set-state">対象外</span>')+'</button>';
+    h+='<div class="set-sub" style="padding:8px 2px 2px">カテゴリで選ぶ</div><div style="display:flex;flex-wrap:wrap;gap:6px;padding:2px">';
+    (typeof CAT_ORDER!=="undefined"? CAT_ORDER : []).forEach(function(c){
+      var on=(prefs.lpSelectCats||[]).indexOf(c)>=0;
+      h+='<button type="button" class="mini-btn'+(on? " on":"")+'" data-lp-sel-cat="'+esc(c)+'" aria-pressed="'+on+'">'+esc(c)+'</button>';
+    });
+    h+='</div>';
+    h+='<div class="set-sub" style="padding:8px 2px 2px">個別指定：'+((prefs.lpSelectIds||[]).length)+'件（詳細・ページの「このイベントをページ表示にする」から指定できます）</div>';
+    if((prefs.lpSelectIds||[]).length) h+='<button type="button" class="set-row" data-lp-sel-clear="1"><span>個別指定をすべて外す</span></button>';
+  }
   h+=togRow("lptabs", "イベントページのタブを表示", "概要／出演者／会場／タイムテーブル／関連のタブで切り替えます。オフにすると概要だけを縦に並べます", prefs.lpTabsOff!==true);
   h+=togRow("lpposter", "イベントページの画像をポスター比率で表示", "フライヤーを縦長ポスターのように大きく見せます。一覧のポスター表示とは別に切り替えられます", prefs.lpPosterOff!==true);
   h+=togRow("poster", "ポスター表示（映画紹介風）", "一覧の画像を縦長ポスター比率で大きく見せます。表示の設定と同じ値です", !!prefs.posterView);
@@ -34878,12 +34963,24 @@ function kgLpSettingsHTML(togRow){
 if(typeof document!=="undefined" && !window.__kgLpWired){
   window.__kgLpWired=true;
   document.addEventListener("click", function(e){
-    var b=e.target && e.target.closest ? e.target.closest("[data-lp-open],[data-lp-edit],[data-lp-back],[data-lp-tab],[data-lp-ev],[data-lp-artist],[data-lp-venue],[data-lp-organizer],[data-lp-modal],[data-lp-share]") : null;
+    var b=e.target && e.target.closest ? e.target.closest("[data-lp-open],[data-lp-edit],[data-lp-back],[data-lp-tab],[data-lp-ev],[data-lp-artist],[data-lp-venue],[data-lp-organizer],[data-lp-modal],[data-lp-share],[data-lp-select-toggle]") : null;
     if(!b) return;
     if(b.hasAttribute("data-lp-back")){ kgLpBack(); return; }
     if(b.hasAttribute("data-lp-tab")){ kgLpTab=b.getAttribute("data-lp-tab"); render(); return; }
     if(b.hasAttribute("data-lp-open")){ var ev1=kgLpEvById(b.getAttribute("data-lp-open")); if(ev1){ closeModal(); openEventPage(ev1); } return; }
     if(b.hasAttribute("data-lp-edit")){ var ev2=kgLpEvById(b.getAttribute("data-lp-edit")); if(ev2) kgLpEditorOpen(ev2); return; }
+    if(b.hasAttribute("data-lp-select-toggle")){
+      var sid=String(b.getAttribute("data-lp-select-toggle"));
+      if(typeof prefs!=="undefined" && prefs){
+        prefs.lpSelectIds=(prefs.lpSelectIds||[]).map(String);
+        var si=prefs.lpSelectIds.indexOf(sid);
+        if(si>=0) prefs.lpSelectIds.splice(si,1); else prefs.lpSelectIds.push(sid);
+        savePrefs(); toast(si>=0? "個別指定を外しました" : "このイベントをページ表示にしました");
+        var evs=kgLpEvById(sid);
+        if(view==="eventpage") render(); else if(evs) openModal(evs);
+      }
+      return;
+    }
     if(b.hasAttribute("data-lp-ev")){ var ev3=kgLpEvById(b.getAttribute("data-lp-ev")); if(ev3) openEventPage(ev3); return; }
     if(b.hasAttribute("data-lp-modal")){ var ev4=kgLpEvById(b.getAttribute("data-lp-modal")); if(ev4){ ev4._forceModal=true; openModal(ev4); ev4._forceModal=false; } return; }
     if(b.hasAttribute("data-lp-share")){

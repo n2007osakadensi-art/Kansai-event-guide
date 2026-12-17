@@ -597,6 +597,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
       +" focus:kgGenreFocusHit, sections:kgGenreSections, index:kgGenreIndex, cal:kgGenreCalRows,"
       +" longRun:kgGenreLongRunHit, family:kgGenreFamilyHit, venueGroups:kgGenreVenueGroups,"
       +" queryHit:kgGenreQueryHit, priceHit:kgGenrePriceHit, facts:kgStageDetailFacts, detailDef:kgStageDetailDef,"
+      +" lpPattern:kgLpPattern, lpSelectHit:kgLpSelectHit, lpShouldPage:kgLpShouldPage,"
       +" catHit:kgGenreCatHit, catOpts:kgGenreCatOptions, hashFor:kgStageHashFor}";
     var G=new Function(code)();
     eq("genre keys", G.defs.map(function(d){ return d.key; }), ["stage","taishu","musical","dento","comedy","nmb48"]);
@@ -782,6 +783,29 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
       title:"NMB48 34thシングル劇場盤発売記念 個別握手会",venue:"インテックス大阪",performers:"NMB48"}), null);
     eq("detail facts catch-all null", G.facts({category:"舞台・その他",date:"2026-12-20",
       title:"道頓堀プロレス2026 年内最終戦",venue:"世界館"}, T), null);
+    /* display patterns (v1134): legacy / all / select */
+    eq("lp pattern default legacy", G.lpPattern({}), "legacy");
+    eq("lp pattern migrate page to all", G.lpPattern({detailOpenMode:"page"}), "all");
+    eq("lp pattern off is legacy", G.lpPattern({eventPageOff:true,detailDisplayPattern:"all"}), "legacy");
+    ok("lp legacy never page", !G.lpShouldPage({id:1,category:"お笑い",title:"寄席"}, {detailDisplayPattern:"legacy"}));
+    ok("lp all always page", G.lpShouldPage({id:1,category:"アイドル",title:"ライブ"}, {detailDisplayPattern:"all"}));
+    ok("lp select by genre", G.lpShouldPage({id:2,category:"お笑い",title:"寄席",venue:"なんばグランド花月"},
+      {detailDisplayPattern:"select",lpSelectGenres:["comedy"]}));
+    ok("lp select genre rejects idol", !G.lpShouldPage({id:3,category:"アイドル",title:"ライブ"},
+      {detailDisplayPattern:"select",lpSelectGenres:["comedy"]}));
+    ok("lp select by category", G.lpSelectHit({id:4,category:"アイドル",title:"x"}, {lpSelectCats:["アイドル"]}));
+    ok("lp select by id", G.lpSelectHit({id:5,category:"音楽",title:"x"}, {lpSelectIds:["5"]}));
+    ok("lp select by fav", G.lpSelectHit({id:6,category:"音楽",title:"x"}, {lpSelectFav:true}, {favIds:new Set(["6"])}));
+    ok("lp select by oshi", G.lpSelectHit({id:7,category:"音楽",title:"x"}, {lpSelectOshi:true}, {oshiHit:true}));
+    ok("lp pattern settings wiring", html.indexOf("data-set-lppattern")>=0
+      && html.indexOf("data-lp-sel-genre")>=0 && html.indexOf("data-lp-sel-cat")>=0
+      && html.indexOf("data-lp-select-toggle")>=0 && html.indexOf("従来通り")>=0
+      && html.indexOf("全部適用")>=0);
+    ok("lp legacy modal adds nothing", html.indexOf('kgLpPattern()==="legacy") return "";')>=0);
+    ok("lp editor kept in legacy", html.indexOf("新しい編集機能は表示パターンによらず残す")>=0
+      && html.indexOf('data-lp-edit="')>=0);
+    ok("detail skin covers modal and LP", html.indexOf("body[data-skin] .lp-page{background:var(--skin-detail-bg")>=0
+      && html.indexOf('body[data-skin-detail="live"] .lp-page')>=0);
     ok("detail gate shared by modal and LP",
       (html.match(/kgStageDetailHTML\(ev\)/g)||[]).length>=2
       && html.indexOf("var def=kgStageDetailDef(ev);")>=0);
@@ -924,10 +948,12 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     var page=L.page(ev);
     ok("lp page poster/title/tabs", page.indexOf("lp-poster")>=0 && page.indexOf("公演")>=0 && page.indexOf("data-lp-tab=\"tt\"")>=0);
     ok("lp page editor entry", page.indexOf("ページ表示の編集")>=0);
-    ok("lp modal entry+db", L.modal(ev).indexOf("イベントページで開く")>=0 && L.modal(ev).indexOf("アーティストDB")>=0);
+    ok("lp legacy modal untouched", L.modal(ev)==="");
+    L.setPrefs({detailDisplayPattern:"all"});
+    ok("lp modal entry+db in all pattern", L.modal(ev).indexOf("イベントページで開く")>=0 && L.modal(ev).indexOf("アーティストDB")>=0);
     L.setPrefs({eventPageOff:true});
     ok("lp off master", L.on()===false && L.modal(ev)==="" && L.db(ev)==="");
-    L.setPrefs({detailDbOff:true});
+    L.setPrefs({detailDbOff:true,detailDisplayPattern:"all"});
     ok("lp db off only", L.on()===true && L.db(ev)==="" && L.modal(ev).indexOf("イベントページで開く")>=0);
     L.setPrefs({});
     var tog=function(k,main,sub,on){ return '<button data-set-tog="'+k+'">'+main+'</button>'; };
@@ -935,12 +961,12 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     ["eventpage","detaildb","lptabs","lpposter","poster","detailmap","detailnote","periodcard","entitycard"].forEach(function(k){
       ok("lp hub has "+k, hub.indexOf('data-set-tog="'+k+'"')>=0);
     });
-    ok("lp hub mode choice", hub.indexOf('data-set-lpmode="page"')>=0 && hub.indexOf('data-set-lpmode="modal"')>=0);
+    ok("lp hub pattern choice", hub.indexOf('data-set-lppattern="legacy"')>=0 && hub.indexOf('data-set-lppattern="all"')>=0 && hub.indexOf('data-set-lppattern="select"')>=0);
     ok("lp hub partstyle same attr", hub.indexOf('data-set-partstyle="merge"')>=0);
     /* wiring in shipped file */
     ok("lp prefs normalize", html.indexOf('p.detailOpenMode=o.detailOpenMode==="page"? "page":"modal"')>=0);
     ok("lp modal html wired", html.indexOf("kgLpModalHTML(ev)")>=0);
-    ok("lp default page branch", html.indexOf('prefs.detailOpenMode==="page"')>=0 && html.indexOf("openEventPage(ev); return;")>=0);
+    ok("lp default page branch", html.indexOf("kgLpShouldPage(ev)")>=0 && html.indexOf("openEventPage(ev); return;")>=0);
     ok("lp hash opens page", html.indexOf("openEventPage(ev, false)")>=0);
     ok("lp share hash", html.indexOf('/#/event/"+encodeURIComponent(ev.id)')>=0);
     ok("lp settings hub wired", html.indexOf("h+=kgLpSettingsHTML(togRow);")>=0);
