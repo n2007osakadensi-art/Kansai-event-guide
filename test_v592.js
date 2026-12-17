@@ -336,7 +336,60 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   ok("editor press bind", editorJs.indexOf("function keBindPress(id)")>=0 && editorJs.indexOf("keBindPress('ke-send'); keBindPress('ke-send-cont');")>=0 && editorJs.indexOf("keBindPress('ke-confirm-send');")>=0);
   ok("editor paint yield before send work", editorJs.indexOf("await kePaintYield();")>=0 && editorJs.indexOf("kePaintYield().then(function () { return keDoSend(continueAfter); })")>=0);
   ok("editor send busy guard", editorJs.indexOf("if (keSendBusy) { status('保存処理中です。")>=0 && editorJs.indexOf("keDoSendSafe(false, $('ke-send'))")>=0 && editorJs.indexOf("keDoSendSafe(pendingContinue, confirmSendBtn)")>=0);
-  ok("editor query version", html.indexOf('loadScript("editor.js?v=1119")')>=0);
+  ok("editor query version", html.indexOf('loadScript("editor.js?v=1120")')>=0);
+  /* day-times (v1120): one record, per-day times in the time label.
+     12/18 17:00-20:00 / 12/20 15:00-20:00, nothing on 12/19 */
+  (function(){
+    var a=html.indexOf("function dateLabel(ev){");
+    var b=html.indexOf("function evCategories(ev){");
+    ok("daytimes extract", a>=0 && b>a);
+    var code=html.slice(a,b);
+    var sandbox2="var WD=['日','月','火','水','木','金','土'];"
+      +"function addDays(ds,n){var m=ds.match(/^(\\d{4})-(\\d{2})-(\\d{2})/);var d=new Date(+m[1],+m[2]-1,+m[3]+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}"
+      +"function fmtDate(ds){return (+ds.slice(5,7))+'/'+(+ds.slice(8,10));}"
+      +"function fmtDateMD(ds){return fmtDate(ds);}"
+      +"function fmtDateFull(ds){return ds.slice(0,4)+'/'+fmtDate(ds);}"
+      +code;
+    var fn=new Function(sandbox2+"; return {kgDayTimes:kgDayTimes,kgStartMinOn:kgStartMinOn,kgEndMinOn:kgEndMinOn,kgRepStartMin:kgRepStartMin,dateLabel:dateLabel};");
+    var F=fn();
+    var ev={date:"2026-12-18",dateEnd:"2026-12-20",timeLabel:"12/18 17:00-20:00／12/20 15:00-20:00",startMin:1020,endMin:1200};
+    var dts=F.kgDayTimes(ev);
+    eq("daytimes dates", dts.map(function(x){return x.date;}), ["2026-12-18","2026-12-20"]);
+    eq("daytimes starts", dts.map(function(x){return x.startMin;}), [1020,900]);
+    eq("daytimes ends", dts.map(function(x){return x.endMin;}), [1200,1200]);
+    eq("daytimes labels", dts.map(function(x){return x.label;}), ["17:00-20:00","15:00-20:00"]);
+    eq("start on 12/18", F.kgStartMinOn(ev,"2026-12-18"), 1020);
+    eq("start on 12/20", F.kgStartMinOn(ev,"2026-12-20"), 900);
+    eq("start on gap 12/19", F.kgStartMinOn(ev,"2026-12-19"), null);
+    eq("rep start is first day", F.kgRepStartMin(ev), 1020);
+    eq("dateLabel lists held days", F.dateLabel(ev), "12/18・12/20");
+    /* sort by displayed date: on 12/20 the 15:00 event sorts before 16:00,
+       on 12/18 it sorts after 16:00 (17:00) */
+    var other={date:"2026-12-20",dateEnd:"",timeLabel:"開演16:00",startMin:960};
+    var byDay=function(ds){ return [ev,other].slice().sort(function(x,y){ return F.kgStartMinOn(x,ds)-F.kgStartMinOn(y,ds); }).map(function(x){return x===ev?"multi":"single";}); };
+    eq("sort on 12/20 uses 15:00", byDay("2026-12-20"), ["multi","single"]);
+    eq("sort on 12/18 uses 17:00", byDay("2026-12-18"), ["single","multi"]);
+    /* open/close labels per day, shared-time dates, year crossing */
+    var ev2={date:"2026-12-18",dateEnd:"2026-12-20",timeLabel:"12月18日 開場16:30／開演17:00 終演20:00／12月20日 開演15:00",startMin:1020};
+    eq("daytimes open/close", F.kgDayTimes(ev2).map(function(x){return [x.startMin,x.endMin];}), [[1020,1200],[900,null]]);
+    var ev3={date:"2026-12-18",dateEnd:"2026-12-20",timeLabel:"12/18・12/20 17:00-20:00",startMin:1020};
+    eq("daytimes shared time", F.kgDayTimes(ev3).map(function(x){return x.startMin;}), [1020,1020]);
+    var ev4={date:"2026-12-31",dateEnd:"2027-01-02",timeLabel:"12/31 17:00-20:00／1/2 15:00-20:00",startMin:1020};
+    eq("daytimes year crossing", F.kgDayTimes(ev4).map(function(x){return x.date;}), ["2026-12-31","2027-01-02"]);
+    /* non day-times labels stay untouched */
+    eq("plain label not daytimes", F.kgDayTimes({date:"2026-12-18",dateEnd:"2026-12-20",timeLabel:"開場16:30／開演17:00"}), []);
+    eq("single date label not daytimes", F.kgDayTimes({date:"2026-12-18",dateEnd:"2026-12-20",timeLabel:"12/18 17:00-20:00"}), []);
+    eq("out of range not daytimes", F.kgDayTimes({date:"2026-12-18",dateEnd:"2026-12-20",timeLabel:"12/18 17:00／12/25 15:00"}), []);
+    eq("part label not daytimes", F.kgDayTimes({date:"2026-12-18",dateEnd:"",timeLabel:"1部 開演12:00／2部 開演17:00"}), []);
+    eq("contiguous dateLabel stays period", F.dateLabel({date:"2026-12-18",dateEnd:"2026-12-19",timeLabel:"12/18 17:00／12/19 15:00"}), "12/18 〜 12/19");
+    /* wiring: day switch, range filter, sort, soon, expand */
+    ok("daytimes day switch wiring", html.indexOf("function synthDayTimeEvents(ev)")>=0 && html.indexOf("var dtsE=kgDayTimes(ev);")>=0);
+    ok("daytimes range filter wiring", html.indexOf("var dtsR=kgDayTimes(ev);")>=0);
+    ok("daytimes sort wiring", html.indexOf("var dispDate=(_sortRange && _sortRange[0]===_sortRange[1])? _sortRange[0] : \"\";")>=0 && html.indexOf("var as0=x.staRaw, bs0=y.staRaw;")>=0);
+    ok("daytimes soon wiring", html.indexOf("var soonStart=kgStartMinOn(ev, todayStr());")>=0);
+    ok("daytimes ongoing wiring", html.indexOf("return dts.some(function(x){ return x.date===t; });")>=0);
+    ok("editor daytimes hint", editorJs.indexOf("12/18 17:00-20:00／12/20 15:00-20:00")>=0 && editorJs.indexOf("function parseDayTimesLabel(label, date, dateEnd)")>=0);
+  })();
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
   var vm=html.match(/__kgShell='(v\d+)'/), cm=pwa.match(/CACHE_NAME=CACHE_PREFIX\+'(v\d+)'/);

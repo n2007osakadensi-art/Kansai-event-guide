@@ -164,7 +164,7 @@
     field('開始時刻', '<input id="ke-start" type="time">') +
     field('終了時刻', '<input id="ke-end" type="time">') +
     '</div>' +
-    field('時刻の表示文（例：開場12:00／開演12:30）', '<input id="ke-time" type="text">') +
+    field('時刻の表示文（例：開場12:00／開演12:30。複数日で日ごとに時刻が違う／開催のない日があるときは日付付きで複数書く。例：12/18 17:00-20:00／12/20 15:00-20:00）', '<input id="ke-time" type="text">') +
     sec('4 会場') +
     field('会場（会場DBの正式キー「名称（自治体）」。入力すると候補が出ます）', '<span class="ke-venue-wrap"><input id="ke-venue" type="text" autocomplete="off"><span id="ke-venue-sug" class="ke-sug"></span></span>') +
     field('会場補足（会場内のスペース・階など）', '<input id="ke-venuespace" type="text">') +
@@ -1210,10 +1210,71 @@
   $('ke-isfree').addEventListener('change', updatePcAuto);
   /* 時刻の表示文: 入力欄を離れた時点で表記を自動統一し（OPEN→開場など）、
      開始・終了時刻が空なら表示文から自動入力する（手入力済みは上書きしない） */
+  /* 日ごとの時刻（v1120）: 時刻の表示文に日付付きで複数書かれた形を読む。
+     例「12/18 17:00-20:00／12/20 15:00-20:00」。表示側 kgDayTimes と同じ規則。
+     戻り値 [{date, startMin, endMin}]。2日分そろわないときは [] */
+  function parseDayTimesLabel(label, date, dateEnd) {
+    if (!label || !date) return [];
+    var t = String(label).replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/：/g, ':');
+    var dateRe = /(?:(\d{4})[-\/年])?(\d{1,2})(?:月|[-\/.])(\d{1,2})日?(?:（[日月火水木金土]）|\([日月火水木金土]\))?/g;
+    var hits = [], m;
+    while ((m = dateRe.exec(t)) !== null) {
+      if (+m[2] < 1 || +m[2] > 12 || +m[3] < 1 || +m[3] > 31) continue;
+      hits.push({ idx: m.index, end: m.index + m[0].length, y: m[1] ? +m[1] : 0, mo: +m[2], da: +m[3] });
+    }
+    if (hits.length < 2 || !/^\s*[【\[(（]?\s*$/.test(t.slice(0, hits[0].idx))) return [];
+    var out = [], i = 0;
+    while (i < hits.length) {
+      var group = [hits[i]], j = i;
+      while (j + 1 < hits.length && /^[\s　・、,／\/]+$/.test(t.slice(hits[j].end, hits[j + 1].idx))) { j++; group.push(hits[j]); }
+      var seg = t.slice(hits[j].end, (j + 1 < hits.length) ? hits[j + 1].idx : t.length);
+      if (!/\d{1,2}:\d{2}/.test(seg)) return [];
+      var range = seg.match(/(\d{1,2}):(\d{2})\s*[-〜~～]\s*(\d{1,2}):(\d{2})/);
+      var open = seg.match(/開演\s*(\d{1,2}):(\d{2})/), close = seg.match(/終演\s*(\d{1,2}):(\d{2})/);
+      var door = seg.match(/開場\s*(\d{1,2}):(\d{2})/);
+      var start = null, end = null;
+      if (open) start = (+open[1]) * 60 + (+open[2]);
+      else if (range) start = (+range[1]) * 60 + (+range[2]);
+      else {
+        var all = seg.match(/(\d{1,2}):(\d{2})/g) || [];
+        for (var a = 0; a < all.length; a++) {
+          var p = all[a].split(':'), v = (+p[0]) * 60 + (+p[1]);
+          if (door && v === (+door[1]) * 60 + (+door[2]) && all.length > 1) continue;
+          start = v; break;
+        }
+      }
+      if (close) end = (+close[1]) * 60 + (+close[2]);
+      else if (range) end = (+range[3]) * 60 + (+range[4]);
+      if (start == null) return [];
+      for (var g = 0; g < group.length; g++) {
+        var years = group[g].y ? [group[g].y] : [+date.slice(0, 4), +date.slice(0, 4) + 1];
+        var ds = '';
+        for (var y2 = 0; y2 < years.length; y2++) {
+          var cand = years[y2] + '-' + String(group[g].mo).padStart(2, '0') + '-' + String(group[g].da).padStart(2, '0');
+          if (cand >= date && (!dateEnd || cand <= dateEnd)) { ds = cand; break; }
+        }
+        if (!ds) return [];
+        out.push({ date: ds, startMin: start, endMin: end });
+      }
+      i = j + 1;
+    }
+    out.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    return out.length >= 2 ? out : [];
+  }
+  function minToTimeStr(v) { return v == null ? '' : ('0' + Math.floor(v / 60)).slice(-2) + ':' + ('0' + (v % 60)).slice(-2); }
   $('ke-time').addEventListener('blur', function () {
     var norm = normalizeTimeLabel($('ke-time').value.trim());
     if (norm && norm !== $('ke-time').value) $('ke-time').value = norm;
     if (!norm) return;
+    /* 日ごとの時刻: 終了日が空なら最後の開催日を入れ、開始・終了時刻は
+       初日の値を代表として自動入力する（手入力済みは上書きしない） */
+    var dts = parseDayTimesLabel(norm, $('ke-date').value, $('ke-dateend').value);
+    if (dts.length >= 2) {
+      if (!$('ke-dateend').value) $('ke-dateend').value = dts[dts.length - 1].date;
+      if (!$('ke-start').value) $('ke-start').value = minToTimeStr(dts[0].startMin);
+      if (!$('ke-end').value && dts[0].endMin != null) $('ke-end').value = minToTimeStr(dts[0].endMin);
+      return;
+    }
     var sm = norm.match(/開演\s*(\d{1,2}):(\d{2})/), em = norm.match(/終演\s*(\d{1,2}):(\d{2})/);
     if (sm && !$('ke-start').value) $('ke-start').value = ('0' + sm[1]).slice(-2) + ':' + sm[2];
     if (em && !$('ke-end').value) $('ke-end').value = ('0' + em[1]).slice(-2) + ':' + em[2];
@@ -1699,6 +1760,14 @@ function normalizeTimeLabel(s) {
        空（または自動入力値）なら入れてから送る。手入力は上書きしない */
     ttAutoFillEnd();
     var title = $('ke-title').value.trim(), date = $('ke-date').value;
+    /* 日ごとの時刻（v1120）: 終了日・開始・終了が空なら表示文から補う。
+       代表時刻は初日の値。手入力済みの値は上書きしない */
+    var keDayTimes = parseDayTimesLabel(normalizeTimeLabel($('ke-time').value.trim()), date, $('ke-dateend').value);
+    if (keDayTimes.length >= 2) {
+      if (!$('ke-dateend').value) $('ke-dateend').value = keDayTimes[keDayTimes.length - 1].date;
+      if (!$('ke-start').value) $('ke-start').value = minToTimeStr(keDayTimes[0].startMin);
+      if (!$('ke-end').value && keDayTimes[0].endMin != null) $('ke-end').value = minToTimeStr(keDayTimes[0].endMin);
+    }
     var priceText = $('ke-price').value.trim();
     var priceClass = judgePriceClass(priceText, $('ke-isfree').checked);
     var selfId = $('ke-kind').value === 'edit' ? $('ke-target').value.trim() : '';

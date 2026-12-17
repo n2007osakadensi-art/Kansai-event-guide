@@ -2666,7 +2666,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1119';
+  window.__kgShell='v1120';
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -4900,6 +4900,15 @@ function fmtDateFull(ds){
   return kgYearLabel(+m[1],+m[2],+m[3])+fmtDateMD(ds);
 }
 function dateLabel(ev){
+  /* 日ごとの時刻が書かれた複数日程で、開催日が期間の全日でないときは
+     開催日を並べる（v1120。例: 12/18と12/20だけなら「12月18日・12月20日」。
+     期間表記のままだと間の12/19も開催に見えるため） */
+  var dts=(typeof kgDayTimes==="function")? kgDayTimes(ev) : [];
+  if(dts.length>=2 && dts.length<=6){
+    var span=0, dd=ev.date, guard=0;
+    while(dd && ev.dateEnd && dd<=ev.dateEnd && guard++<400){ span++; dd=addDays(dd,1); }
+    if(span>dts.length) return dts.map(function(x){ return fmtDate(x.date); }).join("・");
+  }
   /* 終了日が年をまたぐ場合は両端に年を付ける（v53）。同年内は従来どおり */
   if(ev.dateEnd && String(ev.date||"").slice(0,4)!==String(ev.dateEnd).slice(0,4)){
     return fmtDateFull(ev.date)+" 〜 "+fmtDateFull(ev.dateEnd);
@@ -4907,6 +4916,111 @@ function dateLabel(ev){
   var s=fmtDate(ev.date);
   if(ev.dateEnd) s+=" 〜 "+fmtDateMD(ev.dateEnd);
   return s;
+}
+/* 日ごとの時刻（v1120、Kota指示 2026-12-17）:
+   複数日程を1件で記載し、日によって時刻が違う／開催のない日がある形。
+   新しい列は作らず、既存の時刻ラベル欄に日付付きで複数書く形を正とする。
+   例: 「12/18 17:00-20:00／12/20 15:00-20:00」
+       「12月18日 開場16:30／開演17:00 終演20:00／12月20日 開演15:00」
+       「12/18・12/20 17:00-20:00」（同じ時刻の日は並べて書ける）
+   戻り値: [{date:"YYYY-MM-DD", label:"17:00-20:00", startMin, endMin}]
+   日付が2つ以上あり、全て期間内（date〜dateEnd）で、各日に時刻がある
+   ときだけ返す。それ以外は []（従来の時刻ラベルとしてそのまま扱う）。
+   代表時刻（startMin/endMin列）は初日の値を使う既存規則のまま。 */
+function kgDayTimes(ev){
+  if(!ev || !ev.date || !ev.dateEnd || ev.dateEnd<=ev.date || !ev.timeLabel) return [];
+  var raw=String(ev.timeLabel);
+  var ck=ev.date+"|"+ev.dateEnd+"|"+raw;
+  if(ev._dayTimesKey===ck) return ev._dayTimes||[];
+  var t=raw.replace(/[０-９]/g,function(c){ return String.fromCharCode(c.charCodeAt(0)-0xFEE0); }).replace(/：/g,":");
+  var dateRe=/(?:(\d{4})[-\/年])?(\d{1,2})(?:月|[-\/.])(\d{1,2})日?(?:（[日月火水木金土]）|\([日月火水木金土]\))?/g;
+  var hits=[], m;
+  while((m=dateRe.exec(t))!==null){
+    /* 時刻の範囲「17:00-20:00」の「00-20」等を日付と誤認しない */
+    if(+m[2]<1 || +m[2]>12 || +m[3]<1 || +m[3]>31) continue;
+    hits.push({idx:m.index, end:m.index+m[0].length, y:m[1]?+m[1]:0, mo:+m[2], da:+m[3]});
+  }
+  var out=[];
+  function resolveDate(h){
+    var years=h.y? [h.y] : [+ev.date.slice(0,4), +ev.date.slice(0,4)+1];
+    for(var i=0;i<years.length;i++){
+      var ds=years[i]+"-"+String(h.mo).padStart(2,"0")+"-"+String(h.da).padStart(2,"0");
+      if(ds>=ev.date && ds<=ev.dateEnd) return ds;
+    }
+    return "";
+  }
+  function segTimes(seg){
+    var start=null, end=null;
+    var range=seg.match(/(\d{1,2}):(\d{2})\s*[-〜~～]\s*(\d{1,2}):(\d{2})/);
+    var open=seg.match(/開演\s*(\d{1,2}):(\d{2})/);
+    var close=seg.match(/終演\s*(\d{1,2}):(\d{2})/);
+    var door=seg.match(/開場\s*(\d{1,2}):(\d{2})/);
+    if(open) start=(+open[1])*60+(+open[2]);
+    else if(range) start=(+range[1])*60+(+range[2]);
+    else {
+      var all=seg.match(/(\d{1,2}):(\d{2})/g)||[];
+      for(var i=0;i<all.length;i++){
+        var p=all[i].split(":");
+        var v=(+p[0])*60+(+p[1]);
+        if(door && v===(+door[1])*60+(+door[2]) && all.length>1) continue;
+        start=v; break;
+      }
+    }
+    if(close) end=(+close[1])*60+(+close[2]);
+    else if(range) end=(+range[3])*60+(+range[4]);
+    return {startMin:start, endMin:end};
+  }
+  if(hits.length>=2 && /^\s*[【\[(（]?\s*$/.test(t.slice(0,hits[0].idx))){
+    var i=0, okAll=true;
+    while(i<hits.length){
+      /* 「12/18・12/20 17:00」のように日付だけが並ぶ組は同じ時刻を共有 */
+      var group=[hits[i]], j=i;
+      while(j+1<hits.length && /^[\s　・、,／\/]+$/.test(t.slice(hits[j].end, hits[j+1].idx))){
+        j++; group.push(hits[j]);
+      }
+      var segEnd=(j+1<hits.length)? hits[j+1].idx : t.length;
+      var seg=t.slice(hits[j].end, segEnd).replace(/^[\s　:：・、,／\/]+/,"").replace(/[\s　・、,／\/]+$/,"").trim();
+      if(!/\d{1,2}:\d{2}/.test(seg)){ okAll=false; break; }
+      var tm=segTimes(seg);
+      if(tm.startMin==null){ okAll=false; break; }
+      for(var g=0;g<group.length;g++){
+        var ds=resolveDate(group[g]);
+        if(!ds){ okAll=false; break; }
+        if(out.some(function(x){ return x.date===ds; })){ okAll=false; break; }
+        out.push({date:ds, label:seg, startMin:tm.startMin, endMin:tm.endMin});
+      }
+      if(!okAll) break;
+      i=j+1;
+    }
+    if(!okAll || out.length<2) out=[];
+    else out.sort(function(a,b){ return a.date<b.date?-1:1; });
+  }
+  ev._dayTimesKey=ck; ev._dayTimes=out;
+  return out;
+}
+/* その日の開始時刻（分）。日ごとの時刻があればその日の値、
+   無ければ代表時刻（startMin）。並び替え・まもなく判定で使う */
+function kgStartMinOn(ev, ds){
+  var dts=kgDayTimes(ev);
+  if(dts.length>=2 && ds){
+    for(var i=0;i<dts.length;i++){ if(dts[i].date===ds) return dts[i].startMin; }
+    return null;
+  }
+  return (ev && ev.startMin!=null)? ev.startMin : null;
+}
+function kgEndMinOn(ev, ds){
+  var dts=kgDayTimes(ev);
+  if(dts.length>=2 && ds){
+    for(var i=0;i<dts.length;i++){ if(dts[i].date===ds) return dts[i].endMin; }
+    return null;
+  }
+  return (ev && ev.endMin!=null)? ev.endMin : null;
+}
+/* 代表開始時刻: 日ごとの時刻があれば初日の値、無ければ startMin */
+function kgRepStartMin(ev){
+  var dts=kgDayTimes(ev);
+  if(dts.length>=2) return dts[0].startMin;
+  return (ev && ev.startMin!=null)? ev.startMin : null;
 }
 function evCategories(ev){
   if(ev._cats) return ev._cats;
@@ -5013,7 +5127,14 @@ function addDays(ds,n){
 }
 function effectiveEnd(ev){ return ev.dateEnd ? ev.dateEnd : ev.date; }
 function isEnded(ev){ var e=effectiveEnd(ev); return !!e && e < todayStr(); }
-function isOngoing(ev){ var t=todayStr(); return ev.date && ev.date<=t && effectiveEnd(ev)>=t; }
+function isOngoing(ev){
+  var t=todayStr();
+  if(!(ev.date && ev.date<=t && effectiveEnd(ev)>=t)) return false;
+  /* 日ごとの時刻がある複数日程は、開催のない日（間の日）を開催中にしない */
+  var dts=kgDayTimes(ev);
+  if(dts.length>=2) return dts.some(function(x){ return x.date===t; });
+  return true;
+}
 function isLongRun(ev){
   if(!ev.dateEnd || ev.dateEnd<=ev.date) return false;
   var a=new Date(ev.date+"T00:00:00"), b=new Date(ev.dateEnd+"T00:00:00");
@@ -5278,6 +5399,11 @@ var DOW_LABELS=["日","月","火","水","木","金","土"];
 function evWeekdays(ev){
   if(ev._wds) return ev._wds;
   var set={}, ds=ev.date, end=effectiveEnd(ev), guard=0;
+  var dtsW=kgDayTimes(ev);
+  if(dtsW.length>=2){
+    dtsW.forEach(function(x){ var mm=x.date.match(/^(\d{4})-(\d{2})-(\d{2})/); if(mm) set[new Date(+mm[1],+mm[2]-1,+mm[3]).getDay()]=1; });
+    ev._wds=set; return set;
+  }
   if(!ds){ ev._wds=set; return set; }
   while(ds<=end && guard++<400){
     var m=ds.match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -7749,6 +7875,12 @@ function contentPass(ev, opts){
       if(!sok) return false;
     }
     else if(ev.date>range[1] || effectiveEnd(ev)<range[0]) return false;
+    else {
+      /* 日ごとの時刻がある複数日程は、開催日が期間に入るときだけ出す
+         （間の開催のない日だけを指定した一覧には出さない） */
+      var dtsR=kgDayTimes(ev);
+      if(dtsR.length>=2 && !dtsR.some(function(x){ return x.date>=range[0] && x.date<=range[1]; })) return false;
+    }
   }
   if(exact) return exactMatch(ev, exact);
   /* 類音展開の候補照合（v289）: キーワードだけを指定の近い読みに差し替えて判定する。
@@ -7890,13 +8022,29 @@ function filtered(){
      主因だった。キー（終了判定・日付キー・開始時刻・終了日・スコア）を
      1件につき1回だけ計算してから整列する。並び順の規則自体は従来通り */
   var todayS=todayStr();
+  /* 表示している日付（期間指定が1日だけのとき）。複数日程はその日の
+     開始時刻で並べる（v1120。12/18の一覧では17:00、12/20では15:00）。
+     日付指定が無い一覧では代表時刻（初日）で並べる従来規則のまま */
+  var _sortRange=kgQueryCtx().range;
+  var dispDate=(_sortRange && _sortRange[0]===_sortRange[1])? _sortRange[0] : "";
   var deco=list.map(function(ev){
     var d=ev.date||"9999-12-31";
     var ea=(effectiveEnd(ev) && effectiveEnd(ev)<todayS)?1:0;
-    var ongoing=!!(ev.date && ev.date<=todayS && effectiveEnd(ev)>=todayS);
+    var ongoing=isOngoing(ev);
     var ka=ongoing?todayS:d;
-    return {ev:ev, d:d, ea:ea, ka:ka, sa:(d===ka)?0:1,
-      sta:(ev.startMin==null?99999:ev.startMin),
+    /* 日ごとの時刻がある複数日程で今日が開催のない日なら、
+       次の開催日を日付キーにする（開始日が過去でも先頭に残らない） */
+    var dtsS=kgDayTimes(ev);
+    if(dtsS.length>=2 && !ea){
+      var nxD=null;
+      for(var di2=0;di2<dtsS.length;di2++){ if(dtsS[di2].date>=todayS){ nxD=dtsS[di2].date; break; } }
+      if(nxD) ka=(nxD===todayS)? todayS : nxD;
+    }
+    var staRaw=dispDate? kgStartMinOn(ev, dispDate)
+      : (ongoing? kgStartMinOn(ev, todayS) : kgRepStartMin(ev));
+    if(staRaw==null && !dispDate) staRaw=kgRepStartMin(ev);
+    return {ev:ev, d:d, ea:ea, ka:ka, sa:(d===ka)?0:1, staRaw:staRaw,
+      sta:(staRaw==null?99999:staRaw),
       end:(effectiveEnd(ev)||"9999-12-31"),
       score:(sortMode==="reco"? scoreEvent(ev) : 0)};
   });
@@ -7904,7 +8052,7 @@ function filtered(){
     var a=x.ev, b=y.ev, ea=x.ea, eb=y.ea;
     if(sortMode==="startAsc" || sortMode==="startDesc"){
       if(ea!==eb) return ea-eb;
-      var as0=a.startMin, bs0=b.startMin;
+      var as0=x.staRaw, bs0=y.staRaw;
       if(as0==null && bs0==null){ if(x.d!==y.d) return ea===1 ? (x.d<y.d?1:-1) : (x.d<y.d?-1:1); return 0; }
       if(as0==null) return 1;
       if(bs0==null) return -1;
@@ -11324,7 +11472,7 @@ function artistCalHTML(evs){
     +'<div class="cal-grid cal-dow"><span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span></div>'
     +'<div class="cal-grid">'+cells+'</div>';
   if(detailCal.day && byDay[detailCal.day]){
-    var dl=byDay[detailCal.day].slice().sort(function(a,b){ var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin; return as-bs; });
+    var dl=byDay[detailCal.day].slice().sort(function(a,b){ var as=kgStartMinOn(a,detailCal.day), bs=kgStartMinOn(b,detailCal.day); return (as==null?99999:as)-(bs==null?99999:bs); });
     var dl2=(typeof kgPartTransformList==="function")? kgPartTransformList(dl) : dl;
     h+='<h4 style="margin:12px 0 8px">'+esc(fmtDate(detailCal.day))+'の出演（'+dl2.length+'件）</h4><div class="grid">'+dl2.map(cardHTML).join("")+'</div>';
   }
@@ -11676,9 +11824,12 @@ function kgVenueWalkText(venueName){
 }
 function kgSoonBadgeHTML(ev){
   if(!kgLiveUiOn() && window.kgSkinCardStyle!=="live") return "";
-  if(!ev || ev.date!==todayStr() || ev.startMin==null || isEnded(ev)) return "";
+  if(!ev || isEnded(ev)) return "";
+  var soonStart=kgStartMinOn(ev, todayStr());
+  if(soonStart==null) return "";
+  if(kgDayTimes(ev).length<2 && ev.date!==todayStr()) return "";
   var now=new Date(), nowMin=now.getHours()*60+now.getMinutes();
-  var diff=ev.startMin-nowMin;
+  var diff=soonStart-nowMin;
   return (diff>=0 && diff<=180)? '<span class="badge-soon">まもなく</span>' : "";
 }
 var kgLiveCountCache={key:"", data:null};
@@ -12743,10 +12894,12 @@ function planDayMarksHTML(g){
   var list=allEvents.filter(function(ev){
     if(planIds.has(String(ev.id)) || slotIds[String(ev.id)]) return false;
     if(!wantEvents.has(String(ev.id)) && !intEvents.has(String(ev.id))) return false;
-    return ev.date<=g.date && (ev.dateEnd||ev.date)>=g.date;
+    if(!(ev.date<=g.date && (ev.dateEnd||ev.date)>=g.date)) return false;
+    if(kgDayTimes(ev).length>=2 && kgStartMinOn(ev,g.date)==null) return false;
+    return true;
   });
   if(!list.length) return "";
-  list.sort(function(a,b){ var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin; return as-bs; });
+  list.sort(function(a,b){ var as=kgStartMinOn(a,g.date), bs=kgStartMinOn(b,g.date); return (as==null?99999:as)-(bs==null?99999:bs); });
   return '<div class="plan-gap"><div class="plan-gap-h">この日の行きたい・気になる（候補）</div>'+list.slice(0,6).map(function(ev){
     return planCandRow({ev:ev, note: wantEvents.has(String(ev.id))? "行きたい" : "気になる"});
   }).join("")+'</div>';
@@ -12847,9 +13000,11 @@ function mpGapCands(date, gs, ge, used, prevVenue){
   var list=allEvents.filter(function(ev){
     if(used[String(ev.id)]) return false;
     if(!((ev.date||"")<=date && ((ev.dateEnd||ev.date)||"")>=date)) return false;
-    if(ev.startMin==null) return false;
-    var ee=(ev.endMin!=null)?ev.endMin:ev.startMin+120;
-    return ev.startMin<ge && ee>gs;
+    var smD=kgStartMinOn(ev,date);
+    if(smD==null) return false;
+    var emD=kgEndMinOn(ev,date);
+    var ee=(emD!=null)?emD:smD+120;
+    return smD<ge && ee>gs;
   }).map(function(ev){
     var km=null; var vp=venueProfileFor(ev.venue||"");
     if(pv && vp && pv.lt!=null && pv.lg!=null && vp.lt!=null && vp.lg!=null) km=rfHaversineKm(pv.lt, pv.lg, vp.lt, vp.lg);
@@ -12860,7 +13015,7 @@ function mpGapCands(date, gs, ge, used, prevVenue){
     if(a.km!=null && b.km!=null && a.km!==b.km) return a.km-b.km;
     if(a.km!=null && b.km==null) return -1;
     if(a.km==null && b.km!=null) return 1;
-    return (a.ev.startMin||0)-(b.ev.startMin||0);
+    return (kgStartMinOn(a.ev,date)||0)-(kgStartMinOn(b.ev,date)||0);
   });
   return list.slice(0,3);
 }
@@ -12891,20 +13046,21 @@ function mpEvListHTML(date){
   var q=normSearch(mpState.q||"");
   var list=allEvents.filter(function(ev){
     if(!((ev.date||"")<=date && ((ev.dateEnd||ev.date)||"")>=date)) return false;
+    if(kgDayTimes(ev).length>=2 && kgStartMinOn(ev,date)==null) return false;
     if(q){
       var hay=normSearch((ev.title||"")+" "+(ev.venue||"")+" "+(ev.organizerName||""));
       if(hay.indexOf(q)<0) return false;
     }
     return true;
   });
-  list.sort(function(a,b){ var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin; return as-bs; });
+  list.sort(function(a,b){ var as=kgStartMinOn(a,date), bs=kgStartMinOn(b,date); return (as==null?99999:as)-(bs==null?99999:bs); });
   if(!list.length) return '<p class="mp-note">この日のイベントが見つかりません。</p>';
   var h=list.slice(0,30).map(function(ev){
     var acts=mpActsOn(ev, date);
     var inPlan=planIds.has(String(ev.id));
     var btn = acts.length? '<button type="button" class="mini-btn" data-mp-pick="'+esc(String(ev.id))+'">出演者を選ぶ（'+acts.length+'組）</button>'
       : '<button type="button" class="mini-btn" data-mp-planadd="'+esc(String(ev.id))+'">'+(inPlan? "✓ プラン内":"＋ プラン")+'</button>';
-    return '<div class="mp-ev"><button type="button" class="mp-ev-main" data-mp-open="'+esc(String(ev.id))+'"><span class="mp-ev-title">'+esc(ev.title)+'</span><span class="mp-ev-sub">'+(ev.startMin!=null? esc(minToTime(ev.startMin))+" ・ ":"")+esc(ev.venue||"")+(isFreeEvent(ev)? " ・ 無料":"")+'</span></button>'+btn+'</div>';
+    return '<div class="mp-ev"><button type="button" class="mp-ev-main" data-mp-open="'+esc(String(ev.id))+'"><span class="mp-ev-title">'+esc(ev.title)+'</span><span class="mp-ev-sub">'+(kgStartMinOn(ev,date)!=null? esc(minToTime(kgStartMinOn(ev,date)))+" ・ ":"")+esc(ev.venue||"")+(isFreeEvent(ev)? " ・ 無料":"")+'</span></button>'+btn+'</div>';
   }).join("");
   if(list.length>30) h+='<p class="mp-note">ほか '+(list.length-30)+' 件あります。検索で絞れます。</p>';
   return h;
@@ -13806,6 +13962,22 @@ function detailDaySwitchMode(ev){
   var v=prefs.detailDaySwitchModes[String(ev.id)];
   return (v==="split"||v==="single")? v : "";
 }
+/* 日ごとの時刻（v1120）から日程ごとの表示単位を作る。
+   開催日だけを出し、間の開催のない日は出さない。出演者は公演全体の
+   ものをそのまま使う（日ごとの内訳が別にある場合はそちらが優先） */
+function synthDayTimeEvents(ev){
+  return kgDayTimes(ev).map(function(dt){
+    var copy={};
+    for(var k in ev) copy[k]=ev[k];
+    copy.date=dt.date; copy.dateEnd=""; copy.timeLabel=dt.label;
+    copy.startMin=dt.startMin; copy.endMin=dt.endMin;
+    copy._synthetic=true; copy._dayTime=true;
+    copy._perfList=(ev._perfList||[]).slice(); copy._texts=[];
+    copy._dayEvs=undefined; copy._dayEvsMode=undefined;
+    copy._dayTimes=undefined; copy._dayTimesKey=undefined;
+    return copy;
+  });
+}
 function dayEventsOf(ev){
   if(!ev) return [];
   var mode=(typeof prefs!=="undefined" && prefs && prefs.periodDateRows) || "legacy";
@@ -13840,6 +14012,38 @@ function dayEventsOf(ev){
   }
   /* 「日にちで分ける」と指定した公演（v714）: 日ごとの内訳が無い形でも、開催日ごとの切り替えを作る */
   if(!out.length && dsm==="split") out=synthSelectedDayEvents(ev);
+  /* 日ごとの時刻（v1120）: 時刻ラベルに日付付きで書かれた開催日・時刻を
+     日程切り替えに反映する。内訳が無い形では開催日だけの切り替えを作り、
+     組み立て内訳がある形では開催日で絞ってその日の時刻を上書きし、
+     実レコードがある形では時刻の無い日だけ補う（実レコードの時刻は変えない） */
+  var dtsE=kgDayTimes(ev);
+  if(dtsE.length>=2){
+    if(!out.length){
+      out=synthDayTimeEvents(ev);
+    } else if(out.every(function(x){ return x._synthetic; })){
+      var held={}; dtsE.forEach(function(dt){ held[dt.date]=dt; });
+      var kept=out.filter(function(x){ return held[x.date]; });
+      if(kept.length){
+        kept.forEach(function(x){
+          var dt=held[x.date];
+          x.timeLabel=dt.label; x.startMin=dt.startMin; x.endMin=dt.endMin;
+          if(x._selected){ x._dayTime=true; x._texts=[]; if(!x.price && ev.price) x.price=ev.price; }
+        });
+        var have={}; kept.forEach(function(x){ have[x.date]=1; });
+        synthDayTimeEvents(ev).forEach(function(x){ if(!have[x.date]) kept.push(x); });
+        out=kept;
+      } else {
+        out=synthDayTimeEvents(ev);
+      }
+    } else {
+      out.forEach(function(x){
+        if(x.timeLabel) return;
+        var dt=null;
+        dtsE.forEach(function(y){ if(y.date===x.date) dt=y; });
+        if(dt){ x.timeLabel=dt.label; if(x.startMin==null) x.startMin=dt.startMin; if(x.endMin==null) x.endMin=dt.endMin; }
+      });
+    }
+  }
   out.sort(function(a,b){ if(a.date!==b.date) return a.date<b.date?-1:1; var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin; return as-bs; });
   ev._dayEvs=out; ev._dayEvsMode=dkey;
   return out;
@@ -14040,10 +14244,14 @@ function synthSelectedDayEvents(ev){
    表示だけ。検索で日にちが絞られているときは、その日だけを出す */
 function expandSplitDays(list){
   var out=[];
+  /* 表示している日付が1日だけのときは、その日のカードだけ出す */
+  var _expRange=(typeof kgQueryCtx==="function")? kgQueryCtx().range : null;
+  var expDate=(_expRange && _expRange[0]===_expRange[1])? _expRange[0] : "";
   list.forEach(function(ev){
     var syn=dayEventsOf(ev).filter(function(d){ return d._synthetic && !d._series; });
     if(!syn.length){ out.push(ev); return; }
     var hit=ev._segHit;
+    if(expDate && kgDayTimes(ev).length>=2) hit=[expDate];
     var pushed=0;
     syn.forEach(function(d){
       if(hit && hit.indexOf(d.date)<0) return;
@@ -14052,7 +14260,9 @@ function expandSplitDays(list){
       copy.date=d.date; copy.dateEnd=""; copy._segDate=d.date;
       if(d._perfList && d._perfList.length) copy._perfList=d._perfList;
       var tm=/^(\d{1,2}):(\d{2})/.exec(d.timeLabel||"");
-      if(tm){ copy.startMin=(+tm[1])*60+(+tm[2]); copy.timeLabel=d.timeLabel; }
+      if(d.startMin!=null){ copy.startMin=d.startMin; if(d.timeLabel) copy.timeLabel=d.timeLabel; }
+      else if(tm){ copy.startMin=(+tm[1])*60+(+tm[2]); copy.timeLabel=d.timeLabel; }
+      if(d.endMin!=null) copy.endMin=d.endMin;
       out.push(copy); pushed++;
     });
     if(!pushed) out.push(ev);
@@ -14610,7 +14820,7 @@ function daySummaryHTML(ev){
   var h='<p style="font-size:12.5px;color:var(--muted);margin:10px 0 0">全日程の出演者・詳細・タイムテーブルを日付ごとに表示します。</p>';
   /* 内訳データが無く各日に全体内容を使う指定公演は、同じ内容を日数分
      繰り返さず「全日程共通」として1回だけ出す（内容は欠かさない） */
-  if(days.every(function(d2){ return d2._selected; })){
+  if(days.every(function(d2){ return d2._selected && !d2._dayTime; })){
     return h+dayBodyHTML(days[0], null, "全日程共通");
   }
   if(days.length<=3){
@@ -14638,7 +14848,8 @@ function dayBodyHTML(dev, ev, headingText){
     h+='<p style="margin-top:8px">出演者なし</p>';
   }
   if(dev._synthetic){
-    h+='<div class="tt'+ttBandCls()+'" style="margin-top:10px">'+(dev._texts||[]).map(function(t){
+    if(dev._dayTime && dev.price) h+='<div style="margin-top:8px;font-size:13.5px"><span style="color:var(--muted)">料金</span>　'+esc(dev.price)+'</div>';
+    if((dev._texts||[]).length) h+='<div class="tt'+ttBandCls()+'" style="margin-top:10px">'+(dev._texts||[]).map(function(t){
       var tx=kgStripDateText(t);
       var tm=tx.match(/^(\d{1,2}[:：]\d{2})[\s　]+(.*)$/);
       if(tm) return '<div class="tt-row"><span class="tt-time">'+esc(tm[1].replace("：",":"))+'</span><span>'+esc(kgStripDateText(tm[2]))+'</span></div>';
@@ -14715,7 +14926,7 @@ function daySwitchHTML(ev){
     + '<label style="margin-left:auto;font-size:12px;color:var(--muted)">切替方法 <select id="kgDayStyleSel" style="min-height:32px;font-size:12.5px">'
     + styleOpts.map(function(o){ return '<option value="'+o[0]+'"'+(myttSwitchStyle()===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")
     + '</select></label></div>'
-    + (days.every(function(d2){ return d2._selected; })
+    + (days.every(function(d2){ return d2._selected && !d2._dayTime; })
       ? '<p style="font-size:12.5px;color:var(--muted);margin:0 0 8px">設定で指定した公演です。日ごとの内訳データが無いため、各日に公演全体の内容を表示します。左右スワイプでも日付を切り替えられます。</p>'
       : '<p style="font-size:12.5px;color:var(--muted);margin:0 0 8px">まとめ（全日程）では全ての日の出演者・詳細・タイムテーブルを日付ごとに表示します。日付を選ぶと、その日だけを表示します。左右スワイプでも日付を切り替えられます。切替方法は設定→表示とマイタイムテーブルの設定と共通です。</p>')
     + '<div id="kgDaySwitchWrap">'+ctl
@@ -34457,7 +34668,7 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1119"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1120"); });
   };
   window.kgLoadProfileEditor=function(){
     return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1081"); });
