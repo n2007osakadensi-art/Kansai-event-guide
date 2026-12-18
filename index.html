@@ -3063,7 +3063,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1150';
+  window.__kgShell='v1151';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -34786,6 +34786,24 @@ function kgStageDetailDef(ev){
   }
   return null;
 }
+/* NMB48劇場公演の詳細項目（v1151、Kota指示）: 公式ブログとFANYチケットの
+   該当ページに実際に書かれている項目を、詳細文の行頭見出しで書き記せる形にする。
+   元の詳細項目はそのまま残し、公演情報セクションへ追加項目として出す */
+var KG_NMB_DETAIL_ITEMS=["来場特典","申込・販売","発券","当日券","入場・本人確認","持ち込み・ロッカー","観覧ルール","キャンペーン","配信","問い合わせ"];
+function kgNmbDetailItemsOf(desc){
+  var out=[], seen={};
+  String(desc||"").split(/\n+/).forEach(function(line){
+    var t=line.trim(), m=t.match(/^([^：:]{2,12})[：:]\s*(.+)$/);
+    if(!m) return;
+    var label=m[1].trim();
+    if(KG_NMB_DETAIL_ITEMS.indexOf(label)<0 || seen[label]) return;
+    seen[label]=1; out.push({label:label, value:m[2].trim()});
+  });
+  /* 項目の並びは定義順にそろえる */
+  return KG_NMB_DETAIL_ITEMS.map(function(l){
+    return out.filter(function(x){ return x.label===l; })[0];
+  }).filter(Boolean);
+}
 function kgStageDetailFacts(ev, today){
   if(!ev) return null;
   var def=kgStageDetailDef(ev);
@@ -34797,7 +34815,8 @@ function kgStageDetailFacts(ev, today){
   else if(d>today) state=(def.key==="stage"? "開幕前" : "開催前");
   var facts={defKey:def.key, site:def.site, state:state,
     period:(d? d+(end&&end!==d? " 〜 "+end : "") : ""),
-    synopsis:"", staff:[], cast:"", seats:[]};
+    synopsis:"", staff:[], cast:"", seats:[],
+    nmbItems:(def.key==="nmb48"? kgNmbDetailItemsOf(ev.description) : [])};
   var desc=String(ev.description||"");
   desc.split(/\n+/).forEach(function(line){
     var t=line.trim(); if(!t) return;
@@ -34938,7 +34957,10 @@ function kgLpStagesOf(ev){
   return [];
 }
 function kgLpFacts(ev){
-  var f={synopsis:"", staff:"", cast:"", seats:""};
+  var f={synopsis:"", staff:"", cast:"", seats:"", nmbItems:{}};
+  if(typeof kgNmbDetailItemsOf==="function"){
+    kgNmbDetailItemsOf(kgLpNoteOf(ev)).forEach(function(it){ f.nmbItems[it.label]=it.value; });
+  }
   kgLpNoteOf(ev).split(/\n+/).forEach(function(line){
     var t=line.trim(), m;
     if(!f.synopsis && (m=t.match(/^(?:あらすじ|ストーリー|作品紹介|公演内容)[：:]\s*(.+)$/))) f.synopsis=m[1];
@@ -34952,13 +34974,26 @@ function kgLpFacts(ev){
   return f;
 }
 function kgLpMergeNote(note, fields){
-  var drop=/^(?:あらすじ|ストーリー|作品紹介|公演内容|作・演出|スタッフ|作|脚本|演出|構成|振付|音楽|原作|キャスト|出演者|出演|席種・料金|席種|料金)[：:]/;
+  var drop=/^(?:あらすじ|ストーリー|作品紹介|公演内容|作・演出|スタッフ|作|脚本|演出|構成|振付|音楽|原作|キャスト|出演者|出演|席種・料金|席種|料金|来場特典|申込・販売|発券|当日券|入場・本人確認|持ち込み・ロッカー|観覧ルール|キャンペーン|配信|問い合わせ)[：:]/;
   var rest=String(note||"").split(/\n+/).filter(function(l){ return l.trim() && !drop.test(l.trim()); });
   var head=[];
   if(fields.synopsis) head.push("あらすじ："+fields.synopsis);
   if(fields.staff) head.push("作・演出："+fields.staff);
   if(fields.cast) head.push("キャスト："+fields.cast);
   if(fields.seats) head.push("席種・料金："+fields.seats);
+  /* NMB48劇場公演の追加項目（v1151）: 専用エディタで書いた項目を見出し行で保存。
+     項目が渡されていない保存では既存の見出し行を落とさない */
+  if(fields.nmbItems){
+    (typeof KG_NMB_DETAIL_ITEMS!=="undefined"? KG_NMB_DETAIL_ITEMS : []).forEach(function(label){
+      var v=String(fields.nmbItems[label]||"").trim();
+      if(v) head.push(label+"："+v.replace(/\s*\n\s*/g,"／"));
+    });
+  } else {
+    String(note||"").split(/\n+/).forEach(function(l){
+      var t=l.trim(), m=t.match(/^([^：:]{2,12})[：:]/);
+      if(m && typeof KG_NMB_DETAIL_ITEMS!=="undefined" && KG_NMB_DETAIL_ITEMS.indexOf(m[1].trim())>=0) head.push(t);
+    });
+  }
   return head.concat(rest).join("\n");
 }
 function kgLpTabsFor(ev, p, local){
@@ -35310,6 +35345,13 @@ function kgLpEditorOpen(ev){
     + field("作・演出","kgLpEdStaff",f.staff,2)
     + field("キャスト（出演者、読点区切り）","kgLpEdCast",f.cast,2)
     + field("席種・料金","kgLpEdSeats",f.seats,2)
+    + (((typeof kgStageDetailDef==="function" && (kgStageDetailDef(ev)||{}).key==="nmb48")
+        || Object.keys(f.nmbItems||{}).length)
+      ? '<div class="lp-ed-sec">NMB48劇場公演の項目（公式ブログ・FANYチケットの記載）</div>'
+        + KG_NMB_DETAIL_ITEMS.map(function(label, i){
+            return field(label, "kgLpEdNmb"+i, (f.nmbItems||{})[label]||"", 2);
+          }).join("")
+      : "")
     + field("料金欄","kgLpEdPrice",ev.price||"",0)
     + field("公演期間・時刻の見せ方（時刻欄）","kgLpEdTime",ev.timeLabel||"",0)
     + '<div class="lp-ed-sec">タブの表示（この端末）</div>'
@@ -35342,6 +35384,10 @@ async function kgLpEditorSave(ev, wrap, btn){
   kgLpSaveLocalPrefs(ev.id, local);
   var fields={synopsis:val("kgLpEdSynopsis"), staff:val("kgLpEdStaff"), cast:val("kgLpEdCast"),
     seats:val("kgLpEdSeats"), price:val("kgLpEdPrice"), timeLabel:val("kgLpEdTime")};
+  if(document.getElementById("kgLpEdNmb0")){
+    fields.nmbItems={};
+    KG_NMB_DETAIL_ITEMS.forEach(function(label, i){ fields.nmbItems[label]=val("kgLpEdNmb"+i); });
+  }
   var status=document.getElementById("kgLpEdStatus");
   if(!window.KGSendPayload){ if(status) status.textContent="保存経路を開けませんでした。タブとDB情報の出し方だけ保存しました。"; return; }
   btn.disabled=true; btn.textContent="送信中…";
@@ -35882,6 +35928,13 @@ function kgStageDetailHTML(ev){
   /* 席種・料金: 元の料金欄に含まれる行は出さず、内訳だけ残す */
   var seatsShown=kgStageSeatsShown(ev, facts);
   if(seatsShown.length) rows+='<dt>席種・料金</dt><dd>'+seatsShown.map(esc).join("<br>")+'</dd>';
+  /* NMB48劇場公演の追加項目（v1151）: ブログ・FANYに書かれた詳細を
+     項目ごとにそのまま出す。元の詳細文・料金・出演メンバー欄は消さない */
+  if(def.key==="nmb48" && facts.nmbItems && facts.nmbItems.length){
+    facts.nmbItems.forEach(function(it){
+      rows+='<dt>'+esc(it.label)+'</dt><dd>'+esc(it.value)+'</dd>';
+    });
+  }
   /* 劇場情報: 会場名は元の会場欄にあるので出さず、住所等だけ残す */
   var vp=venueProfileFor(ev.venue||"");
   var vf=kgStageVenueShownFields(ev);
