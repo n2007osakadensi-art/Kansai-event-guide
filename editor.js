@@ -1726,7 +1726,7 @@ function normalizeTimeLabel(s) {
         area: payload.area || '', prefecture: payload.prefecture || '',
         category: payload.category || '', categories: [payload.category || ''].concat(payload.categories || []).filter(function (c) { return !!c; }).join('、'),
         price: payload.price || '', performers: (payload.performers || []).join('、'), performersNone: !!payload.performersNone,
-        description: descText, appearingMembers: payload.appearingMembers || '', absentMembers: payload.absentMembers || '', cancelledPerformers: payload.cancelledPerformers || '', imageUrl: (payload.importImageUrls || [])[0] || '', imageCount: (function(){ var seen={}; (payload.importImageUrls || []).forEach(function(u){ if(u) seen[u]=1; }); return Object.keys(seen).length + (payload.attachedImages || []).length; })(), imagesTouched: !!payload.imagesTouched,
+        description: descText, appearingMembers: payload.appearingMembers || '', absentMembers: payload.absentMembers || '', cancelledPerformers: payload.cancelledPerformers || '', imageUrl: (payload.importImageUrls || [])[0] || '', imageUrls: (payload.importImageUrls || []).slice(), attachedCount: (payload.attachedImages || []).length, baselineImageUrls: (function(){ if(prevEntry && prevEntry.ev && Array.isArray(prevEntry.ev.baselineImageUrls)) return prevEntry.ev.baselineImageUrls; try{ var cur0=(payload.kind==='edit' && window.KGEditorBridge && window.KGEditorBridge.getById)?window.KGEditorBridge.getById(payload.targetId):null; return cur0&&Array.isArray(cur0.imageUrls)?cur0.imageUrls.slice():[]; }catch(_){ return []; } })(), attachedDataUrls: (function(){ try{ return (typeof stagedImages!=='undefined'?stagedImages:[]).map(function(im){ return (im.small&&im.small.dataUrl)||im.dataUrl||''; }).filter(Boolean); }catch(_){ return []; } })(), imageCount: (function(){ var seen={}; (payload.importImageUrls || []).forEach(function(u){ if(u) seen[u]=1; }); return Object.keys(seen).length + (payload.attachedImages || []).length; })(), imagesTouched: !!payload.imagesTouched,
         linkWeb: payload.linkWeb || '', linkTicket: payload.linkTicket || '', linkX: payload.linkX || '', linkInstagram: payload.linkInstagram || '',
         organizerName: payload.organizerName || '', isFree: !!payload.isFree, priceClass: payload.priceClass || ''
       };
@@ -1737,8 +1737,8 @@ function normalizeTimeLabel(s) {
       if (payload.attachedImages && payload.attachedImages.length) {
         var keptImgs = [], imgBytes = 0;
         payload.attachedImages.forEach(function (im) {
-          var b = (im && im.b64) || '';
-          if (b && imgBytes + b.length <= 900000) { keptImgs.push({ name: im.name, mime: im.mime, b64: b }); imgBytes += b.length; }
+          var b = (im && (im.smallB64 || im.b64)) || '';
+          if (b && imgBytes + b.length <= 900000) { keptImgs.push({ name: im.name, mime: im.smallB64 ? 'image/jpeg' : im.mime, b64: b }); imgBytes += b.length; }
         });
         if (keptImgs.length) storedPayload.attachedImages = keptImgs;
         if (keptImgs.length < payload.attachedImages.length) storedPayload.attachNote = '添付画像' + payload.attachedImages.length + '枚中' + keptImgs.length + '枚だけ再送用に保持（端末容量上限）';
@@ -1972,7 +1972,7 @@ function normalizeTimeLabel(s) {
        （不明なまま送ると、ガイド側の既存の印を消してしまうため） */
     if ($('ke-kind').value === 'new' || keTbaKnown) payload.detailsTba = $('ke-tba').checked;
     if (attachFailed && attachFailed.length) {
-      payload.attachedImages = attachFailed.slice(0, 30).map(function (im) { return { name: im.name, mime: im.mime, b64: im.b64 }; });
+      payload.attachedImages = attachFailed.slice(0, 30).map(function (im) { return { name: im.name, mime: im.mime, b64: im.b64, smallB64: (im.small && im.small.b64) || '' }; });
       payload.imagesTouched = true;
       if (attachFailed.length > 30) payload.attachNote = '添付画像' + attachFailed.length + '件中30件のみ同梱（上限30枚）';
     }
@@ -2057,6 +2057,7 @@ function normalizeTimeLabel(s) {
     }
     if (lines('ke-images').length > 30) warns.push('画像が' + lines('ke-images').length + '枚あります。送信されるのは先頭30枚までです（31枚目以降は送られません）。');
     if (stagedImages.length > 30) warns.push('添付画像が' + stagedImages.length + '枚あります。送信されるのは30枚までです。');
+    if (lines('ke-images').length + stagedImages.length > 30) warns.push('画像はURL欄と添付の合計で30枚までです（現在合計' + (lines('ke-images').length + stagedImages.length) + '枚）。30枚を超える分は登録されません。');
     if ($('ke-kind').value === 'new' && date < keTodayStr()) warns.push('過去の日付（' + date + '）です。');
     if ($('ke-kind').value === 'new') {
       var cands2 = (window.KGEditorBridge && window.KGEditorBridge.findOnDate) ? window.KGEditorBridge.findOnDate(date) : [];
@@ -2350,8 +2351,15 @@ function normalizeTimeLabel(s) {
       if (r.title !== pev.title || r.date !== pev.date || (r.venue || '') !== (pev.venue || '')) return false;
       if (pev.timeLabel && r.timeLabel != null && tKey(r.timeLabel) !== tKey(pev.timeLabel)) return false;
       if (pev.price && r.price != null && pKey(r.price) !== pKey(pev.price)) return false;
-      var wantImg = (pev.importImageUrls && pev.importImageUrls.length) || (pev.attachedImages && pev.attachedImages.length) || pev.imagesTouched;
-      if (wantImg && r.imageUrl != null && !r.imageUrl) return false;
+      if (pev.imagesTouched) {
+        var expUrls = Array.isArray(pev.imageUrls) ? pev.imageUrls : [];
+        var baseUrls = Array.isArray(pev.baselineImageUrls) ? pev.baselineImageUrls : [];
+        var wantCount = (typeof pev.imageCount === 'number') ? pev.imageCount : expUrls.length;
+        if (wantCount === 0) { if (r.imageUrl) return false; }
+        else if (!r.imageUrl) return false;
+        else if (expUrls.length && expUrls[0] && baseUrls[0] && expUrls[0] !== baseUrls[0] && r.imageUrl === baseUrls[0]) return false;
+        else if (!expUrls.length && baseUrls[0] && r.imageUrl === baseUrls[0]) return false;
+      }
       return true;
     }
     if (entry.kind === 'edit') {
@@ -2526,6 +2534,9 @@ function normalizeTimeLabel(s) {
         stagedBytes += sm.b64.length;
       }
     });
+    st.imagesTouched = !!imagesTouched;
+    st.stagedExpected = (typeof stagedImages !== 'undefined' ? stagedImages.length : 0);
+    if (st.staged.length < st.stagedExpected) st.stagedDropped = true;
     st.keEndAuto = keEndAutoValue; st.keStartAuto = keStartAutoValue;
     return st;
   }
@@ -2538,12 +2549,13 @@ function normalizeTimeLabel(s) {
     if (st.source) $('ke-source').value = st.source;
     keEndAutoValue = st.keEndAuto || ''; keStartAutoValue = st.keStartAuto || '';
     if (st.ttStages && st.ttStages.length) ttWriteStages(st.ttStages); else ttWriteStages(ttStagesFromRows(st.tt || []));
-    imagesTouched = !!((st.fields || {})['ke-images'] || '').trim();
+    imagesTouched = (typeof st.imagesTouched === 'boolean') ? st.imagesTouched : !!((st.fields || {})['ke-images'] || '').trim();
     if (Array.isArray(st.staged)) {
       stagedImages = st.staged.map(function (im) { var du = im.dataUrl || ('data:' + (im.mime || 'image/jpeg') + ';base64,' + im.b64); return { name: im.name, mime: im.mime || 'image/jpeg', b64: im.b64, dataUrl: du, small: { b64: im.b64, dataUrl: du } }; });
       if (typeof renderStaged === 'function') renderStaged();
       if (stagedImages.length) imagesTouched = true;
     }
+    if (st.stagedDropped) { try { status('下書きの添付画像の一部は端末容量上限で保持できていません。必要な画像は再添付してください。'); } catch (_) {} }
     loadedEventId = ''; ttTouched = true; noteTouched = true;
     syncChipsFromFields(); applyPerfNoneLock(); perfPreview(); imgPreview(); updatePcAuto(); keDateCheck(); openFilledSections(); renderRelChips(); jumpProgress(); buildVenueRows(); buildTicketRows();
   }
@@ -4569,8 +4581,14 @@ function normalizeTimeLabel(s) {
       img.src = url;
     });
   }
+  var keStagedChain = Promise.resolve();
   function stageImageFile(file) {
-    if (!file || !/^image\//.test(file.type)) return;
+    /* 複数選択でも選択順のまま積む（読込完了順でメイン画像が入れ替わらない） */
+    keStagedChain = keStagedChain.then(function () { return stageImageFileInner(file); }).catch(function () {});
+    return keStagedChain;
+  }
+  function stageImageFileInner(file) {
+    if (!file || !/^image\//.test(file.type)) return Promise.resolve();
     if (stagedImages.length >= 30) { keImgStatus('添付画像は30枚までです（上限を超えた分は添付されません）。'); return; }
     var needConvert = /heic|heif|avif|svg/i.test(file.type) || /\.(heic|heif|avif|svg)$/i.test(file.name || '');
     var reader = new FileReader();
@@ -4591,14 +4609,22 @@ function normalizeTimeLabel(s) {
       scheduleDraftSave();
       keImgStatus('画像を添付しました（送信時に一緒に送られます）。');
     };
-    reader.onerror = function () { keImgStatus('画像を読み取れませんでした：' + (file.name || '')); };
-    reader.readAsDataURL(file);
+    return new Promise(function (resolve) {
+      var origOnload = reader.onload;
+      reader.onload = async function () { try { await origOnload(); } catch (_) {} resolve(); };
+      reader.onerror = function () { keImgStatus('画像を読み取れませんでした：' + (file.name || '')); resolve(); };
+      reader.readAsDataURL(file);
+    });
   }
   async function uploadStagedImage(simg, useSmall) {
     var body = (useSmall && simg.small)
       ? { kind: 'imageUpload', name: simg.name, mime: 'image/jpeg', b64: simg.small.b64, token: window.kgAdminToken ? window.kgAdminToken() : (cfg.uploadToken || '') }
       : { kind: 'imageUpload', name: simg.name, mime: simg.mime, b64: simg.b64, token: window.kgAdminToken ? window.kgAdminToken() : (cfg.uploadToken || '') };
-    var r = await fetch(cfg.uploadEndpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) });
+    var ctl = ('AbortController' in window) ? new AbortController() : null;
+    var tm = ctl ? setTimeout(function () { ctl.abort(); }, 25000) : null;
+    var r;
+    try { r = await fetch(cfg.uploadEndpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined }); }
+    finally { if (tm) clearTimeout(tm); }
     var j = await r.json();
     if (j && j.ok && j.url) return j.url;
     throw new Error('upload');

@@ -3284,7 +3284,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1187';
+  window.__kgShell='v1188';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -11652,8 +11652,9 @@ window.__kgOwnSaveTimers=[];
 window.kgAfterOwnSave=function(){
   window.__kgDataAt=0;
   window.__kgOwnSaveTimers.forEach(function(t){ clearTimeout(t); });
+  lastImgRefresh=0;
   window.__kgOwnSaveTimers=[45000, 120000, 240000].map(function(ms){
-    return setTimeout(function(){ if(navigator.onLine) startNetworkLoad(true); }, ms);
+    return setTimeout(function(){ if(navigator.onLine){ startNetworkLoad(true); lastImgRefresh=0; refreshEventImages(); } }, ms);
   });
 };
 function kgTryReconnectRefresh(minAgeMin){
@@ -11728,12 +11729,16 @@ function loadEventImages(){
   return eventImagesLoading;
 }
 function eventImageList(ev){
+  if(ev && Array.isArray(ev._pendingImageUrls)) return ev._pendingImageUrls.filter(function(u){ return typeof u==="string" && !!u; });
   var list=eventImages[String(ev.id)];
   if(Array.isArray(list)){
     var urls=list.filter(function(u){ return typeof u==="string" && !!u; });
     /* 統合リストが1枚だけのときは、より新しい imageUrl を優先する（v1024。
        同梱1枚が差し替え後の imageUrl を上書きしていた117件対策） */
     if(urls.length===1 && ev.imageUrl && urls[0]!==ev.imageUrl) return [ev.imageUrl];
+    /* 複数枚でも、シート最新メイン(imageUrl)が一覧に無い場合は旧一覧が
+       差替後のメインを隠している。先頭だけ最新メインへ置き換える */
+    if(urls.length>1 && ev.imageUrl && urls.indexOf(ev.imageUrl)<0) return [ev.imageUrl].concat(urls.slice(1));
     if(urls.length) return urls;
   }
   return ev.imageUrl?[ev.imageUrl]:[];
@@ -16219,9 +16224,9 @@ function kgPendingStatus(p){
     if(!pendMembersMatch(base,f)) diff.push("メンバー・欠席・キャンセル");
     if(typeof base.startMin==="number" && typeof f.startMin==="number" && base.startMin!==f.startMin) diff.push("開始時刻");
     if(typeof base.endMin==="number" && typeof f.endMin==="number" && base.endMin!==f.endMin) diff.push("終了時刻");
-    if(f.imagesTouched && f.imageCount>0){
+    if(f.imagesTouched && !pendImageOk(base,f)){
       var _n=0; try{ _n=eventImageList(base).length; }catch(e){ _n=base.imageUrl?1:0; }
-      if(_n<f.imageCount) diff.push("画像（シート"+_n+"枚／送信"+f.imageCount+"枚）");
+      diff.push("画像（シート"+_n+"枚／送信"+(f.imageCount||0)+"枚）");
     }
     if(!diff.length) return {state:"checking", label:"確認中（主要項目は反映済み）", reason:"タイトル・日付・会場・時刻・料金・出演者はシートと一致しています。詳細・画像の確認が終わると自動で外れます", next:"自動で再確認します"};
     return {state:(resendN>=3?"stuck":"waiting"), label:"未反映（変更）", reason:"シート側と違う項目："+diff.join("・"), next:nextTxt};
@@ -16314,6 +16319,7 @@ function kgPendingRender(body){
       +'<div style="font-size:12.5px;color:var(--muted)">'+esc((p.ev&&p.ev.date)||"")+' '+esc((p.ev&&p.ev.venue)||"")+'／送信 '+(d.getMonth()+1)+'/'+d.getDate()+' '+("0"+d.getHours()).slice(-2)+':'+("0"+d.getMinutes()).slice(-2)+'</div>'
       +'<div style="font-size:12px;color:var(--muted);margin-top:2px">'+esc(st.reason)+'</div>'
       +'<div style="font-size:12px;color:var(--muted);margin-top:2px">次：'+esc(st.next)+'</div>'
+      +((p.payload&&p.payload.attachNote)? '<div style="font-size:12px;color:#b26a00;margin-top:2px">'+esc(p.payload.attachNote)+'。画像の再添付が必要な場合があります</div>' : '')
       +(p.resendCount? '<div style="font-size:12px;color:var(--muted);margin-top:2px">自動再送 '+p.resendCount+'回'+(p.lastResendError? '／直近の失敗: '+esc(p.lastResendError) : '')+'</div>' : '')
       +'<div style="display:flex;gap:6px;align-items:center;margin-top:5px;flex-wrap:wrap"><span style="font-size:12.5px;font-weight:800;color:'+(st.state==="done"?"#1a7f37":st.state==="stuck"?"#b92b37":st.state==="checking"?"#555":"#b26a00")+'">'+esc(st.label)+'</span>'
       +(p.targetId? '<button type="button" data-pend-open="'+esc(String(p.targetId))+'" style="min-height:34px">開く</button><button type="button" data-pend-edit="'+esc(String(p.targetId))+'" style="min-height:34px">編集</button>' : "")
@@ -20869,7 +20875,7 @@ function pendingEventObject(p){
     venue:f.venue||"", sheetVs:f.venueSpaceNote||"", area:f.area||"", prefecture:f.prefecture||"",
     category:f.category||"", categories:f.categories||"", price:f.price||"", performers:f.performers||"", performersNone:!!f.performersNone,
     description:f.description||"", linkWeb:f.linkWeb||"", linkTicket:f.linkTicket||"", linkX:f.linkX||"",
-    linkInstagram:f.linkInstagram||"", organizerName:f.organizerName||"", imageUrl:f.imageUrl||"",
+    linkInstagram:f.linkInstagram||"", organizerName:f.organizerName||"", imageUrl:((Array.isArray(f.imageUrls)&&f.imageUrls[0])||(Array.isArray(f.attachedDataUrls)&&f.attachedDataUrls[0])||f.imageUrl||""), _pendingImageUrls:(f.imagesTouched? ((Array.isArray(f.imageUrls)?f.imageUrls:[]).concat(Array.isArray(f.attachedDataUrls)?f.attachedDataUrls:[])) : undefined),
     appearingMembers:(f.appearingMembers!=null?f.appearingMembers:((p.payload||{}).appearingMembers||"")),
     absentMembers:(f.absentMembers!=null?f.absentMembers:((p.payload||{}).absentMembers||"")),
     cancelledPerformers:(f.cancelledPerformers!=null?f.cancelledPerformers:((p.payload||{}).cancelledPerformers||"")),
@@ -20887,6 +20893,7 @@ function pendingOverlayObject(base, p){
   Object.keys(base).forEach(function(k){ out[k]=base[k]; });
   ["title","date","dateEnd","timeLabel","startMin","endMin","venue","sheetVs","area","prefecture","category","categories","price","performers","performersNone","description","linkWeb","linkTicket","linkX","linkInstagram","organizerName","imageUrl","appearingMembers","absentMembers","cancelledPerformers","_freeSheet","_pcSheet"].forEach(function(k){ out[k]=ev[k]; });
   out.id=base.id;
+  if(Array.isArray(ev._pendingImageUrls)) out._pendingImageUrls=ev._pendingImageUrls;
   out._perfList=ev._perfList;
   out._pending=true;
   out._pendingState=ev._pendingState;
@@ -20920,10 +20927,28 @@ function pendVenueMatch(a,b){
 function pendPriceKey(x){ var t=String(x==null? "":x); try{ t=t.normalize("NFKC"); }catch(e){} return t.replace(/[,，\s円¥￥]/g,"").replace(/[～〜~]/g,"~"); }
 function pendTimeKey(x){ return pendNormText(x).replace(/(開場|開演|終演|START|start|OPEN|open)/g,"").replace(/[\s／/|｜・:：]/g,"").replace(/[～〜~]/g,"~"); }
 function pendImageOk(sheetEv, f){
-  if(!f || !f.imagesTouched || !(f.imageCount>0)) return true;
+  if(!f || !f.imagesTouched) return true;
   if(typeof eventImagesLoaded!=="undefined" && !eventImagesLoaded) return false;
-  var n=0; try{ n=eventImageList(sheetEv).length; }catch(e){ n=sheetEv.imageUrl?1:0; }
-  return n>=f.imageCount;
+  var sheetUrls=[]; try{ sheetUrls=eventImageList(sheetEv).slice(); }catch(e){ sheetUrls=sheetEv.imageUrl?[sheetEv.imageUrl]:[]; }
+  var want=(typeof f.imageCount==="number")?f.imageCount:0;
+  /* 全削除はシート側も0枚のときだけ反映済み（枚数だけの旧判定は
+     差替・削除を即反映済みにして古画像へ戻していた） */
+  if(want===0) return sheetUrls.length===0 && !sheetEv.imageUrl;
+  if(sheetUrls.length!==want) return false; /* 差替・削除は枚数一致まで反映済みにしない */
+  var exp=Array.isArray(f.imageUrls)?f.imageUrls.filter(Boolean):[];
+  var base=Array.isArray(f.baselineImageUrls)?f.baselineImageUrls.filter(Boolean):[];
+  if(exp.length){
+    var allIn=exp.every(function(u){ return sheetUrls.indexOf(u)>=0; });
+    if(allIn) return true;
+    /* GAS側でURLが再ホスト・正規化されると文字列は変わる。その場合は
+       送信前の基準から変わっていること＋枚数充足で判定する */
+    if(base.length && sheetUrls.join("\n")!==base.join("\n")) return true;
+    if(!base.length && sheetEv.imageUrl && exp.indexOf(sheetEv.imageUrl)<0 && sheetUrls.length>=want) return false;
+    return false;
+  }
+  /* 添付のみ: 基準と同一のままなら未適用 */
+  if(base.length && sheetUrls.join("\n")===base.join("\n")) return false;
+  return true;
 }
 function pendingReflectedIn(sheetEv, f){
   if(!sheetEv) return false;
@@ -39294,8 +39319,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1187"></script>
-<script src="editor-config.js?v=1187"></script>
+<script src="account.js?v=1188"></script>
+<script src="editor-config.js?v=1188"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -39341,10 +39366,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1187"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1188"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1187"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1188"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
