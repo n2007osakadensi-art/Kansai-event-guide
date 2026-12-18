@@ -978,7 +978,15 @@
      本体の updatedAt 競合で、公開設定だけが巻き戻らないようにするため */
   function kgPubPick(a,b){
     var aa=(a && Number(a.pubAt))||0, bb=(b && Number(b.pubAt))||0;
-    if(!aa && !bb) return null;
+    /* 明示操作（pubAtあり）は、サーバー復元等の非明示状態に必ず勝つ。
+       どちらも非明示なら、公開中と分かっている側を消さない（v1155） */
+    if(aa && !bb) return a;
+    if(bb && !aa) return b;
+    if(!aa && !bb){
+      if(a && a.pubOn) return a;
+      if(b && b.pubOn) return b;
+      return null;
+    }
     return aa>=bb? a : b;
   }
   function kgPubApply(row, src){

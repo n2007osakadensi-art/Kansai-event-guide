@@ -3087,7 +3087,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1154';
+  window.__kgShell='v1155';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -10365,9 +10365,11 @@ async function calStoreLoad(force){
     var pubRestored=false, listRestored=false;
     Object.keys(calStorePublishedSrc).forEach(function(srcId){
       var row=calPubRowOf(srcId);
-      if(row && (!row.pubOn || row.pubId!==calStorePublishedSrc[srcId])){
+      /* 明示的に取り消した記録（pubAtあり・pubOnなし）は復元で上書きしない。
+         サーバーに残っている分はボタン表示（公開中・取り消す）で実態を示す。
+         復元では pubAt を進めない（進めると同期で他端末の明示操作に勝ってしまう） */
+      if(row && !(row.pubAt && !row.pubOn) && (!row.pubOn || row.pubId!==calStorePublishedSrc[srcId])){
         row.pubId=calStorePublishedSrc[srcId]; row.pubOn=1;
-        if(!row.pubAt) row.pubAt=Date.now();
         if(myCalendars.indexOf(row)>=0) pubRestored=true; else listRestored=true;
       }
     });
@@ -10510,8 +10512,15 @@ async function calStoreTogglePublish(calId){
   var cal=null; myCalendars.forEach(function(c){ if(c.id===calId) cal=c; });
   if(!cal) return;
   /* v1128: 押し直しで重複公開しないよう、公開前にサーバー側を再確認する */
-  await calStoreLoad(true);
+  var kgLoaded=await calStoreLoad(true);
   var pubId=calPubIdOf(calId);
+  /* 表示だけ公開中でサーバーに実体が無い（他端末で取り消し済み等）場合は、
+     再公開せず表示を実態へ直す（v1155） */
+  if(kgLoaded && !calStorePublishedSrc[calId] && kgPubOf(cal)){
+    kgPubSet(cal, "", false); saveMyCalendars(); calMgrRender();
+    toast("サーバー側に公開が無かったため、表示を未公開に直しました");
+    return;
+  }
   try{
     if(pubId){
       await window.kgTabStore.unpublish(pubId);
@@ -10535,8 +10544,13 @@ async function calStoreTogglePublish(calId){
 async function listStoreTogglePublish(listId){
   if(!window.kgTabStore){ toast("ストアに接続できませんでした"); return; }
   var l=findList(listId); if(!l) return;
-  await calStoreLoad(true);
+  var kgLoaded2=await calStoreLoad(true);
   var pubId=calPubIdOf(listId);
+  if(kgLoaded2 && !calStorePublishedSrc[listId] && kgPubOf(l)){
+    kgPubSet(l, "", false); saveMyLists(); renderListsBar();
+    toast("サーバー側に公開が無かったため、表示を未公開に直しました");
+    return;
+  }
   try{
     if(pubId){
       await window.kgTabStore.unpublish(pubId);
@@ -37837,7 +37851,7 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1128"></script>
+<script src="account.js?v=1155"></script>
 <script src="editor-config.js?v=1085"></script>
 <script src="./pwa-ui.js"></script>
 <script>
