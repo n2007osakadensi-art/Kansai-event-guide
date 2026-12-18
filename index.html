@@ -1862,10 +1862,11 @@
   body.kg-stage-top[data-kg-genre="nmb48"] .kg-stage-top-tabs button[aria-selected="true"]{color:#8e0e4f}
   body.kg-stage-top .kg-stage-top-tabs .kg-top-sep{flex:0 0 auto;align-self:center;width:1px;height:22px;background:rgba(255,255,255,.35)}
   .genre-hero .stage-head-fold{display:flex;width:100%;min-height:44px;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding:10px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.65);background:rgba(255,255,255,.12);color:#fff;font-weight:800;font-size:13.5px;text-align:left;touch-action:manipulation;box-sizing:border-box;cursor:pointer}
-  .genre-hero.kg-head-folded .stage-stats,
+  /* v1166: 既定は閉じた状態。閉じても件数（開催予定・開催中／本日公演中／
+     今週開幕／千秋楽間近）と面タブ（公演／劇場／劇団／俳優・女優／月別）は
+     出したままにする（Kota指示 2026-12-18） */
   .genre-hero.kg-head-folded .stage-mast .stage-nav,
   .genre-hero.kg-head-folded .stage-search,
-  .genre-hero.kg-head-folded .stage-tabs,
   .genre-hero.kg-head-folded .stage-find,
   .genre-hero.kg-head-folded .stage-shelf{display:none!important}
   .stage-card{content-visibility:auto;contain-intrinsic-size:auto 200px}
@@ -1908,10 +1909,8 @@
        カテゴリ等のタブ・ボタン・探し方・特集棚）を折りたためる。
        閉じても現在の選択は開閉ボタンに表示する。PC(700px以上)は不変 */
     .genre-hero .stage-head-fold{display:flex;width:100%;min-height:44px;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding:10px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.65);background:rgba(255,255,255,.12);color:#fff;font-weight:800;font-size:13.5px;text-align:left;touch-action:manipulation;box-sizing:border-box}
-    .genre-hero.kg-head-folded .stage-stats,
     .genre-hero.kg-head-folded .stage-mast .stage-nav,
     .genre-hero.kg-head-folded .stage-search,
-    .genre-hero.kg-head-folded .stage-tabs,
     .genre-hero.kg-head-folded .stage-find,
     .genre-hero.kg-head-folded .stage-shelf{display:none}
   }
@@ -3140,7 +3139,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1165';
+  window.__kgShell='v1166';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -34712,7 +34711,7 @@ var KG_GENRE_SUMMARIES=[
 ];
 var genreKey="stage", genreMonth="all", genreFocus="all", genreTab="shows";
 var genreFilterOpen=false;
-var kgStageHeadFold=null; /* null=未操作（NMB48は閉じた状態、他は開いた状態が既定） */
+var kgStageHeadFold=null; /* null=未操作（全ジャンルとも閉じた状態が既定 v1166） */
 var kgStageHeadFoldGenre="";
 var genreQuery="", genreArea="all", genreSubArea="all", genreCat="all", genreDate="", genrePrice="all", genreVenueFilter="", genreTheater="", genreCast="", genreReturnView="home";
 function kgGenreDef(key){
@@ -36373,7 +36372,7 @@ function renderGenreChrome(){
   var site=document.getElementById("genreSite");
   if(!site) return;
   if(kgStageHeadFoldGenre!==def.key){ kgStageHeadFoldGenre=def.key; kgStageHeadFold=null; }
-  var kgHeadFolded=(kgStageHeadFold===null? def.key==="nmb48" : kgStageHeadFold);
+  var kgHeadFolded=(kgStageHeadFold===null? true : kgStageHeadFold);
   var sig=def.key+"|"+(kgHeadFolded?1:0)+"|"+(genreFilterOpen?1:0)+"|"+genreMonth+"|"+genreFocus+"|"+genreArea+"|"+genreSubArea+"|"+genreCat+"|"+genreDate+"|"+genreQuery+"|"+genrePrice+"|"+genreVenueFilter+"|"+genreTheater+"|"+genreCast+"|"+genreTab+"|"+today+"|"+allEvents.length+"|"+(window.__kgDataAt||0)+"|"+(showEnded?1:0);
   var kgGenreFocusRestore=(document.activeElement && document.activeElement.id==="genreSearchInput")
     ? {start:document.activeElement.selectionStart, end:document.activeElement.selectionEnd} : null;
@@ -36648,6 +36647,8 @@ function renderGenreChrome(){
         genre:prof? genrePath(parts.form, parts.sub) : "",
         address:prof? String(prof.ad||"") : "",
         access:prof? String(prof.ac||"") : "",
+        capacity:prof? String(prof.cp||"") : "",
+        website:prof? String(prof.ws||"") : "",
         total:mineCnt? mineCnt.total : 0,
         ongoing:mineCnt? mineCnt.ongoing : 0,
         hasProfile:!!prof
@@ -36663,7 +36664,7 @@ function renderGenreChrome(){
       })[0];
       if(!ev0) return;
       theaterEntries.push({name:stripVenueSuffix(ev0.venue||key), venueKey:ev0.venue||key,
-        prefecture:ev0.prefecture||"", area:ev0.area||"", genre:"", address:"", access:"",
+        prefecture:ev0.prefecture||"", area:ev0.area||"", genre:"", address:"", access:"", capacity:"", website:"",
         total:mineByVenue[key].total, ongoing:mineByVenue[key].ongoing, hasProfile:false});
     });
     var venueGroups=kgGenreVenueGroups(theaterEntries);
@@ -36685,11 +36686,13 @@ function renderGenreChrome(){
             + '<span class="stage-venue-name">'+esc(v.name)+'</span>'
             + (v.genre? '<span class="stage-venue-meta">'+esc(v.genre)+'</span>' : "")
             + ((v.address||v.access)? '<span class="stage-venue-meta">'+esc([v.address, v.access].filter(Boolean).join(" ・ "))+'</span>' : "")
+            + (v.capacity? '<span class="stage-venue-meta">収容人数 '+esc(v.capacity)+'</span>' : "")
             + '<span class="stage-venue-counts">公演中 '+v.ongoing.toLocaleString()+'件 ・ 開催予定・開催中 '+v.total.toLocaleString()+'件</span>'
             + '<span class="stage-venue-actions">'
             + '<button type="button" data-stage-theater="'+esc(v.venueKey)+'">劇場ページ</button>'
             + '<button type="button" data-stage-venue="'+esc(v.venueKey)+'">会場プロフィール</button>'
             + '<button type="button" data-genre-venue-filter="'+esc(v.venueKey)+'">この劇場の公演だけ</button>'
+            + (v.website? '<a href="'+esc(v.website)+'" target="_blank" rel="noopener" style="border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:800;text-decoration:none">公式サイト</a>' : "")
             + '</span></div>';
         });
         h+='</div>';
@@ -36869,7 +36872,7 @@ function renderGenreChrome(){
       try{ history.pushState(null,"",location.pathname+location.search+kgStageHashFor(genreKey,"")); }catch(err){}
       render(); window.scrollTo(0,0); return;
     }
-    if(e.target.closest("[data-stage-head-fold]")){ kgStageHeadFold=!(kgStageHeadFold===null? genreKey==="nmb48" : kgStageHeadFold); kgGenreSiteSig=""; render(); return; }
+    if(e.target.closest("[data-stage-head-fold]")){ kgStageHeadFold=!(kgStageHeadFold===null? true : kgStageHeadFold); kgGenreSiteSig=""; render(); return; }
     if(e.target.closest("[data-genre-filter-toggle]")){ genreFilterOpen=!genreFilterOpen; kgGenreSiteSig=""; render(); return; }
     var rm=e.target.closest("[data-genre-remove]");
     if(rm){
