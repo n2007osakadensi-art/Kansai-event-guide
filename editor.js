@@ -1123,13 +1123,37 @@
      住所が無い会場は、市区町村→都道府県の対応表（住所のある会場から自動生成。同じ市区町村名が
      複数の府県に出るものは誤入力防止のため使わない）で補う */
   var muniPrefMap = null;
+  /* 別名 al の市町村サフィックス（2026-12-19）: 2026-12-10 会場キー名前のみ化で
+     キー末尾のサフィックスが消えたため、旧キー（別名）からもエリアを導く */
+  function aliasMuniOf(prof) {
+    var best = '';
+    ((prof && prof.al) || []).forEach(function (a) {
+      var m = /（([^（）]+)）\s*$/.exec(String(a || ''));
+      if (m && /^(?:.+市.+区|.+[市区町村郡])$/.test(m[1]) && m[1].length > best.length) best = m[1];
+    });
+    return best;
+  }
+  function addrMuniOf(ad) {
+    var t = String(ad || '').replace(/^〒?\s*\d{3}-\d{4}\s*/, '').trim()
+      .replace(/^(大阪府|京都府|兵庫県|滋賀県|奈良県|和歌山県)/, '');
+    var m = /^(.+?市.+?区|.+?[市区町村郡])/.exec(t);
+    return m ? m[1] : '';
+  }
   function buildMuniPrefMap() {
     var sets = {};
+    var prefFull2 = { '大阪': '大阪府', '京都': '京都府', '兵庫': '兵庫県', '奈良': '奈良県', '滋賀': '滋賀県', '和歌山': '和歌山県' };
     Object.keys(venueProfByKey).forEach(function (k) {
+      var pp = venueProfByKey[k] || {};
+      var aa = pp.ad ? /(大阪府|京都府|兵庫県|滋賀県|奈良県|和歌山県)/.exec(String(pp.ad)) : null;
+      var pref = (aa && aa[1]) || prefFull2[String(pp.pr || '').trim()] || String(pp.pr || '').trim();
+      if (!/^(大阪府|京都府|兵庫県|滋賀県|奈良県|和歌山県)$/.test(pref)) return;
       var mm = /（([^（）]+)）\s*$/.exec(k);
-      var pp = venueProfByKey[k];
-      var aa = pp && pp.ad ? /^(大阪府|京都府|兵庫県|滋賀県|奈良県|和歌山県)/.exec(String(pp.ad)) : null;
-      if (mm && aa) { (sets[mm[1]] = sets[mm[1]] || {})[aa[1]] = 1; }
+      [mm && mm[1], aliasMuniOf(pp), addrMuniOf(pp.ad)].forEach(function (cand) {
+        if (!cand) return;
+        (sets[cand] = sets[cand] || {})[pref] = 1;
+        var city = cand.replace(/市.+区$/, '市');
+        if (city !== cand) (sets[city] = sets[city] || {})[pref] = 1;
+      });
     });
     muniPrefMap = {};
     Object.keys(sets).forEach(function (m) { var ps = Object.keys(sets[m]); if (ps.length === 1) muniPrefMap[m] = ps[0]; });
@@ -1144,7 +1168,7 @@
       pref = pm ? pm[1] : '';
     }
     var m = /（([^（）]+)）\s*$/.exec(String(key || ''));
-    var area = String(prof.ar || '').trim() || (m ? m[1] : '');
+    var area = String(prof.ar || '').trim() || (m ? m[1] : '') || aliasMuniOf(prof);
     if (!area && ad) {
       var rest = pref && ad.indexOf(pref) >= 0 ? ad.slice(ad.indexOf(pref) + pref.length) : ad;
       var am = /^(.+?市.+?区|.+?[市区町村])/.exec(rest);
@@ -1152,17 +1176,17 @@
     }
     if (!pref && area) {
       if (!muniPrefMap) buildMuniPrefMap();
-      pref = muniPrefMap[area] || '';
+      pref = muniPrefMap[area] || muniPrefMap[area.replace(/市.+区$/, '市')] || '';
     }
     return { area: area, prefecture: pref };
   }
   function applyVenueArea(key) {
     var d = venueAreaPref(key);
-    var changed = key !== lastResolvedVenue;
+    /* 導出が空のときは既存入力・手入力を消さない（2026-12-19）。
+       会場を選び直しただけで入っていたエリア・府県が消える事故の防止。
+       不一致は保存側GASの導出でそろえる */
     if (d.area) $('ke-area').value = d.area;
-    else if (changed) $('ke-area').value = '';
     if (d.prefecture) $('ke-pref').value = d.prefecture;
-    else if (changed) $('ke-pref').value = '';
     lastResolvedVenue = key;
     return d;
   }
@@ -1939,6 +1963,12 @@ function normalizeTimeLabel(s) {
        同じ流れ）。過去日・重複候補・会場の表記ゆれを警告としてまとめ、
        要約と一緒に確認パネルへ出す。「この内容で保存する」で送信される */
     var warns = [];
+    /* エリア・府県空欄の警告（2026-12-19）: 会場から導出を試みたうえで、
+       空欄なら知らせるだけ（保存は止めない） */
+    brushVenueInput();
+    if (!$('ke-area').value.trim() || !$('ke-pref').value) {
+      warns.push('エリア・府県が空欄です。会場から自動入力できませんでした。このまま保存できますが、地域の絞り込みに出ない場合があります。');
+    }
     if (lines('ke-images').length > 30) warns.push('画像が' + lines('ke-images').length + '枚あります。送信されるのは先頭30枚までです（31枚目以降は送られません）。');
     if (stagedImages.length > 30) warns.push('添付画像が' + stagedImages.length + '枚あります。送信されるのは30枚までです。');
     if ($('ke-kind').value === 'new' && date < keTodayStr()) warns.push('過去の日付（' + date + '）です。');
