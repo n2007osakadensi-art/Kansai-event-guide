@@ -126,7 +126,7 @@
     '<div id="ke-pick-list"></div>' +
     '<p><button id="ke-load" type="button">現在の内容を読み込む（修正のとき）</button></p>' +
     '<p><button id="ke-duplicate" type="button">複製して新規作成（修正のとき）</button> <button id="ke-delete" type="button" style="color:#b92b37">このイベントを削除する（修正のとき）</button></p>' +
-    '<p class="mini" id="ke-delete-note" style="display:none;color:#b92b37;font-weight:700">削除は取り消せません。もう一度「このイベントを削除する」を押すと送信されます。</p>' +
+    '<p class="mini" id="ke-delete-note" style="display:none;color:#b92b37;font-weight:700">削除は取り消せません。多重掲載の整理では、残す生存レコードが別に掲載されていることを先に確認してください（全件消すと公演自体が消えます）。もう一度「このイベントを削除する」を押すと送信されます。</p>' +
     '<div id="ke-days-box" style="border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0">' +
     '<p style="font-weight:700;margin:0 0 4px">日程の複製・日別に分割（管理者のみ・修正のとき）</p>' +
     '<p class="mini" style="margin:0 0 8px">複製は、この公演を別の日付へそのまま複製します。分割は、期間イベントを日ごとの公演に分けます（初日はこの公演を直し、残りは新規作成され、全日程が関連イベントとして結ばれます）。</p>' +
@@ -2069,13 +2069,15 @@ function normalizeTimeLabel(s) {
       var timer = ctl ? setTimeout(function () { ctl.abort(); }, 25000) : null;
       var okSend = await kgSendPayload(payload, ctl);
       if (timer) clearTimeout(timer);
-      if (okSend) { savePending(payload); sentOk = true; status('送信しました。確認のうえガイドへ反映されます。この端末では「反映待ち」として、送信した内容をそのまま表示しています。' + (attachShrunk ? ' ※添付画像' + attachShrunk + '枚は容量制限のため画質を落として保存しました（ゲートウェイ接続後は元の画質で保存できます）。' : '') + (attachDropped ? (cfg.uploadEndpoint ? ' ※添付画像' + attachDropped + '枚は同梱上限を超えたため送れませんでした。' : ' ※添付画像' + attachDropped + '枚は容量制限で送れませんでした（画像URLで入れるか、ゲートウェイ設置後に貼り付けで送れます）。') : '')); keScheduleAutoVerify(payload); }
+      if (okSend) { savePending(payload); sentOk = true; status('送信を受け付けました。まだ保存完了ではありません。シートへ届いて読み戻せるまで「反映待ち」として保持し、下書きも消しません。確認が終わるまで編集ページを閉じないでください。' + (attachShrunk ? ' ※添付画像' + attachShrunk + '枚は容量制限のため画質を落として保存しました（ゲートウェイ接続後は元の画質で保存できます）。' : '') + (attachDropped ? (cfg.uploadEndpoint ? ' ※添付画像' + attachDropped + '枚は同梱上限を超えたため送れませんでした。' : ' ※添付画像' + attachDropped + '枚は容量制限で送れませんでした（画像URLで入れるか、ゲートウェイ設置後に貼り付けで送れます）。') : '')); keScheduleAutoVerify(payload); }
       else { var sendErr = (window.__kgLastSend && window.__kgLastSend.error) || ''; status(sendErr ? ('送信できませんでした：' + sendErr) : '送信できませんでした。時間をおいてお試しください。'); }
     } catch (e) { status('送信の確認ができませんでした（受付からの応答がありませんでした）。受付に届いている場合があるので、少し時間をおき、届いていないときだけ再送してください。'); }
     finally { keSetSending(false); }
     } catch (e2) { keSetSending(false); throw e2; }
     if (sentOk) {
-      clearDraft();
+      /* 保存完了はシート読み戻し確認後（2026-12-19事故対策）。
+         受付時点で下書きを消すと、届いていなかったときに復元できない */
+      keDirty = false; keUnverified = true; saveDraftNow();
       if (stagedImages.length && !attachDropped) { stagedImages = []; renderStaged(); }
       var sendModeNow = pendingSendMode; pendingSendMode = 'send';
       if (sendModeNow === 'next' || sendModeNow === 'nextIncomplete') {
@@ -2251,13 +2253,13 @@ function normalizeTimeLabel(s) {
         if (chk && chk.found) {
           if (B && B.refreshEvents) B.refreshEvents();
           var res = keRunVerify(entry);
-          if (res.done) { keRenderVerify(res, quiet ? '' : '保存完了（シートへの反映と検索ヒットを確認しました）。'); if (quiet) renderSubs(); return; }
+          if (res.done) { keMarkVerified(entry); keRenderVerify(res, quiet ? '' : '保存完了（シートへの反映と検索ヒットを確認しました）。'); if (quiet) renderSubs(); return; }
           if (!quiet) status('シートへの反映は確認できました。アプリの表示データの更新を待っています…');
           await keSleep(6000);
           if (B && B.refreshEvents) B.refreshEvents();
           var res2 = keRunVerify(entry);
-          if (res2.done) { keRenderVerify(res2, quiet ? '' : '保存完了（シートへの反映と検索ヒットを確認しました）。'); if (quiet) renderSubs(); return; }
-          keRenderVerify(res2, quiet ? '' : 'シートへの反映は確認できました（ID ' + chk.id + '）。アプリの表示は次回のデータ更新で切り替わります。'); if (quiet) renderSubs();
+          if (res2.done) { keMarkVerified(entry); keRenderVerify(res2, quiet ? '' : '保存完了（シートへの反映と検索ヒットを確認しました）。'); if (quiet) renderSubs(); return; }
+          keMarkVerified(entry); keRenderVerify(res2, quiet ? '' : 'シートへの反映は確認できました（ID ' + chk.id + '）。アプリの表示は次回のデータ更新で切り替わります。'); if (quiet) renderSubs();
           return;
         }
         if (t < maxTries) await keSleep(intervalMs);
@@ -2442,6 +2444,55 @@ function normalizeTimeLabel(s) {
   if (draftDiscardBtn) draftDiscardBtn.addEventListener('click', function () { clearDraft(); $('ke-draftbar').style.display = 'none'; status('下書きを破棄しました。'); });
   dlg.addEventListener('input', function () { jumpProgress(); scheduleDraftSave(); });
   dlg.addEventListener('change', function () { jumpProgress(); scheduleDraftSave(); });
+  /* ---------- 保存事故対策（2026-12-19 Kota指示） ----------
+     「保存されたと思って編集ページを閉じたが保存されていなかった」事故の再発防止。
+     未保存の変更・送信中・シート未確認の送信がある間は、閉じる操作と
+     ページ離脱で必ず警告する。送信中は閉じさせない */
+  var keDirty = false, keUnverified = false;
+  var KE_DIRTY_IGNORE = { 'ke-pick-q': 1, 'ke-rel-q': 1, 'ke-reuse-q': 1, 'ke-tmpl-q': 1, 'ke-url-in': 1, 'ke-perf-add': 1 };
+  function keMarkDirty(e) { if (e.target && KE_DIRTY_IGNORE[e.target.id]) return; keDirty = true; }
+  dlg.addEventListener('input', keMarkDirty);
+  dlg.addEventListener('change', keMarkDirty);
+  function keMarkVerified(entry) {
+    keUnverified = false;
+    /* フォームが同じ対象のままなら下書きを消す。次の登録へ進んでいたら触らない */
+    try {
+      var curT = ($('ke-target') || {}).value || '';
+      var curTitle = (($('ke-title') || {}).value || '').trim();
+      var eTitle = entry && entry.ev ? (entry.ev.title || '') : '';
+      if (!entry || String(entry.targetId || '') === String(curT) || (eTitle && eTitle === curTitle)) clearDraft();
+    } catch (_) {}
+  }
+  function keCloseGuardReason() {
+    if (keSending) return 'sending';
+    if (keDirty) return 'dirty';
+    if (keUnverified) return 'unverified';
+    return '';
+  }
+  function keConfirmClose() {
+    var r = keCloseGuardReason();
+    if (!r) return true;
+    if (r === 'sending') { status('送信中です。保存が終わるまで編集ページを閉じないでください。'); return false; }
+    saveDraftNow();
+    var msg = r === 'dirty'
+      ? '未保存の変更があります。保存せずに閉じますか？\n（入力内容は下書きとしてこの端末・アカウントに残りますが、ガイドへは反映されません）'
+      : '送信は受け付けましたが、シートへ届いたことをまだ確認できていません。\n届いていなかった場合、閉じると気づけないことがあります。内容は「反映待ち」と下書きに保持され、再送できます。それでも閉じますか？';
+    return window.confirm(msg);
+  }
+  window.__kgEditorCloseGuard = keConfirmClose;
+  dlg.addEventListener('cancel', function (e) { if (!keConfirmClose()) e.preventDefault(); });
+  dlg.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('.kg-closebar button, #ke-cancel') : null;
+    if (!b) return;
+    if (!keConfirmClose()) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  window.addEventListener('beforeunload', function (e) {
+    if (!dlg.open) return;
+    if (!keCloseGuardReason()) return;
+    saveDraftNow();
+    e.preventDefault();
+    e.returnValue = '';
+  });
   /* ---------- 料金の補助チップ（スペース版 DRINK_PRESETS / PRICE_CHIPS と同一） ---------- */
   var DRINK_PRESETS = [['ドリンク代別', '（ドリンク代別）'], ['別途1ドリンク 500円', '（別途1ドリンク500円）'], ['別途1ドリンク 600円', '（別途1ドリンク600円）'], ['別途1ドリンク 700円', '（別途1ドリンク700円）'], ['別途1ドリンク 800円', '（別途1ドリンク800円）'], ['+1D', '（+1D）'], ['+2D', '（+2D）'], ['ドリンク代込み', '（ドリンク代込み）'], ['1ドリンク付き', '（1ドリンク付き）']];
   var PRICE_CHIPS = ['入場無料', '入場無料（ドリンク代別）', '観覧無料', '観覧無料（優先入場あり）', 'ドリンク代のみ', '一般チケット無料', '前売り', '当日', '+1ドリンク600円', '（+1D）', '要確認'];
@@ -2688,7 +2739,7 @@ function normalizeTimeLabel(s) {
         if (window.kgSavePendings) window.kgSavePendings(list); else localStorage.setItem(key, JSON.stringify(list));
         window.dispatchEvent(new CustomEvent('kg:pending-change'));
       } catch (_) {}
-      status('削除を送信しました。確認のうえ反映されます。');
+      keUnverified = true; status('削除を受け付けました。まだ完了ではありません。シートから消えたことと、残すべき生存レコードが残っていることを確認するまで編集ページを閉じないでください。');
     } catch (e) { status('削除の送信確認ができませんでした。時間をおいて確認してください。'); }
     finally { delBtn.disabled = false; }
   });
@@ -4268,7 +4319,7 @@ function normalizeTimeLabel(s) {
     var cf = $('ke-confirm'); if (cf) cf.style.display = 'none';
     keEndAutoValue = ''; keStartAutoValue = '';
     ttWriteStages([]);
-    ttTouched = false; noteTouched = false; loadedEventId = ''; dupArmKey = ''; unloadedSnapshot = null;
+    ttTouched = false; noteTouched = false; loadedEventId = ''; dupArmKey = ''; unloadedSnapshot = null; keDirty = false;
     pastArmKey = ''; keDateCheck();
     status('');
     updatePcAuto();

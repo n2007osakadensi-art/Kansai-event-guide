@@ -3284,7 +3284,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1180';
+  window.__kgShell='v1181';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -16086,6 +16086,15 @@ function kgPanelApplyLayout(){
   document.body.classList.toggle("kg-dock",n>0 && window.innerWidth>=1100);
   document.body.classList.toggle("kg-dock-open",n>0);
 }
+function kgPanelCellCloseOk(cell){
+  /* 編集パネルは未保存・送信中・シート未確認なら閉じる前に確認する（2026-12-19事故対策） */
+  try{
+    var ifr=cell.querySelector("iframe");
+    var g=ifr&&ifr.contentWindow&&ifr.contentWindow.__kgEditorCloseGuard;
+    if(typeof g==="function") return g();
+  }catch(e){}
+  return true;
+}
 function kgPanelOpen(spec){
   var __perfPanelT=(window.performance&&performance.now)?performance.now():0;
   document.querySelectorAll(".psheet.open").forEach(function(sh){ sh.classList.remove("open"); }); var _ov0=document.getElementById("overlay"); if(_ov0) _ov0.classList.remove("open");
@@ -16116,16 +16125,18 @@ function kgPanelOpen(spec){
     var _cells=[].slice.call(dock.querySelectorAll(".kg-panel-cell"));
     var _fc=_cells.find(function(c){ return c.dataset.pinned!=="1" && !/^(chklist|editor|settings|pending):/.test(c.getAttribute("data-panel-key")||""); })
       || _cells.find(function(c){ return c.dataset.pinned!=="1"; })||_cells[0];
-    if(!_fc) break; _fc.remove();
+    if(!_fc) break;
+    if(!kgPanelCellCloseOk(_fc)){ if(typeof toast==="function") toast("編集中のパネルがあるため、新しいパネルを開けませんでした。保存するか、編集パネルを閉じてから開いてください。"); return true; }
+    _fc.remove();
   }
   var cell=document.createElement("div"); cell.className="kg-panel-cell"; cell.setAttribute("data-panel-key",key);
   var head=document.createElement("div"); head.className="kg-panel-head";
   var title=document.createElement("span"); title.className="t"; title.textContent=spec.title||"パネル";
   var close=document.createElement("button"); close.type="button"; close.textContent="×"; close.setAttribute("aria-label","パネルを閉じる");
-  close.onclick=function(){ cell.remove(); kgPanelApplyLayout(); };
+  close.onclick=function(){ if(!kgPanelCellCloseOk(cell)) return; cell.remove(); kgPanelApplyLayout(); };
   var sel=document.createElement("select"); sel.setAttribute("aria-label","画面を切り替え"); sel.style.cssText="max-width:110px;font-size:12px";
   [["calendar","カレンダー"],["chklist","チェックリスト"],["editor","新規登録"],["artist","アーティストDB"],["venue","会場DB"],["timeline","タイムライン"],["mytt","マイタイムテーブル"],["list","イベント一覧"],["settings","設定"]].forEach(function(o){ var op=document.createElement("option"); op.value=o[0]; op.textContent=o[1]; if(o[0]===spec.kind) op.selected=true; sel.appendChild(op); });
-  sel.onchange=function(){ var k=sel.value; cell.remove(); kgPanelApplyLayout(); kgPanelOpen({kind:k,title:sel.options[sel.selectedIndex].textContent}); };
+  sel.onchange=function(){ var k=sel.value; if(!kgPanelCellCloseOk(cell)){ sel.value=spec.kind; return; } cell.remove(); kgPanelApplyLayout(); kgPanelOpen({kind:k,title:sel.options[sel.selectedIndex].textContent}); };
   var lay=document.createElement("button"); lay.type="button"; lay.textContent="並び"; lay.title="横並び／縦並び／格子を切り替え";
   lay.onclick=function(){ var cur=(typeof prefs!=="undefined"&&prefs.panelLayout)||"row"; var nxt=cur==="row"?"column":(cur==="column"?"grid":"row"); if(typeof prefs!=="undefined"){ prefs.panelLayout=nxt; if(typeof savePrefs==="function") savePrefs(); } kgPanelApplyLayout(); if(typeof toast==="function") toast(nxt==="row"?"横並び":(nxt==="column"?"縦並び":"格子（2列）")); };
   var pin=document.createElement("button"); pin.type="button"; pin.textContent="固定"; pin.title="このパネルを固定する（押し出されず、詳細の表示先に指定できます）";
@@ -39094,7 +39105,7 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1172"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1181"); });
   };
   window.kgLoadProfileEditor=function(){
     return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1081"); });
