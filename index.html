@@ -3112,7 +3112,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1158';
+  window.__kgShell='v1159';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -5128,6 +5128,12 @@ function parseDesc(desc){
   var s=String(desc).trim();
   if(s.charAt(0)==="{"){
     try{ var o=JSON.parse(s); if(o && Array.isArray(o.rows)) return o; }catch(e){}
+    /* 壊れたJSON（note内の生改行・末尾切断等）でもタイムテーブルを落とさない救済
+       （2026-12-18 全イベント棚卸し: 解析失敗18件でLPにTTが出なかった） */
+    var salvRows=[], re=/\[\s*"([^"]*)"\s*,\s*"([^"]*)"\s*\]/g, mm;
+    while((mm=re.exec(s))) salvRows.push([mm[1],mm[2]]);
+    var noteM=s.match(/"note"\s*:\s*"([\s\S]*?)"\s*\}?\s*$/);
+    if(salvRows.length||noteM) return {rows:salvRows, note:noteM?noteM[1].replace(/\\n/g,"\n"):""};
     return null;
   }
   /* 平文詳細の中のタイムテーブル行（例: ・16:30-16:50 名前（並行 16:55-17:55 A））を
