@@ -1870,9 +1870,16 @@
      今週開幕／千秋楽間近）と面タブ（公演／劇場／劇団／俳優・女優／月別）は
      出したままにする（Kota指示 2026-12-18） */
   .genre-hero.kg-head-folded .stage-mast .stage-nav,
-  .genre-hero.kg-head-folded .stage-search,
   .genre-hero.kg-head-folded .stage-find,
   .genre-hero.kg-head-folded .stage-shelf{display:none!important}
+  /* v1170: 検索は折りたたみを閉じた状態でも常に出す（Kota指示 2026-12-18
+     「ステージに検索機能ありませんでした」）。閉じている間は検索欄と
+     件数だけのコンパクト表示にし、絞り込みボタン・本文は開いたときだけ */
+  .genre-hero.kg-head-folded .stage-search{margin-top:12px;padding:10px 12px}
+  .genre-hero.kg-head-folded .stage-search .stage-filter-toggle,
+  .genre-hero.kg-head-folded .stage-search .stage-filter-body{display:none!important}
+  .genre-hero.kg-head-folded .stage-search-row{flex-direction:row;align-items:stretch}
+  .genre-hero.kg-head-folded .stage-search-clear{align-self:stretch}
   .stage-card{content-visibility:auto;contain-intrinsic-size:auto 200px}
   .stage-venue-card{content-visibility:auto;contain-intrinsic-size:auto 120px}
   .stage-tile{content-visibility:auto;contain-intrinsic-size:auto 90px}
@@ -1914,9 +1921,12 @@
        閉じても現在の選択は開閉ボタンに表示する。PC(700px以上)は不変 */
     .genre-hero .stage-head-fold{display:flex;width:100%;min-height:44px;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding:10px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.65);background:rgba(255,255,255,.12);color:#fff;font-weight:800;font-size:13.5px;text-align:left;touch-action:manipulation;box-sizing:border-box}
     .genre-hero.kg-head-folded .stage-mast .stage-nav,
-    .genre-hero.kg-head-folded .stage-search,
     .genre-hero.kg-head-folded .stage-find,
     .genre-hero.kg-head-folded .stage-shelf{display:none}
+    /* v1170: スマホでも閉じた状態で検索欄を出す（入力＋クリア横並び） */
+    .genre-hero.kg-head-folded .stage-search{padding:10px 12px}
+    .genre-hero.kg-head-folded .stage-search-row{flex-direction:row;align-items:stretch}
+    .genre-hero.kg-head-folded .stage-search-clear{align-self:stretch;padding:8px 10px}
   }
   /* KG-EVENTPAGE-CSS-BEGIN v1131 */
   .lp-page{max-width:860px;margin:0 auto;padding:10px 14px 40px;box-sizing:border-box}
@@ -3189,7 +3199,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1169';
+  window.__kgShell='v1170';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -36524,7 +36534,7 @@ function renderGenreChrome(){
   if(genreQuery) activeFilters.push(["query","検索："+genreQuery]);
   h+='<div class="stage-search" role="search" aria-label="'+esc(def.site)+'内検索">'
     + '<div class="stage-search-row"><input type="search" class="stage-search-input" id="genreSearchInput" '
-    + 'placeholder="公演名・'+esc(def.key==="comedy"? "芸人" : def.key==="nmb48"? "チーム・公演名" : "劇団")+'・キャスト・劇場で検索" '
+    + 'placeholder="公演名・'+esc(def.key==="comedy"? "芸人・主催" : def.key==="nmb48"? "チーム" : "劇団・俳優・女優")+'・劇場名で検索" '
     + 'value="'+esc(genreQuery)+'" autocomplete="off" enterkeyhint="search">'
     + '<button type="button" class="stage-search-clear" data-genre-clear>条件をクリア</button></div>'
     + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="stage-filter-toggle" data-genre-filter-toggle aria-expanded="'+genreFilterOpen+'">'+(genreFilterOpen? "絞り込みを閉じる" : "絞り込みを開く")+(activeFilters.length? "（適用中"+activeFilters.length+"件）" : "")+'</button></div>'
@@ -36623,7 +36633,7 @@ function renderGenreChrome(){
     + '<button type="button" data-stage-tab="calendar">日付・月で探す<small>月別カレンダーへ</small></button>'
     + (["stage","taishu","musical","dento"].indexOf(def.key)>=0
         ? '<button type="button" data-stage-tab="cast">俳優・女優で探す<small>出演公演と共演者へ</small></button>' : "")
-    + '<button type="button" data-stage-search="1">キーワードで探す<small>公演名・劇団名・劇場名</small></button>'
+    + '<button type="button" data-stage-search="1">キーワードで探す<small>公演名・劇団・俳優・女優・劇場名</small></button>'
     + '</div>';
   /* トップページのような特集・おすすめ棚（条件で自動生成。格付けはしない） */
   var longRuns=mine.filter(function(ev){ return kgGenreLongRunHit(ev, today); })
@@ -37015,7 +37025,9 @@ function renderGenreChrome(){
     gh.addEventListener("compositionstart", function(e){ if(e.target.id==="genreSearchInput") kgGenreComposing=true; });
     gh.addEventListener("compositionend", function(e){
       if(e.target.id!=="genreSearchInput") return;
-      kgGenreComposing=false; genreQuery=e.target.value||""; render();
+      kgGenreComposing=false; genreQuery=e.target.value||"";
+      if(genreQuery && genreTab!=="shows" && !genreTheater && !genreCast) genreTab="shows";
+      render();
     });
     gh.addEventListener("input", function(e){
       if(e.target && e.target.id==="genreDateInput"){
@@ -37023,6 +37035,7 @@ function renderGenreChrome(){
       }
       if(!e.target || e.target.id!=="genreSearchInput" || kgGenreComposing) return;
       genreQuery=e.target.value||"";
+      if(genreQuery && genreTab!=="shows" && !genreTheater && !genreCast) genreTab="shows";
       clearTimeout(kgGenreSearchTimer);
       kgGenreSearchTimer=setTimeout(function(){
         render();
