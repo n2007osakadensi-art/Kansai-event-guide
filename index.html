@@ -2069,10 +2069,12 @@
   .kg-live-day b{display:block;font-size:15px}
   .kg-live-day .n{display:block;color:var(--muted);font-size:11px}
   .kg-live-day.on{background:#111;border-color:#111;color:#fff}.kg-live-day.on .n{color:#ddd}
-  .kg-live-areas{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-  .kg-live-areas .lab{font-size:12px;font-weight:800;color:var(--muted);margin-right:2px}
-  .kg-live-area{border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:999px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;min-height:32px}
-  .kg-live-area.on{background:#e11d2e;border-color:#e11d2e;color:#fff}
+  /* v1154: エリアは上部タブと同じタブ形式。横スライド・スワイプで切り替える */
+  .kg-live-areas{display:flex;gap:6px;align-items:center;background:var(--surface2);border-radius:10px;padding:4px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;max-width:100%;box-sizing:border-box;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}
+  .kg-live-areas::-webkit-scrollbar{display:none}
+  .kg-live-areas .lab{flex:0 0 auto;font-size:12px;font-weight:800;color:var(--muted);padding:0 4px 0 8px;white-space:nowrap}
+  .kg-live-area{flex:1 0 auto;scroll-snap-align:start;border:0;background:transparent;color:var(--muted);border-radius:8px;padding:8px 12px;font-size:14px;font-weight:700;cursor:pointer;min-height:40px;white-space:nowrap;touch-action:manipulation}
+  .kg-live-area.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
   .kg-share-wrap{position:relative;display:inline-block}
   .kg-share-menu{position:absolute;left:0;bottom:calc(100% + 6px);z-index:30;min-width:220px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.18);padding:6px}
   .kg-share-menu[hidden]{display:none}
@@ -3085,7 +3087,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1153';
+  window.__kgShell='v1154';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -12479,9 +12481,16 @@ function renderKgLiveBar(){
     +'<div class="kg-live-kicker">関西のライブ・イベント</div>'
     +'<div class="kg-live-head"><h2 class="kg-live-title">'+esc(title)+'</h2><div class="kg-live-pills">'+pills+'</div></div>'
     +'<div class="kg-live-cal" aria-label="日付で探す">'+cal+'</div>'
-    +(areas? '<div class="kg-live-areas"><span class="lab">エリア</span>'+areas+'</div>' : '')
+    +(areas? '<div class="kg-live-areas" role="tablist" aria-label="エリアで絞り込む（横にスライド・スワイプできます）"><span class="lab">エリア</span>'+areas+'</div>' : '')
     +'</section>';
-  if(slot.innerHTML!==h) slot.innerHTML=h;
+  if(slot.innerHTML!==h){
+    slot.innerHTML=h;
+    /* 選択中のエリアタブが見える位置へ横スクロールだけ合わせる（ページは動かさない） */
+    var kgAreaBar=slot.querySelector(".kg-live-areas"), kgAreaOn=slot.querySelector(".kg-live-area.on");
+    if(kgAreaBar && kgAreaOn){
+      kgAreaBar.scrollLeft=Math.max(0, kgAreaOn.offsetLeft-(kgAreaBar.clientWidth-kgAreaOn.clientWidth)/2);
+    }
+  }
 }
 function kgGcalUrl(ev){
   if(!ev || !ev.date) return "";
