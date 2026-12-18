@@ -1844,11 +1844,17 @@
   .lp-page{max-width:860px;margin:0 auto;padding:10px 14px 40px;box-sizing:border-box}
   .lp-topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:4px 0 12px}
   .lp-acts{display:flex;gap:8px;flex-wrap:wrap}
-  .lp-media{border-radius:16px;overflow:hidden;background:var(--surface);max-width:100%}
+  .lp-media{position:relative;border-radius:16px;overflow:hidden;background:var(--surface);max-width:100%}
   .lp-media img{width:100%;display:block;object-fit:cover}
+  .lp-media img.lb-openable{cursor:zoom-in}
+  /* .lp-page button{position:relative} に負けて拡大ボタンが流れ込み、
+     前後ボタンと重なって押せなくなるため、LP内では絶対配置を明示する */
+  .lp-media .zoom-btn{position:absolute;right:8px;bottom:8px;z-index:6}
   .lp-noimg{min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#fff;font-weight:800}
-  .lp-thumbs{display:flex;gap:8px;overflow-x:auto;margin-top:8px}
-  .lp-thumbs img{width:88px;height:88px;object-fit:cover;border-radius:10px;flex:0 0 auto}
+  .lp-thumbs{display:flex;gap:8px;overflow-x:auto;margin-top:8px;padding:2px}
+  .lp-thumb{flex:0 0 auto;padding:0;border:2px solid transparent;border-radius:12px;background:none;cursor:pointer}
+  .lp-thumb img{width:88px;height:88px;object-fit:cover;border-radius:10px;display:block}
+  .lp-thumb.on{border-color:var(--accent)}
   .lp-in{margin-top:16px;min-width:0}
   .lp-title{font-size:clamp(22px,5vw,34px);line-height:1.3;margin:10px 0 6px;overflow-wrap:anywhere}
   .lp-lead{color:var(--muted);font-weight:700;margin:0 0 14px;overflow-wrap:anywhere}
@@ -3057,7 +3063,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1147';
+  window.__kgShell='v1149';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -14503,6 +14509,7 @@ function dayEventsOf(ev){
   if(dsm==="single"){ ev._dayEvs=[]; ev._dayEvsMode=dkey; return ev._dayEvs; }
   if(!ev.dateEnd || ev.dateEnd<=ev.date){
     var sout=seriesDayEvents(ev);
+    if(!sout.length) sout=nmbTheaterDayEvents(ev);
     ev._dayEvs=sout; ev._dayEvsMode=dkey; return ev._dayEvs;
   }
   var out=relatedEventsOf(ev).filter(function(e2){
@@ -14607,6 +14614,72 @@ function seriesDayEvents(ev){
   });
   order.sort(function(a,b){ return a.date<b.date? -1 : a.date>b.date? 1:0; });
   return order.length>=2? order : [];
+}
+/* NMB48劇場公演の日程切り替え（v1149、Kota指示）: 舞台の期間公演と違い
+   日ごと・公演ごとの単日レコードの集まりなので、詳細の中で公演カレンダーと
+   FM802型のタブ／メニューで日付・公演を切り替えられるよう、NMB48劇場の
+   公演レコードを日程順に束ねる。対象は劇場公演判定（kgStageDetailDef）の
+   nmb48 だけ（握手会等は含めない）。一覧の展開・検索には使わない */
+function kgIsNmbTheaterEv(ev){
+  if(!ev || !/NMB48/.test([ev.title, ev.venue, ev.performers].concat(ev.venuesList||[]).join(" "))) return false;
+  if(typeof kgStageDetailDef!=="function") return false;
+  var def=null;
+  try{ def=kgStageDetailDef(ev); }catch(e){}
+  return !!(def && def.key==="nmb48");
+}
+function nmbTheaterDayEvents(ev){
+  if(!kgIsNmbTheaterEv(ev) || !ev.date) return [];
+  if(typeof allEvents==="undefined" || !allEvents || !allEvents.length) return [];
+  var lo=(typeof addDays==="function")? addDays(ev.date,-14) : ev.date;
+  var hi=(typeof addDays==="function")? addDays(ev.date,45) : ev.date;
+  var out=allEvents.filter(function(e2){
+    return e2 && e2.date && e2.date>=lo && e2.date<=hi
+      && !(e2.dateEnd && e2.dateEnd>e2.date)
+      && kgIsNmbTheaterEv(e2);
+  });
+  out.sort(function(a,b){
+    if(a.date!==b.date) return a.date<b.date?-1:1;
+    var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin;
+    return as-bs;
+  });
+  return out.length>=2? out.slice(0,80) : [];
+}
+/* 公演カレンダー（NMB48劇場公演）: 舞台の公演カレンダーと同じ見た目で、
+   公演のある日を押すとその日の公演へ切り替わる（同日複数公演は
+   下のタブ／メニューで公演ごとに選べる）。未発表の日を休演日とは
+   書かない（×は出さない） */
+function kgNmbCalHTML(ev, days, cur){
+  var byDate={};
+  days.forEach(function(d2){ (byDate[d2.date]=byDate[d2.date]||[]).push(d2); });
+  var selEv=null;
+  days.forEach(function(d2){ if(dayKeyOf(d2)===cur) selEv=d2; });
+  var selDate=selEv? selEv.date : ev.date;
+  var today=(typeof todayStr==="function")? todayStr() : "";
+  var months=[], curM=days[0].date.slice(0,7), lastM=days[days.length-1].date.slice(0,7);
+  while(curM<=lastM && months.length<3){
+    months.push(curM);
+    var yy=+curM.slice(0,4), mm=+curM.slice(5,7)+1;
+    if(mm>12){ mm=1; yy++; }
+    curM=yy+"-"+String(mm).padStart(2,"0");
+  }
+  var html='<div class="pcal-legend">◯ 公演あり／枠が色付いているのが今日。公演のある日を押すと、その日の公演に切り替わります。同日に複数公演がある日は、下のタブ／メニューで公演ごとに選べます。</div>';
+  months.forEach(function(mk){
+    var y=+mk.slice(0,4), m=+mk.slice(5,7);
+    var dim=new Date(y, m, 0).getDate();
+    var firstDow=new Date(y, m-1, 1).getDay();
+    html+='<div class="pcal-mtitle">'+y+'年'+m+'月</div><div class="pcal-grid"><div class="pcal-wd sun">日</div><div class="pcal-wd">月</div><div class="pcal-wd">火</div><div class="pcal-wd">水</div><div class="pcal-wd">木</div><div class="pcal-wd">金</div><div class="pcal-wd sat">土</div>';
+    for(var i=0;i<firstDow;i++) html+='<div class="pcal-d empty"></div>';
+    for(var d=1; d<=dim; d++){
+      var ds=mk+"-"+String(d).padStart(2,"0");
+      var ss=byDate[ds];
+      var cls="pcal-d"+(ss?" has":"")+(ds===today?" today":"")+(ds<today?" past":"")+(ds===selDate?" sel":"");
+      var inner='<span class="pcal-n">'+d+'</span>'+(ss?'<span class="pcal-m">◯</span>'+(ss.length>1?'<span class="pcal-c">'+ss.length+'回</span>':""):"");
+      html+= ss ? '<button type="button" class="'+cls+'" data-daykey="'+esc(dayKeyOf(ss[0]))+'" data-cal-date="'+ds+'" aria-label="'+esc(fmtDate(ds))+'の公演を表示">'+inner+'</button>'
+                 : '<div class="'+cls+'">'+inner+'</div>';
+    }
+    html+='</div>';
+  });
+  return html;
 }
 /* 日別公演を持たない期間イベントでは、タイムテーブル内の日付入り行
    （ロングラン公演の形式）から日程ごとの内容を組み立てる（v665）。
@@ -15264,13 +15337,27 @@ function kgPartSectionHTML(ev){
 /* 詳細の日付切替の配線（v689で openModal から抽出。切替方法を詳細内で
    変更したときも、同じ配線でセクションを作り直せるようにするため） */
 function wireDaySwitch(ev){
-  var kgDayWrap=document.getElementById("kgDaySwitchWrap");
+  /* v1149: LP（公演カレンダータブ）とモーダル詳細が同時にあると
+     同じIDの部品が2つ並ぶため、開いている側の部品に配線する */
+  var wraps=document.querySelectorAll("#kgDaySwitchWrap");
+  var kgDayWrap=null;
+  wraps.forEach(function(w){
+    var ov=w.closest ? w.closest(".overlay") : null;
+    if(ov && ov.classList.contains("open")) kgDayWrap=w;
+  });
+  if(!kgDayWrap) wraps.forEach(function(w){
+    var dv=w.closest ? w.closest("#detailView") : null;
+    if(dv && !dv.classList.contains("hidden")) kgDayWrap=w;
+  });
+  if(!kgDayWrap) kgDayWrap=wraps[0]||null;
   if(!kgDayWrap) return;
   var applyDay=function(key){
     ev._daySelKey=key;
-    var body=document.getElementById("kgDayBody"); if(!body) return;
+    var body=kgDayWrap.querySelector("#kgDayBody"); if(!body) return;
     body.innerHTML=dayBodyHTML(dayEntryByKey(ev, key), ev);
     kgDayWrap.querySelectorAll("[data-daykey]").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-daykey")===key); });
+    var selDayEv=dayEntryByKey(ev, key);
+    kgDayWrap.querySelectorAll("[data-cal-date]").forEach(function(b){ b.classList.toggle("sel", !!(selDayEv && b.getAttribute("data-cal-date")===selDayEv.date)); });
     var sel=kgDayWrap.querySelector("#kgDaySel"); if(sel) sel.value=key;
     var sc=kgDayWrap.querySelector(".kg-day-slide");
     if(sc){ var on=sc.querySelector(".kg-day-card.on"); if(on) sc.scrollTo({left:on.offsetLeft-(sc.clientWidth-on.offsetWidth)/2, behavior:"smooth"}); }
@@ -15288,10 +15375,11 @@ function wireDaySwitch(ev){
   var dmb=kgDayWrap.querySelector("[data-daymenu]");
   if(dmb) dmb.addEventListener("click", function(){ var ml=kgDayWrap.querySelector("[data-daymenu-list]"); if(ml) ml.hidden=!ml.hidden; });
   /* 切替方法をその場で変更（マイTT設定と共通の prefs を書き、セクションを作り直す） */
-  var styleSel=document.getElementById("kgDayStyleSel");
+  var daySec=kgDayWrap.closest ? kgDayWrap.closest("#kgDaySection") : null;
+  var styleSel=daySec? daySec.querySelector("#kgDayStyleSel") : document.getElementById("kgDayStyleSel");
   if(styleSel) styleSel.addEventListener("change", function(){
     prefs.myttSwitchStyle=styleSel.value; savePrefs();
-    var sec=document.getElementById("kgDaySection");
+    var sec=daySec || document.getElementById("kgDaySection");
     if(sec){ var tmp=document.createElement("div"); tmp.innerHTML=daySwitchHTML(ev); if(tmp.firstElementChild) sec.replaceWith(tmp.firstElementChild); wireDaySwitch(ev); }
     toast("日付の切替方法を変更しました");
   });
@@ -15346,7 +15434,7 @@ function daySummaryHTML(ev){
      先頭の日だけ開いておき、残りもタップで同じ内容が見られる */
   return h+days.map(function(d2, i){
     return '<details'+(i===0?' open':'')+' style="margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px">'
-      + '<summary style="font-weight:700;cursor:pointer">'+esc(fmtDate(d2.date))+(d2.timeLabel?'　'+esc(d2.timeLabel):'')+'</summary>'
+      + '<summary style="font-weight:700;cursor:pointer">'+esc(fmtDate(d2.date))+(d2.timeLabel?'　'+esc(d2.timeLabel):'')+((typeof kgIsNmbTheaterEv==="function" && kgIsNmbTheaterEv(d2) && d2.title)?'　'+esc(d2.title):'')+'</summary>'
       + dayBodyHTML(d2)
       + '</details>';
   }).join("");
@@ -15357,6 +15445,9 @@ function dayBodyHTML(dev, ev, headingText){
      タイムテーブル（詳細画面と同じ ttDetailHTML）の順で、実レコードでも
      組み立てでも同じ見た目にする。演者名・行の日付表記は外す */
   var h='<div style="margin-top:10px"><div style="font-weight:700">'+esc(headingText || fmtDate(dev.date))+(dev.timeLabel?'　'+esc(dev.timeLabel):'')+'</div>';
+  if(typeof kgIsNmbTheaterEv==="function" && kgIsNmbTheaterEv(dev) && dev.title && dev.title!==headingText){
+    h+='<div style="font-weight:700;margin-top:4px">'+esc(dev.title)+'</div>';
+  }
   var perfs=(dev._perfList||[]).map(kgStripDateText).filter(Boolean);
   if(perfs.length){
     h+='<div style="margin-top:8px"><span style="font-size:12.5px;color:var(--muted)">出演者</span><div class="perf-list" style="margin-top:4px">'+perfs.map(function(p){ return '<span class="perf" style="cursor:default">'+esc(p)+'</span>'; }).join("")+'</div></div>';
@@ -15376,6 +15467,9 @@ function dayBodyHTML(dev, ev, headingText){
     }
     return h+'</div>';
   }
+  if(dev.appearingMembers) h+='<div style="margin-top:8px;font-size:13.5px"><span style="color:var(--muted)">出演メンバー</span>　'+esc(dev.appearingMembers)+'</div>';
+  if(dev.absentMembers) h+='<div style="margin-top:8px;font-size:13.5px"><span style="color:var(--muted)">欠席メンバー</span>　'+esc(dev.absentMembers)+'</div>';
+  if(dev.cancelledPerformers) h+='<div style="margin-top:8px;font-size:13.5px"><span style="color:var(--muted)">出演キャンセル</span>　'+esc(dev.cancelledPerformers)+'（出演辞退）</div>';
   if(dev.price) h+='<div style="margin-top:8px;font-size:13.5px"><span style="color:var(--muted)">料金</span>　'+esc(dev.price)+'</div>';
   var links="";
   try{
@@ -15410,8 +15504,20 @@ function daySwitchHTML(ev){
   var days=dayEventsOf(ev);
   if(!days.length) return "";
   var style=(typeof myttEffStyle==="function")? myttEffStyle(): "dropdown";
+  var isNmb=(typeof kgIsNmbTheaterEv==="function" && kgIsNmbTheaterEv(ev));
   var cur=ev._daySelKey||"";
-  function lbl(d2){ return fmtDate(d2.date); } /* タブ・リスト・ドロップダウンとも日付だけ（v1099） */
+  /* NMB48劇場公演は、開いた公演自体を最初に選んだ状態にする
+     （まとめ全日程を最初から全部描かない） */
+  if(isNmb && !cur && days.some(function(d2){ return String(d2.id)===String(ev.id); })){
+    cur=String(ev.id); ev._daySelKey=cur;
+  }
+  function lbl(d2){
+    if(isNmb){
+      var tm=d2.startMin!=null? minToTime(d2.startMin) : ((String(d2.timeLabel||"").match(/\d{1,2}[:：]\d{2}/)||[""])[0].replace("：",":"));
+      return fmtDate(d2.date)+(tm?" "+tm:"")+(d2.title?" "+d2.title:"");
+    }
+    return fmtDate(d2.date);
+  } /* タブ・リスト・ドロップダウンとも日付だけ（v1099）。NMB48は同日複数公演を区別するため時刻・公演名も付ける（v1149） */
   var ctl="";
   if(style==="dropdown"){
     ctl='<select id="kgDaySel" style="width:100%;min-height:44px;font-size:14px"><option value="">まとめ（全日程）</option>'+days.map(function(d2){
@@ -15425,7 +15531,7 @@ function daySwitchHTML(ev){
   } else if(style==="tabs"){
     ctl='<div class="kg-day-tabs" role="tablist">'
       + '<button type="button" class="df-chip'+(cur===""?" on":"")+'" data-daykey="">まとめ</button>'
-      + days.map(function(d2){ return '<button type="button" class="df-chip'+(dayKeyOf(d2)===cur?" on":"")+'" data-daykey="'+esc(dayKeyOf(d2))+'">'+esc(fmtDate(d2.date))+'</button>'; }).join("")
+      + days.map(function(d2){ return '<button type="button" class="df-chip'+(dayKeyOf(d2)===cur?" on":"")+'" data-daykey="'+esc(dayKeyOf(d2))+'">'+esc(lbl(d2))+'</button>'; }).join("")
       + '</div>';
   } else {
     /* スライド（旧ボタン・スワイプを統合）: 日付カードを横に滑らせて選ぶ */
@@ -15438,14 +15544,16 @@ function daySwitchHTML(ev){
       + '</div>';
   }
   var styleOpts=[["dropdown","ドロップダウン"],["list","リスト"],["tabs","タブ"],["slide","スライド"]];
-  return '<div id="kgDaySection"><div style="display:flex;align-items:center;gap:8px;margin:20px 0 8px"><h3 style="font-size:15px;margin:0">日程ごとの内容</h3>'
+  return '<div id="kgDaySection"><div style="display:flex;align-items:center;gap:8px;margin:20px 0 8px"><h3 style="font-size:15px;margin:0">'+(isNmb? "公演カレンダー・日程ごとの内容" : "日程ごとの内容")+'</h3>'
     + '<label style="margin-left:auto;font-size:12px;color:var(--muted)">切替方法 <select id="kgDayStyleSel" style="min-height:32px;font-size:12.5px">'
     + styleOpts.map(function(o){ return '<option value="'+o[0]+'"'+(myttSwitchStyle()===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")
     + '</select></label></div>'
-    + (days.every(function(d2){ return d2._selected && !d2._dayTime; })
+    + (isNmb
+      ? '<p style="font-size:12.5px;color:var(--muted);margin:0 0 8px">NMB48劇場の公演を、カレンダーとタブ／メニューで日付・公演ごとに切り替えられます。まとめ（全日程）では全ての公演を日付ごとに表示します。左右スワイプでも切り替えられます。切替方法は設定→表示とマイタイムテーブルの設定と共通です。</p>'
+      : (days.every(function(d2){ return d2._selected && !d2._dayTime; })
       ? '<p style="font-size:12.5px;color:var(--muted);margin:0 0 8px">設定で指定した公演です。日ごとの内訳データが無いため、各日に公演全体の内容を表示します。左右スワイプでも日付を切り替えられます。</p>'
-      : '<p style="font-size:12.5px;color:var(--muted);margin:0 0 8px">まとめ（全日程）では全ての日の出演者・詳細・タイムテーブルを日付ごとに表示します。日付を選ぶと、その日だけを表示します。左右スワイプでも日付を切り替えられます。切替方法は設定→表示とマイタイムテーブルの設定と共通です。</p>')
-    + '<div id="kgDaySwitchWrap">'+ctl
+      : '<p style="font-size:12.5px;color:var(--muted);margin:0 0 8px">まとめ（全日程）では全ての日の出演者・詳細・タイムテーブルを日付ごとに表示します。日付を選ぶと、その日だけを表示します。左右スワイプでも日付を切り替えられます。切替方法は設定→表示とマイタイムテーブルの設定と共通です。</p>'))
+    + '<div id="kgDaySwitchWrap">'+(isNmb? kgNmbCalHTML(ev, days, cur) : "")+ctl
     + '<div id="kgDayBody">'+dayBodyHTML(dayEntryByKey(ev, cur), ev)+'</div></div></div>';
 }
 document.addEventListener("click", function(e){
@@ -16749,6 +16857,11 @@ function closeLightbox(){
     if(lbEv && typeof currentEv!=="undefined" && currentEv===lbEv && els.overlay.classList.contains("open")){
       var gt=els.modal.querySelector("#galTrack");
       if(gt && lbUrls.length>1) gt.scrollLeft=lbPos*gt.clientWidth;
+    }
+    /* v1148: LP表示で拡大していた枚目をLP側の画像にも合わせる */
+    if(lbEv && typeof view!=="undefined" && view==="eventpage" && typeof kgLpGalSet==="function"){
+      var lpWrap=document.querySelector("[data-lp-gal]");
+      if(lpWrap && lpWrap.getAttribute("data-lp-gal")===String(lbEv.id)) kgLpGalSet(lpWrap, lbPos);
     }
   }catch(err){}
   lbBox.classList.remove("open"); lbBox.classList.remove("lb-multi"); lbOpen=false;
@@ -34751,6 +34864,7 @@ function kgStageVenueShownFields(ev){
    openModal 冒頭の LP 既定分岐、renderInner の eventpage 分岐を削除する。
    既存詳細・既存編集・既存設定の置き場所は消していない。 */
 var kgLpReturnView="home", kgLpTab="overview", kgLpEvId="";
+var kgLpGalState={id:"", idx:0}; /* v1148: 再描画でLP画像の枚目を戻さない */
 var kgLpRelatedCache={key:"", html:""};
 function kgLpOn(){ return typeof prefs==="undefined" || !prefs || prefs.eventPageOff!==true; }
 function kgLpDbOn(){ return kgLpOn() && (typeof prefs==="undefined" || !prefs || prefs.detailDbOff!==true); }
@@ -34844,6 +34958,11 @@ function kgLpTabsFor(ev, p, local){
   if(ev && ev.venue) tabs.push({k:"venue", label:"会場"});
   var desc=(typeof parseDesc==="function")? parseDesc(ev&&ev.description) : null;
   if(desc && desc.rows && desc.rows.length) tabs.push({k:"tt", label:"タイムテーブル"});
+  /* v1149: NMB48劇場公演は公演カレンダーのタブで日付・公演を切り替える */
+  if(typeof kgIsNmbTheaterEv==="function" && kgIsNmbTheaterEv(ev)
+     && typeof dayEventsOf==="function" && dayEventsOf(ev).length>=2){
+    tabs.push({k:"cal", label:"公演カレンダー"});
+  }
   tabs.push({k:"related", label:"関連"});
   if(p.lpTabsOff) return [{k:"overview", label:"概要"}];
   var hide=local.hideTabs||{};
@@ -35035,9 +35154,16 @@ function renderEventPage(){
 }
 function kgLpPageHTML(ev){
   var imgs=eventImageList(ev);
+  /* v1148: LPでもモーダル詳細と同じ画像操作（タップ・「画像を拡大」で
+     ライトボックス＝ピンチ／ダブルタップ拡大縮小、複数枚は前後ボタン・
+     ドット・枚数・サムネイルで切り替え）を出す */
+  var galStart=(kgLpGalState.id===String(ev.id))? Math.max(0, Math.min(imgs.length-1, kgLpGalState.idx|0)) : 0;
   var media=imgs.length
-    ? '<div class="lp-media"><img src="'+esc(kgDriveDisp(imgs[0]))+'" alt="'+esc(ev.title)+' のフライヤー画像" onerror="evImgErr(this)" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove"></div>'
-      + (imgs.length>1? '<div class="lp-thumbs">'+imgs.slice(1,9).map(function(u){ return '<img src="'+esc(kgThumbUrl(u,320))+'" alt="" loading="lazy" decoding="async">'; }).join("")+'</div>' : "")
+    ? '<div class="lp-media" data-lp-gal="'+esc(ev.id)+'" data-lp-gal-idx="'+galStart+'">'
+      + '<img src="'+esc(kgDriveDisp(imgs[galStart]))+'" data-orig="'+esc(imgs[galStart])+'" alt="'+esc(ev.title)+' のフライヤー画像'+(imgs.length>1?"（"+(galStart+1)+"枚目）":"")+'" class="lb-openable" data-lp-gal-open="cur" onerror="evImgErr(this)" data-fbk="'+esc(ev.id)+':'+galStart+'" data-fbmode="remove">'
+      + (imgs.length>1? '<div class="gal-ui"><button class="gal-nav" type="button" data-lp-gal-nav="-1" aria-label="前の画像"'+(galStart<=0?" disabled":"")+'>‹</button>'+(imgs.length<9?'<span class="gal-dots">'+imgs.map(function(_,i){ return '<span class="gal-dot'+(i===galStart?" on":"")+'"></span>'; }).join("")+'</span>':"")+'<span class="gal-count" data-lp-gal-count>'+(galStart+1)+'/'+imgs.length+'</span><button class="gal-nav" type="button" data-lp-gal-nav="1" aria-label="次の画像"'+(galStart>=imgs.length-1?" disabled":"")+'>›</button></div>' : "")
+      + '<button class="zoom-btn" type="button" data-lp-gal-open="cur" aria-label="'+esc(ev.title)+' の画像を拡大表示">画像を拡大</button></div>'
+      + (imgs.length>1? '<div class="lp-thumbs">'+imgs.map(function(u,i){ return '<button type="button" class="lp-thumb'+(i===galStart?" on":"")+'" data-lp-gal-thumb="'+i+'" aria-label="'+(i+1)+'枚目の画像を表示" aria-pressed="'+(i===galStart)+'"><img src="'+esc(kgThumbUrl(u,320))+'" alt="" loading="lazy" decoding="async"></button>'; }).join("")+'</div>' : "")
     : '<div class="lp-media lp-noimg" style="background:'+esc(catColor(ev.category))+'"><span>'+esc(ev.category||"イベント")+'</span><span>'+esc(fmtDate(ev.date))+'</span></div>';
   var links="", evLinks=kgEventLinks(ev);
   if(evLinks.web) links+='<a class="link-btn lb-web" href="'+esc(evLinks.web)+'" target="_blank" rel="noopener">公式サイト</a>';
@@ -35063,8 +35189,12 @@ function kgLpPageHTML(ev){
     var desc=parseDesc(ev.description);
     body='<h3 class="lp-h">タイムテーブル</h3>'+(desc? ttDetailHTML(ev, desc, {}, {}, ttNowSlots(ev)) : '<p>タイムテーブルはありません。</p>')
       + (typeof daySwitchHTML==="function"? daySwitchHTML(ev) : "");
+  } else if(kgLpTab==="cal"){
+    body=(typeof daySwitchHTML==="function")? daySwitchHTML(ev) : "";
   } else if(kgLpTab==="related"){
-    body='<h3 class="lp-h">関連イベント</h3><div id="kgLpRelatedSlot"></div>';
+    /* v1149: 見出しは元の関連イベント（relatedEventsHTML）側だけに出す。
+       LP側で足した見出しがあると「関連イベント」が2つ並ぶため出さない */
+    body='<div id="kgLpRelatedSlot"></div>';
   } else {
     var stageHtml=(typeof kgStageDetailHTML==="function")? kgStageDetailHTML(ev) : "";
     var stageFacts=(stageHtml && typeof kgStageDetailFacts==="function" && typeof todayStr==="function")
@@ -35288,14 +35418,49 @@ function kgLpSettingsHTML(togRow){
   h+=togRow("gcal", "共有メニューにGoogleカレンダー追加を出す", "イベント詳細の共有ボタンの中にだけ出ます", prefs.gcalOff!==true);
   return h;
 }
+function kgLpGalSet(wrap, idx){
+  if(!wrap) return 0;
+  var ev=kgLpEvById(wrap.getAttribute("data-lp-gal")); if(!ev) return 0;
+  var imgs=eventImageList(ev); if(!imgs.length) return 0;
+  idx=Math.max(0, Math.min(imgs.length-1, idx|0));
+  wrap.setAttribute("data-lp-gal-idx", String(idx));
+  kgLpGalState={id:String(ev.id), idx:idx};
+  var img=wrap.querySelector("img.lb-openable");
+  if(img){
+    img.src=kgDriveDisp(imgs[idx]);
+    img.setAttribute("data-orig", imgs[idx]);
+    img.setAttribute("data-fbk", String(ev.id)+":"+idx);
+    img.alt=ev.title+" のフライヤー画像"+(imgs.length>1? "（"+(idx+1)+"枚目）" : "");
+  }
+  var cnt=wrap.querySelector("[data-lp-gal-count]"); if(cnt) cnt.textContent=(idx+1)+"/"+imgs.length;
+  wrap.querySelectorAll(".gal-dot").forEach(function(d,j){ d.classList.toggle("on", j===idx); });
+  var pv=wrap.querySelector('[data-lp-gal-nav="-1"]'); if(pv) pv.disabled=(idx<=0);
+  var nx=wrap.querySelector('[data-lp-gal-nav="1"]'); if(nx) nx.disabled=(idx>=imgs.length-1);
+  var page=wrap.closest ? wrap.closest(".lp-page") : null;
+  if(page) page.querySelectorAll("[data-lp-gal-thumb]").forEach(function(t,j){
+    var on=j===idx; t.classList.toggle("on", on); t.setAttribute("aria-pressed", on? "true" : "false");
+  });
+  return idx;
+}
 function kgLpHandleClick(e){
-    var b=e.target && e.target.closest ? e.target.closest("[data-lp-open],[data-lp-edit],[data-lp-back],[data-lp-tab],[data-lp-ev],[data-lp-artist],[data-lp-venue],[data-lp-organizer],[data-lp-modal],[data-lp-share],[data-lp-select-toggle],[data-detail-settings],[data-lp-fav],[data-lp-plan],[data-lp-list],[data-lp-mytt]") : null;
+    var b=e.target && e.target.closest ? e.target.closest("[data-lp-open],[data-lp-edit],[data-lp-back],[data-lp-tab],[data-lp-ev],[data-lp-artist],[data-lp-venue],[data-lp-organizer],[data-lp-modal],[data-lp-share],[data-lp-select-toggle],[data-detail-settings],[data-lp-fav],[data-lp-plan],[data-lp-list],[data-lp-mytt],[data-lp-gal-open],[data-lp-gal-nav],[data-lp-gal-thumb]") : null;
     /* LP内に出るモーダル由来のボタン（関連・出演者・会場・マイTT等）は、
        モーダル側の委譲範囲外で無反応だったため、LP表示中はここで受ける */
     if(!b && typeof view!=="undefined" && view==="eventpage" && e.target && e.target.closest){
       b=e.target.closest("[data-perf],[data-venue-open],[data-org-open],[data-rel-id],[data-mawari-ev],[data-mawari-ads],[data-mytt-add],[data-mytt-open],[data-plan-part]");
     }
     if(!b) return false;
+    if(b.hasAttribute("data-lp-gal-thumb") || b.hasAttribute("data-lp-gal-nav") || b.hasAttribute("data-lp-gal-open")){
+      var page=b.closest ? b.closest(".lp-page") : null;
+      var wrap=page? page.querySelector("[data-lp-gal]") : document.querySelector("[data-lp-gal]");
+      if(!wrap) return true;
+      var cur=parseInt(wrap.getAttribute("data-lp-gal-idx"),10)||0;
+      if(b.hasAttribute("data-lp-gal-thumb")){ kgLpGalSet(wrap, parseInt(b.getAttribute("data-lp-gal-thumb"),10)||0); return true; }
+      if(b.hasAttribute("data-lp-gal-nav")){ kgLpGalSet(wrap, cur+(parseInt(b.getAttribute("data-lp-gal-nav"),10)||0)); return true; }
+      var gev=kgLpEvById(wrap.getAttribute("data-lp-gal"));
+      if(gev && typeof openLightbox==="function"){ lbPos=cur; openLightbox(gev, eventImageList(gev)[cur]); }
+      return true;
+    }
     if(b.hasAttribute("data-detail-settings")){ var ev0=kgLpEvById(b.getAttribute("data-detail-settings")) || currentEv; kgDetailSettingsOpen(ev0); return true; }
     if(b.hasAttribute("data-lp-back")){ kgLpBack(); return true; }
     if(b.hasAttribute("data-lp-tab")){

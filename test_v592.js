@@ -1230,14 +1230,14 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1142 ポスター表示はサムネイルだけ（詳細・LPには適用しない） */
   (function(){
-    ok("v1142 version superseded", html.indexOf("__kgShell='v1147'")>=0);
+    ok("v1142 version superseded", html.indexOf("__kgShell='v1149'")>=0);
     ok("v1142 thumbnail ratio top crop", html.indexOf('body[data-poster="on"] .card-media{flex:none;max-width:none;margin:0;aspect-ratio:2/3')>=0
       && html.indexOf('body[data-poster="on"] .card-media img{width:100%;height:100%;object-fit:cover;object-position:50% 18%}')>=0
       && html.indexOf('body[data-poster="on"] .ent-ev-media{height:198px}')>=0);
     ok("v1142 text order normal", !/body\[data-poster="on"\] \.card-(date|title|venue|body|foot|next|change|period)/.test(html)
       && html.indexOf('body[data-poster="on"] .skin-label-rows{display:none}')<0);
     ok("v1142 detail lp unaffected", html.indexOf('body[data-poster="on"] .modal-media')<0
-      && html.indexOf("lp-poster")<0 && html.indexOf('class="lp-media">')>=0
+      && html.indexOf("lp-poster")<0 && html.indexOf('class="lp-media"')>=0
       && html.indexOf(".modal-media{position:relative;aspect-ratio:16/9")>=0);
     ok("v1142 setting wording thumbnail", (html.match(/ポスター表示（映画紹介風・サムネイル）/g)||[]).length>=3
       && html.indexOf("サムネイルだけを縦長ポスター比率（2:3）")>=0
@@ -1250,7 +1250,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1143 LP個別指定ボタンは設定ボタンと分けて常に出す */
   (function(){
-    ok("v1143 version superseded", html.indexOf("__kgShell='v1147'")>=0);
+    ok("v1143 version superseded", html.indexOf("__kgShell='v1149'")>=0);
     ok("v1143 select btn helper separate", html.indexOf("function kgLpSelectBtnHTML(ev)")>=0
       && html.indexOf("このイベントをLPにする（個別指定）")>=0
       && html.indexOf("LP個別指定中（外す）")>=0
@@ -1266,7 +1266,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1144 タイムラインからイベント詳細が開く（LPは下に隠れない・PC別窓へ委譲しない） */
   (function(){
-    ok("v1144 version superseded", html.indexOf("__kgShell='v1147'")>=0);
+    ok("v1144 version superseded", html.indexOf("__kgShell='v1149'")>=0);
     ok("v1144 tl detail branches to page", html.indexOf("function tlOpenEventPage(ev)")>=0
       && html.indexOf("kgLpShouldPage(ev)){\n      tlOpenEventPage(ev);")>=0);
     ok("v1144 tl modal in-page not window", html.indexOf("ev._keepInPage=true;\n      try{ openModal(ev); } finally { ev._keepInPage=false; }")>=0
@@ -1308,7 +1308,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1145 LP表示のボタン無反応対策 */
   (function(){
-    ok("v1145 version superseded", html.indexOf("__kgShell='v1147'")>=0);
+    ok("v1145 version superseded", html.indexOf("__kgShell='v1149'")>=0);
     ok("v1145 lp renders into detailBody only", html.indexOf("els.detailBody.innerHTML=kgLpPageHTML(ev);")>=0
       && html.indexOf("els.detailView.innerHTML=kgLpPageHTML(ev);")<0
       && html.indexOf('backBtn.style.display="none"')>=0
@@ -1333,7 +1333,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1146 表示・詳細設定へ改名（検索語は維持） */
   (function(){
-    ok("v1146 version superseded", html.indexOf("__kgShell='v1147'")>=0);
+    ok("v1146 version superseded", html.indexOf("__kgShell='v1149'")>=0);
     ok("v1146 renamed button panel", (html.match(/>表示・詳細設定<\/button>/g)||[]).length>=2
       && html.indexOf("<b>表示・詳細設定（イベントページ・LP／タブ／DB情報）</b>")>=0
       && html.indexOf(">LP・表示設定</button>")<0);
@@ -1343,7 +1343,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1147 LPタブ・ボタンが固定コントロールに覆われない */
   (function(){
-    ok("v1147 version", html.indexOf("__kgShell='v1147'")>=0);
+    ok("v1147 version superseded", html.indexOf("__kgShell='v1149'")>=0);
     ok("v1147 controls hidden on lp", html.indexOf("body.kg-eventpage .controls{display:none!important}")>=0
       && html.indexOf('document.body.classList.toggle("kg-eventpage", view==="eventpage")')>=0);
     ok("v1147 tab immediate state", html.indexOf('t.classList.toggle("on", on); t.setAttribute("aria-selected"')>=0
@@ -1351,6 +1351,70 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     ok("v1147 back synchronous", html.indexOf("render(); window.scrollTo(0,0);")>=0);
     ok("v1147 related cached", html.indexOf("kgLpRelatedCache")>=0
       && html.indexOf("slot.innerHTML=kgLpRelatedCache.html;")>=0);
+  })();
+  /* v1148 LP画像の拡大縮小・複数枚切り替え（モーダルと同じライトボックス） */
+  (function(){
+    ok("v1148 version superseded", html.indexOf("__kgShell='v1149'")>=0);
+    ok("v1148 lp main img openable", html.indexOf('class="lb-openable" data-lp-gal-open="cur"')>=0
+      && html.indexOf("data-lp-gal-idx")>=0);
+    ok("v1148 lp zoom button", html.indexOf('class="zoom-btn" type="button" data-lp-gal-open="cur"')>=0
+      && html.indexOf(">画像を拡大</button>")>=0);
+    ok("v1148 lp multi nav dots count", html.indexOf('data-lp-gal-nav="-1"')>=0
+      && html.indexOf('data-lp-gal-nav="1"')>=0
+      && html.indexOf("data-lp-gal-count")>=0
+      && html.indexOf('class="gal-dots"')>=0);
+    ok("v1148 lp thumbs all clickable", html.indexOf("data-lp-gal-thumb")>=0
+      && html.indexOf("imgs.map(function(u,i)")>=0
+      && html.indexOf("imgs.slice(1,9)")<0);
+    ok("v1148 gal set helper", html.indexOf("function kgLpGalSet(wrap, idx)")>=0
+      && html.indexOf('wrap.setAttribute("data-lp-gal-idx", String(idx))')>=0);
+    ok("v1148 click wired to lightbox", html.indexOf("[data-lp-gal-open],[data-lp-gal-nav],[data-lp-gal-thumb]")>=0
+      && html.indexOf("lbPos=cur; openLightbox(gev, eventImageList(gev)[cur]);")>=0);
+    ok("v1148 lightbox syncs back to lp", html.indexOf('view==="eventpage" && typeof kgLpGalSet==="function"')>=0
+      && html.indexOf("kgLpGalSet(lpWrap, lbPos);")>=0);
+    ok("v1148 gal idx survives rerender", html.indexOf("var kgLpGalState={id:\"\", idx:0};")>=0
+      && html.indexOf("kgLpGalState={id:String(ev.id), idx:idx};")>=0
+      && html.indexOf("var galStart=(kgLpGalState.id===String(ev.id))")>=0);
+    ok("v1148 zoom btn absolute in lp", html.indexOf(".lp-media .zoom-btn{position:absolute;right:8px;bottom:8px;z-index:6}")>=0);
+    ok("v1148 lp buttons tabs still wired", html.indexOf("body.kg-eventpage .controls{display:none!important}")>=0
+      && html.indexOf(".lp-page button,.lp-page a")>=0
+      && html.indexOf('els.detailView.addEventListener("click"')>=0);
+    eq("modal max-width still 4 (v1148)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
+  })();
+  /* v1149 関連イベント見出しの重複削除＋NMB48劇場公演カレンダー */
+  (function(){
+    ok("v1149 version", html.indexOf("__kgShell='v1149'")>=0);
+    /* LP関連タブ側の見出しは無く、元の関連イベント見出しだけが残る */
+    ok("v1149 lp related heading not duplicated",
+      html.indexOf("body='<div id=\"kgLpRelatedSlot\"></div>';")>=0
+      && html.indexOf("body='<h3 class=\"lp-h\">関連イベント</h3>")<0
+      && html.indexOf("var html='<h3 style=\"margin:20px 0 8px;font-size:15px\">関連イベント</h3>';")>=0
+      && html.indexOf("slot.innerHTML=kgLpRelatedCache.html;")>=0);
+    ok("v1149 modal related slot kept",
+      html.indexOf("'<div id=\"kgRelatedSlot\"></div>'")>=0
+      && html.indexOf("slot.innerHTML=relatedEventsHTML(ev);")>=0);
+    /* NMB48劇場公演だけを日程として束ねる（握手会等は判定側で除外） */
+    ok("v1149 nmb day events helper",
+      html.indexOf("function kgIsNmbTheaterEv(ev)")>=0
+      && html.indexOf("function nmbTheaterDayEvents(ev)")>=0
+      && html.indexOf("if(!sout.length) sout=nmbTheaterDayEvents(ev);")>=0
+      && html.indexOf("def.key===\"nmb48\"")>=0);
+    ok("v1149 nmb calendar grid",
+      html.indexOf("function kgNmbCalHTML(ev, days, cur)")>=0
+      && html.indexOf("公演カレンダー・日程ごとの内容")>=0
+      && html.indexOf('data-cal-date="')>=0
+      && html.indexOf("kgNmbCalHTML(ev, days, cur)")>=0);
+    ok("v1149 nmb tab menu switch labels",
+      html.indexOf("NMB48は同日複数公演を区別するため時刻・公演名も付ける")>=0
+      && html.indexOf("cur=String(ev.id); ev._daySelKey=cur;")>=0
+      && html.indexOf('data-cal-date')>=0);
+    ok("v1149 nmb lp calendar tab",
+      html.indexOf('tabs.push({k:"cal", label:"公演カレンダー"});')>=0
+      && html.indexOf('kgLpTab==="cal"')>=0);
+    ok("v1149 nmb day body title members",
+      html.indexOf("出演メンバー</span>　'+esc(dev.appearingMembers)")>=0
+      && html.indexOf("kgIsNmbTheaterEv(dev) && dev.title")>=0);
+    eq("modal max-width still 4 (v1149)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
   })();
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
