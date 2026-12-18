@@ -3256,7 +3256,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1172';
+  window.__kgShell='v1173';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -3862,6 +3862,7 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
     <h2 style="margin:6px 0 4px;font-size:20px">ストア</h2>
     <p style="color:var(--muted);font-size:13px;margin:0 0 12px">みんなが公開したマイタブ（絞り込みのセット）です。フォローすると自分のマイタブに加わり、公開側の更新が自動で反映されます。フォローしたタブは、カレンダー・通常表示・タイムラインの3つの形で切り替えて使えます。</p>
     <p style="margin:0 0 12px"><button type="button" data-store-open-mgr style="border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:9px 14px;font-size:14px;font-weight:600;cursor:pointer;width:100%">自分のマイタブを作る・公開する</button></p>
+    <div id="pkgBox"></div>
     <div id="storeList"><p style="font-size:13px;color:var(--muted)">読み込み中…</p></div>
   </section>
   <section id="specialsView" aria-label="特集">
@@ -10655,8 +10656,11 @@ function calStoreRowsHTML(tabs){
     var savedCal=null; myCalendars.forEach(function(c){ if(c.fromStore && c.fromStore===t.id) savedCal=c; });
     var savedList=null; myLists.forEach(function(c){ if(c.fromStore && c.fromStore===t.id) savedList=c; });
     var isList=storeEntryIsList(t);
+    var isPkg=(t.kind==="package" && t.pkg);
     var mine=(calStoreMyHash && t.owner===calStoreMyHash) || (!t.owner && typeof kgAdminOn==="function" && kgAdminOn());
     var bits=[];
+    if(isPkg) bits.push("パッケージ");
+    if(isPkg && typeof kgPkgSummary==="function") bits=bits.concat(kgPkgSummary(t.pkg));
     if(isList) bits.push("リスト");
     if(t.oshiAll) bits.push("推し全員");
     if(t.intAll) bits.push("気になるアーティスト全員");
@@ -10670,8 +10674,9 @@ function calStoreRowsHTML(tabs){
     if(t.int) bits.push("気になる");
     if(t.plan) bits.push("回しプラン");
     /* フォロー人数（≒ダウンロード数）は管理者だけに表示する（Kota指示 2026-12-10） */
-    var sub=(bits.join("・")||"対象なし")+(((typeof kgAdminOn==="function" && kgAdminOn()))? "　／　フォロー"+(followsMap[t.id]||0)+"人" : "")+(mine? (isList? "　／　自分のリスト":"　／　自分のタブ"):"");
-    var btn= mine? '<button type="button" disabled>'+(isList? "自分のリスト":"自分のタブ")+'</button>'
+    var sub=(bits.join("・")||"対象なし")+(((typeof kgAdminOn==="function" && kgAdminOn()))? "　／　フォロー"+(followsMap[t.id]||0)+"人" : "")+(mine? (isPkg? "　／　自分のパッケージ":isList? "　／　自分のリスト":"　／　自分のタブ"):"");
+    var btn= isPkg? ('<button type="button" data-pkg-store="'+esc(t.id)+'">取り込む</button>'+(mine? '<button type="button" data-pkg-unpub="'+esc(t.id)+'">公開を取り消す</button>':""))
+      : mine? '<button type="button" disabled>'+(isList? "自分のリスト":"自分のタブ")+'</button>'
       : (savedCal||savedList)? '<button type="button" data-store-unfollow="'+esc(t.id)+'">フォローをやめる</button>'
       : '<button type="button" data-store-save="'+esc(t.id)+'">フォローする</button>';
     return '<div class="cal-mgr-row"><span class="nm">'+esc(t.name||"（無題）")+'<span style="display:block;font-size:11.5px;color:var(--muted);font-weight:400">'+esc(sub)+'</span></span>'
@@ -10693,6 +10698,7 @@ async function calStoreUnfollow(storeId){
 /* ストア画面（v717）: タブとドックから直接開ける独立した行き先。
    行の見た目は管理画面内のストアと共通（calStoreRowsHTML） */
 async function renderStoreView(){
+  if(typeof kgPkgRenderBox==="function") kgPkgRenderBox();
   var box=els.storeList; if(!box) return;
   var tabs=await calStoreLoad(false);
   if(!tabs){ box.innerHTML='<p style="font-size:13px;color:var(--muted)">ストアを読み込めませんでした。通信を確認して、開き直してください。</p>'; return; }
@@ -10713,6 +10719,7 @@ async function renderStoreView(){
 function calStoreSave(storeId){
   var t=null; (calStoreCache||[]).forEach(function(x){ if(x.id===storeId) t=x; });
   if(!t) return;
+  if(t.kind==="package" && t.pkg && typeof kgPkgStage==="function"){ kgPkgStage(kgPkgValidate(t.pkg)); return; }
   if(storeEntryIsList(t)){
     /* リスト由来の公開は、マイタブではなくマイリストとして取り込む（v757） */
     if(myLists.some(function(c){ return c.fromStore===storeId; })){ toast("すでに保存済みです"); return; }
@@ -20052,6 +20059,446 @@ function kgSkinCheckShareLink(){
     if(typeof toast==="function") toast("共有リンクのスキンをプレビュー中です");
   }, 600);
 }
+/* パッケージ（v1173、Kota指示）: スキン・設定・マイタブ／リスト・
+   推し／フォローを「ガイドの使い方一式」として束ね、共有リンク・
+   ファイル・ストアで公開／取り込みできる。取り込みはプレビューして
+   項目ごとに選んで適用し、全部一括上書きを既定にしない。推し／
+   フォローは追加（マージ）が既定で、置き換えは明示選択時のみ。
+   適用前に現在の状態を退避し、戻せるようにする。形式仕様は
+   guide-docs/package-spec.md */
+/* KG-PKG-BEGIN */
+var KG_PKG_MAX_BYTES=200000;
+var KG_PKG_PREFS_STRIP=["cats","artists","prefs","areas","dismissed","weekCalId","listCalId","lpSelectIds","onboarded","stab750","presets"];
+function kgPkgStrArr(v, max, len){
+  if(!Array.isArray(v)) return [];
+  var out=[], seen={};
+  for(var i=0;i<v.length && out.length<(max||200);i++){
+    var s=String(v[i]==null?"":v[i]).trim().slice(0,len||100);
+    if(s && !seen[s]){ seen[s]=1; out.push(s); }
+  }
+  return out;
+}
+function kgPkgTabClean(t, isList){
+  if(!t || typeof t!=="object" || Array.isArray(t)) return null;
+  var name=String(t.name||"").trim().slice(0,60);
+  if(!name) return null;
+  var out={name:name, artists:kgPkgStrArr(t.artists,200), venues:kgPkgStrArr(t.venues,200),
+    organizers:kgPkgStrArr(t.organizers,200), events:kgPkgStrArr(t.events,200,40)};
+  if(isList) return out;
+  var c=(t.conds && typeof t.conds==="object" && !Array.isArray(t.conds))? t.conds : null;
+  out.conds=c? {cats:kgPkgStrArr(c.cats,30), kw:String(c.kw||"").slice(0,100), free:c.free?1:0, multi:c.multi?1:0} : null;
+  if(out.conds && !out.conds.cats.length && !out.conds.kw && !out.conds.free && !out.conds.multi) out.conds=null;
+  ["fav","want","int","plan","oshiAll","intAll"].forEach(function(k){ out[k]=t[k]?1:0; });
+  return out;
+}
+function kgPkgPrefsClean(p){
+  if(!p || typeof p!=="object" || Array.isArray(p)) return null;
+  var out={};
+  Object.keys(p).forEach(function(k){
+    if(KG_PKG_PREFS_STRIP.indexOf(k)>=0) return;
+    var v=p[k];
+    if(v===null || typeof v==="string" || typeof v==="number" || typeof v==="boolean") out[k]=v;
+    else if(Array.isArray(v)) out[k]=kgPkgStrArr(v,100,60);
+    else if(v && typeof v==="object"){
+      var sub={};
+      Object.keys(v).slice(0,20).forEach(function(sk){
+        var sv=v[sk];
+        if(sv===null || typeof sv==="string" || typeof sv==="number" || typeof sv==="boolean") sub[sk]=sv;
+      });
+      out[k]=sub;
+    }
+  });
+  return out;
+}
+/* 検証: 未知項目は捨てて issues に残す。スキンは既存検証を通す */
+function kgPkgValidate(o){
+  var issues=[];
+  if(!o || typeof o!=="object" || Array.isArray(o)) return {pkg:null, issues:["パッケージ形式ではありません"]};
+  if(o.kgPackage!==1) issues.push("kgPackage が 1 ではありません（未知の形式として読める範囲だけ取り込みます）");
+  var pkg={kgPackage:1, name:String(o.name||"パッケージ").trim().slice(0,60)||"パッケージ",
+    desc:String(o.desc||"").slice(0,300), createdAt:(typeof o.createdAt==="number"&&o.createdAt>0)?o.createdAt:0};
+  var known={kgPackage:1,name:1,desc:1,createdAt:1,skin:1,prefs:1,tabs:1,lists:1,oshi:1,follows:1};
+  Object.keys(o).forEach(function(k){ if(!known[k]) issues.push("未知の項目「"+k+"」は取り込みません"); });
+  if(o.skin && typeof o.skin==="object" && !Array.isArray(o.skin)){
+    var sk={selected:String(o.skin.selected||"standard").slice(0,64),
+      byDevice:{}, bySurface:{}, custom:[]};
+    ["phone","tablet","pc"].forEach(function(d){
+      var v=o.skin.byDevice && o.skin.byDevice[d];
+      if(typeof v==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(v)) sk.byDevice[d]=v;
+    });
+    ["card","detail","timeline","myttplan","database"].forEach(function(s){
+      var v=o.skin.bySurface && o.skin.bySurface[s];
+      if(typeof v==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(v)) sk.bySurface[s]=v;
+    });
+    (Array.isArray(o.skin.custom)? o.skin.custom.slice(0,12):[]).forEach(function(cs, i){
+      var r=(typeof kgSkinValidateWithIssues==="function")? kgSkinValidateWithIssues(cs) : {skin:null, issues:[]};
+      if(r.skin) sk.custom.push(r.skin);
+      else issues.push("自作スキン"+(i+1)+"件目は検証で弾きました");
+      (r.issues||[]).forEach(function(it){ issues.push("スキン: "+(it.path||"")+" "+(it.message||it)); });
+    });
+    pkg.skin=sk;
+  }
+  if(o.prefs){ var pc=kgPkgPrefsClean(o.prefs); if(pc) pkg.prefs=pc; else issues.push("設定は取り込めませんでした"); }
+  if(Array.isArray(o.tabs)){
+    pkg.tabs=o.tabs.slice(0,50).map(function(t){ return kgPkgTabClean(t,false); }).filter(Boolean);
+    if(pkg.tabs.length!==Math.min(o.tabs.length,50)) issues.push("マイタブの一部は名前が無い等で取り込みません");
+  }
+  if(Array.isArray(o.lists)){
+    pkg.lists=o.lists.slice(0,50).map(function(t){ return kgPkgTabClean(t,true); }).filter(Boolean);
+    if(pkg.lists.length!==Math.min(o.lists.length,50)) issues.push("リストの一部は名前が無い等で取り込みません");
+  }
+  if(Array.isArray(o.oshi)) pkg.oshi=kgPkgStrArr(o.oshi,500);
+  if(o.follows && typeof o.follows==="object" && !Array.isArray(o.follows)){
+    pkg.follows={venues:kgPkgStrArr(o.follows.venues,500), organizers:kgPkgStrArr(o.follows.organizers,500)};
+  }
+  if(!pkg.skin && !pkg.prefs && !(pkg.tabs&&pkg.tabs.length) && !(pkg.lists&&pkg.lists.length)
+     && !(pkg.oshi&&pkg.oshi.length) && !(pkg.follows&&(pkg.follows.venues.length||pkg.follows.organizers.length))){
+    return {pkg:null, issues:issues.concat(["取り込める中身がありません"])};
+  }
+  return {pkg:pkg, issues:issues};
+}
+function kgPkgParseText(text){
+  var t=String(text||"").trim();
+  if(!t) return {pkg:null, issues:["中身が空です"]};
+  if(t.length>KG_PKG_MAX_BYTES) return {pkg:null, issues:["大きすぎます（上限"+Math.round(KG_PKG_MAX_BYTES/1000)+"KB）"]};
+  var o=null;
+  try{ o=JSON.parse(t); }catch(e){
+    var m=t.match(/\{[\s\S]*\}/);
+    if(m){ try{ o=JSON.parse(m[0]); }catch(e2){} }
+  }
+  if(!o) return {pkg:null, issues:["JSONとして読めませんでした"]};
+  return kgPkgValidate(o);
+}
+/* 現在の状態から作る（state は差し替え可能にしてテストする） */
+function kgPkgBuild(name, desc, include, state){
+  include=include||{}; state=state||{};
+  var pkg={kgPackage:1, name:String(name||"パッケージ").trim().slice(0,60)||"パッケージ",
+    desc:String(desc||"").slice(0,300), createdAt:Date.now()};
+  if(include.skin){
+    pkg.skin={selected:(state.prefs&&state.prefs.skinId)||"standard",
+      byDevice:(state.prefs&&state.prefs.skinByDevice)||{},
+      bySurface:(state.prefs&&state.prefs.skinBySurface)||{},
+      custom:(state.customSkins||[]).slice(0,12)};
+  }
+  if(include.prefs) pkg.prefs=kgPkgPrefsClean(state.prefs||{});
+  if(include.tabs) pkg.tabs=(state.tabs||[]).slice(0,50).map(function(t){ return kgPkgTabClean(t,false); }).filter(Boolean);
+  if(include.lists) pkg.lists=(state.lists||[]).slice(0,50).map(function(t){ return kgPkgTabClean(t,true); }).filter(Boolean);
+  if(include.oshi) pkg.oshi=kgPkgStrArr(state.oshi||[],500);
+  if(include.follows) pkg.follows={venues:kgPkgStrArr((state.follows||{}).venues,500),
+    organizers:kgPkgStrArr((state.follows||{}).organizers,500)};
+  return kgPkgValidate(pkg).pkg;
+}
+function kgPkgMergeNames(current, add, replace){
+  var base=replace? [] : kgPkgStrArr(current||[],1000);
+  var seen={}; base.forEach(function(s){ seen[s]=1; });
+  kgPkgStrArr(add||[],500).forEach(function(s){ if(!seen[s]){ seen[s]=1; base.push(s); } });
+  return base;
+}
+function kgPkgSummary(pkg){
+  var bits=[];
+  if(!pkg) return bits;
+  if(pkg.skin) bits.push("スキン"+(pkg.skin.custom&&pkg.skin.custom.length? "（自作"+pkg.skin.custom.length+"件含む）":""));
+  if(pkg.prefs) bits.push("設定");
+  if(pkg.tabs&&pkg.tabs.length) bits.push("マイタブ"+pkg.tabs.length+"件");
+  if(pkg.lists&&pkg.lists.length) bits.push("リスト"+pkg.lists.length+"件");
+  if(pkg.oshi&&pkg.oshi.length) bits.push("推し"+pkg.oshi.length+"件");
+  if(pkg.follows&&(pkg.follows.venues.length||pkg.follows.organizers.length))
+    bits.push("フォロー"+(pkg.follows.venues.length+pkg.follows.organizers.length)+"件");
+  return bits;
+}
+/* KG-PKG-END */
+var kgPkgPending=null;
+function kgPkgCurrentState(){
+  return {prefs:prefs, customSkins:kgSkinCustomList(), tabs:myCalendars, lists:myLists,
+    oshi:Array.from(favPerfs), follows:follows};
+}
+function kgPkgEncodeLink(pkg){
+  var json=JSON.stringify(pkg);
+  var b64=btoa(unescape(encodeURIComponent(json))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+  return location.origin+location.pathname+"#pkg="+b64;
+}
+function kgPkgDecodeLink(code){
+  var t=String(code||"").trim();
+  if(!t || t.length>KG_PKG_MAX_BYTES) return {pkg:null, issues:["共有リンクが大きすぎます"]};
+  try{
+    var b64=t.replace(/-/g,"+").replace(/_/g,"/");
+    while(b64.length%4) b64+="=";
+    return kgPkgParseText(decodeURIComponent(escape(atob(b64))));
+  }catch(e){ return {pkg:null, issues:["共有リンクを読めませんでした"]}; }
+}
+function kgPkgBackupSave(){
+  try{
+    kgSafeSet("kg_pkg_backup_v1", JSON.stringify({at:Date.now(), prefs:prefsClone(prefs),
+      oshi:Array.from(favPerfs), follows:{venues:follows.venues.slice(), organizers:follows.organizers.slice()}}));
+  }catch(e){}
+}
+function kgPkgBackupRestore(){
+  var b=null;
+  try{ b=JSON.parse(localStorage.getItem("kg_pkg_backup_v1")||"null"); }catch(e){}
+  if(!b || !b.prefs){ toast("退避した状態がありません"); return; }
+  var oldBase=prefsClone(prefs);
+  prefs=normalizePrefs(prefsClone(b.prefs)); prefsBase=oldBase;
+  favPerfs=new Set(kgPkgStrArr(b.oshi||[],1000)); saveSet(LS_OSHI, favPerfs);
+  follows={venues:kgPkgStrArr((b.follows||{}).venues,1000), organizers:kgPkgStrArr((b.follows||{}).organizers,1000)};
+  saveFollows(); savePrefs(); kgApplyDisplay();
+  if(window.kgApplyGridCols) kgApplyGridCols();
+  kgSkinApplySelected();
+  if(typeof render==="function" && allEvents.length) render();
+  toast("パッケージ適用前の状態に戻しました（マイタブ／リストはそのまま残ります）");
+}
+function kgPkgApply(pkg, sel){
+  if(!pkg || !sel) return [];
+  kgPkgBackupSave();
+  var done=[];
+  if(sel.skin && pkg.skin){
+    var idMap={};
+    (pkg.skin.custom||[]).forEach(function(cs){
+      var exist=kgSkinCustomList().filter(function(x){ return x.id===cs.id; })[0];
+      if(exist){ idMap["custom:"+cs.id]="custom:"+cs.id; return; }
+      var added=kgSkinAddCustom(cs);
+      if(added) idMap["custom:"+cs.id]="custom:"+added.id;
+    });
+    var remap=function(id){ return idMap[id]||id; };
+    prefs.skinId=remap(pkg.skin.selected||"standard");
+    prefs.skinByDevice={phone:"",tablet:"",pc:""};
+    Object.keys(pkg.skin.byDevice||{}).forEach(function(d){ prefs.skinByDevice[d]=remap(pkg.skin.byDevice[d]); });
+    prefs.skinBySurface={card:"",detail:"",timeline:"",myttplan:"",database:""};
+    Object.keys(pkg.skin.bySurface||{}).forEach(function(s){ prefs.skinBySurface[s]=remap(pkg.skin.bySurface[s]); });
+    var now=Date.now();
+    prefs.skinByDeviceAt={phone:now,tablet:now,pc:now};
+    prefs.skinBySurfaceAt={card:now,detail:now,timeline:now,myttplan:now,database:now};
+    done.push("スキン");
+  }
+  if(sel.prefs && pkg.prefs){
+    var keepSkin={skinId:prefs.skinId, skinByDevice:prefs.skinByDevice, skinBySurface:prefs.skinBySurface,
+      skinByDeviceAt:prefs.skinByDeviceAt, skinBySurfaceAt:prefs.skinBySurfaceAt};
+    var oldBase=prefsClone(prefs);
+    var next=normalizePrefs(prefsClone(pkg.prefs));
+    next.onboarded=!!(prefs.onboarded||next.onboarded);
+    next.stab750=!!(prefs.stab750||next.stab750);
+    next.cats=prefs.cats; next.artists=prefs.artists; next.areas=prefs.areas;
+    next.weekCalId=prefs.weekCalId; next.listCalId=prefs.listCalId;
+    if(!sel.skin){ Object.keys(keepSkin).forEach(function(k){ next[k]=keepSkin[k]; }); }
+    prefs=next; prefsBase=oldBase;
+    done.push("設定");
+  }
+  if(sel.tabs && pkg.tabs){
+    var addedTabs=0;
+    pkg.tabs.forEach(function(t){
+      if(myCalendars.some(function(c){ return c.name===t.name; })) return;
+      var data={id:"cal"+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36),
+        updatedAt:Date.now(), name:t.name, artists:t.artists.slice(), venues:t.venues.slice(),
+        organizers:t.organizers.slice(), events:t.events.slice(), conds:t.conds||null};
+      ["fav","want","int","plan","oshiAll","intAll"].forEach(function(k){ data[k]=t[k]?1:0; });
+      myCalendars.push(data); addedTabs++;
+    });
+    if(addedTabs){ saveMyCalendars(); done.push("マイタブ"+addedTabs+"件"); }
+  }
+  if(sel.lists && pkg.lists){
+    var addedLists=0;
+    pkg.lists.forEach(function(t){
+      if(myLists.some(function(c){ return c.name===t.name; })) return;
+      myLists.push({id:"l"+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36),
+        name:t.name, events:t.events.slice(), artists:t.artists.slice(), venues:t.venues.slice(),
+        organizers:t.organizers.slice(), createdAt:Date.now()});
+      addedLists++;
+    });
+    if(addedLists){ saveMyLists(); done.push("リスト"+addedLists+"件"); }
+  }
+  if(sel.oshi && pkg.oshi){
+    favPerfs=new Set(kgPkgMergeNames(Array.from(favPerfs), pkg.oshi, !!sel.replaceOshi));
+    saveSet(LS_OSHI, favPerfs);
+    done.push("推し");
+  }
+  if(sel.follows && pkg.follows){
+    follows={venues:kgPkgMergeNames(follows.venues, pkg.follows.venues, !!sel.replaceOshi),
+      organizers:kgPkgMergeNames(follows.organizers, pkg.follows.organizers, !!sel.replaceOshi)};
+    saveFollows();
+    done.push("フォロー");
+  }
+  savePrefs(); kgApplyDisplay();
+  if(window.kgApplyGridCols) kgApplyGridCols();
+  kgSkinApplySelected();
+  if(typeof render==="function" && allEvents.length) render();
+  if(typeof renderCountsOnly==="function") renderCountsOnly();
+  return done;
+}
+function kgPkgPreviewHTML(pkg, issues){
+  if(!pkg) return '<p style="font-size:13px;color:var(--muted)">取り込めませんでした。'+esc((issues||[]).join("／"))+'</p>';
+  var rows=[];
+  var row=function(key,label,detail){
+    rows.push('<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;font-size:13.5px">'
+      +'<input type="checkbox" data-pkg-sel="'+key+'" checked style="margin-top:2px">'
+      +'<span><b>'+esc(label)+'</b>'+(detail? '<span style="display:block;color:var(--muted);font-size:12px">'+esc(detail)+'</span>':"")+'</span></label>');
+  };
+  if(pkg.skin) row("skin","スキン","選択中スキンと面ごとの指定"+(pkg.skin.custom.length? "、自作スキン"+pkg.skin.custom.length+"件":""));
+  if(pkg.prefs) row("prefs","設定","表示・列数・昼夜表示など（自分の推し・ログイン等は変わりません）");
+  if(pkg.tabs&&pkg.tabs.length) row("tabs","マイタブ"+pkg.tabs.length+"件",pkg.tabs.map(function(t){return t.name;}).join("、"));
+  if(pkg.lists&&pkg.lists.length) row("lists","リスト"+pkg.lists.length+"件",pkg.lists.map(function(t){return t.name;}).join("、"));
+  if(pkg.oshi&&pkg.oshi.length) row("oshi","推し"+pkg.oshi.length+"件（追加）",pkg.oshi.slice(0,10).join("、")+(pkg.oshi.length>10?" ほか":""));
+  if(pkg.follows&&(pkg.follows.venues.length||pkg.follows.organizers.length))
+    row("follows","フォロー（追加）","会場"+pkg.follows.venues.length+"件・主催者"+pkg.follows.organizers.length+"件");
+  var h='<div style="border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0">'
+    +'<div style="font-weight:700;font-size:15px">'+esc(pkg.name)+'</div>'
+    +(pkg.desc? '<div style="font-size:13px;color:var(--muted);margin:4px 0">'+esc(pkg.desc)+'</div>':"")
+    +'<div style="font-size:12px;color:var(--muted)">適用する項目を選んでください。適用前の状態は退避され、戻せます。</div>'
+    +rows.join("");
+  if((pkg.oshi&&pkg.oshi.length)||pkg.follows)
+    h+='<label style="display:flex;gap:8px;font-size:12.5px;color:var(--muted);padding:4px 0"><input type="checkbox" data-pkg-sel="replaceOshi">推し／フォローを追加でなく置き換える（今の登録は外れます）</label>';
+  if(issues&&issues.length)
+    h+='<div style="font-size:12px;color:var(--muted);margin-top:6px">検証で外したもの：'+esc(issues.join("／"))+'</div>';
+  h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'
+    +'<button type="button" class="preset-btn" data-pkg-apply="1" style="font-weight:700">選んだ項目を適用</button>'
+    +'<button type="button" class="preset-btn" data-pkg-cancel="1">やめる</button></div></div>';
+  return h;
+}
+function kgPkgBoxHTML(){
+  var hasBackup=false;
+  try{ hasBackup=!!localStorage.getItem("kg_pkg_backup_v1"); }catch(e){}
+  return '<div style="border-top:1px solid var(--line);margin-top:18px;padding-top:12px">'
+    +'<h3 style="margin:0 0 4px;font-size:16px">パッケージ</h3>'
+    +'<p style="color:var(--muted);font-size:13px;margin:0 0 10px">スキン・設定・マイタブ／リスト・推し／フォローを「使い方一式」として束ねて、共有・公開・取り込みができます。取り込みは項目ごとに選んで適用します。</p>'
+    +'<div style="display:flex;gap:6px;flex-wrap:wrap">'
+    +'<button type="button" class="preset-btn" data-pkg-create="1">現在の状態から作る</button>'
+    +'<button type="button" class="preset-btn" data-pkg-import-open="1">ファイル／貼り付けで取り込む</button>'
+    +(hasBackup? '<button type="button" class="preset-btn" data-pkg-restore="1">適用前の状態に戻す</button>':"")
+    +'</div><div id="pkgWork"></div></div>';
+}
+function kgPkgRenderBox(){
+  var box=document.getElementById("pkgBox");
+  if(box) box.innerHTML=kgPkgBoxHTML();
+}
+function kgPkgCreateHTML(){
+  var chk=function(key,label,on){
+    return '<label style="display:flex;gap:8px;font-size:13.5px;padding:4px 0"><input type="checkbox" data-pkg-inc="'+key+'"'+(on?" checked":"")+'>'+esc(label)+'</label>';
+  };
+  return '<div style="border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0">'
+    +'<label style="display:block;font-size:13px;margin-bottom:6px">名前<input type="text" id="pkgName" maxlength="60" placeholder="例: 地下アイドル回し用" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"></label>'
+    +'<label style="display:block;font-size:13px;margin-bottom:6px">説明<input type="text" id="pkgDesc" maxlength="300" placeholder="どんな使い方のパッケージか" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"></label>'
+    +chk("skin","スキン（選択中＋面ごと＋自作スキン）",true)
+    +chk("prefs","設定（表示・列数・昼夜表示など）",true)
+    +chk("tabs","マイタブ（"+myCalendars.length+"件）",myCalendars.length>0)
+    +chk("lists","リスト（"+myLists.length+"件）",myLists.length>0)
+    +chk("oshi","推し（"+favPerfs.size+"件）",favPerfs.size>0)
+    +chk("follows","フォロー中の会場・主催者（"+(follows.venues.length+follows.organizers.length)+"件）",(follows.venues.length+follows.organizers.length)>0)
+    +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'
+    +'<button type="button" class="preset-btn" data-pkg-share="1">共有リンクをコピー</button>'
+    +'<button type="button" class="preset-btn" data-pkg-file="1">ファイル書き出し</button>'
+    +'<button type="button" class="preset-btn" data-pkg-publish="1">ストアに公開</button>'
+    +'<button type="button" class="preset-btn" data-pkg-cancel="1">閉じる</button></div>'
+    +'<div style="font-size:12px;color:var(--muted);margin-top:6px">ログイン情報や個人データは含みません。ストア公開にはGoogleログインが必要です。</div></div>';
+}
+function kgPkgBuildFromForm(){
+  var inc={};
+  document.querySelectorAll("[data-pkg-inc]").forEach(function(c){ inc[c.getAttribute("data-pkg-inc")]=c.checked; });
+  var name=(document.getElementById("pkgName")||{}).value||"";
+  var desc=(document.getElementById("pkgDesc")||{}).value||"";
+  if(!name.trim()){ toast("パッケージの名前を入れてください"); return null; }
+  var pkg=kgPkgBuild(name, desc, inc, kgPkgCurrentState());
+  if(!pkg){ toast("含める項目を選んでください"); return null; }
+  return pkg;
+}
+async function kgPkgPublish(pkg){
+  if(!window.kgTabStore || !window.kgTabStore.signedIn()){ toast("ストア公開にはGoogleログインが必要です"); return; }
+  var entry={id:"pkg"+Date.now().toString(36), srcId:"package:"+pkg.name, kind:"package",
+    name:pkg.name, desc:pkg.desc||"", artists:[], venues:[], organizers:[], events:[], conds:null, pkg:pkg};
+  try{
+    var saved=await window.kgTabStore.publish(entry);
+    if(!saved || saved.kind!=="package" || !saved.pkg){
+      toast("公開は受け付けられましたが、パッケージ形式の保存にはGAS更新（18o）が必要です");
+      return;
+    }
+    calStoreCache=null;
+    toast("パッケージ「"+pkg.name+"」をストアに公開しました");
+    renderStoreView();
+  }catch(e){ toast("公開に失敗しました（"+((e&&e.message)||"エラー")+"）"); }
+}
+function kgPkgStage(result){
+  kgPkgPending=result.pkg? {pkg:result.pkg, issues:result.issues||[]} : null;
+  var work=document.getElementById("pkgWork");
+  if(work) work.innerHTML=kgPkgPreviewHTML(result.pkg, result.issues);
+  if(work) work.scrollIntoView({block:"start"});
+}
+(function(){
+  var sv=document.getElementById("storeView");
+  if(sv) sv.addEventListener("click", function(e){
+    var work=document.getElementById("pkgWork");
+    if(e.target.closest("[data-pkg-create]")){ if(work) work.innerHTML=kgPkgCreateHTML(); return; }
+    if(e.target.closest("[data-pkg-restore]")){ kgPkgBackupRestore(); kgPkgRenderBox(); return; }
+    if(e.target.closest("[data-pkg-cancel]")){ kgPkgPending=null; if(work) work.innerHTML=""; return; }
+    if(e.target.closest("[data-pkg-share]")){
+      var pkg1=kgPkgBuildFromForm(); if(!pkg1) return;
+      var link=kgPkgEncodeLink(pkg1);
+      if(link.length>12000) toast("大きいため共有リンク向きではありません。ファイル書き出しを使ってください");
+      kgSkinCopyText(link, "共有リンクをコピーしました");
+      return;
+    }
+    if(e.target.closest("[data-pkg-file]")){
+      var pkg2=kgPkgBuildFromForm(); if(!pkg2) return;
+      if(!kgSkinDownloadText(pkg2.name+".kgpkg.json", JSON.stringify(pkg2,null,2), "application/json"))
+        kgSkinCopyText(JSON.stringify(pkg2), "パッケージJSONをコピーしました");
+      return;
+    }
+    if(e.target.closest("[data-pkg-publish]")){
+      var pkg3=kgPkgBuildFromForm(); if(pkg3) kgPkgPublish(pkg3);
+      return;
+    }
+    if(e.target.closest("[data-pkg-import-open]")){
+      if(work) work.innerHTML='<div style="border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0">'
+        +'<label style="display:block;font-size:13px;margin-bottom:8px">パッケージファイル（.kgpkg.json）<input type="file" id="pkgFile" accept=".json,application/json" style="display:block;margin-top:6px"></label>'
+        +'<textarea id="pkgPaste" rows="4" placeholder="パッケージJSONを貼り付け" style="width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"></textarea>'
+        +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button type="button" class="preset-btn" data-pkg-import-paste="1">貼り付けをプレビュー</button>'
+        +'<button type="button" class="preset-btn" data-pkg-cancel="1">閉じる</button></div></div>';
+      var fi=document.getElementById("pkgFile");
+      if(fi) fi.addEventListener("change", function(){
+        var f=fi.files&&fi.files[0]; if(!f) return;
+        f.text().then(function(t){ kgPkgStage(kgPkgParseText(t)); });
+      });
+      return;
+    }
+    if(e.target.closest("[data-pkg-import-paste]")){
+      var ta=document.getElementById("pkgPaste");
+      kgPkgStage(kgPkgParseText(ta? ta.value:""));
+      return;
+    }
+    if(e.target.closest("[data-pkg-apply]")){
+      if(!kgPkgPending) return;
+      var sel={};
+      document.querySelectorAll("[data-pkg-sel]").forEach(function(c){ sel[c.getAttribute("data-pkg-sel")]=c.checked; });
+      var done=kgPkgApply(kgPkgPending.pkg, sel);
+      kgPkgPending=null;
+      kgPkgRenderBox();
+      toast(done.length? ("適用しました："+done.join("・")+"（適用前の状態に戻せます）") : "適用する項目が選ばれていません");
+      return;
+    }
+    var ps=e.target.closest("[data-pkg-store]");
+    if(ps){
+      var t=null; (calStoreCache||[]).forEach(function(x){ if(x.id===ps.getAttribute("data-pkg-store")) t=x; });
+      if(t && t.pkg) kgPkgStage(kgPkgValidate(t.pkg));
+      return;
+    }
+    var pu=e.target.closest("[data-pkg-unpub]");
+    if(pu && window.kgTabStore){
+      window.kgTabStore.unpublish(pu.getAttribute("data-pkg-unpub")).then(function(){
+        calStoreCache=null; toast("パッケージの公開を取り消しました"); renderStoreView();
+      }).catch(function(){ toast("取り消しに失敗しました"); });
+      return;
+    }
+  });
+  var m=(location.hash||"").match(/^#pkg=([A-Za-z0-9_-]+)$/);
+  if(m){
+    var result=kgPkgDecodeLink(m[1]);
+    try{ history.replaceState(null, "", location.pathname+location.search); }catch(e){}
+    setTimeout(function(){
+      var tab=document.querySelector('.view-tab[data-view="store"]');
+      if(tab) tab.click();
+      kgPkgRenderBox();
+      kgPkgStage(result);
+      if(result.pkg) toast("共有リンクのパッケージをプレビュー中です");
+    }, 600);
+  }
+})();
+
 kgSkinApplySelected();
 kgSkinCheckShareLink();
 if(window.addEventListener){
