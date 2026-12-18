@@ -3112,7 +3112,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1160';
+  window.__kgShell='v1161';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -13403,7 +13403,7 @@ function planPartsOf(ev){
   return out.sort(function(x, y){ if(x.date!==y.date) return x.date<y.date? -1: 1; return x.s-y.s; });
 }
 function planPartsSectionHTML(ev){
-  var parts=planPartsOf(ev).filter(function(pt){ return !pt.innerOnly || (typeof kgPartStyle==="function" && kgPartStyle()==="split"); });
+  var parts=planPartsOf(ev); /* v1161: 内包型の部も表示設定によらず部ごとに回しプランへ入れられる */
   if(!parts.length) return "";
   var h='<div class="plan-parts"><div class="plan-parts-h">部ごとに回しプランへ（見たい部だけ予定を組めます）</div>';
   h+=parts.map(function(pt){
@@ -15163,11 +15163,28 @@ function kgPartInnerParts(ev){
   var tp=kgPartTitleParse(ev.title);
   if(tp.part) return [];
   var out=[], seen={};
-  function push(label, seg, startMin){
+  function push(label, seg, startMin, perfs){
     var key=kgPartLabelKey(label);
-    if(!key || seen[key]) return;
+    if(!key) return;
+    var ex=null;
+    out.forEach(function(o){ if(o.key===key) ex=o; });
+    if(ex){
+      if(label.length>ex.label.length) ex.label=label;
+      if(seg){ var segSt=kgPartSegStart(seg); if(segSt!=null) ex.startMin=segSt; ex.timeLabel=String(seg).trim(); }
+      else if(ex.startMin==null && startMin!=null) ex.startMin=startMin;
+      (perfs||[]).forEach(function(n){ if(n && ex.perfs.indexOf(n)<0) ex.perfs.push(n); });
+      return;
+    }
     seen[key]=1;
-    out.push({label:label, key:key, startMin:(startMin!=null? startMin : kgPartSegStart(seg)), timeLabel:String(seg||"").trim()});
+    out.push({label:label, key:key, startMin:(startMin!=null? startMin : kgPartSegStart(seg)), timeLabel:String(seg||"").trim(), perfs:(perfs||[]).slice()});
+  }
+  /* 部ごとの出演者（v1161）: タイムテーブルの行・出演者欄の部表記から拾う。
+     開場・特典会等の非出演行は除く */
+  function kgPartRowPerf(text){
+    var t=String(text||"").replace(/^【[^】]*】\s*/,"").trim();
+    if(!t || /^(OPEN|START|開場|開演|終演|閉場|特典会|物販|休憩|転換|MC|司会|挨拶|オープニング|エンディング)/i.test(t)) return "";
+    if(/特典会|物販/.test(t) && t.length<12) return "";
+    return t;
   }
   /* ② ステージ名が部名（サーキットのステージ帯と同じ場所） */
   try{
@@ -15178,20 +15195,45 @@ function kgPartInnerParts(ev){
         if(!nm || /特典会|物販/.test(nm)) return;
         var m=nm.match(new RegExp("^("+KG_PART_PAT+")(?:[\\s　:：].*)?$"));
         if(!m) return;
-        var st=null;
+        var st=null, sperfs=[];
         (s.rows||[]).forEach(function(r){
-          if(st!=null) return;
-          var pp=(typeof descRowParts==="function")? descRowParts(r) : {time:""};
+          var pp=(typeof descRowParts==="function")? descRowParts(r) : {time:"", text:""};
           var ts=kgPartSegTimes(pp.time);
-          if(ts.length) st=ts[0];
+          if(st==null && ts.length) st=ts[0];
+          var pn=kgPartRowPerf(pp.text||pp.label);
+          if(pn && sperfs.indexOf(pn)<0) sperfs.push(pn);
         });
-        push(m[1], "", st);
+        push(m[1], "", st, sperfs);
       });
     }
+  }catch(e){}
+  /* ④ タイムテーブル行の部表記（【1部】名前／昼の部：A、B）と
+     出演者欄の部表記（昼：A、B｜夜：C、D）から部と出演者を拾う（v1161） */
+  try{
+    var desc2=(typeof parseDesc==="function")? parseDesc(ev.description) : null;
+    if(desc2 && Array.isArray(desc2.rows)){
+      desc2.rows.forEach(function(r){
+        var pp=(typeof descRowParts==="function")? descRowParts(r) : {time:"", text:""};
+        var tx=String(pp.text||pp.label||"").trim();
+        var bm=tx.match(new RegExp("^【\\s*("+KG_PART_PAT+")\\s*】\\s*(.*)$"));
+        var cm=tx.match(new RegExp("^("+KG_PART_PAT+")\\s*[:：]\\s*(.+)$"));
+        var ts=kgPartSegTimes(pp.time);
+        if(bm){ var pn=kgPartRowPerf(bm[2]); push(bm[1], "", ts.length?ts[0]:null, pn?[pn]:[]); }
+        else if(cm){ push(cm[1], "", ts.length?ts[0]:null, (typeof splitPerfs==="function")? splitPerfs(cm[2]) : [cm[2]]); }
+      });
+    }
+  }catch(e){}
+  try{
+    String(ev.performers||"").split(/[｜|]/).forEach(function(seg){
+      var m=seg.match(/^\s*(昼|夜|夕方|朝|午前|午後|第?[1234１２３４]部)\s*[:：]\s*(.+)$/);
+      if(m) push(m[1], "", null, (typeof splitPerfs==="function")? splitPerfs(m[2]) : [m[2].trim()]);
+    });
   }catch(e){}
   /* ①③ 時刻表示の部ごとの組 */
   var tl=String(ev.timeLabel||"");
   if(tl){
+    /* 「1部12:00～ 2部14:00～」のように空白だけで続く形も部ごとに割る（v1161） */
+    tl=tl.replace(new RegExp("([\\s　〜~])(?=(?:"+KG_PART_PAT+")\\s*(?:開場|開演|\\d{1,2}[:：]))","g"), "、");
     var segs=tl.split(/[、,;；]/).reduce(function(acc, x){
       return acc.concat(x.split(/\s+\/\s+/));
     }, []).map(function(x){ return x.trim(); }).filter(Boolean);
@@ -15212,7 +15254,7 @@ function kgPartInnerParts(ev){
       segs.slice(0, tp.combined.length).forEach(function(seg, i){ push(tp.combined[i], seg, null); });
     }
   }
-  out=out.filter(function(p){ return p.startMin!=null || p.timeLabel; });
+  out=out.filter(function(p){ return p.startMin!=null || p.timeLabel || (p.perfs && p.perfs.length); });
   if(out.length<2) return [];
   out.sort(kgPartEntrySort);
   /* 時刻が全部同じなら部分けとはみなさない（誤判定防止） */
@@ -15369,6 +15411,7 @@ function kgPartSplitList(list){
       if(p.startMin!=null) copy.startMin=p.startMin;
       copy._partKey=p.label;
       copy._partSplit=true;
+      if(p.perfs && p.perfs.length){ copy._perfList=p.perfs.slice(); copy.performers=p.perfs.join("、"); }
       out.push(copy); pushed++;
     });
     if(!pushed) out.push(ev);
@@ -15462,7 +15505,7 @@ function kgPartEntryHTML(en, mainEv){
 }
 function kgPartSectionHTML(ev){
   var style=kgPartStyle();
-  if(style==="asis" || !ev) return "";
+  if(!ev) return "";
   if(style==="merge"){
     var grp=kgPartGroupOf(ev);
     if(grp){
@@ -15476,14 +15519,15 @@ function kgPartSectionHTML(ev){
   var inner=kgPartInnerParts(ev);
   if(inner.length<2) return "";
   var sel=ev._partSelKey||"";
-  var h='<div id="kgPartSection"><h3 style="margin:20px 0 4px;font-size:15px">昼・夜／1部・2部（'+(style==="split"? "分けて表示中" : "まとめて表示中")+'）</h3>'
-    + '<p style="font-size:12.5px;color:var(--muted);margin:0 0 4px">部ごとに回しプランへ入れられます。タイムテーブルの行は上の表からマイタイムテーブルへ入れられます。'+(style==="merge"? 'この公演は1つのレコードに全ての部が入っているため、編集はレコード全体が対象です。' : '')+'</p>'
+  var h='<div id="kgPartSection"><h3 style="margin:20px 0 4px;font-size:15px">昼・夜／1部・2部'+(style==="asis"? "の内訳" : "（"+(style==="split"? "分けて表示中" : "まとめて表示中")+"）")+'</h3>'
+    + '<p style="font-size:12.5px;color:var(--muted);margin:0 0 4px">'+(style==="asis"? "1件の中に複数の部が入っている公演です。部ごとの時刻と出演者は下のとおりです。" : "部ごとに回しプランへ入れられます。タイムテーブルの行は上の表からマイタイムテーブルへ入れられます。")+(style==="merge"? 'この公演は1つのレコードに全ての部が入っているため、編集はレコード全体が対象です。' : '')+'</p>'
     + (style==="merge"? '<div style="margin-top:8px"><button type="button" class="mini-btn" data-part-edit="'+esc(String(ev.id))+'">この公演を編集（全ての部）</button></div>' : '');
   inner.forEach(function(p){
     var on=(sel && kgPartLabelKey(sel)===p.key);
     h+='<div class="tt-row tt-head" style="margin-top:12px'+(on? ';outline:2px solid var(--accent);outline-offset:-2px' : '')+'"><span>'+esc(p.label)+(p.timeLabel? '　'+esc(p.timeLabel) : '')+(on? '（選択中）' : '')+'</span></div>';
     var perfSeg=kgPartPerfSegment(ev, p.label);
-    if(perfSeg) h+='<div style="margin-top:6px"><span style="font-size:12.5px;color:var(--muted)">出演者</span><div class="perf-list" style="margin-top:4px"><span class="perf" style="cursor:default">'+esc(perfSeg)+'</span></div></div>';
+    var partPerfs=(p.perfs && p.perfs.length)? p.perfs : (perfSeg? ((typeof splitPerfs==="function")? splitPerfs(perfSeg) : [perfSeg]) : []);
+    if(partPerfs.length) h+='<div style="margin-top:6px"><span style="font-size:12.5px;color:var(--muted)">出演者</span><div class="perf-list" style="margin-top:4px">'+partPerfs.map(function(n){ return '<span class="perf" style="cursor:default">'+esc(n)+'</span>'; }).join("")+'</div></div>';
     var key=planPartKey(ev.id, ev.date, p.label);
     var inPlan=(typeof planParts!=="undefined") && planParts.has(key);
     h+='<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">'
@@ -35389,6 +35433,7 @@ function kgLpPageHTML(ev){
   var body="";
   if(kgLpTab==="perf"){
     body='<h3 class="lp-h">出演者</h3>'+(ev._perfList.length? '<div class="perf-list">'+ev._perfList.map(function(p){ return '<button class="perf" type="button" data-lp-artist="'+esc(p)+'">'+esc(p)+'</button>'; }).join("")+'</div>' : '<p>出演者情報はありません。</p>')
+      + (typeof kgPartSectionHTML==="function"? kgPartSectionHTML(ev) : "")
       + kgLpDbHTML(ev, "tab");
   } else if(kgLpTab==="venue"){
     body='<h3 class="lp-h">会場</h3><dl class="detail"><dt>会場</dt><dd><button type="button" class="venue-link" data-lp-venue="'+esc(ev.venue||"")+'">'+esc(ev.venue||"")+'</button></dd>'
@@ -35430,6 +35475,7 @@ function kgLpPageHTML(ev){
             + ttDetailHTML(ev, d2, (typeof myttActsOf==="function"? myttActsOf(ev):{}), {}, ttNowSlots(ev))
             + (typeof daySwitchHTML==="function"? daySwitchHTML(ev) : "");
         })()
+      + (typeof kgPartSectionHTML==="function"? kgPartSectionHTML(ev) : "")
       + '<h3 class="lp-h">詳細</h3><div class="desc">'+esc(kgLpNoteOf(ev)||"詳細情報はありません。")+'</div>'
       + kgLpDbHTML(ev)
       + '<div id="kgLpRelatedSlot"></div>';
