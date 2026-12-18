@@ -3284,7 +3284,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1182';
+  window.__kgShell='v1183';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -6667,7 +6667,7 @@ function cardHTML(ev){
   return '<article class="card'+(oshi?" has-oshi":"")+((skinStyle==="ticket"&&skinRows)?" ticket-rows":"")+(periodDef?" card-period":"")+'" data-id="'+esc(ev.id)+'"'+skinAttr+''+(ev._segDate?' data-segdate="'+esc(ev._segDate)+'"':"")+(ev._partMerged?' data-partmode="merge"':"")+(ev._partKey?' data-partkey="'+esc(ev._partKey)+'"':"")+' tabindex="0" role="button" aria-label="'+esc(ev.title)+' の詳細を開く">'
     + '<div class="card-media">'+media+skinTab
     + (oshi?'<span class="oshi-badge">★ 推し出演</span>':"")
-    + (ev._pending?'<span class="badge-pending">反映待ち</span>':"")
+    + (ev._pending?'<span class="badge-pending">未反映・仮表示</span>':"")
     + stateBadge
     + (typeof kgSoonBadgeHTML==="function"? kgSoonBadgeHTML(ev) : "")
     + '<span class="stamp-layer">'+stampsHTML(ev, null, true)+'</span>'
@@ -16254,6 +16254,7 @@ function kgPendingRender(body){
     var d=new Date(p.ts||0);
     h+='<div style="border-top:1px solid var(--line,#ddd);padding:8px 0">'
       +'<div style="font-size:13.5px;font-weight:700">'+esc((p.kind==="edit"?"修正：":p.kind==="delete"?"削除：":p.kind==="nextEvent"?"次回登録：":p.kind==="duplicateDates"?"日程複製：":p.kind==="splitDays"?"日別分割：":"新規：")+((p.ev&&p.ev.title)||""))+(p.sendState==="failed"?'（未達・自動再送対象）':p.sendState==="sending"?'（送信中）':'')+'</div>'
+      +'<div style="font-size:12.5px;font-weight:700;color:'+(p.sendState==="failed"?"#b92b37":p.sendState==="sending"?"#555":"#b26a00")+'">状態：'+(p.sendState==="failed"?"未達（自動再送対象・内容保持中）":p.sendState==="sending"?"送信中":st.state==="done"?"反映確認済み":"受付済み・シート未確認")+'</div>'
       +'<div style="font-size:12.5px;color:var(--muted)">'+esc((p.ev&&p.ev.date)||"")+' '+esc((p.ev&&p.ev.venue)||"")+'／送信 '+(d.getMonth()+1)+'/'+d.getDate()+' '+("0"+d.getHours()).slice(-2)+':'+("0"+d.getMinutes()).slice(-2)+'</div>'
       +'<div style="font-size:12px;color:var(--muted);margin-top:2px">'+esc(st.reason)+'</div>'
       +'<div style="font-size:12px;color:var(--muted);margin-top:2px">次：'+esc(st.next)+'</div>'
@@ -16499,7 +16500,7 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
     + '<h2 id="modalTitle">'+esc(dispTitle)+'</h2>'
     + (window.__kgUrgHTML||'')
     + changeNoticeHTML(ev)
-    + (ev._pending?'<p class="pending-note">反映待ち：あなたが送信した内容を、この端末だけに表示しています。確認のうえガイドへ反映されると、正式な掲載に切り替わります。</p>':"")
+    + (ev._pending?'<p class="pending-note">未反映・仮表示：あなたが送信した内容を、この端末だけに表示しています。他の利用者にはまだ見えていません。シートへの反映を確認できると、正式な掲載に切り替わります。</p>':"")
     + (relIsMinimal(ev) && !isEnded(ev)?'<p class="pending-note">次回開催の告知時点の情報です。時刻・出演者・料金などの詳細は後日発表されます。</p>':"")
     + '<dl class="detail">'
     + '<dt>日時</dt><dd>'+esc(dateLabel(ev))+(dispTimeLabel?"　"+esc(dispTimeLabel):"")+'</dd>'
@@ -20665,8 +20666,21 @@ function savePendings(list){
   /* 同じ内容を再び保存したら墓標は外す（再送信を消さない） */
   var del2=del.filter(function(d){ return !nextKeys[d.k]; });
   if(changed || del2.length!==del.length) kgPendDeletedSave(del2);
-  kgSafeSet(LS_PENDING, JSON.stringify(list));
+  var okW=kgSafeSet(LS_PENDING, JSON.stringify(list));
+  if(!okW){
+    /* 容量不足（2026-12-19）: 添付画像を古い順に外して本文を必ず残す */
+    var slim=JSON.parse(JSON.stringify(list));
+    for(var i=0;i<slim.length && !okW;i++){
+      if(slim[i].payload && slim[i].payload.attachedImages){
+        slim[i].payload.attachNote='端末容量不足のため添付画像は再送用に保持できませんでした';
+        delete slim[i].payload.attachedImages;
+        okW=kgSafeSet(LS_PENDING, JSON.stringify(slim));
+      }
+    }
+    if(okW) list=slim;
+  }
   kgPendPush(list);
+  return okW;
 }
 /* 反映待ちは管理者アカウントで端末・ブラウザを問わず同期する
    （2026-12-11 Kota指示。端末ごとの反映待ちが多重・未反映の原因） */
@@ -25610,7 +25624,8 @@ function isNonPerfAct(act){
   var a=String(act||"").trim();
   if(!a) return true;
   if(/^(時間調整|調整時間|調整|開場|開演|終演|閉場|物販|特典会|受付|入場|リハーサル|サウンドチェック|休憩|準備|転換|幕間|終演後|並行物販|並行特典会|サイン会|握手会|撮影会|チェキ会|お渡し会|集合写真|記念撮影|抽選会|じゃんけん|挨拶|MC|トーク|DJ ?TIME|BGM)/i.test(a)) return true;
-  if(/(物販|特典会|サイン会|握手会|撮影会|チェキ会|お渡し会)$/.test(a) && a.length<=12) return true;
+  if(/(並行)?(物販|特典会)$/.test(a)) return true; /* 「○○並行物販」括弧なし末尾も非出演行（2026-12-19） */
+  if(/(サイン会|握手会|撮影会|チェキ会|お渡し会)$/.test(a) && a.length<=12) return true;
   return /^(OPEN|CLOSE|START|END|OPENING|ENDING)([\s:：]|$)/i.test(a);
 }
 /* タイムテーブルの「いま出演中」判定（v314、Kota指示）。対象はタイムテーブルが
@@ -26669,11 +26684,13 @@ function myttStripDatePrefix(n){
   return s||String(n||"").trim();
 }
 function myttParseActText(tx){
-  var m=String(tx||"").match(/^(.*?)[（(]([^（）()]*(?:特典会|物販)[^（）()]*|並行[^（）()]*)[）)]\s*$/);
+  var m=String(tx||"").match(/^(.*?)[（(]([^（）()]*(?:特典会|物販)[^（）()]*|並行[^（）()]*)[）)]\s*(.*)$/);
   if(!m) return {name:myttStripDatePrefix(tx), tkText:"", tkLabel:"", ts:null, te:null, par:false};
   var inner=m[2].trim(); var ts=rfTimesOf(inner);
   var label=inner.replace(/\d{1,2}[:：]\d{2}\s*[-〜~–]\s*\d{1,2}[:：]\d{2}/,"").trim();
-  return {name:myttStripDatePrefix(m[1]), tkText:inner, tkLabel:label||"特典会", ts:(ts.length?ts[0]:null), te:(ts.length>1?ts[1]:null), par:/並行/.test(inner)};
+  /* 括弧の後ろにDJ等の続きがある行でも物販括弧だけを外す（2026-12-19） */
+  var nm=(m[1].trim()+(m[3]&&m[3].trim()? " "+m[3].trim() : "")).trim();
+  return {name:myttStripDatePrefix(nm), tkText:inner, tkLabel:label||"特典会", ts:(ts.length?ts[0]:null), te:(ts.length>1?ts[1]:null), par:/並行/.test(inner)};
 }
 function myttIsDateHead(n){ n=String(n||"").trim(); return /^\d{4}年\d{1,2}月\d{1,2}日/.test(n) || /^\d{1,2}月\d{1,2}日/.test(n) || /^\d{1,2}\/\d{1,2}/.test(n); }
 function myttActsOf(ev){
@@ -26702,7 +26719,7 @@ function myttActsOf(ev){
     var ts=rfTimesOf(pp.time); if(!ts.length) return;
     /* 出演者でない行（開場・物販等のラベル行、物販ステージ配下）は
        マイTT追加対象にしない（2026-12-16 Kota指摘）。終了時刻の基準としては残す */
-    var nonPerf=!!pp.label || /^物販/.test(String(stage||""));
+    var nonPerf=!!pp.label || /^(並行)?(物販|特典会)/.test(String(stage||"")) || /^【(並行)?(物販|特典会)/.test(tx);
     slots.push({i:i, s:ts[0], e:(ts.length>1?ts[1]:null), tx:tx, stage:stage, rawTime:String(pp.time||""), dayHint:dayHint, isoDay:(isoOn? curIsoDay : ""), nonPerf:nonPerf});
   });
   for(var k=0;k<slots.length;k++){
@@ -26797,11 +26814,13 @@ function myttEntries(date){
   var entries=[];
   picks.forEach(function(p){
     entries.push({s:p.s, e:p.e, label:myttStripDatePrefix(p.name), stage:p.stage, evTitle:p.evTitle, evId:p.evId, kind:"live", key:p.key, tkLabel:""});
-    if(p.par && p.ts!=null){
-      /* 並行物販の明記は、同じ日の回しで次の現場があるときの計算
-         （重なり・移動の余裕）に効かせるため、特典会エントリとして常に入れる
-         （Kota指示 2026-12-09）。タイマー判定は live のみが対象で影響しない */
-      entries.push({s:p.ts, e:(p.te!=null?p.te:p.ts+60), label:myttStripDatePrefix(p.name), stage:p.stage, evTitle:p.evTitle, evId:p.evId, kind:"tokuten", key:p.key, tkLabel:p.tkLabel||"並行物販", par:true});
+    /* 並行物販はマイTT登録では含めない（Kota指示 2026-12-19再確認）。
+       「特典会・物販も入れる」を選んだときだけ特典会エントリにする。
+       並行物販の明記自体は pick に保持し、回し側の計算が参照する */
+    if(p.tk && p.par && p.ts!=null){
+      var pte=(p.te!=null?p.te:p.ts+60);
+      if(p.tkMin && pte>p.ts+p.tkMin) pte=p.ts+p.tkMin;
+      entries.push({s:p.ts, e:pte, label:myttStripDatePrefix(p.name), stage:p.stage, evTitle:p.evTitle, evId:p.evId, kind:"tokuten", key:p.key, tkLabel:p.tkLabel||"並行物販", par:true});
     }
     if(p.tk && !p.par){
       /* 特典会・物販：記載があればその時間、無ければ出演終了から60分を
@@ -30422,7 +30441,7 @@ function buildTimelineItemsRaw(){
 }
 function tlChipsHTML(ev){
   var chips=[];
-  if(ev._pending) chips.push('<span class="tl-chip pend">反映待ち</span>');
+  if(ev._pending) chips.push('<span class="tl-chip pend">未反映・仮表示</span>');
   if(favEvents.has(String(ev.id))) chips.push('<span class="tl-chip">♥ お気に入り</span>');
   if(hasOshi(ev)) chips.push('<span class="tl-chip oshi">★ 推し出演：'+esc(oshiIn(ev).join("、"))+'</span>');
   if(ev._segHit && ev._segHit.length) chips.push('<span class="tl-chip">'+ev._segHit.map(function(d){ return (+d.slice(5,7))+"/"+(+d.slice(8,10)); }).join("・")+' の出演でヒット</span>');
@@ -34837,6 +34856,11 @@ function kgArtistSlots(ev, name){
           var gs=null, ge=null;
           if(pa && pa.ts!=null && nmMatch(an)){ gs=pa.ts; ge=pa.te; }
           else { var ts2=rfTimesOf(pp.time); if(!ts2.length) ts2=rfTimesOf(tx); if(ts2.length && (nmMatch(an) || /終演後物販/.test(tx))){ gs=ts2[0]; ge=(ts2.length>1? ts2[1]:null); } }
+          /* 出演者行末尾の（並行物販…）は物販と出番の両方を持つ行。
+             物販だけ拾って出番を落とさない（2026-12-19） */
+          if(!res.perf && pa && pa.tkText && nmMatch(an) && !isNonPerfAct(an)){
+            var pts=rfTimesOf(pp.time); if(pts.length) res.perf={s:pts[0], e:(pts.length>1? pts[1]:null)};
+          }
           if(gs!=null){
             var lbl=/終演後/.test(hay)? "終演後物販" : (/並行/.test(hay)? "並行物販" : "物販");
             var suf=(hay.match(/物販\s*([A-ZＡ-Ｚ])/)||[])[1]||"";
