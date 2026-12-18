@@ -3112,7 +3112,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1157';
+  window.__kgShell='v1158';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -5144,6 +5144,19 @@ function parseDesc(desc){
   });
   if(rows.length>=3) return {rows:rows, note:rest.join("\n").trim()};
   return null;
+}
+/* note内の【タイムテーブル】節は、rows/stagesの表と重複するため表示・保存時に外す
+   （2026-12-18 エディオンなんば: TTが内容部分にも記載された）。表が無い平文では
+   parseDescがTT行を表化し残りをnoteにするため、ここではJSON noteだけが対象 */
+function kgStripTtNote(note){
+  var lines=String(note||"").split(/\r?\n/), out=[], skip=false;
+  lines.forEach(function(line){
+    var t=line.trim();
+    if(/^【タイムテーブル[^】]*】/.test(t)){ skip=true; return; }
+    if(skip && /^【[^】]+】/.test(t)) skip=false;
+    if(!skip) out.push(line);
+  });
+  return out.join("\n").replace(/\n{3,}/g,"\n\n").trim();
 }
 /* 説明文JSONの1行を {time, label, text, stage} に正規化する（v53）。
    行形式は複数ある: [時刻,内容] / [ラベル,時刻]（id 1 の実形式）/
@@ -16085,7 +16098,7 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
     var kgAdmin=false; try{ kgAdmin=localStorage.getItem('kg_admin_mode_v1')==='1'; }catch(e){}
     descHTML=(prefs.detailTtOff? "" : '<div class="tt-now-line on" id="ttNowLine">'+(nowInfo.list.length?esc(ttNowLineText(nowInfo).replace('ただいま出演中','現在の出番')):'現在の出番：—')+(kgOff?'（'+(kgOff>0?kgOff+'分押し':(-kgOff)+'分巻き')+'）':'')+' <span id="kgTtTimer"></span>'+'</div>'
       + ttDetailHTML(ev, desc, myActs, myPicked, nowInfo)
-      + (desc.note?'<div class="tt-note">'+esc(desc.note)+'</div>':""))
+      + (kgStripTtNote(desc.note)?'<div class="tt-note">'+esc(kgStripTtNote(desc.note))+'</div>':""))
       + (Object.keys(myActs).length?'<button type="button" class="mytt-open-btn" data-mytt-open="'+esc(ev.date||"")+'">マイタイムテーブル（'+myOpenCount+'件の選択）</button>':"")
       + '<button type="button" class="ttf-btn'+(ttfHas(ev.id)?" on":"")+'" data-ttf-toggle="'+esc(String(ev.id))+'">'+(ttfHas(ev.id)?"✓ タイムテーブルをフォロー中":"このタイムテーブルをフォロー")+'</button>'
       + planPartsSectionHTML(ev);
@@ -35027,7 +35040,10 @@ function kgLpSaveLocalPrefs(id, v){
 }
 function kgLpNoteOf(ev){
   var d=String((ev&&ev.description)||"").trim();
-  if(d.charAt(0)==="{"){ try{ var o=JSON.parse(d); return String(o.note||""); }catch(e){} }
+  if(d.charAt(0)==="{"){ try{ var o=JSON.parse(d);
+    var hasTt=(Array.isArray(o.rows)&&o.rows.length)||(Array.isArray(o.stages)&&o.stages.some(function(x){ return x&&x.rows&&x.rows.length; }));
+    return hasTt && typeof kgStripTtNote==="function"? kgStripTtNote(String(o.note||"")) : String(o.note||"");
+  }catch(e){} }
   return d;
 }
 function kgLpStagesOf(ev){
@@ -35086,7 +35102,7 @@ function kgLpTabsFor(ev, p, local){
   if(ev && ev._perfList && ev._perfList.length) tabs.push({k:"perf", label:"出演者"});
   if(ev && ev.venue) tabs.push({k:"venue", label:"会場"});
   var desc=(typeof parseDesc==="function")? parseDesc(ev&&ev.description) : null;
-  if(desc && desc.rows && desc.rows.length) tabs.push({k:"tt", label:"タイムテーブル"});
+  if(desc && ((desc.rows && desc.rows.length) || (desc.stages && desc.stages.some(function(x){ return x&&x.rows&&x.rows.length; })))) tabs.push({k:"tt", label:"タイムテーブル"});
   /* v1149: NMB48劇場公演は公演カレンダーのタブで日付・公演を切り替える */
   if(typeof kgIsNmbTheaterEv==="function" && kgIsNmbTheaterEv(ev)
      && typeof dayEventsOf==="function" && dayEventsOf(ev).length>=2){
@@ -35317,7 +35333,7 @@ function kgLpPageHTML(ev){
       + '</dl>' + kgLpDbHTML(ev, "tab");
   } else if(kgLpTab==="tt"){
     var desc=parseDesc(ev.description);
-    body='<h3 class="lp-h">タイムテーブル</h3>'+(desc? ttDetailHTML(ev, desc, {}, {}, ttNowSlots(ev)) : '<p>タイムテーブルはありません。</p>')
+    body='<h3 class="lp-h">タイムテーブル</h3>'+(desc? ttDetailHTML(ev, desc, (typeof myttActsOf==="function"? myttActsOf(ev):{}), {}, ttNowSlots(ev)) : '<p>タイムテーブルはありません。</p>')
       + (typeof daySwitchHTML==="function"? daySwitchHTML(ev) : "");
   } else if(kgLpTab==="cal"){
     body=(typeof daySwitchHTML==="function")? daySwitchHTML(ev) : "";
@@ -35344,6 +35360,13 @@ function kgLpPageHTML(ev){
       + (facts.staff && !(stageFacts && stageFacts.staff && stageFacts.staff.length)? '<h3 class="lp-h">作・演出</h3><p class="lp-text">'+esc(facts.staff)+'</p>' : "")
       + (links? '<h3 class="lp-h">チケット・公式リンク</h3><div class="link-row">'+links+'</div>' : "")
       + (ev._perfList.length && !(typeof prefs!=="undefined" && prefs.detailPerfOff)? '<h3 class="lp-h">出演者</h3><div class="perf-list">'+ev._perfList.map(function(p){ return '<button class="perf" type="button" data-lp-artist="'+esc(p)+'">'+esc(p)+'</button>'; }).join("")+'</div>' : "")
+      + (function(){ var d2=(typeof parseDesc==="function")? parseDesc(ev.description) : null;
+          var hasTt=d2 && ((d2.rows&&d2.rows.length)||(d2.stages&&d2.stages.some(function(x){ return x&&x.rows&&x.rows.length; })));
+          if(!hasTt || (typeof prefs!=="undefined" && prefs.detailTtOff)) return "";
+          return '<h3 class="lp-h">タイムテーブル</h3>'
+            + ttDetailHTML(ev, d2, (typeof myttActsOf==="function"? myttActsOf(ev):{}), {}, ttNowSlots(ev))
+            + (typeof daySwitchHTML==="function"? daySwitchHTML(ev) : "");
+        })()
       + '<h3 class="lp-h">詳細</h3><div class="desc">'+esc(kgLpNoteOf(ev)||"詳細情報はありません。")+'</div>'
       + kgLpDbHTML(ev)
       + '<div id="kgLpRelatedSlot"></div>';
