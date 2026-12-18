@@ -2452,7 +2452,7 @@ function normalizeTimeLabel(s) {
     (typeof stagedImages !== 'undefined' ? stagedImages : []).forEach(function (im) {
       var sm = im.small || im;
       if (sm && sm.b64 && stagedBytes + sm.b64.length <= 900000) {
-        st.staged.push({ name: im.name, mime: 'image/jpeg', b64: sm.b64, dataUrl: sm.dataUrl || ('data:image/jpeg;base64,' + sm.b64) });
+        st.staged.push({ name: im.name, mime: 'image/jpeg', b64: sm.b64 });
         stagedBytes += sm.b64.length;
       }
     });
@@ -2469,7 +2469,7 @@ function normalizeTimeLabel(s) {
     if (st.ttStages && st.ttStages.length) ttWriteStages(st.ttStages); else ttWriteStages(ttStagesFromRows(st.tt || []));
     imagesTouched = !!((st.fields || {})['ke-images'] || '').trim();
     if (Array.isArray(st.staged)) {
-      stagedImages = st.staged.map(function (im) { return { name: im.name, mime: im.mime || 'image/jpeg', b64: im.b64, dataUrl: im.dataUrl, small: { b64: im.b64, dataUrl: im.dataUrl } }; });
+      stagedImages = st.staged.map(function (im) { var du = im.dataUrl || ('data:' + (im.mime || 'image/jpeg') + ';base64,' + im.b64); return { name: im.name, mime: im.mime || 'image/jpeg', b64: im.b64, dataUrl: du, small: { b64: im.b64, dataUrl: du } }; });
       if (typeof renderStaged === 'function') renderStaged();
       if (stagedImages.length) imagesTouched = true;
     }
@@ -2596,13 +2596,13 @@ function normalizeTimeLabel(s) {
     var payload = buildEventPayload(stagedImages.slice(0, 30));
     var key = keSubmissionId(payload);
     if (key === lastPrepareKey) return;
-    lastPrepareKey = key;
     payload.kind = 'draftPrepare';
     payload.draftId = keDraftId();
     prepareBusy = true;
     try {
       var res = await window.KGSendPayload(payload, null);
       if (res && res.ok) {
+        lastPrepareKey = key;
         if (gen === keEditGen && !keDirty) keSetSaveStage('prepare');
         if (res.warnings && res.warnings.length) status('掲載準備中：' + res.warnings.join('・'));
       }

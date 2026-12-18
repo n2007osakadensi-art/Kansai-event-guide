@@ -3284,7 +3284,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1183';
+  window.__kgShell='v1184';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -6667,7 +6667,7 @@ function cardHTML(ev){
   return '<article class="card'+(oshi?" has-oshi":"")+((skinStyle==="ticket"&&skinRows)?" ticket-rows":"")+(periodDef?" card-period":"")+'" data-id="'+esc(ev.id)+'"'+skinAttr+''+(ev._segDate?' data-segdate="'+esc(ev._segDate)+'"':"")+(ev._partMerged?' data-partmode="merge"':"")+(ev._partKey?' data-partkey="'+esc(ev._partKey)+'"':"")+' tabindex="0" role="button" aria-label="'+esc(ev.title)+' の詳細を開く">'
     + '<div class="card-media">'+media+skinTab
     + (oshi?'<span class="oshi-badge">★ 推し出演</span>':"")
-    + (ev._pending?'<span class="badge-pending">未反映・仮表示</span>':"")
+    + (ev._pending?'<span class="badge-pending">'+kgPendingBadgeLabel(ev)+'</span>':"")
     + stateBadge
     + (typeof kgSoonBadgeHTML==="function"? kgSoonBadgeHTML(ev) : "")
     + '<span class="stamp-layer">'+stampsHTML(ev, null, true)+'</span>'
@@ -16500,7 +16500,7 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
     + '<h2 id="modalTitle">'+esc(dispTitle)+'</h2>'
     + (window.__kgUrgHTML||'')
     + changeNoticeHTML(ev)
-    + (ev._pending?'<p class="pending-note">未反映・仮表示：あなたが送信した内容を、この端末だけに表示しています。他の利用者にはまだ見えていません。シートへの反映を確認できると、正式な掲載に切り替わります。</p>':"")
+    + (ev._pending?'<p class="pending-note">未反映・仮表示：あなたが送信した内容を、あなたのアカウントだけに表示しています。他の利用者にはまだ見えていません。シートへの反映を確認できると、正式な掲載に切り替わります。</p>':"")
     + (relIsMinimal(ev) && !isEnded(ev)?'<p class="pending-note">次回開催の告知時点の情報です。時刻・出演者・料金などの詳細は後日発表されます。</p>':"")
     + '<dl class="detail">'
     + '<dt>日時</dt><dd>'+esc(dateLabel(ev))+(dispTimeLabel?"　"+esc(dispTimeLabel):"")+'</dd>'
@@ -20734,6 +20734,11 @@ function kgPendPull(){
 }
 window.kgSavePendings=savePendings; window.kgPendPushNow=function(){ kgPendPush(loadPendings()); };
 if(!window.__kgIsPanel){ setTimeout(kgPendPull, 3000); setInterval(function(){ if(!document.hidden) kgPendPull(); }, 60000); }
+function kgPendingBadgeLabel(ev){
+  if(ev._pendingState==="failed") return "未達・仮表示";
+  if(ev._pendingState==="sending") return (Date.now()-(ev._pendingTs||0)>120000)? "未達の可能性・仮表示" : "送信中・仮表示";
+  return "未反映・仮表示";
+}
 function pendingEventObject(p){
   var f=p.ev||{};
   var ev={
@@ -20748,7 +20753,8 @@ function pendingEventObject(p){
     cancelledPerformers:(f.cancelledPerformers!=null?f.cancelledPerformers:((p.payload||{}).cancelledPerformers||"")),
     isFree:f.isFree?"TRUE":"", priceClass:f.priceClass||"",
     _freeSheet:!!f.isFree, _pcSheet:(f.priceClass==="paid"||f.priceClass==="free"||f.priceClass==="drink"||f.priceClass==="partial")?f.priceClass:"",
-    _views:null, _impressions:null, _pending:true
+    _views:null, _impressions:null, _pending:true,
+    _pendingState:p.sendState||"accepted", _pendingTs:p.ts||0
   };
   ev._perfList=splitPerfs(ev.performers);
   return ev;
@@ -20761,6 +20767,8 @@ function pendingOverlayObject(base, p){
   out.id=base.id;
   out._perfList=ev._perfList;
   out._pending=true;
+  out._pendingState=ev._pendingState;
+  out._pendingTs=ev._pendingTs;
   return out;
 }
 /* 表記ゆれに強い比較（2026-12-10）: 保存の途中で整えられる表記
@@ -30441,7 +30449,7 @@ function buildTimelineItemsRaw(){
 }
 function tlChipsHTML(ev){
   var chips=[];
-  if(ev._pending) chips.push('<span class="tl-chip pend">未反映・仮表示</span>');
+  if(ev._pending) chips.push('<span class="tl-chip pend">'+kgPendingBadgeLabel(ev)+'</span>');
   if(favEvents.has(String(ev.id))) chips.push('<span class="tl-chip">♥ お気に入り</span>');
   if(hasOshi(ev)) chips.push('<span class="tl-chip oshi">★ 推し出演：'+esc(oshiIn(ev).join("、"))+'</span>');
   if(ev._segHit && ev._segHit.length) chips.push('<span class="tl-chip">'+ev._segHit.map(function(d){ return (+d.slice(5,7))+"/"+(+d.slice(8,10)); }).join("・")+' の出演でヒット</span>');
@@ -39129,8 +39137,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1183"></script>
-<script src="editor-config.js?v=1183"></script>
+<script src="account.js?v=1184"></script>
+<script src="editor-config.js?v=1184"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -39176,10 +39184,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1183"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1184"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1183"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1184"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });

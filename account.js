@@ -911,7 +911,17 @@
         m={h:h, at:firstAt}; meta[k]=m; changed=true;
       }
       else if(m.h!==h){ m={h:h, at:Date.now()}; meta[k]=m; changed=true; }
-      out[k]={v:raw, at:m.at||0};
+      var syncRaw=raw;
+      if((k==='draft'||k==='drafts') && raw && raw.length>300000){
+        try{
+          var stripStaged=function(st){ if(st && st.staged && st.staged.length){ st.staged=[]; st.stagedDropped=true; } };
+          var parsed=JSON.parse(raw);
+          if(k==='draft') stripStaged(parsed);
+          else if(parsed && parsed.drafts) Object.keys(parsed.drafts).forEach(function(dk){ stripStaged(parsed.drafts[dk]); });
+          syncRaw=JSON.stringify(parsed);
+        }catch(e){}
+      }
+      out[k]={v:syncRaw, at:m.at||0};
     });
     if(changed) localcfgMetaSave(meta);
     return out;
@@ -930,7 +940,7 @@
         var parseDrafts=function(v){ try{ var o=JSON.parse(v||'null'); return (o&&o.drafts)?o.drafts:{}; }catch(e){ return {}; } };
         var da=parseDrafts(a.v), db=parseDrafts(b.v), dm={};
         Object.keys(da).forEach(function(dk){ dm[dk]=da[dk]; });
-        Object.keys(db).forEach(function(dk){ if(!dm[dk] || (db[dk].ts||0)>(dm[dk].ts||0)) dm[dk]=db[dk]; });
+        Object.keys(db).forEach(function(dk){ if(!dm[dk] || (db[dk].ts||0)>(dm[dk].ts||0) || ((db[dk].ts||0)===(dm[dk].ts||0) && db[dk].staged && db[dk].staged.length && !(dm[dk].staged && dm[dk].staged.length))) dm[dk]=db[dk]; });
         var dkeys=Object.keys(dm).sort(function(x,y){ return (dm[y].ts||0)-(dm[x].ts||0); });
         dkeys.slice(12).forEach(function(dk){ delete dm[dk]; });
         out[k]={v:Object.keys(dm).length? JSON.stringify({v:2,ts:Math.max(Number(a.at)||0,Number(b.at)||0),drafts:dm}) : null,
