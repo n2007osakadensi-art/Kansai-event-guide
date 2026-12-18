@@ -343,7 +343,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   ok("editor press bind", editorJs.indexOf("function keBindPress(id)")>=0 && editorJs.indexOf("keBindPress('ke-send'); keBindPress('ke-send-cont');")>=0 && editorJs.indexOf("keBindPress('ke-confirm-send');")>=0);
   ok("editor paint yield before send work", editorJs.indexOf("await kePaintYield();")>=0 && editorJs.indexOf("kePaintYield().then(function () { return keDoSend(continueAfter); })")>=0);
   ok("editor send busy guard", editorJs.indexOf("if (keSendBusy) { status('保存処理中です。")>=0 && editorJs.indexOf("keDoSendSafe(false, $('ke-send'))")>=0 && editorJs.indexOf("keDoSendSafe(pendingContinue, confirmSendBtn)")>=0);
-  ok("editor query version", html.indexOf('loadScript("editor.js?v=1182")')>=0);
+  ok("editor query version", html.indexOf('loadScript("editor.js?v=1183")')>=0 && html.indexOf('account.js?v=1183')>=0 && html.indexOf('editor-config.js?v=1183')>=0);
   /* save-accident guard (v1182): close/leave warns on dirty/sending/unverified,
      draft kept until sheet read-back verification */
   ok("editor close guard", editorJs.indexOf("function keConfirmClose()")>=0 && editorJs.indexOf("window.__kgEditorCloseGuard = keConfirmClose;")>=0 && editorJs.indexOf("dlg.addEventListener('cancel'")>=0);
@@ -362,6 +362,29 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   ok("pending uncertain not counted", html.indexOf("if(!busyRes && !uncertainRes) p.resendCount")>=0);
   ok("pending generic kinds", html.indexOf('p.kind==="duplicateDates"')>=0 && html.indexOf('p.kind==="splitDays"')>=0 && html.indexOf('p.kind==="nextEvent"')>=0);
   ok("panel close guard", html.indexOf("function kgPanelCellCloseOk(cell)")>=0 && html.indexOf("if(!kgPanelCellCloseOk(cell)) return;")>=0);
+  /* save stages / multi-draft (v1183, 2026-12-19): draft, prepare, send and
+     sheet confirmation are separate visible stages; drafts keep per event;
+     quota failure strips attached images oldest-first, never the text */
+  ok("editor save stage line", editorJs.indexOf('id="ke-savestate"')>=0 && editorJs.indexOf("function keSetSaveStage(")>=0
+    && editorJs.indexOf("下書き保存済み")>=0 && editorJs.indexOf("裏で掲載準備済み（未送信。ガイドへは未反映）")>=0
+    && editorJs.indexOf("受付済み・シート未確認（反映待ち。まだ保存完了ではありません）")>=0
+    && editorJs.indexOf("保存完了（シートへの反映を確認済み）")>=0);
+  ok("editor multi draft", editorJs.indexOf("kg_editor_drafts_v2")>=0 && editorJs.indexOf("function keLoadDraftMap(")>=0
+    && editorJs.indexOf("function keWriteDraftMap(")>=0 && editorJs.indexOf("data-draft-resume")>=0
+    && editorJs.indexOf("data-draft-discard")>=0 && editorJs.indexOf("keMirrorLegacyDraft")>=0);
+  ok("editor draft quota keeps text", editorJs.indexOf("stagedDropped")>=0 && editorJs.indexOf("function keWritePendings(")>=0
+    && editorJs.indexOf("attachNote")>=0);
+  ok("editor prepare no-image slower", editorJs.indexOf("hasImg ? 10000 : 30000")>=0);
+  ok("pending provisional label", html.indexOf("未反映・仮表示")>=0 && html.indexOf("他の利用者にはまだ見えていません")>=0
+    && html.indexOf("受付済み・シート未確認")>=0 && html.indexOf("未達（自動再送対象・内容保持中）")>=0);
+  ok("pending save quota keeps text", html.indexOf("端末容量不足のため添付画像は再送用に保持できませんでした")>=0);
+  (function(){
+    var acct=fs.readFileSync("account.js","utf8");
+    ok("account drafts union merge", acct.indexOf("drafts:'kg_editor_drafts_v2'")>=0
+      && acct.indexOf("if(k==='drafts')")>=0);
+    var cfg=fs.readFileSync("editor-config.js","utf8");
+    ok("gateway response passthrough", cfg.indexOf("warnings: j.warnings")>=0 && cfg.indexOf("duplicate: !!j.duplicate")>=0);
+  })();
   /* day-times (v1120): one record, per-day times in the time label.
      12/18 17:00-20:00 / 12/20 15:00-20:00, nothing on 12/19 */
   (function(){
@@ -914,7 +937,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     eq("pub merge list restored", [rows3[0].pubOn,rows3[0].pubId], [1,"store2"]);
     ok("pub merge wired lists/cals", accountJs2.indexOf("kgPubMergeRows(lists, local.lists, cloud.lists);")>=0
       && accountJs2.indexOf("local.cals, cloud.cals);")>=0);
-    ok("account version bumped", html.indexOf('account.js?v=1182')>=0);
+    ok("account version bumped", html.indexOf('account.js?v=1183')>=0);
   })();
   /* v1131 event page (LP) / detail DB / editor / settings hub */
   (function(){
@@ -1519,7 +1542,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     var acct=fs.readFileSync("account.js","utf8");
     ok("v1155 pub merge explicit wins",
       acct.indexOf("明示操作（pubAtあり）は、サーバー復元等の非明示状態に必ず勝つ")>=0
-      && html.indexOf("account.js?v=1182")>=0);
+      && html.indexOf("account.js?v=1183")>=0);
     ok("v1155 restore does not advance pubAt or override unpublish",
       html.indexOf("!(row.pubAt && !row.pubOn)")>=0
       && html.indexOf("if(!row.pubAt) row.pubAt=Date.now();")<0);
@@ -1639,11 +1662,11 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
       && ec.indexOf("j.code === 'kg-busy'")>=0
       && ec.indexOf("ロックのタイムアウト|lock timeout")>=0
       && ec.indexOf("uncertain は適用済みの可能性があるため再送しない")>=0
-      && html.indexOf('editor-config.js?v=1162')>=0);
+      && html.indexOf('editor-config.js?v=1183')>=0);
     ok("v1162 account japanese lock retryable",
       ac.indexOf("ロックのタイムアウト|混雑のため未適用")>=0
       && ac.indexOf("var waits=[0, 3000, 8000, 15000]")>=0
-      && html.indexOf('account.js?v=1182')>=0);
+      && html.indexOf('account.js?v=1183')>=0);
     ok("v1162 pending busy resend not counted",
       html.indexOf("ロック混雑（未適用）は失敗回数に数えず、1分間隔で再送する")>=0
       && html.indexOf("if(!busyRes && !uncertainRes) p.resendCount=(p.resendCount||0)+1;")>=0
@@ -1655,7 +1678,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     ok("v1163 version", html.indexOf("__kgShell='v1183'")>=0);
     var ed=fs.readFileSync("editor.js","utf8");
     ok("v1163 editor guidance", ed.indexOf("住所・電話番号・別会場は書かない。複数会場は下の「追加の会場」へ")>=0
-      && html.indexOf('editor.js?v=1182')>=0);
+      && html.indexOf('editor.js?v=1183')>=0);
     ok("v1163 editor cleans address", ed.indexOf("function cleanVenueSpaceNote")>=0
       && ed.indexOf("venueSpaceNote: cleanVenueSpaceNote($('ke-venuespace').value)")>=0);
     eq("modal max-width still 4 (v1163)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
@@ -1780,7 +1803,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   /* v1172 TT入力→開始・終了時刻の自動反映（2026-12-18 Kota指摘） */
   (function(){
     var ed=fs.readFileSync("editor.js","utf8");
-    ok("v1172 editor cache", html.indexOf("editor.js?v=1182")>=0);
+    ok("v1172 editor cache", html.indexOf("editor.js?v=1183")>=0);
     ok("v1172 tt input immediate autofill", ed.indexOf("ttBox.addEventListener('input', function () { ttAutoFillTimes(false); });")>=0);
     ok("v1172 time label input autofill", ed.indexOf("$('ke-time').addEventListener('input'")>=0 && ed.indexOf("function keTimeLabelAutoFill(norm)")>=0);
     ok("v1172 start auto tracking draft", ed.indexOf("st.keStartAuto = keStartAutoValue")>=0 && ed.indexOf("keStartAutoValue = st.keStartAuto || ''")>=0);

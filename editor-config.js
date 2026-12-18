@@ -65,7 +65,8 @@ window.KGSendPayload = async function (payload, ctl) {
       var r = await fetch(cfg.uploadEndpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(bodyObj), signal: ctl ? ctl.signal : undefined });
       var j = null;
       try { j = await r.json(); } catch (e) {}
-      if (j && j.ok) return { ok: true, via: 'gateway', id: j.id || '' };
+      if (j && j.ok) return { ok: true, via: 'gateway', id: j.id || '', duplicate: !!j.duplicate,
+        ids: j.ids, prepared: j.prepared, skipped: j.skipped, imageCount: j.imageCount, warnings: j.warnings };
       var kgBusy = !!(j && (j.code === 'kg-busy' || j.busy || j.retryable
         || /ロックのタイムアウト|lock timeout/i.test(String(j.error || ''))));
       if (kgBusy) {

@@ -892,7 +892,7 @@
      キーごとに {v:保存文字列そのまま（無ければ null）, at:変更時刻} を持ち、新しい方を勝ちとする。
      変更検知はハッシュ比較で、控えメタ（kg_localcfg_meta_v1）に残す。
      初回検知は「値がある→今」「値が無い→0」で、消去直後の復元で空が勝たないようにする */
-  var LOCALCFG_KEYS={bnav:'kg_bnav_cfg_v1', nav:'kg_nav_cfg_v1', imgdesign:'kg_img_design_v1', myttevorder:'kg_mytt_evorder_v1', myttvenuepins:'kg_mytt_venuepins_v1', myttuihide:'kg_mytt_uihide_v1', tlshowpast:'kg_tl_past_v1', syncoff:'kg_sync_auto_off_v1', profbook:'kg_profile_v1', rireki:'kg_rireki_v1', resumename:'kg_resume_name_v1', stampovr:'kg_stamp_ovr_v1', draft:'kg_editor_draft_v1', chkui:'kg_chklist_ui_v1', chkhead:'kg_chk_head_collapsed', presets:'kg_prefs_presets_v1', skins:'kg_skins_v1'}; /* v1090: 自作スキンも同期 */ /* v1089: 設定プリセットも同期。v1087: 見出し開閉も同期 */ /* v882: 編集下書きもアカウント同期（新しい方を採用、破棄も伝わる）。v1063: チェックリストの固定日程も同期 */
+  var LOCALCFG_KEYS={bnav:'kg_bnav_cfg_v1', nav:'kg_nav_cfg_v1', imgdesign:'kg_img_design_v1', myttevorder:'kg_mytt_evorder_v1', myttvenuepins:'kg_mytt_venuepins_v1', myttuihide:'kg_mytt_uihide_v1', tlshowpast:'kg_tl_past_v1', syncoff:'kg_sync_auto_off_v1', profbook:'kg_profile_v1', rireki:'kg_rireki_v1', resumename:'kg_resume_name_v1', stampovr:'kg_stamp_ovr_v1', draft:'kg_editor_draft_v1', drafts:'kg_editor_drafts_v2', chkui:'kg_chklist_ui_v1', chkhead:'kg_chk_head_collapsed', presets:'kg_prefs_presets_v1', skins:'kg_skins_v1'}; /* v1090: 自作スキンも同期 */ /* v1089: 設定プリセットも同期。v1087: 見出し開閉も同期 */ /* v882: 編集下書きもアカウント同期（新しい方を採用、破棄も伝わる）。v1063: チェックリストの固定日程も同期 */
   var LOCALCFG_META='kg_localcfg_meta_v1';
   function localcfgHash(s){ if(s==null) return 'null'; var h=0; for(var i=0;i<s.length;i++){ h=((h*31)+s.charCodeAt(i))>>>0; } return 'h'+h+':'+s.length; }
   function localcfgMetaLoad(){ try{ var m=JSON.parse(localStorage.getItem(LOCALCFG_META)||'null'); return (m && typeof m==='object')? m : {}; }catch(e){ return {}; } }
@@ -924,6 +924,19 @@
       var a=lc? lc[k] : null, b=cc? cc[k] : null;
       if(!a){ out[k]=udClone(b); return; }
       if(!b){ out[k]=udClone(a); return; }
+      if(k==='drafts'){
+        /* 複数下書きはキーごとに新しい方を残す和集合（2026-12-19）。
+           全体で新しい方を勝ちにすると、他端末の下書きが消える */
+        var parseDrafts=function(v){ try{ var o=JSON.parse(v||'null'); return (o&&o.drafts)?o.drafts:{}; }catch(e){ return {}; } };
+        var da=parseDrafts(a.v), db=parseDrafts(b.v), dm={};
+        Object.keys(da).forEach(function(dk){ dm[dk]=da[dk]; });
+        Object.keys(db).forEach(function(dk){ if(!dm[dk] || (db[dk].ts||0)>(dm[dk].ts||0)) dm[dk]=db[dk]; });
+        var dkeys=Object.keys(dm).sort(function(x,y){ return (dm[y].ts||0)-(dm[x].ts||0); });
+        dkeys.slice(12).forEach(function(dk){ delete dm[dk]; });
+        out[k]={v:Object.keys(dm).length? JSON.stringify({v:2,ts:Math.max(Number(a.at)||0,Number(b.at)||0),drafts:dm}) : null,
+                at:Math.max(Number(a.at)||0,Number(b.at)||0)};
+        return;
+      }
       out[k]=udClone((Number(b.at)||0)>(Number(a.at)||0)? b : a);
     });
     return out;
