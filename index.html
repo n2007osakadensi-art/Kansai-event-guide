@@ -3063,7 +3063,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1149';
+  window.__kgShell='v1150';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -5947,7 +5947,7 @@ function kgAggregates(){
    URLの種類から正しい項目へ寄せる。データ自体の是正はGAS取り込み側でも行う。
    公式サイト・X・Instagramが空欄でも、主催者プロフィール（単独公演では
    出演者プロフィール）に公式アカウントがあればそちらを表示する */
-var KG_TICKET_RE=/tiget\.net|livepocket\.jp|ticketdive\.com|eplus\.jp|l-tike\.com|t\.pia\.jp|zaiko\.io|peatix\.com|teket\.jp|ticketpay\.jp|passmarket\.yahoo\.co\.jp|cnplayguide\.com|ticket\.rakuten\.co\.jp|rakuten-ticket\.jp|confetti-web\.com|ticket\.co\.jp/i;
+var KG_TICKET_RE=/tiget\.net|livepocket\.jp|ticketdive\.com|eplus\.jp|l-tike\.com|t\.pia\.jp|zaiko\.io|peatix\.com|teket\.jp|ticketpay\.jp|passmarket\.yahoo\.co\.jp|cnplayguide\.com|ticket\.rakuten\.co\.jp|rakuten-ticket\.jp|confetti-web\.com|ticket\.co\.jp|ticket\.fany\.lol|yoshimoto\.funity\.jp|online-ticket\.yoshimoto\.co\.jp/i;
 function kgLinkKind(u){
   var s=String(u||"").trim();
   if(!s) return "";
@@ -5956,6 +5956,7 @@ function kgLinkKind(u){
   m=s.match(/^https?:\/\/(?:www\.)?instagram\.com\/([A-Za-z0-9_.]{1,30})(?:[/?#]|$)/i);
   if(m && !/^(p|reel|reels|stories|explore|accounts)$/i.test(m[1])) return "instagram";
   if(/^https?:\/\/(?:www\.)?(?:x\.com|twitter\.com|instagram\.com|tiktok\.com|youtube\.com|youtu\.be|facebook\.com)\//i.test(s)) return "sns-post";
+  if(/^https?:\/\/(?:www\.)?ameblo\.jp\/[A-Za-z0-9_-]+/i.test(s)) return "blog";
   if(KG_TICKET_RE.test(s)) return "ticket";
   if(/\/(ticket|tickets|reserve|reservation|booking|yoyaku)(\/|\?|#|$)/i.test(s)) return "ticket-path";
   return "web";
@@ -5971,7 +5972,7 @@ function kgProfileLinks(prof){
   return { web:prof.ws||prof.linkWeb||"", x:prof.x||prof.linkX||"", ig:prof.ig||prof.i||prof.linkInstagram||"" };
 }
 function kgEventLinks(ev){
-  var out={web:"", eventPage:"", tickets:[], x:"", ig:"", misaligned:false};
+  var out={web:"", eventPage:"", blog:"", tickets:[], x:"", ig:"", misaligned:false};
   var seen={};
   function addTicket(url){ url=String(url||"").trim(); if(url && !seen[url]){ seen[url]=1; out.tickets.push(url); } }
   function place(url, intended){
@@ -5980,6 +5981,9 @@ function kgEventLinks(ev){
     if(kind==="x"){ if(intended!=="x") out.misaligned=true; if(!out.x) out.x=kgSnsAccountNorm(url,"x"); return; }
     if(kind==="instagram"){ if(intended!=="ig") out.misaligned=true; if(!out.ig) out.ig=kgSnsAccountNorm(url,"instagram"); return; }
     if(kind==="sns-post"){ out.misaligned=true; return; }
+    /* 公式ブログ（v1150、NMB48劇場公演など）: 公式リンク／イベント詳細ページの
+       どちらに入っていても「公式ブログ」項目として出す。元の項目は消さない */
+    if(kind==="blog"){ if(intended==="ticket"||intended==="x"||intended==="ig") out.misaligned=true; if(!out.blog) out.blog=url; return; }
     if(kind==="ticket"){ if(intended!=="ticket") out.misaligned=true; addTicket(url); return; }
     if(kind==="ticket-path" && intended==="ticket"){ addTicket(url); return; }
     if(intended==="ticket"){ out.misaligned=true; if(!out.eventPage) out.eventPage=url; return; }
@@ -5987,6 +5991,7 @@ function kgEventLinks(ev){
     if(intended==="x"||intended==="ig"){ out.misaligned=true; if(!out.web) out.web=url; return; }
     if(!out.web) out.web=url; else if(!out.eventPage && url!==out.web) out.eventPage=url;
   }
+  place(ev.linkBlog,"blog");
   place(ev.linkWeb,"web");
   place(ev.linkEventPage,"eventPage");
   place(ev.linkTicket,"ticket");
@@ -14305,6 +14310,8 @@ function ticketSiteLabel(url){
   if(/(^|\.)tiget\.net$/.test(h)) return "TIGET";
   if(/(^|\.)livepocket\.jp$/.test(h)) return "LivePocket";
   if(/(^|\.)ticketdive\.com$/.test(h)) return "TicketDive";
+  if(/(^|\.)fany\.lol$/.test(h) || h==="yoshimoto.funity.jp") return "FANYチケット";
+  if(h==="online-ticket.yoshimoto.co.jp") return "FANY Online Ticket";
   return h;
 }
 function ticketLinksOf(ev){
@@ -15277,7 +15284,8 @@ function kgPartEntryHTML(en, mainEv){
   try{
     var el=kgEventLinks(pev);
     if(el.web) links+='<a class="link-btn lb-web" href="'+esc(el.web)+'" target="_blank" rel="noopener">公式サイト</a>';
-    el.tickets.forEach(function(u){ links+='<a class="link-btn lb-ticket" href="'+esc(u)+'" target="_blank" rel="noopener">チケット</a>'; });
+    if(el.blog) links+='<a class="link-btn lb-event" href="'+esc(el.blog)+'" target="_blank" rel="noopener">公式ブログ</a>';
+    el.tickets.forEach(function(u){ var tl=(typeof ticketSiteLabel==="function")? ticketSiteLabel(u) : ""; links+='<a class="link-btn lb-ticket" href="'+esc(u)+'" target="_blank" rel="noopener">'+(/FANY/.test(tl)? 'チケット（'+esc(tl)+'）' : 'チケット')+'</a>'; });
     if(el.x) links+='<a class="link-btn lb-x" href="'+esc(el.x)+'" target="_blank" rel="noopener">X</a>';
     if(el.ig) links+='<a class="link-btn lb-ig" href="'+esc(el.ig)+'" target="_blank" rel="noopener">Instagram</a>';
   }catch(e){}
@@ -15475,8 +15483,9 @@ function dayBodyHTML(dev, ev, headingText){
   try{
     var el=kgEventLinks(dev);
     if(el.web) links+='<a class="link-btn lb-web" href="'+esc(el.web)+'" target="_blank" rel="noopener">公式サイト</a>';
+    if(el.blog) links+='<a class="link-btn lb-event" href="'+esc(el.blog)+'" target="_blank" rel="noopener">公式ブログ</a>';
     if(el.eventPage) links+='<a class="link-btn lb-event" href="'+esc(el.eventPage)+'" target="_blank" rel="noopener">イベント詳細ページ</a>';
-    el.tickets.forEach(function(u){ links+='<a class="link-btn lb-ticket" href="'+esc(u)+'" target="_blank" rel="noopener">チケット</a>'; });
+    el.tickets.forEach(function(u){ var tl=(typeof ticketSiteLabel==="function")? ticketSiteLabel(u) : ""; links+='<a class="link-btn lb-ticket" href="'+esc(u)+'" target="_blank" rel="noopener">'+(/FANY/.test(tl)? 'チケット（'+esc(tl)+'）' : 'チケット')+'</a>'; });
     if(el.x) links+='<a class="link-btn lb-x" href="'+esc(el.x)+'" target="_blank" rel="noopener">X</a>';
     if(el.ig) links+='<a class="link-btn lb-ig" href="'+esc(el.ig)+'" target="_blank" rel="noopener">Instagram</a>';
   }catch(e){}
@@ -16020,8 +16029,9 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
   var links="";
   var evLinks=kgEventLinks(ev);
   if(evLinks.web) links+='<a class="link-btn lb-web" href="'+esc(evLinks.web)+'" target="_blank" rel="noopener">公式サイト</a>';
+  if(evLinks.blog) links+='<a class="link-btn lb-event" href="'+esc(evLinks.blog)+'" target="_blank" rel="noopener">公式ブログ</a>';
   if(evLinks.eventPage) links+='<a class="link-btn lb-event" href="'+esc(evLinks.eventPage)+'" target="_blank" rel="noopener">イベント詳細ページ</a>';
-  evLinks.tickets.forEach(function(u){ links+='<a class="link-btn lb-ticket" href="'+esc(u)+'" target="_blank" rel="noopener">'+(evLinks.tickets.length>1 ? 'チケット（'+esc(ticketSiteLabel(u))+'）' : 'チケット')+'</a>'; });
+  evLinks.tickets.forEach(function(u){ var tl=ticketSiteLabel(u); links+='<a class="link-btn lb-ticket" href="'+esc(u)+'" target="_blank" rel="noopener">'+((evLinks.tickets.length>1 || /FANY/.test(tl)) ? 'チケット（'+esc(tl)+'）' : 'チケット')+'</a>'; });
   if(evLinks.x) links+='<a class="link-btn lb-x" href="'+esc(evLinks.x)+'" target="_blank" rel="noopener">X</a>';
   if(evLinks.ig) links+='<a class="link-btn lb-ig" href="'+esc(evLinks.ig)+'" target="_blank" rel="noopener">Instagram</a>';
   var imgList=eventImageList(ev);
@@ -35167,8 +35177,9 @@ function kgLpPageHTML(ev){
     : '<div class="lp-media lp-noimg" style="background:'+esc(catColor(ev.category))+'"><span>'+esc(ev.category||"イベント")+'</span><span>'+esc(fmtDate(ev.date))+'</span></div>';
   var links="", evLinks=kgEventLinks(ev);
   if(evLinks.web) links+='<a class="link-btn lb-web" href="'+esc(evLinks.web)+'" target="_blank" rel="noopener">公式サイト</a>';
+  if(evLinks.blog) links+='<a class="link-btn lb-event" href="'+esc(evLinks.blog)+'" target="_blank" rel="noopener">公式ブログ</a>';
   if(evLinks.eventPage) links+='<a class="link-btn lb-event" href="'+esc(evLinks.eventPage)+'" target="_blank" rel="noopener">イベント詳細ページ</a>';
-  evLinks.tickets.forEach(function(u){ links+='<a class="link-btn lb-ticket" href="'+esc(u)+'" target="_blank" rel="noopener">チケット</a>'; });
+  evLinks.tickets.forEach(function(u){ var tl=ticketSiteLabel(u); links+='<a class="link-btn lb-ticket" href="'+esc(u)+'" target="_blank" rel="noopener">'+(/FANY/.test(tl)? 'チケット（'+esc(tl)+'）' : 'チケット')+'</a>'; });
   if(evLinks.x) links+='<a class="link-btn lb-x" href="'+esc(evLinks.x)+'" target="_blank" rel="noopener">X</a>';
   if(evLinks.ig) links+='<a class="link-btn lb-ig" href="'+esc(evLinks.ig)+'" target="_blank" rel="noopener">Instagram</a>';
   var facts=kgLpFacts(ev);
@@ -35877,6 +35888,17 @@ function kgStageDetailHTML(ev){
   if(vp && (vf.ad || vf.ac || vf.cp)){
     var formal=(vp.n && stripVenueSuffix(vp.n)!==stripVenueSuffix(ev.venue||""))? vp.n : "";
     rows+='<dt>劇場情報</dt><dd>'+esc([formal, vf.ad? vp.ad : "", vf.ac? vp.ac : "", vf.cp? "収容 "+vp.cp : ""].filter(Boolean).join(" ・ "))+'</dd>';
+  }
+  /* NMB48劇場公演の追加項目（v1150、Kota指示）: 元の詳細項目はそのままに、
+     公式ブログとFANYチケットを項目としてしっかり出す。リンクが無い公演では出さない */
+  if(def.key==="nmb48"){
+    var nmbLinks=null;
+    try{ nmbLinks=kgEventLinks(ev); }catch(e){}
+    if(nmbLinks && nmbLinks.blog) rows+='<dt>公式ブログ</dt><dd><a href="'+esc(nmbLinks.blog)+'" target="_blank" rel="noopener">NMB48オフィシャルブログの該当ページ</a></dd>';
+    if(nmbLinks && nmbLinks.tickets.length){
+      var fany=nmbLinks.tickets.filter(function(u){ return /fany\.lol|funity\.jp/i.test(u); });
+      if(fany.length) rows+='<dt>FANYチケット</dt><dd>'+fany.map(function(u){ return '<a href="'+esc(u)+'" target="_blank" rel="noopener">FANYチケットの該当公演ページ</a>'; }).join("<br>")+'</dd>';
+    }
   }
   var nav="";
   var head=kgGenreHeadOf(ev, def);
