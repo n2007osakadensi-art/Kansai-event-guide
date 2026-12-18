@@ -3256,7 +3256,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1173';
+  window.__kgShell='v1174';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -20084,6 +20084,7 @@ function kgPkgTabClean(t, isList){
   if(!name) return null;
   var out={name:name, artists:kgPkgStrArr(t.artists,200), venues:kgPkgStrArr(t.venues,200),
     organizers:kgPkgStrArr(t.organizers,200), events:kgPkgStrArr(t.events,200,40)};
+  if(typeof t.fromStore==="string" && /^[a-zA-Z0-9_-]{1,40}$/.test(t.fromStore)) out.fromStore=t.fromStore;
   if(isList) return out;
   var c=(t.conds && typeof t.conds==="object" && !Array.isArray(t.conds))? t.conds : null;
   out.conds=c? {cats:kgPkgStrArr(c.cats,30), kw:String(c.kw||"").slice(0,100), free:c.free?1:0, multi:c.multi?1:0} : null;
@@ -20285,10 +20286,10 @@ function kgPkgApply(pkg, sel){
   if(sel.tabs && pkg.tabs){
     var addedTabs=0;
     pkg.tabs.forEach(function(t){
-      if(myCalendars.some(function(c){ return c.name===t.name; })) return;
+      if(myCalendars.some(function(c){ return c.name===t.name || (t.fromStore && c.fromStore===t.fromStore); })) return;
       var data={id:"cal"+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36),
         updatedAt:Date.now(), name:t.name, artists:t.artists.slice(), venues:t.venues.slice(),
-        organizers:t.organizers.slice(), events:t.events.slice(), conds:t.conds||null};
+        organizers:t.organizers.slice(), events:t.events.slice(), conds:t.conds||null, fromStore:t.fromStore||""};
       ["fav","want","int","plan","oshiAll","intAll"].forEach(function(k){ data[k]=t[k]?1:0; });
       myCalendars.push(data); addedTabs++;
     });
@@ -20297,10 +20298,10 @@ function kgPkgApply(pkg, sel){
   if(sel.lists && pkg.lists){
     var addedLists=0;
     pkg.lists.forEach(function(t){
-      if(myLists.some(function(c){ return c.name===t.name; })) return;
+      if(myLists.some(function(c){ return c.name===t.name || (t.fromStore && c.fromStore===t.fromStore); })) return;
       myLists.push({id:"l"+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36),
         name:t.name, events:t.events.slice(), artists:t.artists.slice(), venues:t.venues.slice(),
-        organizers:t.organizers.slice(), createdAt:Date.now()});
+        organizers:t.organizers.slice(), createdAt:Date.now(), fromStore:t.fromStore||""});
       addedLists++;
     });
     if(addedLists){ saveMyLists(); done.push("リスト"+addedLists+"件"); }
@@ -20348,7 +20349,8 @@ function kgPkgPreviewHTML(pkg, issues){
   if(issues&&issues.length)
     h+='<div style="font-size:12px;color:var(--muted);margin-top:6px">検証で外したもの：'+esc(issues.join("／"))+'</div>';
   h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'
-    +'<button type="button" class="preset-btn" data-pkg-apply="1" style="font-weight:700">選んだ項目を適用</button>'
+    +'<button type="button" class="preset-btn" data-pkg-apply-all="1" style="font-weight:700">この設定にする（一式適用）</button>'
+    +'<button type="button" class="preset-btn" data-pkg-apply="1">選んだ項目だけ適用</button>'
     +'<button type="button" class="preset-btn" data-pkg-cancel="1">やめる</button></div></div>';
   return h;
 }
@@ -20357,7 +20359,7 @@ function kgPkgBoxHTML(){
   try{ hasBackup=!!localStorage.getItem("kg_pkg_backup_v1"); }catch(e){}
   return '<div style="border-top:1px solid var(--line);margin-top:18px;padding-top:12px">'
     +'<h3 style="margin:0 0 4px;font-size:16px">パッケージ</h3>'
-    +'<p style="color:var(--muted);font-size:13px;margin:0 0 10px">スキン・設定・マイタブ／リスト・推し／フォローを「使い方一式」として束ねて、共有・公開・取り込みができます。取り込みは項目ごとに選んで適用します。</p>'
+    +'<p style="color:var(--muted);font-size:13px;margin:0 0 10px">スキン・設定・マイタブ／リスト・推し／フォロー情報を「使い方一式」として束ねて、共有・公開・取り込みができます。機種変更や別端末への引き継ぎにも使えます。ファイルや共有リンクを開くとプレビューが出て、「この設定にする」で一式適用、項目ごとの選択もできます。</p>'
     +'<div style="display:flex;gap:6px;flex-wrap:wrap">'
     +'<button type="button" class="preset-btn" data-pkg-create="1">現在の状態から作る</button>'
     +'<button type="button" class="preset-btn" data-pkg-import-open="1">ファイル／貼り付けで取り込む</button>'
@@ -20459,6 +20461,14 @@ function kgPkgStage(result){
     if(e.target.closest("[data-pkg-import-paste]")){
       var ta=document.getElementById("pkgPaste");
       kgPkgStage(kgPkgParseText(ta? ta.value:""));
+      return;
+    }
+    if(e.target.closest("[data-pkg-apply-all]")){
+      if(!kgPkgPending) return;
+      var doneAll=kgPkgApply(kgPkgPending.pkg, {skin:true,prefs:true,tabs:true,lists:true,oshi:true,follows:true,replaceOshi:false});
+      kgPkgPending=null;
+      kgPkgRenderBox();
+      toast(doneAll.length? ("この設定にしました："+doneAll.join("・")+"（適用前の状態に戻せます）") : "適用できる項目がありませんでした");
       return;
     }
     if(e.target.closest("[data-pkg-apply]")){
