@@ -339,14 +339,14 @@
     if(!SYNC_URL){ var e0=new Error('同期の接続先が未設定です'); e0.code='kg-no-endpoint'; throw e0; }
     // 入口側が混んでいる（ロック待ち）・一時的に遅い場合は、間隔をあけて
     // 最大3回まで試す。恒常的な失敗は最後のエラーをそのまま投げる。
-    var waits=[0, 2500, 5000], lastErr=null;
+    var waits=[0, 3000, 8000, 15000], lastErr=null; // v1162: ロック混雑は未適用なので間隔をあけて再試行
     for(var ai=0; ai<waits.length; ai++){
       if(waits[ai]) await new Promise(function(r){ setTimeout(r, waits[ai]); });
       try {
         var p=(async function(){
           var res=await fetch(SYNC_URL, {method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify(body)});
           var j=null; try{ j=await res.json(); }catch(_){}
-          if(!j || !j.ok){ var e=new Error((j&&j.error)||('HTTP '+res.status)); e.code=(j&&j.code)||'kg-sync'; if(/Lock/.test(e.message)) e.code='kg-busy'; throw e; }
+          if(!j || !j.ok){ var e=new Error((j&&j.error)||('HTTP '+res.status)); e.code=(j&&j.code)||'kg-sync'; if(/Lock|ロックのタイムアウト|混雑のため未適用/.test(e.message)) e.code='kg-busy'; throw e; }
           return j;
         })();
         return await Promise.race([p, new Promise(function(_, rej){ setTimeout(function(){ var e=new Error('同期がタイムアウトしました'); e.code='kg-timeout'; rej(e); }, 30000); })]);

@@ -3112,7 +3112,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1161';
+  window.__kgShell='v1162';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -16087,21 +16087,30 @@ async function kgPendAutoResend(){
   if(!window.KGSendPayload) return;
   var now=Date.now();
   var target=loadPendings().find(function(p){
-    return p && kgPendPayloadOf(p) && (now-(p.ts||0))>5*60*1000
-      && (p.resendCount||0)<3 && (now-(p.lastResendAt||0))>10*60*1000
-      && !(window.KGPendingReflected && KGPendingReflected(p));
+    if(!p || !kgPendPayloadOf(p)) return false;
+    if(window.KGPendingReflected && KGPendingReflected(p)) return false;
+    /* v1162: ロック混雑（未適用）は失敗回数に数えず、1分間隔で再送する。
+       混雑で最大3回を使い切って反映待ちが止まるのを防ぐ。 */
+    var busyErr=/ロックのタイムアウト|混雑のため未適用|kg-busy/.test(String(p.lastResendError||""));
+    if(busyErr) return (now-(p.lastResendAt||p.ts||0))>60*1000;
+    return (now-(p.ts||0))>5*60*1000
+      && (p.resendCount||0)<3 && (now-(p.lastResendAt||0))>10*60*1000;
   });
   if(!target) return;
   kgPendResendBusy=true;
   try{
     var res=await window.KGSendPayload(JSON.parse(JSON.stringify(kgPendPayloadOf(target))));
+    var busyRes=!!(res && (res.code==="kg-busy" || res.busy || /ロックのタイムアウト|混雑のため未適用/.test(String(res.error||""))));
     var list=loadPendings().map(function(p){
-      if((p.ts||0)===(target.ts||0)){ p.resendCount=(p.resendCount||0)+1; p.lastResendAt=Date.now(); p.lastResendError=(res&&res.ok)?"":((res&&res.error)||"送信結果不明"); }
+      if((p.ts||0)===(target.ts||0)){
+        if(!busyRes) p.resendCount=(p.resendCount||0)+1;
+        p.lastResendAt=Date.now(); p.lastResendError=(res&&res.ok)?"":((res&&res.error)||"送信結果不明");
+      }
       return p;
     });
     savePendings(list);
     if(res && res.ok){ try{ startNetworkLoad(true); }catch(e){} }
-    else if(typeof toast==="function") toast("反映待ちの自動再送に失敗しました："+((res&&res.error)||"不明")+"（反映待ち一覧に理由を残しました）");
+    else if(!busyRes && typeof toast==="function") toast("反映待ちの自動再送に失敗しました："+((res&&res.error)||"不明")+"（反映待ち一覧に理由を残しました）");
   }catch(e){
   }finally{ kgPendResendBusy=false; }
 }
@@ -38013,8 +38022,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1155"></script>
-<script src="editor-config.js?v=1085"></script>
+<script src="account.js?v=1162"></script>
+<script src="editor-config.js?v=1162"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は

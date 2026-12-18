@@ -51,6 +51,12 @@ window.KGSendPayload = async function (payload, ctl) {
     payload.idToken = idTok;
   }
   if (cfg.uploadEndpoint) {
+    /* v1162 ロック混雑の自動再試行: GASが code=kg-busy（未適用）を返した
+       場合と、旧GASの「ロックのタイムアウト」例外の場合だけ、同じ送信を
+       間隔をあけて送り直す。未適用が明示されているので二重適用にならない。
+       応答が読めない uncertain は適用済みの可能性があるため再送しない。 */
+    var kgBusyWaits = [2000, 5000, 10000];
+    for (var kgAttempt = 0; kgAttempt <= kgBusyWaits.length; kgAttempt++) {
     try {
       var bodyObj = {};
       for (var k in payload) bodyObj[k] = payload[k];
@@ -60,6 +66,16 @@ window.KGSendPayload = async function (payload, ctl) {
       var j = null;
       try { j = await r.json(); } catch (e) {}
       if (j && j.ok) return { ok: true, via: 'gateway', id: j.id || '' };
+      var kgBusy = !!(j && (j.code === 'kg-busy' || j.busy || j.retryable
+        || /ロックのタイムアウト|lock timeout/i.test(String(j.error || ''))));
+      if (kgBusy) {
+        if (kgAttempt < kgBusyWaits.length) {
+          await new Promise(function (res) { setTimeout(res, kgBusyWaits[kgAttempt]); });
+          continue;
+        }
+        return { ok: false, via: 'gateway', code: 'kg-busy', busy: true, retryable: true,
+          error: '混雑のため未適用です。反映待ちから自動で再送します' };
+      }
       /* v1085: 本人確認トークンの期限切れで明示的に拒否された場合だけ、
          トークンを強制更新して1回だけ送り直す（明示拒否なので二重適用なし。
          一時的な認証エラーでログアウト扱いにしない） */
@@ -73,10 +89,11 @@ window.KGSendPayload = async function (payload, ctl) {
           return await window.KGSendPayload(p2, ctl);
         }
       }
-      if (j) return { ok: false, via: 'gateway', error: j.error || 'gateway error' };
+      if (j) return { ok: false, via: 'gateway', error: j.error || 'gateway error', code: j.code || '' };
       return { ok: false, via: 'gateway', uncertain: true };
     } catch (e) {
       return { ok: false, via: 'gateway', uncertain: true };
+    }
     }
   }
   var payloadJson = JSON.stringify(payload);
