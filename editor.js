@@ -169,7 +169,7 @@
     field('時刻の表示文（例：開場12:00／開演12:30。複数日で日ごとに時刻が違う／開催のない日があるときは日付付きで複数書く。例：12/18 17:00-20:00／12/20 15:00-20:00）', '<input id="ke-time" type="text">') +
     sec('4 会場') +
     field('会場（会場DBの正式キー「名称（自治体）」。入力すると候補が出ます）', '<span class="ke-venue-wrap"><input id="ke-venue" type="text" autocomplete="off"><span id="ke-venue-sug" class="ke-sug"></span></span>') +
-    field('会場補足（会場内のスペース・階など）', '<input id="ke-venuespace" type="text">') +
+    field('会場補足（会場内のスペース・階など。例：大ホール／2F イベントスペース。住所・電話番号・別会場は書かない。複数会場は下の「追加の会場」へ）', '<input id="ke-venuespace" type="text" placeholder="大ホール／2F イベントスペース（住所・別会場は書かない）">') +
     '<div><span style="font-size:13px">追加の会場（複数会場のとき）</span><div id="ke-venue-rows"></div><p><button id="ke-venue-add" type="button">＋ 会場を追加</button></p><textarea id="ke-venues" style="display:none"></textarea>'
     + '<textarea id="ke-venue-bulk" rows="2" placeholder="複数会場をまとめて貼り付け（例：心斎橋SUNHALL / アメリカ村DROP / …）。/ ・ 、・改行で区切って分割し、会場DBの正式キーに自動で直します"></textarea><p><button id="ke-venue-bulk-btn" type="button">分割して会場に追加</button></p></div>' +
     sec('5 出演者') +
@@ -1778,6 +1778,27 @@ function normalizeTimeLabel(s) {
   }
   /* フォーム全体から送信ペイロードを組み立てる（保存・次回簡易登録で共用）。
      関連イベントは自分自身・重複を除き最大50件にそろえる */
+  /* 会場補足の整形（2026-12-18 Kota指示）: 住所・電話番号・アクセスは
+     会場補足に入れない。スペース・階だけ残す。別会場は追加会場へ。 */
+  function cleanVenueSpaceNote(v) {
+    var s = String(v || '').trim().replace(/[\s　]+/g, ' ');
+    var addr = /(大阪府|京都府|兵庫県|滋賀県|奈良県|和歌山県|大阪市|京都市|神戸市|堺市|東大阪市|豊中市|吹田市|高槻市|枚方市|八尾市|寝屋川市|尼崎市|西宮市|姫路市|奈良市|和歌山市|大津市|守口市|大阪狭山市|藤井寺市|伊丹市|茨木市|長浜市|大東市|南丹市).{0,20}(区|町|丁目|番地|[-－]\d|\d+[-－]\d+)|\d+丁目|\d+番地|〒\d{3}|0\d{1,4}-\d{2,4}-\d{4}/;
+    if (!addr.test(s)) return s;
+    var m = s.match(/（([^）]*)）/);
+    if (m && addr.test(m[1])) {
+      var outside = (s.slice(0, m.index) + s.slice(m.index + m[0].length)).replace(/^[\s・、]+|[\s・、]+$/g, '');
+      if (outside) return outside;
+      var hall = m[1].match(/([^\s・、（）]*?(?:大ホール|中ホール|小ホール|ホール|広場|コート|ステージ))/);
+      return hall ? hall[1] : '';
+    }
+    var m2 = s.match(/（([^）]*(?:ホール|広場|コート|ステージ|階|F)[^）]*)）$/);
+    if (m2 && !addr.test(m2[1])) return m2[1].trim();
+    var m3 = s.match(/(B?\d+F)\s*$/);
+    if (m3) return m3[1];
+    var m4 = s.match(/・([^\s・]+)$/);
+    if (m4 && !addr.test(m4[1])) return m4[1];
+    return '';
+  }
   function buildEventPayload(attachFailed) {
     brushVenueInput();
     /* 保存直前の最終確認: タイムテーブルに終了時刻の根拠があって欄が
@@ -1801,7 +1822,7 @@ function normalizeTimeLabel(s) {
       title: title, date: date, dateEnd: $('ke-dateend').value,
       timeLabel: normalizeTimeLabel($('ke-time').value.trim()),
       startMin: timeToMin($('ke-start').value), endMin: timeToMin($('ke-end').value),
-      venue: $('ke-venue').value.trim(), venues: lines('ke-venues').map(function (v) { return resolveVenueKey(v) || v; }).filter(function (v, i2, a2) { return v !== $('ke-venue').value.trim() && a2.indexOf(v) === i2; }), venueSpaceNote: $('ke-venuespace').value.trim(),
+      venue: $('ke-venue').value.trim(), venues: lines('ke-venues').map(function (v) { return resolveVenueKey(v) || v; }).filter(function (v, i2, a2) { return v !== $('ke-venue').value.trim() && a2.indexOf(v) === i2; }), venueSpaceNote: cleanVenueSpaceNote($('ke-venuespace').value),
       prefecture: $('ke-pref').value, area: $('ke-area').value.trim(),
       category: $('ke-category').value.trim(), categories: lines('ke-categories').filter(function (c) { return c !== $('ke-category').value.trim(); }), subCategories: lines('ke-subcategories'),
       price: priceText, priceClass: priceClass, isFree: $('ke-isfree').checked,
