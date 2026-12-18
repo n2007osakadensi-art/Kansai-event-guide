@@ -938,12 +938,20 @@
         /* 複数下書きはキーごとに新しい方を残す和集合（2026-12-19）。
            全体で新しい方を勝ちにすると、他端末の下書きが消える */
         var parseDrafts=function(v){ try{ var o=JSON.parse(v||'null'); return (o&&o.drafts)?o.drafts:{}; }catch(e){ return {}; } };
-        var da=parseDrafts(a.v), db=parseDrafts(b.v), dm={};
+        var parseDeleted=function(v){ try{ var o=JSON.parse(v||'null'); return (o&&o.deleted&&typeof o.deleted==='object')?o.deleted:{}; }catch(e){ return {}; } };
+        var da=parseDrafts(a.v), db=parseDrafts(b.v), dm={}, del={};
+        [parseDeleted(a.v),parseDeleted(b.v)].forEach(function(src){ Object.keys(src).forEach(function(dk){ if(!del[dk]||src[dk]>del[dk]) del[dk]=src[dk]; }); });
         Object.keys(da).forEach(function(dk){ dm[dk]=da[dk]; });
         Object.keys(db).forEach(function(dk){ if(!dm[dk] || (db[dk].ts||0)>(dm[dk].ts||0) || ((db[dk].ts||0)===(dm[dk].ts||0) && db[dk].staged && db[dk].staged.length && !(dm[dk].staged && dm[dk].staged.length))) dm[dk]=db[dk]; });
+        /* 削除の墓標が下書き保存より新しければ消えたままにする
+           （反映済み・破棄した下書きの復活防止）。削除後の再編集は残す */
+        Object.keys(del).forEach(function(dk){
+          if(Date.now()-del[dk]>30*24*3600*1000) delete del[dk];
+          else if(dm[dk] && (dm[dk].ts||0)<=del[dk]) delete dm[dk];
+        });
         var dkeys=Object.keys(dm).sort(function(x,y){ return (dm[y].ts||0)-(dm[x].ts||0); });
         dkeys.slice(12).forEach(function(dk){ delete dm[dk]; });
-        out[k]={v:Object.keys(dm).length? JSON.stringify({v:2,ts:Math.max(Number(a.at)||0,Number(b.at)||0),drafts:dm}) : null,
+        out[k]={v:(Object.keys(dm).length||Object.keys(del).length)? JSON.stringify({v:2,ts:Math.max(Number(a.at)||0,Number(b.at)||0),drafts:dm,deleted:del}) : null,
                 at:Math.max(Number(a.at)||0,Number(b.at)||0)};
         return;
       }
