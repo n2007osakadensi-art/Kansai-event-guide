@@ -37,7 +37,7 @@ window.kgAdminToken = function () {
   return cfg.uploadToken || '';
 };
 
-window.KGSendPayload = async function (payload, ctl) {
+async function kgSendPayloadNow(payload, ctl) {
   var cfg = window.KG_EDITOR_CONFIG || {};
   /* 管理者の本人確認（2026-12-10）: submitter が admin の送信には、ログイン中の
      Google の ID トークンを添付する。GAS 側はトークンを照合し、管理者本人の
@@ -62,7 +62,18 @@ window.KGSendPayload = async function (payload, ctl) {
       for (var k in payload) bodyObj[k] = payload[k];
       delete bodyObj.__kgAuthRetried;
       bodyObj.token = window.kgAdminToken();
-      var r = await fetch(cfg.uploadEndpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(bodyObj), signal: ctl ? ctl.signal : undefined });
+      /* 応答が返らない送信で送信キュー全体を止めない。呼び出し側の
+         中断指定が無い経路（自動再送・手動再送等）には40秒で打ち切り、
+         uncertain（適用済みの可能性あり）として反映確認へ回す */
+      var fetchCtl = ctl, fetchTimer = null;
+      if (!fetchCtl && typeof AbortController !== 'undefined') {
+        fetchCtl = new AbortController();
+        fetchTimer = setTimeout(function () { fetchCtl.abort(); }, 40000);
+      }
+      var r;
+      try {
+        r = await fetch(cfg.uploadEndpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(bodyObj), signal: fetchCtl ? fetchCtl.signal : undefined });
+      } finally { if (fetchTimer) clearTimeout(fetchTimer); }
       var j = null;
       try { j = await r.json(); } catch (e) {}
       if (j && j.ok) return { ok: true, via: 'gateway', id: j.id || '', duplicate: !!j.duplicate,
@@ -87,7 +98,7 @@ window.KGSendPayload = async function (payload, ctl) {
           var p2 = {};
           for (var k2 in payload) p2[k2] = payload[k2];
           p2.idToken = nt; p2.__kgAuthRetried = true;
-          return await window.KGSendPayload(p2, ctl);
+          return await kgSendPayloadNow(p2, ctl);
         }
       }
       if (j) return { ok: false, via: 'gateway', error: j.error || 'gateway error', code: j.code || '' };
@@ -106,4 +117,44 @@ window.KGSendPayload = async function (payload, ctl) {
   body.set(cfg.formPayloadEntry, payloadJson);
   await fetch(cfg.formAction, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString(), signal: ctl ? ctl.signal : undefined });
   return { ok: true, via: 'form' };
+};
+
+/* 連続投稿の送信キュー（2026-12-19 Kota指示）:
+   保存を連続しても、自分の送信同士がGASロックを取り合って
+   kg-busy再試行（2/5/10秒待ち）を踏まないよう、本送信は
+   1件ずつ順に送る。保存ボタン側は送信箱保持後に次へ進めるため、
+   キュー待ちは作業を止めない。裏準備（draftPrepare）は任意の
+   先行処理なので、本送信が実行中・待機中なら送らずに譲る
+   （保存本体が同じ内容を送るため欠落にならない）。裏準備同士も
+   最新1件だけに絞り、古い準備でロックを占有しない。 */
+var kgSendQueue = [];
+var kgSendRunning = false;
+var kgPrepareQueued = null;
+function kgSendPump() {
+  if (kgSendRunning) return;
+  var job = kgSendQueue.shift();
+  if (!job) {
+    if (kgPrepareQueued) { job = kgPrepareQueued; kgPrepareQueued = null; }
+    else return;
+  }
+  kgSendRunning = true;
+  kgSendPayloadNow(job.payload, job.ctl).then(job.resolve, function (e) {
+    job.resolve({ ok: false, via: 'gateway', uncertain: true, error: String((e && e.message) || e || '') });
+  }).then(function () { kgSendRunning = false; kgSendPump(); });
+}
+window.KGSendPayload = function (payload, ctl) {
+  return new Promise(function (resolve) {
+    if (payload && payload.kind === 'draftPrepare') {
+      if (kgSendRunning || kgSendQueue.length) {
+        resolve({ ok: false, via: 'gateway', skipped: true, code: 'kg-prepare-skipped' });
+        return;
+      }
+      if (kgPrepareQueued) kgPrepareQueued.resolve({ ok: false, via: 'gateway', skipped: true, code: 'kg-prepare-skipped' });
+      kgPrepareQueued = { payload: payload, ctl: ctl, resolve: resolve };
+      kgSendPump();
+      return;
+    }
+    kgSendQueue.push({ payload: payload, ctl: ctl, resolve: resolve });
+    kgSendPump();
+  });
 };

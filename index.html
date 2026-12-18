@@ -3284,7 +3284,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1186';
+  window.__kgShell='v1187';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -16423,6 +16423,10 @@ async function kgPendAutoResend(){
   if(!target) return;
   kgPendResendBusy=true;
   try{
+   /* 連続投稿で未達が複数溜まっても、1分に1件ずつしか捌けない形にしない。
+      1回に最大3件まで順に再送し、ロック混雑が出たらそこで止める
+      （混雑を増やさない。2026-12-19） */
+   for(var drainN=0; drainN<3 && target; drainN++){
     var res=await window.KGSendPayload(JSON.parse(JSON.stringify(kgPendPayloadOf(target))));
     var busyRes=!!(res && (res.code==="kg-busy" || res.busy || /ロックのタイムアウト|混雑のため未適用/.test(String(res.error||""))));
     /* 応答なし（uncertain）は適用済みの可能性があるため失敗回数に数えない。
@@ -16441,6 +16445,20 @@ async function kgPendAutoResend(){
     savePendings(list);
     if(res && res.ok){ try{ startNetworkLoad(true); }catch(e){} }
     else if(!busyRes && typeof toast==="function") toast("反映待ちの自動再送に失敗しました："+((res&&res.error)||"不明")+"（反映待ち一覧に理由を残しました）");
+    if(busyRes) break;
+    if(drainN<2){
+      var now2=Date.now(), all2=loadPendings();
+      target=all2.find(function(p){
+        if(!p || !kgPendPayloadOf(p)) return false;
+        if(window.KGPendingReflected && KGPendingReflected(p)) return false;
+        if(p.kind==="edit" && p.targetId && all2.some(function(q){ return q!==p && q.kind==="edit" && String(q.targetId)===String(p.targetId) && (q.ts||0)>(p.ts||0); })) return false;
+        var busyErr2=/ロックのタイムアウト|混雑のため未適用|kg-busy/.test(String(p.lastResendError||""));
+        if(busyErr2) return (now2-(p.lastResendAt||p.ts||0))>60*1000;
+        if(p.sendState==="sending" && (now2-(p.ts||0))>2*60*1000 && (now2-(p.lastResendAt||0))>2*60*1000) return true;
+        return (now2-(p.ts||0))>5*60*1000 && (p.resendCount||0)<3 && (now2-(p.lastResendAt||0))>10*60*1000;
+      });
+    }
+   }
   }catch(e){
   }finally{ kgPendResendBusy=false; }
 }
@@ -39276,8 +39294,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1186"></script>
-<script src="editor-config.js?v=1186"></script>
+<script src="account.js?v=1187"></script>
+<script src="editor-config.js?v=1187"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -39323,10 +39341,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1186"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1187"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1186"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1187"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });

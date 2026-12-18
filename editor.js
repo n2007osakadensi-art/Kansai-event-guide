@@ -2378,6 +2378,18 @@ function normalizeTimeLabel(s) {
       for (var t = 1; t <= maxTries; t++) {
         keRenderVerify({ lines: ['反映を確認しています…（' + t + '回目）シートを直接読んで確認します。'] }, '');
         var rows = (B && B.fetchLiteIndex) ? await B.fetchLiteIndex() : null;
+        /* 連続投稿時は待機中の反映確認も同じ読み戻しでまとめて判定する。
+           1件ずつ最大3分待つ直列確認だと、後続の確認・下書き消去が
+           滞留して反映待ちが残って見える（2026-12-19） */
+        if (rows && keVerifyQueue.length) {
+          var stillQ = [];
+          keVerifyQueue.forEach(function (q) {
+            var qc = keSheetReflectCheck(q[0], rows);
+            if (qc && qc.found) { keMarkVerified(q[0], true); }
+            else stillQ.push(q);
+          });
+          if (stillQ.length !== keVerifyQueue.length) { keVerifyQueue = stillQ; if (quiet) renderSubs(); }
+        }
         var chk = keSheetReflectCheck(entry, rows);
         if (chk && chk.found) {
           if (B && B.refreshEvents) B.refreshEvents();
@@ -2415,7 +2427,7 @@ function normalizeTimeLabel(s) {
     /* savePending と同じ判定: targetId の無い edit は新規として照合する */
     var isEdit = payload.kind === 'edit' && !!payload.targetId;
     var entry = { kind: isEdit ? 'edit' : 'new', targetId: isEdit ? String(payload.targetId) : '', ev: payload, submissionId: payload.submissionId || '' };
-    setTimeout(function () { keVerifyAsync(entry, 12, 15000, true); }, 6000);
+    setTimeout(function () { keVerifyAsync(entry, 12, 8000, true); }, 3000);
   }
   $('ke-send').onclick = function () { keDoSendSafe(false, $('ke-send')); };
   $('ke-send-cont').onclick = function () { keDoSendSafe(true, $('ke-send-cont')); };
@@ -2751,10 +2763,12 @@ function normalizeTimeLabel(s) {
       }
     } catch (_) {}
   }
-  function keMarkVerified(entry) {
+  function keMarkVerified(entry, keepStage) {
     var sid = (entry && (entry.submissionId || (entry.ev && entry.ev.submissionId) || (entry.payload && entry.payload.submissionId))) || '';
     if (sid) delete keUnverifiedIds[sid];
-    keSetSaveStage('verified');
+    /* まとめ判定で古い送信を確認したとき、編集中フォームの保存状態表示を
+       上書きしない */
+    if (!keepStage) keSetSaveStage('verified');
     try {
       var map = keLoadDraftMap();
       var curKey = '';
