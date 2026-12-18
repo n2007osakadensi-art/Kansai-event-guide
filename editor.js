@@ -1726,7 +1726,7 @@ function normalizeTimeLabel(s) {
         area: payload.area || '', prefecture: payload.prefecture || '',
         category: payload.category || '', categories: [payload.category || ''].concat(payload.categories || []).filter(function (c) { return !!c; }).join('、'),
         price: payload.price || '', performers: (payload.performers || []).join('、'), performersNone: !!payload.performersNone,
-        description: descText, appearingMembers: payload.appearingMembers || '', absentMembers: payload.absentMembers || '', cancelledPerformers: payload.cancelledPerformers || '', imageUrl: (payload.importImageUrls || [])[0] || '', imageCount: (payload.importImageUrls || []).length + (payload.attachedImages || []).length, imagesTouched: !!payload.imagesTouched,
+        description: descText, appearingMembers: payload.appearingMembers || '', absentMembers: payload.absentMembers || '', cancelledPerformers: payload.cancelledPerformers || '', imageUrl: (payload.importImageUrls || [])[0] || '', imageCount: (function(){ var seen={}; (payload.importImageUrls || []).forEach(function(u){ if(u) seen[u]=1; }); return Object.keys(seen).length + (payload.attachedImages || []).length; })(), imagesTouched: !!payload.imagesTouched,
         linkWeb: payload.linkWeb || '', linkTicket: payload.linkTicket || '', linkX: payload.linkX || '', linkInstagram: payload.linkInstagram || '',
         organizerName: payload.organizerName || '', isFree: !!payload.isFree, priceClass: payload.priceClass || ''
       };
@@ -1744,7 +1744,15 @@ function normalizeTimeLabel(s) {
         if (keptImgs.length < payload.attachedImages.length) storedPayload.attachNote = '添付画像' + payload.attachedImages.length + '枚中' + keptImgs.length + '枚だけ再送用に保持（端末容量上限）';
       }
       var entryTs = prevEntry ? (prevEntry.ts || Date.now()) : Date.now();
-      var entryExtra = { sendState: sendState || 'accepted', sendError: sendError || '' };
+      var entryExtra = { sendState: sendState || 'accepted', sendError: sendError || '', updatedAt: Date.now() };
+      /* GAS応答の掲載IDを保持し、反映確認をIDで読み戻せるようにする */
+      if (sendState === 'accepted' && window.__kgLastSend) {
+        var rids = [];
+        if (window.__kgLastSend.id) rids.push(String(window.__kgLastSend.id));
+        (window.__kgLastSend.ids || []).forEach(function (x) { if (x != null && String(x)) rids.push(String(x)); });
+        if (rids.length) entryExtra.resultIds = rids;
+      }
+      if (!entryExtra.resultIds && prevEntry && prevEntry.resultIds) entryExtra.resultIds = prevEntry.resultIds;
       if (prevEntry) { entryExtra.resendCount = prevEntry.resendCount || 0; entryExtra.lastResendAt = prevEntry.lastResendAt || 0; if (prevEntry.listHidden) { entryExtra.listHidden = true; entryExtra.listHiddenAt = prevEntry.listHiddenAt || 0; } }
       /* 同一送信・同一公演の反映待ちは1件に統合（連打・再送で多重表示しない） */
       if (payload.submissionId) list = list.filter(function (p) { return !(p.payload && p.payload.submissionId === payload.submissionId); });
@@ -1795,7 +1803,14 @@ function normalizeTimeLabel(s) {
       if (payload.submissionId) list = list.filter(function (p) { return !(p.payload && p.payload.submissionId === payload.submissionId); });
       var storedPayload = {};
       Object.keys(payload).forEach(function (k) { if (k !== 'idToken') storedPayload[k] = payload[k]; });
-      var entry = { kind: payload.kind, targetId: String(payload.targetId || payload.baseTargetId || ''), ts: prevEntry ? (prevEntry.ts || Date.now()) : Date.now(), ev: evInfo || {}, payload: storedPayload, sendState: sendState || 'accepted', sendError: sendError || '' };
+      var entry = { kind: payload.kind, targetId: String(payload.targetId || payload.baseTargetId || ''), ts: prevEntry ? (prevEntry.ts || Date.now()) : Date.now(), ev: evInfo || {}, payload: storedPayload, sendState: sendState || 'accepted', sendError: sendError || '', updatedAt: Date.now() };
+      if (sendState === 'accepted' && window.__kgLastSend) {
+        var rids2 = [];
+        if (window.__kgLastSend.id) rids2.push(String(window.__kgLastSend.id));
+        (window.__kgLastSend.ids || []).forEach(function (x) { if (x != null && String(x)) rids2.push(String(x)); });
+        if (rids2.length) entry.resultIds = rids2;
+      }
+      if (!entry.resultIds && prevEntry && prevEntry.resultIds) entry.resultIds = prevEntry.resultIds;
       if (prevEntry) { entry.resendCount = prevEntry.resendCount || 0; entry.lastResendAt = prevEntry.lastResendAt || 0; }
       list.push(entry);
       keWritePendings(list);
@@ -2300,17 +2315,28 @@ function normalizeTimeLabel(s) {
   function keSheetReflectCheck(entry, rows) {
     var pev = entry.ev || {};
     if (!rows) return null;
+    /* 時刻・料金も比べる（タイトル・日付・会場だけだと、時刻・料金だけの
+       修正が未適用でも反映済みと誤判定して下書きを消す）。表記差は吸収する */
+    function tKey(x) { return String(x || '').normalize('NFKC').replace(/(開場|開演|終演|OPEN|START|CLOSE|END)/gi, '').replace(/[\s／/|｜・:：]/g, '').replace(/[～〜~]/g, '~'); }
+    function pKey(x) { return String(x || '').normalize('NFKC').replace(/[,，\s円¥￥]/g, '').replace(/[～〜~]/g, '~'); }
+    function rowOk(r) {
+      if (r.title !== pev.title || r.date !== pev.date || (r.venue || '') !== (pev.venue || '')) return false;
+      if (pev.timeLabel && r.timeLabel != null && tKey(r.timeLabel) !== tKey(pev.timeLabel)) return false;
+      if (pev.price && r.price != null && pKey(r.price) !== pKey(pev.price)) return false;
+      var wantImg = (pev.importImageUrls && pev.importImageUrls.length) || (pev.attachedImages && pev.attachedImages.length) || pev.imagesTouched;
+      if (wantImg && r.imageUrl != null && !r.imageUrl) return false;
+      return true;
+    }
     if (entry.kind === 'edit') {
       for (var i = 0; i < rows.length; i++) {
         if (String(rows[i].id) === String(entry.targetId)) {
-          return (rows[i].title === pev.title && rows[i].date === pev.date && (rows[i].venue || '') === (pev.venue || ''))
-            ? { found: true, id: rows[i].id } : { found: false, id: rows[i].id };
+          return rowOk(rows[i]) ? { found: true, id: rows[i].id } : { found: false, id: rows[i].id };
         }
       }
       return { found: false, id: '' };
     }
     var hit = null;
-    rows.forEach(function (r) { if (r.title === pev.title && r.date === pev.date && (r.venue || '') === (pev.venue || '')) hit = r; });
+    rows.forEach(function (r) { if (rowOk(r)) hit = r; });
     return hit ? { found: true, id: hit.id } : { found: false, id: '' };
   }
   var keVerifyBusy = false;
