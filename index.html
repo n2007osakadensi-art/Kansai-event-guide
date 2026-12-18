@@ -3112,7 +3112,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1156';
+  window.__kgShell='v1157';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -5247,6 +5247,7 @@ function perfShowsOf(ev){
   var out=[];
   var pd=parseDesc(ev.description);
   if(pd && Array.isArray(pd.rows)){
+    var curDate=null; /* 日付見出し行（12/19（土）等）以降の枠はその日の分として扱う（2026-12-18 エディオンなんば: 見出し形式だと日程ごとの内容が空になった） */
     pd.rows.forEach(function(row){
       var p=descRowParts(row);
       var hay=[p.time,p.label,p.stage,p.text].filter(Boolean).join(" ");
@@ -5261,8 +5262,10 @@ function perfShowsOf(ev){
           if(cand>=ev.date && (!ev.dateEnd || cand<=ev.dateEnd)) date=cand;
         }
       }
-      if(!date) return;
       var tm=String(p.time||"").match(/(\d{1,2})[:：](\d{2})/) || String(p.text||"").match(/(\d{1,2})[:：](\d{2})/);
+      if(date && !tm && !kgStripDateText(p.text||"")){ curDate=date; return; } /* 日付見出し行 */
+      if(!date) date=curDate;
+      if(!date) return;
       var tx=kgStripDateText(p.text||"");
       if(!tx && p.label) tx=kgStripDateText(p.label);
       out.push({date:date, min:tm?(+tm[1])*60+(+tm[2]):null, time:tm?tm[1]+":"+tm[2]:"", text:tx});
