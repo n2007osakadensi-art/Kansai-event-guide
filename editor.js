@@ -217,7 +217,7 @@
     sec('11 詳細・タイムテーブル') +
     '<div id="ke-tt"></div>' +
     '<p><button id="ke-tt-add" type="button">＋ 行を追加（最後のステージへ）</button> <button id="ke-tt-stage-add" type="button">＋ ステージを追加</button></p>' +
-    '<p class="mini">ステージごとに表が分かれています。各ステージに名前と会場（サーキット形式で会場が違うとき）を書けます。種別を「物販」にすると物販の時間割になります。行は時刻／区分（開場・開演・終演など）／内容・出演者の順です。時刻は「18:00〜」のような表記でも、欄を離れると表記を整え、終了時刻は次の行の開始時刻まで自動で補います（並行物販の時刻はそのまま残ります）。行の「括弧→物販」ボタンで、内容の括弧書き（並行物販・特典会）を物販の時間割へ分けられます。送信時にステージごとに開始時刻順へ並べ替えます。最終枠の終了時刻や「終演」行の時刻は、上の終了時刻欄へ自動で入ります（手入力済みの終了時刻は上書きしません。最終枠が開始時刻だけのときは推測で入れません）。</p>' +
+    '<p class="mini">ステージごとに表が分かれています。各ステージに名前と会場（サーキット形式で会場が違うとき）を書けます。種別を「物販」にすると物販の時間割になります。行は時刻／区分（開場・開演・終演など）／内容・出演者の順です。時刻は「18:00〜」のような表記でも、欄を離れると表記を整え、終了時刻は次の行の開始時刻まで自動で補います（並行物販の時刻はそのまま残ります）。行の「括弧→物販」ボタンで、内容の括弧書き（並行物販・特典会）を物販の時間割へ分けられます。送信時にステージごとに開始時刻順へ並べ替えます。「開演」行や最初の出演枠の時刻は上の開始時刻欄へ、最終枠の終了時刻や「終演」行の時刻は終了時刻欄へ、入力するとすぐ自動で入ります（手入力済みの開始・終了時刻は上書きしません。最終枠が開始時刻だけのときは終了を推測で入れません）。</p>' +
     '<div id="ke-gen-box" style="border:1px solid var(--line,#ccc);border-radius:12px;padding:10px 12px;margin:10px 0">' +
     '<p style="font-weight:700;margin:0 0 6px">出演者から自動生成</p>' +
     '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">' +
@@ -605,7 +605,7 @@
     block.querySelector('.ts-name').value = stage.name || '';
     block.querySelector('.ts-venue').value = stage.venue || '';
     block.querySelector('.ts-kind').value = stage.kind === 'merch' ? 'merch' : 'stage';
-    block.querySelector('.ts-del').onclick = function () { block.remove(); if (!ttBox.querySelector('.ttstage')) ttStageBlock({}); if (typeof refreshTtStageSelects === 'function') refreshTtStageSelects(); ttAutoFillEnd(); };
+    block.querySelector('.ts-del').onclick = function () { block.remove(); if (!ttBox.querySelector('.ttstage')) ttStageBlock({}); if (typeof refreshTtStageSelects === 'function') refreshTtStageSelects(); ttAutoFillTimes(); };
     block.querySelector('.ts-addrow').onclick = function () { ttRow(null, block); };
     ttBox.appendChild(block);
     return block;
@@ -635,7 +635,7 @@
     row.querySelector('.tt-time').value = data.time || '';
     if (data.label) row.querySelector('.tt-label').value = data.label;
     row.querySelector('.tt-text').value = data.text || data.performer || '';
-    row.querySelector('.tt-del').onclick = function () { row.remove(); ttAutoFillEnd(); };
+    row.querySelector('.tt-del').onclick = function () { row.remove(); ttAutoFillTimes(); };
     row.querySelector('.tt-up').onclick = function () {
       var p = row.parentNode; if (!p || !row.previousElementSibling) return;
       p.insertBefore(row, row.previousElementSibling);
@@ -1286,6 +1286,20 @@
     return out.length >= 2 ? out : [];
   }
   function minToTimeStr(v) { return v == null ? '' : ('0' + Math.floor(v / 60)).slice(-2) + ':' + ('0' + (v % 60)).slice(-2); }
+  /* 表示文からの自動入力は入力のたびに効かせる（v1172）。入れた値は
+     表示文由来として扱い、タイムテーブル側の自動更新では上書きしない。
+     欄が空、またはタイムテーブルが自動入力した値のままのときだけ入れる */
+  function keTimeLabelAutoFill(norm) {
+    var sm = norm.match(/開演\s*(\d{1,2}):(\d{2})/), em = norm.match(/終演\s*(\d{1,2}):(\d{2})/);
+    var rg = norm.match(/(\d{1,2}):(\d{2})\s*[-〜~～]\s*(\d{1,2}):(\d{2})/);
+    var sv = sm ? ('0' + sm[1]).slice(-2) + ':' + sm[2] : (rg ? ('0' + rg[1]).slice(-2) + ':' + rg[2] : '');
+    var ev2 = em ? ('0' + em[1]).slice(-2) + ':' + em[2] : (rg ? ('0' + rg[3]).slice(-2) + ':' + rg[4] : '');
+    if (sv && (!$('ke-start').value || $('ke-start').value === keStartAutoValue)) { $('ke-start').value = sv; keStartAutoValue = ''; }
+    if (ev2 && (!$('ke-end').value || $('ke-end').value === keEndAutoValue)) { $('ke-end').value = ev2; keEndAutoValue = ''; }
+  }
+  $('ke-time').addEventListener('input', function () {
+    keTimeLabelAutoFill(normalizeTimeLabel($('ke-time').value.trim()));
+  });
   $('ke-time').addEventListener('blur', function () {
     var norm = normalizeTimeLabel($('ke-time').value.trim());
     if (norm && norm !== $('ke-time').value) $('ke-time').value = norm;
@@ -1299,17 +1313,20 @@
       if (!$('ke-end').value && dts[0].endMin != null) $('ke-end').value = minToTimeStr(dts[0].endMin);
       return;
     }
-    var sm = norm.match(/開演\s*(\d{1,2}):(\d{2})/), em = norm.match(/終演\s*(\d{1,2}):(\d{2})/);
-    if (sm && !$('ke-start').value) $('ke-start').value = ('0' + sm[1]).slice(-2) + ':' + sm[2];
-    if (em && !$('ke-end').value) $('ke-end').value = ('0' + em[1]).slice(-2) + ':' + em[2];
+    keTimeLabelAutoFill(norm);
   });
   /* ---------- タイムテーブルの変更検知（未編集なら元の説明文を保持） ---------- */
   var ttTouched = false, noteTouched = false, loadedEventId = '', dupArmKey = '', pastArmKey = '', keTbaKnown = true;
   /* 終了時刻欄へタイムテーブルから自動入力した値（v1106）。欄の値がこれと
      同じ間だけ自動更新してよい。手入力・既存値・表示文由来の値は上書きしない */
   var keEndAutoValue = '';
+  /* 開始時刻欄へタイムテーブルから自動入力した値（v1172）。終了と同じ扱い */
+  var keStartAutoValue = '';
   $('ke-end').addEventListener('input', function () {
     if ($('ke-end').value !== keEndAutoValue) keEndAutoValue = '';
+  });
+  $('ke-start').addEventListener('input', function () {
+    if ($('ke-start').value !== keStartAutoValue) keStartAutoValue = '';
   });
   $('ke-tt').addEventListener('input', function () { ttTouched = true; });
   $('ke-tt').addEventListener('click', function () { ttTouched = true; });
@@ -1551,7 +1568,7 @@ function normalizeTimeLabel(s) {
     $('ke-time').value = ev.timeLabel || '';
     $('ke-start').value = minToTime(ev.startMin);
     $('ke-end').value = minToTime(ev.endMin);
-    keEndAutoValue = '';
+    keEndAutoValue = ''; keStartAutoValue = '';
     $('ke-venue').value = ev.venue || '';
     lastResolvedVenue = resolveVenueKey(ev.venue || '') || (ev.venue || '');
     $('ke-venuespace').value = ev.venueSpaceNote || '';
@@ -1803,7 +1820,7 @@ function normalizeTimeLabel(s) {
     brushVenueInput();
     /* 保存直前の最終確認: タイムテーブルに終了時刻の根拠があって欄が
        空（または自動入力値）なら入れてから送る。手入力は上書きしない */
-    ttAutoFillEnd();
+    ttAutoFillTimes();
     var title = $('ke-title').value.trim(), date = $('ke-date').value;
     /* 日ごとの時刻（v1120）: 終了日・開始・終了が空なら表示文から補う。
        代表時刻は初日の値。手入力済みの値は上書きしない */
@@ -2303,7 +2320,7 @@ function normalizeTimeLabel(s) {
     ['ke-kind', 'ke-target', 'ke-paste', 'ke-images', 'ke-title', 'ke-date', 'ke-dateend', 'ke-time', 'ke-start', 'ke-end', 'ke-venue', 'ke-venuespace', 'ke-venues', 'ke-performers', 'ke-appearing', 'ke-absent', 'ke-cancelled', 'ke-category', 'ke-categories', 'ke-subcategories', 'ke-area', 'ke-price', 'ke-ticket', 'ke-tickets', 'ke-linkweb', 'ke-linkx', 'ke-linkig', 'ke-linkeventpage', 'ke-photonote', 'ke-desc', 'ke-organizer', 'ke-orgweb', 'ke-orgx', 'ke-orgig', 'ke-notes', 'ke-related', 'ke-next-title', 'ke-next-date', 'ke-next-dateend', 'ke-next-venue', 'ke-next-image'].forEach(function (id) { var el = $(id); if (el) st.fields[id] = el.value; });
     ['ke-isfree', 'ke-collab', 'ke-closed', 'ke-tba', 'ke-next-inherit', 'ke-perf-none', 'ke-view-live', 'ke-view-delayed', 'ke-view-paid', 'ke-view-free'].forEach(function (id) { var el = $(id); if (el) st.checks[id] = !!el.checked; });
     st.pref = $('ke-pref').value; st.source = $('ke-source').value;
-    st.keEndAuto = keEndAutoValue;
+    st.keEndAuto = keEndAutoValue; st.keStartAuto = keStartAutoValue;
     return st;
   }
   function applyFormState(st) {
@@ -2312,7 +2329,7 @@ function normalizeTimeLabel(s) {
     Object.keys(st.checks || {}).forEach(function (id) { var el = $(id); if (el) el.checked = !!st.checks[id]; });
     if (st.pref) $('ke-pref').value = st.pref;
     if (st.source) $('ke-source').value = st.source;
-    keEndAutoValue = st.keEndAuto || '';
+    keEndAutoValue = st.keEndAuto || ''; keStartAutoValue = st.keStartAuto || '';
     if (st.ttStages && st.ttStages.length) ttWriteStages(st.ttStages); else ttWriteStages(ttStagesFromRows(st.tt || []));
     imagesTouched = !!((st.fields || {})['ke-images'] || '').trim();
     loadedEventId = ''; ttTouched = true; noteTouched = true;
@@ -3106,24 +3123,59 @@ function normalizeTimeLabel(s) {
     if (lastStart != null && best < lastStart) return null;
     return best;
   }
-  /* 終了時刻欄への自動入力。欄が空、または前回自動入力した値のままの
-     ときだけ入れる／更新する。手入力済み・既存値・表示文の「終演」由来の
-     値は上書きしない。根拠が無くなったら自動入力した分だけ空へ戻す */
-  function ttAutoFillEnd() {
-    var el = $('ke-end'); if (!el) return;
-    var cur = el.value || '';
+  /* タイムテーブルから開始時刻（分）を取る（v1172、Kota指摘 2026-12-18）。
+     「開演」行があればその時刻、無ければ出演枠の最早開始。開場・物販
+     ステージ・物販／特典会・転換・休憩等は開始の根拠にしない */
+  function ttStartMinFromStages(stages) {
+    var open = null, earliest = null;
+    (stages || []).forEach(function (st) {
+      if (!st || st.kind === 'merch') return;
+      (st.rows || []).forEach(function (r) {
+        var act = String((r && r.act) || '').trim();
+        var p = ttParseTimeCell(ttNormalizeTimeCellText(r && r.time));
+        if (!p) return;
+        if (/^開演($|[\s　])/.test(act)) {
+          if (open == null || p.start < open) open = p.start;
+          return;
+        }
+        if (/^(開場|終演|閉場|休憩|幕間|転換|時間調整|調整時間|準備|物販|特典会|並行物販|並行特典会|終演後)/.test(act)) return;
+        if (earliest == null || p.start < earliest) earliest = p.start;
+      });
+    });
+    return open != null ? open : earliest;
+  }
+  /* 開始・終了時刻欄への自動入力（v1106終了＋v1172開始・入力即時）。
+     欄が空、または前回自動入力した値のままのときだけ入れる／更新する。
+     手入力済み・既存値・表示文由来の値は上書きしない。
+     clearMissing=false（入力途中）は、時刻が未完成で根拠が一時的に
+     消えても自動入力した値を消さない。24時以降は欄に表せないため入れない */
+  function ttAutoFillTimes(clearMissing) {
+    var stages = ttStagesFromBlocks();
+    var startEl = $('ke-start'), endEl = $('ke-end');
+    if (startEl) {
+      var curS = startEl.value || '';
+      if (!curS || curS === keStartAutoValue) {
+        var startMin = ttStartMinFromStages(stages);
+        if (startMin == null || startMin >= 1440) {
+          if (clearMissing !== false && curS && curS === keStartAutoValue) { startEl.value = ''; keStartAutoValue = ''; }
+        } else {
+          var vs = ('0' + Math.floor(startMin / 60)).slice(-2) + ':' + ('0' + (startMin % 60)).slice(-2);
+          startEl.value = vs; keStartAutoValue = vs;
+        }
+      }
+    }
+    if (!endEl) return;
+    var cur = endEl.value || '';
     if (cur && cur !== keEndAutoValue) return;
-    var endMin = ttEndMinFromStages(ttStagesFromBlocks());
-    var startEl = $('ke-start');
+    var endMin = ttEndMinFromStages(stages);
     var sm = startEl && /^(\d{1,2}):(\d{2})$/.exec(startEl.value || '');
-    var startMin = sm ? (+sm[1]) * 60 + (+sm[2]) : null;
-    /* 24時以降は時刻欄（type=time）に表せないため入れない */
-    if (endMin == null || endMin >= 1440 || (startMin != null && endMin <= startMin)) {
-      if (cur && cur === keEndAutoValue) { el.value = ''; keEndAutoValue = ''; }
+    var startMin2 = sm ? (+sm[1]) * 60 + (+sm[2]) : null;
+    if (endMin == null || endMin >= 1440 || (startMin2 != null && endMin <= startMin2)) {
+      if (clearMissing !== false && cur && cur === keEndAutoValue) { endEl.value = ''; keEndAutoValue = ''; }
       return;
     }
     var v = ('0' + Math.floor(endMin / 60)).slice(-2) + ':' + ('0' + (endMin % 60)).slice(-2);
-    el.value = v;
+    endEl.value = v;
     keEndAutoValue = v;
   }
   /* 1つのブロックにまとまったタイムテーブルを、区切り行で分割する。
@@ -3199,7 +3251,7 @@ function normalizeTimeLabel(s) {
     refreshTtStageSelects();
     /* 貼り付け適用・取り込み・自動生成・一括修正・読み込みなど、表を
        書き換える全経路で終了時刻欄へ自動入力する（v1106） */
-    ttAutoFillEnd();
+    ttAutoFillTimes();
   }
   function ttSortStageRows(rows) {
     var deco = rows.map(function (r, i) { return { r: r, i: i, s: ttRowStartMin(r.time) }; });
@@ -3545,7 +3597,10 @@ function normalizeTimeLabel(s) {
   $('ke-tt-paste-append').addEventListener('click', function () { ttApplyPaste('append'); });
   $('ke-tt-paste-replace').addEventListener('click', function () { ttApplyPaste('replace'); });
   $('ke-tt-paste-cancel').addEventListener('click', function () { ttPastePending = null; $('ke-tt-paste-pending').style.display = 'none'; $('ke-tt-paste-msg').textContent = ''; });
-  ttBox.addEventListener('change', function () { refreshTtStageSelects(); ttAutoFillEnd(); });
+  ttBox.addEventListener('change', function () { refreshTtStageSelects(); ttAutoFillTimes(); });
+  /* 行へ時刻を入力した時点で開始・終了時刻欄へ反映する（v1172）。
+     欄を離れるまで待たない。入力途中の未完成な時刻では消さない */
+  ttBox.addEventListener('input', function () { ttAutoFillTimes(false); });
   /* タイムテーブルの行を離れたら、そのステージ分を整える（Kota 2026-12-10）。
      「18:00〜」のような表記でも、時刻の表記統一・終了時刻の補完（次の行の
      開始時刻まで）・OPEN→開場などを自動で行う。並行物販の時刻は残す */
@@ -3580,7 +3635,7 @@ function normalizeTimeLabel(s) {
     }
     /* 行編集で最終枠の終了時刻が変わったら終了時刻欄へも反映する（v1106）。
        整えで変化が無い場合も、未入力ならここで入れる */
-    ttAutoFillEnd();
+    ttAutoFillTimes();
   });
 
   /* ================= パリティ第4弾（v627、2026-12-08） =================
@@ -4181,7 +4236,7 @@ function normalizeTimeLabel(s) {
     if ($('ke-rel-list')) $('ke-rel-list').innerHTML = '';
     buildVenueRows(); buildTicketRows();
     var cf = $('ke-confirm'); if (cf) cf.style.display = 'none';
-    keEndAutoValue = '';
+    keEndAutoValue = ''; keStartAutoValue = '';
     ttWriteStages([]);
     ttTouched = false; noteTouched = false; loadedEventId = ''; dupArmKey = ''; unloadedSnapshot = null;
     pastArmKey = ''; keDateCheck();
