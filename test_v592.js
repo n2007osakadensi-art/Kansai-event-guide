@@ -1751,6 +1751,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     ok("v1171 ticket/web keep muted fill, sns secondary",
       html.indexOf("#modal .link-btn.lb-ticket{background:color-mix")>=0
       && html.indexOf("#modal .link-btn.lb-web{background:color-mix")>=0);
+    ok("v1171 smartphone detail buttons compact", html.indexOf("@media (max-width:699px)")>=0 && html.indexOf("#modal .link-btn{min-height:42px")>=0 && html.indexOf("#modal .mini-btn{min-height:36px")>=0);
     eq("modal max-width still 4 (v1171)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
   })();
   /* version sync */
