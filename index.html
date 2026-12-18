@@ -3112,7 +3112,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1163';
+  window.__kgShell='v1164';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -16273,6 +16273,7 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
     + (ev.price||pc?'<dt>料金</dt><dd>'+esc(ev.price||"")+(pc?(ev.price?" ":"")+'<span class="badge-long">'+PRICE_LABELS[pc]+'</span>':"")+'</dd>':"")+extrasHTML(ev)
     + (ev.organizerName?'<dt>主催</dt><dd><button type="button" class="venue-link" data-org-open="'+esc(ev.organizerName)+'">'+esc(ev.organizerName)+'</button></dd>':"")
     + '</dl>'
+    + kgTicketSaleHTML(ev)
     + kgStageDetailHTML(ev)
     + (typeof kgLpModalHTML==="function"? kgLpModalHTML(ev) : "")
     + ((window.kgSkinDetailStyle==="ticket")? '</div>' : "")
@@ -35172,8 +35173,50 @@ function kgLpStagesOf(ev){
   }
   return [];
 }
+
+/* チケット販売期間（v1164、Kota指示）: メジャーアーティスト・バンド・
+   フェス等で、抽選・先行・一般の販売期間をLPとモーダル詳細に項目として出す。
+   既存データの詳細文見出し（チケット販売期間：／申込・販売：等）と
+   【チケット】節、料金欄の販売期間表記から拾う。無い公演は出さない（推測しない） */
+function kgTicketSaleLines(ev){
+  if(!ev) return [];
+  var note=(typeof kgLpNoteOf==="function")? kgLpNoteOf(ev) : String(ev.description||"");
+  var out=[], seen={};
+  function push(t){
+    t=String(t||"").trim().replace(/\s+/g," ");
+    if(!t || t.length>240 || seen[t]) return;
+    seen[t]=1; out.push(t);
+  }
+  var inTicket=false;
+  String(note||"").split(/\n+/).forEach(function(line){
+    var t=line.trim(); if(!t){ inTicket=false; return; }
+    if(/^【チケット】/.test(t)){ inTicket=true; var rest=t.replace(/^【チケット】\s*/,""); if(rest) push(rest); return; }
+    if(/^【[^】]+】/.test(t)) inTicket=false;
+    var m=t.match(/^(チケット販売期間|販売期間|申込・販売|チケット申込|受付期間|抽選受付|先行販売|一般販売|発売日)[：:]\s*(.+)$/);
+    if(m){ push(m[1]+"："+m[2]); return; }
+    if(inTicket && /(販売|受付|発売|抽選|先行|一般)/.test(t) && /\d{1,2}[\/月]\d{1,2}/.test(t)) push(t);
+    else if(/(チケット販売期間|販売期間|受付期間|発売日)/.test(t) && /\d{1,2}[\/月]\d{1,2}/.test(t) && t.length<=160) push(t);
+  });
+  var price=String(ev.price||"");
+  price.split(/[／\n]/).forEach(function(seg){
+    if(/(販売期間|受付期間|発売)/.test(seg) && /\d{1,2}[\/月]\d{1,2}/.test(seg)) push(seg.trim());
+  });
+  /* NMB48劇場公演は公演情報側に申込・販売が出るため二重に出さない */
+  try{
+    var def=(typeof kgStageDetailDef==="function")? kgStageDetailDef(ev) : null;
+    if(def && def.key==="nmb48") out=out.filter(function(x){ return x.indexOf("申込・販売：")!==0; });
+  }catch(e){}
+  return out.slice(0,8);
+}
+function kgTicketSaleHTML(ev){
+  var lines=kgTicketSaleLines(ev);
+  if(!lines.length) return "";
+  return '<section class="kg-ticket-sale" aria-label="チケット販売期間"><dl class="detail">'
+    + '<dt>チケット販売期間</dt><dd>'+lines.map(esc).join("<br>")+'</dd></dl></section>';
+}
 function kgLpFacts(ev){
-  var f={synopsis:"", staff:"", cast:"", seats:"", nmbItems:{}};
+  var f={synopsis:"", staff:"", cast:"", seats:"", ticketSale:"", nmbItems:{}};
+  f.ticketSale=kgTicketSaleLines(ev).map(function(x){ return x.replace(/^チケット販売期間：/,""); }).join("／");
   if(typeof kgNmbDetailItemsOf==="function"){
     kgNmbDetailItemsOf(kgLpNoteOf(ev)).forEach(function(it){ f.nmbItems[it.label]=it.value; });
   }
@@ -35190,13 +35233,14 @@ function kgLpFacts(ev){
   return f;
 }
 function kgLpMergeNote(note, fields){
-  var drop=/^(?:あらすじ|ストーリー|作品紹介|公演内容|作・演出|スタッフ|作|脚本|演出|構成|振付|音楽|原作|キャスト|出演者|出演|席種・料金|席種|料金|来場特典|申込・販売|発券|当日券|入場・本人確認|持ち込み・ロッカー|観覧ルール|キャンペーン|配信|問い合わせ)[：:]/;
+  var drop=/^(?:あらすじ|ストーリー|作品紹介|公演内容|作・演出|スタッフ|作|脚本|演出|構成|振付|音楽|原作|キャスト|出演者|出演|席種・料金|席種|料金|チケット販売期間|来場特典|申込・販売|発券|当日券|入場・本人確認|持ち込み・ロッカー|観覧ルール|キャンペーン|配信|問い合わせ)[：:]/;
   var rest=String(note||"").split(/\n+/).filter(function(l){ return l.trim() && !drop.test(l.trim()); });
   var head=[];
   if(fields.synopsis) head.push("あらすじ："+fields.synopsis);
   if(fields.staff) head.push("作・演出："+fields.staff);
   if(fields.cast) head.push("キャスト："+fields.cast);
   if(fields.seats) head.push("席種・料金："+fields.seats);
+  if(fields.ticketSale) head.push("チケット販売期間："+String(fields.ticketSale).replace(/\s*\n\s*/g,"／"));
   /* NMB48劇場公演の追加項目（v1151）: 専用エディタで書いた項目を見出し行で保存。
      項目が渡されていない保存では既存の見出し行を落とさない */
   if(fields.nmbItems){
@@ -35470,6 +35514,7 @@ function kgLpPageHTML(ev){
       + (ev.price? '<dt>料金</dt><dd>'+esc(ev.price)+'</dd>' : "")
       + (ev.organizerName? '<dt>主催</dt><dd><button type="button" class="venue-link" data-lp-organizer="'+esc(ev.organizerName)+'">'+esc(ev.organizerName)+'</button></dd>' : "")
       + '</dl>'
+      + kgTicketSaleHTML(ev)
       + stageHtml
       /* あらすじ・作演出は公演情報セクションに出ている場合はLP見出しで
          繰り返さない（元の詳細文・日時・会場・料金・出演者はそのまま） */
@@ -35577,6 +35622,7 @@ function kgLpEditorOpen(ev){
             return field(label, "kgLpEdNmb"+i, (f.nmbItems||{})[label]||"", 2);
           }).join("")
       : "")
+    + field("チケット販売期間（抽選・先行・一般の区分と開始・終了。例：FC先行 12/20 10:00〜12/25 23:59／一般 1/10 10:00〜）","kgLpEdTicketSale",f.ticketSale,2)
     + field("料金欄","kgLpEdPrice",ev.price||"",0)
     + field("公演期間・時刻の見せ方（時刻欄）","kgLpEdTime",ev.timeLabel||"",0)
     + '<div class="lp-ed-sec">タブの表示（この端末）</div>'
@@ -35608,7 +35654,7 @@ async function kgLpEditorSave(ev, wrap, btn){
     dbArtists:on("kgLpEdDbArtists"), dbVenue:on("kgLpEdDbVenue"), dbOrganizer:on("kgLpEdDbOrg")};
   kgLpSaveLocalPrefs(ev.id, local);
   var fields={synopsis:val("kgLpEdSynopsis"), staff:val("kgLpEdStaff"), cast:val("kgLpEdCast"),
-    seats:val("kgLpEdSeats"), price:val("kgLpEdPrice"), timeLabel:val("kgLpEdTime")};
+    seats:val("kgLpEdSeats"), ticketSale:val("kgLpEdTicketSale"), price:val("kgLpEdPrice"), timeLabel:val("kgLpEdTime")};
   if(document.getElementById("kgLpEdNmb0")){
     fields.nmbItems={};
     KG_NMB_DETAIL_ITEMS.forEach(function(label, i){ fields.nmbItems[label]=val("kgLpEdNmb"+i); });
