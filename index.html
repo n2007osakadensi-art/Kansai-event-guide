@@ -1951,6 +1951,17 @@
   .lp-tab.on{background:var(--accent);border-color:var(--accent);color:#fff}
   .lp-h{margin:20px 0 8px;font-size:16px}
   .lp-text{line-height:1.75;overflow-wrap:anywhere}
+  /* NMB48劇場公演 LP専用項目カード（v1175）: 詳細文の見出し行と既存項目を
+     項目ごとのカードに組み替えるだけ。従来モーダル・詳細幅は不変 */
+  .kg-nmb-lp-items{display:grid;grid-template-columns:1fr;gap:10px;margin:14px 0 0;max-width:100%;box-sizing:border-box}
+  @media (min-width:700px){.kg-nmb-lp-items{grid-template-columns:1fr 1fr}}
+  .kg-nmb-lp-card{border:1px solid var(--line,var(--border));border-radius:14px;padding:12px 14px;background:var(--surface);color:var(--ink);min-width:0;box-sizing:border-box;overflow-wrap:anywhere}
+  .kg-nmb-lp-card.wide{grid-column:1/-1}
+  .kg-nmb-lp-label{font-size:13px;font-weight:800;color:var(--accent);margin:0 0 6px}
+  .kg-nmb-lp-val{font-size:14.5px;line-height:1.7}
+  .kg-nmb-lp-val ul{margin:0;padding-left:1.2em}
+  .kg-nmb-lp-val li{margin:2px 0}
+  .kg-nmb-lp-val p{margin:0 0 4px}
   .lp-modal-acts{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 0}
   .lp-db-wrap{margin:18px 0 0;display:grid;gap:10px}
   .lp-db{border:1px solid var(--line,var(--border));border-radius:14px;padding:10px 12px;max-width:100%;box-sizing:border-box}
@@ -3256,7 +3267,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1174';
+  window.__kgShell='v1175';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -15707,7 +15718,7 @@ function wireDaySwitch(ev){
   var applyDay=function(key){
     ev._daySelKey=key;
     var body=kgDayWrap.querySelector("#kgDayBody"); if(!body) return;
-    body.innerHTML=dayBodyHTML(dayEntryByKey(ev, key), ev);
+    body.innerHTML=dayBodyHTML(dayEntryByKey(ev, key), ev, "", !!(kgDayWrap.closest && kgDayWrap.closest(".lp-page")));
     kgDayWrap.querySelectorAll("[data-daykey]").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-daykey")===key); });
     var selDayEv=dayEntryByKey(ev, key);
     kgDayWrap.querySelectorAll("[data-cal-date]").forEach(function(b){ b.classList.toggle("sel", !!(selDayEv && b.getAttribute("data-cal-date")===selDayEv.date)); });
@@ -15733,7 +15744,7 @@ function wireDaySwitch(ev){
   if(styleSel) styleSel.addEventListener("change", function(){
     prefs.myttSwitchStyle=styleSel.value; savePrefs();
     var sec=daySec || document.getElementById("kgDaySection");
-    if(sec){ var tmp=document.createElement("div"); tmp.innerHTML=daySwitchHTML(ev); if(tmp.firstElementChild) sec.replaceWith(tmp.firstElementChild); wireDaySwitch(ev); }
+    if(sec){ var tmp=document.createElement("div"); tmp.innerHTML=daySwitchHTML(ev, !!(kgDayWrap.closest && kgDayWrap.closest(".lp-page"))); if(tmp.firstElementChild) sec.replaceWith(tmp.firstElementChild); wireDaySwitch(ev); }
     toast("日付の切替方法を変更しました");
   });
   /* スライド方式: 横スクロールの落ち着き先に合わせて日を選ぶ */
@@ -15770,7 +15781,7 @@ function wireDaySwitch(ev){
     applyDay(keys[nx]);
   }, { passive:true });
 }
-function daySummaryHTML(ev){
+function daySummaryHTML(ev, lp){
   if(!ev) return '<p style="color:var(--muted)">日付を選ぶと、その日の公演内容を表示します。</p>';
   var days=dayEventsOf(ev);
   if(!days.length) return '<p style="color:var(--muted)">まとめ（全日程）の内容は上の「詳細・タイムテーブル」にあります。日付を選ぶと、その日の公演内容を表示します。</p>';
@@ -15778,22 +15789,31 @@ function daySummaryHTML(ev){
   /* 内訳データが無く各日に全体内容を使う指定公演は、同じ内容を日数分
      繰り返さず「全日程共通」として1回だけ出す（内容は欠かさない） */
   if(days.every(function(d2){ return d2._selected && !d2._dayTime; })){
-    return h+dayBodyHTML(days[0], null, "全日程共通");
+    return h+dayBodyHTML(days[0], null, "全日程共通", lp);
   }
   if(days.length<=3){
-    return h+days.map(function(d2){ return dayBodyHTML(d2); }).join("");
+    return h+days.map(function(d2){ return dayBodyHTML(d2, null, "", lp); }).join("");
   }
   /* 日数が多いときは日付ごとの開閉にして長くなりすぎないようにする。
      先頭の日だけ開いておき、残りもタップで同じ内容が見られる */
   return h+days.map(function(d2, i){
     return '<details'+(i===0?' open':'')+' style="margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px">'
       + '<summary style="font-weight:700;cursor:pointer">'+esc(fmtDate(d2.date))+(d2.timeLabel?'　'+esc(d2.timeLabel):'')+((typeof kgIsNmbTheaterEv==="function" && kgIsNmbTheaterEv(d2) && d2.title)?'　'+esc(d2.title):'')+'</summary>'
-      + dayBodyHTML(d2)
+      + dayBodyHTML(d2, null, "", lp)
       + '</details>';
   }).join("");
 }
-function dayBodyHTML(dev, ev, headingText){
-  if(!dev) return daySummaryHTML(ev);
+function dayBodyHTML(dev, ev, headingText, lp){
+  if(!dev) return daySummaryHTML(ev, lp);
+  /* v1175: LP表示の公演カレンダーでは、切り替えた公演もLP専用項目で出す。
+     モーダル詳細（lpなし）の日程表示は従来通り */
+  if(lp && !dev._synthetic && typeof kgIsNmbTheaterEv==="function" && kgIsNmbTheaterEv(dev)
+     && typeof kgNmbLpItemsHTML==="function"){
+    var lh='<div style="margin-top:10px"><div style="font-weight:700">'+esc(headingText || fmtDate(dev.date))+(dev.timeLabel?'　'+esc(dev.timeLabel):'')+'</div>';
+    if(dev.title && dev.title!==headingText) lh+='<div style="font-weight:700;margin-top:4px">'+esc(dev.title)+'</div>';
+    return lh+kgNmbLpItemsHTML(dev)
+      +'<div style="margin-top:10px"><button type="button" class="mini-btn" data-dayopen="'+esc(String(dev.id))+'">この日の公演を単独で開く</button></div></div>';
+  }
   /* FM802型に統一（v1099）: 日付＋時刻の見出し、出演者、料金・リンク、
      タイムテーブル（詳細画面と同じ ttDetailHTML）の順で、実レコードでも
      組み立てでも同じ見た目にする。演者名・行の日付表記は外す */
@@ -15854,7 +15874,7 @@ function dayEntryByKey(ev, key){
   dayEventsOf(ev).forEach(function(x){ if(dayKeyOf(x)===key) found=x; });
   return found;
 }
-function daySwitchHTML(ev){
+function daySwitchHTML(ev, lp){
   var days=dayEventsOf(ev);
   if(!days.length) return "";
   var style=(typeof myttEffStyle==="function")? myttEffStyle(): "dropdown";
@@ -15908,7 +15928,7 @@ function daySwitchHTML(ev){
       ? '<p style="font-size:12.5px;color:var(--muted);margin:0 0 8px">設定で指定した公演です。日ごとの内訳データが無いため、各日に公演全体の内容を表示します。左右スワイプでも日付を切り替えられます。</p>'
       : '<p style="font-size:12.5px;color:var(--muted);margin:0 0 8px">まとめ（全日程）では全ての日の出演者・詳細・タイムテーブルを日付ごとに表示します。日付を選ぶと、その日だけを表示します。左右スワイプでも日付を切り替えられます。切替方法は設定→表示とマイタイムテーブルの設定と共通です。</p>'))
     + '<div id="kgDaySwitchWrap">'+(isNmb? kgNmbCalHTML(ev, days, cur) : "")+ctl
-    + '<div id="kgDayBody">'+dayBodyHTML(dayEntryByKey(ev, cur), ev)+'</div></div></div>';
+    + '<div id="kgDayBody">'+dayBodyHTML(dayEntryByKey(ev, cur), ev, "", lp)+'</div></div></div>';
 }
 document.addEventListener("click", function(e){
   var b=e.target && e.target.closest ? e.target.closest("[data-dayopen]") : null;
@@ -35619,6 +35639,98 @@ function kgNmbDetailItemsOf(desc){
     return out.filter(function(x){ return x.label===l; })[0];
   }).filter(Boolean);
 }
+/* NMB48劇場公演 LP専用項目（v1175、Kota指示）: LP表示のときだけ、既存の
+   詳細文・項目を項目ごとのカードに組み替えて読みやすくする。情報の
+   削除・追加はしない。見出し行（「申込・販売：…」等、実データの
+   「特典:」「持ち込み・観覧：」「発券・当日券・海外：」等の表記ゆれ含む）と
+   【…】節を項目にし、続きの行・箇条書きはその項目へ、項目化できない行は
+   「その他」へ必ず残す。同名見出しが複数あっても落とさず同じ項目へ足す。
+   従来モーダルの表示・項目・順序は変えない */
+function kgNmbLpParse(note){
+  var items=[], byLabel={}, rest=[], cur=null;
+  function itemOf(label){
+    if(!byLabel[label]){ byLabel[label]={label:label, lines:[]}; items.push(byLabel[label]); }
+    return byLabel[label];
+  }
+  String(note||"").split(/\n+/).forEach(function(raw){
+    var t=String(raw||"").trim();
+    if(!t) return;
+    var sec=t.match(/^【([^】]{1,20})】\s*(.*)$/);
+    if(sec){ cur=itemOf(sec[1].trim()); if(sec[2].trim()) cur.lines.push(sec[2].trim()); return; }
+    var body=t.replace(/^[・\-－]\s*/,"");
+    var m=body.match(/^([^：:\s、。]{2,16})[：:]\s*(.+)$/);
+    /* 時刻（18:30）やURLをラベルと誤認しない */
+    if(m && !/^\d+$/.test(m[1]) && m[1].indexOf("http")<0){
+      cur=itemOf(m[1].trim()); cur.lines.push(m[2].trim()); return;
+    }
+    if(cur) cur.lines.push(body); else rest.push(body);
+  });
+  return {items:items, rest:rest};
+}
+function kgNmbLpRank(label){
+  var order=["公演概要","特典","来場特典","申込","販売","発券","当日券","入場","本人確認","持ち込み","ロッカー","観覧","年齢","割引","車いす","キャンペーン","配信","問い合わせ","問合せ"];
+  for(var i=0;i<order.length;i++) if(label.indexOf(order[i])>=0) return i;
+  return 100;
+}
+function kgNmbLpValHTML(lines){
+  return (lines||[]).map(function(line){
+    var segs=String(line).split("／").map(function(x){ return x.trim(); }).filter(Boolean);
+    if(segs.length>=2) return '<ul>'+segs.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join("")+'</ul>';
+    return '<p>'+esc(line)+'</p>';
+  }).join("");
+}
+function kgNmbLpCardHTML(label, inner, wide){
+  if(!inner) return "";
+  return '<section class="kg-nmb-lp-card'+(wide?" wide":"")+'"><h4 class="kg-nmb-lp-label">'+esc(label)+'</h4>'
+    + '<div class="kg-nmb-lp-val">'+inner+'</div></section>';
+}
+function kgNmbLpItemsHTML(ev){
+  if(!ev) return "";
+  var note=(typeof kgLpNoteOf==="function")? kgLpNoteOf(ev) : String(ev.description||"");
+  var parsed=kgNmbLpParse(note);
+  var cards=[];
+  var dt=[(typeof dateLabel==="function")? dateLabel(ev) : (ev.date||""), ev.timeLabel||""].filter(Boolean).join("　");
+  if(dt) cards.push(kgNmbLpCardHTML("日時", '<p>'+esc(dt)+'</p>'));
+  var vs=ev.venueSpaceNote||ev.sheetVs||ev.vs||"";
+  var venue=[ev.venue||"", vs, [ev.area,ev.prefecture].filter(Boolean).join(" ・ ")].filter(Boolean);
+  if(venue.length) cards.push(kgNmbLpCardHTML("会場", kgNmbLpValHTML(venue)));
+  if(ev.price) cards.push(kgNmbLpCardHTML("料金", kgNmbLpValHTML([String(ev.price)])));
+  var members=ev.appearingMembers || ev.performers || (ev._perfList||[]).join("、");
+  if(members) cards.push(kgNmbLpCardHTML("出演メンバー", '<p>'+esc(members)+'</p>', String(members).length>60));
+  if(ev.absentMembers) cards.push(kgNmbLpCardHTML("欠席メンバー", '<p>'+esc(ev.absentMembers)+'</p>'));
+  if(ev.cancelledPerformers) cards.push(kgNmbLpCardHTML("出演キャンセル", '<p>'+esc(ev.cancelledPerformers)+'（出演辞退）</p>'));
+  if(ev.organizerName) cards.push(kgNmbLpCardHTML("主催", '<p>'+esc(ev.organizerName)+'</p>'));
+  parsed.items.map(function(it,i){ return {it:it, i:i}; })
+    .sort(function(a,b){ return (kgNmbLpRank(a.it.label)-kgNmbLpRank(b.it.label)) || (a.i-b.i); })
+    .forEach(function(x){
+      var joined=x.it.lines.join("／");
+      cards.push(kgNmbLpCardHTML(x.it.label, kgNmbLpValHTML(x.it.lines), joined.length>120));
+    });
+  if(ev.notes) cards.push(kgNmbLpCardHTML("備考", kgNmbLpValHTML(String(ev.notes).split(/\n+/).filter(Boolean))));
+  var links=null;
+  try{ links=(typeof kgEventLinks==="function")? kgEventLinks(ev) : null; }catch(e){}
+  if(links){
+    if(links.blog) cards.push(kgNmbLpCardHTML("公式ブログ",
+      '<p><a href="'+esc(links.blog)+'" target="_blank" rel="noopener">NMB48オフィシャルブログの該当ページ</a></p>'));
+    var fany=(links.tickets||[]).filter(function(u){ return /fany\.lol|funity\.jp/i.test(u); });
+    if(fany.length) cards.push(kgNmbLpCardHTML("FANYチケット",
+      fany.map(function(u){ return '<p><a href="'+esc(u)+'" target="_blank" rel="noopener">FANYチケットの該当公演ページ</a></p>'; }).join("")));
+    var other=(links.tickets||[]).filter(function(u){ return fany.indexOf(u)<0; });
+    if(other.length) cards.push(kgNmbLpCardHTML("チケット",
+      other.map(function(u){ return '<p><a href="'+esc(u)+'" target="_blank" rel="noopener">チケット販売ページ</a></p>'; }).join("")));
+    if(links.web) cards.push(kgNmbLpCardHTML("公式サイト",
+      '<p><a href="'+esc(links.web)+'" target="_blank" rel="noopener">公式サイト</a></p>'));
+    if(links.eventPage && links.eventPage!==links.blog) cards.push(kgNmbLpCardHTML("イベント詳細ページ",
+      '<p><a href="'+esc(links.eventPage)+'" target="_blank" rel="noopener">イベント詳細ページ</a></p>'));
+    if(links.x) cards.push(kgNmbLpCardHTML("公式X",
+      '<p><a href="'+esc(links.x)+'" target="_blank" rel="noopener">X</a></p>'));
+    if(links.ig) cards.push(kgNmbLpCardHTML("公式Instagram",
+      '<p><a href="'+esc(links.ig)+'" target="_blank" rel="noopener">Instagram</a></p>'));
+  }
+  if(parsed.rest.length) cards.push(kgNmbLpCardHTML("その他", kgNmbLpValHTML(parsed.rest), true));
+  if(!cards.length) return "";
+  return '<div class="kg-nmb-lp-items" aria-label="公演情報の項目">'+cards.join("")+'</div>';
+}
 function kgStageDetailFacts(ev, today){
   if(!ev) return null;
   var def=kgStageDetailDef(ev);
@@ -36096,13 +36208,28 @@ function kgLpPageHTML(ev){
   } else if(kgLpTab==="tt"){
     var desc=parseDesc(ev.description);
     body='<h3 class="lp-h">タイムテーブル</h3>'+(desc? ttDetailHTML(ev, desc, (typeof myttActsOf==="function"? myttActsOf(ev):{}), {}, ttNowSlots(ev)) : '<p>タイムテーブルはありません。</p>')
-      + (typeof daySwitchHTML==="function"? daySwitchHTML(ev) : "");
+      + (typeof daySwitchHTML==="function"? daySwitchHTML(ev, true) : "");
   } else if(kgLpTab==="cal"){
-    body=(typeof daySwitchHTML==="function")? daySwitchHTML(ev) : "";
+    body=(typeof daySwitchHTML==="function")? daySwitchHTML(ev, true) : "";
   } else if(kgLpTab==="related"){
     /* v1149: 見出しは元の関連イベント（relatedEventsHTML）側だけに出す。
        LP側で足した見出しがあると「関連イベント」が2つ並ぶため出さない */
     body='<div id="kgLpRelatedSlot"></div>';
+  } else if(typeof kgIsNmbTheaterEv==="function" && kgIsNmbTheaterEv(ev)
+      && typeof kgNmbLpItemsHTML==="function"){
+    /* v1175: NMB48劇場公演のLP概要は専用項目カードで出す（情報の削除・
+       追加なし。詳細文の全行が項目か「その他」に入る）。従来モーダルは不変 */
+    body='<h3 class="lp-h">公演情報</h3>'+kgNmbLpItemsHTML(ev)
+      + (links? '<h3 class="lp-h">チケット・公式リンク</h3><div class="link-row">'+links+'</div>' : "")
+      + (function(){ var d2=(typeof parseDesc==="function")? parseDesc(ev.description) : null;
+          var hasTt=d2 && ((d2.rows&&d2.rows.length)||(d2.stages&&d2.stages.some(function(x){ return x&&x.rows&&x.rows.length; })));
+          if(!hasTt || (typeof prefs!=="undefined" && prefs.detailTtOff)) return "";
+          return '<h3 class="lp-h">タイムテーブル</h3>'
+            + ttDetailHTML(ev, d2, (typeof myttActsOf==="function"? myttActsOf(ev):{}), {}, ttNowSlots(ev))
+            + (typeof daySwitchHTML==="function"? daySwitchHTML(ev, true) : "");
+        })()
+      + kgLpDbHTML(ev)
+      + '<div id="kgLpRelatedSlot"></div>';
   } else {
     var stageHtml=(typeof kgStageDetailHTML==="function")? kgStageDetailHTML(ev) : "";
     var stageFacts=(stageHtml && typeof kgStageDetailFacts==="function" && typeof todayStr==="function")
