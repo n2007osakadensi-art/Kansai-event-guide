@@ -3112,7 +3112,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1159';
+  window.__kgShell='v1160';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -10364,7 +10364,7 @@ function calMgrRender(){
 }
 /* ストア（v253）: 管理者が公開したタブを読み、保存できるようにする。
    書き換え（公開・取り消し）は入口側で管理者照合される */
-var calStoreCache=null, calStoreCacheAt=0, calStorePublishedSrc={}, calStoreMyHash=null;
+var calStoreCache=null, calStoreCacheAt=0, calStorePublishedSrc={}, calStoreMyHash=null, calStoreDupExtras=[], calStoreDupTried={}, kgPubBusy={};
 /* KG-PUB-STATE-BEGIN (v1128): マイタブ／リストの公開状態。
    以前は公開状態をタブ自体に持たず、サーバー一覧＋所有者照合だけで
    「公開中」を判定していたため、ログイン復元が遅れたり所有者照合が
@@ -10385,6 +10385,34 @@ function kgPubSet(row, pubId, on){
   row.pubOn=on? 1:0;
   row.pubAt=Date.now();
 }
+/* ストア多重公開の集約（v1160）: 同じ所有者・同じ元タブ（srcId）の公開が
+   複数ある場合は1件だけ残す。残すのはフォロー人数が多い方、同数なら
+   新しい方（最新の内容）。残りは extras として返し、自分の分はサーバー
+   側からも取り消して整理する（公開自体は1件残るので公開状態は変わらない） */
+function kgStoreDedupe(tabs, follows){
+  var groups={}, order=[], extras=[];
+  (tabs||[]).forEach(function(t){
+    if(!t || !t.id) return;
+    var key=t.srcId? ((t.owner||"")+"|"+t.srcId) : ("id|"+t.id);
+    if(!groups[key]){ groups[key]=[]; order.push(key); }
+    groups[key].push(t);
+  });
+  var kept=[];
+  order.forEach(function(key){
+    var g=groups[key];
+    if(g.length===1){ kept.push(g[0]); return; }
+    var sorted=g.slice().sort(function(a,b){
+      var fa=(follows&&follows[a.id])||0, fb=(follows&&follows[b.id])||0;
+      if(fb!==fa) return fb-fa;
+      return (b.publishedAt||0)-(a.publishedAt||0);
+    });
+    kept.push(sorted[0]);
+    sorted.slice(1).forEach(function(t){ extras.push(t); });
+  });
+  /* 元の並び順を保つ */
+  var keptIds={}; kept.forEach(function(t){ keptIds[t.id]=1; });
+  return { tabs:(tabs||[]).filter(function(t){ return t && keptIds[t.id]; }), extras:extras };
+}
 /* KG-PUB-STATE-END */
 function calPubRowOf(id){
   var r=null;
@@ -10399,9 +10427,23 @@ async function calStoreLoad(force){
   if(!window.kgTabStore) return null;
   if(!force && calStoreCache && (Date.now()-calStoreCacheAt)<30000) return calStoreCache;
   try{
-    var tabs=await window.kgTabStore.get();
-    calStoreCache=tabs; calStoreCacheAt=Date.now();
+    var rawTabs=await window.kgTabStore.get();
     try{ calStoreMyHash=await window.kgTabStore.ownerHash(); }catch(e){ calStoreMyHash=null; }
+    /* v1160: 同じタブの多重公開は1件に集約して表示し、自分の余分は
+       サーバー側からも取り消して整理する（公開は1件残る） */
+    var deduped=kgStoreDedupe(rawTabs, window.kgTabStoreFollows||{});
+    var tabs=deduped.tabs;
+    calStoreDupExtras=deduped.extras;
+    calStoreCache=tabs; calStoreCacheAt=Date.now();
+    calStoreDupExtras.forEach(function(t){
+      var mine=(calStoreMyHash && t.owner===calStoreMyHash) || (!t.owner && typeof kgAdminOn==="function" && kgAdminOn());
+      if(mine && !calStoreDupTried[t.id] && window.kgTabStore.signedIn()){
+        calStoreDupTried[t.id]=1;
+        window.kgTabStore.unpublish(t.id).then(function(){
+          calStoreDupExtras=calStoreDupExtras.filter(function(x){ return x.id!==t.id; });
+        }).catch(function(){ delete calStoreDupTried[t.id]; });
+      }
+    });
     /* 「公開中」の判定は自分のタブだけに付ける（他人のタブの srcId と
        自分のローカルIDが偶然一致しても誤判定しない）。所有者の無い旧タブは
        管理者モードのときだけ自分のものとして扱う */
@@ -10555,6 +10597,10 @@ function calStoreSave(storeId){
   toast("マイタブ「"+data.name+"」をフォローしました。名前はそのまま変更できます");
 }
 async function calStoreTogglePublish(calId){
+  if(kgPubBusy[calId]) return; kgPubBusy[calId]=1;
+  try{ await calStoreTogglePublishInner(calId); } finally{ delete kgPubBusy[calId]; }
+}
+async function calStoreTogglePublishInner(calId){
   if(!window.kgTabStore){ toast("ストアに接続できませんでした"); return; }
   var cal=null; myCalendars.forEach(function(c){ if(c.id===calId) cal=c; });
   if(!cal) return;
@@ -10571,12 +10617,16 @@ async function calStoreTogglePublish(calId){
   try{
     if(pubId){
       await window.kgTabStore.unpublish(pubId);
+      /* 多重公開の余分も一緒に取り消す（v1160） */
+      var dupIds=calStoreDupExtras.filter(function(t){ return t.srcId===calId; }).map(function(t){ return t.id; });
+      for(var di=0; di<dupIds.length; di++){ try{ await window.kgTabStore.unpublish(dupIds[di]); }catch(e){} }
+      calStoreDupExtras=calStoreDupExtras.filter(function(t){ return t.srcId!==calId; });
       calStoreCache=(calStoreCache||[]).filter(function(t){ return t.id!==pubId; });
       delete calStorePublishedSrc[calId];
       kgPubSet(cal, "", false); saveMyCalendars();
       toast("ストアへの公開を取り消しました");
     } else {
-      var entry={ id:"store"+Date.now().toString(36), srcId:calId, name:cal.name||"（無題）", artists:(cal.artists||[]).slice(), venues:(cal.venues||[]).slice(), organizers:(cal.organizers||[]).slice(), events:(cal.events||[]).map(String), conds:(cal.conds||null) };
+      var entry={ id:(kgPubOf(cal)||("store"+Date.now().toString(36))), srcId:calId, name:cal.name||"（無題）", artists:(cal.artists||[]).slice(), venues:(cal.venues||[]).slice(), organizers:(cal.organizers||[]).slice(), events:(cal.events||[]).map(String), conds:(cal.conds||null) };
       ["fav","want","int","plan","oshiAll","intAll"].forEach(function(k){ entry[k]=cal[k]? 1:0; });
       var saved=await window.kgTabStore.publish(entry);
       calStoreCache=(calStoreCache||[]).concat([saved]);
@@ -10589,6 +10639,10 @@ async function calStoreTogglePublish(calId){
   }catch(e){ toast("公開に失敗しました（"+((e&&e.message)||"エラー")+"）。Googleログインが必要です"); }
 }
 async function listStoreTogglePublish(listId){
+  if(kgPubBusy[listId]) return; kgPubBusy[listId]=1;
+  try{ await listStoreTogglePublishInner(listId); } finally{ delete kgPubBusy[listId]; }
+}
+async function listStoreTogglePublishInner(listId){
   if(!window.kgTabStore){ toast("ストアに接続できませんでした"); return; }
   var l=findList(listId); if(!l) return;
   var kgLoaded2=await calStoreLoad(true);
@@ -10601,12 +10655,15 @@ async function listStoreTogglePublish(listId){
   try{
     if(pubId){
       await window.kgTabStore.unpublish(pubId);
+      var dupIds2=calStoreDupExtras.filter(function(t){ return t.srcId===listId; }).map(function(t){ return t.id; });
+      for(var di2=0; di2<dupIds2.length; di2++){ try{ await window.kgTabStore.unpublish(dupIds2[di2]); }catch(e){} }
+      calStoreDupExtras=calStoreDupExtras.filter(function(t){ return t.srcId!==listId; });
       calStoreCache=(calStoreCache||[]).filter(function(t){ return t.id!==pubId; });
       delete calStorePublishedSrc[listId];
       kgPubSet(l, "", false); saveMyLists();
       toast("リストのストア公開を取り消しました");
     } else {
-      var entry={ id:"store"+Date.now().toString(36), srcId:l.id, kind:"list", name:l.name||"（無題）", artists:(l.artists||[]).slice(), venues:(l.venues||[]).slice(), organizers:(l.organizers||[]).slice(), events:(l.events||[]).map(String), conds:null };
+      var entry={ id:(kgPubOf(l)||("store"+Date.now().toString(36))), srcId:l.id, kind:"list", name:l.name||"（無題）", artists:(l.artists||[]).slice(), venues:(l.venues||[]).slice(), organizers:(l.organizers||[]).slice(), events:(l.events||[]).map(String), conds:null };
       var saved=await window.kgTabStore.publish(entry);
       calStoreCache=(calStoreCache||[]).concat([saved]);
       calStorePublishedSrc[listId]=saved.id;
