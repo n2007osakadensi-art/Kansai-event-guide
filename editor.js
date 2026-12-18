@@ -541,7 +541,7 @@
       var idx = x.idx;
       var done = window.KGPendingReflected ? window.KGPendingReflected(p) : false;
       h += '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #eee">'
-        + '<span style="flex:1;font-size:13.5px">' + escT((p.kind === 'edit' ? '修正：' : p.kind === 'delete' ? '削除：' : '新規：') + (p.ev && p.ev.title || '')) + '<br><span class="mini">' + escT(p.ev && p.ev.date || '') + ' 送信 ' + fmtTs(p.ts) + '</span></span>'
+        + '<span style="flex:1;font-size:13.5px">' + escT((p.kind === 'edit' ? '修正：' : p.kind === 'delete' ? '削除：' : p.kind === 'nextEvent' ? '次回登録：' : p.kind === 'duplicateDates' ? '日程複製：' : p.kind === 'splitDays' ? '日別分割：' : '新規：') + (p.ev && p.ev.title || '')) + '<br><span class="mini">' + escT(p.ev && p.ev.date || '') + ' 送信 ' + fmtTs(p.ts) + (p.sendState === 'failed' ? '／未達・自動再送対象' + (p.sendError ? '（' + escT(p.sendError) + '）' : '') : p.sendState === 'sending' ? '／送信中' : '') + '</span></span>'
         + '<span style="font-size:12.5px;font-weight:700;color:' + (done ? '#1a7f37' : '#b26a00') + '">' + (done ? '反映済み' : '反映待ち') + '</span>'
         + (done ? '' : '<button type="button" data-subhide="' + idx + '" style="min-height:36px">一覧から隠す</button><button type="button" data-subcancel="' + idx + '" style="min-height:36px">仮表示も取り消す</button>')
         + '</div>';
@@ -1581,8 +1581,9 @@ function normalizeTimeLabel(s) {
     if (!ev) {
       var loaded = window.KGEditorBridge ? window.KGEditorBridge.count() : 0;
       status(loaded ? 'このサイトが表示中のデータに、そのIDのイベントが見つかりませんでした。' : 'イベントデータの読み込みが終わっていません。件数が表示されてからお試しください。');
-      return;
+      return false;
     }
+    if (!keGuardOverwrite('読み込み')) return false;
     /* 詳細未読込でも編集を開く。止めると新規作成に見える（2026-12-13） */
     $('ke-kind').value = 'edit';
     $('ke-title').value = ev.title || '';
@@ -1665,6 +1666,8 @@ function normalizeTimeLabel(s) {
       if (typeof lp === 'string') lp = lp ? lp.split(/[、,\n]/).map(function (s) { return s.trim(); }).filter(Boolean) : [];
       if (!keRoleLinked(rs0, lp || [], ev.organizerName || '', ev.venue || '')) status(keRoleBlockMsg(rs0, false) + '読み込むことはできますが、送信はできません。');
     }
+    keDirty = false;
+    return true;
   }
   $('ke-load').onclick = loadTarget;
   /* タイトル検索ピッカー: 候補をタップすると ID が入り、そのまま読み込む */
@@ -1697,11 +1700,17 @@ function normalizeTimeLabel(s) {
      サイト本体（index.html）が読み込みのたびにシート由来データへ重ねて表示するので、
      送信した本人の画面では「送信＝即反映」に見える。他の利用者には出ない。
      シート側に同じ内容が現れたら本体側が自動で外す（30日で失効） */
-  function savePending(payload) {
+  /* 送信前保持（2026-12-19 保存安定化）: 送信ボタンを押した時点で
+     反映待ち（送信箱）へ先に書き、通信断・タブ終了・PWA再起動でも
+     内容が消えず、自動再送と読み戻し確認の対象に残る。
+     sendState: sending=送信中 / accepted=受付済み / failed=未達（再送対象） */
+  function savePending(payload, sendState, sendError) {
     try {
       var key = 'kg_trial_pending_events_v1';
       var list = [];
       try { list = JSON.parse(localStorage.getItem(key) || '[]'); if (!Array.isArray(list)) list = []; } catch (_) { list = []; }
+      var prevEntry = null;
+      if (payload.submissionId) list.forEach(function (p) { if (p.payload && p.payload.submissionId === payload.submissionId) prevEntry = p; });
       var descText;
       if (payload.kind === 'edit' && payload.descriptionUnchanged && window.KGEditorBridge && window.KGEditorBridge.getById) {
         var cur = window.KGEditorBridge.getById(payload.targetId);
@@ -1722,15 +1731,48 @@ function normalizeTimeLabel(s) {
       };
       var storedPayload = {};
       Object.keys(payload).forEach(function (k) { if (k !== 'idToken' && k !== 'attachedImages') storedPayload[k] = payload[k]; });
+      /* 添付画像も再送できるよう保持する（従来は捨てていたため、未達時の
+         自動再送で画像だけ消えた）。端末容量を守るため合計約350KBまで */
+      if (payload.attachedImages && payload.attachedImages.length) {
+        var keptImgs = [], imgBytes = 0;
+        payload.attachedImages.forEach(function (im) {
+          var b = (im && im.b64) || '';
+          if (b && imgBytes + b.length <= 350000) { keptImgs.push({ name: im.name, mime: im.mime, b64: b }); imgBytes += b.length; }
+        });
+        if (keptImgs.length) storedPayload.attachedImages = keptImgs;
+        if (keptImgs.length < payload.attachedImages.length) storedPayload.attachNote = '添付画像' + payload.attachedImages.length + '枚中' + keptImgs.length + '枚だけ再送用に保持（端末容量上限）';
+      }
+      var entryTs = prevEntry ? (prevEntry.ts || Date.now()) : Date.now();
+      var entryExtra = { sendState: sendState || 'accepted', sendError: sendError || '' };
+      if (prevEntry) { entryExtra.resendCount = prevEntry.resendCount || 0; entryExtra.lastResendAt = prevEntry.lastResendAt || 0; if (prevEntry.listHidden) { entryExtra.listHidden = true; entryExtra.listHiddenAt = prevEntry.listHiddenAt || 0; } }
       /* 同一送信・同一公演の反映待ちは1件に統合（連打・再送で多重表示しない） */
       if (payload.submissionId) list = list.filter(function (p) { return !(p.payload && p.payload.submissionId === payload.submissionId); });
       if (payload.kind === 'edit' && payload.targetId) {
         list = list.filter(function (p) { return !(p.kind === 'edit' && String(p.targetId) === String(payload.targetId)); });
-        list.push({ kind: 'edit', targetId: String(payload.targetId), ts: Date.now(), ev: ev, payload: storedPayload });
+        list.push(Object.assign({ kind: 'edit', targetId: String(payload.targetId), ts: entryTs, ev: ev, payload: storedPayload }, entryExtra));
       } else {
         list = list.filter(function (p) { return !(p.kind === 'new' && p.ev && p.ev.title === ev.title && p.ev.date === ev.date && p.ev.venue === ev.venue && (p.ev.timeLabel || '') === (ev.timeLabel || '')); });
-        list.push({ kind: 'new', ts: Date.now(), ev: ev, payload: storedPayload });
+        list.push(Object.assign({ kind: 'new', ts: entryTs, ev: ev, payload: storedPayload }, entryExtra));
       }
+      if (window.kgSavePendings) window.kgSavePendings(list); else localStorage.setItem(key, JSON.stringify(list));
+      window.dispatchEvent(new CustomEvent('kg:pending-change'));
+    } catch (_) {}
+  }
+  /* 削除・次回登録・複製・分割も送信前に保持する（2026-12-19）。
+     表示用の仮表示は作らず、反映待ち一覧と自動再送の対象にだけする */
+  function savePendingGeneric(payload, evInfo, sendState, sendError) {
+    try {
+      var key = 'kg_trial_pending_events_v1';
+      var list = [];
+      try { list = JSON.parse(localStorage.getItem(key) || '[]'); if (!Array.isArray(list)) list = []; } catch (_) { list = []; }
+      var prevEntry = null;
+      if (payload.submissionId) list.forEach(function (p) { if (p.payload && p.payload.submissionId === payload.submissionId) prevEntry = p; });
+      if (payload.submissionId) list = list.filter(function (p) { return !(p.payload && p.payload.submissionId === payload.submissionId); });
+      var storedPayload = {};
+      Object.keys(payload).forEach(function (k) { if (k !== 'idToken') storedPayload[k] = payload[k]; });
+      var entry = { kind: payload.kind, targetId: String(payload.targetId || payload.baseTargetId || ''), ts: prevEntry ? (prevEntry.ts || Date.now()) : Date.now(), ev: evInfo || {}, payload: storedPayload, sendState: sendState || 'accepted', sendError: sendError || '' };
+      if (prevEntry) { entry.resendCount = prevEntry.resendCount || 0; entry.lastResendAt = prevEntry.lastResendAt || 0; }
+      list.push(entry);
       if (window.kgSavePendings) window.kgSavePendings(list); else localStorage.setItem(key, JSON.stringify(list));
       window.dispatchEvent(new CustomEvent('kg:pending-change'));
     } catch (_) {}
@@ -2028,7 +2070,7 @@ function normalizeTimeLabel(s) {
               var upUrl = await uploadStagedImage(simg, attempt > 0 && !!simg.small);
               if (upUrl) {
                 var curImgs = lines('ke-images');
-                if (curImgs.indexOf(upUrl) < 0 && curImgs.length < 30) { curImgs.push(upUrl); setLines('ke-images', curImgs); }
+                if (curImgs.indexOf(upUrl) < 0 && curImgs.length < 30) { curImgs.push(upUrl); setLines('ke-images', curImgs); saveDraftNow(); }
                 else if (curImgs.indexOf(upUrl) < 0) { status('画像は30枚までです。添付画像' + (si + 1) + '枚目は上限を超えるため登録されません。'); }
                 imagesTouched = true; doneUp = true;
               }
@@ -2064,20 +2106,28 @@ function normalizeTimeLabel(s) {
     var contBtn = $('ke-send-cont');
     status('送信しています…');
     var sentOk = false;
+    var sendGen = keEditGen;
+    /* 通信の前に送信箱へ保持する。ここでタブが落ちても内容は残り、
+       反映待ちの自動再送・読み戻し確認が引き継ぐ（2026-12-19） */
+    savePending(payload, 'sending', '');
+    keMarkUnverified(payload.submissionId);
+    saveDraftNow();
     try {
       var ctl = ('AbortController' in window) ? new AbortController() : null;
       var timer = ctl ? setTimeout(function () { ctl.abort(); }, 25000) : null;
       var okSend = await kgSendPayload(payload, ctl);
       if (timer) clearTimeout(timer);
-      if (okSend) { savePending(payload); sentOk = true; status('送信を受け付けました。まだ保存完了ではありません。シートへ届いて読み戻せるまで「反映待ち」として保持し、下書きも消しません。確認が終わるまで編集ページを閉じないでください。' + (attachShrunk ? ' ※添付画像' + attachShrunk + '枚は容量制限のため画質を落として保存しました（ゲートウェイ接続後は元の画質で保存できます）。' : '') + (attachDropped ? (cfg.uploadEndpoint ? ' ※添付画像' + attachDropped + '枚は同梱上限を超えたため送れませんでした。' : ' ※添付画像' + attachDropped + '枚は容量制限で送れませんでした（画像URLで入れるか、ゲートウェイ設置後に貼り付けで送れます）。') : '')); keScheduleAutoVerify(payload); }
-      else { var sendErr = (window.__kgLastSend && window.__kgLastSend.error) || ''; status(sendErr ? ('送信できませんでした：' + sendErr) : '送信できませんでした。時間をおいてお試しください。'); }
-    } catch (e) { status('送信の確認ができませんでした（受付からの応答がありませんでした）。受付に届いている場合があるので、少し時間をおき、届いていないときだけ再送してください。'); }
+      if (okSend) { savePending(payload, 'accepted', ''); sentOk = true; status('送信を受け付けました。まだ保存完了ではありません。シートへ届いて読み戻せるまで「反映待ち」として保持し、下書きも消しません。確認が終わるまで編集ページを閉じないでください。' + (attachShrunk ? ' ※添付画像' + attachShrunk + '枚は容量制限のため画質を落として保存しました（ゲートウェイ接続後は元の画質で保存できます）。' : '') + (attachDropped ? (cfg.uploadEndpoint ? ' ※添付画像' + attachDropped + '枚は同梱上限を超えたため送れませんでした。' : ' ※添付画像' + attachDropped + '枚は容量制限で送れませんでした（画像URLで入れるか、ゲートウェイ設置後に貼り付けで送れます）。') : '')); keScheduleAutoVerify(payload); }
+      else { var sendErr = (window.__kgLastSend && window.__kgLastSend.error) || ''; savePending(payload, 'failed', sendErr); status((sendErr ? ('送信できませんでした：' + sendErr) : '送信できませんでした。') + '内容は「反映待ち」に保持し、自動で再送します。閉じても消えません。'); }
+    } catch (e) { savePending(payload, 'failed', '応答なし'); status('送信の確認ができませんでした。内容は「反映待ち」に保持し、届いていなければ自動で再送します。'); }
     finally { keSetSending(false); }
     } catch (e2) { keSetSending(false); throw e2; }
     if (sentOk) {
       /* 保存完了はシート読み戻し確認後（2026-12-19事故対策）。
          受付時点で下書きを消すと、届いていなかったときに復元できない */
-      keDirty = false; keUnverified = true; saveDraftNow();
+      /* 送信中に追加で編集していたら、その分は未保存として残す */
+      if (keEditGen === sendGen) keDirty = false;
+      saveDraftNow();
       if (stagedImages.length && !attachDropped) { stagedImages = []; renderStaged(); }
       var sendModeNow = pendingSendMode; pendingSendMode = 'send';
       if (sendModeNow === 'next' || sendModeNow === 'nextIncomplete') {
@@ -2285,7 +2335,7 @@ function normalizeTimeLabel(s) {
     if (!payload || (payload.kind !== 'new' && payload.kind !== 'edit')) return;
     /* savePending と同じ判定: targetId の無い edit は新規として照合する */
     var isEdit = payload.kind === 'edit' && !!payload.targetId;
-    var entry = { kind: isEdit ? 'edit' : 'new', targetId: isEdit ? String(payload.targetId) : '', ev: payload };
+    var entry = { kind: isEdit ? 'edit' : 'new', targetId: isEdit ? String(payload.targetId) : '', ev: payload, submissionId: payload.submissionId || '' };
     setTimeout(function () { keVerifyAsync(entry, 12, 15000, true); }, 6000);
   }
   $('ke-send').onclick = function () { keDoSendSafe(false, $('ke-send')); };
@@ -2345,6 +2395,23 @@ function normalizeTimeLabel(s) {
     });
   })();
   /* ---------- 下書き（自動保存・再開） ---------- */
+  /* 保存状態（2026-12-19 保存安定化）: keDirty=未保存の変更、
+     keEditGen=編集の世代（送信中に増えた分を未保存として残す）、
+     keUnverifiedIds=シート読み戻し未確認の送信ID集合 */
+  var keDirty = false, keEditGen = 0, keUnverifiedIds = {};
+  function keMarkUnverified(id) { if (id) keUnverifiedIds[id] = 1; }
+  function keHasUnverified() {
+    var ids = Object.keys(keUnverifiedIds);
+    if (!ids.length) return false;
+    /* 反映待ちから外れた（反映済み・取り消し）送信は未確認扱いを終える */
+    try {
+      var list = JSON.parse(localStorage.getItem('kg_trial_pending_events_v1') || '[]');
+      var alive = {};
+      (Array.isArray(list) ? list : []).forEach(function (p) { if (p.payload && p.payload.submissionId) alive[p.payload.submissionId] = 1; });
+      ids.forEach(function (id) { if (!alive[id]) delete keUnverifiedIds[id]; });
+    } catch (_) {}
+    return Object.keys(keUnverifiedIds).length > 0;
+  }
   var DRAFT_KEY = 'kg_editor_draft_v1';
   var draftTimer = null;
   function collectFormState() {
@@ -2352,6 +2419,17 @@ function normalizeTimeLabel(s) {
     ['ke-kind', 'ke-target', 'ke-paste', 'ke-images', 'ke-title', 'ke-date', 'ke-dateend', 'ke-time', 'ke-start', 'ke-end', 'ke-venue', 'ke-venuespace', 'ke-venues', 'ke-performers', 'ke-appearing', 'ke-absent', 'ke-cancelled', 'ke-category', 'ke-categories', 'ke-subcategories', 'ke-area', 'ke-price', 'ke-ticket', 'ke-tickets', 'ke-linkweb', 'ke-linkx', 'ke-linkig', 'ke-linkeventpage', 'ke-photonote', 'ke-desc', 'ke-organizer', 'ke-orgweb', 'ke-orgx', 'ke-orgig', 'ke-notes', 'ke-related', 'ke-next-title', 'ke-next-date', 'ke-next-dateend', 'ke-next-venue', 'ke-next-image'].forEach(function (id) { var el = $(id); if (el) st.fields[id] = el.value; });
     ['ke-isfree', 'ke-collab', 'ke-closed', 'ke-tba', 'ke-next-inherit', 'ke-perf-none', 'ke-view-live', 'ke-view-delayed', 'ke-view-paid', 'ke-view-free'].forEach(function (id) { var el = $(id); if (el) st.checks[id] = !!el.checked; });
     st.pref = $('ke-pref').value; st.source = $('ke-source').value;
+    /* 添付画像（貼り付け・ドロップ）も下書きに保持する。従来は保持されず、
+       送信前にタブ・PWAが落ちると画像だけ消えた。縮小版を合計約500KBまで */
+    st.staged = [];
+    var stagedBytes = 0;
+    (typeof stagedImages !== 'undefined' ? stagedImages : []).forEach(function (im) {
+      var sm = im.small || im;
+      if (sm && sm.b64 && stagedBytes + sm.b64.length <= 500000) {
+        st.staged.push({ name: im.name, mime: 'image/jpeg', b64: sm.b64, dataUrl: sm.dataUrl || ('data:image/jpeg;base64,' + sm.b64) });
+        stagedBytes += sm.b64.length;
+      }
+    });
     st.keEndAuto = keEndAutoValue; st.keStartAuto = keStartAutoValue;
     return st;
   }
@@ -2364,6 +2442,11 @@ function normalizeTimeLabel(s) {
     keEndAutoValue = st.keEndAuto || ''; keStartAutoValue = st.keStartAuto || '';
     if (st.ttStages && st.ttStages.length) ttWriteStages(st.ttStages); else ttWriteStages(ttStagesFromRows(st.tt || []));
     imagesTouched = !!((st.fields || {})['ke-images'] || '').trim();
+    if (Array.isArray(st.staged)) {
+      stagedImages = st.staged.map(function (im) { return { name: im.name, mime: im.mime || 'image/jpeg', b64: im.b64, dataUrl: im.dataUrl, small: { b64: im.b64, dataUrl: im.dataUrl } }; });
+      if (typeof renderStaged === 'function') renderStaged();
+      if (stagedImages.length) imagesTouched = true;
+    }
     loadedEventId = ''; ttTouched = true; noteTouched = true;
     syncChipsFromFields(); applyPerfNoneLock(); perfPreview(); imgPreview(); updatePcAuto(); keDateCheck(); openFilledSections(); renderRelChips(); jumpProgress(); buildVenueRows(); buildTicketRows();
   }
@@ -2371,7 +2454,7 @@ function normalizeTimeLabel(s) {
   function saveDraftNow() {
     try {
       var st = collectFormState();
-      var has = ((st.fields['ke-title'] || '').trim() || (st.fields['ke-performers'] || '').trim() || (st.fields['ke-desc'] || '').trim() || (st.fields['ke-images'] || '').trim());
+      var has = ((st.fields['ke-title'] || '').trim() || (st.fields['ke-performers'] || '').trim() || (st.fields['ke-desc'] || '').trim() || (st.fields['ke-images'] || '').trim() || (st.staged && st.staged.length));
       var prevRaw = localStorage.getItem(DRAFT_KEY);
       if (!has) { if (prevRaw != null) { localStorage.removeItem(DRAFT_KEY); draftSyncPush(); } return; }
       /* 内容が変わっていない定期保存（30秒ごと）では書き直さない。
@@ -2384,7 +2467,11 @@ function normalizeTimeLabel(s) {
       draftSyncPush();
     } catch (_) {}
   }
-  function scheduleDraftSave() {
+  function scheduleDraftSave(markDirty) {
+    /* ボタン操作（チップ・タイムテーブル行・画像並び替え等）は input/change を
+       発火しないため、ここで未保存として記録する。検索欄など対象外の入力と
+       定期保存は markDirty=false で呼ぶ */
+    if (markDirty !== false) { keDirty = true; keEditGen++; }
     if (draftTimer) clearTimeout(draftTimer);
     draftTimer = setTimeout(saveDraftNow, 800);
     schedulePrepare();
@@ -2436,26 +2523,31 @@ function normalizeTimeLabel(s) {
   }
   var draftResumeBtn = $('ke-draft-resume'), draftDiscardBtn = $('ke-draft-discard');
   if (draftResumeBtn) draftResumeBtn.addEventListener('click', function () {
+    if (!keGuardOverwrite('下書きの再開')) return;
     var st = null;
     try { st = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (_) {}
-    if (st) { applyFormState(st); status('下書きを再開しました。'); }
+    if (st) { applyFormState(st); keDirty = true; keEditGen++; status('下書きを再開しました。'); }
     $('ke-draftbar').style.display = 'none';
   });
   if (draftDiscardBtn) draftDiscardBtn.addEventListener('click', function () { clearDraft(); $('ke-draftbar').style.display = 'none'; status('下書きを破棄しました。'); });
-  dlg.addEventListener('input', function () { jumpProgress(); scheduleDraftSave(); });
-  dlg.addEventListener('change', function () { jumpProgress(); scheduleDraftSave(); });
+  dlg.addEventListener('input', function (e) { jumpProgress(); scheduleDraftSave(!(e.target && KE_DIRTY_IGNORE[e.target.id])); });
+  dlg.addEventListener('change', function (e) { jumpProgress(); scheduleDraftSave(!(e.target && KE_DIRTY_IGNORE[e.target.id])); });
+  /* タブ切替・バックグラウンド・PWA終了で下書きを取りこぼさない。
+     beforeunload は iOS/PWA で発火しないことがあるため pagehide と
+     visibilitychange(hidden) でも即時保存する（2026-12-19） */
+  window.addEventListener('pagehide', function () { if (dlg.open) saveDraftNow(); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && dlg.open) saveDraftNow(); });
   /* ---------- 保存事故対策（2026-12-19 Kota指示） ----------
      「保存されたと思って編集ページを閉じたが保存されていなかった」事故の再発防止。
      未保存の変更・送信中・シート未確認の送信がある間は、閉じる操作と
      ページ離脱で必ず警告する。送信中は閉じさせない */
-  var keDirty = false, keUnverified = false;
   var KE_DIRTY_IGNORE = { 'ke-pick-q': 1, 'ke-rel-q': 1, 'ke-reuse-q': 1, 'ke-tmpl-q': 1, 'ke-url-in': 1, 'ke-perf-add': 1 };
-  function keMarkDirty(e) { if (e.target && KE_DIRTY_IGNORE[e.target.id]) return; keDirty = true; }
-  dlg.addEventListener('input', keMarkDirty);
-  dlg.addEventListener('change', keMarkDirty);
   function keMarkVerified(entry) {
-    keUnverified = false;
-    /* フォームが同じ対象のままなら下書きを消す。次の登録へ進んでいたら触らない */
+    var sid = (entry && (entry.submissionId || (entry.ev && entry.ev.submissionId))) || '';
+    if (sid) delete keUnverifiedIds[sid];
+    /* 送信後に追加編集していたら下書きは消さない（新しい未保存分を守る）。
+       フォームが同じ対象のままなら下書きを消す。次の登録へ進んでいたら触らない */
+    if (keDirty) return;
     try {
       var curT = ($('ke-target') || {}).value || '';
       var curTitle = (($('ke-title') || {}).value || '').trim();
@@ -2466,8 +2558,17 @@ function normalizeTimeLabel(s) {
   function keCloseGuardReason() {
     if (keSending) return 'sending';
     if (keDirty) return 'dirty';
-    if (keUnverified) return 'unverified';
+    if (keHasUnverified()) return 'unverified';
     return '';
+  }
+  /* 編集中の内容を別の読み込み・新規開始で上書きする前の確認（2026-12-19）。
+     パネル／ポップアップ表示では背後を操作できるため、別イベントの編集を
+     開いただけで未保存分が消える経路があった。送信中は上書きさせない */
+  function keGuardOverwrite(actionLabel) {
+    if (keSending) { status('送信中です。保存が終わるまでお待ちください。'); return false; }
+    if (!keDirty) return true;
+    saveDraftNow();
+    return window.confirm('未保存の変更があります。' + (actionLabel || '読み込み') + 'で現在の入力を上書きしますか？\n（現在の入力は下書きに保存してから進みます）');
   }
   function keConfirmClose() {
     var r = keCloseGuardReason();
@@ -2692,12 +2793,23 @@ function normalizeTimeLabel(s) {
         submitter: currentSubmitter(),
         _subject: '【編集入力】次回開催の簡易登録：' + nTitle, _template: 'table', _captcha: 'false'
       };
+      payload.submissionId = keSubmissionId(payload);
+      var nextEv = { title: nTitle, date: nDate, venue: nVenue };
+      savePendingGeneric(payload, nextEv, 'sending', '');
+      keMarkUnverified(payload.submissionId);
       nextCreateBtn.disabled = true;
       status('次回分を送信しています…');
-      await kgSendPayload(payload, null);
-      status('次回分（' + nDate + '「' + nTitle + '」）の簡易登録を送信しました。少し待つとガイドに「詳細未発表」で掲載され、このイベントと相互に関連付けられます。');
+      var nextOk = await kgSendPayload(payload, null);
+      if (nextOk) {
+        savePendingGeneric(payload, nextEv, 'accepted', '');
+        status('次回分（' + nDate + '「' + nTitle + '」）の簡易登録を受け付けました。シートへ届いて読み戻せるまで「反映待ち」に保持します。');
+      } else {
+        var nextErr = (window.__kgLastSend && window.__kgLastSend.error) || '';
+        savePendingGeneric(payload, nextEv, 'failed', nextErr);
+        status('次回分を送信できませんでした' + (nextErr ? '：' + nextErr : '') + '。内容は「反映待ち」に保持し、自動で再送します。');
+      }
     } catch (e) {
-      status('次回開催の簡易登録でエラーが発生しました（' + (e && e.message ? e.message : e) + '）。入力内容は送信されていません。');
+      status('次回開催の簡易登録でエラーが発生しました（' + (e && e.message ? e.message : e) + '）。内容は「反映待ち」に保持され、自動で再送します。');
     } finally {
       nextCreateBtn.disabled = false;
     }
@@ -2726,21 +2838,19 @@ function normalizeTimeLabel(s) {
     try { if (localStorage.getItem('kg_admin_mode_v1') === '1') submitter = 'admin'; } catch (_) {}
     if (submitter === '未ログイン') { try { if (localStorage.getItem('kg_guest_mode_v1') === '1') submitter = 'guest'; } catch (_) {} }
     if (submitter === '未ログイン') { try { var ms = JSON.parse(localStorage.getItem('kg_member_session_v2') || 'null'); if (ms && ms.acct) submitter = 'member:' + ms.acct.slice(0, 12); } catch (_) {} }
-    var payload = { kind: 'delete', targetId: tid, title: $('ke-title').value.trim(), submitter: submitter, _subject: '【編集入力】削除：' + $('ke-title').value.trim(), _template: 'table', _captcha: 'false' };
+    var payload = { kind: 'delete', targetId: tid, title: $('ke-title').value.trim(), date: $('ke-date').value, venue: ($('ke-venue') ? $('ke-venue').value : ''), submitter: submitter, _subject: '【編集入力】削除：' + $('ke-title').value.trim(), _template: 'table', _captcha: 'false' };
+    payload.submissionId = keSubmissionId(payload);
+    var delEv = { title: payload.title, date: payload.date, venue: payload.venue };
+    savePendingGeneric(payload, delEv, 'sending', '');
+    keMarkUnverified(payload.submissionId);
     delBtn.disabled = true;
     status('削除を送信しています…');
     try {
       var delOk = await kgSendPayload(payload, null);
-      if (!delOk) { var delErr = (window.__kgLastSend && window.__kgLastSend.error) || ''; status(delErr ? ('削除を送信できませんでした：' + delErr) : '削除を送信できませんでした。'); return; }
-      try {
-        var key = 'kg_trial_pending_events_v1';
-        var list = JSON.parse(localStorage.getItem(key) || '[]'); if (!Array.isArray(list)) list = [];
-        list.push({ kind: 'delete', targetId: String(tid), ts: Date.now(), ev: { title: payload.title, date: $('ke-date').value, venue: ($('ke-venue') ? $('ke-venue').value : '') }, payload: payload });
-        if (window.kgSavePendings) window.kgSavePendings(list); else localStorage.setItem(key, JSON.stringify(list));
-        window.dispatchEvent(new CustomEvent('kg:pending-change'));
-      } catch (_) {}
-      keUnverified = true; status('削除を受け付けました。まだ完了ではありません。シートから消えたことと、残すべき生存レコードが残っていることを確認するまで編集ページを閉じないでください。');
-    } catch (e) { status('削除の送信確認ができませんでした。時間をおいて確認してください。'); }
+      if (!delOk) { var delErr = (window.__kgLastSend && window.__kgLastSend.error) || ''; savePendingGeneric(payload, delEv, 'failed', delErr); status((delErr ? ('削除を送信できませんでした：' + delErr) : '削除を送信できませんでした。') + '内容は「反映待ち」に保持し、自動で再送します。'); return; }
+      savePendingGeneric(payload, delEv, 'accepted', '');
+      status('削除を受け付けました。まだ完了ではありません。シートから消えたことを読み戻し確認できるまで「反映待ち」に保持します。');
+    } catch (e) { savePendingGeneric(payload, delEv, 'failed', '応答なし'); status('削除の送信確認ができませんでした。内容は「反映待ち」に保持し、自動で再送します。'); }
     finally { delBtn.disabled = false; }
   });
   /* ================= タイムテーブル パリティ（v655、スペース版と同一仕様） =================
@@ -2785,11 +2895,15 @@ function normalizeTimeLabel(s) {
     if (!daysRequireEdit()) return;
     if (!dupDates.length) { daysStatus('複製先の日付を追加してください。'); return; }
     var payload = { kind: 'duplicateDates', targetId: $('ke-target').value.trim(), dates: dupDates.slice(), submitter: currentSubmitter(), _subject: '【編集入力】複数日程へ複製：' + $('ke-title').value.trim(), _template: 'table', _captcha: 'false' };
+    payload.submissionId = keSubmissionId(payload);
+    var dupEv = { title: $('ke-title').value.trim(), date: $('ke-date').value, venue: $('ke-venue').value.trim() };
+    savePendingGeneric(payload, dupEv, 'sending', '');
+    keMarkUnverified(payload.submissionId);
     dupSendBtn.disabled = true; daysStatus('複製を送信しています…');
     var ok = await kgSendPayload(payload, null);
     dupSendBtn.disabled = false;
-    if (ok) { daysStatus('複製を送信しました。確認のうえ反映されます（同じタイトル・同じ日の掲載がある日付は飛ばされます）。'); dupDates = []; renderDupList(); }
-    else { var er = (window.__kgLastSend && window.__kgLastSend.error) || ''; daysStatus(er ? ('送信できませんでした：' + er) : '送信できませんでした。時間をおいてお試しください。'); }
+    if (ok) { savePendingGeneric(payload, dupEv, 'accepted', ''); daysStatus('複製を受け付けました。読み戻し確認まで「反映待ち」に保持します（同じタイトル・同じ日の掲載がある日付は飛ばされます）。'); dupDates = []; renderDupList(); }
+    else { var er = (window.__kgLastSend && window.__kgLastSend.error) || ''; savePendingGeneric(payload, dupEv, 'failed', er); daysStatus((er ? ('送信できませんでした：' + er) : '送信できませんでした。') + '内容は「反映待ち」に保持し、自動で再送します。'); }
   });
   function keDayAdd(dateStr, n) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr); if (!m) return '';
@@ -2852,11 +2966,15 @@ function normalizeTimeLabel(s) {
     });
     if (bad) { daysStatus(bad + ' の確認チェックが入っていません。全日確認してから送信してください。'); return; }
     var payload = { kind: 'splitDays', targetId: $('ke-target').value.trim(), days: days, submitter: currentSubmitter(), _subject: '【編集入力】日別に分割：' + $('ke-title').value.trim(), _template: 'table', _captcha: 'false' };
+    payload.submissionId = keSubmissionId(payload);
+    var splitEv = { title: $('ke-title').value.trim(), date: $('ke-date').value, venue: $('ke-venue').value.trim() };
+    savePendingGeneric(payload, splitEv, 'sending', '');
+    keMarkUnverified(payload.submissionId);
     splitSendBtn.disabled = true; daysStatus('分割を送信しています…');
     var ok = await kgSendPayload(payload, null);
     splitSendBtn.disabled = false;
-    if (ok) daysStatus('分割を送信しました。確認のうえ反映されます。反映後は、この公演は初日の公演として残り、残りの日は別公演になります。');
-    else { var er2 = (window.__kgLastSend && window.__kgLastSend.error) || ''; daysStatus(er2 ? ('送信できませんでした：' + er2) : '送信できませんでした。時間をおいてお試しください。'); }
+    if (ok) { savePendingGeneric(payload, splitEv, 'accepted', ''); daysStatus('分割を受け付けました。読み戻し確認まで「反映待ち」に保持します。反映後は、この公演は初日の公演として残り、残りの日は別公演になります。'); }
+    else { var er2 = (window.__kgLastSend && window.__kgLastSend.error) || ''; savePendingGeneric(payload, splitEv, 'failed', er2); daysStatus((er2 ? ('送信できませんでした：' + er2) : '送信できませんでした。') + '内容は「反映待ち」に保持し、自動で再送します。'); }
   });
 
 
@@ -4184,7 +4302,7 @@ function normalizeTimeLabel(s) {
   if (stagedBox) stagedBox.addEventListener('click', function (e) {
     var b = e.target.closest('[data-staged-del]'); if (!b) return;
     stagedImages.splice(parseInt(b.getAttribute('data-staged-del'), 10), 1);
-    renderStaged();
+    renderStaged(); scheduleDraftSave();
   });
   /* 送信前1600px JPEG化（v1024）: ゲートウェイ成功時は原本、フォーム予備・
      失敗時は small を送る。HEIC/AVIF/SVG は端末で変換できなければ
@@ -4233,6 +4351,7 @@ function normalizeTimeLabel(s) {
         stagedImages.push({ name: file.name || 'image.jpg', mime: file.type || 'image/jpeg', b64: dataUrl.split(',')[1] || '', dataUrl: dataUrl, small: small });
       }
       renderStaged();
+      scheduleDraftSave();
       keImgStatus('画像を添付しました（送信時に一緒に送られます）。');
     };
     reader.onerror = function () { keImgStatus('画像を読み取れませんでした：' + (file.name || '')); };
@@ -4264,7 +4383,7 @@ function normalizeTimeLabel(s) {
       b.textContent = '「' + h.title + '」 ' + (h.date || '') + (h.venue ? ' ＠ ' + h.venue : '') + '（ID ' + h.id + '）';
       b.onclick = function () {
         $('ke-target').value = String(h.id);
-        loadTarget();
+        if (!loadTarget()) return;
         $('ke-kind').value = 'new';
         $('ke-target').value = '';
         loadedEventId = ''; unloadedSnapshot = null; dupArmKey = ''; pastArmKey = '';
@@ -4290,7 +4409,7 @@ function normalizeTimeLabel(s) {
   var aiCopyTtBtn = $('ke-ai-copy-tt');
   if (aiCopyTtBtn) aiCopyTtBtn.addEventListener('click', function () { copyTextBtn(TT_AI_TEMPLATE, 'タイムテーブル用の指示文をコピーしました。'); });
   /* ---------- 下書きの定期保存（開いている間30秒ごと） ---------- */
-  setInterval(function () { if (dlg.open) scheduleDraftSave(); }, 30000);
+  setInterval(function () { if (dlg.open) saveDraftNow(); }, 30000);
   /* 入口：ヘッダー（ログイン/同期の隣、スペース版と同じメイン画面の位置）に
      「＋ 新規登録・修正」ボタンを常時出す。送信は受付への申請形式なので、
      誰が見えても掲載に直接は影響しない。「ログイン・同期」ダイアログの中からも開ける。 */
@@ -4320,6 +4439,7 @@ function normalizeTimeLabel(s) {
     keEndAutoValue = ''; keStartAutoValue = '';
     ttWriteStages([]);
     ttTouched = false; noteTouched = false; loadedEventId = ''; dupArmKey = ''; unloadedSnapshot = null; keDirty = false;
+    try { localStorage.removeItem('kg_editor_draft_id_v1'); } catch (_) {}
     pastArmKey = ''; keDateCheck();
     status('');
     updatePcAuto();
@@ -4466,6 +4586,7 @@ function normalizeTimeLabel(s) {
     openEditorInPage(false);
   }
   function openEditorInPage(forcePanel) {
+    if (dlg.open && !keGuardOverwrite('新規登録の開始')) { keShowDialog(forcePanel); return; }
     resetEditorForm(); applyEditorGate(); refreshDraftBar(); jumpProgress(); keShowDialog(forcePanel); keScheduleDictLoad();
   }
   /* 詳細モーダルからの導線: 対象イベントがセット済みの状態で開く */
@@ -4475,6 +4596,7 @@ function normalizeTimeLabel(s) {
     KGEditorOpenWithIdInPage(id, focusId, false);
   };
   function KGEditorOpenWithIdInPage(id, focusId, forcePanel) {
+    if (dlg.open && !keGuardOverwrite('別のイベントの編集')) { keShowDialog(forcePanel); return; }
     resetEditorForm(); applyEditorGate(); refreshDraftBar(); keScheduleDictLoad();
     /* パネル表示時は、詳細モーダルの下に隠れないよう詳細を閉じてから開く */
     if ((forcePanel || kePopupMode()) && !dlg.open) { try { if (typeof window.closeModal === 'function') window.closeModal(); } catch (err) {} }

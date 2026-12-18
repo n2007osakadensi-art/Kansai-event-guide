@@ -902,7 +902,14 @@
     Object.keys(LOCALCFG_KEYS).forEach(function(k){
       var raw=null; try{ raw=localStorage.getItem(LOCALCFG_KEYS[k]); }catch(e){}
       var h=localcfgHash(raw), m=meta[k];
-      if(!m){ m={h:h, at:(raw==null? 0 : Date.now())}; meta[k]=m; changed=true; }
+      if(!m){
+        var firstAt=(raw==null? 0 : Date.now());
+        /* 編集下書きは検知時刻でなく下書き自体の保存時刻を使う。
+           古い下書きが残る端末を開いただけで「新しい」扱いになり、
+           他端末で保存完了して消えた下書きを復活させていた */
+        if(k==='draft' && raw){ try{ var dts=Number(JSON.parse(raw).ts)||0; if(dts) firstAt=dts; }catch(e){} }
+        m={h:h, at:firstAt}; meta[k]=m; changed=true;
+      }
       else if(m.h!==h){ m={h:h, at:Date.now()}; meta[k]=m; changed=true; }
       out[k]={v:raw, at:m.at||0};
     });
@@ -1340,7 +1347,9 @@
         udPushSoon();
       }
     });
-    setInterval(function(){ udPushNow(); }, 45000);
+    /* 非表示中は定期送信を止める（隠れる瞬間と復帰時に送るため取りこぼしなし。
+       udPushNow は毎回 udSig で端末データ全体を読み直して文字列化する） */
+    setInterval(function(){ if(!document.hidden) udPushNow(); }, 45000);
     window.addEventListener('online', function(){ noteCloudOk(); udPushNow(true); udPullMerge(); }); /* v382: 再接続で同期待ちを送る。v1085: 復帰時は一時停止も解除 */
     document.addEventListener('visibilitychange', function(){
       if(document.visibilityState==='hidden'){ udPushNow(); return; }

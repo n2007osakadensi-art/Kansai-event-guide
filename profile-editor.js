@@ -56,6 +56,24 @@
     return '<label for="' + id + '">' + label + '</label><input id="' + id + '" type="text" value="' + esc(val) + '">';
   }
   var cur = { kind: '', name: '' };
+  /* 保存事故対策（2026-12-19）: 未保存・送信中のまま閉じたり別プロフィールで
+     上書きしたりしない。送信結果も成否を見てから知らせる */
+  var kpDirty = false, kpSending = false;
+  ov.addEventListener('input', function () { kpDirty = true; });
+  ov.addEventListener('change', function () { kpDirty = true; });
+  ov.addEventListener('click', function (e) {
+    if (e.target && e.target.closest && e.target.closest('button') && !e.target.closest('#kp-close,#kp-cancel,#kp-send,#kp-delete')) kpDirty = true;
+  });
+  function kpGuardClose() {
+    if (kpSending) { $('kp-status').textContent = '送信中です。保存が終わるまで閉じないでください。'; return false; }
+    if (!kpDirty) return true;
+    return window.confirm('未保存の変更があります。保存せずに閉じますか？\n（プロフィール編集には下書き保存が無いため、入力内容は残りません）');
+  }
+  window.addEventListener('beforeunload', function (e) {
+    if (!ov.classList.contains('open')) return;
+    if (!kpSending && !kpDirty) return;
+    e.preventDefault(); e.returnValue = '';
+  });
   function memberRow(mb, idx) {
     mb = mb || {};
     return '<div class="kp-mrow">'
@@ -393,7 +411,14 @@
       fi.value = '';
     });
   });
-  function close() { ov.classList.remove('open'); }
+  function close() { if (!kpGuardClose()) return; kpDirty = false; ov.classList.remove('open'); }
+  /* 送信の実経路（editor-config.js の共通経路）。削除・保存で共用する。
+     以前は保存ハンドラ内のローカル関数しか無く、削除が未定義関数で落ちていた */
+  async function kgSendPayload(payload, ctl) {
+    var res = await window.KGSendPayload(payload, ctl);
+    window.__kgLastSend = res;
+    return !!(res && (res.ok || res.uncertain));
+  }
   $('kp-close').addEventListener('click', close);
   $('kp-cancel').addEventListener('click', close);
   ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
@@ -406,8 +431,13 @@
     db2.dataset.armed = '';
     var payload = { kind: 'profileDelete', profileKind: cur.kind, name: cur.name, submitter: (function () { try { if (localStorage.getItem('kg_admin_mode_v1') === '1') return 'admin'; var s = JSON.parse(localStorage.getItem('kg_member_session_v2') || 'null'); if (s && s.acct) return 'member:' + String(s.acct).slice(0, 12); } catch (e) {} return 'guest'; })(), _subject: '【プロフィール削除】' + cur.name, _template: 'table' };
     $('kp-status').textContent = '削除を送信しています…';
-    await kgSendPayload(payload);
-    $('kp-status').textContent = '削除を送信しました。参照中のイベントがある場合は削除されず、更新履歴に理由が残ります。反映まで数分かかります。';
+    kpSending = true;
+    var delOk = false;
+    try { delOk = await kgSendPayload(payload); } catch (e) { delOk = false; }
+    kpSending = false;
+    $('kp-status').textContent = delOk
+      ? '削除を受け付けました。参照中のイベントがある場合は削除されず、更新履歴に理由が残ります。反映まで数分かかります。'
+      : '削除を送信できませんでした。内容は残っているので、時間をおいてもう一度押してください。';
     db2.textContent = 'このプロフィールを削除';
   });
   $('kp-send').addEventListener('click', async function () {
@@ -471,11 +501,8 @@
     payload._captcha = 'false';
     /* 送信の実経路（2026-12-09）: イベント編集と同じ共通経路
        （editor-config.js の KGSendPayload。ゲートウェイ直接送信が主経路） */
-    async function kgSendPayload(payload, ctl) {
-      var res = await window.KGSendPayload(payload, ctl);
-      return !!(res && (res.ok || res.uncertain));
-    }
     var btn = $('kp-send'); btn.disabled = true;
+    kpSending = true;
     status('送信しています…');
     try {
       var ctl = ('AbortController' in window) ? new AbortController() : null;
@@ -489,12 +516,13 @@
           lg.push({ kind: payload.kind, name: cur.name, ts: Date.now() });
           localStorage.setItem('kg_trial_submissions_v1', JSON.stringify(lg.slice(-50)));
         } catch (_) {}
-        status('送信しました。確認のうえガイドへ反映されます。');
+        kpDirty = false;
+        status('送信を受け付けました。確認のうえガイドへ反映されます。開き直して新しい値になっているか確認してください。');
       }
-      else status('送信できませんでした。時間をおいてお試しください。');
+      else status('送信できませんでした。入力内容は残っているので、時間をおいてもう一度押してください。');
     } catch (e) {
-      status('送信の確認ができませんでした（受付からの応答がありませんでした）。受付に届いている場合があるので、少し時間をおき、届いていないときだけ再送してください。');
-    } finally { btn.disabled = false; }
+      status('送信の確認ができませんでした。入力内容は残っているので、少し時間をおき、開き直して反映されていないときだけ再送してください。');
+    } finally { btn.disabled = false; kpSending = false; }
   });
   /* スケジュール専用投稿（v761、Kota指示）: プロフィール全体のフォームではなく、
      そのアーティスト／主催者のページから直接、スケジュールだけを投稿・編集する。
@@ -515,5 +543,14 @@
     $('kp-status').textContent = '';
     ov.classList.add('open');
   }
-  window.KGProfileEditor = { open: open, openSchedules: openSchedules };
+  window.KGProfileEditor = {
+    open: function (kind, name) {
+      if (ov.classList.contains('open') && !kpGuardClose()) return;
+      kpDirty = false; open(kind, name);
+    },
+    openSchedules: function (kind, name) {
+      if (ov.classList.contains('open') && !kpGuardClose()) return;
+      kpDirty = false; openSchedules(kind, name);
+    }
+  };
 })();

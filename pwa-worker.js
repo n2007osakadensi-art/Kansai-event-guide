@@ -10,7 +10,7 @@
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v1181';
+var CACHE_NAME=CACHE_PREFIX+'v1182';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
@@ -32,6 +32,21 @@ var SHELL_FILES=[
   './assets/seasonal-2026.json',
   './assets/qrcode.js'
 ];
+/* 補助データJSON（会場・アーティスト・辞書・画像表など assets/*.json）の
+   保存先。版数キャッシュと分け、版が上がっても消さない。起動のたびに
+   venues.json（約1.9MB）等をネットワーク優先で取り直すと、タブ/PWAの
+   起動が通信待ちと再解析で重くなるため、保存済みを即返して裏で
+   条件付き再検証（ETag）し、次回起動から新しい写しを使う。
+   正本はシート側で、プロフィールはシート取得分が上書きする。
+   sheet-sources.json だけは月別ソースの有効/無効が掲載範囲に直結する
+   ため対象外とし、従来どおりネットワーク優先で取る */
+var ASSETS_CACHE='kg-event-guide-assets-v1';
+function isAssetsJson(url){
+  return url.origin===self.location.origin&&
+    url.pathname.indexOf('/assets/')>=0&&
+    url.pathname.endsWith('.json')&&
+    !url.pathname.endsWith('/sheet-sources.json');
+}
 var SCOPE_URL=new URL(self.registration.scope);
 function absolute(path){return new URL(path,SCOPE_URL).href;}
 function isAppApi(url){return url.origin===self.location.origin&&url.pathname.indexOf('/api/')===0;}
@@ -189,6 +204,25 @@ self.addEventListener('fetch',function(event){
     })());
     return;
   }
+  if(isAssetsJson(url)){
+    event.respondWith((async function(){
+      var key=url.origin+url.pathname;
+      var cache=await caches.open(ASSETS_CACHE);
+      var hit=await cache.match(key);
+      if(!hit) hit=await caches.match(key,{ignoreSearch:true});
+      var reval=(async function(){
+        try{
+          var r=await fetch(new Request(key,{cache:'no-cache',credentials:'same-origin'}));
+          if(r&&r.ok&&r.type==='basic'){ try{ await cache.put(key,r.clone()); }catch(ignore){} }
+          return r;
+        }catch(e){ return null; }
+      })();
+      if(hit){ event.waitUntil(reval); return hit; }
+      var resp=await reval;
+      return resp||new Response('',{status:503,statusText:'Offline'});
+    })());
+    return;
+  }
   if(url.origin!==self.location.origin||isAppApi(url)||!isShellRequest(request,url))return;
   var isNavigation=request.mode==='navigate';
   event.respondWith((async function(){
@@ -206,7 +240,7 @@ self.addEventListener('fetch',function(event){
            即返し（速さ維持）、次回表示から新しい部品になる */
         event.waitUntil((async function(){
           try{
-            var r2=await fetch(new Request(request,{cache:'reload'}));
+            var r2=await fetch(new Request(request,{cache:'no-cache'}));
             if(r2&&r2.ok&&r2.type==='basic') await cache.put(request,r2.clone());
           }catch(e){}
         })());
@@ -224,10 +258,13 @@ self.addEventListener('fetch',function(event){
          「版は上がったのに機能が無い」状態になる (2026-11-24 v50で実発生)。
          インストール時に reload で取り直した現行キャッシュが常に正。 */
       /* 部品もネットワーク優先。古い部品と新しい画面の混在を防ぐ */
-      /* 画面（ナビゲーション）はHTTPキャッシュを経由せず取り直す。
-         GitHub Pagesの max-age=600 の間は古い画面が返り、更新が届かないため。
-         取得が10秒を超えたら待たずに保存済みの画面へ落とす（固まり防止） */
-      var fetchReq=new Request(request,{cache:'reload'});
+      /* 画面（ナビゲーション）は毎回サーバーへ鮮度確認する（ネットワーク
+         優先は維持）。ただし cache:'reload' は未変更でも約3MBの画面全体を
+         取り直すため、条件付き再検証（no-cache＝ETag確認）に替える。
+         未変更なら304で保存済み本文が返り、更新時は新しい画面が返る。
+         GitHub Pagesの max-age=600 の間も古い画面で固定されない。
+         取得が4秒を超えたら待たずに保存済みの画面へ落とす（固まり防止） */
+      var fetchReq=new Request(request,{cache:'no-cache'});
       var response;
       if(isNavigation && self.AbortController){
         var ac=new AbortController();
