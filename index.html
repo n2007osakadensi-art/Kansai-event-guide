@@ -3292,7 +3292,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1210';
+  window.__kgShell='v1211';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -5414,17 +5414,46 @@ function splitPerfs(s){
     return x.replace(/\u0001(\d)\u0002/g, function(m,d){ return holders[+d]||m; });
   });
 }
+/* タイムテーブル丸ごと多重掲載の防御（2026-12-19 BBB id13224）:
+   rowsが同一15行×2回、stagesが無名同一ステージ×2個の形で保存されると
+   詳細・LP・現在の出番の全てで2回表示される。完全一致する前半/後半と
+   完全一致するステージだけを1回に畳む。部・日付見出し・ステージ名が
+   異なる正規の繰り返しや、単発の同名枠は一切消さない。 */
+function kgDedupeTtRows(rows){
+  if(!Array.isArray(rows)) return rows;
+  var out=rows;
+  while(out.length>=8 && out.length%2===0){
+    var half=out.slice(0,out.length/2);
+    if(JSON.stringify(half)!==JSON.stringify(out.slice(out.length/2))) break;
+    out=half;
+  }
+  return out;
+}
+function kgNormalizeDescDup(o){
+  if(!o || typeof o!=="object") return o;
+  if(Array.isArray(o.rows)) o.rows=kgDedupeTtRows(o.rows);
+  if(Array.isArray(o.stages)){
+    o.stages.forEach(function(st){ if(st && Array.isArray(st.rows)) st.rows=kgDedupeTtRows(st.rows); });
+    var seen={};
+    o.stages=o.stages.filter(function(st){
+      var key=JSON.stringify(st||{});
+      if(seen[key]) return false;
+      seen[key]=1; return true;
+    });
+  }
+  return o;
+}
 function parseDesc(desc){
   if(!desc) return null;
   var s=String(desc).trim();
   if(s.charAt(0)==="{"){
-    try{ var o=JSON.parse(s); if(o && Array.isArray(o.rows)) return o; }catch(e){}
+    try{ var o=JSON.parse(s); if(o && Array.isArray(o.rows)) return (typeof kgNormalizeDescDup==="function"?kgNormalizeDescDup(o):o); }catch(e){}
     /* 壊れたJSON（note内の生改行・末尾切断等）でもタイムテーブルを落とさない救済
        （2026-12-18 全イベント棚卸し: 解析失敗18件でLPにTTが出なかった） */
     var salvRows=[], re=/\[\s*"([^"]*)"\s*,\s*"([^"]*)"\s*\]/g, mm;
     while((mm=re.exec(s))) salvRows.push([mm[1],mm[2]]);
     var noteM=s.match(/"note"\s*:\s*"([\s\S]*?)"\s*\}?\s*$/);
-    if(salvRows.length||noteM) return {rows:salvRows, note:noteM?noteM[1].replace(/\\n/g,"\n"):""};
+    if(salvRows.length||noteM) return (typeof kgNormalizeDescDup==="function"?kgNormalizeDescDup({rows:salvRows, note:noteM?noteM[1].replace(/\\n/g,"\n"):""}):{rows:salvRows,note:noteM?noteM[1].replace(/\\n/g,"\n"):""});
     return null;
   }
   /* 平文詳細の中のタイムテーブル行（例: ・16:30-16:50 名前（並行 16:55-17:55 A））を
@@ -5439,7 +5468,7 @@ function parseDesc(desc){
     if(m){ rows.push([m[1]+":"+m[2]+" - "+m[3]+":"+m[4], m[5].trim()]); return; }
     rest.push(line);
   });
-  if(rows.length>=3) return {rows:rows, note:rest.join("\n").trim()};
+  if(rows.length>=3) return (typeof kgNormalizeDescDup==="function"?kgNormalizeDescDup({rows:rows, note:rest.join("\n").trim()}):{rows:rows, note:rest.join("\n").trim()});
   return null;
 }
 /* note内の【タイムテーブル】節は、rows/stagesの表と重複するため表示・保存時に外す
@@ -37286,7 +37315,7 @@ function kgLpNoteOf(ev){
 function kgLpStagesOf(ev){
   var d=String((ev&&ev.description)||"").trim();
   if(d.charAt(0)==="{"){
-    try{ var o=JSON.parse(d);
+    try{ var o=JSON.parse(d); if(typeof kgNormalizeDescDup==="function") o=kgNormalizeDescDup(o);
       if(Array.isArray(o.stages) && o.stages.length) return o.stages.map(function(s){ return {name:s.name||"", venue:s.venue||"", kind:s.kind||"", rows:(s.rows||[]).map(function(r){ return Array.isArray(r)? {time:String(r[0]||""), act:String(r[1]||"")} : {time:String(r.time||""), act:String(r.act||r.text||"")}; })}; });
       if(Array.isArray(o.rows) && o.rows.length) return [{name:"", venue:"", kind:"", rows:o.rows.map(function(r){ return Array.isArray(r)? {time:String(r[0]||""), act:String(r[1]||"")} : {time:String(r.time||""), act:String(r.act||r.text||"")}; })}];
     }catch(e){}
