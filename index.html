@@ -633,6 +633,14 @@
   .gal-dots{display:flex;gap:6px;background:rgba(15,15,18,.55);border-radius:999px;padding:6px 9px}
   .gal-dot{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.45)}
   .gal-dot.on{background:#fff}
+  button.gal-dot{border:0;padding:0;cursor:pointer;pointer-events:auto;width:10px;height:10px}
+  .gal-thumbs{display:flex;gap:8px;overflow-x:auto;padding:10px 18px 0;scrollbar-width:none}
+  .gal-thumbs::-webkit-scrollbar{display:none}
+  .gal-thumb{flex:0 0 auto;padding:0;border:2px solid transparent;border-radius:12px;background:none;cursor:pointer}
+  .gal-thumb img{width:64px;height:64px;object-fit:cover;border-radius:10px;display:block}
+  .gal-thumb.on{border-color:var(--accent)}
+  .day-img-strip{display:flex;gap:8px;overflow-x:auto;margin-top:10px;padding:2px;scrollbar-width:none}
+  .day-img-strip::-webkit-scrollbar{display:none}
   .gal-count{background:rgba(15,15,18,.55);color:#fff;font-size:12px;font-weight:700;border-radius:999px;padding:4px 9px}
   .gal-retry{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(15,15,18,.35);color:#fff;font-size:14px;font-weight:700;border:0;cursor:pointer;z-index:2}
   .lb{position:fixed;inset:0;z-index:200;background:rgba(8,8,10,.95);display:none;flex-direction:column}
@@ -3284,7 +3292,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1188';
+  window.__kgShell='v1189';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -15751,6 +15759,20 @@ function wireDaySwitch(ev){
     body.innerHTML=dayBodyHTML(dayEntryByKey(ev, key), ev, "", !!(kgDayWrap.closest && kgDayWrap.closest(".lp-page")));
     kgDayWrap.querySelectorAll("[data-daykey]").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-daykey")===key); });
     var selDayEv=dayEntryByKey(ev, key);
+    /* v1189: 日付・プログラム切り替えに画像も連動させる。選んだ日の
+       公演の先頭画像が詳細ギャラリーにあればそこへ、まとめでは先頭へ */
+    try{
+      var parentImgs=(typeof eventImageList==="function")? eventImageList(ev) : [];
+      var dayImgs=selDayEv && typeof eventImageList==="function"? eventImageList(selDayEv) : [];
+      var targetIdx=-1;
+      if(selDayEv && dayImgs.length) targetIdx=parentImgs.indexOf(dayImgs[0]);
+      if(!selDayEv) targetIdx=0;
+      if(targetIdx>=0){
+        if(window.__kgGalGo && window.__kgGalEvId===String(ev.id)) window.__kgGalGo(targetIdx);
+        var lpWrap=document.querySelector("[data-lp-gal]");
+        if(lpWrap && lpWrap.getAttribute("data-lp-gal")===String(ev.id) && typeof kgLpGalSet==="function") kgLpGalSet(lpWrap, targetIdx);
+      }
+    }catch(e){}
     kgDayWrap.querySelectorAll("[data-cal-date]").forEach(function(b){ b.classList.toggle("sel", !!(selDayEv && b.getAttribute("data-cal-date")===selDayEv.date)); });
     var sel=kgDayWrap.querySelector("#kgDaySel"); if(sel) sel.value=key;
     var sc=kgDayWrap.querySelector(".kg-day-slide");
@@ -15770,6 +15792,11 @@ function wireDaySwitch(ev){
   if(dmb) dmb.addEventListener("click", function(){ var ml=kgDayWrap.querySelector("[data-daymenu-list]"); if(ml) ml.hidden=!ml.hidden; });
   /* 切替方法をその場で変更（マイTT設定と共通の prefs を書き、セクションを作り直す） */
   var daySec=kgDayWrap.closest ? kgDayWrap.closest("#kgDaySection") : null;
+  var periodSel=daySec? daySec.querySelector("#kgPeriodStyleSel") : document.getElementById("kgPeriodStyleSel");
+  if(periodSel) periodSel.addEventListener("change", function(){
+    prefs.periodStyle=periodSel.value==="split"? "split" : "single"; savePrefs(); render();
+    toast(prefs.periodStyle==="split"? "期間イベントを日ごとに分けて表示します" : "期間イベントをまとめて表示します");
+  });
   var styleSel=daySec? daySec.querySelector("#kgDayStyleSel") : document.getElementById("kgDayStyleSel");
   if(styleSel) styleSel.addEventListener("change", function(){
     prefs.myttSwitchStyle=styleSel.value; savePrefs();
@@ -15874,6 +15901,10 @@ function dayBodyHTML(dev, ev, headingText, lp){
   } else if(dev.performersNone){
     h+='<p style="margin-top:8px">出演者なし</p>';
   }
+  var devImgs=[]; try{ devImgs=eventImageList(dev); }catch(e){}
+  if(devImgs.length){
+    h+='<div class="day-img-strip" aria-label="この日の画像">'+devImgs.map(function(u,i){ return '<button type="button" class="gal-thumb" data-dayimg="'+esc(String(dev.id))+':'+i+'" aria-label="この日の画像'+(i+1)+'枚目を拡大表示"><img src="'+esc(kgThumbUrl(u,320))+'" alt="" loading="lazy" decoding="async"></button>'; }).join("")+'</div>';
+  }
   if(dev._synthetic){
     if(dev._dayTime && dev.price) h+='<div style="margin-top:8px;font-size:13.5px"><span style="color:var(--muted)">料金</span>　'+esc(dev.price)+'</div>';
     if((dev._texts||[]).length) h+='<div class="tt'+ttBandCls()+'" style="margin-top:10px">'+(dev._texts||[]).map(function(t){
@@ -15966,7 +15997,8 @@ function daySwitchHTML(ev, lp){
   }
   var styleOpts=[["dropdown","ドロップダウン"],["list","リスト"],["tabs","タブ"],["slide","スライド"]];
   return '<div id="kgDaySection"><div style="display:flex;align-items:center;gap:8px;margin:20px 0 8px"><h3 style="font-size:15px;margin:0">'+(isNmb? "公演カレンダー・日程ごとの内容" : "日程ごとの内容")+'</h3>'
-    + '<label style="margin-left:auto;font-size:12px;color:var(--muted)">切替方法 <select id="kgDayStyleSel" style="min-height:32px;font-size:12.5px">'
+    + '<label style="margin-left:auto;font-size:12px;color:var(--muted)">分割 <select id="kgPeriodStyleSel" style="min-height:32px;font-size:12.5px"><option value="single"'+((typeof prefs!=="undefined" && prefs.periodStyle==="split")?"":" selected")+'>まとめる</option><option value="split"'+((typeof prefs!=="undefined" && prefs.periodStyle==="split")?" selected":"")+'>日ごとに分ける</option></select></label>'
+    + '<label style="font-size:12px;color:var(--muted)">切替方法 <select id="kgDayStyleSel" style="min-height:32px;font-size:12.5px">'
     + styleOpts.map(function(o){ return '<option value="'+o[0]+'"'+(myttSwitchStyle()===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")
     + '</select></label></div>'
     + (isNmb
@@ -15978,6 +16010,13 @@ function daySwitchHTML(ev, lp){
     + '<div id="kgDayBody">'+dayBodyHTML(dayEntryByKey(ev, cur), ev, "", lp)+'</div></div></div>';
 }
 document.addEventListener("click", function(e){
+  var ib=e.target && e.target.closest ? e.target.closest("[data-dayimg]") : null;
+  if(ib){
+    var parts=String(ib.getAttribute("data-dayimg")).split(":"), dev2=null;
+    allEvents.forEach(function(x){ if(String(x.id)===parts[0]) dev2=x; });
+    if(dev2 && typeof openLightbox==="function"){ lbPos=Number(parts[1])||0; openLightbox(dev2, eventImageList(dev2)[lbPos]); }
+    return;
+  }
   var b=e.target && e.target.closest ? e.target.closest("[data-dayopen]") : null;
   if(!b) return;
   var dev=null;
@@ -16600,7 +16639,7 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
     media='<div class="gal-track" id="galTrack">'
       + imgList.map(function(u,i){ return '<div class="gal-slide">'+phHTML+'<img src="'+esc(kgDriveDisp(u))+'" data-orig="'+esc(u)+'" alt="'+esc(dispTitle)+' のフライヤー画像（'+(i+1)+'枚目）" data-lbopen="'+i+'" draggable="false"'+(i>0?' loading="lazy" decoding="async"':"")+' data-fbk="'+esc(ev.id)+':'+i+'" data-fbmode="gal" onerror="evImgErr(this)" onload="stampImgFit(this)"><span class="stamp-layer">'+stampsHTML(ev, i)+'</span></div>'; }).join("")
       + '</div>'
-      + '<div class="gal-ui"><button class="gal-nav" type="button" id="galPrev" aria-label="前の画像" disabled>‹</button>'+(imgList.length<9?'<span class="gal-dots">'+imgList.map(function(_,i){ return '<span class="gal-dot'+(i===0?" on":"")+'"></span>'; }).join("")+'</span>':"")+'<span class="gal-count" id="galCount">1/'+imgList.length+'</span><button class="gal-nav" type="button" id="galNext" aria-label="次の画像">›</button></div>';
+      + '<div class="gal-ui"><button class="gal-nav" type="button" id="galPrev" aria-label="前の画像" disabled>‹</button>'+(imgList.length<9?'<span class="gal-dots">'+imgList.map(function(_,i){ return '<button type="button" class="gal-dot'+(i===0?" on":"")+'" data-gal-dot="'+i+'" aria-label="'+(i+1)+'枚目の画像を表示" aria-pressed="'+(i===0)+'"></button>'; }).join("")+'</span>':"")+'<span class="gal-count" id="galCount">1/'+imgList.length+'</span><button class="gal-nav" type="button" id="galNext" aria-label="次の画像">›</button></div>';
   } else if(imgList.length===1){
     // fix fallback layering: placeholder behind image
     media=phHTML+'<img src="'+esc(kgDriveDisp(imgList[0]))+'" data-orig="'+esc(imgList[0])+'" alt="'+esc(dispTitle)+' のフライヤー画像" class="lb-openable" data-lbopen="0" style="position:relative" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)" onload="stampImgFit(this)">';
@@ -16610,6 +16649,7 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
   els.modal.innerHTML =
     '<button type="button" class="modal-backbar" id="modalBackBar">‹ タイムラインに戻る</button>'
     + '<div class="modal-media'+(imgList.length?"":" noimg")+'">'+media+(imgList.length?'<button class="zoom-btn" type="button" data-lbopen="cur" aria-label="'+esc(ev.title)+' の画像を拡大表示">画像を拡大</button>':"")+(imgList.length>=2? "" : '<span class="stamp-layer">'+stampsHTML(ev, 0)+'</span>')+'</div><div class="modal-in">'
+    + (imgList.length>=2? '<div class="gal-thumbs" style="padding:0 0 2px" aria-label="画像の切り替え">'+imgList.map(function(u,i){ return '<button type="button" class="gal-thumb'+(i===0?" on":"")+'" data-gal-thumb="'+i+'" aria-label="'+(i+1)+'枚目の画像を表示" aria-pressed="'+(i===0)+'"><img src="'+esc(kgThumbUrl(u,320))+'" alt="" loading="lazy" decoding="async"></button>'; }).join("")+'</div><p style="margin:6px 0 0;font-size:12px;color:var(--muted)">画像は前後ボタン・ドット・サムネイル・左右スワイプで切り替えられます。タップで拡大します。</p>' : "")
     + ((window.kgSkinDetailStyle==="ticket")? '<div class="skin-detail-ticket" style="--skin-cat:'+esc(catColor(ev.category))+';--skin-cat-ink:'+kgSkinFixFg(catColor(ev.category),window.kgSkinSurface||"#ffffff",4.5)+';--skin-cat-on:'+kgSkinOnColor(catColor(ev.category))+'">' : "")
     + '<div class="close-row"><span class="cat-chip" style="background:'+catColor(ev.category)+(window.kgSkinActive? ';--skin-cat-on:'+kgSkinOnColor(catColor(ev.category)) : '')+'">'+catIcon(ev.category,13)+esc(ev.category||"イベント")+'</span>'
     + '<span style="display:flex;gap:6px;align-items:center;flex:none"><button type="button" class="mini-btn kg-dset-entry" data-detail-settings="'+esc(ev.id)+'" aria-label="表示・詳細設定（イベントページ・LP、タブ、DB情報）">表示・詳細設定</button><button class="close-btn" type="button" id="modalClose" aria-label="閉じる">✕</button></span></div>'
@@ -17157,7 +17197,8 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
     var galSetIdx=function(i){
       if(i<0) i=0; if(i>imgList.length-1) i=imgList.length-1;
       galIdx=i;
-      els.modal.querySelectorAll(".gal-dot").forEach(function(d,j){ d.classList.toggle("on", j===i); });
+      els.modal.querySelectorAll(".gal-dot").forEach(function(d,j){ d.classList.toggle("on", j===i); d.setAttribute("aria-pressed", j===i); });
+      els.modal.querySelectorAll("[data-gal-thumb]").forEach(function(d,j){ d.classList.toggle("on", j===i); d.setAttribute("aria-pressed", j===i); if(j===i && d.scrollIntoView) d.scrollIntoView({block:"nearest", inline:"nearest"}); });
       var cnt=els.modal.querySelector("#galCount"); if(cnt) cnt.textContent=(i+1)+"/"+imgList.length;
       var pv=els.modal.querySelector("#galPrev"); if(pv) pv.disabled=(i<=0);
       var nx=els.modal.querySelector("#galNext"); if(nx) nx.disabled=(i>=imgList.length-1);
@@ -17179,6 +17220,8 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
       var w=galTrack.clientWidth; if(!w) return;
       galSetIdx(Math.round(galTrack.scrollLeft/w));
     }, {passive:true});
+    window.__kgGalGo=galGo; window.__kgGalEvId=String(ev.id); window.__kgGalIdx=function(){ return galIdx; };
+    els.modal.querySelectorAll("[data-gal-thumb],[data-gal-dot]").forEach(function(b){ b.addEventListener("click", function(){ galGo(Number(b.getAttribute("data-gal-thumb")||b.getAttribute("data-gal-dot"))||0); }); });
     var pvB=els.modal.querySelector("#galPrev"); if(pvB) pvB.addEventListener("click", function(){ galGo(galIdx-1); });
     var nxB=els.modal.querySelector("#galNext"); if(nxB) nxB.addEventListener("click", function(){ galGo(galIdx+1); });
   }
@@ -17319,7 +17362,7 @@ els.modal.addEventListener("click", function(e){
     openAds(b.getAttribute("data-mawari-ads"), currentEv ? currentEv.date : todayStr());
   }
 });
-document.addEventListener("keydown", function(e){ if(lbOpen && e.key==="ArrowLeft"){ lbGo(-1); return; } if(lbOpen && e.key==="ArrowRight"){ lbGo(1); return; } if(e.key!=="Escape") return; if(lbOpen) closeLightbox(); else if(filterIsOpen()) setFilterOpen(false); else closeModal(); });
+document.addEventListener("keydown", function(e){ if(lbOpen && e.key==="ArrowLeft"){ lbGo(-1); return; } if(lbOpen && e.key==="ArrowRight"){ lbGo(1); return; } if(!lbOpen && els.overlay.classList.contains("open") && window.__kgGalGo && (e.key==="ArrowLeft"||e.key==="ArrowRight") && !(e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName||""))){ window.__kgGalGo((window.__kgGalIdx?window.__kgGalIdx():0)+(e.key==="ArrowRight"?1:-1)); return; } if(e.key!=="Escape") return; if(lbOpen) closeLightbox(); else if(filterIsOpen()) setFilterOpen(false); else closeModal(); });
 
 /* ---------- image viewer (lightbox) ---------- */
 var lbBox=document.getElementById("lightbox"), lbImg=document.getElementById("lbImg"),
