@@ -3292,7 +3292,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1200';
+  window.__kgShell='v1201';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -10165,22 +10165,71 @@ function kgPickRender(q){
       document.querySelectorAll("[data-tt-row]").forEach(function(r){ r.classList.toggle("now", !!info.rows[r.getAttribute("data-tt-row")]); });
     }catch(e){}
   };
-  window.kgNowSave=function(list){
+  window.kgNowSave=function(list, opts){
+    opts=opts||{};
+    var deletedKeys=opts.deletedKeys||[], replaceKeys=opts.replaceKeys||[];
     try{ if(list&&list.length) localStorage.setItem('kg_now_override_v1', JSON.stringify(list)); else localStorage.removeItem('kg_now_override_v1'); }catch(err){}
     window.__kgNowSentAt=Date.now();
     /* v1087: 届くまで未送信の印を残す。従来は送信失敗後15秒たつと
        pollが古いサーバー値で端末の押し・巻きを上書きしていた */
-    var sentNow=JSON.stringify(list||[]);
     try{ localStorage.setItem('kg_now_dirty_v1','1'); }catch(err){}
-    /* 送信成否を待って知らせる（v1024）。失敗しても端末内表示は維持する */
-    return fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"nowset",value:list})})
-      .then(function(r){ if(!r.ok) throw new Error("http "+r.status); return r.json().catch(function(){ return {}; }); })
-      .then(function(j){ if(j && j.ok===false) throw new Error(j.error||"保存できませんでした"); if(JSON.stringify(window.kgNowList())===sentNow){ try{ localStorage.removeItem('kg_now_dirty_v1'); }catch(_){} } window.__kgNowRetryN=0; return true; })
+    try{ localStorage.setItem('kg_now_pending_v1', JSON.stringify({deletedKeys:deletedKeys,replaceKeys:replaceKeys})); }catch(err){}
+    var gasUrl="https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec";
+    function postNow(value){
+      return fetch(gasUrl,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"nowset",value:value,deletedKeys:deletedKeys,replaceKeys:replaceKeys})})
+        .then(function(r){ if(!r.ok) throw new Error("http "+r.status); return r.json().catch(function(){ return {}; }); })
+        .then(function(j){ if(j && j.ok===false) throw new Error(j.error||"保存できませんでした"); return j; });
+    }
+    /* 送信前にサーバーの現在値を取り込んでマージする（稼働GASが全体上書きでも
+       他イベント分を消さない）。取得に失敗したら手元の値で送る。 */
+    var sentLocal=JSON.stringify(list||[]);
+    return fetch(gasUrl,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"nowget"})})
+      .then(function(r){ return r.json(); })
+      .catch(function(){ return null; })
+      .then(function(j){
+        var srv=(j && 'value' in j)? (Array.isArray(j.value)?j.value:(j.value&&j.value.eventId?[j.value]:[])) : null;
+        var merged=srv? window.kgNowMerge(srv, list||[], deletedKeys, replaceKeys) : (list||[]);
+        return postNow(merged).then(function(j2){
+          var finalList=(j2 && Array.isArray(j2.value))? j2.value : merged;
+          /* 送信中に新しい押下が無ければ、マージ結果を手元へも反映する */
+          if(JSON.stringify(window.kgNowList())===sentLocal){
+            try{ if(finalList.length) localStorage.setItem('kg_now_override_v1', JSON.stringify(finalList)); else localStorage.removeItem('kg_now_override_v1'); }catch(_){}
+            try{ localStorage.removeItem('kg_now_dirty_v1'); localStorage.removeItem('kg_now_pending_v1'); }catch(_){}
+            if(window.kgNowRefreshLine) window.kgNowRefreshLine();
+          }
+          window.__kgNowRetryN=0; return true;
+        });
+      })
       .catch(function(e){ try{ toast("現在の出番を共有できませんでした（この端末では表示中、自動で送り直します）: "+(e&&e.message||e)); }catch(_){}
-        var rn=window.__kgNowRetryN||0; if(rn<8){ window.__kgNowRetryN=rn+1; setTimeout(function(){ try{ if(localStorage.getItem('kg_now_dirty_v1')==='1') window.kgNowSave(window.kgNowList()); }catch(_){} }, [5000,10000,20000,40000][Math.min(rn,3)]); }
+        var rn=window.__kgNowRetryN||0; if(rn<8){ window.__kgNowRetryN=rn+1; setTimeout(function(){ try{ if(localStorage.getItem('kg_now_dirty_v1')==='1'){ var pd=null; try{ pd=JSON.parse(localStorage.getItem('kg_now_pending_v1')||'null'); }catch(_){} window.kgNowSave(window.kgNowList(), pd||{}); } }catch(_){} }, [5000,10000,20000,40000][Math.min(rn,3)]); }
         return false; });
   };
   /* KG-NOW-CORRECTION-BEGIN */
+  /* 共有リストはイベント+ステージ単位でマージする（v1201）。
+     従来は端末の手元リスト全体でサーバーを上書きしていたため、古い手元を
+     持つ端末が押す／期限切れ掃除をすると、他ユーザーの別イベント・別ステージの
+     押し・巻きが消えていた。削除・置換はキーで明示し、それ以外は残す。 */
+  window.kgNowKey=function(o){ return o? String(o.eventId)+"|"+(o.stage||"") : ""; };
+  window.kgNowMerge=function(serverList, localList, deletedKeys, replaceKeys){
+    var del={}, repK={};
+    (deletedKeys||[]).forEach(function(k){ del[k]=1; });
+    (replaceKeys||[]).forEach(function(k){ repK[k]=1; });
+    var byKey={}, order=[];
+    function put(o, force){
+      if(!o || o.eventId==null) return;
+      var k=window.kgNowKey(o);
+      if(del[k] && !force) return;
+      var cur=byKey[k];
+      if(!cur){ byKey[k]=o; order.push(k); return; }
+      /* 同じイベント+ステージは1件だけ。新しい方を残す（多重表示防止）。
+         historyと現行が混ざる場合は現行を優先する。 */
+      var curAt=cur.at||cur.historyAt||cur.startedAt||0, newAt=o.at||o.historyAt||o.startedAt||0;
+      if((cur.history && !o.history) || (cur.history===o.history && (force || newAt>=curAt))) byKey[k]=o;
+    }
+    (serverList||[]).forEach(function(o){ if(!repK[window.kgNowKey(o)]) put(o,false); });
+    (localList||[]).forEach(function(o){ put(o, !!repK[window.kgNowKey(o)]); });
+    return order.filter(function(k){ return byKey[k] && !del[k]; }).map(function(k){ return byKey[k]; });
+  };
   /* v1197: 押し・巻きは押すだけで逆算する。v1024の「1/2/3を入力」promptは
      調整対象と保存対象を別々に読み直していたため、+1/-1が保存されず
      何も起きなかった。ランチャーとタイムテーブル管理で同じ処理を使う。 */
@@ -10326,10 +10375,22 @@ function kgPickRender(q){
     if(!cand.length) return {ok:false,msg:"いまは空き時間です（出演中の枠がありません）"};
     if(cand.length>1) return {ok:false,needStage:true,candidates:cand,msg:"調整するステージを選んでください"};
     var slot=cand[0].slot, stage=cand[0].stage||"";
+    if(cand[0].active){
+      /* 同じボタン再押下で取り消し、オンタイムへ戻す（誤押下の戻し）。
+         別ボタンは作らない。誤押下時に置き換えた前枠実績があれば復元し、
+         取り消した修正が次枠の押し持ち越し計算を汚さないようにする */
+      var act0=cand[0].active;
+      var restored=(act0._prevHistory&&act0._prevHistory.length)? act0._prevHistory : [];
+      var list0=window.kgNowList().filter(function(o){ return o && !(String(o.eventId)===String(ev.id) && (o.stage||"")===stage); });
+      restored.forEach(function(o){ list0.push(o); });
+      window.kgNowSave(list0, restored.length? {replaceKeys:[String(ev.id)+"|"+stage]} : {deletedKeys:[String(ev.id)+"|"+stage]});
+      if(window.kgNowRefreshLine) window.kgNowRefreshLine();
+      return {ok:true,cancelled:true,remaining:Math.max(0,slot.e-now),msg:"押し・巻きを取り消してオンタイムに戻しました"};
+    }
     var frame=Math.max(1,slot.e-slot.s);
     var remaining, slotEnd, actualStart, offsetMin;
     if(cand[0].active && cand[0].active.slotEnd!=null && now<cand[0].active.slotEnd){
-      /* 調整中に演奏途中で押し直しても尺を数え直さない。 */
+      /* （再押下は上の取り消しで処理するため通常ここには来ない） */
       slotEnd=cand[0].active.slotEnd;
       remaining=slotEnd-now;
       actualStart=slotEnd-frame;
@@ -10356,13 +10417,14 @@ function kgPickRender(q){
       actualStart=slotEnd-frame;
       offsetMin=Math.round(slotEnd-slot.e);
     }
-    var ov={eventId:String(ev.id),row:slot.i,stage:stage,at:Date.now(),startedAt:Date.now(),
+    var _prevHist=window.kgNowList().filter(function(o){ return o && o.history && String(o.eventId)===String(ev.id) && (o.stage||"")===stage; });
+    var ov={eventId:String(ev.id),row:slot.i,stage:stage,at:Date.now(),startedAt:Date.now(),_prevHistory:_prevHist,
       frameMin:frame,slotStart:slot.s,actualStart:actualStart,actName:slot.act,
       prevOffsetMin:(slot.prevOffsetMin!=null?Math.round(slot.prevOffsetMin):null),
       carryMin:Math.round(slot.carryMin||0),offsetMin:offsetMin,slotEnd:slotEnd};
     var list=window.kgNowList().filter(function(o){ return o && !(String(o.eventId)===String(ev.id) && (o.stage||"")===stage); });
     list.push(ov);
-    window.kgNowSave(list);
+    window.kgNowSave(list,{replaceKeys:[String(ev.id)+"|"+stage]});
     if(window.kgNowRefreshLine) window.kgNowRefreshLine();
     return {ok:true,override:ov,remaining:remaining,
       msg:"押し・巻きを開始しました（あと"+Math.max(1,Math.round(remaining))+"分）"};
@@ -10379,7 +10441,7 @@ function kgPickRender(q){
     if(!hit) return {ok:false,msg:"押し・巻き修正中ではありません"};
     if(!delta){
       list=list.filter(function(o){ return o!==hit; });
-      window.kgNowSave(list);
+      window.kgNowSave(list,{deletedKeys:[window.kgNowKey(hit)]});
       if(window.kgNowRefreshLine) window.kgNowRefreshLine();
       return {ok:true,msg:"オンタイムに戻しました"};
     }
@@ -10388,7 +10450,7 @@ function kgPickRender(q){
     hit.at=Date.now();
     if(hit.offsetMin===0){
       list=list.filter(function(o){ return o!==hit; });
-      window.kgNowSave(list);
+      window.kgNowSave(list,{deletedKeys:[window.kgNowKey(hit)]});
       if(window.kgNowRefreshLine) window.kgNowRefreshLine();
       return {ok:true,msg:"オンタイムに戻しました"};
     }
@@ -10398,11 +10460,11 @@ function kgPickRender(q){
       hit.actualEnd=hit.slotEnd;
       hit.historyAt=Date.now();
       hit.expiresAt=Date.now()+4*60*60*1000;
-      window.kgNowSave(list);
+      window.kgNowSave(list,{replaceKeys:[window.kgNowKey(hit)]});
       if(window.kgNowRefreshLine) window.kgNowRefreshLine();
       return {ok:true,override:hit,msg:"押し・巻きを終了しました"};
     }
-    window.kgNowSave(list);
+    window.kgNowSave(list,{replaceKeys:[window.kgNowKey(hit)]});
     if(window.kgNowRefreshLine) window.kgNowRefreshLine();
     return {ok:true,override:hit,msg:(hit.offsetMin>0?hit.offsetMin+"分押しにしました":(-hit.offsetMin)+"分巻きにしました")};
   };
@@ -10410,7 +10472,12 @@ function kgPickRender(q){
   setInterval(function(){
     /* 他の端末で押された現在の出番を取り込む（リアルタイム反映） */
     var _ovOpen=document.getElementById("overlay") && document.getElementById("overlay").classList.contains("open");
-    if(!document.hidden && _ovOpen && window.__kgModalEv && !window.__kgNowPollBusy && Date.now()-(window.__kgNowPollAt||0)>=1500){
+    var _myttOpen=document.getElementById("myttSheet") && document.getElementById("myttSheet").classList.contains("open");
+    var _ttfmOpen=(typeof ttfmState!=="undefined" && ttfmState.open);
+    var _admOpen=document.getElementById("admSheet") && document.getElementById("admSheet").classList.contains("open");
+    /* 詳細表示中だけでなく、マイTT・TTフォロー・タイムテーブル管理を開いている間も受信する。
+       どれも開いていない時は通信しない（プッシュ許可は求めない） */
+    if(!document.hidden && ((_ovOpen && window.__kgModalEv) || _myttOpen || _ttfmOpen || _admOpen) && !window.__kgNowPollBusy && Date.now()-(window.__kgNowPollAt||0)>=1500){
       window.__kgNowPollAt=Date.now();
       window.__kgNowPollBusy=true;
       var _pollSentAt=window.__kgNowSentAt||0;
@@ -10438,19 +10505,23 @@ function kgPickRender(q){
             }
           }
           var nowDirty=false; try{ nowDirty=localStorage.getItem('kg_now_dirty_v1')==='1'; }catch(e){}
-          if(nowDirty){ if(Date.now()-(window.__kgNowSentAt||0)>10000) window.kgNowSave(window.kgNowList()); } /* pollは1.5秒間隔のため再送は10秒に1回まで */
-          else if(j && 'value' in j && !(window.__kgNowSentAt && Date.now()-window.__kgNowSentAt<15000)){
-            /* 空配列（解除）も伝播させる（v1024）。送信直後15秒は古い
-               サーバー値で巻き戻さない（次のpollで新しい値を取り込む） */
+          if(j && 'value' in j){
             var _srvVal=Array.isArray(j.value)? j.value : (j.value&&j.value.eventId? [j.value] : []);
-            var cur=null; try{ cur=JSON.parse(localStorage.getItem('kg_now_override_v1')||'null'); }catch(e){}
-            var curList=Array.isArray(cur)?cur:(cur?[cur]:[]);
-            if(JSON.stringify(curList)!==JSON.stringify(_srvVal)){
-              try{ if(_srvVal.length) localStorage.setItem('kg_now_override_v1', JSON.stringify(_srvVal)); else localStorage.removeItem('kg_now_override_v1'); }catch(e){}
+            var curList=window.kgNowList();
+            var _pend=null; try{ _pend=JSON.parse(localStorage.getItem('kg_now_pending_v1')||'null'); }catch(e){}
+            /* 未送信分がある時は、手元の削除・置換キーを優先してマージする。
+               送信直後15秒サーバー値を無視する旧ガードは、他端末の更新まで
+               止めていたため廃止（押下前に始まったpollの巻き戻しは上の
+               _pollSentAt チェックで防ぐ） */
+            var _merged=nowDirty? window.kgNowMerge(_srvVal, curList, (_pend&&_pend.deletedKeys)||[], (_pend&&_pend.replaceKeys)||[]) : window.kgNowMerge(_srvVal, [], [], []);
+            if(JSON.stringify(curList)!==JSON.stringify(_merged)){
+              try{ if(_merged.length) localStorage.setItem('kg_now_override_v1', JSON.stringify(_merged)); else localStorage.removeItem('kg_now_override_v1'); }catch(e){}
               if(window.kgNowRefreshLine) window.kgNowRefreshLine();
-              try{ if(typeof renderMytt==="function") renderMytt(); }catch(e){}
+              try{ if(typeof renderMytt==="function" && document.getElementById("myttSheet") && document.getElementById("myttSheet").classList.contains("open")) renderMytt(); }catch(e){}
               try{ if(typeof renderTtfm==="function" && typeof ttfmState!=="undefined" && ttfmState.open) renderTtfm(); }catch(e){}
+              try{ if(typeof renderTtControl==="function" && document.getElementById("admSheet") && document.getElementById("admSheet").classList.contains("open") && document.querySelector("[data-ttctl-start],[data-ttctl-open]")) renderTtControl(); }catch(e){}
             }
+            if(nowDirty && Date.now()-(window.__kgNowSentAt||0)>10000) window.kgNowSave(window.kgNowList(), _pend||{});
           }
         }).catch(function(){ if(_tm)clearTimeout(_tm); window.__kgNowPollBusy=false; });
     }
@@ -10477,11 +10548,11 @@ function kgPickRender(q){
       var ovC=JSON.parse(localStorage.getItem('kg_now_override_v1')||'null');
       var ovArr=Array.isArray(ovC)?ovC:(ovC?[ovC]:[]);
       var nowMinC=(function(){var _d=new Date();return _d.getHours()*60+_d.getMinutes()+_d.getSeconds()/60;})();
-      var keptC=[]; var changedC=false;
+      var keptC=[]; var changedC=false; var delKeysC=[], repKeysC=[];
       ovArr.forEach(function(o){
         if(!o || !o.startedAt){ changedC=true; return; }
         if(o.history){
-          if(o.expiresAt && Date.now()>o.expiresAt){ changedC=true; return; }
+          if(o.expiresAt && Date.now()>o.expiresAt){ changedC=true; delKeysC.push(String(o.eventId)+"|"+(o.stage||"")); return; }
           keptC.push(o); return;
         }
         var activeC=o.slotEnd!=null ? nowMinC<o.slotEnd : Date.now()-o.startedAt < (o.frameMin||20)*60000;
@@ -10489,10 +10560,13 @@ function kgPickRender(q){
         changedC=true;
         if((Number(o.offsetMin)||0)!==0 && o.slotEnd!=null){
           o.history=true; o.actualEnd=o.slotEnd; o.historyAt=Date.now(); o.expiresAt=Date.now()+4*60*60*1000;
+          repKeysC.push(String(o.eventId)+"|"+(o.stage||""));
           keptC.push(o);
+        } else {
+          delKeysC.push(String(o.eventId)+"|"+(o.stage||""));
         }
       });
-      if(changedC){ if(window.kgNowSave) window.kgNowSave(keptC); else if(keptC.length) localStorage.setItem('kg_now_override_v1', JSON.stringify(keptC)); else localStorage.removeItem('kg_now_override_v1'); } /* 期限切れはサーバー側も消す。端末だけ消すとnowgetで復活し詳細が再描画され続けた */
+      if(changedC){ if(window.kgNowSave) window.kgNowSave(keptC,{deletedKeys:delKeysC,replaceKeys:repKeysC}); else if(keptC.length) localStorage.setItem('kg_now_override_v1', JSON.stringify(keptC)); else localStorage.removeItem('kg_now_override_v1'); } /* 期限切れはサーバー側も消す。端末だけ消すとnowgetで復活し詳細が再描画され続けた */
     }catch(e){}
     try{ if(window.innerWidth<1200 && location.hash) localStorage.setItem('kg_last_page_v1', location.hash); }catch(e){}
     try{
@@ -26986,6 +27060,10 @@ function ttNowSlots(ev){
   slots.forEach(function(sl){
     if(todayRows && !todayRows[sl.i]) return;
     if(now>=sl.s && now<sl.e && sl.act && !isTtNowExcludedAct(sl.act)){
+      /* 現在の出番はステージごとに1件だけ（重なる枠・並行行で多重表示しない）。
+         同じステージで重なったら後から始まった枠を現在の出番とする */
+      var _st=sl.stage||"";
+      out.list=out.list.filter(function(x){ if((x.stage||"")===_st){ delete out.rows[x.row]; return false; } return true; });
       out.rows[sl.i]=true;
       out.list.push({act:sl.act, time:sl.time, stage:sl.stage, row:sl.i, s:sl.s, e:sl.e});
     }
@@ -26995,6 +27073,14 @@ function ttNowSlots(ev){
   try{
     var ov0=JSON.parse(localStorage.getItem('kg_now_override_v1')||'null');
     var ovList=Array.isArray(ov0)?ov0:(ov0?[ov0]:[]);
+    /* 同じイベント+ステージのoverrideが複数残っていても最新1件だけ使う */
+    var _ovByStage={};
+    ovList.forEach(function(ov){
+      if(!ov || ov.history || String(ov.eventId)!==String(ev.id)) return;
+      var _k=ov.stage||"";
+      if(!_ovByStage[_k] || (ov.at||ov.startedAt||0)>=(_ovByStage[_k].at||_ovByStage[_k].startedAt||0)) _ovByStage[_k]=ov;
+    });
+    ovList=Object.keys(_ovByStage).map(function(k){ return _ovByStage[k]; });
     ovList.forEach(function(ov){
       if(!ov || ov.history || String(ov.eventId)!==String(ev.id) || !ov.startedAt || ov.row==null || ov.row<0) return;
       var active=ov.slotEnd!=null ? now<ov.slotEnd : Date.now()-ov.startedAt < (ov.frameMin||20)*60000;
@@ -27017,13 +27103,12 @@ function ttNowSlots(ev){
       }
       var pp0=descRowParts(desc.rows[rowIdx]); if(!pp0) return;
       var stage0=pp0.stage||ov.stage||"";
+      /* 無名ステージも1つのステージとして扱い、そのステージのオンタイム表示を
+         全部置き換える。従来は開始時刻が同じ枠だけ外していたため、押しで残した
+         前枠とオンタイムの次枠が両方「現在の出番」になっていた（多重表示） */
       out.list=out.list.filter(function(x){
-        if(stage0) return x.stage!==stage0;
-        return x.s!==ov.slotStart;
-      });
-      Object.keys(out.rows).forEach(function(k){
-        var sl2=null; slots.forEach(function(x){ if(String(x.i)===String(k)) sl2=x; });
-        if(sl2 && ((stage0 && sl2.stage===stage0) || (!stage0 && sl2.s===ov.slotStart))) delete out.rows[k];
+        if((x.stage||"")===stage0){ delete out.rows[x.row]; return false; }
+        return true;
       });
       out.rows[rowIdx]=true;
       out.list.push({act:((pp0.label&&pp0.text)?(pp0.label+" "+pp0.text):(pp0.text||pp0.label)).trim(), time:pp0.time, stage:stage0, row:rowIdx, s:ov.slotStart, e:(ov.slotEnd!=null?ov.slotEnd:(ov.startedAt?new Date(ov.startedAt).getHours()*60+new Date(ov.startedAt).getMinutes()+(ov.frameMin||20):(ov.slotStart!=null?ov.slotStart+(ov.frameMin||20):null)))});
