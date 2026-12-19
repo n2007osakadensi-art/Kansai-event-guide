@@ -1319,7 +1319,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1142 ポスター表示はサムネイルだけ（詳細・LPには適用しない） */
   (function(){
-    ok("v1142 version superseded", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1142 version superseded", html.indexOf("__kgShell='v1204'")>=0);
     ok("v1142 thumbnail ratio top crop", html.indexOf('body[data-poster="on"] .card-media{flex:none;max-width:none;margin:0;aspect-ratio:2/3')>=0
       && html.indexOf('body[data-poster="on"] .card-media img{width:100%;height:100%;object-fit:cover;object-position:50% 18%}')>=0
       && html.indexOf('body[data-poster="on"] .ent-ev-media{height:198px}')>=0);
@@ -1339,7 +1339,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1143 LP個別指定ボタンは設定ボタンと分けて常に出す */
   (function(){
-    ok("v1143 version superseded", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1143 version superseded", html.indexOf("__kgShell='v1204'")>=0);
     ok("v1143 select btn helper separate", html.indexOf("function kgLpSelectBtnHTML(ev)")>=0
       && html.indexOf("このイベントをLPにする（個別指定）")>=0
       && html.indexOf("LP個別指定中（外す）")>=0
@@ -1355,7 +1355,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1144 タイムラインからイベント詳細が開く（LPは下に隠れない・PC別窓へ委譲しない） */
   (function(){
-    ok("v1144 version superseded", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1144 version superseded", html.indexOf("__kgShell='v1204'")>=0);
     ok("v1144 tl detail branches to page", html.indexOf("function tlOpenEventPage(ev)")>=0
       && html.indexOf("kgLpShouldPage(ev)){\n      tlOpenEventPage(ev);")>=0);
     ok("v1144 tl modal in-page not window", html.indexOf("ev._keepInPage=true;\n      try{ openModal(ev); } finally { ev._keepInPage=false; }")>=0
@@ -1397,7 +1397,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1145 LP表示のボタン無反応対策 */
   (function(){
-    ok("v1145 version superseded", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1145 version superseded", html.indexOf("__kgShell='v1204'")>=0);
     ok("v1145 lp renders into detailBody only", html.indexOf("els.detailBody.innerHTML=kgLpPageHTML(ev);")>=0
       && html.indexOf("els.detailView.innerHTML=kgLpPageHTML(ev);")<0
       && html.indexOf('backBtn.style.display="none"')>=0
@@ -1422,7 +1422,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1146 表示・詳細設定へ改名（検索語は維持） */
   (function(){
-    ok("v1146 version superseded", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1146 version superseded", html.indexOf("__kgShell='v1204'")>=0);
     ok("v1146 renamed button panel", (html.match(/>表示・詳細設定<\/button>/g)||[]).length>=2
       && html.indexOf("<b>表示・詳細設定（イベントページ・LP／タブ／DB情報）</b>")>=0
       && html.indexOf(">LP・表示設定</button>")<0);
@@ -1432,7 +1432,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1147 LPタブ・ボタンが固定コントロールに覆われない */
   (function(){
-    ok("v1147 version superseded", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1147 version superseded", html.indexOf("__kgShell='v1204'")>=0);
     ok("v1147 controls hidden on lp", html.indexOf("body.kg-eventpage .controls{display:none!important}")>=0
       && html.indexOf('document.body.classList.toggle("kg-eventpage", view==="eventpage")')>=0);
     ok("v1147 tab immediate state", html.indexOf('t.classList.toggle("on", on); t.setAttribute("aria-selected"')>=0
@@ -1443,7 +1443,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1148 LP画像の拡大縮小・複数枚切り替え（モーダルと同じライトボックス） */
   (function(){
-    ok("v1148 version superseded", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1148 version superseded", html.indexOf("__kgShell='v1204'")>=0);
     ok("v1148 lp main img openable", html.indexOf('class="lb-openable" data-lp-gal-open="cur"')>=0
       && html.indexOf("data-lp-gal-idx")>=0);
     ok("v1148 lp zoom button", html.indexOf('class="zoom-btn" type="button" data-lp-gal-open="cur"')>=0
@@ -1472,7 +1472,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1149 関連イベント見出しの重複削除＋NMB48劇場公演カレンダー */
   (function(){
-    ok("v1149 version superseded", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1149 version superseded", html.indexOf("__kgShell='v1204'")>=0);
     /* LP関連タブ側の見出しは無く、元の関連イベント見出しだけが残る */
     ok("v1149 lp related heading not duplicated",
       html.indexOf("body='<div id=\"kgLpRelatedSlot\"></div>';")>=0
@@ -1507,7 +1507,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1150 NMB48公式ブログ・FANYチケット項目 */
   (function(){
-    ok("v1150 version superseded", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1150 version superseded", html.indexOf("__kgShell='v1204'")>=0);
     ok("v1150 blog kind and field",
       html.indexOf('return "blog";')>=0
       && html.indexOf('blog:""')>=0
@@ -1526,7 +1526,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1151 NMB48劇場公演の詳細項目（ブログ・FANYの記載を項目で書き記せる形） */
   (function(){
-    ok("v1151 version superseded", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1151 version superseded", html.indexOf("__kgShell='v1204'")>=0);
     ok("v1151 nmb item labels",
       html.indexOf('var KG_NMB_DETAIL_ITEMS=["来場特典","申込・販売","発券","当日券","入場・本人確認","持ち込み・ロッカー","観覧ルール","キャンペーン","配信","問い合わせ"]')>=0
       && html.indexOf("function kgNmbDetailItemsOf(desc)")>=0);
@@ -1541,7 +1541,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1152 スマホで本日の公演までの項目・タブボタンを折りたたみ（PC不変） */
   (function(){
-    ok("v1152 version superseded", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1152 version superseded", html.indexOf("__kgShell='v1204'")>=0);
     ok("v1152 fold button with current selection",
       html.indexOf('data-stage-head-fold')>=0
       && html.indexOf('"項目を開く ▾"')>=0
@@ -1555,7 +1555,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1153 劇場一覧ボタン反応＋スマホ上部タブ差し替え（PC不変） */
   (function(){
-    ok("v1153 version superseded", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1153 version superseded", html.indexOf("__kgShell='v1204'")>=0);
     ok("v1153 theater jump opens theaters tab",
       html.indexOf('if(!t && jid==="stageVenueIndex")')>=0
       && html.indexOf('genreTab="theaters"; kgGenreSiteSig=""; kgStageSyncHash(true); render();')>=0
@@ -1570,7 +1570,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1154 エリアを上部タブ形式・横スライド/スワイプ対応 */
   (function(){
-    ok("v1154 version superseded", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1154 version superseded", html.indexOf("__kgShell='v1204'")>=0);
     ok("v1154 area tab bar swipe",
       html.indexOf(".kg-live-areas{display:flex;gap:6px;align-items:center;background:var(--surface2);border-radius:10px;padding:4px;overflow-x:auto")>=0
       && html.indexOf("scroll-snap-type:x proximity")>=0
@@ -1580,7 +1580,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1155 マイタブ同期・ストア公開表示の整合 */
   (function(){
-    ok("v1155 version superseded", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1155 version superseded", html.indexOf("__kgShell='v1204'")>=0);
     var acct=fs.readFileSync("account.js","utf8");
     ok("v1155 pub merge explicit wins",
       acct.indexOf("明示操作（pubAtあり）は、サーバー復元等の非明示状態に必ず勝つ")>=0
@@ -1594,7 +1594,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1156 ステージガイドを別サイト・別ページっぽく（スマホのみ、本体機能不変） */
   (function(){
-    ok("v1156 version superseded", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1156 version superseded", html.indexOf("__kgShell='v1204'")>=0);
     ok("v1156 separate site chrome phone only",
       html.indexOf("body.kg-stage-top header.site,")>=0
       && html.indexOf("body.kg-stage-top .bnav{display:flex!important}")>=0 /* v1168 dock stays */
@@ -1604,7 +1604,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1157 日付見出し形式TTの日程ごと内容（エディオンなんば2026-12-18） */
   (function(){
-    ok("v1157 version superseded", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1157 version superseded", html.indexOf("__kgShell='v1204'")>=0);
     ok("v1157 date header section assignment",
       html.indexOf("日付見出し行（12/19（土）等）以降の枠はその日の分")>=0
       && html.indexOf("if(!date) date=curDate;")>=0);
@@ -1612,7 +1612,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1158 LP概要タイムテーブル＋note内TT重複除去（エディオンなんば2026-12-18） */
   (function(){
-    ok("v1158 version", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1158 version", html.indexOf("__kgShell='v1204'")>=0);
     ok("v1158 strip tt note section",
       html.indexOf("function kgStripTtNote(note)")>=0
       && html.indexOf("kgStripTtNote(desc.note)")>=0
@@ -1625,7 +1625,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1160 マイタブストア多重公開の集約・整理（2026-12-18） */
   (function(){
-    ok("v1160 version", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1160 version", html.indexOf("__kgShell='v1204'")>=0);
     var p0=html.indexOf("/* KG-PUB-STATE-BEGIN"), p1=html.indexOf("/* KG-PUB-STATE-END */");
     var D=new Function(html.slice(p0,p1)+"; return {dedupe:kgStoreDedupe};")();
     var tabs=[
@@ -1658,7 +1658,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
 
   /* v1161 昼夜・1部2部を1件で記載した公演の部別判別（2026-12-18 Kota質問） */
   (function(){
-    ok("v1161 version superseded", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1161 version superseded", html.indexOf("__kgShell='v1204'")>=0);
     var a=html.indexOf("function kgPartStyle()"), b=html.indexOf("/* 詳細の日付切替の配線");
     var src=html.slice(a,b);
     var F=new Function("prefs","parseDesc","descRowParts","splitPerfs","esc","planParts","planPartKey","kgEventLinks",
@@ -1696,7 +1696,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1162 ロックタイムアウト回避・反映確実化（2026-12-18 Kota指示） */
   (function(){
-    ok("v1162 version", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1162 version", html.indexOf("__kgShell='v1204'")>=0);
     var ec=fs.readFileSync("editor-config.js","utf8");
     var ac=fs.readFileSync("account.js","utf8");
     ok("v1162 gateway busy retry only when not applied",
@@ -1717,7 +1717,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1163 会場補足の住所・別会場混入防止（2026-12-18 Kota指示） */
   (function(){
-    ok("v1163 version", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1163 version", html.indexOf("__kgShell='v1204'")>=0);
     var ed=fs.readFileSync("editor.js","utf8");
     ok("v1163 editor guidance", ed.indexOf("住所・電話番号・別会場は書かない。複数会場は下の「追加の会場」へ")>=0
       && html.indexOf('editor.js?v=1197')>=0);
@@ -1727,7 +1727,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1164 チケット販売期間項目（2026-12-18 Kota指示） */
   (function(){
-    ok("v1164 version", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1164 version", html.indexOf("__kgShell='v1204'")>=0);
     ok("v1164 ticket sale extractor", html.indexOf("function kgTicketSaleLines(ev)")>=0
       && html.indexOf("チケット販売期間|販売期間|申込・販売")>=0);
     ok("v1164 ticket sale in LP and modal", (html.match(/kgTicketSaleHTML\(ev\)/g)||[]).length>=2);
@@ -1737,7 +1737,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1165 ステージガイドのタブ差し替え・折りたたみを全幅で（2026-12-18 Kota指摘） */
   (function(){
-    ok("v1165 version", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1165 version", html.indexOf("__kgShell='v1204'")>=0);
     ok("v1165 stage top tabs all widths",
       html.indexOf("body.kg-stage-top .controls>*:not(#kgStageTopTabs)")>=0
       && html.indexOf("body.kg-stage-top header.site,")>=0
@@ -1752,7 +1752,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1166 折りたたみ既定=閉・件数と面タブは常時表示・劇場は会場DBから（2026-12-18 Kota指示） */
   (function(){
-    ok("v1166 version", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1166 version", html.indexOf("__kgShell='v1204'")>=0);
     ok("v1166 fold default closed all genres",
       html.indexOf("var kgHeadFolded=(kgStageHeadFold===null? true : kgStageHeadFold);")>=0
       && html.indexOf("kgStageHeadFold=!(kgStageHeadFold===null? true : kgStageHeadFold);")>=0);
@@ -1774,7 +1774,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1167 標準デザインの落ち着かせ（2026-12-18 Kota指示） */
   (function(){
-    ok("v1167 version", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1167 version", html.indexOf("__kgShell='v1204'")>=0);
     ok("v1167 calm block scoped to standard only",
       html.indexOf("KG-CALM-DESIGN-BEGIN")>=0
       && html.indexOf("KG-CALM-DESIGN-END")>=0
@@ -1789,7 +1789,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1168 ステージ表示中もドックを消さない（2026-12-18 Kota緊急指摘） */
   (function(){
-    ok("v1168 version", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1168 version", html.indexOf("__kgShell='v1204'")>=0);
     ok("v1168 dock stays in stage view",
       html.indexOf("body.kg-stage-top .bnav{display:none")<0
       && html.indexOf("body.kg-stage-top .bnav{display:flex!important}")>=0);
@@ -1797,7 +1797,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1169 件数はタブ下に横並び・戻るは1つ（2026-12-18 Kota指示） */
   (function(){
-    ok("v1169 version", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1169 version", html.indexOf("__kgShell='v1204'")>=0);
     ok("v1169 stats horizontal under tabs",
       html.indexOf(".stage-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))")>=0
       && html.indexOf('id="genreMonths"')<html.indexOf('id="genreStats"'));
@@ -1809,7 +1809,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1170 ステージ検索は閉じた状態でも常時表示（2026-12-18 Kota指示） */
   (function(){
-    ok("v1170 version", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1170 version", html.indexOf("__kgShell='v1204'")>=0);
     ok("v1170 search not hidden when folded",
       html.indexOf(".genre-hero.kg-head-folded .stage-search,")<0
       && html.indexOf(".genre-hero.kg-head-folded .stage-search{margin-top:12px")>=0
@@ -1829,7 +1829,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   })();
   /* v1171 イベント詳細ボタン周りの落ち着かせ（2026-12-18 Kota指摘） */
   (function(){
-    ok("v1171 version", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1171 version", html.indexOf("__kgShell='v1204'")>=0);
     ok("v1171 detail buttons calmed only in modal, standard only",
       html.indexOf("body:not([data-skin]) #modal .mini-btn{font-weight:600")>=0
       && html.indexOf("body:not([data-skin]) #modal .link-btn{min-height:44px")>=0
@@ -1869,7 +1869,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
 
   /* v1173 パッケージ（スキン・設定・マイタブ・推し/フォロー） */
   (function(){
-    ok("v1173 version", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1173 version", html.indexOf("__kgShell='v1204'")>=0);
     ok("v1173 pkg box in store", html.indexOf('id="pkgBox"')>=0 && html.indexOf("data-pkg-create")>=0);
     ok("v1173 pkg store row", html.indexOf("data-pkg-store")>=0 && html.indexOf('t.kind==="package"')>=0);
     var a=html.indexOf("/* KG-PKG-BEGIN */"), b=html.indexOf("/* KG-PKG-END */");
@@ -1956,7 +1956,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   ok("v1175 modal day unchanged", html.indexOf("daySwitchHTML(ev)\n")>=0);
   /* v1176: 意匠のみ。カード羅列をやめ罫線と余白の編集デザインにし、
      重要項目だけ階層を上げる。項目・順序・情報は不変 */
-  ok("v1176 version", html.indexOf("__kgShell='v1203'")>=0);
+  ok("v1176 version", html.indexOf("__kgShell='v1204'")>=0);
   ok("v1176 no card surface", html.indexOf(".kg-nmb-lp-card{padding:18px 0 16px;border-bottom:1px")>=0
     && html.indexOf(".kg-nmb-lp-card{border:1px")<0);
   ok("v1176 quiet label", html.indexOf(".kg-nmb-lp-label{display:flex")>=0
@@ -1999,7 +1999,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     && html.indexOf("Math.abs(dx)<Math.abs(dy)*2")>=0);
   /* v1178: タブページのURL対応（LPタブ・ステージ面タブ・ストア）。
      共有ボタン・QRは追加しない */
-  ok("v1178 version", html.indexOf("__kgShell='v1203'")>=0);
+  ok("v1178 version", html.indexOf("__kgShell='v1204'")>=0);
   var ha=html.indexOf("function kgLpHashFor(id, tab){");
   var hb=html.indexOf("function kgClearPageHash()", ha);
   ok("v1178 hash extract", ha>=0 && hb>ha);
@@ -2036,7 +2036,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   /* v1179: ステージ切り替え全てのURL対応（ジャンル・面タブ・劇場／俳優
      ページに加え、月・状態・カテゴリ・地域・エリア・日付・料金・劇場
      絞り込み・検索語）。旧URL互換と往復を確認する */
-  ok("v1179 version", html.indexOf("__kgShell='v1203'")>=0);
+  ok("v1179 version", html.indexOf("__kgShell='v1204'")>=0);
   var sa=html.indexOf("function kgStageHashFor(key, theater, cast, tab, state){");
   var sb=html.indexOf("function kgGenrePriceHit", sa);
   ok("v1179 stage hash extract", sa>=0 && sb>sa);
@@ -2139,7 +2139,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
 
   /* v1187 連続投稿の制限回避（2026-12-19 Kota指示） */
   (function(){
-    ok("v1187 version", html.indexOf("__kgShell='v1203'")>=0);
+    ok("v1187 version", html.indexOf("__kgShell='v1204'")>=0);
     var ec=fs.readFileSync("editor-config.js","utf8");
     var ed=fs.readFileSync("editor.js","utf8");
     ok("v1187 send queue serial main", ec.indexOf("連続投稿の送信キュー")>=0
@@ -2196,7 +2196,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     var editorJs=fs.readFileSync("editor.js","utf8");
     var pwaUi=fs.readFileSync("pwa-ui.js","utf8");
     var worker=fs.readFileSync("pwa-worker.js","utf8");
-    ok("v1195 shell/worker", html.indexOf("__kgShell='v1203'")>=0 && worker.indexOf("CACHE_PREFIX+'v1203'")>=0);
+    ok("v1195 shell/worker", html.indexOf("__kgShell='v1204'")>=0 && worker.indexOf("CACHE_PREFIX+'v1204'")>=0);
     ok("v1195 coordinator markers", html.indexOf("KG-RESUME-COORDINATOR-BEGIN")>=0 && html.indexOf("KG-RESUME-COORDINATOR-END")>=0);
     ok("v1195 fanout split", html.indexOf('key:"notices-refresh"')>=0 && html.indexOf('key:"tags-refresh"')>=0
       && html.indexOf('key:"provisional-refresh"')>=0 && html.indexOf('key:"sheet-dict-refresh"')>=0);
@@ -2317,7 +2317,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
   /* v1197 search clear/undo freeze (2026-12-19 Kota指示) */
   (function(){
     var worker2=fs.readFileSync("pwa-worker.js","utf8");
-    ok("v1197 shell/worker", html.indexOf("__kgShell='v1203'")>=0 && worker2.indexOf("CACHE_PREFIX+'v1203'")>=0);
+    ok("v1197 shell/worker", html.indexOf("__kgShell='v1204'")>=0 && worker2.indexOf("CACHE_PREFIX+'v1204'")>=0);
     ok("v1197 empty query builds no hay", html.indexOf("if(!q) return true;")>=0 && html.indexOf("空検索では検索素材を作らない")>=0);
     ok("v1197 related byId cached", html.indexOf("relRevCache={src:allEvents, rev:rev, byId:byId0}")>=0 && html.indexOf("var byId=relRevCache.byId;")>=0);
     ok("v1197 series fallback indexed", html.indexOf("dayEventsOf._seriesIdx")>=0 && html.indexOf("dayEventsOf._seriesSrc!==allEvents")>=0);
@@ -2513,12 +2513,97 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
 
   /* v1203 押し・巻き低遅延: 差分送信＋ロングポーリング */
   (function(){
-    ok("v1203 shell/worker", html.indexOf("__kgShell='v1203'")>=0 && fs.readFileSync("pwa-worker.js","utf8").indexOf("CACHE_PREFIX+'v1203'")>=0);
+    ok("v1204 shell/worker", html.indexOf("__kgShell='v1204'")>=0 && fs.readFileSync("pwa-worker.js","utf8").indexOf("CACHE_PREFIX+'v1204'")>=0);
     ok("v1203 fast delta send no pre-get", html.indexOf("19h以降はサーバー側で差分マージするため、送信前nowgetを挟まない")>=0 && html.indexOf("var _delta=(replaceKeys.length||deletedKeys.length)")>=0);
     ok("v1203 long poll versioned", html.indexOf('wait:12000')>=0 && html.indexOf('since:(window.__kgNowVersion==null?null:window.__kgNowVersion)')>=0 && html.indexOf('j.unchanged')>=0);
     ok("v1203 poll next from completion", html.indexOf('window.__kgNowPollNextAt=Date.now()+(window.__kgNowFast?50:1500)')>=0);
     ok("v1203 press send keepalive direct", html.indexOf('keepalive:true,body:JSON.stringify({op:"nowset",fast:1')>=0);
     ok("v1203 legacy fallback kept", html.indexOf('旧GASでは全体上書きで')>=0);
+  })();
+
+
+  /* v1204 トリの演者・終了時間未設定 */
+  (function(){
+    var store={}; var fw={};
+    var fl={getItem:function(k){return store[k]||null;},setItem:function(k,v){store[k]=String(v);},removeItem:function(k){delete store[k];}};
+    var n0=html.indexOf("/* KG-NOW-CORRECTION-BEGIN */"), n1=html.indexOf("/* KG-NOW-CORRECTION-END */");
+    new Function("window","localStorage","parseDesc","descRowParts","rfTimesOf","myttStripDatePrefix","isTtNowExcludedAct","myttActsOfCached","todayStr",html.slice(n0,n1))(
+      fw,fl,function(d){try{return JSON.parse(d);}catch(e){return null;}},
+      function(row){var label=String(row[1]||""),m=label.match(/^【([^】]+)】/);return {time:row[0],label:"",text:label,stage:m?m[1]:""};},
+      function(x){return String(x).split(/[–-]/).map(function(y){var a=y.split(":");return (+a[0])*60+(+a[1]);});},
+      function(x){return x;},
+      function(act){return /^(時間調整|調整|休憩|転換|幕間|開場|開演|終演|閉場|物販|特典会|並行物販|並行特典会)/.test(String(act||""));},
+      function(){return {};},function(){return "2026-12-19";});
+    fw.kgNowList=function(){try{var v=JSON.parse(store.kg_now_override_v1||"null");return Array.isArray(v)?v:(v?[v]:[]);}catch(e){return[];}};
+    fw.kgNowSave=function(list){if(list&&list.length)store.kg_now_override_v1=JSON.stringify(list);else delete store.kg_now_override_v1;return Promise.resolve(true);};
+    fw.kgNowRefreshLine=function(){};
+    function evOf(id,rows,extra){ var ev={id:id,date:"2026-12-19",description:JSON.stringify({rows:rows})}; Object.assign(ev,extra||{}); return ev; }
+    function last(ev){ var ss=fw.kgNowSlots(ev); return ss[ss.length-1]; }
+    delete store.kg_tt_slot_cfg_v1;
+    var evF=evOf("F1",[["18:00–18:15","A"],["18:20–18:40","B"],["18:45–19:05","C"],["19:10–20:10","D"],["20:15","トリ"]]);
+    eq("v1204 final inferred median excludes outlier", [last(evF).e,last(evF).endSource], [1235,"inferred-frame"]);
+    var r=fw.kgNowPress(evF,null,1215); /* トリ開始直後 */
+    eq("v1204 final press at start", [r.override.actName,r.remaining,r.override.slotEnd], ["トリ",20,1235]);
+    r=fw.kgNowPress(evF,null,1220); ok("v1204 final mistaken ontime", r.cancelled);
+    r=fw.kgNowPress(evF,null,1220); eq("v1204 final restore exact", [r.restored,r.remaining,r.override.slotEnd], [true,15,1235]);
+    delete store.kg_now_override_v1;
+    r=fw.kgNowPress(evF,null,1240); /* 推定終了5分後 */
+    eq("v1204 final press after inferred end", [r.override.actName,r.remaining,r.override.slotEnd], ["トリ",5,1245]);
+    eq("v1204 final event end", [last(evOf("F2",[["19:00–19:20","A"],["19:20","トリ"]],{endMin:1200})).e,last(evOf("F2",[["19:00–19:20","A"],["19:20","トリ"]],{endMin:1200})).endSource], [1200,"event-end"]);
+    eq("v1204 final end row", last(evOf("F3",[["19:00–19:20","A"],["19:20","トリ"],["20:00","終演"]])).e, 1200);
+    eq("v1204 final merch boundary", last(evOf("F4",[["19:00–19:20","A"],["19:20","トリ"],["19:55","物販"]])).e, 1195);
+    eq("v1204 parallel merch does not cap final", last(evOf("F5",[["19:00–19:30","A"],["19:30","トリ"],["19:40","並行物販"]],{endMin:1230})).e, 1230);
+    store.kg_tt_slot_cfg_v1=JSON.stringify({F6:{_event:{end:"20:10",frame:25}}});
+    eq("v1204 management end priority", [last(evOf("F6",[["19:00–19:20","A"],["19:20","トリ"],["19:50","終演"]],{endMin:1180})).e,last(evOf("F6",[["19:00–19:20","A"],["19:20","トリ"]])).endSource], [1210,"management-end"]);
+    store.kg_tt_slot_cfg_v1=JSON.stringify({F7:{_event:{frame:35}}});
+    eq("v1204 configured event frame", last(evOf("F7",[["19:00–19:20","A"],["19:20","トリ"]])).e, 1195);
+    store.kg_tt_slot_cfg_v1=JSON.stringify({F8:{_event:{frame:35},1:{frame:45}}});
+    eq("v1204 configured row frame", last(evOf("F8",[["19:00–19:20","A"],["19:20","トリ"]])).e, 1205);
+    delete store.kg_tt_slot_cfg_v1;
+    var evSingle=evOf("F9",[["19:00","トリ"]]);
+    eq("v1204 single final fallback 20", [last(evSingle).e,last(evSingle).endSource], [1160,"fallback-20"]);
+    delete store.kg_now_override_v1;
+    r=fw.kgNowPress(evSingle,null,1150);
+    eq("v1204 single final mid press", [r.remaining,r.override.slotEnd], [10,1160]);
+    /* 前枠+3持ち越しでもトリ推定枠で逆算 */
+    var evCarry=evOf("F10",[["19:00–19:20","A"],["19:20","トリ"]]);
+    store.kg_now_override_v1=JSON.stringify([{eventId:"F10",row:0,stage:"",at:Date.now(),startedAt:Date.now(),frameMin:20,slotStart:1140,actName:"A",offsetMin:3,slotEnd:1163,history:true,actualEnd:1163,expiresAt:Date.now()+3600000}]);
+    r=fw.kgNowPress(evCarry,null,1170);
+    eq("v1204 final prev push carry", [r.override.actName,r.remaining,r.override.slotEnd,r.override.offsetMin], ["トリ",13,1183,3]);
+    store.kg_now_override_v1=JSON.stringify([{eventId:"F10",row:0,stage:"",at:Date.now(),startedAt:Date.now(),frameMin:20,slotStart:1140,actName:"A",offsetMin:-3,slotEnd:1157,history:true,actualEnd:1157,expiresAt:Date.now()+3600000}]);
+    r=fw.kgNowPress(evCarry,null,1170);
+    eq("v1204 final prev roll ontime", [r.remaining,r.override.slotEnd,r.override.offsetMin], [10,1180,0]);
+    /* 複数ステージ: 前枠中央値はステージ別、全体終了は最新トリだけ */
+    delete store.kg_tt_slot_cfg_v1;
+    var evM=evOf("F11",[["18:00–18:10","【Aステージ】A1"],["18:00–18:30","【Bステージ】B1"],["18:20","【Aステージ】Aトリ"],["18:40","【Bステージ】Bトリ"]],{endMin:1230});
+    var ssM=fw.kgNowSlots(evM);
+    eq("v1204 multi-stage final ends", ssM.filter(function(x){return /トリ/.test(x.act);}).map(function(x){return [x.stage,x.e,x.endSource];}),
+      [["Aステージ",1110,"inferred-frame"],["Bステージ",1230,"event-end"]]);
+    store.kg_tt_slot_cfg_v1=JSON.stringify({F11:{_event:{end:"19:20",stage:"Aステージ"}}});
+    ssM=fw.kgNowSlots(evM);
+    eq("v1204 management end assigned stage only", ssM.filter(function(x){return /トリ/.test(x.act);}).map(function(x){return [x.stage,x.e];}),
+      [["Aステージ",1160],["Bステージ",1230]]);
+    delete store.kg_tt_slot_cfg_v1;
+    eq("v1204 cross midnight explicit end", last(evOf("F12",[["23:30–23:50","A"],["23:50–0:20","トリ"]])).e, 1460);
+    store.kg_tt_slot_cfg_v1=JSON.stringify({F13:{_event:{end:"00:30"}}});
+    eq("v1204 cross midnight management end", last(evOf("F13",[["23:30–23:50","A"],["23:50","トリ"]])).e, 1470);
+    delete store.kg_tt_slot_cfg_v1;
+    /* ttNowSlots表示側も同じ終了で1件だけ */
+    var t0=html.indexOf("function ttNowSlots(ev){"), t1=html.indexOf("function ttNowLineText(info){");
+    var nowD=new Date(), nowMin=nowD.getHours()*60+nowD.getMinutes();
+    function hm(m){return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");}
+    var evT=evOf("F14",[[hm(nowMin-50)+"–"+hm(nowMin-20),"A"],[hm(nowMin-10),"トリ"]]);
+    delete store.kg_now_override_v1;
+    var ttFn=new Function("window","localStorage","todayStr","myttActsOfCached","parseDesc","descRowParts","rfTimesOf","myttStripDatePrefix","isTtNowExcludedAct",
+      html.slice(t0,t1)+"; return ttNowSlots;")(
+      fw,fl,function(){return "2026-12-19";},function(){return {};},
+      function(d){try{return JSON.parse(d);}catch(e){return null;}},
+      function(row){return {time:row[0],label:"",text:row[1],stage:""};},
+      function(x){return String(x).split(/[–-]/).map(function(y){var a=y.split(":");return (+a[0])*60+(+a[1]);});},
+      function(x){return x;},
+      function(act){return /^(終演|物販|特典会|並行物販)/.test(String(act||""));});
+    var infoT=ttFn(evT);
+    eq("v1204 ttNow final inferred one current", [infoT.list.length,infoT.list[0]&&infoT.list[0].act,infoT.list[0]&&infoT.list[0].e], [1,"トリ",nowMin+20]);
   })();
 
 console.log("v602 tests: "+pass+" passed, "+fail+" failed");

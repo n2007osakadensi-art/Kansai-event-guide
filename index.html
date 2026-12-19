@@ -3292,7 +3292,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1203';
+  window.__kgShell='v1204';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -10276,6 +10276,119 @@ function kgPickRender(q){
     if(off<0) return "巻き修正中（"+off+"分）";
     return "押し・巻き修正中";
   };
+
+  /* トリの演者で終了時間が無い場合の内部タイマー用推定。
+     掲載タイムテーブル自体は書き換えず、現在の出番・押し・巻きの計算だけに使う。
+     優先順位: 管理画面の終了時間 > 終演行 > 終演後物販等の境界行 >
+     イベント終了 > 行/イベントの尺設定 > 同ステージ前枠の中央値 > 20分。
+     複数ステージでは、全体の終了時間を早いステージのトリへそのまま当てない。 */
+  window.kgNowBoundaryKind=function(act){
+    var a=String(act||"").trim();
+    if(/並行/.test(a)) return "";
+    if(/^(終演|閉場|閉門|CLOSE|END)([\s:：]|$)/i.test(a)) return "end";
+    if(/^(物販|特典会|サイン会|握手会|チェキ会|お渡し会|終演後)/.test(a) || /(物販|特典会)$/.test(a)) return "merch";
+    if(/^(時間調整|調整時間|調整|休憩|転換|幕間|準備)/.test(a)) return "break";
+    return "";
+  };
+  window.kgNowResolveSlotEnds=function(ev, slots, boundaries, cfgEv){
+    cfgEv=cfgEv||{};
+    var cfgEvent=cfgEv._event||{};
+    function normAfter(start, value){
+      if(value==null || value==="") return null;
+      var v=Number(value);
+      if(!isFinite(v)) return null;
+      if(v<=start && start>=720 && v<720) v+=1440;
+      return (v>start && v-start<=720) ? v : null;
+    }
+    function parseClock(value){
+      if(value==null || value==="") return null;
+      if(typeof value==="number") return value;
+      var m=String(value).match(/(\d{1,2})[:：](\d{2})/);
+      return m ? (+m[1])*60+(+m[2]) : null;
+    }
+    slots.sort(function(a,b){ return a.s-b.s || a.i-b.i; });
+    var stages=[];
+    slots.forEach(function(sl){ if(stages.indexOf(sl.stage||"")<0) stages.push(sl.stage||""); });
+    var finalByStage={}, latestFinalStart=null;
+    stages.forEach(function(stage){
+      var ss=slots.filter(function(sl){ return (sl.stage||"")===stage; });
+      var fin=ss[ss.length-1];
+      if(fin){ finalByStage[stage]=fin; if(latestFinalStart==null || fin.s>latestFinalStart) latestFinalStart=fin.s; }
+    });
+    function wholeEndEligible(sl, isCfg){
+      if(finalByStage[sl.stage||""]!==sl) return false;
+      if(stages.length<=1) return true;
+      if(isCfg && cfgEvent.stage) return (sl.stage||"")===cfgEvent.stage;
+      return sl.s===latestFinalStart;
+    }
+    function boundaryAfter(sl, kinds){
+      var best=null;
+      (boundaries||[]).forEach(function(b){
+        if((b.stage||"")!==(sl.stage||"") || kinds.indexOf(b.kind)<0) return;
+        var v=normAfter(sl.s,b.s);
+        if(v!=null && (best==null || v<best)) best=v;
+      });
+      return best;
+    }
+    function inferredFrame(sl){
+      var ds=[];
+      slots.forEach(function(x){
+        if((x.stage||"")!==(sl.stage||"") || x===sl || x.s>=sl.s) return;
+        var d=null;
+        if(x.e!=null && x.e>x.s) d=x.e-x.s;
+        else {
+          var nx=null;
+          slots.forEach(function(y){ if((y.stage||"")===(x.stage||"") && y.s>x.s && (nx==null || y.s<nx)) nx=y.s; });
+          (boundaries||[]).forEach(function(b){
+            if((b.stage||"")!==(x.stage||"") || !b.kind) return;
+            var v=normAfter(x.s,b.s);
+            if(v!=null && (nx==null || v<nx)) nx=v;
+          });
+          if(nx!=null) d=nx-x.s;
+        }
+        if(d!=null && isFinite(d) && d>=1 && d<=240) ds.push(d);
+      });
+      if(!ds.length) return null;
+      ds.sort(function(a,b){ return a-b; });
+      var mid=Math.floor(ds.length/2);
+      var med=(ds.length%2)?ds[mid]:(ds[mid-1]+ds[mid])/2;
+      return Math.min(180,Math.max(1,med));
+    }
+    slots.forEach(function(sl){
+      var explicit=(sl.e!=null)?normAfter(sl.s,sl.e):null;
+      if(explicit!=null){ sl.e=explicit; sl.endSource="timetable"; return; }
+      sl.e=null;
+      var next=null;
+      slots.forEach(function(y){
+        if(y!==sl && (y.stage||"")===(sl.stage||"") && y.s>sl.s && (next==null || y.s<next)) next=y.s;
+      });
+      var rowCfg=cfgEv[sl.i]||{};
+      var cfgFrame=Number(rowCfg.frame)||Number(cfgEvent.frame)||null;
+      if(cfgFrame!=null && (!isFinite(cfgFrame) || cfgFrame<1 || cfgFrame>240)) cfgFrame=null;
+      if(next!=null){
+        var bound=boundaryAfter(sl,["end","merch","break"]);
+        var cap=(bound!=null && bound<next)?bound:next;
+        sl.e=(cfgFrame!=null && sl.s+cfgFrame<cap)?sl.s+cfgFrame:cap;
+        sl.endSource=(sl.e===cap)?(bound!=null && bound<next?"boundary":"next"):"configured-frame";
+        return;
+      }
+      var cfgEnd=wholeEndEligible(sl,true)?normAfter(sl.s,parseClock(cfgEvent.end)):null;
+      if(cfgEnd!=null){ sl.e=cfgEnd; sl.endSource="management-end"; return; }
+      var endRow=boundaryAfter(sl,["end"]);
+      if(endRow!=null){ sl.e=endRow; sl.endSource="end-row"; return; }
+      var merch=boundaryAfter(sl,["merch"]);
+      if(merch!=null){ sl.e=merch; sl.endSource="merch-row"; return; }
+      var eventEndRaw=(ev && ev.endMin!=null)?ev.endMin:null;
+      try{ if(typeof kgEndMinOn==="function" && ev && ev.date) eventEndRaw=kgEndMinOn(ev, (typeof todayStr==="function"?todayStr():ev.date)); }catch(e){}
+      var eventEnd=wholeEndEligible(sl,false)?normAfter(sl.s,eventEndRaw):null;
+      if(eventEnd!=null){ sl.e=eventEnd; sl.endSource="event-end"; return; }
+      if(cfgFrame!=null){ sl.e=sl.s+cfgFrame; sl.endSource="configured-frame"; return; }
+      var inferred=inferredFrame(sl);
+      if(inferred!=null){ sl.e=sl.s+inferred; sl.endSource="inferred-frame"; return; }
+      sl.e=sl.s+20; sl.endSource="fallback-20";
+    });
+    return slots;
+  };
   window.kgNowSlots=function(ev){
     var desc=null; try{ desc=parseDesc(ev&&ev.description); }catch(e){}
     if(!desc || !desc.rows) return [];
@@ -10286,30 +10399,26 @@ function kgPickRender(q){
         if(acts0 && Object.keys(acts0).length){ todayRows={}; Object.keys(acts0).forEach(function(k){ if(acts0[k].date===today) todayRows[String(k).split("@")[0]]=1; }); }
       }catch(e){}
     }
-    var slots=[];
+    var slots=[], boundaries=[];
     desc.rows.forEach(function(row,i){
       if(todayRows && !todayRows[i]) return;
       var pp=descRowParts(row); if(!pp) return;
       var ts=rfTimesOf(pp.time); if(!ts.length) return;
       var act=myttStripDatePrefix(((pp.label&&pp.text)?(pp.label+" "+pp.text):(pp.text||pp.label||"")).trim()).replace(/^【[^】]+】\s*/,"");
-      if(!act || (typeof isTtNowExcludedAct==="function" && isTtNowExcludedAct(act))) return;
+      if(!act) return;
+      if(typeof isTtNowExcludedAct==="function" && isTtNowExcludedAct(act)){
+        var kind=window.kgNowBoundaryKind(act);
+        if(kind) boundaries.push({i:i,s:ts[0],stage:pp.stage||"",kind:kind,act:act});
+        return;
+      }
       slots.push({i:i,s:ts[0],e:(ts.length>1?ts[1]:null),act:act,time:pp.time,stage:pp.stage||""});
     });
+    var cfgEv={};
     try{
-      var cfgEv=(JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}')[String(ev.id)]||{});
-      if(cfgEv._event && cfgEv._event.frame) slots.forEach(function(sl){ if(sl.e==null) sl.e=sl.s+(Number(cfgEv._event.frame)||0); });
-      slots.forEach(function(sl){ var c=cfgEv[sl.i]; if(c){ if(c.adj) sl.s+=Number(c.adj)||0; if(c.frame) sl.e=sl.s+(Number(c.frame)||0); } });
+      cfgEv=(JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}')[String(ev.id)]||{});
+      slots.forEach(function(sl){ var c=cfgEv[sl.i]; if(c && c.adj) sl.s+=Number(c.adj)||0; });
     }catch(e){}
-    slots.sort(function(a,b){ return a.s-b.s || a.i-b.i; });
-    for(var k=0;k<slots.length;k++){
-      if(slots[k].e==null){
-        var nx=null;
-        for(var j=k+1;j<slots.length;j++){ if((slots[j].stage||"")===(slots[k].stage||"") && slots[j].s>slots[k].s){ nx=slots[j].s; break; } }
-        slots[k].e=(nx!=null)?nx:slots[k].s+20;
-      }
-      if(slots[k].e<=slots[k].s) slots[k].e=slots[k].s+20;
-    }
-    return slots;
+    return window.kgNowResolveSlotEnds(ev, slots, boundaries, cfgEv);
   };
   /* 前枠の実績は同じoverride一覧にhistoryとして残す（nowset/nowgetで共有、
      GAS変更なし）。historyは現在の出番表示には出さず、次枠を押した時の
@@ -27106,18 +27215,29 @@ function ttNowSlots(ev){
   if(/^【中止】/.test(ev.title||"")) return out;
   var desc=parseDesc(ev.description); if(!desc || !desc.rows) return out;
   var nowD=new Date(); var now=nowD.getHours()*60+nowD.getMinutes()+nowD.getSeconds()/60;
-  var slots=[];
+  var slots=[], boundaries=[];
   desc.rows.forEach(function(row, i){
     var pp=descRowParts(row);
     var ts=rfTimesOf(pp.time); if(!ts.length) return;
     var act=myttStripDatePrefix(((pp.label&&pp.text)?(pp.label+" "+pp.text):(pp.text||pp.label)).trim());
+    var actPlain=act.replace(/^【[^】]+】\s*/,"");
+    if(isTtNowExcludedAct(actPlain)){
+      var kind=(typeof window!=="undefined" && window.kgNowBoundaryKind)?window.kgNowBoundaryKind(actPlain):"";
+      if(kind) boundaries.push({i:i,s:ts[0],stage:pp.stage||"",kind:kind,act:actPlain});
+      return;
+    }
     slots.push({i:i, s:ts[0], e:(ts.length>1?ts[1]:null), act:act, time:pp.time, stage:pp.stage||""});
   });
-  try{ var cfgAll=JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}'); var cfgEv=cfgAll[String(ev.id)]||{}; if(cfgEv._event){ if(cfgEv._event.end){ var em=String(cfgEv._event.end).match(/(\d{1,2}):(\d{2})/); if(em) ev=Object.assign({},ev,{endMin:parseInt(em[1],10)*60+parseInt(em[2],10)}); } if(cfgEv._event.frame) slots.forEach(function(sl){ if(sl.e==null) sl.e=sl.s+(Number(cfgEv._event.frame)||0); }); } slots.forEach(function(sl){ var c=cfgEv[sl.i]; if(c){ if(c.adj) sl.s+=Number(c.adj)||0; if(c.frame) sl.e=sl.s+(Number(c.frame)||0); } }); }catch(e){}
-  for(var k=0;k<slots.length;k++){
-    if(slots[k].e==null){
-      var nx=(k+1<slots.length)?slots[k+1].s:null;
-      slots[k].e=(nx!=null && nx>slots[k].s)?nx:((ev.endMin!=null && ev.endMin>slots[k].s)?ev.endMin:Math.min(slots[k].s+((k>0&&slots[k].s>slots[k-1].s)?Math.min(slots[k].s-slots[k-1].s,60):20), 24*60));
+  var cfgEv={};
+  try{ var cfgAll=JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}'); cfgEv=cfgAll[String(ev.id)]||{}; slots.forEach(function(sl){ var c=cfgEv[sl.i]; if(c && c.adj) sl.s+=Number(c.adj)||0; }); }catch(e){}
+  if(typeof window!=="undefined" && window.kgNowResolveSlotEnds){
+    window.kgNowResolveSlotEnds(ev, slots, boundaries, cfgEv);
+  }else{
+    for(var k=0;k<slots.length;k++){
+      if(slots[k].e==null || slots[k].e<=slots[k].s){
+        var nx=(k+1<slots.length)?slots[k+1].s:null;
+        slots[k].e=(nx!=null && nx>slots[k].s)?nx:((ev.endMin!=null && ev.endMin>slots[k].s)?ev.endMin:slots[k].s+20);
+      }
     }
   }
   /* v1197: 押し・巻きは対象枠だけを置き換える。次枠はオンタイムへ戻る。 */
