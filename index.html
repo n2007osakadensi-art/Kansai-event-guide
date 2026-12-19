@@ -3292,7 +3292,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1197';
+  window.__kgShell='v1198';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -10186,12 +10186,17 @@ function kgPickRender(q){
      調整対象と保存対象を別々に読み直していたため、+1/-1が保存されず
      何も起きなかった。ランチャーとタイムテーブル管理で同じ処理を使う。 */
   window.kgNowMin=function(){ var d=new Date(); return d.getHours()*60+d.getMinutes()+d.getSeconds()/60; };
+  window.kgNowIsActive=function(o, now){
+    if(!o || o.history || !o.startedAt) return false;
+    var n=(now!=null?now:window.kgNowMin());
+    return o.slotEnd!=null ? n<o.slotEnd : Date.now()-o.startedAt < (o.frameMin||20)*60000;
+  };
   window.kgNowActive=function(evId, stage){
     var now=window.kgNowMin();
     return window.kgNowList().filter(function(o){
-      if(!o || String(o.eventId)!==String(evId) || !o.startedAt) return false;
+      if(!o || String(o.eventId)!==String(evId)) return false;
       if(stage!==undefined && stage!==null && (o.stage||"")!==stage) return false;
-      return o.slotEnd!=null ? now<o.slotEnd : Date.now()-o.startedAt < (o.frameMin||20)*60000;
+      return window.kgNowIsActive(o, now);
     });
   };
   window.kgNowLabel=function(o){
@@ -10235,10 +10240,54 @@ function kgPickRender(q){
     }
     return slots;
   };
+  /* 前枠の実績は同じoverride一覧にhistoryとして残す（nowset/nowgetで共有、
+     GAS変更なし）。historyは現在の出番表示には出さず、次枠を押した時の
+     逆算だけに使う。通常の巻きは転換・時間調整で吸収され次枠オンタイム。
+     大きく巻いた／押した時の進行調整はタイムテーブル管理側の担当で、
+     ここでは押下計算だけを行う（2026-12-19 Kota指示）。 */
+  window.kgNowSlotOverride=function(list, ev, stage, slot){
+    var hit=null;
+    (list||[]).forEach(function(o){
+      if(!o || String(o.eventId)!==String(ev.id) || (o.stage||"")!==stage || !o.startedAt) return;
+      if(o.expiresAt && Date.now()>o.expiresAt) return;
+      var actName=String(o.actName||"").replace(/^【[^】]+】\s*/,"");
+      var match=(o.row!=null && o.row===slot.i) ||
+        ((o.slotStart==null || o.slotStart===slot.s) && (!actName || actName===slot.act));
+      if(match && (!hit || (o.at||o.startedAt||0)>=(hit.at||hit.startedAt||0))) hit=o;
+    });
+    return hit;
+  };
+  window.kgNowEffectiveSlots=function(ev, stage, slots, list){
+    var ss=(slots||window.kgNowSlots(ev)).filter(function(sl){ return (sl.stage||"")===stage; });
+    var prev=null;
+    ss.forEach(function(sl){
+      var own=window.kgNowSlotOverride(list, ev, stage, sl);
+      var carry=0, prevOffset=null;
+      if(prev){
+        prevOffset=prev.effOffset;
+        /* 前の押し分だけを持ち越す。転換・休憩等の空きで吸収できる分は消え、
+           巻き（負）は持ち越さない。 */
+        carry=Math.max(0, prev.effOffset-(sl.s-prev.e));
+      }
+      var effOffset=carry;
+      if(own){
+        effOffset=(own.slotEnd!=null ? own.slotEnd-sl.e : (Number(own.offsetMin)||0));
+      }
+      sl.carryMin=carry;
+      sl.prevOffsetMin=prevOffset;
+      sl.effOffset=effOffset;
+      sl.actualStart=sl.s+effOffset;
+      sl.actualEnd=(own && own.slotEnd!=null) ? own.slotEnd : sl.e+effOffset;
+      sl.ownOverride=own||null;
+      prev=sl;
+    });
+    return ss;
+  };
   window.kgNowCandidates=function(ev, preferredStage, nowOpt){
     if(!ev) return [];
     var now=(nowOpt!=null?nowOpt:window.kgNowMin());
     var slots=window.kgNowSlots(ev);
+    var list=window.kgNowList();
     var stages=[];
     slots.forEach(function(sl){ if(stages.indexOf(sl.stage||"")<0) stages.push(sl.stage||""); });
     var pref=preferredStage;
@@ -10248,24 +10297,25 @@ function kgPickRender(q){
     if(pref) stages=stages.filter(function(st){ return st===pref; });
     var out=[];
     stages.forEach(function(stage){
-      var ss=slots.filter(function(sl){ return (sl.stage||"")===stage; });
-      var active=window.kgNowList().filter(function(o){
-        return o && String(o.eventId)===String(ev.id) && (o.stage||"")===stage && o.startedAt &&
-          (o.slotEnd!=null ? now<o.slotEnd : Date.now()-o.startedAt < (o.frameMin||20)*60000);
-      })[0];
-      var slot=null;
-      if(active){
-        slot=ss.filter(function(sl){
-          var actName=String(active.actName||"").replace(/^【[^】]+】\s*/,"");
-          return (active.slotStart==null || sl.s===active.slotStart) && (!actName || sl.act===actName);
-        })[0] || ss.filter(function(sl){ return sl.i===active.row; })[0] || null;
+      var ss=window.kgNowEffectiveSlots(ev, stage, slots, list);
+      var active=null, slot=null;
+      ss.forEach(function(sl){
+        if(sl.ownOverride && window.kgNowIsActive(sl.ownOverride, now)){ active=sl.ownOverride; slot=sl; }
+      });
+      if(!slot){
+        ss.forEach(function(sl){
+          if(now>=sl.actualStart && now<sl.actualEnd) slot=sl;
+        });
       }
-      if(!slot) slot=ss.filter(function(sl){ return now>=sl.s && now<sl.e; })[0] || null;
       if(!slot){
         var prev=null, next=null;
-        ss.forEach(function(sl){ if(sl.e<=now) prev=sl; if(!next && sl.s>now) next=sl; });
-        if(prev && now-prev.e<=Math.max(1,prev.e-prev.s)) slot=prev;
+        ss.forEach(function(sl){
+          if(sl.actualEnd<=now) prev=sl;
+          if(!next && sl.actualStart>now) next=sl;
+        });
+        if(prev && now-prev.actualEnd<=Math.max(1,prev.e-prev.s) && (!next || now<next.actualStart)) slot=prev;
         else if(next) slot=next;
+        else if(prev) slot=prev;
       }
       if(slot) out.push({stage:stage,slot:slot,active:active||null});
     });
@@ -10278,12 +10328,39 @@ function kgPickRender(q){
     if(cand.length>1) return {ok:false,needStage:true,candidates:cand,msg:"調整するステージを選んでください"};
     var slot=cand[0].slot, stage=cand[0].stage||"";
     var frame=Math.max(1,slot.e-slot.s);
-    /* 終了時刻を過ぎていても終わっていない枠は、オーバー分だけ残りを戻す。
-       終了前は押した時刻から枠の尺を数える。次の枠へずれは持ち越さない。 */
-    var remaining=(now>slot.e)?Math.min(frame,now-slot.e):frame;
-    var slotEnd=now+remaining;
+    var remaining, slotEnd, actualStart, offsetMin;
+    if(cand[0].active && cand[0].active.slotEnd!=null && now<cand[0].active.slotEnd){
+      /* 調整中に演奏途中で押し直しても尺を数え直さない。 */
+      slotEnd=cand[0].active.slotEnd;
+      remaining=slotEnd-now;
+      actualStart=slotEnd-frame;
+      offsetMin=Math.round(slotEnd-slot.e);
+    }else if(now<slot.s && now<slot.actualStart){
+      /* 大きく空いて実際に前倒しで始まった場合だけ、押した時刻を実開始とする。
+         通常の巻きでは次枠はオンタイム開始で、ここには来ない想定。 */
+      actualStart=now;
+      remaining=frame;
+      slotEnd=now+frame;
+      offsetMin=Math.round(slotEnd-slot.e);
+    }else if(now<=slot.actualEnd){
+      /* 演奏中の押下: 終了予定（予定終了＋前の押し持ち越し）から逆算する。
+         例 Aが+3分押し、B予定14:20-14:40を14:30に押すと実開始14:23、
+         終了予定14:43、残り13分。持ち越しが無ければ予定終了まで。 */
+      actualStart=slot.actualStart;
+      slotEnd=slot.actualEnd;
+      remaining=Math.max(0,slotEnd-now);
+      offsetMin=Math.round(slotEnd-slot.e);
+    }else{
+      /* 終了予定を過ぎても終わっていない枠は、オーバー分だけ残りを戻す。 */
+      remaining=Math.min(frame,now-slot.actualEnd);
+      slotEnd=now+remaining;
+      actualStart=slotEnd-frame;
+      offsetMin=Math.round(slotEnd-slot.e);
+    }
     var ov={eventId:String(ev.id),row:slot.i,stage:stage,at:Date.now(),startedAt:Date.now(),
-      frameMin:frame,slotStart:slot.s,actName:slot.act,offsetMin:Math.round(slotEnd-slot.e),slotEnd:slotEnd};
+      frameMin:frame,slotStart:slot.s,actualStart:actualStart,actName:slot.act,
+      prevOffsetMin:(slot.prevOffsetMin!=null?Math.round(slot.prevOffsetMin):null),
+      carryMin:Math.round(slot.carryMin||0),offsetMin:offsetMin,slotEnd:slotEnd};
     var list=window.kgNowList().filter(function(o){ return o && !(String(o.eventId)===String(ev.id) && (o.stage||"")===stage); });
     list.push(ov);
     window.kgNowSave(list);
@@ -10296,10 +10373,9 @@ function kgPickRender(q){
     var list=window.kgNowList();
     var hit=null;
     list.forEach(function(o){
-      if(!o || String(o.eventId)!==String(ev.id) || !o.startedAt) return;
+      if(!o || String(o.eventId)!==String(ev.id)) return;
       if(stageOpt!==undefined && stageOpt!==null && (o.stage||"")!==stageOpt) return;
-      var active=o.slotEnd!=null ? now<o.slotEnd : Date.now()-o.startedAt < (o.frameMin||20)*60000;
-      if(active) hit=o;
+      if(window.kgNowIsActive(o, now)) hit=o;
     });
     if(!hit) return {ok:false,msg:"時間修正中ではありません"};
     if(!delta){
@@ -10311,11 +10387,21 @@ function kgPickRender(q){
     hit.offsetMin=(Number(hit.offsetMin)||0)+delta;
     if(hit.slotEnd!=null) hit.slotEnd+=delta;
     hit.at=Date.now();
-    if(hit.offsetMin===0 || (hit.slotEnd!=null && hit.slotEnd<=now)){
+    if(hit.offsetMin===0){
       list=list.filter(function(o){ return o!==hit; });
       window.kgNowSave(list);
       if(window.kgNowRefreshLine) window.kgNowRefreshLine();
       return {ok:true,msg:"オンタイムに戻しました"};
+    }
+    if(hit.slotEnd!=null && hit.slotEnd<=now){
+      /* 実終了としてhistoryに残し、次枠押下時の持ち越し計算に使う。 */
+      hit.history=true;
+      hit.actualEnd=hit.slotEnd;
+      hit.historyAt=Date.now();
+      hit.expiresAt=Date.now()+4*60*60*1000;
+      window.kgNowSave(list);
+      if(window.kgNowRefreshLine) window.kgNowRefreshLine();
+      return {ok:true,override:hit,msg:"時間修正を終了しました"};
     }
     window.kgNowSave(list);
     if(window.kgNowRefreshLine) window.kgNowRefreshLine();
@@ -10392,8 +10478,22 @@ function kgPickRender(q){
       var ovC=JSON.parse(localStorage.getItem('kg_now_override_v1')||'null');
       var ovArr=Array.isArray(ovC)?ovC:(ovC?[ovC]:[]);
       var nowMinC=(function(){var _d=new Date();return _d.getHours()*60+_d.getMinutes()+_d.getSeconds()/60;})();
-      var keptC=ovArr.filter(function(o){ return o && (o.slotEnd!=null ? nowMinC<o.slotEnd : Date.now()-o.startedAt < (o.frameMin||20)*60000); });
-      if(keptC.length!==ovArr.length){ if(window.kgNowSave) window.kgNowSave(keptC); else if(keptC.length) localStorage.setItem('kg_now_override_v1', JSON.stringify(keptC)); else localStorage.removeItem('kg_now_override_v1'); } /* 期限切れはサーバー側も消す。端末だけ消すとnowgetで復活し詳細が再描画され続けた */
+      var keptC=[]; var changedC=false;
+      ovArr.forEach(function(o){
+        if(!o || !o.startedAt){ changedC=true; return; }
+        if(o.history){
+          if(o.expiresAt && Date.now()>o.expiresAt){ changedC=true; return; }
+          keptC.push(o); return;
+        }
+        var activeC=o.slotEnd!=null ? nowMinC<o.slotEnd : Date.now()-o.startedAt < (o.frameMin||20)*60000;
+        if(activeC){ keptC.push(o); return; }
+        changedC=true;
+        if((Number(o.offsetMin)||0)!==0 && o.slotEnd!=null){
+          o.history=true; o.actualEnd=o.slotEnd; o.historyAt=Date.now(); o.expiresAt=Date.now()+4*60*60*1000;
+          keptC.push(o);
+        }
+      });
+      if(changedC){ if(window.kgNowSave) window.kgNowSave(keptC); else if(keptC.length) localStorage.setItem('kg_now_override_v1', JSON.stringify(keptC)); else localStorage.removeItem('kg_now_override_v1'); } /* 期限切れはサーバー側も消す。端末だけ消すとnowgetで復活し詳細が再描画され続けた */
     }catch(e){}
     try{ if(window.innerWidth<1200 && location.hash) localStorage.setItem('kg_last_page_v1', location.hash); }catch(e){}
     try{
@@ -16312,7 +16412,7 @@ if(!pp.time &&!pp.label && tx && (/^【.+】$/.test(tx) || (!ma && tx.length<=24
 tx=myttStripDatePrefix(tx);
 var kgNowOv=null; try{ kgNowOv=JSON.parse(localStorage.getItem('kg_now_override_v1')||'null'); }catch(e){}
 var kgNowOvList=Array.isArray(kgNowOv)?kgNowOv:(kgNowOv?[kgNowOv]:[]);
-var kgNowOvHit=kgNowOvList.filter(function(o){ return o && String(o.eventId)===String(ev.id); });
+var kgNowOvHit=kgNowOvList.filter(function(o){ return o && !o.history && String(o.eventId)===String(ev.id) && o.startedAt && (o.slotEnd!=null ? (function(){var _d=new Date();return _d.getHours()*60+_d.getMinutes()+_d.getSeconds()/60;})()<o.slotEnd : Date.now()-o.startedAt < (o.frameMin||20)*60000); });
 var kgIsNow = kgNowOvHit.length ? kgNowOvHit.some(function(o){ return o.row===ri; }) : !!nowInfo.rows[ri];
 var kgAdminNow=false; try{ kgAdminNow=localStorage.getItem('kg_admin_mode_v1')==='1'; }catch(e){}
 return '<div class="tt-row'+(kgIsNow?" now":"")+(mpk?" picked":"")+'" data-tt-row="'+ri+'"><span class="tt-time">'+esc(pp.time||"")+'</span><span>'+ttLinkNamesHTML(ev, tx)+'<span class="tt-now-badge">現在の出番</span></span>'+(ma?'<button type="button" class="tt-add'+(mpk?" on":"")+'" data-mytt-add="'+ri+'">'+(mpk?"✓ マイTT":"＋ マイTT")+'</button>':"")+'</div>';
@@ -16868,7 +16968,7 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
     var nowInfo=ttNowSlots(ev);
     var kgOv=null; try{ kgOv=JSON.parse(localStorage.getItem('kg_now_override_v1')||'null'); }catch(e){}
     var kgOvList=Array.isArray(kgOv)?kgOv:(kgOv?[kgOv]:[]);
-    var kgOvHit=null; kgOvList.forEach(function(o){ if(o && String(o.eventId)===String(ev.id)) kgOvHit=o; });
+    var kgOvHit=null; kgOvList.forEach(function(o){ if(o && !o.history && String(o.eventId)===String(ev.id) && o.startedAt && (o.slotEnd!=null ? (function(){var _d=new Date();return _d.getHours()*60+_d.getMinutes()+_d.getSeconds()/60;})()<o.slotEnd : Date.now()-o.startedAt < (o.frameMin||20)*60000)) kgOvHit=o; });
     var kgOff=kgOvHit?(kgOvHit.offsetMin||0):0;
     var kgAdmin=false; try{ kgAdmin=localStorage.getItem('kg_admin_mode_v1')==='1'; }catch(e){}
     descHTML=(prefs.detailTtOff? "" : '<div class="tt-now-line on" id="ttNowLine">'+(nowInfo.list.length?esc(ttNowLineText(nowInfo).replace('ただいま出演中','現在の出番')):'現在の出番：—')+(kgOff?'（'+(kgOff>0?kgOff+'分押し':(-kgOff)+'分巻き')+'）':'')+' <span id="kgTtTimer"></span>'+'</div>'
@@ -26867,7 +26967,7 @@ function kgNowOverrideFor(evId){
     var nowD=new Date(), nowMin=nowD.getHours()*60+nowD.getMinutes();
     var hit=null;
     list.forEach(function(ov){
-      if(!ov || String(ov.eventId)!==String(evId) || !ov.startedAt) return;
+      if(!ov || ov.history || String(ov.eventId)!==String(evId) || !ov.startedAt) return;
       var active=ov.slotEnd!=null ? nowMin<ov.slotEnd : Date.now()-ov.startedAt < (ov.frameMin||20)*60000;
       if(active && (!hit || (ov.startedAt||0)>=(hit.startedAt||0))) hit=ov;
     });
@@ -26918,7 +27018,7 @@ function ttNowSlots(ev){
     var ov0=JSON.parse(localStorage.getItem('kg_now_override_v1')||'null');
     var ovList=Array.isArray(ov0)?ov0:(ov0?[ov0]:[]);
     ovList.forEach(function(ov){
-      if(!ov || String(ov.eventId)!==String(ev.id) || !ov.startedAt || ov.row==null || ov.row<0) return;
+      if(!ov || ov.history || String(ov.eventId)!==String(ev.id) || !ov.startedAt || ov.row==null || ov.row<0) return;
       var active=ov.slotEnd!=null ? now<ov.slotEnd : Date.now()-ov.startedAt < (ov.frameMin||20)*60000;
       if(!active) return;
       /* TT更新時の再照合（v1024）: 時刻+出演者名が合う枠を探し、
