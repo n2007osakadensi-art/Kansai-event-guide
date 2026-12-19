@@ -3292,7 +3292,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1189';
+  window.__kgShell='v1190';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -13416,6 +13416,7 @@ function renderInner(){
     soundInfo={split:0, total:sndR.list.length};
     list=sndR.list;
   }
+  if(typeof prefs!=="undefined" && typeof kgPeriodGroupList==="function") list=kgPeriodGroupList(list, prefs.periodStyle==="split" ? "split" : "single");
   if(typeof prefs!=="undefined" && prefs.periodStyle==="split") list=expandSplitDays(list);
   if(typeof prefs!=="undefined" && prefs.partStyle==="merge") list=kgPartMergeList(list);
   else if(typeof prefs!=="undefined" && prefs.partStyle==="split") list=kgPartSplitList(list);
@@ -14850,6 +14851,49 @@ function synthDayTimeEvents(ev){
     return copy;
   });
 }
+/* ===== 期間親掲載＋日別掲載の切り替え・分割（v1190、Kota指示） =====
+   デュオこうべクリスマス型: 期間親掲載（date〜dateEnd）と、関連で
+   結ばれた日別・プログラム別掲載が併存する形。FM802型（期間1件＋
+   日付行）と同じく、詳細では日付・プログラムを切り替えられ、一覧は
+   設定 periodStyle で「まとめる＝親1件」「日ごとに分ける＝日別掲載」
+   に出し分ける。親・日別どちらか一方しか一覧に無いとき（検索・日付
+   絞り込み）は、ある方をそのまま出す（消さない） */
+/* KG-PERIOD-GROUP-BEGIN */
+function kgPeriodDayRecords(parent){
+  if(!parent || !parent.dateEnd || parent.dateEnd<=parent.date) return [];
+  if(typeof relatedEventsOf!=="function") return [];
+  return relatedEventsOf(parent).filter(function(e2){
+    return e2 && String(e2.id)!==String(parent.id) && e2.date>=parent.date && e2.date<=parent.dateEnd
+      && !(e2.dateEnd && e2.dateEnd>e2.date);
+  });
+}
+function kgPeriodParentOf(ev){
+  if(!ev || (ev.dateEnd && ev.dateEnd>ev.date)) return null;
+  if(typeof relatedEventsOf!=="function") return null;
+  var cand=relatedEventsOf(ev).filter(function(e2){
+    return e2 && e2.dateEnd && e2.dateEnd>e2.date && ev.date>=e2.date && ev.date<=e2.dateEnd;
+  });
+  for(var i=0;i<cand.length;i++){
+    if(kgPeriodDayRecords(cand[i]).length>=2) return cand[i];
+  }
+  return null;
+}
+function kgPeriodGroupList(list, style){
+  if(!Array.isArray(list) || !list.length) return list;
+  var inList={}; list.forEach(function(ev){ if(ev) inList[String(ev.id)]=ev; });
+  var parentIds={}, dayIds={};
+  list.forEach(function(ev){
+    if(!ev) return;
+    if(ev.dateEnd && ev.dateEnd>ev.date){
+      var days=kgPeriodDayRecords(ev).filter(function(d){ return inList[String(d.id)]; });
+      if(days.length>=2){ parentIds[String(ev.id)]=1; days.forEach(function(d){ dayIds[String(d.id)]=1; }); }
+    }
+  });
+  if(!Object.keys(parentIds).length) return list;
+  if(style==="split") return list.filter(function(ev){ return !parentIds[String(ev.id)]; });
+  return list.filter(function(ev){ return !dayIds[String(ev.id)]; });
+}
+/* KG-PERIOD-GROUP-END */
 function dayEventsOf(ev){
   if(!ev) return [];
   var mode=(typeof prefs!=="undefined" && prefs && prefs.periodDateRows) || "legacy";
@@ -14858,6 +14902,12 @@ function dayEventsOf(ev){
   if(ev._dayEvs!==undefined && ev._dayEvsMode===dkey) return ev._dayEvs;
   if(dsm==="single"){ ev._dayEvs=[]; ev._dayEvsMode=dkey; return ev._dayEvs; }
   if(!ev.dateEnd || ev.dateEnd<=ev.date){
+    var kgParent=(typeof kgPeriodParentOf==="function")? kgPeriodParentOf(ev) : null;
+    if(kgParent){
+      var pout=kgPeriodDayRecords(kgParent);
+      pout.sort(function(a,b){ if(a.date!==b.date) return a.date<b.date?-1:1; var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin; return as-bs; });
+      if(pout.length>=2){ ev._dayEvs=pout; ev._dayEvsMode=dkey; return ev._dayEvs; }
+    }
     var sout=seriesDayEvents(ev);
     if(!sout.length) sout=nmbTheaterDayEvents(ev);
     ev._dayEvs=sout; ev._dayEvsMode=dkey; return ev._dayEvs;
@@ -15968,8 +16018,9 @@ function daySwitchHTML(ev, lp){
       var tm=d2.startMin!=null? minToTime(d2.startMin) : ((String(d2.timeLabel||"").match(/\d{1,2}[:：]\d{2}/)||[""])[0].replace("：",":"));
       return fmtDate(d2.date)+(tm?" "+tm:"")+(d2.title?" "+d2.title:"");
     }
-    return fmtDate(d2.date);
-  } /* タブ・リスト・ドロップダウンとも日付だけ（v1099）。NMB48は同日複数公演を区別するため時刻・公演名も付ける（v1149） */
+    var sameDate=days.filter(function(x){ return x.date===d2.date; }).length>1;
+    return fmtDate(d2.date)+((sameDate && d2.title)? " "+d2.title : "");
+  } /* タブ・リスト・ドロップダウンとも日付だけ（v1099）。NMB48は同日複数公演を区別するため時刻・公演名も付ける（v1149）。同日に複数プログラムがある日も公演名を付ける（v1190） */
   var ctl="";
   if(style==="dropdown"){
     ctl='<select id="kgDaySel" style="width:100%;min-height:44px;font-size:14px"><option value="">まとめ（全日程）</option>'+days.map(function(d2){
