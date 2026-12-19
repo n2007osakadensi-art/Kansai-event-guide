@@ -3292,7 +3292,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1209';
+  window.__kgShell='v1210';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -9468,7 +9468,15 @@ function kgNowStartBlocked(ev){
   var now=new Date();
   var today=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
   if(String(ev.date||"")>today) return true;
-  if(String(ev.dateEnd||ev.date||"")<today) return true; /* 過去日は不可（v1024） */
+  if(String(ev.dateEnd||ev.date||"")<today){
+    /* 日付跨ぎ公演は翌0時台も押せる。終了24時超の枠がある場合だけ許可 */
+    try{
+      var _desc=parseDesc(ev.description), _cross=false;
+      if(_desc&&_desc.rows)_desc.rows.forEach(function(row){var _ts=rfTimesOf(descRowParts(row).time);if(_ts.length>1&&_ts[0]>=720&&_ts[1]<_ts[0]&&now.getHours()*60+now.getMinutes()<_ts[1])_cross=true;});
+      if(!_cross) return true;
+      return false;
+    }catch(e){ return true; }
+  }
   /* 開場では押せない。開演（トップバッター）から（2026-12-11 Kota指示） */
   var start=null;
   var tl=String(ev.timeLabel||"");
@@ -10254,6 +10262,14 @@ function kgPickRender(q){
      調整対象と保存対象を別々に読み直していたため、+1/-1が保存されず
      何も起きなかった。ランチャーとタイムテーブル管理で同じ処理を使う。 */
   window.kgNowMin=function(){ var d=new Date(); return d.getHours()*60+d.getMinutes()+d.getSeconds()/60; };
+  window.kgNowNormMin=function(ev, now, slots){
+    var n=(now!=null?now:window.kgNowMin());
+    if(n>=720) return n;
+    var ss=slots||(ev&&window.kgNowSlots?window.kgNowSlots(ev):[]);
+    var maxE=0; (ss||[]).forEach(function(sl){ if(sl.e!=null && sl.e>maxE) maxE=sl.e; });
+    /* 日付跨ぎ枠（終了24時超）は深夜0時台の現在時刻を+1440して同じ軸で比べる */
+    return (maxE>1440 && n+1440<=maxE+240) ? n+1440 : n;
+  };
   window.kgNowIsActive=function(o, now){
     if(!o || o.history || !o.startedAt) return false;
     var n=(now!=null?now:window.kgNowMin());
@@ -10265,6 +10281,7 @@ function kgPickRender(q){
     try{
       if(typeof allEvents!=="undefined") ev=allEvents.find(function(x){ return String(x.id)===String(evId); })||null;
       if(ev && window.kgNowSlots) slots=window.kgNowSlots(ev);
+      if(window.kgNowNormMin) now=window.kgNowNormMin(ev, now, slots);
     }catch(e){}
     return window.kgNowList().filter(function(o){
       if(!o || String(o.eventId)!==String(evId)) return false;
@@ -10507,10 +10524,12 @@ function kgPickRender(q){
          現在を選ぶため、ここで止めないと終わった演者が残る */
       if(own && !own.history && window.kgNowOverrideStale(own, sl, ss, nowOpt!=null?nowOpt:window.kgNowMin())) own=null;
       var carry=0, prevOffset=null;
-      if(prev){
+      if(prev && prev.ownOverride){
+        /* 持ち越しは実績（押下/history）のある枠から直後1枠だけ。
+           持ち越しを受けた枠が未押下のまま次々へ連鎖すると、1回の押しで
+           以後全部がずれ続けて「次枠はオンタイム」に反する。直後枠を
+           途中押下すれば、その実績からさらに次枠へ持ち越す。 */
         prevOffset=prev.effOffset;
-        /* 前の押し分だけを持ち越す。転換・休憩等の空きで吸収できる分は消え、
-           巻き（負）は持ち越さない。 */
         carry=Math.max(0, prev.effOffset-(sl.s-prev.e));
       }
       var effOffset=carry;
@@ -10529,8 +10548,8 @@ function kgPickRender(q){
   };
   window.kgNowCandidates=function(ev, preferredStage, nowOpt){
     if(!ev) return [];
-    var now=(nowOpt!=null?nowOpt:window.kgNowMin());
     var slots=window.kgNowSlots(ev);
+    var now=window.kgNowNormMin(ev,(nowOpt!=null?nowOpt:window.kgNowMin()),slots);
     var list=window.kgNowList();
     var stages=[];
     slots.forEach(function(sl){ if(stages.indexOf(sl.stage||"")<0) stages.push(sl.stage||""); });
@@ -10548,8 +10567,10 @@ function kgPickRender(q){
            && !window.kgNowOverrideStale(sl.ownOverride, sl, ss, now)){ active=sl.ownOverride; slot=sl; }
       });
       if(!slot){
+        /* 見えない調整・持ち越しで次枠開始と重なっても、終わっていない
+           先の枠が現在。後始まり枠で上書きすると調整中の演者が消える */
         ss.forEach(function(sl){
-          if(now>=sl.actualStart && now<sl.actualEnd) slot=sl;
+          if(!slot && now>=sl.actualStart && now<sl.actualEnd) slot=sl;
         });
       }
       if(!slot){
@@ -10562,16 +10583,17 @@ function kgPickRender(q){
         else if(next) slot=next;
         else if(prev) slot=prev;
       }
-      if(slot) out.push({stage:stage,slot:slot,active:active||null});
+      if(slot) out.push({stage:stage,slot:slot,active:active||null,beforeStart:(!active && ss.length && slot===ss[0] && now<slot.actualStart)});
     });
     return out;
   };
   window.kgNowPress=function(ev, stageOpt, nowOpt){
-    var now=(nowOpt!=null?nowOpt:window.kgNowMin());
+    var now=window.kgNowNormMin(ev,(nowOpt!=null?nowOpt:window.kgNowMin()));
     var cand=window.kgNowCandidates(ev, stageOpt, now);
     if(!cand.length) return {ok:false,msg:"いまは空き時間です（出演中の枠がありません）"};
     if(cand.length>1) return {ok:false,needStage:true,candidates:cand,msg:"調整するステージを選んでください"};
     var slot=cand[0].slot, stage=cand[0].stage||"";
+    if(cand[0].beforeStart) return {ok:false,beforeStart:true,msg:"イベント開始前は押せません"};
     if(cand[0].active){
       /* 同じボタン再押下で取り消し、オンタイムへ戻す（誤押下の戻し）。
          別ボタンは作らない。誤押下時に置き換えた前枠実績があれば復元し、
@@ -10850,8 +10872,10 @@ function kgPickRender(q){
       if(!_evT) _evT=window.__kgModalEv || (typeof currentEv!=="undefined"?currentEv:null);
       if(_evT){
         var infoT=ttNowSlots(_evT);
-        var targetMin=infoT.list.length?infoT.list[0].e:(infoT.next?infoT.next.s:null);
+        var targetMin=infoT.list.length?Math.min.apply(null,infoT.list.map(function(x){return x.e;})):(infoT.next?infoT.next.s:null);
         if(targetMin!=null){
+          var _nd=new Date(), _nm=_nd.getHours()*60+_nd.getMinutes()+_nd.getSeconds()/60;
+          if(targetMin>1440 && _nm<720) targetMin-=1440;
           var endD=new Date(); endD.setHours(0,0,0,0);
           remain=endD.getTime()+targetMin*60000-Date.now();
         }
@@ -27316,7 +27340,10 @@ function ttNowSlots(ev){
   if(!ev || !ev.date) return out;
   var today=todayStr();
   var lastDay=ev.dateEnd||ev.date;
-  if(today<ev.date || today>lastDay) return out;
+  var _yday=new Date(); _yday.setDate(_yday.getDate()-1);
+  var yesterday=_yday.getFullYear()+"-"+String(_yday.getMonth()+1).padStart(2,"0")+"-"+String(_yday.getDate()).padStart(2,"0");
+  var crossMidnightYesterday=(today>lastDay && lastDay===yesterday);
+  if(today<ev.date || (today>lastDay && !crossMidnightYesterday)) return out;
   var isPeriod=!!(ev.dateEnd && ev.dateEnd>ev.date);
   var todayRows=null;
   if(isPeriod){
@@ -27340,6 +27367,11 @@ function ttNowSlots(ev){
     slots.push({i:i, s:ts[0], e:(ts.length>1?ts[1]:null), act:act, time:pp.time, stage:pp.stage||""});
   });
   if(typeof window!=="undefined" && window.kgNowDedupeSlots) slots=window.kgNowDedupeSlots(slots);
+  if(crossMidnightYesterday){
+    var _maxRaw=0; slots.forEach(function(sl){ var _e=(sl.e!=null&&sl.e<=sl.s&&sl.s>=720)?sl.e+1440:sl.e; if(_e!=null&&_e>_maxRaw)_maxRaw=_e; });
+    if(_maxRaw<=1440) return out; /* 日付跨ぎ枠が無い過去日は現在にしない */
+    now+=1440;
+  }
   var cfgEv={};
   try{ var cfgAll=JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}'); cfgEv=cfgAll[String(ev.id)]||{}; slots.forEach(function(sl){ var c=cfgEv[sl.i]; var adj=c?Number(c.adj)||0:0; if(adj){ sl.hiddenAdj=adj; sl.s+=adj; if(sl.e!=null) sl.e+=adj; } }); }catch(e){}
   if(typeof window!=="undefined" && window.kgNowResolveSlotEnds){
@@ -27369,7 +27401,7 @@ function ttNowSlots(ev){
       /* 現在の出番はステージごとに1件だけ（重なる枠・並行行で多重表示しない）。
          同じステージで重なったら後から始まった枠を現在の出番とする */
       var _st=sl.stage||"";
-      out.list=out.list.filter(function(x){ if((x.stage||"")===_st){ delete out.rows[x.row]; return false; } return true; });
+      if(out.list.some(function(x){return (x.stage||"")===_st;})) return; /* 重なりは先の未終了枠を残す */
       out.rows[sl.i]=true;
       out.list.push({act:sl.act, time:sl.time, stage:sl.stage, row:sl.i, s:sl.actualStart, e:sl.actualEnd});
     }
@@ -27472,8 +27504,10 @@ function ttNowLineText(info){
   return "ただいま出演中："+info.list.map(function(x){ return x.act+(x.time?"（"+x.time+"）":""); }).join("、");
 }
 function ttNowTimerText(info){
-  var target=info && info.list && info.list.length ? info.list[0].e : (info && info.next ? info.next.s : null);
+  var target=info && info.list && info.list.length ? Math.min.apply(null,info.list.map(function(x){return x.e;})) : (info && info.next ? info.next.s : null);
   if(target==null) return "";
+  var _nowD=new Date(), _nowMin=_nowD.getHours()*60+_nowD.getMinutes()+_nowD.getSeconds()/60;
+  if(target>1440 && _nowMin<720) target-=1440;
   var endD=new Date(); endD.setHours(0,0,0,0);
   var remain=endD.getTime()+target*60000-Date.now();
   if(remain<=0) return "";
