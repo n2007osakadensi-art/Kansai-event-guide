@@ -3316,7 +3316,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1214';
+  window.__kgShell='v1215';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -10546,9 +10546,13 @@ function kgPickRender(q){
   window.kgNowSlotOverride=function(list, ev, stage, slot){
     var hit=null;
     function norm(a){ return String(a||"").replace(/^【[^】]+】\s*/,"").replace(/[（(]並行[^）)]*[）)]/g,"").replace(/\s+/g," ").trim(); }
-    (list||[]).forEach(function(o){
-      if(!o || String(o.eventId)!==String(ev.id) || (o.stage||"")!==stage || !o.startedAt) return;
-      if(o.expiresAt && Date.now()>o.expiresAt) return;
+    function visit(o){
+      if(!o || String(o.eventId)!==String(ev.id) || (o.stage||"")!==stage) return;
+      if(!o.startedAt || (o.expiresAt && Date.now()>o.expiresAt)){
+        (o._prevHistory||[]).forEach(visit);
+        if(o.undoSnapshot) (o.undoSnapshot._prevHistory||[]).forEach(visit);
+        return;
+      }
       var actMatch=!!o.actName && norm(o.actName)===norm(slot.act);
       var startMatch=o.slotStart!=null && (o.slotStart===slot.s || o.slotStart===slot.s-(slot.hiddenAdj||0));
       /* 古いrow番号だけでは別枠へ押し分を持ち越さない（TT更新・並行物販
@@ -10563,8 +10567,14 @@ function kgPickRender(q){
         if(o.slotStart!=null && o.slotStart<slot.s-_frame && !actMatch) return;
       }
       var match=(actMatch && (startMatch || o.slotStart==null)) || (startMatch && !o.actName);
-      if(match && (!hit || (o.at||o.startedAt||0)>=(hit.at||hit.startedAt||0))) hit=o;
-    });
+      if(match && (!hit || (hit.history && !o.history)
+         || (!!hit.history===!!o.history && (o.at||o.startedAt||0)>=(hit.at||hit.startedAt||0)))) hit=o;
+      /* 押下・取消・復元で前枠実績は_prevHistoryへ入れ子になる。
+         入れ子を読まないと前枠の押しが消え、次枠がオンタイム計算になる */
+      (o._prevHistory||[]).forEach(visit);
+      if(o.undoSnapshot) (o.undoSnapshot._prevHistory||[]).forEach(visit);
+    }
+    (list||[]).forEach(visit);
     return hit;
   };
   window.kgNowEffectiveSlots=function(ev, stage, slots, list, nowOpt){
@@ -10647,6 +10657,23 @@ function kgPickRender(q){
     if(cand.length>1) return {ok:false,needStage:true,candidates:cand,msg:"調整するステージを選んでください"};
     var slot=cand[0].slot, stage=cand[0].stage||"";
     if(cand[0].beforeStart) return {ok:false,beforeStart:true,msg:"イベント開始前は押せません"};
+    /* 予定では次枠が始まっているのに、前枠の修正・実績・取消スナップショットが
+       候補を占めている場合の押下は「前枠の取消」ではなく次枠への進行。
+       ここで取消にすると、押すたび前枠修正とオンタイムを行き来して
+       次枠の押し修正へ進めなくなる（2026-12-19 20:02 Kota報告） */
+    var effSlots=window.kgNowEffectiveSlots(ev, stage, window.kgNowSlots(ev), window.kgNowList(), now);
+    var schedSlot=null;
+    effSlots.forEach(function(sl){ if(now>=sl.s && now<sl.e) schedSlot=sl; });
+    function sameSlot(a,b){ return !!(a&&b&&a.i===b.i&&a.s===b.s&&a.act===b.act); }
+    var advanceFrom=null;
+    var _candOwn=cand[0].active||slot.ownOverride||null;
+    var _candEnd=_candOwn&&_candOwn.slotEnd!=null?_candOwn.slotEnd:slot.actualEnd;
+    if(schedSlot && !sameSlot(slot,schedSlot) && now>=slot.e
+       && (now-schedSlot.s)<=Math.min(3,(schedSlot.e-schedSlot.s)/4)
+       && (_candEnd-now)<=Math.min(3,(schedSlot.e-schedSlot.s)/4)){
+      advanceFrom=_candOwn;
+      slot=schedSlot; cand[0].slot=slot; cand[0].active=null;
+    }
     /* 誤オンタイム復元は候補枠ではなく修正済み終了時刻で判定する。
        押しで残した前枠を取り消すと候補は次枠へ移るため、row一致を要求すると
        復元できず次枠の新規計算になってしまう。受信が遅れてもslotEndは
@@ -10658,7 +10685,14 @@ function kgPickRender(q){
            && (o.expiresAt==null || Date.now()<=o.expiresAt)
            && (o.undoSnapshot.slotEnd==null || now<o.undoSnapshot.slotEnd)) undoHit0=o;
       });
-      if(undoHit0){
+      if(undoHit0 && schedSlot && undoHit0.undoSnapshot.slotStart!=null && undoHit0.undoSnapshot.slotStart<schedSlot.s
+         && (now-schedSlot.s)<=Math.min(3,(schedSlot.e-schedSlot.s)/4)
+         && ((undoHit0.undoSnapshot.slotEnd!=null?undoHit0.undoSnapshot.slotEnd:now)-now)<=Math.min(3,(schedSlot.e-schedSlot.s)/4)){
+        /* 次枠が始まった後の押下で前枠スナップショットを復活させない。
+           前枠実績として残し、次枠の進行として計算する */
+        advanceFrom=undoHit0.undoSnapshot;
+        slot=schedSlot; cand[0].slot=slot;
+      }else if(undoHit0){
         var snap0=undoHit0.undoSnapshot;
         snap0.at=Date.now(); /* startedAt・actualStart・slotEnd・correctedEndAtは変えない */
         var listR0=window.kgNowList().filter(function(o){ return o && !(String(o.eventId)===String(ev.id) && (o.stage||"")===stage); });
@@ -10692,11 +10726,22 @@ function kgPickRender(q){
     }
     var frame=Math.max(1,slot.e-slot.s);
     var remaining, slotEnd, actualStart, offsetMin;
+    /* 前枠実績も見えない調整も無い開始直後（3分以内）の押下は実開始の合図。
+       予定開始から押下までの遅れを消してオンタイムにせず、枠の長さで数える。
+       演奏途中（開始直後を過ぎた）押下は前枠実績から逆算する従来仕様のまま */
+    var startPress=!slot.ownOverride && slot.prevOffsetMin==null && !slot.hiddenAdj
+      && now>slot.s && now<slot.e && (now-slot.s)<=Math.min(3,frame/4);
+    var forceActualStart=!!advanceFrom || startPress;
     if(cand[0].active && cand[0].active.slotEnd!=null && now<cand[0].active.slotEnd){
       /* （再押下は上の取り消しで処理するため通常ここには来ない） */
       slotEnd=cand[0].active.slotEnd;
       remaining=slotEnd-now;
       actualStart=slotEnd-frame;
+      offsetMin=Math.round(slotEnd-slot.e);
+    }else if(forceActualStart && now<slot.e){
+      actualStart=now;
+      remaining=frame;
+      slotEnd=now+frame;
       offsetMin=Math.round(slotEnd-slot.e);
     }else if(now<slot.s && now<slot.actualStart){
       /* 大きく空いて実際に前倒しで始まった場合だけ、押した時刻を実開始とする。
@@ -10720,7 +10765,20 @@ function kgPickRender(q){
       actualStart=slotEnd-frame;
       offsetMin=Math.round(slotEnd-slot.e);
     }
-    var _prevHist=window.kgNowList().filter(function(o){ return o && o.history && String(o.eventId)===String(ev.id) && (o.stage||"")===stage; });
+    var _prevHist=[];
+    function collectHist(o){
+      if(!o) return;
+      if(o.history && !o.undoSnapshot && String(o.eventId)===String(ev.id) && (o.stage||"")===stage) _prevHist.push(o);
+      (o._prevHistory||[]).forEach(collectHist);
+      if(o.undoSnapshot) (o.undoSnapshot._prevHistory||[]).forEach(collectHist);
+    }
+    window.kgNowList().forEach(collectHist);
+    if(advanceFrom){
+      var _ah={}; for(var _k in advanceFrom) _ah[_k]=advanceFrom[_k];
+      _ah.history=true; delete _ah.undoSnapshot; delete _ah._prevHistory;
+      _prevHist.push(_ah);
+      (advanceFrom._prevHistory||[]).forEach(collectHist);
+    }
     var ov={eventId:String(ev.id),row:slot.i,stage:stage,at:Date.now(),startedAt:Date.now(),_prevHistory:_prevHist,
       frameMin:frame,slotStart:slot.s,actualStart:actualStart,actName:slot.act,
       prevOffsetMin:(slot.prevOffsetMin!=null?Math.round(slot.prevOffsetMin):null),
