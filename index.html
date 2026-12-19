@@ -3292,14 +3292,124 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1194';
-  /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
-     先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
-  window.kgIdle=function(fn,delay){
-    var run=function(){ try{ fn(); }catch(e){} };
-    var later=function(){ if(window.requestIdleCallback) requestIdleCallback(run,{timeout:2000}); else setTimeout(run,50); };
-    if(delay) setTimeout(later,delay); else later();
-  };
+  window.__kgShell='v1195';
+  /* KG-RESUME-COORDINATOR-BEGIN */
+  /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
+     独立したタイマーで、visibility/pageshow/focus/onlineが重なると
+     データ取得・画像・同期・再描画が同じ瞬間に発火していた。
+     ここではキーで重複を除き、優先度順に1件ずつ、描画と入力を
+     挟みながら流す。hidden中は保留し、復帰直後は350msだけ
+     操作を先に受け付ける。下書き保存など「隠れる瞬間に必須」の
+     処理はこのキューを通さず従来どおり即時実行する。 */
+  (function(){
+    var queue=[], seq=0, timer=null, timerDue=0, running=false, runningKey="";
+    var resumeAt=Date.now(), interactAt=0;
+    var stats={runs:0,deduped:0,maxQueue:0,totalMs:0,maxMs:0,lastKey:"",lastMs:0};
+    function now(){ return Date.now(); }
+    function schedule(ms){
+      if(running) return;
+      var due=now()+Math.max(0,ms||0);
+      if(timer && timerDue<=due) return;
+      if(timer) clearTimeout(timer);
+      timerDue=due;
+      timer=setTimeout(function(){ timer=null; timerDue=0; pump(); },Math.max(0,due-now()));
+    }
+    function pump(){
+      if(running || !queue.length || document.hidden) return;
+      queue.sort(function(a,b){
+        return (a.priority-b.priority) || (a.due-b.due) || (a.seq-b.seq);
+      });
+      var task=queue[0], n=now();
+      var wait=Math.max(0,task.due-n);
+      if(task.priority>=10) wait=Math.max(wait,resumeAt+350-n);
+      if(task.priority>=30 && task.interactionHold!==false && interactAt &&
+         n-interactAt<220 && n-task.enqueuedAt<task.maxWait){
+        wait=Math.max(wait,220-(n-interactAt));
+      }
+      if(wait>0){ schedule(wait); return; }
+      queue.shift();
+      running=true; runningKey=task.key;
+      var start=(window.performance&&performance.now)?performance.now():n;
+      var syncMs=0;
+      function finish(){
+        stats.runs++; stats.totalMs+=syncMs;
+        stats.maxMs=Math.max(stats.maxMs,syncMs);
+        stats.lastKey=task.key; stats.lastMs=syncMs;
+        running=false; runningKey="";
+        if(queue.length) schedule(syncMs>50?90:28);
+      }
+      function run(){
+        var result;
+        try{ result=task.fn(); }
+        catch(e){
+          syncMs=((window.performance&&performance.now)?performance.now():now())-start;
+          finish(); return;
+        }
+        syncMs=((window.performance&&performance.now)?performance.now():now())-start;
+        if(result && typeof result.then==="function"){
+          var done=false;
+          var cap=setTimeout(function(){ if(!done){ done=true; finish(); } },task.promiseCap||1200);
+          result.then(function(){
+            if(!done){ done=true; clearTimeout(cap); finish(); }
+          },function(){
+            if(!done){ done=true; clearTimeout(cap); finish(); }
+          });
+        }else finish();
+      }
+      if(window.requestAnimationFrame){
+        window.requestAnimationFrame(function(){ setTimeout(run,0); });
+      }else setTimeout(run,16);
+    }
+    window.kgIdle=function(fn,delay,opts){
+      if(typeof fn!=="function") return;
+      opts=opts||{};
+      var n=now(), key=opts.key?String(opts.key):("task-"+(++seq));
+      var due=n+Math.max(0,delay||0);
+      var priority=(opts.priority==null?40:opts.priority);
+      for(var i=0;i<queue.length;i++){
+        if(queue[i].key!==key) continue;
+        queue[i].fn=fn;
+        queue[i].due=Math.min(queue[i].due,due);
+        queue[i].priority=Math.min(queue[i].priority,priority);
+        if(opts.maxWait) queue[i].maxWait=opts.maxWait;
+        if(opts.promiseCap) queue[i].promiseCap=opts.promiseCap;
+        queue[i].interactionHold=opts.interactionHold;
+        stats.deduped++;
+        schedule(0);
+        return;
+      }
+      queue.push({
+        key:key, fn:fn, due:due, enqueuedAt:n, seq:++seq,
+        priority:priority, maxWait:opts.maxWait||2500,
+        interactionHold:opts.interactionHold, promiseCap:opts.promiseCap
+      });
+      if(queue.length>stats.maxQueue) stats.maxQueue=queue.length;
+      schedule(0);
+    };
+    window.kgResumeStats=function(){
+      return {
+        runs:stats.runs, deduped:stats.deduped, maxQueue:stats.maxQueue,
+        pending:queue.length, running:runningKey||"",
+        totalMs:Math.round(stats.totalMs), maxMs:Math.round(stats.maxMs),
+        lastKey:stats.lastKey, lastMs:Math.round(stats.lastMs)
+      };
+    };
+    function resumed(){
+      resumeAt=now();
+      if(timer){ clearTimeout(timer); timer=null; timerDue=0; }
+      schedule(350);
+    }
+    document.addEventListener('visibilitychange',function(){
+      if(document.hidden){
+        if(timer){ clearTimeout(timer); timer=null; timerDue=0; }
+      }else resumed();
+    });
+    window.addEventListener('pageshow',resumed);
+    ['pointerdown','keydown','touchstart','wheel','scroll'].forEach(function(type){
+      window.addEventListener(type,function(){ interactAt=now(); },{passive:true});
+    });
+  })();
+  /* KG-RESUME-COORDINATOR-END */
 window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kgErrors.push(String(e.message||e.type)+' @'+new Date().toLocaleTimeString());if(window.__kgErrors.length>20)window.__kgErrors.shift();}catch(x){}});
   var st=read()||{};
   var prevBusy0=''; try{ prevBusy0=localStorage.getItem('kg_busy_v1')||''; }catch(e){}
@@ -8388,9 +8498,9 @@ async function stampRetryPending(){
   }
   }finally{ stampRetryBusy=false; }
 }
-if(document.addEventListener) document.addEventListener("visibilitychange", function(){ if(!document.hidden) window.kgIdle(stampRetryPending,1200); });
-if(window.addEventListener){ window.addEventListener("focus", function(){ window.kgIdle(stampRetryPending,1200); }); window.addEventListener("online", function(){ window.kgIdle(stampRetryPending,800); }); }
-setTimeout(function(){ stampRetryPending(); }, 8000); /* v1087: 再読み込み後も保留分を送り直す */
+if(document.addEventListener) document.addEventListener("visibilitychange", function(){ if(!document.hidden) window.kgIdle(stampRetryPending,1200,{key:"stamp-retry",priority:30}); });
+if(window.addEventListener){ window.addEventListener("focus", function(){ window.kgIdle(stampRetryPending,1200,{key:"stamp-retry",priority:30}); }); window.addEventListener("online", function(){ window.kgIdle(stampRetryPending,800,{key:"stamp-retry",priority:30}); }); }
+window.kgIdle(stampRetryPending,8000,{key:"stamp-retry",priority:30}); /* v1087: 再読み込み後も保留分を送り直す */
 /* 状態スタンプ（v407）: 中止・雨天中止・延期・完売を実施記録の印から判定する。
    hasCancelChange と同じ流儀で、条件文の角括弧（雨天決行・荒天中止・〜の場合）は
    実施記録とみなさない。優先順位は 雨天中止＞中止＞延期＞完売 */
@@ -10010,7 +10120,7 @@ window.kgOpenChkList=function(){
  if(ov.dataset.fd===undefined) ov.dataset.fd='__init__';
  autoSync();
  render();
- if(!ov._kgChkTimer){ ov._kgChkTimer=setInterval(function(){ if(!document.body.contains(ov)){ clearInterval(ov._kgChkTimer); ov._kgChkTimer=null; return; } var r=autoSync(); if(r.matched||r.added||r.updated||r.merged){ var st=ov.scrollTop; render(); ov.scrollTop=st; } },60000); }
+ if(!ov._kgChkTimer){ ov._kgChkTimer=setInterval(function(){ if(document.hidden) return; window.kgIdle(function(){ if(!document.body.contains(ov)){ clearInterval(ov._kgChkTimer); ov._kgChkTimer=null; return; } var r=autoSync(); if(r.matched||r.added||r.updated||r.merged){ var st=ov.scrollTop; render(); ov.scrollTop=st; } },0,{key:"checklist-autosync",priority:36}); },60000); }
 };
 
 var kgPickMode="";
@@ -10193,9 +10303,9 @@ function kgPickRender(q){
             }
           }).catch(function(){});
         };
-        document.addEventListener('visibilitychange', function(){ if(!document.hidden && window.__kgVerCheck) window.kgIdle(window.__kgVerCheck,3000); });
-        window.addEventListener('pageshow', function(){ if(window.__kgVerCheck) window.kgIdle(window.__kgVerCheck,3000); });
-        window.kgIdle(window.__kgVerCheck,5000);
+        document.addEventListener('visibilitychange', function(){ if(!document.hidden && window.__kgVerCheck) window.kgIdle(window.__kgVerCheck,3000,{key:"version-check",priority:60}); });
+        window.addEventListener('pageshow', function(){ if(window.__kgVerCheck) window.kgIdle(window.__kgVerCheck,3000,{key:"version-check",priority:60}); });
+        window.kgIdle(window.__kgVerCheck,5000,{key:"version-check",priority:60});
       } else if(window.__kgVerCheck){ window.__kgVerCheck(); }
     }catch(e){}
     var el=document.getElementById("kgTtTimer"); if(!el) return;
@@ -10375,7 +10485,7 @@ function kgPickRender(q){
     else KGProfileEditor.open(kind, name);
   });
   kgFabSync();
-  window.addEventListener("focus", kgFabSync);
+  window.addEventListener("focus", function(){ window.kgIdle(kgFabSync,250,{key:"fab-sync",priority:35}); });
 })();
 /* ===== スマホモードのウィンドウ（v767、PCのみ） =====
    スマホ幅の別ウィンドウでガイドを開く。詳細などを開かなくても
@@ -11527,7 +11637,7 @@ function kgImgWatchTick(){
     kgImgWatchOff=total? (kgImgWatchOff+Math.max(checked,1))%total : 0;
   }catch(e){}
 }
-setInterval(function(){ if(!document.hidden) kgImgWatchTick(); }, 15000);
+setInterval(function(){ if(!document.hidden) window.kgIdle(kgImgWatchTick,0,{key:"image-watch",priority:48}); }, 15000);
 function fbResolveWaiters(){
   var ws=fbWaiters; fbWaiters=[];
   ws.forEach(function(img){ if(img.isConnected && img.dataset.fbWait){ delete img.dataset.fbWait; img.style.visibility=""; evImgErr(img); } });
@@ -11538,27 +11648,41 @@ function fbResolveWaiters(){
    裏に回っている間は描画を保留し、前面に戻った時にまとめて描く */
 var kgAuxRenderTimer=null, kgAuxRenderPending=null;
 function kgFlushAuxRender(){
-  if(document.hidden) return;
-  var p=kgAuxRenderPending; kgAuxRenderPending=null;
+  if(document.hidden || !kgAuxRenderPending) return;
   if(kgAuxRenderTimer){ clearTimeout(kgAuxRenderTimer); kgAuxRenderTimer=null; }
-  if(!p) return;
-  try{ if(p.list && typeof allEvents!=="undefined" && allEvents && allEvents.length) render(); }catch(e){}
-  try{ if(p.detail && typeof detailCtx!=="undefined" && detailCtx) renderDetail(); }catch(e){}
-  try{ if(p.prof && typeof profSheetState!=="undefined" && profSheetState.open) renderProfSheet(); }catch(e){}
-  try{
-    if(p.tl && typeof tlState!=="undefined" && tlState.open){
+  var p=kgAuxRenderPending;
+  /* v1195: 一覧・詳細・プロフィール・タイムラインを同じ瞬間に
+     描き直さない。見えている面から1面ずつ、入力を挟んで流す */
+  if(p.detail && typeof detailCtx!=="undefined" && detailCtx){
+    delete p.detail;
+    try{ renderDetail(); }catch(e){}
+  }else if(p.list && typeof allEvents!=="undefined" && allEvents && allEvents.length){
+    delete p.list;
+    try{ render(); }catch(e){}
+  }else if(p.prof && typeof profSheetState!=="undefined" && profSheetState.open){
+    delete p.prof;
+    try{ renderProfSheet(); }catch(e){}
+  }else if(p.tl && typeof tlState!=="undefined" && tlState.open){
+    delete p.tl;
+    try{
       if(prefs.tlMode==="feed"){ var f=tlEl("tlFeed"); var st=f?f.scrollTop:0; tlRenderFeed(); if(f) f.scrollTop=st; }
       else if(tlState.idx<tlState.items.length) tlShow(tlState.idx);
-    }
-  }catch(e){}
+    }catch(e){}
+  }else{
+    kgAuxRenderPending=null;
+    return;
+  }
+  if(Object.keys(p).length){
+    window.kgIdle(kgFlushAuxRender,40,{key:"aux-render",priority:15,interactionHold:false});
+  }else kgAuxRenderPending=null;
 }
 function kgScheduleAuxRender(opts){
   if(!kgAuxRenderPending) kgAuxRenderPending={};
   Object.keys(opts||{}).forEach(function(k){ if(opts[k]) kgAuxRenderPending[k]=true; });
   if(kgAuxRenderTimer) return;
-  kgAuxRenderTimer=setTimeout(function(){ kgAuxRenderTimer=null; kgFlushAuxRender(); }, 180);
+  kgAuxRenderTimer=setTimeout(function(){ kgAuxRenderTimer=null; window.kgIdle(kgFlushAuxRender,0,{key:"aux-render",priority:15,interactionHold:false}); }, 180);
 }
-document.addEventListener("visibilitychange", function(){ if(!document.hidden && kgAuxRenderPending) kgScheduleAuxRender({}); });
+document.addEventListener("visibilitychange", function(){ if(!document.hidden && kgAuxRenderPending) window.kgIdle(kgFlushAuxRender,250,{key:"aux-render",priority:15,interactionHold:false}); });
 function refreshImageSurfaces(){
   /* 画像データが後から届いたら、開いている画面へ反映する（段階3で集約） */
   kgScheduleAuxRender({list:true, tl:true});
@@ -11628,17 +11752,19 @@ function refreshEventImages(){
       if(Object.keys(map).length) applyEventImages(map, true);
     }, function(){ lastImgRefresh=0; });
   }catch(e){}
-  try{ refreshNotices(); }catch(e){}
-  try{ refreshTags(); }catch(e){}
-  try{ refreshProfileImages(); }catch(e){}
+  /* v1195: 補助データ7系統を同時に開始しない。取得間隔と対象は
+     従来どおりで、開始だけを復帰コーディネータでずらす */
+  window.kgIdle(function(){ try{ refreshNotices(); }catch(e){} },250,{key:"notices-refresh",priority:45});
+  window.kgIdle(function(){ try{ refreshTags(); }catch(e){} },500,{key:"tags-refresh",priority:45});
+  window.kgIdle(function(){ try{ refreshProfileImages(); }catch(e){} },750,{key:"profile-images-refresh",priority:45});
   /* 補助データも5分ゲートに相乗りして取り直す（v1024）: 従来はセッション1回だけで、
      外部AI仮表示・シートプロフィール・検索辞書が開きっぱなしで古いままだった */
-  try{ provStarted=false; loadProvisionalIntake(); }catch(e){}
-  try{ sheetProfilesLoaded=false; loadSheetProfiles(); }catch(e){}
-  try{ sheetDictLoaded=false; sheetDictAttempts=0; loadSheetDict(); }catch(e){}
+  window.kgIdle(function(){ try{ provStarted=false; loadProvisionalIntake(); }catch(e){} },1000,{key:"provisional-refresh",priority:45});
+  window.kgIdle(function(){ try{ sheetProfilesLoaded=false; loadSheetProfiles(); }catch(e){} },1250,{key:"sheet-profiles-refresh",priority:45});
+  window.kgIdle(function(){ try{ sheetDictLoaded=false; sheetDictAttempts=0; loadSheetDict(); }catch(e){} },1500,{key:"sheet-dict-refresh",priority:45});
 }
-document.addEventListener("visibilitychange", function(){ if(!document.hidden) window.kgIdle(refreshEventImages,1500); });
-window.addEventListener("pageshow", function(){ window.kgIdle(refreshEventImages,1500); });
+document.addEventListener("visibilitychange", function(){ if(!document.hidden) window.kgIdle(refreshEventImages,1500,{key:"images-refresh",priority:40}); });
+window.addEventListener("pageshow", function(){ window.kgIdle(refreshEventImages,1500,{key:"images-refresh",priority:40}); });
 /* オフライン・再接続（v382）: 状態を見えるようにし、接続が戻ったら
    古くなったデータを裏で取り直す。データの保存時刻は evCachePut（取得成功時）と
    起動時のキャッシュ適用で window.__kgDataAt に記録する */
@@ -11678,13 +11804,13 @@ function kgTryReconnectRefresh(minAgeMin){
     startNetworkLoad(true);
   }
 }
-if(!window.__kgIsPanel) setInterval(function(){ if(!document.hidden){ kgTryReconnectRefresh(10); refreshEventImages(); } }, 60*1000);
-window.addEventListener("online", function(){ kgNetBarRender(); window.kgIdle(function(){ kgTryReconnectRefresh(); },400); });
+if(!window.__kgIsPanel) setInterval(function(){ if(document.hidden) return; window.kgIdle(function(){ kgTryReconnectRefresh(10); },0,{key:"data-refresh",priority:20}); window.kgIdle(refreshEventImages,1200,{key:"images-refresh",priority:40}); }, 60*1000);
+window.addEventListener("online", function(){ kgNetBarRender(); window.kgIdle(function(){ kgTryReconnectRefresh(); },400,{key:"data-refresh",priority:20}); });
 window.addEventListener("offline", function(){ kgNetBarRender(); });
-document.addEventListener("visibilitychange", function(){ if(!document.hidden){ kgNetBarRender(); window.kgIdle(function(){ kgTryReconnectRefresh(); },600); } });
+document.addEventListener("visibilitychange", function(){ if(!document.hidden){ kgNetBarRender(); window.kgIdle(function(){ kgTryReconnectRefresh(); },600,{key:"data-refresh",priority:20}); } });
 /* bfcache復帰（Safariの戻る・タブ復元）ではvisibilitychangeが来ないことが
    あるため、pageshowでもデータ再取得を判定する（2026-12-15キャッシュ調査） */
-window.addEventListener("pageshow", function(){ kgNetBarRender(); window.kgIdle(function(){ kgTryReconnectRefresh(); },600); });
+window.addEventListener("pageshow", function(){ kgNetBarRender(); window.kgIdle(function(){ kgTryReconnectRefresh(); },600,{key:"data-refresh",priority:20}); });
 kgNetBarRender();
 function loadEventImages(){
   if(eventImagesLoaded) return Promise.resolve();
@@ -11796,8 +11922,8 @@ function loadProfiles(){
     if(res[2]){ Object.keys(res[2]).forEach(function(rd){ var nm=res[2][rd]; if(nm && !readingByName[nm]) readingByName[nm]=rd; }); }
     if(res[3]){ venueSuppById=res[3]; attachVenueSupp(); }
     if(res[4]){ dictByName=res[4]; dictWords.memo={}; buildDictRevMap(); dictDataVer++; }
-    loadSheetDict();
-    loadSheetProfiles();
+    window.kgIdle(loadSheetDict,350,{key:"sheet-dict-refresh",priority:45});
+    window.kgIdle(loadSheetProfiles,700,{key:"sheet-profiles-refresh",priority:45});
     if(res[5]){ artistCats=res[5]; }
     artistCatCache={};
     profGen++;
@@ -16571,20 +16697,23 @@ function kgPendWatch(){
   if(list.length && !kgPendWatchTimer){
     if(navigator.onLine && !document.hidden){ try{ startNetworkLoad(true); }catch(e){} }
     kgPendWatchTimer=setInterval(function(){
-      if(!loadPendings().length){ clearInterval(kgPendWatchTimer); kgPendWatchTimer=null; kgPendKnown=[]; return; }
-      if(navigator.onLine && !document.hidden){ try{ startNetworkLoad(true); }catch(e){} }
-      kgPendAutoResend();
-      kgPendWatch();
+      if(document.hidden) return;
+      window.kgIdle(function(){
+        if(!loadPendings().length){ clearInterval(kgPendWatchTimer); kgPendWatchTimer=null; kgPendKnown=[]; return; }
+        if(navigator.onLine){ try{ startNetworkLoad(true); }catch(e){} }
+        kgPendAutoResend();
+        kgPendWatch();
+      },0,{key:"pending-watch",priority:24});
     },60000);
   }
 }
-window.addEventListener("kg:pending-change", function(){ setTimeout(kgPendWatch,300); });
-setTimeout(kgPendWatch,3000);
+window.addEventListener("kg:pending-change", function(){ window.kgIdle(kgPendWatch,300,{key:"pending-watch",priority:24}); });
+window.kgIdle(kgPendWatch,3000,{key:"pending-watch",priority:24});
 /* 起動時・復帰時・オンライン復帰時に古い反映待ちをシートで再確認する */
-function kgPendRecheck(){ if(!loadPendings().length || document.hidden || !navigator.onLine) return; try{ startNetworkLoad(true); }catch(e){} setTimeout(function(){ kgPendAutoResend(); kgPendWatch(); },4000); }
-document.addEventListener("visibilitychange", function(){ if(!document.hidden) window.kgIdle(kgPendRecheck,900); });
-window.addEventListener("online", function(){ window.kgIdle(kgPendRecheck,500); });
-window.addEventListener("pageshow", function(){ window.kgIdle(kgPendRecheck,900); });
+function kgPendRecheck(){ if(!loadPendings().length || document.hidden || !navigator.onLine) return; try{ startNetworkLoad(true); }catch(e){} window.kgIdle(function(){ kgPendAutoResend(); kgPendWatch(); },4000,{key:"pending-resend",priority:24}); }
+document.addEventListener("visibilitychange", function(){ if(!document.hidden) window.kgIdle(kgPendRecheck,900,{key:"pending-recheck",priority:22}); });
+window.addEventListener("online", function(){ window.kgIdle(kgPendRecheck,500,{key:"pending-recheck",priority:22}); });
+window.addEventListener("pageshow", function(){ window.kgIdle(kgPendRecheck,900,{key:"pending-recheck",priority:22}); });
 function kgWireRelDatepager(scope){
   if(!scope) return;
   scope.querySelectorAll("[data-rel-datepager]").forEach(function(strip){
@@ -17359,7 +17488,7 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
   els.modal.scrollTop=0;
   /* 出演中表示は開いている間だけ1分ごとに静かに更新する（アニメーションなし） */
   if(ttNowTimer){ clearInterval(ttNowTimer); ttNowTimer=null; }
-  if(desc) ttNowTimer=setInterval(refreshTtNow, 60000);
+  if(desc) ttNowTimer=setInterval(function(){ if(!document.hidden) window.kgIdle(refreshTtNow,0,{key:"tt-now",priority:34}); }, 60000);
 }
 function closeModal(){
   window.__kgModalEv=null;
@@ -20957,7 +21086,7 @@ function kgPendPull(){
     }).catch(function(){ kgPendSyncBusy=false; if(kgPendPushQueued){ kgPendPushQueued=false; kgPendPush(loadPendings()); } });
 }
 window.kgSavePendings=savePendings; window.kgPendPushNow=function(){ kgPendPush(loadPendings()); };
-if(!window.__kgIsPanel){ setTimeout(kgPendPull, 3000); setInterval(function(){ if(!document.hidden) kgPendPull(); }, 60000); }
+if(!window.__kgIsPanel){ window.kgIdle(kgPendPull,3000,{key:"pending-pull",priority:26}); setInterval(function(){ if(!document.hidden) window.kgIdle(kgPendPull,0,{key:"pending-pull",priority:26}); }, 60000); }
 function kgPendingBadgeLabel(ev){
   if(ev._pendingState==="failed") return "未達・仮表示";
   if(ev._pendingState==="sending") return (Date.now()-(ev._pendingTs||0)>120000)? "未達の可能性・仮表示" : "送信中・仮表示";
@@ -22976,8 +23105,8 @@ function applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite){
   if(detailsState!=="pending") tryDeepLink();
   maybeOpenStartFeed();
   maybeApplyStartView();
-  loadProfiles();
-  loadEventImages();
+  window.kgIdle(loadProfiles,900,{key:"profiles-load",priority:42});
+  window.kgIdle(loadEventImages,1200,{key:"images-load",priority:44});
   /* データが差し替わったら、開いているタイムラインも新しいデータで
      組み直す（v150。裏の自動更新や引っ張って更新の反映先） */
   try{
@@ -22995,8 +23124,8 @@ function applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite){
     }
   }catch(e){}
   if(window.__kgBootMarkOk) window.__kgBootMarkOk();
-  setTimeout(kgPhoneWinBootTry, 1200);
-  setTimeout(function(){ if(window.kgFabSync) window.kgFabSync(); }, 1300);
+  window.kgIdle(kgPhoneWinBootTry,1200,{key:"phone-window-boot",priority:55});
+  window.kgIdle(function(){ if(window.kgFabSync) window.kgFabSync(); },1300,{key:"fab-sync",priority:35});
 }
 function showError(err){
   els.loadingState.hidden=true; els.errorState.hidden=false;
@@ -23281,8 +23410,8 @@ function kgSlimTT(desc){
   return kept.join("\n");
 }
 function slimSnapshotWrite(events){
-  try{
-    setTimeout(function(){
+  var capturedAt=Date.now();
+  window.kgIdle(function(){
       try{
         var slim=[];
         events.forEach(function(ev){
@@ -23291,15 +23420,14 @@ function slimSnapshotWrite(events){
         });
         if(slim.length<500) return;
         try{
-          localStorage.setItem(SLIM_LS_KEY, JSON.stringify({savedAt:Date.now(), events:slim}));
+          localStorage.setItem(SLIM_LS_KEY, JSON.stringify({savedAt:capturedAt, events:slim}));
         }catch(e2){
           /* 容量超過時は説明文を空にした従来形で書き直す（スナップショット自体は残す） */
           slim.forEach(function(se){ se.description=""; });
-          try{ localStorage.setItem(SLIM_LS_KEY, JSON.stringify({savedAt:Date.now(), events:slim})); }catch(e3){}
+          try{ localStorage.setItem(SLIM_LS_KEY, JSON.stringify({savedAt:capturedAt, events:slim})); }catch(e3){}
         }
       }catch(e){}
-    }, 0);
-  }catch(e){}
+  },1500,{key:"slim-snapshot",priority:58});
 }
 function slimSnapshotRead(){
   try{
@@ -23423,7 +23551,10 @@ function load(force){
          表示し続け、開きっぱなし（10分）・復帰（2分）の端末と見え方が
          ずれた。保存データ即表示はそのまま、裏の再取得は2分で始める */
       var hasPend=false; try{ hasPend=loadPendings().length>0; }catch(e){}
-      if(force || cached.lite || hasPend || (ageMin>=2 && !dataSaver)) startNetworkLoad(true);
+      if(force) startNetworkLoad(true);
+      else if(cached.lite || hasPend || (ageMin>=2 && !dataSaver)){
+        window.kgIdle(function(){ startNetworkLoad(true); },700,{key:"data-refresh",priority:20,maxWait:1800});
+      }
       else if(!dataSaver){
         /* 年齢2分未満で取得しなかった起動は、2分経過時点で1回だけ取得を予約する。
            開きっぱなし（10分）・復帰（2分）との見え方のずれをなくす方向（v1024） */
@@ -23440,7 +23571,7 @@ function load(force){
         detailsState="pending";
         try{ applyData(slimSnap.events, slimSnap.savedAt, true, true); }
         catch(e){ startNetworkLoad(false); return; }
-        startNetworkLoad(true);
+        window.kgIdle(function(){ startNetworkLoad(true); },700,{key:"data-refresh",priority:20,maxWait:1800});
       }else{
         startNetworkLoad(false);
       }
@@ -24388,9 +24519,9 @@ function kgTtAssignSave(list){
     try{ if(localStorage.getItem('kg_ttctl_dirty_v1')==='1') kgTtAssignSave(kgTtAssignLoad()); }catch(e){}
     try{ if(localStorage.getItem('kg_now_dirty_v1')==='1' && window.kgNowSave && window.kgNowList) window.kgNowSave(window.kgNowList()); }catch(e){}
   }
-  setTimeout(resendDirty, 6000);
-  window.addEventListener('online', resendDirty);
-  document.addEventListener('visibilitychange', function(){ if(!document.hidden) resendDirty(); });
+  window.kgIdle(resendDirty,6000,{key:"tt-resend",priority:28});
+  window.addEventListener('online', function(){ window.kgIdle(resendDirty,300,{key:"tt-resend",priority:28}); });
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) window.kgIdle(resendDirty,500,{key:"tt-resend",priority:28}); });
 })();
 function renderTtControl(){
 var p=document.getElementById("admPanel"); if(!p) return;
@@ -25659,14 +25790,15 @@ function loadNotices(force){
   if(wire && ov) ov.addEventListener("click", function(e){ if(e.target===ov) ov.classList.add("hidden"); });
 }
 function refreshNotices(){ loadNotices(true); }
-loadNotices();
-loadTags();
-loadSpecialItems();
-loadProvisionalIntake();
-loadTagNg();
-loadPopularity();
-loadStamps(); setTimeout(function(){ try{ stampRetryPending(); }catch(e){} }, 8000);
-loadDetailsTba();
+/* v1195: 起動直後の補助取得を一斉開始しない（対象と取得自体は従来どおり） */
+window.kgIdle(loadNotices,800,{key:"notices-load",priority:45});
+window.kgIdle(loadTags,1100,{key:"tags-load",priority:45});
+window.kgIdle(loadSpecialItems,1400,{key:"special-load",priority:50});
+window.kgIdle(loadProvisionalIntake,1700,{key:"provisional-load",priority:45});
+window.kgIdle(loadTagNg,2000,{key:"tag-ng-load",priority:50});
+window.kgIdle(loadPopularity,2300,{key:"popularity-load",priority:52});
+loadStamps(); window.kgIdle(stampRetryPending,8000,{key:"stamp-retry",priority:30});
+window.kgIdle(loadDetailsTba,2600,{key:"details-tba-load",priority:52});
 /* 「完結イベント」タブ（v656）: 完結・完了の印が付いたイベントIDの一覧。
    詳細未確定リストの除外と編集フォームの初期値に使う */
 var kgClosedSet=new Set(), kgClosedLoaded=false, closedStarted=false;
@@ -27305,8 +27437,13 @@ function openMytt(date){
     var ae=document.activeElement;
     if(myttState.reorder) return;
     if(ae && ae.classList && ae.classList.contains("mytt-memo")) return;
-    var panel=document.getElementById("myttPanel"); var st=panel?panel.scrollTop:0;
-    renderMytt(); if(panel) panel.scrollTop=st;
+    window.kgIdle(function(){
+      if(!myttState.open || myttState.page!=="table" || myttState.reorder) return;
+      var ae2=document.activeElement;
+      if(ae2 && ae2.classList && ae2.classList.contains("mytt-memo")) return;
+      var panel=document.getElementById("myttPanel"); var st=panel?panel.scrollTop:0;
+      renderMytt(); if(panel) panel.scrollTop=st;
+    },0,{key:"mytt-refresh",priority:34});
   }, 60000);
 }
 function closeMytt(){
@@ -30443,8 +30580,8 @@ function pushTest(){
     .catch(function(){ toast("テスト通知を送れませんでした"); });
 }
 /* 材料の変化を5分ごとに見て、変わっていたら送り直す（アプリを開いている間） */
-if(!window.__kgIsPanel) setInterval(function(){ pushSyncState(false); }, 5*60000);
-document.addEventListener("visibilitychange", function(){ if(!document.hidden) pushSyncState(false); });
+if(!window.__kgIsPanel) setInterval(function(){ if(!document.hidden) window.kgIdle(function(){ pushSyncState(false); },0,{key:"push-sync",priority:55}); }, 5*60000);
+document.addEventListener("visibilitychange", function(){ if(!document.hidden) window.kgIdle(function(){ pushSyncState(false); },2500,{key:"push-sync",priority:55}); });
 pushLoadCfg(null);
 
 function svDaysUntil(dateStr, today){
@@ -32176,10 +32313,10 @@ function closeProfSheet(){
   setInterval(function(){
     if(document.hidden) return;
     var bar=document.getElementById("myttBar");
-    if(bar && !bar.classList.contains("hidden")) myttRenderNextBar();
+    if(bar && !bar.classList.contains("hidden")) window.kgIdle(myttRenderNextBar,0,{key:"mytt-next",priority:35});
   }, 30000);
   document.addEventListener("visibilitychange", function(){
-    if(!document.hidden) myttRenderNextBar();
+    if(!document.hidden) window.kgIdle(myttRenderNextBar,180,{key:"mytt-next",priority:12,interactionHold:false});
   });
   var tmb=document.getElementById("tlToMyttBtn");
   if(tmb) tmb.addEventListener("click", function(){ openMytt(); });
@@ -39200,14 +39337,14 @@ function refreshTlLogin(){
       if(s!==kgUiLast){ kgUiLast=s; snap.ts=ts; localStorage.setItem(KG_UI_KEY, JSON.stringify(snap)); kgUiSaveCount++; }
     }catch(e){}
   }
-  if(!window.__kgIsPanel) setInterval(kgUiSave, 4000);
+  if(!window.__kgIsPanel) setInterval(function(){ if(!document.hidden) window.kgIdle(kgUiSave,0,{key:"ui-save",priority:50}); }, 4000);
   window.addEventListener("pagehide", kgUiSave);
   document.addEventListener("visibilitychange", function(){ if(document.visibilityState==="hidden") kgUiSave(); });
   function kgUiRestoreKick(){
     if(kgUiRestored) return;
     if(!allEvents.length) return;
     kgUiRestored=true;
-    setTimeout(kgUiRestore, 60);
+    window.kgIdle(kgUiRestore,60,{key:"ui-restore",priority:5,interactionHold:false,maxWait:500});
   }
   function kgUiRestore(){
     if(/[?&]event=/.test(location.search||"")) return;
@@ -39435,8 +39572,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1188"></script>
-<script src="editor-config.js?v=1188"></script>
+<script src="account.js?v=1195"></script>
+<script src="editor-config.js?v=1195"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -39482,10 +39619,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1188"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1195"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1188"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1195"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });

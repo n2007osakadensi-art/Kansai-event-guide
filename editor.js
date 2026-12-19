@@ -4672,7 +4672,11 @@ function normalizeTimeLabel(s) {
   var aiCopyTtBtn = $('ke-ai-copy-tt');
   if (aiCopyTtBtn) aiCopyTtBtn.addEventListener('click', function () { copyTextBtn(TT_AI_TEMPLATE, 'タイムテーブル用の指示文をコピーしました。'); });
   /* ---------- 下書きの定期保存（開いている間30秒ごと） ---------- */
-  setInterval(function () { if (dlg.open) saveDraftNow(); }, 30000);
+  setInterval(function () {
+      if (!dlg.open || document.hidden) return;
+      if (window.kgIdle) window.kgIdle(function () { if (dlg.open) saveDraftNow(); }, 0, {key:'draft-autosave',priority:26});
+      else saveDraftNow();
+    }, 30000);
   /* 入口：ヘッダー（ログイン/同期の隣、スペース版と同じメイン画面の位置）に
      「＋ 新規登録・修正」ボタンを常時出す。送信は受付への申請形式なので、
      誰が見えても掲載に直接は影響しない。「ログイン・同期」ダイアログの中からも開ける。 */

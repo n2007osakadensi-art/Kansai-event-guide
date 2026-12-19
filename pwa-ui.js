@@ -20,14 +20,20 @@
         if(reg&&reg.update) reg.update().catch(function(){});
         /* 開きっぱなしのタブでも新版を取りに行く: 30分ごと＋画面に戻ったとき */
         var lastSwCheck=Date.now();
-        setInterval(function(){ if(reg&&reg.update){ lastSwCheck=Date.now(); reg.update().catch(function(){}); } }, 30*60*1000);
+        setInterval(function(){
+          if(!reg||!reg.update||document.hidden) return;
+          lastSwCheck=Date.now();
+          if(window.kgIdle) window.kgIdle(function(){ reg.update().catch(function(){}); },0,{key:'sw-update',priority:60});
+          else reg.update().catch(function(){});
+        }, 30*60*1000);
         /* v1124: 復帰のたびに更新確認を走らせない（30分に1回まで）。
            新しい版は裏で受け取り、次回起動で切り替わる */
         document.addEventListener('visibilitychange',function(){
           if(document.hidden||!reg||!reg.update) return;
           if(Date.now()-lastSwCheck<30*60*1000) return;
           lastSwCheck=Date.now();
-          setTimeout(function(){ reg.update().catch(function(){}); },3000);
+          if(window.kgIdle) window.kgIdle(function(){ reg.update().catch(function(){}); },3000,{key:'sw-update',priority:60});
+          else setTimeout(function(){ reg.update().catch(function(){}); },3000);
         });
         setStatus();
       })

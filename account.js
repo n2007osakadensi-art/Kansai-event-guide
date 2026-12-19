@@ -1366,7 +1366,11 @@
     try{ localStorage.setItem('kg_ud_dirty_v1','1'); }catch(e){}
     if(syncSuspended()) return;
     if(udPushSoonTimer) clearTimeout(udPushSoonTimer);
-    udPushSoonTimer=setTimeout(function(){ udPushSoonTimer=null; udPushNow(); }, 700);
+    udPushSoonTimer=setTimeout(function(){
+      udPushSoonTimer=null;
+      if(window.kgIdle) window.kgIdle(function(){ udPushNow(); },0,{key:"account-push",priority:30});
+      else udPushNow();
+    }, 700);
   }
   window.kgUdPushSoon=udPushSoon;
   function udArmWatchers(){
@@ -1380,12 +1384,18 @@
     });
     /* 非表示中は定期送信を止める（隠れる瞬間と復帰時に送るため取りこぼしなし。
        udPushNow は毎回 udSig で端末データ全体を読み直して文字列化する） */
-    setInterval(function(){ if(!document.hidden) udPushNow(); }, 45000);
-    window.addEventListener('online', function(){ noteCloudOk(); udPushNow(true); udPullMerge(); }); /* v382: 再接続で同期待ちを送る。v1085: 復帰時は一時停止も解除 */
+    setInterval(function(){ if(document.hidden) return; if(window.kgIdle) window.kgIdle(function(){ udPushNow(); },0,{key:"account-push",priority:30}); else udPushNow(); }, 45000);
+    window.addEventListener('online', function(){
+      noteCloudOk();
+      if(window.kgIdle){
+        window.kgIdle(function(){ udPushNow(true); },600,{key:"account-push",priority:30});
+        window.kgIdle(function(){ udPullMerge(); },1400,{key:"account-pull",priority:32});
+      }else{ udPushNow(true); udPullMerge(); }
+    }); /* v382: 再接続で同期待ちを送る。v1085: 復帰時は一時停止も解除 */
     document.addEventListener('visibilitychange', function(){
       if(document.visibilityState==='hidden'){ udPushNow(); return; }
       /* v1124: 復帰直後の同期送信はアイドル時間へ（操作を先に受け付ける） */
-      if(!cloudBlocked()){ if(window.kgIdle) window.kgIdle(function(){ udPushNow(); },1500); else setTimeout(udPushNow,1500); }
+      if(!cloudBlocked()){ if(window.kgIdle) window.kgIdle(function(){ udPushNow(); },1500,{key:"account-push",priority:30}); else setTimeout(udPushNow,1500); }
     });
     window.addEventListener('beforeunload', function(){ udPushNow(); });
   }
@@ -1450,7 +1460,7 @@
           try{ if(window.render) window.render(); }catch(e){}
           try{ window.dispatchEvent(new CustomEvent('kg:userdata-merged')); }catch(e){}
         };
-        if(window.kgIdle) window.kgIdle(kgApplyMerged,600); else setTimeout(kgApplyMerged,600);
+        if(window.kgIdle) window.kgIdle(kgApplyMerged,600,{key:"account-apply",priority:18,interactionHold:false}); else setTimeout(kgApplyMerged,600);
       }
     }catch(e){ noteCloudFail(e); /* 読めなくても端末内データで継続する。詰まりで失敗した場合は少し待って1回だけ自動でやり直す（v154） */ if(!udPullMerge.retried){ udPullMerge.retried=true; setTimeout(function(){ udPullMerge(); }, 30000); } }
   }
