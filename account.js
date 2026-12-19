@@ -182,10 +182,27 @@
   }
   function delSnapLoad(){ try{ var m=JSON.parse(localStorage.getItem(DEL_SNAP)||'null'); return (m && typeof m==='object' && !Array.isArray(m))? m : null; }catch(e){ return null; } }
   function delSnapSave(snap){ try{ localStorage.setItem(DEL_SNAP, JSON.stringify(snap)); }catch(e){} }
-  function delSnapSync(ud,fav){ delSnapSave(delExtract(ud,fav)); }
+  function delSnapSame(a,b){
+    if(!a || !b) return false;
+    var keys={}; Object.keys(a).forEach(function(k){keys[k]=1;}); Object.keys(b).forEach(function(k){keys[k]=1;});
+    return Object.keys(keys).every(function(scope){
+      var sa=new Set((a[scope]||[]).map(String)), sb=new Set((b[scope]||[]).map(String));
+      if(sa.size!==sb.size) return false;
+      var same=true; sa.forEach(function(k){ if(!sb.has(k)) same=false; });
+      return same;
+    });
+  }
+  function delSnapSaveIfChanged(snap, prev){
+    var old=(prev===undefined)?delSnapLoad():prev;
+    if(old && delSnapSame(old,snap)) return false;
+    delSnapSave(snap); return true;
+  }
+  function delSnapSync(ud,fav){ delSnapSaveIfChanged(delExtract(ud,fav)); }
   function delSnapSyncFav(fav){
     var snap=delSnapLoad(); if(!snap) return;
-    var ex=delExtract(null,fav); snap.favEvent=ex.favEvent; snap.favArtist=ex.favArtist; delSnapSave(snap);
+    var ex=delExtract(null,fav);
+    var next=Object.assign({},snap,{favEvent:ex.favEvent,favArtist:ex.favArtist});
+    delSnapSaveIfChanged(next,snap);
   }
   function delScan(ud,fav){
     var map=delLoad(), cur=delExtract(ud,fav), snap=delSnapLoad();
@@ -197,7 +214,7 @@
       after.forEach(function(k){ if(!before.has(k)){ if(!map[scope]) map[scope]={}; var e=map[scope][k]||{d:0,a:0}; if(now>e.a){ e.a=now; map[scope][k]=e; changed=true; } } });
     });
     if(changed) delSave(map);
-    delSnapSave(cur);
+    delSnapSaveIfChanged(cur,snap);
     return map;
   }
   function delFilterFav(map,data){
@@ -913,13 +930,19 @@
       else if(m.h!==h){ m={h:h, at:Date.now()}; meta[k]=m; changed=true; }
       var syncRaw=raw;
       if((k==='draft'||k==='drafts') && raw && raw.length>300000){
-        try{
-          var stripStaged=function(st){ if(st && st.staged && st.staged.length){ st.staged=[]; st.stagedDropped=true; } };
-          var parsed=JSON.parse(raw);
-          if(k==='draft') stripStaged(parsed);
-          else if(parsed && parsed.drafts) Object.keys(parsed.drafts).forEach(function(dk){ stripStaged(parsed.drafts[dk]); });
-          syncRaw=JSON.stringify(parsed);
-        }catch(e){}
+        var stripCache=localcfgRead._stripCache||(localcfgRead._stripCache={});
+        var stripKey=k+'|'+h;
+        if(stripCache[stripKey]!=null) syncRaw=stripCache[stripKey];
+        else{
+          try{
+            var stripStaged=function(st){ if(st && st.staged && st.staged.length){ st.staged=[]; st.stagedDropped=true; } };
+            var parsed=JSON.parse(raw);
+            if(k==='draft') stripStaged(parsed);
+            else if(parsed && parsed.drafts) Object.keys(parsed.drafts).forEach(function(dk){ stripStaged(parsed.drafts[dk]); });
+            syncRaw=JSON.stringify(parsed);
+            stripCache={}; stripCache[stripKey]=syncRaw; localcfgRead._stripCache=stripCache;
+          }catch(e){}
+        }
       }
       out[k]={v:syncRaw, at:m.at||0};
     });
@@ -1009,7 +1032,31 @@
     try{ _udOut.del=delScan(_udOut, bridge? bridge.read() : null); }catch(e){ _udOut.del=delLoad(); }
     return _udOut;
   }
-  function udSig(){ try{ return JSON.stringify(udReadLocal()); }catch(e){ return ''; } }
+  /* v1226: 変更検知は保存文字列のハッシュだけで行う。従来は45秒ごとに
+     全キーを読み・解析し・全体を文字列化していた（変化なしでも）。
+     対象は userdata が読む全キー＋localcfgメタ＋墓標/スナップショット＋
+     推し・お気に入り。読み取り副作用（localcfgメタ初回・墓標検知）は
+     実際に送る udReadLocal() 側で従来どおり行う。 */
+  function udRawSig(){
+    try{
+      var h1=5381, h2=52711, total=0;
+      function feed(str){
+        if(str==null){ h1=((h1<<5)+h1+1)|0; h2=((h2*33)^1)|0; total+=1; return; }
+        total+=str.length;
+        for(var i=0;i<str.length;i++){ var c=str.charCodeAt(i); h1=((h1<<5)+h1+c)|0; h2=((h2*33)^c)|0; }
+        h1=((h1<<5)+h1+2)|0; h2=((h2*33)^2)|0;
+      }
+      Object.keys(UD_KEYS).forEach(function(k){ feed(localStorage.getItem(UD_KEYS[k])); });
+      Object.keys(LOCALCFG_KEYS).forEach(function(k){ feed(localStorage.getItem(LOCALCFG_KEYS[k])); });
+      feed(localStorage.getItem(LOCALCFG_META));
+      feed(localStorage.getItem(DEL_KEY));
+      feed(localStorage.getItem(DEL_SNAP));
+      feed(localStorage.getItem('kg_trial_fav_events_v1'));
+      feed(localStorage.getItem('kg_trial_fav_performers_v1'));
+      return 'raw:'+total+':'+(h1>>>0)+':'+(h2>>>0);
+    }catch(e){ return ''; }
+  }
+  function udSig(){ return udRawSig(); }
   function udUnion(a,b){ var s=new Set((a||[]).map(String)); (b||[]).forEach(function(x){ s.add(String(x)); }); return Array.from(s); }
   /* KG-PUB-MERGE-BEGIN (v1128): マイタブ／リストの公開状態（pubId/pubOn/pubAt）は
      明示的に公開／取り消しした時刻 pubAt の新しい方を優先する。古い端末値や
@@ -1342,10 +1389,12 @@
     if(udBusy && force){ for(var wi=0; wi<400 && udBusy; wi++){ await new Promise(function(r){ setTimeout(r,250); }); } if(udBusy) return false; }
     else if(udBusy) return true;
     if(cloudBlocked()){ scheduleCloudRecover(); return false; }
-    var sig=udSig(); if(!sig) return false; if(!force && sig===udLastSig) return true;
+    var sig=udRawSig(); if(!sig) return false; if(!force && sig===udLastSig) return true;
     /* v1087: 未送信の印を端末に残す（再読み込み後も未送信と分かる・送り直す） */
     try{ localStorage.setItem('kg_ud_dirty_v1','1'); }catch(e){}
     var data=udReadLocal();
+    /* 読み取り副作用（メタ・墓標スナップショット）後の署名を送信分とする */
+    sig=udRawSig();
     try{ if(JSON.stringify(data).length>900000){ try{ localStorage.setItem('kg_last_cloud_err_v1', JSON.stringify({m:'端末データが大きすぎて同期できません（端末内には保存済み）', t:Date.now()})); }catch(_){} syncPanelRender(); return false; } }catch(e){ return false; }
     if(!(member && memberReady) && !(user && initialized)) return false;
     udBusy=true;
@@ -1354,7 +1403,7 @@
       if(member && memberReady){ await memberSetMeta(member.acct, {userdata:data, udUpdatedAt:Date.now()}); udLastSig=sig; noteCloudOk(); markSynced(); memberPushFavorites(member.acct).catch(function(){}); }
       else if(user && initialized){ await udGoogleSet(user.id, data); udLastSig=sig; noteCloudOk(); markSynced(); }
       else return false;
-      if(udSig()===sig){ try{ localStorage.removeItem('kg_ud_dirty_v1'); }catch(e){} syncPanelRender(); }
+      if(udRawSig()===sig){ try{ localStorage.removeItem('kg_ud_dirty_v1'); }catch(e){} syncPanelRender(); }
       return true;
     }catch(e){ noteCloudFail(e); /* 失敗しても端末内データは無事。12秒後に1回自動で再送し、それでも駄目なら次回の定期チェックで再送する */
       if(!udPushNow.retryT){ udPushNow.retryT=setTimeout(function(){ udPushNow.retryT=null; udPushNow(true); }, 12000); }
@@ -1417,12 +1466,13 @@
       noteCloudOk(); markSynced();
       udArmWatchers();
       if(!cloud){ udLastSig=''; await udPushNow(); return; }
-      var before=udSig();
-      var merged=udMerge(udReadLocal(), cloud);
+      var local0=udReadLocal();
+      var before=udRawSig();
+      var merged=udMerge(local0, cloud);
       /* v1086: 取得中に端末側で保存が起きていたら、古い読み取りで
          統合結果を書き戻して新しい保存を潰さない。最新の端末分で
          統合し直してから書く */
-      for(var mg=0; mg<3 && udSig()!==before; mg++){ before=udSig(); merged=udMerge(udReadLocal(), cloud); }
+      for(var mg=0; mg<3 && udRawSig()!==before; mg++){ local0=udReadLocal(); before=udRawSig(); merged=udMerge(local0, cloud); }
       udWriteLocal(merged);
       /* v1103: 別端末で解除された推し・お気に入りをこの端末からも外し、
          クラウド側にも削除を送る（古い端末値の和集合で戻さない） */
@@ -1433,7 +1483,7 @@
         try{
           if(member && memberReady) await memberSetMeta(member.acct, {userdata:merged, udUpdatedAt:Date.now()});
           else if(user && initialized) await udGoogleSet(user.id, merged);
-          udLastSig=udSig();
+          udLastSig=udRawSig();
         }catch(e){
           /* v1086: 書き戻しに失敗したのに送信済み扱いにすると、定期
              チェックが差分なしと判定して二度と送らなかった。未送信と
@@ -1442,9 +1492,9 @@
           setTimeout(function(){ udPushNow(true); }, 12000);
         }
       } else {
-        udLastSig=udSig();
+        udLastSig=udRawSig();
       }
-      if(udLastSig && udSig()===udLastSig){ try{ localStorage.removeItem('kg_ud_dirty_v1'); }catch(e){} }
+      if(udLastSig && udRawSig()===udLastSig){ try{ localStorage.removeItem('kg_ud_dirty_v1'); }catch(e){} }
       /* 子ウィンドウ（?kewin=1）では読み直しをしない。編集中・表示中の窓が
          同期マージの読み直しで消えると、開いた画面がリセットされて使えない（v744） */
       /* v1087: チェックリスト・タイムテーブル管理の操作中は再読み込みで
