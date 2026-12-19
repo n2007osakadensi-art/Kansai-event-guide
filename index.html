@@ -3292,7 +3292,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1208';
+  window.__kgShell='v1209';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -10212,23 +10212,14 @@ function kgPickRender(q){
           var rn=window.__kgNowRetryN||0; if(rn<8){ window.__kgNowRetryN=rn+1; setTimeout(function(){ try{ if(localStorage.getItem('kg_now_dirty_v1')==='1'){ var pd=null; try{ pd=JSON.parse(localStorage.getItem('kg_now_pending_v1')||'null'); }catch(_){} window.kgNowSave(window.kgNowList(), pd||{}); } }catch(_){} }, [1000,2000,5000,10000][Math.min(rn,3)]); }
           return false; });
     }
-    return fetch(gasUrl,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"nowget"})})
-      .then(function(r){ return r.json(); })
-      .catch(function(){ return null; })
-      .then(function(j){
-        var srv=(j && 'value' in j)? (Array.isArray(j.value)?j.value:(j.value&&j.value.eventId?[j.value]:[])) : null;
-        var merged=srv? window.kgNowMerge(srv, list||[], deletedKeys, replaceKeys) : (list||[]);
-        return postNow(merged).then(function(j2){
-          var finalList=(j2 && Array.isArray(j2.value))? j2.value : merged;
-          /* 送信中に新しい押下が無ければ、マージ結果を手元へも反映する */
-          if(JSON.stringify(window.kgNowList())===sentLocal){
-            try{ if(finalList.length) localStorage.setItem('kg_now_override_v1', JSON.stringify(finalList)); else localStorage.removeItem('kg_now_override_v1'); }catch(_){}
-            try{ localStorage.removeItem('kg_now_dirty_v1'); localStorage.removeItem('kg_now_pending_v1'); }catch(_){}
-            if(window.kgNowRefreshLine) window.kgNowRefreshLine();
-          }
-          window.__kgNowRetryN=0; return true;
-        });
-      })
+    /* v1209: 稼働GAS 18mではv1200までの1往復送信へ戻す。
+       v1201で送信前nowgetを足し、nowget→nowsetの2往復になったため、
+       旧GASの入口遅延とScriptLock待ちを2回踏んで共有が届かなくなった。
+       他イベント分は受信済みサーバー snapshot と手元をマージして守り、
+       19i検出時だけ上の差分1往復（fast）を使う。 */
+    var srvSnap=Array.isArray(window.__kgNowServerList)?window.__kgNowServerList:null;
+    var mergedOld=srvSnap? window.kgNowMerge(srvSnap, list||[], deletedKeys, replaceKeys) : (list||[]);
+    return postNow(mergedOld).then(function(j2){ return finishNow(j2, mergedOld); })
       .catch(function(e){ try{ toast("現在の出番を共有できませんでした（この端末では表示中、自動で送り直します）: "+(e&&e.message||e)); }catch(_){}
         var rn=window.__kgNowRetryN||0; if(rn<8){ window.__kgNowRetryN=rn+1; setTimeout(function(){ try{ if(localStorage.getItem('kg_now_dirty_v1')==='1'){ var pd=null; try{ pd=JSON.parse(localStorage.getItem('kg_now_pending_v1')||'null'); }catch(_){} window.kgNowSave(window.kgNowList(), pd||{}); } }catch(_){} }, [5000,10000,20000,40000][Math.min(rn,3)]); }
         return false; });
@@ -10270,10 +10261,26 @@ function kgPickRender(q){
   };
   window.kgNowActive=function(evId, stage){
     var now=window.kgNowMin();
+    var ev=null, slots=null;
+    try{
+      if(typeof allEvents!=="undefined") ev=allEvents.find(function(x){ return String(x.id)===String(evId); })||null;
+      if(ev && window.kgNowSlots) slots=window.kgNowSlots(ev);
+    }catch(e){}
     return window.kgNowList().filter(function(o){
       if(!o || String(o.eventId)!==String(evId)) return false;
       if(stage!==undefined && stage!==null && (o.stage||"")!==stage) return false;
-      return window.kgNowIsActive(o, now);
+      if(!window.kgNowIsActive(o, now)) return false;
+      if(slots){
+        var slot=null;
+        slots.forEach(function(sl){
+          if((sl.stage||"")!==(o.stage||"")) return;
+          var actMatch=!!o.actName && window.kgNowNormAct(sl.act)===window.kgNowNormAct(o.actName);
+          var startMatch=o.slotStart!=null && o.slotStart===sl.s;
+          if(actMatch && startMatch) slot=sl;
+        });
+        if(slot && window.kgNowOverrideStale(o, slot, slots, now)) return false;
+      }
+      return true;
     });
   };
   window.kgNowLabel=function(o){
@@ -10708,7 +10715,7 @@ function kgPickRender(q){
       var _pollSentAt=window.__kgNowSentAt||0;
       var _ctl=("AbortController" in window)?new AbortController():null;
       window.__kgNowPollCtl=_ctl;
-      var _tm=_ctl?setTimeout(function(){ _ctl.abort(); },window.__kgNowFast?20000:8000):null;
+      var _tm=_ctl?setTimeout(function(){ _ctl.abort(); },window.__kgNowFast?20000:25000):null; /* 旧GAS nowget実測7〜10秒。8秒abortでは受信が成立しない */
       /* 19h以降は版数が変わるまで待つロングポーリング。押下でキャッシュが
          更新された瞬間に返るので、受信間隔分の待ちが無い */
       var _pollBody=window.__kgNowFast
@@ -10720,7 +10727,7 @@ function kgPickRender(q){
           window.__kgNowPollBusy=false; window.__kgNowPollCtl=null;
           if(j && j.fast){ window.__kgNowFast=true; if(j.version!=null) window.__kgNowVersion=j.version; }
           /* 次回は応答完了から数える。高速経路は即時再接続、旧経路は1.5秒空ける */
-          window.__kgNowPollNextAt=Date.now()+(window.__kgNowFast?50:1500);
+          window.__kgNowPollNextAt=Date.now()+(window.__kgNowFast?50:500);
           if(j && j.unchanged) return;
           /* 旧経路だけ押下直後の巻き戻しを防ぐ。高速経路は版数＋未送信キー優先
              マージで守るため、同時更新を取りこぼさないよう捨てない */
@@ -10743,6 +10750,7 @@ function kgPickRender(q){
           var nowDirty=false; try{ nowDirty=localStorage.getItem('kg_now_dirty_v1')==='1'; }catch(e){}
           if(j && 'value' in j){
             var _srvVal=Array.isArray(j.value)? j.value : (j.value&&j.value.eventId? [j.value] : []);
+            window.__kgNowServerList=_srvVal;
             var curList=window.kgNowList();
             var _pend=null; try{ _pend=JSON.parse(localStorage.getItem('kg_now_pending_v1')||'null'); }catch(e){}
             /* 未送信分がある時は、手元の削除・置換キーを優先してマージする。
@@ -10760,7 +10768,7 @@ function kgPickRender(q){
             if(nowDirty && Date.now()-(window.__kgNowSentAt||0)>10000) window.kgNowSave(window.kgNowList(), _pend||{});
           }
         }).catch(function(){ if(_tm)clearTimeout(_tm); window.__kgNowPollBusy=false; window.__kgNowPollCtl=null;
-          window.__kgNowPollNextAt=Date.now()+(window.__kgNowFast?500:1500); });
+          window.__kgNowPollNextAt=Date.now()+(window.__kgNowFast?500:1000); });
     }
     /* 自動の現在の出番は詳細を開いたままでも時刻で切り替える。
        overlay判定に閉じると、パネル/LP等で上部表示と行バッジだけ古いまま
