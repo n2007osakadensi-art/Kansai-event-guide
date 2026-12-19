@@ -3292,7 +3292,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1192';
+  window.__kgShell='v1193';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -16660,10 +16660,10 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
       + ttDetailHTML(ev, desc, myActs, myPicked, nowInfo)
       + (kgStripTtNote(desc.note)?'<div class="tt-note">'+esc(kgStripTtNote(desc.note))+'</div>':""))
       + (Object.keys(myActs).length?'<button type="button" class="mytt-open-btn" data-mytt-open="'+esc(ev.date||"")+'">マイタイムテーブル（'+myOpenCount+'件の選択）</button>':"")
-      /* TTフォローも演者行がある公演だけ（2026-12-19 Kota追加）:
-         抽選会・イルミネーション等の非出演行だけの表には出さない。
-         既にフォロー中なら外せるよう表示を残す */
-      + ((Object.keys(myActs).length || ttfHas(ev.id))? '<button type="button" class="ttf-btn'+(ttfHas(ev.id)?" on":"")+'" data-ttf-toggle="'+esc(String(ev.id))+'">'+(ttfHas(ev.id)?"✓ タイムテーブルをフォロー中":"このタイムテーブルをフォロー")+'</button>' : "")
+      /* TTフォローはタイムテーブルそのもの全体が対象（2026-12-19 Kota訂正）:
+         演者でない行（抽選会等）も含め全体をフォローする。行ごとの
+         使い分けはしない。マイTT追加だけが出演者行に限る */
+      + '<button type="button" class="ttf-btn'+(ttfHas(ev.id)?" on":"")+'" data-ttf-toggle="'+esc(String(ev.id))+'">'+(ttfHas(ev.id)?"✓ タイムテーブルをフォロー中":"このタイムテーブルをフォロー")+'</button>'
       + planPartsSectionHTML(ev);
   } else if(ev.description){
     descHTML='<div class="desc">'+esc(ev.description)+'</div>';
@@ -25929,6 +25929,17 @@ function isNonPerfAct(act){
      && /(抽選会|入場順抽選|福引|点灯式|点灯|イルミネーション|撮影会|マルシェ|キッチンカー|出店ブース|屋台|朝市|フリーマーケット|スタンプラリー|餅つき大会|もちつき大会|花火|ビンゴ大会|ビンゴゲーム|じゃんけん大会|クイズ大会|クイズラリー|開会式|閉会式|表彰式|セレモニー|式典|プレゼント配布|プレゼント交換会|お菓子プレゼント|サンタさんからのプレゼント|開会|閉会|結果発表|表彰|挨拶|花火カウントダウン)$/.test(core)) return true;
   return /^(OPEN|CLOSE|START|END|OPENING|ENDING)([\s:：]|$)/i.test(a);
 }
+/* 現在出番の表示から外す運営行（2026-12-19 Kota訂正）: TTフォローは
+   タイムテーブル全体が対象なので、抽選会・点灯・マルシェ等のプログラム行は
+   現在・次の表示に出す。外すのは開場・調整・休憩・転換・物販・特典会等の
+   運営行だけ。マイTT追加の出演者限定（isNonPerfAct）とは使い分ける */
+function isTtNowExcludedAct(act){
+  var a=String(act||"").trim();
+  if(!a) return true;
+  if(/^(時間調整|調整時間|調整|開場|開演|終演|閉場|開門|閉門|物販|特典会|受付|入場|リハーサル|サウンドチェック|休憩|準備|転換|幕間|終演後|並行物販|並行特典会|サイン会|握手会|チェキ会|お渡し会|集合写真|記念撮影|MC|DJ ?TIME|BGM)/i.test(a)) return true;
+  if(/(並行)?(物販|特典会)$/.test(a)) return true;
+  return /^(OPEN|CLOSE|START|END|OPENING|ENDING)([\s:：]|$)/i.test(a);
+}
 /* タイムテーブルの「いま出演中」判定（v314、Kota指示）。対象はタイムテーブルが
    記載されているイベントのみ。押し巻き（前倒し・遅れ）は考慮せず、表記どおり
    オンタイムとして判定する。終了時刻が無い行は次の行の開始まで、最後の行は
@@ -25941,18 +25952,13 @@ function ttfSave(ids){ try{ localStorage.setItem(LS_TTF, JSON.stringify(ids)); }
 function ttfHas(id){ return ttfLoad().indexOf(String(id))>=0; }
 function ttfToggle(id){ var ids=ttfLoad(), k=String(id), i=ids.indexOf(k); if(i>=0) ids.splice(i,1); else ids.push(k); ttfSave(ids); return i<0; }
 function ttfNowNext(ev){
+  /* フォローしたタイムテーブル全体（演者でないプログラム行含む）の
+     現在・次を出す。判定は詳細の現在出番（ttNowSlots）と共通 */
   var today=todayStr(); if(!ev || today<ev.date || today>(ev.dateEnd||ev.date)) return null;
-  var acts=myttActsOfCached(ev); if(!acts) return null;
-  var list=Object.keys(acts).map(function(k){ return acts[k]; }).filter(function(a){ return a.date===today && !isNonPerfAct(a.name); }).sort(function(a,b){ return a.s-b.s; });
-  if(!list.length) return null;
-  var nowD=new Date(), now=nowD.getHours()*60+nowD.getMinutes();
-  var cur=null, nxt=null;
-  var ovT=(typeof kgNowOverrideFor==="function")?kgNowOverrideFor(ev.id):null;
-  if(ovT && ovT.slotStart!=null){
-    list.forEach(function(a){ if(a.s===ovT.slotStart && !cur) cur=a; if(a.s>ovT.slotStart && !nxt) nxt=a; });
-    if(cur) return {cur:cur, nxt:nxt};
-  }
-  list.forEach(function(a){ if(now>=a.s && now<a.e && !cur) cur=a; if(a.s>now && !nxt) nxt=a; });
+  var info=ttNowSlots(ev);
+  var cur=info.list.length? {name:info.list[0].act, s:info.list[0].s, e:info.list[0].e} : null;
+  var nxt=info.next? {name:info.next.act, s:info.next.s, e:info.next.e} : null;
+  if(!cur && !nxt) return null;
   return {cur:cur, nxt:nxt};
 }
 function ttfRowHTML(ev){
@@ -25960,8 +25966,8 @@ function ttfRowHTML(ev){
   var isToday=ev.date<=today && today<=(ev.dateEnd||ev.date);
   var nn=isToday? ttfNowNext(ev): null;
   var line;
-  if(nn && nn.cur) line='<span class="ttf-now">出演中：'+esc(nn.cur.name)+'（'+myttFmt(nn.cur.s)+'〜'+myttFmt(nn.cur.e)+'）</span>';
-  else if(nn && nn.nxt) line='<span>次の出演：'+esc(nn.nxt.name)+'（'+myttFmt(nn.nxt.s)+'〜）</span>';
+  if(nn && nn.cur) line='<span class="ttf-now">現在：'+esc(nn.cur.name)+'（'+myttFmt(nn.cur.s)+'〜'+myttFmt(nn.cur.e)+'）</span>';
+  else if(nn && nn.nxt) line='<span>次：'+esc(nn.nxt.name)+'（'+myttFmt(nn.nxt.s)+'〜）</span>';
   else if(isToday) line='<span>本日のタイムテーブル</span>';
   else line='<span>'+esc(fmtDate(ev.date))+'</span>';
   return '<button type="button" class="ttf-row" data-ttf-open="'+esc(String(ev.id))+'"><span class="ttf-main"><span class="ttf-title">'+esc(ev.title)+'</span><span class="ttf-sub">'+esc(ev.venue||"")+'</span></span><span class="ttf-line">'+line+'</span></button>';
@@ -26663,7 +26669,7 @@ function ttNowSlots(ev){
   }catch(e){}
   slots.forEach(function(sl){
     if(todayRows && !todayRows[sl.i]) return;
-    if(now>=sl.s && now<sl.e && sl.act && !isNonPerfAct(sl.act)){
+    if(now>=sl.s && now<sl.e && sl.act && !isTtNowExcludedAct(sl.act)){
       out.rows[sl.i]=true;
       out.list.push({act:sl.act, time:sl.time, stage:sl.stage, row:sl.i, s:sl.s, e:sl.e});
     }
@@ -26711,7 +26717,7 @@ function ttNowSlots(ev){
   out.started=slots.some(function(sl){ return sl.s<=now; });
   if(!out.list.length){
     var nxt=null;
-    slots.forEach(function(sl){ if(sl.s>now && sl.act && !isNonPerfAct(sl.act) && (!nxt || sl.s<nxt.s)) nxt=sl; });
+    slots.forEach(function(sl){ if(sl.s>now && sl.act && !isTtNowExcludedAct(sl.act) && (!nxt || sl.s<nxt.s)) nxt=sl; });
     if(nxt) out.next={act:nxt.act, time:nxt.time, s:nxt.s, e:nxt.e, stage:nxt.stage};
   }
   return out;
