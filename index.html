@@ -876,9 +876,9 @@
   /* 修正・削除はボタンではなく言葉（テキストリンク）で横並びに置く（v420、Kota指示） */
   .modal-edit-links{display:flex;justify-content:center;gap:36px}
   .modal-text-link{background:none;border:none;color:var(--muted);font-size:13.5px;font-weight:700;text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0 6px;cursor:pointer;font-family:inherit}
-  dl.detail{margin:0;display:grid;grid-template-columns:86px 1fr;gap:8px 12px;font-size:14.5px}
+  dl.detail{margin:0;display:grid;grid-template-columns:86px minmax(0,1fr);gap:8px 12px;font-size:14.5px}
   dl.detail dt{color:var(--muted);font-weight:700}
-  dl.detail dd{margin:0;word-break:break-word}
+  dl.detail dd{margin:0;min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
   .perf-list{display:flex;flex-wrap:wrap;gap:8px}
   .perf{border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 13px;font-size:14px;font-weight:600;min-height:40px}
   .perf.on{border-color:var(--oshi);background:var(--oshi-bg);color:var(--ink)}
@@ -2349,6 +2349,30 @@
   .ent-ev-venue{white-space:normal;overflow:visible;text-overflow:clip}
   .plan-pick-name{white-space:normal;overflow:visible;text-overflow:clip}
   .skin-label-rows .lv{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+  /* 詳細・LP・パネルの項目途切れ防止（v1214、Kota実機報告）:
+     料金・日時・会場・出演者・主催・販売期間・リンク/チップ/ボタンが
+     スマホ狭幅（320/360/390px）・パネル狭幅で省略/クリップ/横はみ出し
+     しない。詳細幅（スマホ=画面内/PC=640px）は変えず、スキン/カスタム
+     CSSの nowrap・ellipsis・line-clamp でも項目は切れない */
+  #modal dl.detail,.lp-page dl.detail{grid-template-columns:86px minmax(0,1fr)}
+  @media(max-width:380px){#modal dl.detail,.lp-page dl.detail{grid-template-columns:74px minmax(0,1fr)}}
+  #modal dl.detail dt,#modal dl.detail dd,.lp-page dl.detail dt,.lp-page dl.detail dd,
+  #modal .venue-link,.lp-page .venue-link,#modal .perf,.lp-page .perf,
+  #modal .link-btn,.lp-page .link-btn,#modal .act-btn,.lp-page .act-btn,
+  #modal .cat-chip,.lp-page .cat-chip,#modal .badge-long,.lp-page .badge-long,
+  #modal .vschip,.lp-page .vschip,#modal .mini-btn,.lp-page .mini-btn,
+  .lp-title,.lp-lead,.lp-text,.lp-db-name,.lp-db-text{min-width:0;max-width:100%;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;-webkit-line-clamp:unset!important;overflow-wrap:anywhere;word-break:break-word;box-sizing:border-box}
+  #modal .close-row{flex-wrap:wrap;min-width:0}
+  #modal .close-row>span:last-child{flex-wrap:wrap!important;justify-content:flex-end;min-width:0}
+  #modal .link-row,.lp-page .link-row,#modal .perf-list,.lp-page .perf-list{min-width:0;max-width:100%}
+  .lp-page,.lp-in,.lp-db,.lp-db-card{min-width:0;max-width:100%;box-sizing:border-box}
+  .lp-db-head{flex-wrap:wrap;min-width:0}
+  .lp-up-row{flex-wrap:wrap;min-width:0}
+  #kgPanelDock .kg-panel-head{align-items:flex-start}
+  #kgPanelDock .kg-panel-head .t{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+  body[data-skin][data-skin-card="ticket"] .skin-label-rows .lv{display:block;-webkit-line-clamp:unset;overflow:visible}
+  body[data-skin][data-skin-card="ticket"] .skin-label-rows .lr-area .lv,body[data-skin][data-skin-card="ticket"] .skin-label-rows .lr-price .lv{-webkit-line-clamp:unset}
+  body[data-skin-card="ticket"] .card-venue,body[data-skin-card="live"] .card-venue{display:block;-webkit-line-clamp:unset;overflow:visible;overflow-wrap:anywhere}
 
   /* Calendar */
   .cal-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 12px}
@@ -3292,7 +3316,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1213';
+  window.__kgShell='v1214';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -6791,12 +6815,12 @@ function cardHTML(ev){
       lr+='<div class="lr lr-date"><span class="lk">開催日</span><span class="lv">'+esc(dateLabel(ev))+(ev.timeLabel?' <span class="lv-time">'+esc(ev.timeLabel)+'</span>':"")+'</span></div>';
       if(skinArea) lr+='<div class="lr lr-area"><span class="lk">エリア</span><span class="lv">'+esc(skinArea)+'</span></div>';
       if(ev.venue) lr+='<div class="lr lr-venue"><span class="lk">会場</span><span class="lv">'+esc(ev.venue)+vsChipHTML(ev)+(walkText?'<span class="kg-walk">'+esc(walkText)+'</span>':"")+'</span></div>';
-      if(ev.price) lr+='<div class="lr lr-price"><span class="lk">料金</span><span class="lv">'+esc(String(ev.price).slice(0,60))+'</span></div>';
+      if(ev.price) lr+='<div class="lr lr-price"><span class="lk">料金</span><span class="lv">'+esc(String(ev.price))+'</span></div>';
       if(ev.performers) lr+='<div class="lr lr-perf"><span class="lk">出演</span><span class="lv">'+esc(String(ev.performers).slice(0,120))+'</span></div>';
     }else{
       if(skinArea) lr+='<div class="lr"><span class="lk">エリア</span><span class="lv">'+esc(skinArea)+'</span></div>';
       if(ev.performers) lr+='<div class="lr"><span class="lk">出演</span><span class="lv">'+esc(String(ev.performers).slice(0,120))+'</span></div>';
-      if(ev.price) lr+='<div class="lr"><span class="lk">料金</span><span class="lv">'+esc(String(ev.price).slice(0,60))+'</span></div>';
+      if(ev.price) lr+='<div class="lr"><span class="lk">料金</span><span class="lv">'+esc(String(ev.price))+'</span></div>';
     }
     if(lr) skinRows='<div class="skin-label-rows">'+lr+'</div>';
   }
