@@ -2657,7 +2657,7 @@
     .kg-fab-menu{left:12px;right:12px;bottom:calc(206px + env(safe-area-inset-bottom));min-width:0;max-height:calc(100dvh - 226px)}
     .kg-fab-menu button{padding:13px 12px;font-size:15px}
   }
-  .kg-fab-menu.open{display:block}
+  .kg-fab-menu.open{display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
   .kg-fab-menu button{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--ink);font-size:14px;font-weight:700;padding:11px 12px;border-radius:9px;cursor:pointer;font-family:inherit}
   .kg-fab-menu button[data-fab-act="nowstart"]{min-height:68px;white-space:normal;overflow-wrap:anywhere}
   .kg-pick{position:fixed;inset:0;background:rgba(10,10,12,.55);z-index:185;display:none;align-items:flex-end;justify-content:center}
@@ -3317,7 +3317,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1223';
+  window.__kgShell='v1224';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -11038,9 +11038,11 @@ function kgPickRender(q){
          （復帰時2分・開きっぱなし10分・反映待ち60秒）続けるため、
          新規掲載・変更・中止・画像・タイムテーブルの反映は遅れない */
       if(!window.__kgVerCheckInit){ window.__kgVerCheckInit=true;
-        window.__kgVerCheck=function(){
+        window.__kgVerCheck=function(force){
           if(typeof kgInPanelFrame==="function" && kgInPanelFrame()) return;
-          if(Date.now()-(window.__kgVerCheckedAt||0)<30*60*1000) return;
+          var _verAge=Date.now()-(window.__kgVerCheckedAt||0);
+          if(_verAge<60*1000) return;
+          if(!force && _verAge<30*60*1000) return;
           window.__kgVerCheckedAt=Date.now();
           try{ if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations) navigator.serviceWorker.getRegistrations().then(function(rs){ rs.forEach(function(r){ r.update().catch(function(){}); }); }).catch(function(){}); }catch(e){}
           fetch('./pwa-worker.js?check='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
@@ -11050,12 +11052,12 @@ function kgPickRender(q){
             window.__kgUpdateReady=m[1];
             if(window.__kgVerToasted!==m[1]){
               window.__kgVerToasted=m[1];
-              try{ toast('新しい版（'+m[1]+'）があります。次に開き直したときに切り替わります（イベント情報は自動で最新になります）'); }catch(e){}
+              try{ toast('新しい版（'+m[1]+'）があります。開き直すか、設定の「最新版に更新」で切り替わります（イベント情報は自動で最新になります）'); }catch(e){}
             }
           }).catch(function(){});
         };
-        document.addEventListener('visibilitychange', function(){ if(!document.hidden && window.__kgVerCheck) window.kgIdle(window.__kgVerCheck,3000,{key:"version-check",priority:60}); });
-        window.addEventListener('pageshow', function(){ if(window.__kgVerCheck) window.kgIdle(window.__kgVerCheck,3000,{key:"version-check",priority:60}); });
+        document.addEventListener('visibilitychange', function(){ if(!document.hidden && window.__kgVerCheck) window.kgIdle(function(){ window.__kgVerCheck(true); },3000,{key:"version-check",priority:60}); });
+        window.addEventListener('pageshow', function(){ if(window.__kgVerCheck) window.kgIdle(function(){ window.__kgVerCheck(true); },3000,{key:"version-check",priority:60}); });
         window.kgIdle(window.__kgVerCheck,5000,{key:"version-check",priority:60});
       } else if(window.__kgVerCheck){ window.__kgVerCheck(); }
     }catch(e){}
@@ -11092,18 +11094,20 @@ function kgPickRender(q){
     el.textContent="（あと"+m+"分"+(sec<10?"0":"")+sec+"秒）";
   },1000);
   var fab=document.getElementById("kgFab"), menu=document.getElementById("kgFabMenu");
-  function kgFabCloseMenu(){ window.__kgFabNowPinned=false; if(menu) menu.classList.remove("open"); }
+  function kgFabCloseMenu(){ window.__kgFabNowPinned=false; window.__kgFabNowPressCount=0; if(menu) menu.classList.remove("open"); }
   if(fab) fab.addEventListener("click", function(e){
     e.stopPropagation();
     if(menu && menu.classList.contains("open")){ kgFabCloseMenu(); return; }
-    window.__kgFabNowPinned=false; kgFabMenuRender(); if(menu) menu.classList.add("open");
+    window.__kgFabNowPinned=false; window.__kgFabNowPressCount=0; kgFabMenuRender(); if(menu) menu.classList.add("open");
   });
   document.addEventListener("click", function(e){ if(menu && menu.classList.contains("open") && !e.target.closest("#kgFabMenu") && !e.target.closest("#kgFab")) kgFabCloseMenu(); });
   /* メニュー自動クローズ（v1024）: スクロール開始・画面遷移・詳細開閉・Escape。
-     ただし押し・巻きを1回押した後は、二度押し／数秒空け再押下のため
-     意図して閉じる（＋・外側・Escape・他項目）まで開いたままにする。
-     押下直後の再描画・タイマー更新・背景スクロールで閉じると
-     素早い二度押しが同じボタンへ届かない（2026-12-19 Kota実機報告）。 */
+     ただしランチャーの押し・巻きだけは、同じ開き方の中で2回押すまで
+     閉じない（2026-12-19 21:42 Kota確定）。1回目は調整を即反映して
+     開いたまま、2回目は素早ければオンタイム・数秒空ければ再調整し、
+     その後に閉じる。＋・外側・Escape・他項目・画面遷移で意図して
+     閉じた場合は数え直し、開き直しから新しい2回として扱う。
+     他のランチャーボタンは従来どおり1回で閉じて動作する。 */
   window.__kgFabMenuClose=kgFabCloseMenu;
   window.addEventListener("scroll", function(e){
     if(window.__kgFabNowPinned) return;
@@ -11118,13 +11122,14 @@ function kgPickRender(q){
     var b=e.target.closest("[data-fab-act]"); if(!b) return;
     e.preventDefault(); e.stopPropagation();
     var act=b.getAttribute("data-fab-act");
-    /* 押し・巻きは二度押し／数秒空けた再押下のためランチャーを開いたまま。
-       v1222はここでcloseAllSurfaces("overlay")を通しており、その共通処理が
-       例外指定なしにランチャー自体を閉じていた。対象なし・開始前・確認取消・
-       例外の早期returnでは開き直しへ到達せず、通常押下でも再描画と
-       背景スクロールで閉じ得た。押し・巻きでは画面切り替え自体をしない。 */
+    /* 押し・巻きでは画面切り替え／closeAllSurfaces自体をしない。
+       同じタップが重複ハンドラ・合成clickで二重に届いても、1回として
+       数える。成功した押下だけを数え、対象なし・確認取消・例外では
+       数えず開いたままにする。 */
     if(act==="nowstart"){
-      window.__kgFabNowPinned=true;
+      if(e.__kgFabNowHandled) return;
+      e.__kgFabNowHandled=true;
+      window.__kgFabNowPinned=(window.__kgFabNowPressCount||0)===1;
       if(menu) menu.classList.add("open");
     }else{
       kgFabCloseMenu();
@@ -11171,6 +11176,13 @@ function kgPickRender(q){
         if(b.hasAttribute("data-now-stage")){ try{ stage0=decodeURIComponent(b.getAttribute("data-now-stage")||""); }catch(err){ stage0=""; } }
         var pressRes=window.kgNowPress(ev0, stage0);
         toast(pressRes.msg);
+        if(!pressRes || pressRes.ok===false){
+          window.__kgFabNowPinned=(window.__kgFabNowPressCount||0)===1;
+          if(menu) menu.classList.add("open");
+          return;
+        }
+        window.__kgFabNowPressCount=(window.__kgFabNowPressCount||0)+1;
+        window.__kgFabNowPinned=window.__kgFabNowPressCount<2;
         /* メニュー全体を再描画すると押したボタンDOMが消え、スクロール・
            フォーカス・二度押しの着地点がずれる。同じボタンの文字だけを
            その場で更新し、開いたまま／スクロール位置そのままで次押下を受ける。 */
@@ -11183,8 +11195,10 @@ function kgPickRender(q){
           b.textContent=(_stageKey?_stageKey+"：":"")+(window.kgNowOnTimeLabel&&_cand?window.kgNowOnTimeLabel(_cand.slot):"押し・巻き（オンタイム／ずれ0）");
         }
         b.setAttribute("data-now-stage", encodeURIComponent(_stageKey));
-        if(menu) menu.classList.add("open");
+        if(window.__kgFabNowPressCount>=2) kgFabCloseMenu();
+        else if(menu) menu.classList.add("open");
       }catch(err){
+        window.__kgFabNowPinned=(window.__kgFabNowPressCount||0)===1;
         if(menu) menu.classList.add("open");
         toast("押し・巻きでエラーが出ました。ランチャーは開いたままです");
       }
@@ -19685,7 +19699,7 @@ function kgSkinCssScopeRules(css, removed){
     } else {
       /* 基盤UI（ヘッダー・ナビ・検索・設定・ダイアログ等）はスキンの対象外。
          色は全体色で変わっても、形・配置・文字は変えない（v1093） */
-      if(/(^|[\s>+~,])(header\.site|\.bnav|\.controls|\.search-row|\.search-box|\.view-tabs?|\.chips?|#setSheet|#setPanel|\.set-sec|\.set-row|\.preset-btn|\.filter-btn|\.filter-panel|\.skin-edit|\.skin-row|\.toast|dialog|input|select|textarea)(?=$|[\s>+~.:#\[])/i.test(prelude)){
+      if(/(^|[\s>+~,])(header\.site|\.bnav|\.controls|\.search-row|\.search-box|\.view-tabs?|\.chips?|#setSheet|#setPanel|\.set-sec|\.set-row|\.preset-btn|\.filter-btn|\.filter-panel|\.skin-edit|\.skin-row|\.toast|\.kg-fab(?:-menu)?|dialog|input|select|textarea)(?=$|[\s>+~.:#\[])/i.test(prelude)){
         removed.push("基盤UI（ヘッダー・ナビ・検索・設定等）を対象にしたルールを除去（スキンの影響範囲は対象面だけ）: "+prelude.slice(0,60));
         continue;
       }
