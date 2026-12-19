@@ -3316,7 +3316,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1220';
+  window.__kgShell='v1221';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -10374,9 +10374,10 @@ function kgPickRender(q){
     opts=opts||{};
     var off=(corrE!=null && schedE!=null)?(corrE-schedE):(Number(opts.offsetMin)||0);
     var endText=corrE!=null?window.kgNowFmtExact(corrE):"";
-    if(Math.round(off*60)===0) return "終了"+endText+"・オンタイム";
+    if(Math.round(off*60)===0) return "終了"+endText+"・オンタイム"+((opts.basis && String(opts.basis).indexOf("予定終了基準")>=0)?"・予定終了基準":"");
     var kind=window.kgNowDeltaText(off)+(off>0?"押し":"巻き");
     if(opts.hiddenAdj && Math.round((off-opts.hiddenAdj)*60)===0) kind+="・見えない調整";
+    if(opts.basis && String(opts.basis).indexOf("予定終了基準")>=0) kind+="・予定終了基準";
     return "終了"+endText+"・"+kind;
   };
   window.kgNowLabel=function(o){
@@ -10386,7 +10387,7 @@ function kgPickRender(q){
     var head=off>0.001?"押し修正中":(off<-0.001?"巻き修正中":"押し・巻き修正中");
     if(o && schedS!=null && o.slotEnd!=null){
       var corrS=(o.actualStart!=null?o.actualStart:schedS+off);
-      return head+"（"+window.kgNowDiffText(schedS,schedE,corrS,o.slotEnd,{offsetMin:off,carryMin:o.carryMin,hiddenAdj:o.hiddenAdj||0,own:true})+"）";
+      return head+"（"+window.kgNowDiffText(schedS,schedE,corrS,o.slotEnd,{offsetMin:off,carryMin:o.carryMin,hiddenAdj:o.hiddenAdj||0,basis:o.basis||"",own:true})+"）";
     }
     return head+"（"+window.kgNowDeltaText(off)+(off>0?"押し":off<0?"巻き":"／オンタイム")+"）";
   };
@@ -10423,6 +10424,7 @@ function kgPickRender(q){
   window.kgNowNormalizeOverride=function(o){
     if(!o || o.history || !o.startedAt || o.slotStart==null || !o.frameMin) return o;
     if(Math.abs(Number(o.offsetMin)||0)>0.001 || (Number(o.carryMin)||0)>0 || (Number(o.hiddenAdj)||0)!==0) return o;
+    if(o.basis && String(o.basis).indexOf("予定終了基準")>=0) return o; /* 予定終了基準を実開始へ読み替えない */
     var frame=Number(o.frameMin);
     if(!isFinite(frame) || frame<1) return o;
     if(o.slotEnd==null || Math.abs(o.slotEnd-(o.slotStart+frame))>0.001) return o;
@@ -10670,12 +10672,16 @@ function kgPickRender(q){
       var effOffset=carry;
       if(own){
         effOffset=(own.slotEnd!=null ? own.slotEnd-sl.e : (Number(own.offsetMin)||0));
+        /* 予定終了基準の次枠overrideが前枠押し持ち越しを打ち消して
+           表示だけ次枠へ進むのを防ぐ。実開始押下だけ前倒しを認める。 */
+        if(carry>0 && carry>effOffset && own.basis!=="実開始押下") effOffset=carry;
       }
       sl.carryMin=carry;
       sl.prevOffsetMin=prevOffset;
       sl.effOffset=effOffset;
       sl.actualStart=sl.s+effOffset;
-      sl.actualEnd=(own && own.slotEnd!=null) ? own.slotEnd : sl.e+effOffset;
+      sl.blockedUntil=(prev && prev.effOffset>0 && (!own || own.basis!=="実開始押下")) ? prev.actualEnd : null;
+      sl.actualEnd=(own && own.slotEnd!=null && Math.abs(effOffset-((own.slotEnd-sl.e)))<0.001) ? own.slotEnd : sl.e+effOffset;
       sl.ownOverride=own||null;
       prev=sl;
     });
@@ -10697,15 +10703,18 @@ function kgPickRender(q){
     stages.forEach(function(stage){
       var ss=window.kgNowEffectiveSlots(ev, stage, slots, list, now);
       var active=null, slot=null;
+      /* v1221: 出番中押下は逆算して時間を差し戻すのが正。予定では次枠が
+         始まっていても、前枠押し持ち越しで実効終了が未来なら実効枠が現在。
+         次枠のオンタイムoverrideで候補を上書きしない。 */
       ss.forEach(function(sl){
-        if(sl.ownOverride && window.kgNowIsActive(sl.ownOverride, now)
-           && !window.kgNowOverrideStale(sl.ownOverride, sl, ss, now)){ active=sl.ownOverride; slot=sl; }
+        if(!slot && now>=sl.actualStart && now<sl.actualEnd && !(sl.blockedUntil>now)) slot=sl;
       });
+      if(slot && slot.ownOverride && window.kgNowIsActive(slot.ownOverride, now)
+         && !window.kgNowOverrideStale(slot.ownOverride, slot, ss, now)) active=slot.ownOverride;
       if(!slot){
-        /* 見えない調整・持ち越しで次枠開始と重なっても、終わっていない
-           先の枠が現在。後始まり枠で上書きすると調整中の演者が消える */
         ss.forEach(function(sl){
-          if(!slot && now>=sl.actualStart && now<sl.actualEnd) slot=sl;
+          if(!slot && sl.ownOverride && window.kgNowIsActive(sl.ownOverride, now)
+             && !window.kgNowOverrideStale(sl.ownOverride, sl, ss, now)){ active=sl.ownOverride; slot=sl; }
         });
       }
       if(!slot){
@@ -10741,7 +10750,7 @@ function kgPickRender(q){
     var _candOwn=cand[0].active||slot.ownOverride||null;
     var _candEnd=_candOwn&&_candOwn.slotEnd!=null?_candOwn.slotEnd:slot.actualEnd;
     if(schedSlot && !sameSlot(slot,schedSlot) && now>=slot.e && now<schedSlot.e
-       && _candEnd<=now+3){
+       && _candEnd<=now){
       advanceFrom=_candOwn;
       slot=schedSlot; cand[0].slot=slot; cand[0].active=null;
     }
@@ -10758,7 +10767,7 @@ function kgPickRender(q){
       });
       if(undoHit0 && schedSlot && undoHit0.undoSnapshot.slotStart!=null && undoHit0.undoSnapshot.slotStart<schedSlot.s
          && now<schedSlot.e
-         && (undoHit0.undoSnapshot.slotEnd==null || undoHit0.undoSnapshot.slotEnd<=now+3)){
+         && (undoHit0.undoSnapshot.slotEnd==null || undoHit0.undoSnapshot.slotEnd<=now)){
         /* 次枠が始まった後の押下で前枠スナップショットを復活させない。
            前枠実績として残し、次枠の進行として計算する */
         advanceFrom=undoHit0.undoSnapshot;
@@ -10855,17 +10864,18 @@ function kgPickRender(q){
       _prevHist.push(_ah);
       (advanceFrom._prevHistory||[]).forEach(collectHist);
     }
+    var _basis=(forceActualStart?"実開始押下":(slot.carryMin>0?"前枠実績基準":(slot.hiddenAdj?"見えない調整基準":"開始実績なし・予定終了基準")));
     var ov={eventId:String(ev.id),row:slot.i,stage:stage,at:Date.now(),startedAt:Date.now(),_prevHistory:_prevHist,
       frameMin:frame,slotStart:slot.s,schedStart:(slot.schedS!=null?slot.schedS:slot.s),schedEnd:(slot.schedE!=null?slot.schedE:slot.e),hiddenAdj:slot.hiddenAdj||0,actualStart:actualStart,actName:slot.act,
       prevOffsetMin:(slot.prevOffsetMin!=null?Math.round(slot.prevOffsetMin):null),
-      carryMin:Math.round(slot.carryMin||0),basis:(forceActualStart?"実開始押下":(slot.carryMin>0?"前枠実績基準":(slot.hiddenAdj?"見えない調整基準":"開始実績なし・予定終了基準"))),offsetMin:offsetMin,slotEnd:slotEnd,
+      carryMin:Math.round(slot.carryMin||0),basis:_basis,offsetMin:offsetMin,slotEnd:slotEnd,
       correctedStartAt:Date.now()+(actualStart-now)*60000,correctedEndAt:Date.now()+(slotEnd-now)*60000};
     var list=window.kgNowList().filter(function(o){ return o && !(String(o.eventId)===String(ev.id) && (o.stage||"")===stage); });
     list.push(ov);
     window.kgNowSave(list,{replaceKeys:[String(ev.id)+"|"+stage]});
     if(window.kgNowRefreshLine) window.kgNowRefreshLine();
     return {ok:true,override:ov,remaining:remaining,
-      msg:"あと"+Math.floor(remaining)+"分"+String(Math.round((remaining%1)*60)).padStart(2,"0")+"秒（"+window.kgNowDiffText(slot.schedS,slot.schedE,actualStart,slotEnd,{hiddenAdj:slot.hiddenAdj||0,carryMin:slot.carryMin||0,own:true})+"）"};
+      msg:"あと"+Math.floor(remaining)+"分"+String(Math.round((remaining%1)*60)).padStart(2,"0")+"秒（"+window.kgNowDiffText(slot.schedS,slot.schedE,actualStart,slotEnd,{hiddenAdj:slot.hiddenAdj||0,carryMin:slot.carryMin||0,basis:_basis,own:true})+"）"};
   };
   window.kgNowAdjust=function(ev, delta, stageOpt, nowOpt){
     var now=(nowOpt!=null?nowOpt:window.kgNowMin());
@@ -27598,13 +27608,13 @@ function ttNowSlots(ev){
   /* v1197: 押し・巻きは対象枠だけを置き換える。次枠はオンタイムへ戻る。 */
   slots.forEach(function(sl){
     if(todayRows && !todayRows[sl.i]) return;
-    if(now>=sl.actualStart && now<sl.actualEnd && sl.act && !isTtNowExcludedAct(sl.act)){
+    if(now>=sl.actualStart && now<sl.actualEnd && !(sl.blockedUntil>now) && sl.act && !isTtNowExcludedAct(sl.act)){
       /* 現在の出番はステージごとに1件だけ（重なる枠・並行行で多重表示しない）。
          同じステージで重なったら後から始まった枠を現在の出番とする */
       var _st=sl.stage||"";
       if(out.list.some(function(x){return (x.stage||"")===_st;})) return; /* 重なりは先の未終了枠を残す */
       out.rows[sl.i]=true;
-      out.list.push({act:sl.act, time:sl.time, stage:sl.stage, row:sl.i, s:sl.actualStart, e:sl.actualEnd, schedS:sl.schedS, schedE:sl.schedE, hiddenAdj:sl.hiddenAdj||0, carryMin:sl.carryMin||0, own:!!sl.ownOverride});
+      out.list.push({act:sl.act, time:sl.time, stage:sl.stage, row:sl.i, s:sl.actualStart, e:sl.actualEnd, schedS:sl.schedS, schedE:sl.schedE, hiddenAdj:sl.hiddenAdj||0, carryMin:sl.carryMin||0, basis:(sl.ownOverride?sl.ownOverride.basis||"":""), own:!!sl.ownOverride});
     }
   });
   /* ボタン調整はそのステージだけに効く。他ステージはオンタイムのまま
@@ -27662,6 +27672,10 @@ function ttNowSlots(ev){
         _doneStage[ovStage]=1; return; /* 終わった演者を現在へ戻さない。オンタイム現在を残す */
       }
       if(foundSlot && bestScore>=2){
+        var _earlierCurrent=out.list.some(function(x){ return (x.stage||"")===(foundSlot.stage||ovStage||"") && x.row!==foundSlot.i; });
+        if(_earlierCurrent && (foundSlot.actualStart>now || foundSlot.blockedUntil>now) && ov.basis!=="実開始押下"){
+          _doneStage[ovStage]=1; return; /* 予定で進んだ次枠表示を実効現在へ差し戻す */
+        }
         var rowIdx=foundSlot.i;
         var pp0=descRowParts(desc.rows[rowIdx]); if(!pp0) return;
         var stage0=foundSlot.stage||ovStage||"";
@@ -27705,12 +27719,12 @@ function ttNowSlots(ev){
   if(!out.list.length){
     var nxt=null;
     slots.forEach(function(sl){ var _as=(sl.actualStart!=null?sl.actualStart:sl.s); if(_as>now && sl.act && !isTtNowExcludedAct(sl.act) && (!nxt || _as<(nxt.actualStart!=null?nxt.actualStart:nxt.s))) nxt=sl; });
-    if(nxt) out.next={act:nxt.act, time:nxt.time, s:(nxt.actualStart!=null?nxt.actualStart:nxt.s), e:(nxt.actualEnd!=null?nxt.actualEnd:nxt.e), schedS:nxt.schedS, schedE:nxt.schedE, hiddenAdj:nxt.hiddenAdj||0, carryMin:nxt.carryMin||0, own:!!nxt.ownOverride, stage:nxt.stage};
+    if(nxt) out.next={act:nxt.act, time:nxt.time, s:(nxt.actualStart!=null?nxt.actualStart:nxt.s), e:(nxt.actualEnd!=null?nxt.actualEnd:nxt.e), schedS:nxt.schedS, schedE:nxt.schedE, hiddenAdj:nxt.hiddenAdj||0, carryMin:nxt.carryMin||0, basis:(nxt.ownOverride?nxt.ownOverride.basis||"":""), own:!!nxt.ownOverride, stage:nxt.stage};
   }
   return out;
 }
 function ttNowSlotText(x, withRemaining){
-  var diff=(window.kgNowDiffText?window.kgNowDiffText(x.schedS,x.schedE,x.s,x.e,{hiddenAdj:x.hiddenAdj||0,carryMin:x.carryMin||0,own:!!x.own}):"");
+  var diff=(window.kgNowDiffText?window.kgNowDiffText(x.schedS,x.schedE,x.s,x.e,{hiddenAdj:x.hiddenAdj||0,carryMin:x.carryMin||0,basis:x.basis||"",own:!!x.own}):"");
   var remain="";
   if(withRemaining){
     var endMs=(x.endAt!=null?x.endAt:null);
