@@ -3292,7 +3292,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1212';
+  window.__kgShell='v1213';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -10358,7 +10358,7 @@ function kgPickRender(q){
   };
   window.kgNowOverrideStale=function(ov, slot, slots, now){
     if(!ov || !slot) return true;
-    var end=ov.slotEnd!=null?ov.slotEnd:(ov.startedAt?new Date(ov.startedAt).getHours()*60+new Date(ov.startedAt).getMinutes()+(ov.frameMin||20):null);
+    var end=ov.slotEnd!=null?ov.slotEnd:(ov.actualStart!=null?ov.actualStart+(ov.frameMin||20):(ov.startedAt?new Date(ov.startedAt).getHours()*60+new Date(ov.startedAt).getMinutes()+(ov.frameMin||20):null));
     if(end==null || now>=end) return true;
     var frame=Math.max(1,(slot.e!=null?slot.e:slot.s+20)-slot.s);
     if(slot.e==null || now<slot.e+frame) return false;
@@ -10623,6 +10623,28 @@ function kgPickRender(q){
     if(cand.length>1) return {ok:false,needStage:true,candidates:cand,msg:"調整するステージを選んでください"};
     var slot=cand[0].slot, stage=cand[0].stage||"";
     if(cand[0].beforeStart) return {ok:false,beforeStart:true,msg:"イベント開始前は押せません"};
+    /* 誤オンタイム復元は候補枠ではなく修正済み終了時刻で判定する。
+       押しで残した前枠を取り消すと候補は次枠へ移るため、row一致を要求すると
+       復元できず次枠の新規計算になってしまう。受信が遅れてもslotEndは
+       絶対的な修正済み終了として扱い、残りは受信時刻から引き直す。 */
+    if(!cand[0].active){
+      var undoHit0=null;
+      window.kgNowList().forEach(function(o){
+        if(o && o.history && o.undoSnapshot && String(o.eventId)===String(ev.id) && (o.stage||"")===stage
+           && (o.expiresAt==null || Date.now()<=o.expiresAt)
+           && (o.undoSnapshot.slotEnd==null || now<o.undoSnapshot.slotEnd)) undoHit0=o;
+      });
+      if(undoHit0){
+        var snap0=undoHit0.undoSnapshot;
+        snap0.at=Date.now(); /* startedAt・actualStart・slotEnd・correctedEndAtは変えない */
+        var listR0=window.kgNowList().filter(function(o){ return o && !(String(o.eventId)===String(ev.id) && (o.stage||"")===stage); });
+        listR0.push(snap0);
+        window.kgNowSave(listR0,{replaceKeys:[String(ev.id)+"|"+stage]});
+        if(window.kgNowRefreshLine) window.kgNowRefreshLine();
+        return {ok:true,restored:true,override:snap0,remaining:Math.max(0,(snap0.slotEnd!=null?snap0.slotEnd:now)-now),
+          msg:"直前の"+window.kgNowLabel(snap0)+"に戻しました（もう一度押すとオンタイムに戻ります）"};
+      }
+    }
     if(cand[0].active){
       /* 同じボタン再押下で取り消し、オンタイムへ戻す（誤押下の戻し）。
          別ボタンは作らない。誤押下時に置き換えた前枠実績があれば復元し、
@@ -10636,33 +10658,15 @@ function kgPickRender(q){
          スナップショット自体はhistory扱いで表示・次枠持ち越しには使わない
          （slotEndは予定終了にして持ち越し計算を汚さない） */
       var undoEntry={eventId:String(ev.id),row:act0.row,stage:stage,at:Date.now(),startedAt:act0.startedAt,
-        frameMin:act0.frameMin,slotStart:act0.slotStart,actName:act0.actName,offsetMin:0,slotEnd:slot.e,
+        frameMin:act0.frameMin,slotStart:act0.slotStart,actualStart:act0.actualStart,actName:act0.actName,offsetMin:0,slotEnd:slot.e,
         history:true,undoSnapshot:act0,_prevHistory:restored,expiresAt:(act0.slotEnd!=null?Date.now()+Math.max(0,act0.slotEnd-now)*60000:Date.now()+20*60000)};
       list0.push(undoEntry);
       window.kgNowSave(list0,{replaceKeys:[String(ev.id)+"|"+stage]});
       if(window.kgNowRefreshLine) window.kgNowRefreshLine();
-      return {ok:true,cancelled:true,remaining:Math.max(0,slot.e-now),msg:"オンタイムに戻しました（もう一度押すと直前の"+window.kgNowLabel(act0)+"に戻ります）"};
+      var _onSlot=null; window.kgNowSlots(ev).forEach(function(sl){ if((sl.stage||"")===stage && now>=sl.s && now<sl.e) _onSlot=sl; });
+      return {ok:true,cancelled:true,remaining:Math.max(0,(_onSlot?_onSlot.e:slot.e)-now),msg:"オンタイムに戻しました（もう一度押すと直前の"+window.kgNowLabel(act0)+"に戻ります）"};
     }
     var frame=Math.max(1,slot.e-slot.s);
-    /* オンタイムへ戻した直後の再押下: 直前の修正を正確に復元する
-       （新規計算で押し分を失わない）。同じ枠・同じステージの間だけ有効で、
-       枠が終わればスナップショットは期限切れになる */
-    var undoHit=null;
-    window.kgNowList().forEach(function(o){
-      if(o && o.history && o.undoSnapshot && String(o.eventId)===String(ev.id) && (o.stage||"")===stage
-         && o.undoSnapshot.row===slot.i && (o.expiresAt==null || Date.now()<=o.expiresAt)
-         && (o.undoSnapshot.slotEnd==null || now<o.undoSnapshot.slotEnd)) undoHit=o;
-    });
-    if(undoHit){
-      var snap=undoHit.undoSnapshot;
-      snap.at=Date.now();
-      var listR=window.kgNowList().filter(function(o){ return o && !(String(o.eventId)===String(ev.id) && (o.stage||"")===stage); });
-      listR.push(snap);
-      window.kgNowSave(listR,{replaceKeys:[String(ev.id)+"|"+stage]});
-      if(window.kgNowRefreshLine) window.kgNowRefreshLine();
-      return {ok:true,restored:true,override:snap,remaining:Math.max(0,(snap.slotEnd!=null?snap.slotEnd:now)-now),
-        msg:"直前の"+window.kgNowLabel(snap)+"に戻しました（もう一度押すとオンタイムに戻ります）"};
-    }
     var remaining, slotEnd, actualStart, offsetMin;
     if(cand[0].active && cand[0].active.slotEnd!=null && now<cand[0].active.slotEnd){
       /* （再押下は上の取り消しで処理するため通常ここには来ない） */
@@ -10696,7 +10700,8 @@ function kgPickRender(q){
     var ov={eventId:String(ev.id),row:slot.i,stage:stage,at:Date.now(),startedAt:Date.now(),_prevHistory:_prevHist,
       frameMin:frame,slotStart:slot.s,actualStart:actualStart,actName:slot.act,
       prevOffsetMin:(slot.prevOffsetMin!=null?Math.round(slot.prevOffsetMin):null),
-      carryMin:Math.round(slot.carryMin||0),offsetMin:offsetMin,slotEnd:slotEnd};
+      carryMin:Math.round(slot.carryMin||0),offsetMin:offsetMin,slotEnd:slotEnd,
+      correctedStartAt:Date.now()+(actualStart-now)*60000,correctedEndAt:Date.now()+(slotEnd-now)*60000};
     var list=window.kgNowList().filter(function(o){ return o && !(String(o.eventId)===String(ev.id) && (o.stage||"")===stage); });
     list.push(ov);
     window.kgNowSave(list,{replaceKeys:[String(ev.id)+"|"+stage]});
@@ -10722,6 +10727,7 @@ function kgPickRender(q){
     }
     hit.offsetMin=(Number(hit.offsetMin)||0)+delta;
     if(hit.slotEnd!=null) hit.slotEnd+=delta;
+    if(hit.correctedEndAt!=null) hit.correctedEndAt+=delta*60000;
     hit.at=Date.now();
     if(hit.offsetMin===0){
       list=list.filter(function(o){ return o!==hit; });
@@ -10901,12 +10907,17 @@ function kgPickRender(q){
       if(!_evT) _evT=window.__kgModalEv || (typeof currentEv!=="undefined"?currentEv:null);
       if(_evT){
         var infoT=ttNowSlots(_evT);
+        var _endAtsT=infoT.list.map(function(x){return x.endAt;}).filter(function(x){return x!=null;});
+        if(_endAtsT.length){
+          remain=Math.min.apply(null,_endAtsT)-Date.now();
+        } else {
         var targetMin=infoT.list.length?Math.min.apply(null,infoT.list.map(function(x){return x.e;})):(infoT.next?infoT.next.s:null);
         if(targetMin!=null){
           var _nd=new Date(), _nm=_nd.getHours()*60+_nd.getMinutes()+_nd.getSeconds()/60;
           if(targetMin>1440 && _nm<720) targetMin-=1440;
           var endD=new Date(); endD.setHours(0,0,0,0);
           remain=endD.getTime()+targetMin*60000-Date.now();
+        }
         }
       }
     }catch(e){}
@@ -27452,6 +27463,7 @@ function ttNowSlots(ev){
     }
     function _ovEnd(ov){
       if(ov.slotEnd!=null) return ov.slotEnd;
+      if(ov.actualStart!=null) return ov.actualStart+(ov.frameMin||20);
       if(ov.startedAt) return new Date(ov.startedAt).getHours()*60+new Date(ov.startedAt).getMinutes()+(ov.frameMin||20);
       return ov.slotStart!=null?ov.slotStart+(ov.frameMin||20):null;
     }
@@ -27499,7 +27511,8 @@ function ttNowSlots(ev){
         });
         out.rows[rowIdx]=true;
         out.list.push({act:foundSlot.act, time:foundSlot.time, stage:stage0, row:rowIdx,
-          s:(ov.slotStart!=null?ov.slotStart:foundSlot.s), e:end0});
+          s:(ov.actualStart!=null?ov.actualStart:foundSlot.actualStart), e:end0,
+          startAt:(ov.correctedStartAt||null), endAt:(ov.correctedEndAt||null)});
         return;
       }
       /* 特定不能でも有効なタイマーの現在を消さない。同じステージの
@@ -27517,7 +27530,8 @@ function ttNowSlots(ev){
       if(!fallbackAct) return;
       out.list.push({act:fallbackAct, time:"", stage:ovStage,
         row:(ov.row!=null && ov.row>=0 && desc.rows[ov.row])?ov.row:-1,
-        s:(ov.slotStart!=null?ov.slotStart:now), e:end0});
+        s:(ov.actualStart!=null?ov.actualStart:(ov.slotStart!=null?ov.slotStart:now)), e:end0,
+        startAt:(ov.correctedStartAt||null), endAt:(ov.correctedEndAt||null)});
       if(ov.row!=null && ov.row>=0 && desc.rows[ov.row]) out.rows[ov.row]=true;
     });
   }catch(e){}
@@ -27533,6 +27547,16 @@ function ttNowLineText(info){
   return "ただいま出演中："+info.list.map(function(x){ return x.act+(x.time?"（"+x.time+"）":""); }).join("、");
 }
 function ttNowTimerText(info){
+  /* 遅れて受信しても枠の尺を数え直さない。修正済み終了の絶対時刻が
+     あればそれと現在時刻の差だけを残りとし、無ければ修正済み終了分
+     （slotEnd由来のe）から同じ計算をする。 */
+  var _endAts=info && info.list ? info.list.map(function(x){return x.endAt;}).filter(function(x){return x!=null;}) : [];
+  if(_endAts.length){
+    var _remainA=Math.min.apply(null,_endAts)-Date.now();
+    if(_remainA<=0) return "";
+    var _mA=Math.floor(_remainA/60000), _secA=Math.floor(_remainA%60000/1000);
+    return "（あと"+_mA+"分"+(_secA<10?"0":"")+_secA+"秒）";
+  }
   var target=info && info.list && info.list.length ? Math.min.apply(null,info.list.map(function(x){return x.e;})) : (info && info.next ? info.next.s : null);
   if(target==null) return "";
   var _nowD=new Date(), _nowMin=_nowD.getHours()*60+_nowD.getMinutes()+_nowD.getSeconds()/60;
