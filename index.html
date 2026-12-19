@@ -3292,7 +3292,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1190';
+  window.__kgShell='v1191';
   /* v1124: 復帰直後の重い処理をアイドル時間へ回す共通口。操作の受け付けを
      先にし、データ取得・再描画・同期は少し遅らせて1つずつ流す */
   window.kgIdle=function(fn,delay){
@@ -25907,9 +25907,23 @@ function rfTimesOf(text){
 function isNonPerfAct(act){
   var a=String(act||"").trim();
   if(!a) return true;
-  if(/^(時間調整|調整時間|調整|開場|開演|終演|閉場|物販|特典会|受付|入場|リハーサル|サウンドチェック|休憩|準備|転換|幕間|終演後|並行物販|並行特典会|サイン会|握手会|撮影会|チェキ会|お渡し会|集合写真|記念撮影|抽選会|じゃんけん|挨拶|MC|トーク|DJ ?TIME|BGM)/i.test(a)) return true;
+  /* 「マルシェ開始／MiMi」のように非出演の語で始まっても、／の後ろに
+     演者が続く複合行は出演行のまま残す（場所の補足だけの場合は除く） */
+  var slashM=a.match(/^(マルシェ|キッチンカー|出店|屋台|朝市|フリーマーケット|スタンプラリー|イルミネーション|点灯|抽選会|ビンゴ|福引|縁日)[^／]*／(.+)$/);
+  if(slashM && slashM[2].trim().length<=20 && !/(付近|ステージ|会場|広場|エリア|コーナー|ブース|テント)/.test(slashM[2])) return false;
+  if(/^(時間調整|調整時間|調整|開場|開演|終演|閉場|開門|閉門|物販|特典会|受付|入場|リハーサル|サウンドチェック|休憩|準備|転換|幕間|終演後|並行物販|並行特典会|サイン会|握手会|撮影会|チェキ会|お渡し会|集合写真|記念撮影|抽選会|じゃんけん|挨拶|MC|トーク|DJ ?TIME|BGM|マルシェ|キッチンカー|出店|屋台|朝市|フリーマーケット|スタンプラリー|餅つき|もちつき|花火|打ち上げ花火|ビンゴ|福引|プレゼント配布|お菓子まき|縁日)/i.test(a)) return true;
   if(/(並行)?(物販|特典会)$/.test(a)) return true; /* 「○○並行物販」括弧なし末尾も非出演行（2026-12-19） */
   if(/(サイン会|握手会|撮影会|チェキ会|お渡し会)$/.test(a) && a.length<=12) return true;
+  /* 地域イベント系の非出演行（2026-12-19 Kota再指摘）: 「お楽しみ抽選会」
+     「大抽選会」「イルミネーション点灯式」「○○マルシェ」「リカちゃん撮影会
+     （1回目）」のように先頭一致を漏れる形も、演者でない行として除く。
+     括弧内の補足と回数・開始終了の末尾を外した核が短く、非出演の語で
+     終わる行だけを対象にする。「点灯式＆ミニライブ」「マルシェ開始／MiMi」
+     のような演者と複合した行は出演行のまま残す */
+  var core=a.replace(/【[^】]*】/g,"").replace(/[（(][^（）()]*[）)]/g,"").replace(/「[^」]*」/g,"").trim();
+  core=core.replace(/[①-⑩]$/,"").replace(/(第?\d+回目?|開始|終了)$/,"").trim();
+  if(core.length<=24 && !/[＆&＋+]/.test(core)
+     && /(抽選会|入場順抽選|福引|点灯式|点灯|イルミネーション|撮影会|マルシェ|キッチンカー|出店ブース|屋台|朝市|フリーマーケット|スタンプラリー|餅つき大会|もちつき大会|花火|ビンゴ大会|ビンゴゲーム|じゃんけん大会|クイズ大会|クイズラリー|開会式|閉会式|表彰式|セレモニー|式典|プレゼント配布|プレゼント交換会|お菓子プレゼント|サンタさんからのプレゼント|開会|閉会|結果発表|表彰|挨拶|花火カウントダウン)$/.test(core)) return true;
   return /^(OPEN|CLOSE|START|END|OPENING|ENDING)([\s:：]|$)/i.test(a);
 }
 /* タイムテーブルの「いま出演中」判定（v314、Kota指示）。対象はタイムテーブルが
@@ -27003,7 +27017,7 @@ function myttActsOf(ev){
     var ts=rfTimesOf(pp.time); if(!ts.length) return;
     /* 出演者でない行（開場・物販等のラベル行、物販ステージ配下）は
        マイTT追加対象にしない（2026-12-16 Kota指摘）。終了時刻の基準としては残す */
-    var nonPerf=!!pp.label || /^(並行)?(物販|特典会)/.test(String(stage||"")) || /^【(並行)?(物販|特典会)/.test(tx);
+    var nonPerf=!!pp.label || /^(並行)?(物販|特典会|抽選会|イルミネーション|マルシェ|キッチンカー)/.test(String(stage||"")) || /^【(並行)?(物販|特典会|抽選会|イルミネーション|マルシェ|キッチンカー)/.test(tx);
     slots.push({i:i, s:ts[0], e:(ts.length>1?ts[1]:null), tx:tx, stage:stage, rawTime:String(pp.time||""), dayHint:dayHint, isoDay:(isoOn? curIsoDay : ""), nonPerf:nonPerf});
   });
   for(var k=0;k<slots.length;k++){
