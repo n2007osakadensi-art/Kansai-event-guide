@@ -3501,7 +3501,7 @@ function normalizeTimeLabel(s) {
       stage.rows.push({ time: '', act: line, unconverted: true, include: true });
     });
     stages.forEach(function (s) { ttArrangeRows(s.rows); });
-    return { stages: stages.filter(function (s) { return s.rows.length > 0; }), hasHeaders: hasHeaders };
+    return { stages: ttNormalizeStagesDup(stages.filter(function (s) { return s.rows.length > 0; })), hasHeaders: hasHeaders };
   }
   var TT_AI_TEMPLATE_STR = 'タイムテーブル（フライヤー画像やSNS投稿の文字起こし）を、次の形式で出力してください。書かれている内容だけを書いてください。分からない部分は推測で埋めないでください。\n\n- 1行に1枠、「開始時刻 - 終了時刻 内容」の形で書いてください（例：18:20 - 18:40 てんぽぷりも）。\n- 終了時刻が書かれていない枠は、開始時刻だけを書いてください（例：19:25 Break the Limit）。\n- 開場・開演・終演なども、そのまま1行で書いてください（例：18:00 開場）。\n- 並行特典会などの注記は、行の末尾に括弧で入れてください（例：18:20 - 18:40 てんぽぷりも（※並行特典会 18:45 - 19:45））。\n- 複数ステージの場合は、ステージごとに「# ステージ名」の行を入れて区切ってください（例：# BLUE STAGE）。\n- 物販（グッズ販売）の時間割がある場合は、「# 物販」の行を入れて、物販の行だけをその下に書いてください。\n- 時刻は24時間表記（18:20 のように）で書いてください。';
   /* TT-PARITY-END */
@@ -3532,6 +3532,31 @@ function normalizeTimeLabel(s) {
   /* ブロック単位でステージを読む: 同じ名前・同じ会場のブロックでも
      絶対にまとめない（スペース版と同じく、ブロック=ステージの単位）。
      ttStagesFromRows は行しか無いデータ（旧形式・下書きなし読み込み）用 */
+  /* タイムテーブル丸ごと多重の防御（2026-12-19 BBB id13224）:
+     同一シーケンスの前半/後半・完全一致ステージだけを1回に畳む。
+     部・日付見出し・ステージ名/会場が異なる正規の繰り返しは残す。 */
+  function ttDedupeExactRows(rows) {
+    var out = rows || [];
+    while (out.length >= 8 && out.length % 2 === 0) {
+      var half = out.slice(0, out.length / 2);
+      if (JSON.stringify(half) !== JSON.stringify(out.slice(out.length / 2))) break;
+      out = half;
+    }
+    return out;
+  }
+  function ttNormalizeStagesDup(stages) {
+    var seen = {};
+    return (stages || []).map(function (s) {
+      var c = Object.assign({}, s);
+      c.rows = ttDedupeExactRows(c.rows || []);
+      return c;
+    }).filter(function (s) {
+      var key = JSON.stringify([s.name || '', s.venue || '', s.kind || 'stage', (s.rows || []).map(function (r) { return [r.time || '', r.act || '']; })]);
+      if (seen[key]) return false;
+      seen[key] = 1;
+      return true;
+    });
+  }
   function ttStagesFromBlocks() {
     var out = [];
     ttBox.querySelectorAll('.ttstage').forEach(function (block) {
@@ -3684,7 +3709,7 @@ function normalizeTimeLabel(s) {
   function ttWriteStages(stages) {
     ttBox.innerHTML = '';
     ttStageVenues = {};
-    var list = (stages || []).filter(function (s) { return s && ((s.rows && s.rows.length) || s.name || s.venue); });
+    var list = ttNormalizeStagesDup((stages || []).filter(function (s) { return s && ((s.rows && s.rows.length) || s.name || s.venue); }));
     if (!list.length) list = [{ name: '', venue: '', kind: 'stage', rows: [] }];
     list.forEach(function (s) {
       var key = s.kind === 'merch' ? (s.name ? '物販：' + s.name : '物販') : (s.name || '');
@@ -3714,9 +3739,9 @@ function normalizeTimeLabel(s) {
     }).map(function (x) { return x.r; });
   }
   function ttCleanStages(stages) {
-    return (stages || []).map(function (s) {
+    return ttNormalizeStagesDup((stages || []).map(function (s) {
       return { name: String(s.name || '').trim(), venue: String(s.venue || '').trim(), kind: s.kind === 'merch' ? 'merch' : 'stage', rows: ttArrangeRows(ttSortStageRows((s.rows || []).map(function (r) { return Array.isArray(r) ? { time: r[0] || '', act: r[1] || '' } : { time: r.time || '', act: r.act || '' }; }).filter(function (r) { return String(r.time || '').trim() !== '' || String(r.act || '').trim() !== ''; }))) };
-    }).filter(function (s) { return s.rows.length > 0; });
+    }).filter(function (s) { return s.rows.length > 0; }));
   }
   /* 保存形式（スペース版 buildDescription と同一） */
   function ttBuildDescriptionText(stages, note) {
