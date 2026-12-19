@@ -3316,7 +3316,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1219';
+  window.__kgShell='v1220';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -10415,7 +10415,7 @@ function kgPickRender(q){
     });
     return out;
   };
-  /* v1219: 旧版で開始直後に押しても前枠history offset0のため
+  /* v1220: 旧版で開始直後に押しても前枠history offset0のため
      オンタイム化した状態を復旧する。BBBうぃるめり！予定20:15-20:30を
      実終了約20:34（開始遅れ約4分）の状態がoffset0・終了20:30のまま境界で消え、
      次枠へ予定どおり進んだ。押下時刻を開始遅れとして読み直し、
@@ -10740,9 +10740,8 @@ function kgPickRender(q){
     var advanceFrom=null;
     var _candOwn=cand[0].active||slot.ownOverride||null;
     var _candEnd=_candOwn&&_candOwn.slotEnd!=null?_candOwn.slotEnd:slot.actualEnd;
-    if(schedSlot && !sameSlot(slot,schedSlot) && now>=slot.e
-       && (now-schedSlot.s)<=Math.min(3,(schedSlot.e-schedSlot.s)/4)
-       && (_candEnd-now)<=Math.min(3,(schedSlot.e-schedSlot.s)/4)){
+    if(schedSlot && !sameSlot(slot,schedSlot) && now>=slot.e && now<schedSlot.e
+       && _candEnd<=now+3){
       advanceFrom=_candOwn;
       slot=schedSlot; cand[0].slot=slot; cand[0].active=null;
     }
@@ -10758,8 +10757,8 @@ function kgPickRender(q){
            && (o.undoSnapshot.slotEnd==null || now<o.undoSnapshot.slotEnd)) undoHit0=o;
       });
       if(undoHit0 && schedSlot && undoHit0.undoSnapshot.slotStart!=null && undoHit0.undoSnapshot.slotStart<schedSlot.s
-         && (now-schedSlot.s)<=Math.min(3,(schedSlot.e-schedSlot.s)/4)
-         && ((undoHit0.undoSnapshot.slotEnd!=null?undoHit0.undoSnapshot.slotEnd:now)-now)<=Math.min(3,(schedSlot.e-schedSlot.s)/4)){
+         && now<schedSlot.e
+         && (undoHit0.undoSnapshot.slotEnd==null || undoHit0.undoSnapshot.slotEnd<=now+3)){
         /* 次枠が始まった後の押下で前枠スナップショットを復活させない。
            前枠実績として残し、次枠の進行として計算する */
         advanceFrom=undoHit0.undoSnapshot;
@@ -10798,11 +10797,16 @@ function kgPickRender(q){
     }
     var frame=Math.max(1,slot.e-slot.s);
     var remaining, slotEnd, actualStart, offsetMin;
-    /* 前枠実績も見えない調整も無い開始直後（3分以内）の押下は実開始の合図。
-       予定開始から押下までの遅れを消してオンタイムにせず、枠の長さで数える。
-       演奏途中（開始直後を過ぎた）押下は前枠実績から逆算する従来仕様のまま */
-    var startPress=!slot.ownOverride && (slot.prevOffsetMin==null || slot.prevOffsetMin===0) && !(slot.carryMin>0) && !slot.hiddenAdj
-      && now>slot.s && now<slot.e && (now-slot.s)<=Math.min(5,frame/3);
+    /* 開始押下は必ず枠の尺どおり残す（15分枠なら15分、20分枠なら20分）。
+       前枠持ち越し・見えない調整が無い押下は開始遅れの大きさで
+       オンタイム／途中扱いに落とさない。持ち越し・調整がある場合は
+       推定実開始付近の押下を開始とし、それより後の途中押下だけ
+       前枠実績から逆算する。 */
+    var _estimatedStart=(slot.actualStart!=null?slot.actualStart:slot.s);
+    var startPress=!slot.ownOverride && now>=slot.s && now<slot.e && (
+      slot.hiddenAdj ? (now-_estimatedStart)<=2
+      : (slot.carryMin>0 ? (now-_estimatedStart)<=Math.min(5,frame/3)
+      : (!(slot.prevOffsetMin<0) && (now-slot.s)<=Math.min(5,frame/3))));
     var forceActualStart=!!advanceFrom || startPress;
     if(cand[0].active && cand[0].active.slotEnd!=null && now<cand[0].active.slotEnd){
       /* （再押下は上の取り消しで処理するため通常ここには来ない） */
