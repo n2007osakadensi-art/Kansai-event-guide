@@ -3292,7 +3292,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1202';
+  window.__kgShell='v1203';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -10176,13 +10176,36 @@ function kgPickRender(q){
     try{ localStorage.setItem('kg_now_pending_v1', JSON.stringify({deletedKeys:deletedKeys,replaceKeys:replaceKeys})); }catch(err){}
     var gasUrl="https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec";
     function postNow(value){
-      return fetch(gasUrl,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"nowset",value:value,deletedKeys:deletedKeys,replaceKeys:replaceKeys})})
+      /* 押し・巻き送信は重い同期キューに入れず、その場で1回だけ送る */
+      return fetch(gasUrl,{method:"POST",headers:{"Content-Type":"text/plain"},keepalive:true,body:JSON.stringify({op:"nowset",fast:1,value:value,deletedKeys:deletedKeys,replaceKeys:replaceKeys})})
         .then(function(r){ if(!r.ok) throw new Error("http "+r.status); return r.json().catch(function(){ return {}; }); })
-        .then(function(j){ if(j && j.ok===false) throw new Error(j.error||"保存できませんでした"); return j; });
+        .then(function(j){ if(j && j.ok===false) throw new Error(j.error||"保存できませんでした");
+          if(j && j.fast){ window.__kgNowFast=true; if(j.version!=null) window.__kgNowVersion=j.version; }
+          return j; });
     }
-    /* 送信前にサーバーの現在値を取り込んでマージする（稼働GASが全体上書きでも
-       他イベント分を消さない）。取得に失敗したら手元の値で送る。 */
+    function finishNow(j2, merged){
+      var finalList=(j2 && Array.isArray(j2.value))? j2.value : merged;
+      if(JSON.stringify(window.kgNowList())===sentLocal){
+        try{ if(finalList.length) localStorage.setItem('kg_now_override_v1', JSON.stringify(finalList)); else localStorage.removeItem('kg_now_override_v1'); }catch(_){}
+        try{ localStorage.removeItem('kg_now_dirty_v1'); localStorage.removeItem('kg_now_pending_v1'); }catch(_){}
+        if(window.kgNowRefreshLine) window.kgNowRefreshLine();
+      }
+      window.__kgNowRetryN=0; return true;
+    }
     var sentLocal=JSON.stringify(list||[]);
+    /* 19h以降はサーバー側で差分マージするため、送信前nowgetを挟まない。
+       押した分（replaceKeys）と削除キーだけを1回送る。旧GASでは全体上書きで
+       他イベント分を消さないよう、従来どおり送信前に現在値を取り込む */
+    if(window.__kgNowFast){
+      var _repSet={}; replaceKeys.forEach(function(k){ _repSet[k]=1; });
+      var _delta=(replaceKeys.length||deletedKeys.length)
+        ? (list||[]).filter(function(o){ return o && _repSet[String(o.eventId)+"|"+(o.stage||"")]; })
+        : (list||[]);
+      return postNow(_delta).then(function(j2){ return finishNow(j2, list||[]); })
+        .catch(function(e){ try{ toast("現在の出番を共有できませんでした（この端末では表示中、自動で送り直します）: "+(e&&e.message||e)); }catch(_){}
+          var rn=window.__kgNowRetryN||0; if(rn<8){ window.__kgNowRetryN=rn+1; setTimeout(function(){ try{ if(localStorage.getItem('kg_now_dirty_v1')==='1'){ var pd=null; try{ pd=JSON.parse(localStorage.getItem('kg_now_pending_v1')||'null'); }catch(_){} window.kgNowSave(window.kgNowList(), pd||{}); } }catch(_){} }, [1000,2000,5000,10000][Math.min(rn,3)]); }
+          return false; });
+    }
     return fetch(gasUrl,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"nowget"})})
       .then(function(r){ return r.json(); })
       .catch(function(){ return null; })
@@ -10504,18 +10527,31 @@ function kgPickRender(q){
     var _admOpen=document.getElementById("admSheet") && document.getElementById("admSheet").classList.contains("open");
     /* 詳細表示中だけでなく、マイTT・TTフォロー・タイムテーブル管理を開いている間も受信する。
        どれも開いていない時は通信しない（プッシュ許可は求めない） */
-    if(!document.hidden && ((_ovOpen && window.__kgModalEv) || _myttOpen || _ttfmOpen || _admOpen) && !window.__kgNowPollBusy && Date.now()-(window.__kgNowPollAt||0)>=1500){
+    var _nowSurfaceOpen=((_ovOpen && window.__kgModalEv) || _myttOpen || _ttfmOpen || _admOpen);
+    if((document.hidden || !_nowSurfaceOpen) && window.__kgNowPollCtl){ try{ window.__kgNowPollCtl.abort(); }catch(e){} window.__kgNowPollCtl=null; window.__kgNowPollBusy=false; }
+    if(!document.hidden && _nowSurfaceOpen && !window.__kgNowPollBusy && Date.now()>=(window.__kgNowPollNextAt||0)){
       window.__kgNowPollAt=Date.now();
       window.__kgNowPollBusy=true;
       var _pollSentAt=window.__kgNowSentAt||0;
       var _ctl=("AbortController" in window)?new AbortController():null;
-      var _tm=_ctl?setTimeout(function(){ _ctl.abort(); },8000):null;
-      fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"nowget"}),signal:_ctl?_ctl.signal:undefined})
+      window.__kgNowPollCtl=_ctl;
+      var _tm=_ctl?setTimeout(function(){ _ctl.abort(); },window.__kgNowFast?20000:8000):null;
+      /* 19h以降は版数が変わるまで待つロングポーリング。押下でキャッシュが
+         更新された瞬間に返るので、受信間隔分の待ちが無い */
+      var _pollBody=window.__kgNowFast
+        ? {op:"nowget",since:(window.__kgNowVersion==null?null:window.__kgNowVersion),wait:12000}
+        : {op:"nowget"};
+      fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(_pollBody),signal:_ctl?_ctl.signal:undefined})
         .then(function(r){ if(_tm)clearTimeout(_tm); return r.json(); })
         .then(function(j){
-          window.__kgNowPollBusy=false;
-          /* 押下直後の巻き戻し防止: 送信時刻より古いサーバー値は無視する */
-          if((window.__kgNowSentAt||0)>_pollSentAt) return;
+          window.__kgNowPollBusy=false; window.__kgNowPollCtl=null;
+          if(j && j.fast){ window.__kgNowFast=true; if(j.version!=null) window.__kgNowVersion=j.version; }
+          /* 次回は応答完了から数える。高速経路は即時再接続、旧経路は1.5秒空ける */
+          window.__kgNowPollNextAt=Date.now()+(window.__kgNowFast?50:1500);
+          if(j && j.unchanged) return;
+          /* 旧経路だけ押下直後の巻き戻しを防ぐ。高速経路は版数＋未送信キー優先
+             マージで守るため、同時更新を取りこぼさないよう捨てない */
+          if(!window.__kgNowFast && (window.__kgNowSentAt||0)>_pollSentAt) return;
           if(j && 'notice' in j){
             var curN=null; try{ curN=JSON.parse(localStorage.getItem('kg_urgent_notice_v1')||'null'); }catch(e){}
             if(JSON.stringify(curN)!==JSON.stringify(j.notice||null)){
@@ -10550,7 +10586,8 @@ function kgPickRender(q){
             }
             if(nowDirty && Date.now()-(window.__kgNowSentAt||0)>10000) window.kgNowSave(window.kgNowList(), _pend||{});
           }
-        }).catch(function(){ if(_tm)clearTimeout(_tm); window.__kgNowPollBusy=false; });
+        }).catch(function(){ if(_tm)clearTimeout(_tm); window.__kgNowPollBusy=false; window.__kgNowPollCtl=null;
+          window.__kgNowPollNextAt=Date.now()+(window.__kgNowFast?500:1500); });
     }
     /* 自動の現在の出番は詳細を開いたままでも時刻で切り替える */
     if(window.__kgModalEv && document.getElementById("overlay") && document.getElementById("overlay").classList.contains("open") && Date.now()-(window.__kgNowAutoAt||0)>=5000){
