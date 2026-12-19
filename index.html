@@ -3292,7 +3292,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1195';
+  window.__kgShell='v1196';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -8778,6 +8778,11 @@ function contentPass(ev, opts){
     }
   }
   var q=_qc2.q;
+  /* v1196: 空検索では検索素材を作らない。従来はクリア直後の全件判定で
+     未来分すべての hay を作り、期間公演では日別内訳の組み立てまで走って
+     数秒〜十数秒固まっていた。属性・期間・終了の条件は上で適用済みで、
+     キーワードが無い以上ここで落ちる条件は無い（判定結果は従来と同一） */
+  if(!q) return true;
   if(_hay==null) _hay=searchHay(ev);
   if(q && _hay.indexOf(q)<0){
     /* 住所の表記ゆれ：丁目・番地の書き方が違っても住所で照合する（検索の設定で切れる） */
@@ -11303,7 +11308,7 @@ function calClearConditions(){
   selPrefs.clear(); selAreas.clear(); selPrices.clear(); selThemes.clear(); selVenues.clear(); selPerfs.clear(); if(els.venueSearch) els.venueSearch.value=""; if(els.perfSearch) els.perfSearch.value=""; hideLong=false;
   selDows.clear(); selTimeBands.clear(); selDurations.clear(); selOrganizers.clear(); if(els.organizerSearch) els.organizerSearch.value=""; imgOnly=false; ticketOnly=false; ongoingOnly=false; cancelOnly=false;
   selCats.clear(); selVenueGenres.clear(); maxPrice=null; webOnly=false; xOnly=false; igOnly=false; descOnly=false; favOnly=false; wantOnly=false; intOnly=false; oshiOnly=false; noExtras=false;
-  render();
+  kgScheduleSearchRender(true);
 }
 
 /* ---------- venue genre taxonomy (スペース版と同一のグループ分け) ---------- */
@@ -14573,18 +14578,21 @@ function stageVenueKey(ev, stageName){
 }
 /* 関連イベントの双方向解決： 自分が指している相手＋自分を指している相手（逆引き）。
    シートの relatedEventIds が片側にしか入っていなくても、両側の詳細で関連として出す */
-var relRevCache={src:null, rev:null};
+var relRevCache={src:null, rev:null, byId:null};
 function relatedEventsOf(ev){
   var selfId=String(ev.id);
+  /* v1196: ID索引も逆引きと同じくデータ差し替えまで使い回す。従来は
+     呼び出しのたびに全12,283件の索引を作り直しており、検索クリアで
+     期間公演712件分が一覧へ戻ると 712×12,283 の走査になっていた */
   if(relRevCache.src!==allEvents){
-    var rev={};
-    allEvents.forEach(function(e2){ (e2.relatedIds||[]).forEach(function(x){ var k=String(x); (rev[k]=rev[k]||[]).push(String(e2.id)); }); });
-    relRevCache={src:allEvents, rev:rev};
+    var rev={}, byId0={};
+    allEvents.forEach(function(e2){ byId0[String(e2.id)]=e2; (e2.relatedIds||[]).forEach(function(x){ var k=String(x); (rev[k]=rev[k]||[]).push(String(e2.id)); }); });
+    relRevCache={src:allEvents, rev:rev, byId:byId0};
   }
-  var byId={};
-  allEvents.forEach(function(e2){ byId[String(e2.id)]=e2; });
+  var byId=relRevCache.byId;
   var ids=[], seen={}; seen[selfId]=1;
   (ev.relatedIds||[]).concat(relRevCache.rev[selfId]||[]).forEach(function(x){ var k=String(x); if(!seen[k]){ seen[k]=1; ids.push(k); } });
+  if(!ids.length) return [];
   var out=ids.map(function(k){ return byId[k]; }).filter(Boolean);
   out.sort(function(a,b){ if(a.date!==b.date) return a.date<b.date?-1:1; var as=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin; return as-bs; });
   return out;
@@ -15050,10 +15058,21 @@ function dayEventsOf(ev){
      && typeof seriesBaseKey==="function" && typeof kgPartVenueKey==="function"){
     var sbk=seriesBaseKey(ev.title), vk=kgPartVenueKey(ev);
     if(sbk && sbk.length>=4 && vk){
-      var cand=allEvents.filter(function(e2){
-        return e2 && String(e2.id)!==String(ev.id) && e2.date>=ev.date && e2.date<=ev.dateEnd
-          && !(e2.dateEnd && e2.dateEnd>e2.date)
-          && seriesBaseKey(e2.title)===sbk && kgPartVenueKey(e2)===vk;
+      /* v1196: 同シリーズ・同会場の単日レコードは索引で引く。従来は
+         期間公演ごとに全件のタイトル正規化を繰り返していた（実データ
+         712件×12,283件で約3秒／デスクトップ計測）。候補の並びは
+         allEvents 順のままで、判定条件も従来と同一 */
+      if(!dayEventsOf._seriesIdx || dayEventsOf._seriesSrc!==allEvents){
+        var sidx={};
+        allEvents.forEach(function(e2){
+          if(!e2 || !e2.date || (e2.dateEnd && e2.dateEnd>e2.date)) return;
+          var sk=seriesBaseKey(e2.title)+"\u0001"+kgPartVenueKey(e2);
+          (sidx[sk]||(sidx[sk]=[])).push(e2);
+        });
+        dayEventsOf._seriesIdx=sidx; dayEventsOf._seriesSrc=allEvents;
+      }
+      var cand=(dayEventsOf._seriesIdx[sbk+"\u0001"+vk]||[]).filter(function(e2){
+        return String(e2.id)!==String(ev.id) && e2.date>=ev.date && e2.date<=ev.dateEnd;
       });
       var candDates={}; cand.forEach(function(e2){ candDates[e2.date]=1; });
       if(Object.keys(candDates).length>=2) out=cand;
@@ -22292,6 +22311,7 @@ function collectSuggestItems(text){
 }
 
 function renderSuggest(){
+  if(typeof searchComposing!=="undefined" && searchComposing) return; /* v1196: 変換中は候補も描き直さない */
   var q=els.searchInput.value.trim();
   if(exactTarget){ els.suggest.classList.remove("show"); els.suggest.innerHTML=""; return; }
   if(q.length<1){
@@ -22397,15 +22417,23 @@ var searchComposing=false;
    動かず「止まった」ように見える。最後の描画から90ms以上空いていれば
    次の描画機会にすぐ描き、連続入力中も最大90ms間隔で結果を追従させる。
    古い予約はトークンで破棄し、最後の入力だけを描く */
-var kgSearchSeq=0, kgSearchLastRender=0;
-function kgScheduleSearchRender(){
+var kgSearchSeq=0, kgSearchLastRender=0, kgSearchRenderMs=0;
+function kgScheduleSearchRender(force){
   var seq=++kgSearchSeq;
-  var wait=Math.max(0, 90-(Date.now()-kgSearchLastRender));
+  /* v1196: 1文字ずつ消す連打で、重い中間描画が次のキー入力を塞がない
+     よう、直前の描画時間に応じて間隔を広げる（90〜900ms）。入力自体は
+     常に即時で、止まれば最後の文字列だけを描く。クリア等の確定操作は
+     force で従来どおりすぐ描く */
+  var interval=force? 0 : Math.min(900, Math.max(90, Math.round(kgSearchRenderMs*1.5)));
+  var wait=Math.max(0, interval-(Date.now()-kgSearchLastRender));
   clearTimeout(searchRenderTimer);
   var run=function(){
     if(seq!==kgSearchSeq) return;
-    kgSearchLastRender=Date.now();
+    if(searchComposing){ searchRenderTimer=setTimeout(run, 120); return; }
+    var t0=Date.now();
     render();
+    kgSearchRenderMs=Date.now()-t0;
+    kgSearchLastRender=Date.now();
   };
   if(wait===0 && window.requestAnimationFrame){
     requestAnimationFrame(function(){ setTimeout(run, 0); });
@@ -22424,17 +22452,30 @@ function onSearchInput(){
   if(query && view!=="all") view="all";
   kgScheduleSearchRender();
 }
-els.searchInput.addEventListener("input", function(){
+var kgLastCommitted={value:null, at:0};
+els.searchInput.addEventListener("input", function(e){
   /* 日本語入力の変換中は、未確定の文字列で候補と一覧を描き直さない（v380）。
-     変換のたびに描画が走ると入力に表示が追いつかずカクついて見えるため、
-     確定した瞬間に1回だけ通常経路を回す。候補の描画自体は従来どおり
-     タイマー無しの同期描画で、遅延は入れていない（v219の規則どおり） */
-  if(searchComposing) return;
+     v1196: e.isComposing も見る。確定直後に同じ値の input が続く端末では
+     二重に候補・一覧を回さない */
+  if(searchComposing || (e && e.isComposing)) return;
+  if(kgLastCommitted.value===els.searchInput.value && Date.now()-kgLastCommitted.at<80) return;
   onSearchInput();
 });
-els.searchInput.addEventListener("compositionstart", function(){ searchComposing=true; });
-els.searchInput.addEventListener("compositionend", function(){ searchComposing=false; onSearchInput(); });
-els.clearSearch.addEventListener("click", function(){ els.searchInput.value=""; query=""; exactTarget=null; els.clearSearch.style.display="none"; render(); els.searchInput.focus(); });
+els.searchInput.addEventListener("compositionstart", function(){
+  searchComposing=true;
+  /* v1196: 変換開始前に予約されていた候補・一覧描画が変換中に走ると、
+     未確定文字列の下でDOMが組み替わり入力が固まって見える。予約を捨て、
+     確定（compositionend）の1回だけ通常経路を回す */
+  clearTimeout(window.__kgSugT);
+  kgSearchSeq++; clearTimeout(searchRenderTimer);
+});
+els.searchInput.addEventListener("compositionupdate", function(){ searchComposing=true; });
+els.searchInput.addEventListener("compositionend", function(){
+  searchComposing=false;
+  kgLastCommitted={value:els.searchInput.value, at:Date.now()};
+  onSearchInput();
+});
+els.clearSearch.addEventListener("click", function(){ els.searchInput.value=""; query=""; exactTarget=null; tagFilter=""; els.clearSearch.style.display="none"; els.searchInput.focus(); kgScheduleSearchRender(true); });
 document.getElementById("emptyState").addEventListener("click", function(e){
   if(e.target.closest("[data-genre-relax]")){
     kgGenreResetFilters(); genreTheater=""; genreCast=""; kgGenreSiteSig=""; kgStageSyncHash(true); render(); return;
@@ -29483,16 +29524,18 @@ els.maxPriceOpts.addEventListener("click", function(e){
   maxPrice = (maxPrice===v) ? null : v;
   render();
 });
-var fsearchComposing=false;
+var fsearchComposing=false, kgFilterSearchT=null;
+function kgScheduleFilterOpts(){
+  clearTimeout(kgFilterSearchT);
+  kgFilterSearchT=setTimeout(function(){ if(!fsearchComposing) renderFilterOpts(); }, 80);
+}
 [els.organizerSearch, els.areaSearch, els.venueSearch, els.perfSearch].forEach(function(inp){
   if(!inp) return;
-  inp.addEventListener("compositionstart", function(){ fsearchComposing=true; });
-  inp.addEventListener("compositionend", function(){ fsearchComposing=false; renderFilterOpts(); });
+  inp.addEventListener("compositionstart", function(){ fsearchComposing=true; clearTimeout(kgFilterSearchT); });
+  inp.addEventListener("compositionupdate", function(){ fsearchComposing=true; });
+  inp.addEventListener("compositionend", function(){ fsearchComposing=false; kgScheduleFilterOpts(); });
+  inp.addEventListener("input", function(e){ if(!fsearchComposing && !(e && e.isComposing)) kgScheduleFilterOpts(); });
 });
-els.organizerSearch.addEventListener("input", function(){ if(!fsearchComposing) renderFilterOpts(); });
-els.areaSearch.addEventListener("input", function(){ if(!fsearchComposing) renderFilterOpts(); });
-els.venueSearch.addEventListener("input", function(){ if(!fsearchComposing) renderFilterOpts(); });
-els.perfSearch.addEventListener("input", function(){ if(!fsearchComposing) renderFilterOpts(); });
 els.showEndedChk.addEventListener("change", function(){ showEnded=els.showEndedChk.checked; syncEndedUI(); render(); });
 els.endedBtn.addEventListener("click", function(){ showEnded=!showEnded; syncEndedUI(); render(); });
 els.hideLongBtn.addEventListener("click", function(){ hideLong=!hideLong; render(); });
@@ -29699,10 +29742,12 @@ els.detailBody.addEventListener("click", function(e){
 });
 var dirComposing=false;
 els.dirSearch.addEventListener("compositionstart", function(){ dirComposing=true; });
-els.dirSearch.addEventListener("compositionend", function(){ dirComposing=false; dirQuery=els.dirSearch.value; renderDir(); });
+els.dirSearch.addEventListener("compositionstart", function(){ clearTimeout(kgDirSearchTimer); });
+els.dirSearch.addEventListener("compositionupdate", function(){ dirComposing=true; });
+els.dirSearch.addEventListener("compositionend", function(){ dirComposing=false; dirQuery=els.dirSearch.value; clearTimeout(kgDirSearchTimer); kgDirSearchTimer=setTimeout(renderDir, 80); });
 var kgDirSearchTimer=null;
-els.dirSearch.addEventListener("input", function(){
-  if(dirComposing) return;
+els.dirSearch.addEventListener("input", function(e){
+  if(dirComposing || (e && e.isComposing)) return;
   dirQuery=els.dirSearch.value;
   /* DB検索は入力のたびに全件照合＋数百行描画が走るため少し間引く（v1116）。
      変換確定（compositionend）は従来通り即時 */
@@ -29812,7 +29857,8 @@ els.activeFilters.addEventListener("click", function(e){
     else if(kind==="catm") selCats.delete(val);
     else if(kind==="vgenre") selVenueGenres.delete(val);
   }
-  render();
+  renderActiveFilters();
+  kgScheduleSearchRender(true);
 });
 /* 先頭に戻るボタン */
 window.addEventListener("scroll", function(){
@@ -38970,28 +39016,53 @@ function refreshTlLogin(){
   }
   var tsi=tlEl("tlSearchInput"), tsc=tlEl("tlSearchClear");
   if(tsi){
-    var tdeb=null;
+    var tdeb=null, tlSugT=null, tlApplyMs=0;
     var tlComposing=false;
-    tsi.addEventListener("compositionstart", function(){ tlComposing=true; });
+    function tlScheduleApply(){
+      if(tdeb) clearTimeout(tdeb);
+      var delay=Math.min(700, Math.max(180, Math.round(tlApplyMs*1.5)));
+      tdeb=setTimeout(function(){
+        if(tlComposing){ tlScheduleApply(); return; }
+        tlQuery=tsi.value.trim();
+        var t0=Date.now(); tlApplyQuery(true); tlApplyMs=Date.now()-t0;
+      }, delay);
+    }
+    function tlScheduleSuggest(){
+      clearTimeout(tlSugT);
+      tlSugT=setTimeout(function(){ if(!tlComposing) renderTlSuggest(); }, 40);
+    }
+    tsi.addEventListener("compositionstart", function(){
+      tlComposing=true;
+      if(tdeb) clearTimeout(tdeb);
+      clearTimeout(tlSugT);
+    });
+    tsi.addEventListener("compositionupdate", function(){ tlComposing=true; });
     tsi.addEventListener("compositionend", function(){
       tlComposing=false;
-      renderTlSuggest();
+      tlScheduleSuggest();
       tlExactTarget=null;
-      if(tdeb) clearTimeout(tdeb);
-      tdeb=setTimeout(function(){ tlQuery=tsi.value.trim(); tlApplyQuery(true); }, 180);
+      tlScheduleApply();
     });
-    tsi.addEventListener("input", function(){
-      if(tlComposing) return; /* 変換中は未確定の文字列で候補・一覧を動かさない（本体と同じ） */
-      renderTlSuggest();
+    tsi.addEventListener("input", function(e){
+      tlClearSeq++;
+      if(tlComposing || (e && e.isComposing)) return; /* 変換中は未確定の文字列で候補・一覧を動かさない（本体と同じ） */
+      tlScheduleSuggest();
       tlExactTarget=null; /* 手入力に戻ったら候補の完全一致は解除（本体と同じ） */
-      if(tdeb) clearTimeout(tdeb);
-      tdeb=setTimeout(function(){ tlQuery=tsi.value.trim(); tlApplyQuery(true); }, 180);
+      tlScheduleApply();
     });
     tsi.addEventListener("focus", renderTlSuggest);
     tsi.addEventListener("keydown", function(e){ if(e.key==="Enter"){ if(e.isComposing || tlComposing || e.keyCode===229) return; e.preventDefault(); pushSearchHistory(tsi.value.trim()); tlHideSuggest(); tsi.blur(); } });
     tsi.addEventListener("search", function(){ if(!tsi.value && tlQuery){ tlQuery=""; tlExactTarget=null; tlApplyQuery(true); } });
   }
-  if(tsc) tsc.addEventListener("click", function(){ tlResetQuery(); tlApplyQuery(true); if(tsi) tsi.focus(); });
+  var tlClearSeq=0;
+  if(tsc) tsc.addEventListener("click", function(){
+    var seq=++tlClearSeq;
+    tlResetQuery();
+    if(tsi) tsi.focus();
+    var run=function(){ if(seq===tlClearSeq) tlApplyQuery(true); };
+    if(window.requestAnimationFrame) requestAnimationFrame(function(){ setTimeout(run, 0); });
+    setTimeout(run, 250);
+  });
   /* ---------- タイムライン内検索の候補と0件案内（本体の検索と同機能、v136） ---------- */
   var tlSug=tlEl("tlSuggest");
   function tlHideSuggest(){ if(tlSug){ tlSug.classList.remove("show"); tlSug.innerHTML=""; } }
@@ -39572,8 +39643,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1195"></script>
-<script src="editor-config.js?v=1195"></script>
+<script src="account.js?v=1196"></script>
+<script src="editor-config.js?v=1196"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -39619,10 +39690,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1195"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1196"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1195"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1196"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
