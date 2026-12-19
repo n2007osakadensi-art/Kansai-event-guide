@@ -3292,7 +3292,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1198';
+  window.__kgShell='v1199';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -9521,10 +9521,9 @@ function kgFabMenuRender(){
       if(_act.length){
         return _act.map(function(o){
           var st=o.stage||"", enc=encodeURIComponent(st), pre=st?esc(st)+"：":"";
-          return '<button type="button" data-fab-act="nowstart" data-now-stage="'+enc+'">'+pre+esc(window.kgNowLabel?window.kgNowLabel(o):"時間修正中")+'</button>'
-            +'<button type="button" data-now-adjust="1" data-now-stage="'+enc+'">'+pre+'+1分押し</button>'
-            +'<button type="button" data-now-adjust="-1" data-now-stage="'+enc+'">'+pre+'-1分巻き</button>'
-            +'<button type="button" data-now-adjust="0" data-now-stage="'+enc+'">'+pre+'オンタイムに戻す</button>';
+          /* 時間修正は1ボタンだけ（2026-12-19 Kota訂正）。±1分や別置きの
+             戻すボタンは置かず、押下時の逆算で状態を変える。 */
+          return '<button type="button" data-fab-act="nowstart" data-now-stage="'+enc+'">'+pre+esc(window.kgNowLabel?window.kgNowLabel(o):"時間修正中")+'</button>';
         }).join("");
       }
       var _cand=(window.kgNowCandidates?window.kgNowCandidates(_ev):[]);
@@ -10557,15 +10556,6 @@ function kgPickRender(q){
   document.addEventListener("keydown", function(e){ if(e.key==="Escape" && menu) menu.classList.remove("open"); });
   window.addEventListener("hashchange", function(){ if(menu) menu.classList.remove("open"); });
   if(menu) menu.addEventListener("click", function(e){
-    var adjB=e.target.closest("[data-now-adjust]");
-    if(adjB){
-      e.preventDefault(); e.stopPropagation(); menu.classList.remove("open");
-      if(!window.__kgModalEv){ toast("イベント詳細を開いてから押してください"); return; }
-      var adjStage=""; try{ adjStage=decodeURIComponent(adjB.getAttribute("data-now-stage")||""); }catch(err){}
-      var adjRes=window.kgNowAdjust(window.__kgModalEv, parseInt(adjB.getAttribute("data-now-adjust"),10)||0, adjStage);
-      toast(adjRes.msg);
-      return;
-    }
     var b=e.target.closest("[data-fab-act]"); if(!b) return;
     e.preventDefault(); e.stopPropagation();
     menu.classList.remove("open");
@@ -24806,9 +24796,6 @@ list.slice(0,100).forEach(function(ev){
     _actOv.forEach(function(o){
       var _st=o.stage||"", _enc=encodeURIComponent(_st), _pre=_st?pdEsc(_st)+"：":"";
       h+='<button type="button" class="mini-btn" data-ttctl-start="'+ev.id+'" data-ttctl-stage="'+_enc+'">'+_pre+pdEsc(window.kgNowLabel?window.kgNowLabel(o):"時間修正中")+'</button> ';
-      h+='<button type="button" class="mini-btn" data-ttctl-adjust="'+ev.id+'|1|'+_enc+'">'+_pre+'+1分押し</button> ';
-      h+='<button type="button" class="mini-btn" data-ttctl-adjust="'+ev.id+'|-1|'+_enc+'">'+_pre+'-1分巻き</button> ';
-      h+='<button type="button" class="mini-btn" data-ttctl-adjust="'+ev.id+'|0|'+_enc+'">'+_pre+'オンタイムに戻す</button> ';
     });
   } else if(_candOv.length>1){
     _candOv.forEach(function(c){
@@ -24900,15 +24887,6 @@ p.querySelectorAll("[data-ttctl-tt]").forEach(function(b){ b.onclick=function(){
 p.querySelectorAll("[data-ttctl-assign]").forEach(function(b){ b.onclick=function(){ var id=b.getAttribute("data-ttctl-assign"); var list2=kgTtAssignLoad(); var i=list2.indexOf(id); if(i>=0) list2.splice(i,1); else list2.push(id); kgTtAssignSave(list2); renderTtControl(); }; });
 p.querySelectorAll("[data-ttctl-open]").forEach(function(b){ b.onclick=function(){ var ev=baseList.find(function(x){ return String(x.id)===b.getAttribute("data-ttctl-open"); }); if(ev){ admCloseSheet("admSheet"); openModal(ev); } }; });
 var cb=p.querySelector("[data-ttctl-clear]"); if(cb) cb.onclick=function(){ kgTtAssignSave([]); toast("担当を全部外しました"); renderTtControl(); };
-p.querySelectorAll("[data-ttctl-adjust]").forEach(function(b){ b.onclick=function(){
-  var parts=String(b.getAttribute("data-ttctl-adjust")||"").split("|");
-  var ev=baseList.find(function(x){ return String(x.id)===parts[0]; });
-  if(!ev) return;
-  var stage=""; try{ stage=decodeURIComponent(parts.slice(2).join("|")||""); }catch(e){}
-  var res=window.kgNowAdjust(ev, parseInt(parts[1],10)||0, stage);
-  toast(res.msg);
-  renderTtControl();
-}; });
 p.querySelectorAll("[data-ttctl-start]").forEach(function(b){ b.onclick=function(){
   var ev=baseList.find(function(x){ return String(x.id)===b.getAttribute("data-ttctl-start"); });
   if(!ev) return;
