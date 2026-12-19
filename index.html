@@ -3292,7 +3292,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1201';
+  window.__kgShell='v1202';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -10382,12 +10382,39 @@ function kgPickRender(q){
       var act0=cand[0].active;
       var restored=(act0._prevHistory&&act0._prevHistory.length)? act0._prevHistory : [];
       var list0=window.kgNowList().filter(function(o){ return o && !(String(o.eventId)===String(ev.id) && (o.stage||"")===stage); });
-      restored.forEach(function(o){ list0.push(o); });
-      window.kgNowSave(list0, restored.length? {replaceKeys:[String(ev.id)+"|"+stage]} : {deletedKeys:[String(ev.id)+"|"+stage]});
+      /* オンタイムへ戻す直前の修正をスナップショットとして残す。
+         実際は押していたのに誤ってオンタイムへ戻した場合、同じボタンを
+         もう一度押すと直前の押し・巻きをそのまま復元できる。
+         スナップショット自体はhistory扱いで表示・次枠持ち越しには使わない
+         （slotEndは予定終了にして持ち越し計算を汚さない） */
+      var undoEntry={eventId:String(ev.id),row:act0.row,stage:stage,at:Date.now(),startedAt:act0.startedAt,
+        frameMin:act0.frameMin,slotStart:act0.slotStart,actName:act0.actName,offsetMin:0,slotEnd:slot.e,
+        history:true,undoSnapshot:act0,_prevHistory:restored,expiresAt:(act0.slotEnd!=null?Date.now()+Math.max(0,act0.slotEnd-now)*60000:Date.now()+20*60000)};
+      list0.push(undoEntry);
+      window.kgNowSave(list0,{replaceKeys:[String(ev.id)+"|"+stage]});
       if(window.kgNowRefreshLine) window.kgNowRefreshLine();
-      return {ok:true,cancelled:true,remaining:Math.max(0,slot.e-now),msg:"押し・巻きを取り消してオンタイムに戻しました"};
+      return {ok:true,cancelled:true,remaining:Math.max(0,slot.e-now),msg:"オンタイムに戻しました（もう一度押すと直前の"+window.kgNowLabel(act0)+"に戻ります）"};
     }
     var frame=Math.max(1,slot.e-slot.s);
+    /* オンタイムへ戻した直後の再押下: 直前の修正を正確に復元する
+       （新規計算で押し分を失わない）。同じ枠・同じステージの間だけ有効で、
+       枠が終わればスナップショットは期限切れになる */
+    var undoHit=null;
+    window.kgNowList().forEach(function(o){
+      if(o && o.history && o.undoSnapshot && String(o.eventId)===String(ev.id) && (o.stage||"")===stage
+         && o.undoSnapshot.row===slot.i && (o.expiresAt==null || Date.now()<=o.expiresAt)
+         && (o.undoSnapshot.slotEnd==null || now<o.undoSnapshot.slotEnd)) undoHit=o;
+    });
+    if(undoHit){
+      var snap=undoHit.undoSnapshot;
+      snap.at=Date.now();
+      var listR=window.kgNowList().filter(function(o){ return o && !(String(o.eventId)===String(ev.id) && (o.stage||"")===stage); });
+      listR.push(snap);
+      window.kgNowSave(listR,{replaceKeys:[String(ev.id)+"|"+stage]});
+      if(window.kgNowRefreshLine) window.kgNowRefreshLine();
+      return {ok:true,restored:true,override:snap,remaining:Math.max(0,(snap.slotEnd!=null?snap.slotEnd:now)-now),
+        msg:"直前の"+window.kgNowLabel(snap)+"に戻しました（もう一度押すとオンタイムに戻ります）"};
+    }
     var remaining, slotEnd, actualStart, offsetMin;
     if(cand[0].active && cand[0].active.slotEnd!=null && now<cand[0].active.slotEnd){
       /* （再押下は上の取り消しで処理するため通常ここには来ない） */
