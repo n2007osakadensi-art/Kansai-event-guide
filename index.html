@@ -3292,7 +3292,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1204';
+  window.__kgShell='v1205';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -10416,7 +10416,9 @@ function kgPickRender(q){
     var cfgEv={};
     try{
       cfgEv=(JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}')[String(ev.id)]||{});
-      slots.forEach(function(sl){ var c=cfgEv[sl.i]; if(c && c.adj) sl.s+=Number(c.adj)||0; });
+      /* 見えない時間調整: 掲載TTは変えず、この枠の開始・終了だけを内部でずらす。
+         開始だけずらすと枠が縮むため、明示終了も同じ分だけずらして尺を保つ */ 
+      slots.forEach(function(sl){ var c=cfgEv[sl.i]; var adj=c?Number(c.adj)||0:0; if(adj){ sl.hiddenAdj=adj; sl.s+=adj; if(sl.e!=null) sl.e+=adj; } });
     }catch(e){}
     return window.kgNowResolveSlotEnds(ev, slots, boundaries, cfgEv);
   };
@@ -10637,6 +10639,10 @@ function kgPickRender(q){
     /* 詳細表示中だけでなく、マイTT・TTフォロー・タイムテーブル管理を開いている間も受信する。
        どれも開いていない時は通信しない（プッシュ許可は求めない） */
     var _nowSurfaceOpen=((_ovOpen && window.__kgModalEv) || _myttOpen || _ttfmOpen || _admOpen);
+    if(!document.hidden && _nowSurfaceOpen && window.kgTtCfgFetch){
+      if(_ovOpen && window.__kgModalEv) window.kgTtCfgFetch([String(window.__kgModalEv.id)]);
+      else window.kgTtCfgFetch(null);
+    }
     if((document.hidden || !_nowSurfaceOpen) && window.__kgNowPollCtl){ try{ window.__kgNowPollCtl.abort(); }catch(e){} window.__kgNowPollCtl=null; window.__kgNowPollBusy=false; }
     if(!document.hidden && _nowSurfaceOpen && !window.__kgNowPollBusy && Date.now()>=(window.__kgNowPollNextAt||0)){
       window.__kgNowPollAt=Date.now();
@@ -24935,7 +24941,42 @@ function admOpenSheet(id){ var sh=document.getElementById(id); if(sh){ sh.classL
 function admCloseSheet(id){ var sh=document.getElementById(id); if(sh) sh.classList.remove("open");}
 function kgTtAssignLoad(){ try{ var a=JSON.parse(localStorage.getItem('kg_ttctl_assign_v1')||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
 function kgTtCfgLoad(){ try{ var c=JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}'); return (c&&typeof c==='object'&&!Array.isArray(c))?c:{}; }catch(e){ return {}; } }
-window.kgTtCfgSave=function(all){ try{ localStorage.setItem('kg_tt_slot_cfg_v1', JSON.stringify(all)); }catch(e){} kgTtAssignSave(kgTtAssignLoad()); };
+window.kgTtCfgDirtyEvents=function(){ try{ var a=JSON.parse(localStorage.getItem('kg_ttctl_dirty_events_v1')||'[]'); return Array.isArray(a)?a.map(String):[]; }catch(e){ return []; } };
+window.kgTtCfgSave=function(all,eventId){
+  try{ localStorage.setItem('kg_tt_slot_cfg_v1', JSON.stringify(all)); }catch(e){}
+  if(eventId!=null){ var de=window.kgTtCfgDirtyEvents(); if(de.indexOf(String(eventId))<0)de.push(String(eventId)); try{ localStorage.setItem('kg_ttctl_dirty_events_v1',JSON.stringify(de)); }catch(e){} }
+  kgTtAssignSave(kgTtAssignLoad());
+};
+/* 見えない時間調整などの仕込みは、担当端末だけのlocalStorageに閉じない。
+   詳細・マイTT・TTフォロー・管理を開いた全ユーザーが対象イベント分を受け取り、
+   現在の出番・タイマー・押し・巻き計算へ使う。掲載TT自体は変えない */
+window.kgTtCfgFetch=function(eventIds,force){
+  var ids=Array.isArray(eventIds)?eventIds.map(String).filter(function(x,i,a){return x&&a.indexOf(x)===i;}).slice(0,100):null;
+  var key=ids?ids.join(","):"*";
+  window.__kgTtCfgFetchAt=window.__kgTtCfgFetchAt||{};
+  if(!force && Date.now()-(window.__kgTtCfgFetchAt[key]||0)<60000) return Promise.resolve(false);
+  window.__kgTtCfgFetchAt[key]=Date.now();
+  return fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(ids?{op:"ttctlget",eventIds:ids}:{op:"ttctlget"})})
+    .then(function(r){return r.json();}).then(function(j){
+      var tv=j&&j.value; var remote=(tv&&tv.cfg&&typeof tv.cfg==='object'&&!Array.isArray(tv.cfg))?tv.cfg:null;
+      if(!remote) return false;
+      var local=kgTtCfgLoad(), dirty=window.kgTtCfgDirtyEvents(), changed=false;
+      var keys=ids||Object.keys(remote);
+      keys.forEach(function(id){
+        if(dirty.indexOf(String(id))>=0) return;
+        var has=Object.prototype.hasOwnProperty.call(remote,id);
+        if(has && JSON.stringify(local[id]||null)!==JSON.stringify(remote[id])){ local[id]=remote[id]; changed=true; }
+        if(!has && ids && Object.prototype.hasOwnProperty.call(local,id)){ delete local[id]; changed=true; }
+      });
+      if(changed){
+        try{ localStorage.setItem('kg_tt_slot_cfg_v1',JSON.stringify(local)); }catch(e){}
+        if(window.kgNowRefreshLine) window.kgNowRefreshLine();
+        try{ if(typeof renderMytt==="function" && document.getElementById("myttSheet") && document.getElementById("myttSheet").classList.contains("open")) renderMytt(); }catch(e){}
+        try{ if(typeof renderTtfm==="function" && typeof ttfmState!=="undefined" && ttfmState.open) renderTtfm(); }catch(e){}
+      }
+      return changed;
+    }).catch(function(){ return false; });
+};
 function kgTtAssignSave(list){
   try{ localStorage.setItem('kg_ttctl_assign_v1', JSON.stringify(list)); }catch(e){}
   /* v1086: 送信の成否を確認し、届くまでは未送信の印を残す。従来は
@@ -24953,8 +24994,8 @@ function kgTtAssignSave(list){
     window.__kgTtRetryN=rn+1;
     setTimeout(function(){ try{ if(localStorage.getItem('kg_ttctl_dirty_v1')==='1') kgTtAssignSave(kgTtAssignLoad()); }catch(e){} }, [5000,10000,20000,40000][Math.min(rn,3)]);
   }
-  try{ fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"ttctlset",value:{assign:list,cfg:kgTtCfgLoad()}}),signal:ttCtl?ttCtl.signal:undefined}).then(function(r){ if(ttTm)clearTimeout(ttTm); return r.json(); }).then(function(j){
-    if(j && j.ok && JSON.stringify(kgTtAssignLoad())===sentAssign && JSON.stringify(kgTtCfgLoad())===sentCfg){ try{ localStorage.removeItem('kg_ttctl_dirty_v1'); }catch(e){} window.__kgTtRetryN=0; }
+  try{ fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"ttctlset",value:{assign:list,cfg:kgTtCfgLoad(),cfgEventIds:window.kgTtCfgDirtyEvents(),cfgMerge:true}}),signal:ttCtl?ttCtl.signal:undefined}).then(function(r){ if(ttTm)clearTimeout(ttTm); return r.json(); }).then(function(j){
+    if(j && j.ok && JSON.stringify(kgTtAssignLoad())===sentAssign && JSON.stringify(kgTtCfgLoad())===sentCfg){ try{ localStorage.removeItem('kg_ttctl_dirty_v1'); localStorage.removeItem('kg_ttctl_dirty_events_v1'); }catch(e){} window.__kgTtRetryN=0; }
     else ttRetry();
   }).catch(function(){ if(ttTm)clearTimeout(ttTm); ttRetry(); }); }catch(e){ ttRetry(); }
 }
@@ -25004,7 +25045,7 @@ var searchList=q?baseList.filter(function(ev){
 }).sort(function(a,b){ return String(a.date||"").localeCompare(String(b.date||"")) || ((a.startMin==null?9999:a.startMin)-(b.startMin==null?9999:b.startMin)); }).slice(0,30):[];
 var list=assignedList;
 var h='<div class="chg-head"><h3>タイムテーブル管理（担当 '+list.length+'件）</h3><button type="button" class="dc-x" data-adm-close="admSheet" aria-label="閉じる">×</button></div>';
-h+='<p class="chg-note">ボタンなしはオンタイム自動です。遅れたステージだけ「押し・巻き」を押してください。開場・開始前は押せません。担当に設定した会場・ステージはアカウントに紐づいて同期します。</p>';
+h+='<p class="chg-note">ボタンなしはオンタイム自動です。遅れたステージだけ「押し・巻き」を押してください。開場・開始前は押せません。見えない時間調整・終了時間・1組の尺は「タイムテーブルを見る」から事前に仕込めます。仕込みは共有され、詳細・マイTT・TTフォローの現在の出番とタイマーに効きますが、掲載タイムテーブル自体は変わりません。</p>';
 try{ if(localStorage.getItem('kg_ttctl_dirty_v1')==='1'||localStorage.getItem('kg_now_dirty_v1')==='1') h+='<p class="chg-note" style="color:#b26a00;font-weight:700">未送信の担当・尺設定／現在の出番があります（端末に保持中、復帰後に自動送信）。操作はそのまま続けられます。</p>'; }catch(e){}
 h+='<button type="button" class="mini-btn" data-ttctl-dummy="1">ダミーテストを作る</button> ';h+='<button type="button" class="mini-btn" data-ttctl-follow="1">フォロー／推し／プランから担当追加</button> ';
 h+='<details style="margin:8px 0;border:1px solid var(--line);border-radius:12px;padding:10px 12px"><summary style="font-weight:800;cursor:pointer">未掲載イベントを手動で作る</summary>'
@@ -25029,9 +25070,10 @@ list.slice(0,100).forEach(function(ev){
   h+='<div style="font-weight:800">'+pdEsc(ev.title||"")+'</div>';
   h+='<div style="font-size:12.5px;color:var(--muted)">'+pdEsc(ev.venue||"")+(ev.timeLabel?"／"+pdEsc(ev.timeLabel):"")+'</div>';
   h+='<div style="margin:6px 0;font-size:13.5px">現在の出番：'+(info.list.length?pdEsc(info.list.map(function(x){ return (x.stage?x.stage+"：":"")+x.act; }).join("、")):"—")+'</div>';
-  var _cfgE={}; try{ _cfgE=((JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}')[String(ev.id)]||{})._event||{}); }catch(e){}
+  var _cfgAllE={}; try{ _cfgAllE=(JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}')[String(ev.id)]||{}); }catch(e){}
+  var _cfgE=_cfgAllE._event||{}; var _hiddenAdjs=Object.keys(_cfgAllE).filter(function(k){return k!=="_event"&&_cfgAllE[k]&&Number(_cfgAllE[k].adj);}).map(function(k){var v=Number(_cfgAllE[k].adj);return (v>0?"+":"")+v+"分";});
   if(info.list.length>1) h+='<div style="font-size:12.5px;color:var(--muted);margin:2px 0">監視中（全ステージ）：'+pdEsc(info.list.map(function(x){ return (x.stage||'メイン')+' '+x.act; }).join('／'))+'</div>';
-  h+='<div style="font-size:12.5px;color:var(--muted);margin:2px 0 6px">仕込み：'+(_cfgE.stage?'担当ステージ '+pdEsc(_cfgE.stage):'担当ステージ未設定')+(_cfgE.end?'／終了 '+pdEsc(_cfgE.end):'')+(_cfgE.frame?'／1組 '+_cfgE.frame+'分':'')+'</div>';
+  h+='<div style="font-size:12.5px;color:var(--muted);margin:2px 0 6px">仕込み：'+(_cfgE.stage?'担当ステージ '+pdEsc(_cfgE.stage):'担当ステージ未設定')+(_cfgE.end?'／終了 '+pdEsc(_cfgE.end):'')+(_cfgE.frame?'／1組 '+_cfgE.frame+'分':'')+(_hiddenAdjs.length?'／見えない時間調整 '+_hiddenAdjs.length+'件（'+pdEsc(_hiddenAdjs.join('・'))+'）':'')+'</div>';
   var isMine=assignList.indexOf(String(ev.id))>=0;
   h+='<button type="button" class="mini-btn" data-ttctl-assign="'+ev.id+'">'+(isMine?'✓ 担当中（外す）':'担当に設定')+'</button> ';
   h+='<button type="button" class="mini-btn" data-ttctl-open="'+ev.id+'">詳細を開く</button> ';
@@ -25115,21 +25157,21 @@ p.querySelectorAll("[data-ttctl-tt]").forEach(function(b){ b.onclick=function(){
   var stages={}; var order=[];
   rows.forEach(function(r,ri){ var label=String(r[1]||""); var mm=label.match(/^【([^】]+)】/); var st=mm?mm[1]:"メイン"; if(!stages[st]){ stages[st]=[]; order.push(st); } stages[st].push({r:r,i:ri}); });
   var cfgEv0={}; try{ cfgEv0=((JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}')[id]||{})._event||{}); }catch(e){}
-  var hh='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-size:12px;color:var(--muted)"><label>終了時間<input type="time" data-ttcfg-end="1" value="'+(cfgEv0.end||"")+'" style="padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"></label><label>1組の尺<input type="number" min="1" max="240" data-ttcfg-evframe="1" value="'+(cfgEv0.frame||"")+'" placeholder="分" style="width:60px;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"></label><span>事前仕込み用・詳細TTは変えません</span></div>';
+  var hh='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-size:12px;color:var(--muted)"><label>終了時間<input type="time" data-ttcfg-end="1" value="'+(cfgEv0.end||"")+'" style="padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"></label><label>1組の尺<input type="number" min="1" max="240" data-ttcfg-evframe="1" value="'+(cfgEv0.frame||"")+'" placeholder="分" style="width:60px;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"></label><span>事前仕込み用・共有されます・詳細TTは変えません</span></div>';
   hh+='<div style="display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:8px">';
   order.forEach(function(st){
     hh+='<div style="min-width:85%;scroll-snap-align:start;border:1px solid var(--line);border-radius:10px;padding:8px"><div style="font-weight:800;margin-bottom:6px">'+pdEsc(st)+' <button type="button" class="mini-btn" data-ttcfg-stage="'+pdEsc(st)+'">'+(((cfgEv0.stage||'')===st)?'✓ 担当ステージ':'担当ステージにする')+'</button></div>';
     var cfgEv2={}; try{ cfgEv2=(JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}')[id]||{}); }catch(e){}
-    stages[st].forEach(function(o){ var r=o.r; var c=cfgEv2[o.i]||{}; hh+='<div style="padding:6px 0;border-bottom:1px solid var(--line);font-size:13px"><div style="display:flex;gap:8px"><span style="white-space:nowrap;color:var(--muted)">'+pdEsc(r[0]||"")+'</span><span>'+pdEsc(String(r[1]||"").replace(/^【[^】]+】/,""))+'</span></div><div style="display:flex;gap:6px;align-items:center;margin-top:4px;font-size:12px;color:var(--muted)"><label>尺<input type="number" min="1" max="240" data-ttcfg-frame="'+o.i+'" value="'+(c.frame||"")+'" placeholder="分" style="width:56px;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"></label><label>調整<input type="number" min="-120" max="120" data-ttcfg-adj="'+o.i+'" value="'+(c.adj||"")+'" placeholder="±分" style="width:56px;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"></label><span>詳細TTは変えません</span></div></div>'; });
+    stages[st].forEach(function(o){ var r=o.r; var c=cfgEv2[o.i]||{}; hh+='<div style="padding:6px 0;border-bottom:1px solid var(--line);font-size:13px"><div style="display:flex;gap:8px"><span style="white-space:nowrap;color:var(--muted)">'+pdEsc(r[0]||"")+'</span><span>'+pdEsc(String(r[1]||"").replace(/^【[^】]+】/,""))+'</span></div><div style="display:flex;gap:6px;align-items:center;margin-top:4px;font-size:12px;color:var(--muted)"><label>尺<input type="number" min="1" max="240" data-ttcfg-frame="'+o.i+'" value="'+(c.frame||"")+'" placeholder="分" style="width:56px;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"></label><label>見えない時間調整（この枠の開始前）<input type="number" min="-120" max="120" data-ttcfg-adj="'+o.i+'" value="'+(c.adj||"")+'" placeholder="±分" style="width:56px;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"></label><span>掲載TTには出ません</span></div></div>'; });
     hh+='</div>';
   });
   hh+='</div>';
   if(order.length>1) hh+='<div style="font-size:12px;color:var(--muted);margin-top:4px">横にスライドでステージを切り替えられます</div>';
   body.innerHTML=hh||'<p style="color:var(--muted)">タイムテーブルがありません。</p>';
   body.style.display="block";
-  body.querySelectorAll("[data-ttcfg-stage]").forEach(function(b){ b.onclick=function(){ var all={}; try{ all=JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}'); }catch(e){} if(!all[id]) all[id]={}; if(!all[id]._event) all[id]._event={}; all[id]._event.stage=b.getAttribute("data-ttcfg-stage"); window.kgTtCfgSave(all); toast("担当ステージを設定しました"); renderTtControl(); }; });
-  body.querySelectorAll("[data-ttcfg-end],[data-ttcfg-evframe]").forEach(function(inp){ inp.onchange=function(){ var all={}; try{ all=JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}'); }catch(e){} if(!all[id]) all[id]={}; if(!all[id]._event) all[id]._event={}; if(inp.hasAttribute("data-ttcfg-end")) all[id]._event.end=inp.value; else { var v2=parseInt(inp.value,10); if(isNaN(v2)) delete all[id]._event.frame; else all[id]._event.frame=v2; } window.kgTtCfgSave(all); toast("事前設定を保存しました（詳細は変更なし）"); }; });
-  body.querySelectorAll("[data-ttcfg-frame],[data-ttcfg-adj]").forEach(function(inp){ inp.onchange=function(){ var all={}; try{ all=JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}'); }catch(e){} if(!all[id]) all[id]={}; var ri2=inp.getAttribute("data-ttcfg-frame")||inp.getAttribute("data-ttcfg-adj"); if(!all[id][ri2]) all[id][ri2]={}; var key=inp.hasAttribute("data-ttcfg-frame")?"frame":"adj"; var v=parseInt(inp.value,10); if(isNaN(v)||v===0) delete all[id][ri2][key]; else all[id][ri2][key]=v; window.kgTtCfgSave(all); toast("タイムテーブル管理に保存しました（詳細は変更なし）"); }; });
+  body.querySelectorAll("[data-ttcfg-stage]").forEach(function(b){ b.onclick=function(){ var all={}; try{ all=JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}'); }catch(e){} if(!all[id]) all[id]={}; if(!all[id]._event) all[id]._event={}; all[id]._event.stage=b.getAttribute("data-ttcfg-stage"); window.kgTtCfgSave(all,id); toast("担当ステージを設定しました"); renderTtControl(); }; });
+  body.querySelectorAll("[data-ttcfg-end],[data-ttcfg-evframe]").forEach(function(inp){ inp.onchange=function(){ var all={}; try{ all=JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}'); }catch(e){} if(!all[id]) all[id]={}; if(!all[id]._event) all[id]._event={}; if(inp.hasAttribute("data-ttcfg-end")) all[id]._event.end=inp.value; else { var v2=parseInt(inp.value,10); if(isNaN(v2)) delete all[id]._event.frame; else all[id]._event.frame=v2; } window.kgTtCfgSave(all,id); toast("事前設定を保存しました（詳細は変更なし・共有されます）"); }; });
+  body.querySelectorAll("[data-ttcfg-frame],[data-ttcfg-adj]").forEach(function(inp){ inp.onchange=function(){ var all={}; try{ all=JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}'); }catch(e){} if(!all[id]) all[id]={}; var ri2=inp.getAttribute("data-ttcfg-frame")||inp.getAttribute("data-ttcfg-adj"); if(!all[id][ri2]) all[id][ri2]={}; var key=inp.hasAttribute("data-ttcfg-frame")?"frame":"adj"; var v=parseInt(inp.value,10); if(isNaN(v)||v===0) delete all[id][ri2][key]; else all[id][ri2][key]=v; window.kgTtCfgSave(all,id); toast("タイムテーブル管理に保存しました（詳細は変更なし・共有されます）"); }; });
 }; });
 p.querySelectorAll("[data-ttctl-assign]").forEach(function(b){ b.onclick=function(){ var id=b.getAttribute("data-ttctl-assign"); var list2=kgTtAssignLoad(); var i=list2.indexOf(id); if(i>=0) list2.splice(i,1); else list2.push(id); kgTtAssignSave(list2); renderTtControl(); }; });
 p.querySelectorAll("[data-ttctl-open]").forEach(function(b){ b.onclick=function(){ var ev=baseList.find(function(x){ return String(x.id)===b.getAttribute("data-ttctl-open"); }); if(ev){ admCloseSheet("admSheet"); openModal(ev); } }; });
@@ -27229,7 +27271,7 @@ function ttNowSlots(ev){
     slots.push({i:i, s:ts[0], e:(ts.length>1?ts[1]:null), act:act, time:pp.time, stage:pp.stage||""});
   });
   var cfgEv={};
-  try{ var cfgAll=JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}'); cfgEv=cfgAll[String(ev.id)]||{}; slots.forEach(function(sl){ var c=cfgEv[sl.i]; if(c && c.adj) sl.s+=Number(c.adj)||0; }); }catch(e){}
+  try{ var cfgAll=JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}'); cfgEv=cfgAll[String(ev.id)]||{}; slots.forEach(function(sl){ var c=cfgEv[sl.i]; var adj=c?Number(c.adj)||0:0; if(adj){ sl.hiddenAdj=adj; sl.s+=adj; if(sl.e!=null) sl.e+=adj; } }); }catch(e){}
   if(typeof window!=="undefined" && window.kgNowResolveSlotEnds){
     window.kgNowResolveSlotEnds(ev, slots, boundaries, cfgEv);
   }else{
@@ -27240,16 +27282,26 @@ function ttNowSlots(ev){
       }
     }
   }
+  /* 見えない時間調整＋前枠押し持ち越しを現在の出番表示にも使う。
+     調整で開いた空きでは次枠を早出しせず、空きを超えた押し分だけ次枠へ残す */
+  slots.forEach(function(sl){ sl.actualStart=sl.s; sl.actualEnd=sl.e; });
+  try{
+    if(typeof window!=="undefined" && window.kgNowEffectiveSlots && window.kgNowList){
+      var _effSlots=todayRows?slots.filter(function(sl){return !!todayRows[sl.i];}):slots;
+      var _effStages=[]; _effSlots.forEach(function(sl){ if(_effStages.indexOf(sl.stage||"")<0)_effStages.push(sl.stage||""); });
+      _effStages.forEach(function(st){ window.kgNowEffectiveSlots(ev,st,_effSlots,window.kgNowList()); });
+    }
+  }catch(e){}
   /* v1197: 押し・巻きは対象枠だけを置き換える。次枠はオンタイムへ戻る。 */
   slots.forEach(function(sl){
     if(todayRows && !todayRows[sl.i]) return;
-    if(now>=sl.s && now<sl.e && sl.act && !isTtNowExcludedAct(sl.act)){
+    if(now>=sl.actualStart && now<sl.actualEnd && sl.act && !isTtNowExcludedAct(sl.act)){
       /* 現在の出番はステージごとに1件だけ（重なる枠・並行行で多重表示しない）。
          同じステージで重なったら後から始まった枠を現在の出番とする */
       var _st=sl.stage||"";
       out.list=out.list.filter(function(x){ if((x.stage||"")===_st){ delete out.rows[x.row]; return false; } return true; });
       out.rows[sl.i]=true;
-      out.list.push({act:sl.act, time:sl.time, stage:sl.stage, row:sl.i, s:sl.s, e:sl.e});
+      out.list.push({act:sl.act, time:sl.time, stage:sl.stage, row:sl.i, s:sl.actualStart, e:sl.actualEnd});
     }
   });
   /* ボタン調整はそのステージだけに効く。他ステージはオンタイムのまま
@@ -27298,11 +27350,11 @@ function ttNowSlots(ev){
       out.list.push({act:((pp0.label&&pp0.text)?(pp0.label+" "+pp0.text):(pp0.text||pp0.label)).trim(), time:pp0.time, stage:stage0, row:rowIdx, s:ov.slotStart, e:(ov.slotEnd!=null?ov.slotEnd:(ov.startedAt?new Date(ov.startedAt).getHours()*60+new Date(ov.startedAt).getMinutes()+(ov.frameMin||20):(ov.slotStart!=null?ov.slotStart+(ov.frameMin||20):null)))});
     });
   }catch(e){}
-  out.started=slots.some(function(sl){ return sl.s<=now; });
+  out.started=slots.some(function(sl){ return (sl.actualStart!=null?sl.actualStart:sl.s)<=now; });
   if(!out.list.length){
     var nxt=null;
-    slots.forEach(function(sl){ if(sl.s>now && sl.act && !isTtNowExcludedAct(sl.act) && (!nxt || sl.s<nxt.s)) nxt=sl; });
-    if(nxt) out.next={act:nxt.act, time:nxt.time, s:nxt.s, e:nxt.e, stage:nxt.stage};
+    slots.forEach(function(sl){ var _as=(sl.actualStart!=null?sl.actualStart:sl.s); if(_as>now && sl.act && !isTtNowExcludedAct(sl.act) && (!nxt || _as<(nxt.actualStart!=null?nxt.actualStart:nxt.s))) nxt=sl; });
+    if(nxt) out.next={act:nxt.act, time:nxt.time, s:(nxt.actualStart!=null?nxt.actualStart:nxt.s), e:(nxt.actualEnd!=null?nxt.actualEnd:nxt.e), stage:nxt.stage};
   }
   return out;
 }
