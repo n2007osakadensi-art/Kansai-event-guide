@@ -2362,6 +2362,20 @@
   #modal .cat-chip,.lp-page .cat-chip,#modal .badge-long,.lp-page .badge-long,
   #modal .vschip,.lp-page .vschip,#modal .mini-btn,.lp-page .mini-btn,
   .desc,.tt-note{white-space:pre-wrap!important;overflow-wrap:anywhere;word-break:break-word}
+  /* 説明文Markdown/HTML描画（v1227）: 見出し・リスト・表・引用を読みやすく。
+     スキン/カスタムCSSでも改行・折り返しを潰さない、横はみ出し・省略なし */
+  .desc p,.tt-note p{margin:0 0 8px;white-space:normal!important;overflow-wrap:anywhere;word-break:break-word}
+  .desc p:last-child,.tt-note p:last-child{margin-bottom:0}
+  .desc h3,.desc h4,.desc h5,.tt-note h3,.tt-note h4,.tt-note h5{margin:14px 0 6px;font-size:15px;line-height:1.4;white-space:normal!important;overflow-wrap:anywhere}
+  .desc h3:first-child,.desc h4:first-child,.tt-note h3:first-child,.tt-note h4:first-child{margin-top:0}
+  .desc ul,.desc ol,.tt-note ul,.tt-note ol{margin:4px 0 10px;padding-left:22px}
+  .desc li,.tt-note li{margin:2px 0;white-space:normal!important;overflow-wrap:anywhere;word-break:break-word}
+  .desc blockquote,.tt-note blockquote{margin:8px 0;padding:6px 12px;border-left:3px solid var(--line);color:var(--muted);white-space:normal!important;overflow-wrap:anywhere}
+  .desc code,.tt-note code{background:var(--surface2);border-radius:4px;padding:0 4px;overflow-wrap:anywhere}
+  .desc hr,.tt-note hr{border:0;border-top:1px solid var(--line);margin:12px 0}
+  .kg-desc-tablewrap{max-width:100%;overflow-x:auto;margin:6px 0 10px}
+  .desc table,.tt-note table{border-collapse:collapse;max-width:100%;font-size:13.5px}
+  .desc th,.desc td,.tt-note th,.tt-note td{border:1px solid var(--line);padding:5px 8px;text-align:left;white-space:normal!important;overflow-wrap:anywhere;word-break:break-word}
   .lp-title,.lp-lead,.lp-text,.lp-db-name,.lp-db-text{min-width:0;max-width:100%;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;-webkit-line-clamp:unset!important;overflow-wrap:anywhere;word-break:break-word;box-sizing:border-box}
   #modal .close-row{flex-wrap:wrap;min-width:0}
   #modal .close-row>span:last-child{flex-wrap:wrap!important;justify-content:flex-end;min-width:0}
@@ -3318,7 +3332,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1226';
+  window.__kgShell='v1227';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -5547,6 +5561,103 @@ function kgStripTtNote(note){
     if(!skip) out.push(line);
   });
   return out.join("\n").replace(/\n{3,}/g,"\n\n").trim();
+}
+/* 説明文をMarkdown/安全HTMLで描画する（v1227、Kota指示2026-12-20）。
+   既存平文・【見出し】・1行詰め込みは従来表示を保ち、Markdown見出し/リスト/
+   太字/リンク/表/引用と許可HTMLタグだけを描画する。script/iframe/style/
+   イベント属性は無効化し、リンクはhttp/https/mailtoのみ。保存値は原文のまま */
+function kgDescEsc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+function kgDescSafeHref(u){
+  var s=String(u||"").trim().replace(/&amp;/g,"&");
+  if(/^(https?:\/\/|mailto:)/i.test(s) && !/[\s"'<>]/.test(s)) return s;
+  return "";
+}
+/* インライン: 安全HTML部分集合 + Markdown(太字/斜体/コード/リンク)。それ以外はエスケープ */
+function kgDescInline(text){
+  var s=String(text==null?"":text), out="", i=0;
+  var tagRe=/^<\s*(\/?)\s*(p|br|ul|ol|li|strong|b|em|i|a|blockquote|h[2-6]|table|thead|tbody|tr|th|td|code|pre|hr|span|div)\b([^>]*)>/i;
+  while(i<s.length){
+    var rest=s.slice(i), m;
+    if(rest.charAt(0)==="<" && (m=rest.match(tagRe))){
+      var tag=m[2].toLowerCase(), close=m[1]==="/";
+      if(tag==="br"||tag==="hr"){ if(!close) out+="<"+tag+">"; }
+      else if(tag==="a" && !close){
+        var hm=m[3].match(/href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+        var href=kgDescSafeHref(hm?(hm[1]||hm[2]||hm[3]||""):"");
+        out+=href? '<a href="'+kgDescEsc(href)+'" target="_blank" rel="noopener noreferrer">' : "<a>";
+      }
+      else out+="<"+(close?"/":"")+tag+">";
+      i+=m[0].length; continue;
+    }
+    if((m=rest.match(/^\[([^\]\n]+)\]\(([^)\s]+)\)/))){
+      var href2=kgDescSafeHref(m[2]);
+      out+=href2? '<a href="'+kgDescEsc(href2)+'" target="_blank" rel="noopener noreferrer">'+kgDescInline(m[1])+"</a>" : kgDescEsc(m[0]);
+      i+=m[0].length; continue;
+    }
+    if((m=rest.match(/^\*\*([^*\n]+)\*\*/)) || (m=rest.match(/^__([^_\n]+)__/))){
+      out+="<strong>"+kgDescInline(m[1])+"</strong>"; i+=m[0].length; continue;
+    }
+    if((m=rest.match(/^\*([^*\n]+)\*/)) || (m=rest.match(/^_([^_\n]+)_/))){
+      out+="<em>"+kgDescInline(m[1])+"</em>"; i+=m[0].length; continue;
+    }
+    if((m=rest.match(/^`([^`\n]+)`/))){
+      out+="<code>"+kgDescEsc(m[1])+"</code>"; i+=m[0].length; continue;
+    }
+    var next=rest.length;
+    ["<","[","*","_","`"].forEach(function(c){ var p=rest.indexOf(c,1); if(p>0&&p<next) next=p; });
+    out+=kgDescEsc(rest.slice(0,next)); i+=next;
+  }
+  return out;
+}
+function kgRenderDescHTML(text){
+  var src=(typeof kgFormatDescText==="function")? kgFormatDescText(text) : String(text==null?"":text).replace(/\r\n?/g,"\n").trim();
+  if(!src) return "";
+  var lines=src.split("\n"), out=[], para=[], list=null, quote=[];
+  function flushPara(){ if(para.length){ out.push("<p>"+para.map(kgDescInline).join("<br>")+"</p>"); para=[]; } }
+  function flushList(){ if(list){ out.push("<"+list.tag+">"+list.items.map(function(x){return "<li>"+kgDescInline(x)+"</li>";}).join("")+"</"+list.tag+">"); list=null; } }
+  function flushQuote(){ if(quote.length){ out.push("<blockquote>"+quote.map(kgDescInline).join("<br>")+"</blockquote>"); quote=[]; } }
+  function flushAll(){ flushPara(); flushList(); flushQuote(); }
+  for(var idx=0; idx<lines.length; idx++){
+    var line=lines[idx], t=line.trim(), m;
+    if(!t){ flushAll(); continue; }
+    if(/^<\s*(p|ul|ol|li|blockquote|h[2-6]|table|thead|tbody|tr|pre|hr|div)\b/i.test(t) || /^<\s*\/\s*(p|ul|ol|blockquote|table|pre|div)\s*>/i.test(t)){
+      flushAll(); out.push(kgDescInline(t)); continue;
+    }
+    if((m=t.match(/^(#{1,4})\s+(.+)$/))){
+      flushAll(); var lv=Math.min(2+m[1].length,5);
+      out.push("<h"+lv+">"+kgDescInline(m[2])+"</h"+lv+">"); continue;
+    }
+    if((m=t.match(/^(【[^】]{1,30}】)\s*(.*)$/))){
+      flushAll(); out.push('<h3 class="kg-desc-h">'+kgDescInline(m[1])+"</h3>");
+      if(m[2]) para.push(m[2]);
+      continue;
+    }
+    if(/^(-{3,}|\*{3,}|_{3,})$/.test(t)){ flushAll(); out.push("<hr>"); continue; }
+    if((m=t.match(/^>\s?(.*)$/))){ flushPara(); flushList(); quote.push(m[1]); continue; }
+    if((m=t.match(/^[-*・]\s+(.+)$/))){
+      flushPara(); flushQuote();
+      if(!list||list.tag!=="ul"){ flushList(); list={tag:"ul",items:[]}; }
+      list.items.push(m[1]); continue;
+    }
+    if((m=t.match(/^\d{1,2}[.)]\s+(.+)$/))){
+      flushPara(); flushQuote();
+      if(!list||list.tag!=="ol"){ flushList(); list={tag:"ol",items:[]}; }
+      list.items.push(m[1]); continue;
+    }
+    if(/^\|.*\|$/.test(t) && idx+1<lines.length && /^\|?[\s:|-]+\|?$/.test(lines[idx+1].trim()) && lines[idx+1].indexOf("-")>=0){
+      flushAll();
+      var cells=function(r){ return r.trim().replace(/^\||\|$/g,"").split("|").map(function(c){return c.trim();}); };
+      var head=cells(t); idx+=2; var rows=[];
+      while(idx<lines.length && /^\|.*\|$/.test(lines[idx].trim())){ rows.push(cells(lines[idx])); idx++; }
+      idx--;
+      out.push('<div class="kg-desc-tablewrap"><table><thead><tr>'+head.map(function(c){return "<th>"+kgDescInline(c)+"</th>";}).join("")+"</tr></thead><tbody>"
+        +rows.map(function(r){return "<tr>"+r.map(function(c){return "<td>"+kgDescInline(c)+"</td>";}).join("")+"</tr>";}).join("")+"</tbody></table></div>");
+      continue;
+    }
+    flushList(); flushQuote(); para.push(t);
+  }
+  flushAll();
+  return out.join("\n");
 }
 /* 説明文JSONの1行を {time, label, text, stage} に正規化する（v53）。
    行形式は複数ある: [時刻,内容] / [ラベル,時刻]（id 1 の実形式）/
@@ -16906,7 +17017,7 @@ function kgPartEntryHTML(en, mainEv){
     if(desc && desc.rows && desc.rows.length && !(typeof prefs!=="undefined" && prefs.detailTtOff)){
       try{ h+=ttDetailHTML(pev, desc, {}, {}, {rows:{}, list:[]}); }catch(e){}
     } else if(pev.description && String(pev.description).charAt(0)!=="{"){
-      h+='<div class="desc" style="margin-top:8px">'+esc(kgFormatDescText(pev.description))+'</div>';
+      h+='<div class="desc" style="margin-top:8px">'+kgRenderDescHTML(pev.description)+'</div>';
     }
   }
   var inPlan=(typeof planIds!=="undefined") && planIds.has(String(pev.id));
@@ -17160,9 +17271,9 @@ function dayBodyHTML(dev, ev, headingText, lp){
     var tt="";
     try{ tt=ttDetailHTML(dev, d2, {}, {}, {rows:{}, list:[]}); }catch(e){}
     h+=(tt || '<div class="tt" style="margin-top:10px">'+d2.rows.map(function(r){ var pp=descRowParts(r); var tx=(pp.label&&pp.text)?(pp.label+" "+pp.text):(pp.text||pp.label); return '<div class="tt-row"><span class="tt-time">'+esc(pp.time||"")+'</span><span>'+esc(kgStripDateText(tx))+'</span></div>'; }).join("")+'</div>')
-      +(kgStripTtNote(d2.note)?'<div class="tt-note">'+esc(kgStripTtNote(d2.note))+'</div>':"");
+      +(kgStripTtNote(d2.note)?'<div class="tt-note">'+kgRenderDescHTML(kgStripTtNote(d2.note))+'</div>':"");
   } else if(dev.description){
-    h+='<div class="desc" style="margin-top:10px">'+esc(kgFormatDescText(dev.description))+'</div>';
+    h+='<div class="desc" style="margin-top:10px">'+kgRenderDescHTML(dev.description)+'</div>';
   }
   h+='<div style="margin-top:10px"><button type="button" class="mini-btn" data-dayopen="'+esc(String(dev.id))+'">この日の公演を単独で開く</button></div></div>';
   return h;
@@ -17836,7 +17947,7 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
     var kgAdmin=false; try{ kgAdmin=localStorage.getItem('kg_admin_mode_v1')==='1'; }catch(e){}
     descHTML=(prefs.detailTtOff? "" : ttNowLineHTML(ev, nowInfo)
       + ttDetailHTML(ev, desc, myActs, myPicked, nowInfo)
-      + (kgStripTtNote(desc.note)?'<div class="tt-note">'+esc(kgStripTtNote(desc.note))+'</div>':""))
+      + (kgStripTtNote(desc.note)?'<div class="tt-note">'+kgRenderDescHTML(kgStripTtNote(desc.note))+'</div>':""))
       + (Object.keys(myActs).length?'<button type="button" class="mytt-open-btn" data-mytt-open="'+esc(ev.date||"")+'">マイタイムテーブル（'+myOpenCount+'件の選択）</button>':"")
       /* TTフォローはタイムテーブルそのもの全体が対象（2026-12-19 Kota訂正）:
          演者でない行（抽選会等）も含め全体をフォローする。行ごとの
@@ -17844,7 +17955,7 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
       + '<button type="button" class="ttf-btn'+(ttfHas(ev.id)?" on":"")+'" data-ttf-toggle="'+esc(String(ev.id))+'">'+(ttfHas(ev.id)?"✓ タイムテーブルをフォロー中":"このタイムテーブルをフォロー")+'</button>'
       + planPartsSectionHTML(ev);
   } else if(ev.description){
-    descHTML='<div class="desc">'+esc(kgFormatDescText(ev.description))+'</div>';
+    descHTML='<div class="desc">'+kgRenderDescHTML(ev.description)+'</div>';
   } else if(detailsState==="pending"){ descHTML='<div class="desc" style="color:var(--muted)">出演者・詳細情報を読み込み中です…</div>'; }
   else if(detailsState==="failed"){ descHTML='<div class="desc" style="color:var(--muted)">出演者・詳細情報を読み込めませんでした。「再読み込み」で再試行できます。</div>'; }
   else { descHTML='<div class="desc" style="color:var(--muted)">詳細情報はありません。</div>'; }
@@ -38435,7 +38546,7 @@ function kgLpPageHTML(ev){
             + (typeof daySwitchHTML==="function"? daySwitchHTML(ev) : "");
         })()
       + (typeof kgPartSectionHTML==="function"? kgPartSectionHTML(ev) : "")
-      + '<h3 class="lp-h">詳細</h3><div class="desc">'+esc(kgLpNoteOf(ev)||"詳細情報はありません。")+'</div>'
+      + '<h3 class="lp-h">詳細</h3><div class="desc">'+(kgLpNoteOf(ev)?kgRenderDescHTML(kgLpNoteOf(ev)):"詳細情報はありません。")+'</div>'
       + kgLpDbHTML(ev)
       + '<div id="kgLpRelatedSlot"></div>';
   }
@@ -41026,7 +41137,7 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1226"></script>
+<script src="account.js?v=1227"></script>
 <script src="editor-config.js?v=1197"></script>
 <script src="./pwa-ui.js"></script>
 <script>
@@ -41073,7 +41184,7 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1212"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1227"); });
   };
   window.kgLoadProfileEditor=function(){
     return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1212"); });

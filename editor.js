@@ -298,7 +298,10 @@
     field('主催 X', '<input id="ke-orgx" type="url">') +
     field('主催 Instagram', '<input id="ke-orgig" type="url">') +
     sec('13 説明文・備考') +
-    field('説明文（補足）', '<textarea id="ke-desc"></textarea>') +
+    field('説明文（補足）', '<textarea id="ke-desc"></textarea>' +
+      '<p class="mini" style="margin:4px 0">Markdown（## 見出し／- 箇条書き／**太字**／[表示名](URL)／表）と安全なHTML（p・ul・strong・a等）で書けます。日時・会場・料金・出演者・主催者・リンク・タイムテーブルは専用項目が正なので、説明文へ再掲しないでください。見出しごとに空行を入れてください。</p>' +
+      '<p style="margin:4px 0"><button id="ke-desc-tmpl" type="button">説明文テンプレートを入れる</button> <button id="ke-desc-preview-btn" type="button">プレビュー</button></p>' +
+      '<div id="ke-desc-preview" class="desc" style="display:none;border:1px solid var(--line,#ccc);border-radius:10px;padding:10px;margin-top:6px"></div>') +
     field('備考（注意事項）', '<textarea id="ke-notes"></textarea>') +
     field('出典種別', '<select id="ke-source"><option value="primary">一次情報</option><option value="summary">まとめのみ</option><option value="unconfirmed">要確認</option></select>') +
     sec('14 関連イベント') +
@@ -1356,6 +1359,19 @@
   $('ke-tt').addEventListener('input', function () { ttTouched = true; });
   $('ke-tt').addEventListener('click', function () { ttTouched = true; });
   $('ke-desc').addEventListener('input', function () { noteTouched = true; });
+  /* 説明文Markdown/HTML（v1227）: テンプレート挿入とプレビュー。保存値は原文のまま */
+  $('ke-desc-tmpl').addEventListener('click', function () {
+    var tmpl = '## 公演概要\n（専用項目に無い内容だけ。部別内訳・見どころ等）\n\n## 物販・特典会\n- （品目・価格・購入条件。時刻枠はタイムテーブルへ）\n\n## 注意事項\n- （撮影可否・入場条件等）\n\n## 要再確認\n（未確認・食い違いがあれば）';
+    var el = $('ke-desc');
+    el.value = el.value.trim() ? el.value.replace(/\s+$/, '') + '\n\n' + tmpl : tmpl;
+    noteTouched = true; el.focus();
+  });
+  $('ke-desc-preview-btn').addEventListener('click', function () {
+    var pv = $('ke-desc-preview');
+    if (pv.style.display !== 'none') { pv.style.display = 'none'; return; }
+    pv.innerHTML = (typeof kgRenderDescHTML === 'function') ? (kgRenderDescHTML($('ke-desc').value) || '<p>（説明文が空です）</p>') : '';
+    pv.style.display = '';
+  });
   /* 送信時のタイムテーブル整列（正本 sortTimetables と同じ規則：
      ステージの出現順を保ち、各ステージ内で開場・開演を先頭、時刻行を開始時刻昇順、時刻なしを末尾） */
   function sortTtRows(rows) {
