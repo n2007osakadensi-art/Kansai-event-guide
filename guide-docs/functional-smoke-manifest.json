@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "lastVerifiedVersion": "v1229",
+  "lastVerifiedVersion": "v1231",
   "lastVerifiedAt": "2026-12-20",
   "rule": "A surface is not verified by a button, label, handler name, or version marker alone. Each entry must name an outcome test in test_v592.js or an explicit known gap. When the app version changes, update lastVerifiedVersion only after running functional_smoke_audit.js.",
   "inventories": {
@@ -212,20 +212,23 @@
       "id": "detail-tt-image",
       "surface": "イベント詳細・タイムテーブル・画像",
       "coverage": "outcome",
-      "outcome": "Detail media evaluates for 0/1/2/3 images, LP payload retains timetable and untouched images, detail fields wrap without truncation, and current-performer timer remains attached to the correct slot.",
+      "outcome": "Detail media evaluates for 0/1/2/3 images, LP payload retains timetable and untouched images, detail fields wrap without truncation, and current-performer timer remains attached to the correct slot. Sheet image deletion evidence (empty row or absence in a trusted complete events_images response) clears stale/static lists without resurrecting crossed images, and refresh updates the open detail/gallery.",
       "tests": [
         "modal-media evaluates n=",
         "lp payload keeps timetable",
         "lp payload images untouched",
         "v1214 fields wrap guard",
         "v1206 screenshot ontime current NaNiYoRi",
-        "v1221 display rewinds from next ontime"
+        "v1221 display rewinds from next ontime",
+        "v1230 refresh deletion clears open detail",
+        "v1230 gallery tail kept for sheet list head replace"
       ],
       "neighbours": [
         "launcher-push-roll",
         "mytab-mytt-follow",
         "visual-truncation-overflow",
-        "responsive-widths"
+        "responsive-widths",
+        "sheet-image-deletion"
       ],
       "sharedMechanisms": [
         "state/render/handler path named in outcome"
@@ -497,7 +500,7 @@
         "v1226 del snapshot set equality",
         "v1226 ev sig catches link change",
         "v1226 evcache unchanged skips rewrite",
-        "v1229 shell/worker/account/editor query"
+        "v1230 shell/worker/account/editor query"
       ],
       "knownGap": "Sandbox operation-count tests cannot prove iPhone Safari/PWA freeze, scroll/typing feel, memory pressure, service-worker resume, or two-device latency. Background full-data refresh still fetches/parses/applies/renders even when unchanged; only slim/IndexedDB rewrite is skipped. First suggestion-index build and related-index build remain synchronous on first use after data replacement.",
       "neighbours": [
@@ -610,7 +613,7 @@
         "wiki db compatibility route to overview",
         "wiki skin containment css",
         "wiki file docs canonical+kit",
-        "v1229 profile editor query",
+        "v1230 profile editor query",
         "wiki db detail tabs"
       ],
       "knownGap": "iPhone/PWA real-device file picking/rendering, built-in/custom skin combinations, narrow panel/tablet/foldable operation, external-AI live file import and profile submission read-back unverified.",
@@ -628,6 +631,51 @@
         "artist/venue/organizer profile data and DB detail",
         "description/Wiki render path (kgRenderDescHTML/kgWikiRenderHTML)",
         "skin variables and responsive layout"
+      ]
+    },
+    {
+      "id": "sheet-image-deletion",
+      "surface": "シート画像削除証拠・同梱JSON復活防止",
+      "coverage": "partial-gap",
+      "outcome": "Empty-array/blank events_images rows pass through loaders as deletion evidence; a trusted complete sheet response (at least 10 ids and at least 60% of previously seen) sweeps absent ids including static-only lists and blocks later static JSON from resurrecting deleted/crossed or unseen ids; a partial response clears nothing by absence while explicit empty rows clear only their own id; eventImageList returns main-only on sheet-empty evidence and keeps static fallback without sheet evidence; refresh deletion/replacement reopens the open detail and closes/updates the lightbox, with no reopen on no-change or closed detail. Image loading v1231: detail/LP/wiki main use 1200px display URLs with original retained for lightbox/fallback, LP/wiki reserve 4/3 boxes, thumbs/gallery/day-strip have error fallback, slow images are not restarted on the same URL, and PWA caches Drive/googleusercontent images.",
+      "tests": [
+        "v1230 sheetMap empty array and blank cell pass through",
+        "v1230 sheetMap no-column and broken json are not evidence",
+        "v1230 loaders use kgSheetImageMap",
+        "v1230 static after sheet deletion stays deleted",
+        "v1230 static after trusted sheet cannot add unseen id",
+        "v1230 sheet after static deletion clears",
+        "v1230 empty array row clears stale list blank main",
+        "v1230 eventImageList sheet empty returns main only",
+        "v1230 partial sheet response clears nothing absent",
+        "v1230 partial explicit empty clears only that id",
+        "v1230 tiny first sheet not trusted static fallback kept",
+        "v1230 seen id static skipped before trusted",
+        "v1230 eventImageList no sheet evidence keeps static fallback",
+        "v1230 refresh deletion clears open detail",
+        "v1230 refresh same-count replacement reopens detail",
+        "v1230 refresh no change does not reopen detail",
+        "v1230 refresh deletion closes lightbox",
+        "v1230 closed detail not reopened by refresh",
+        "v1230 shell/worker/account/editor query",
+        "v1231 detail lp wiki sized display",
+        "v1231 lp wiki reserved aspect",
+        "v1231 thumbs gallery error fallback",
+        "v1231 slow image no same-url restart",
+        "v1231 pwa caches drive images"
+      ],
+      "knownGap": "Extracted state/order tests cannot prove live sheet response completeness, iPhone/PWA detail/gallery/lightbox rendering, skin combinations, or LP/panel surfaces on a real device; first trusted sheet load also assumes a response of at least 10 ids is complete when no previous seen count exists.",
+      "neighbours": [
+        "detail-tt-image",
+        "sort-list-calendar",
+        "skin-containment",
+        "version-pwa-delivery",
+        "dock-launcher-detail-tt-checklist-visibility"
+      ],
+      "sharedMechanisms": [
+        "applyEventImages/eventImageList shared by list cards, detail modal, LP, timeline, lightbox and skins",
+        "events_images sheet loaders (initial load and refresh) via kgSheetImageMap",
+        "refreshImageSurfaces list/timeline re-render and openModal detail rebuild"
       ]
     }
   ],

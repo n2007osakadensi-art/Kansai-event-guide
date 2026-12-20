@@ -10,7 +10,7 @@
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v1229';
+var CACHE_NAME=CACHE_PREFIX+'v1231';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
@@ -125,7 +125,7 @@ self.addEventListener('activate',function(event){
 });
 
 var IMG_CACHE='kg-event-guide-imgcache-v1';
-var IMG_HOSTS=['www.notion.so','notion.so','storage.googleapis.com','pbs.twimg.com','prod-files-secure.s3.us-west-2.amazonaws.com','n2007osakadensi-art.github.io','cdn.jsdelivr.net'];
+var IMG_HOSTS=['www.notion.so','notion.so','storage.googleapis.com','pbs.twimg.com','prod-files-secure.s3.us-west-2.amazonaws.com','n2007osakadensi-art.github.io','cdn.jsdelivr.net','drive.google.com','lh3.googleusercontent.com','d13rtcers002cb.cloudfront.net','cdn.funity.live'];
 var imgTrimBusy=false;
 var imgTrimLast=0;
 function trimImgCache(cache){
