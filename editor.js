@@ -92,6 +92,12 @@
   dlg.id = 'kg-editor';
   function field(label, inner) { return '<label>' + label + inner + '</label>'; }
   function sec(t) { return '<h3>' + t + '</h3>'; }
+  /* 項目追加（2026-12-21修復）: 通常フォーム・新規作成でも、メイン共通項目と
+     LPカテゴリ別項目を専用欄で入力できる。保存形式は既存の説明文見出し行
+     （項目名：値／LP項目名：値）のままで、シート列・送信経路は変えない。
+     index.html の KG_CAT_MAIN_FIELDS / KG_CAT_LP_FIELDS と同じ並び・表記 */
+  var KE_CAT_MAIN_FIELDS = ['販売段階', '席種・料金', '入場・本人確認', '年齢制限', 'ドリンク代', '物販開始', '撮影・再入場', 'アクセス・シャトル', '配信・アーカイブ'];
+  var KE_CAT_LP_FIELDS = ['販売履歴・当落・入金', 'グッズ一覧', 'ステージ運営', '荷物・クローク', '荒天時対応', '出演者変更履歴', '配信詳細', '詳細注意事項', 'MC', '公演形式', 'ネタ・コーナー・トーク', '物販・サイン', 'アーカイブ詳細'];
   dlg.innerHTML = '<form method="dialog" class="kg-closebar"><button value="close" aria-label="閉じる">×</button></form>' +
     '<h2 style="margin-top:0">イベントの新規登録・修正</h2>' +
     '<p style="font-size:13px">スペース版ガイドと同じ項目・並び・デザインのフォームです。送信内容は受付に届き、確認のうえシートへ反映されます。</p>' +
@@ -331,6 +337,10 @@
       '<div id="ke-desc-preview" class="desc" style="display:none;border:1px solid var(--line,#ccc);border-radius:10px;padding:10px;margin-top:6px"></div>') +
     field('備考（注意事項）', '<textarea id="ke-notes"></textarea>') +
     field('出典種別', '<select id="ke-source"><option value="primary">一次情報</option><option value="summary">まとめのみ</option><option value="unconfirmed">要確認</option></select>') +
+    sec('13b 項目追加（メイン共通・LPカテゴリ別）') +
+    '<p class="mini">メイン詳細に出る共通項目と、LPだけに出るカテゴリ別項目です。一次情報にあるものだけ入れてください（空欄可・推測で埋めない・完売等の販売状況は書かない）。お笑いはMC・公演形式・ネタ／コーナー、メジャー／ツアー／フェスは販売履歴・グッズ一覧・荒天時対応などがLP項目です。保存すると説明文の見出し行として既存の送信経路で送られ、メイン詳細とLP「カテゴリ別詳細」に表示されます。</p>' +
+    KE_CAT_MAIN_FIELDS.map(function (lab, i) { return field(lab + '（メイン共通）', '<input id="ke-catmain-' + i + '" type="text">'); }).join('') +
+    KE_CAT_LP_FIELDS.map(function (lab, i) { return field(lab + '（LP専用）', '<textarea id="ke-catlp-' + i + '" rows="2"></textarea>'); }).join('') +
     sec('14 関連イベント') +
     field('関連イベントをタイトルで探す', '<input id="ke-rel-q" type="text" placeholder="タイトルの一部を入力すると候補が出ます" autocomplete="off">') +
     '<div id="ke-rel-list"></div>' +
@@ -526,7 +536,57 @@
       s.body.classList.add('open'); s.head.classList.add('open');
     });
   })();
+  /* 項目追加の専用欄と説明文見出し行の同期。説明文が正本のままなので、
+     下書き・Wikiソース・ファイル読み込み・かんたん更新の既存経路を壊さない。
+     接頭辞なしのカテゴリ別見出し（MC：等）は専用欄へ読み取り、保存時に
+     LP接頭辞へ直す（既存お笑いMCの混入を手動保存で解消できる） */
+  var keCatDescSnapshot = null;
+  function keCatParseNote(note) {
+    var main = KE_CAT_MAIN_FIELDS.map(function () { return ''; });
+    var lp = KE_CAT_LP_FIELDS.map(function () { return ''; });
+    String(note || '').split(/\n+/).forEach(function (line) {
+      var m = line.trim().match(/^([^：:]{2,24})[：:]\s*(.+)$/); if (!m) return;
+      var label = m[1].trim(), val = m[2].trim(); if (!val) return;
+      var mi = KE_CAT_MAIN_FIELDS.indexOf(label);
+      if (mi >= 0) { main[mi] = main[mi] ? main[mi] + '／' + val : val; return; }
+      var li = label.indexOf('LP') === 0 ? KE_CAT_LP_FIELDS.indexOf(label.slice(2)) : KE_CAT_LP_FIELDS.indexOf(label);
+      if (li >= 0) lp[li] = lp[li] ? lp[li] + '／' + val : val;
+    });
+    return { main: main, lp: lp };
+  }
+  function keCatMergeNote(note, main, lp) {
+    var labels = {};
+    KE_CAT_MAIN_FIELDS.forEach(function (lab) { labels[lab] = 1; });
+    KE_CAT_LP_FIELDS.forEach(function (lab) { labels['LP' + lab] = 1; labels[lab] = 1; });
+    var rest = String(note || '').split(/\n/).filter(function (line) {
+      var m = line.trim().match(/^([^：:]{2,24})[：:]/);
+      return !(m && labels[m[1].trim()]);
+    }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    var rows = [];
+    KE_CAT_MAIN_FIELDS.forEach(function (lab, i) { var v = String((main || [])[i] || '').trim(); if (v) rows.push(lab + '：' + v.replace(/\s*\n\s*/g, '／')); });
+    KE_CAT_LP_FIELDS.forEach(function (lab, i) { var v = String((lp || [])[i] || '').trim(); if (v) rows.push('LP' + lab + '：' + v.replace(/\s*\n\s*/g, '／')); });
+    return rows.concat(rest ? [rest] : []).join('\n');
+  }
+  function keCatSyncFromDesc() {
+    var descEl = $('ke-desc'); if (!descEl) return;
+    var parsed = keCatParseNote(descEl.value);
+    KE_CAT_MAIN_FIELDS.forEach(function (lab, i) { var el = $('ke-catmain-' + i); if (el) el.value = parsed.main[i]; });
+    KE_CAT_LP_FIELDS.forEach(function (lab, i) { var el = $('ke-catlp-' + i); if (el) el.value = parsed.lp[i]; });
+    keCatDescSnapshot = descEl.value;
+  }
+  function keCatSyncToDesc() {
+    var descEl = $('ke-desc'); if (!descEl) return;
+    var main = KE_CAT_MAIN_FIELDS.map(function (lab, i) { var el = $('ke-catmain-' + i); return el ? el.value : ''; });
+    var lp = KE_CAT_LP_FIELDS.map(function (lab, i) { var el = $('ke-catlp-' + i); return el ? el.value : ''; });
+    var merged = keCatMergeNote(descEl.value, main, lp);
+    if (merged !== descEl.value.trim()) { descEl.value = merged; noteTouched = true; }
+    keCatDescSnapshot = descEl.value;
+  }
+  KE_CAT_MAIN_FIELDS.forEach(function (lab, i) { var el = $('ke-catmain-' + i); if (el) el.addEventListener('input', keCatSyncToDesc); });
+  KE_CAT_LP_FIELDS.forEach(function (lab, i) { var el = $('ke-catlp-' + i); if (el) el.addEventListener('input', keCatSyncToDesc); });
+  $('ke-desc').addEventListener('change', keCatSyncFromDesc);
   function openFilledSections() {
+    keCatSyncFromDesc();
     secHeads.forEach(function (s) {
       var filled = false;
       s.body.querySelectorAll('input,textarea,select').forEach(function (el) {
@@ -1434,7 +1494,7 @@
     keTimeLabelAutoFill(norm);
   });
   /* ---------- タイムテーブルの変更検知（未編集なら元の説明文を保持） ---------- */
-  var ttTouched = false, noteTouched = false, loadedEventId = '', dupArmKey = '', pastArmKey = '', keTbaKnown = true;
+  var ttTouched = false, noteTouched = false, loadedEventId = '', dupArmKey = '', pastArmKey = '', keTbaKnown = true, keClosedKnown = true;
   /* 終了時刻欄へタイムテーブルから自動入力した値（v1106）。欄の値がこれと
      同じ間だけ自動更新してよい。手入力・既存値・表示文由来の値は上書きしない */
   var keEndAutoValue = '';
@@ -1546,6 +1606,18 @@
       var sec = document.querySelector('[data-ke-sec="1"]') || $('ke-title');
       if (sec) sec.scrollIntoView({ block: 'center' });
     }
+  }
+  function keFocusField(focusId) {
+    if (!focusId) return;
+    if (/^ke-(wiki-src|import-)/.test(focusId)) {
+      keWikiMode('wiki');
+      if (focusId === 'ke-wiki-src' && $('ke-title').value) keWikiRefreshSource();
+    }
+    var el = $(focusId); if (!el) return;
+    el.scrollIntoView({ block: 'center' });
+    try { el.focus({ preventScroll: true }); } catch (e) {}
+    el.style.outline = '3px solid #b8860b';
+    setTimeout(function () { el.style.outline = ''; }, 2600);
   }
   $('ke-mode-quick').addEventListener('click', function () { keWikiMode('quick'); });
   $('ke-mode-form').addEventListener('click', function () { keWikiMode('form'); });
@@ -1959,7 +2031,15 @@ function normalizeTimeLabel(s) {
     $('ke-isfree').checked = !!ev.isFree;
     updatePcAuto();
     if (typeof ev.detailsTba === 'boolean') { keTbaKnown = true; $('ke-tba').checked = ev.detailsTba; } else { keTbaKnown = false; $('ke-tba').checked = false; }
-    if (typeof ev.detailsClosed === 'boolean') $('ke-closed').checked = ev.detailsClosed;
+    if (typeof ev.detailsClosed === 'boolean') { keClosedKnown = true; $('ke-closed').checked = ev.detailsClosed; } else { keClosedKnown = false; $('ke-closed').checked = false; }
+    setLines('ke-subcategories', ev.subCategories || []);
+    $('ke-collab').checked = !!ev.collabCafe;
+    $('ke-source').value = ev.sourceType || 'primary';
+    $('ke-photonote').value = ev.photoNote || '';
+    $('ke-notes').value = ev.notes || '';
+    $('ke-orgweb').value = ev.organizerWeb || '';
+    $('ke-orgx').value = ev.organizerX || '';
+    $('ke-orgig').value = ev.organizerInstagram || '';
     $('ke-next-title').value = ev.title || ''; $('ke-next-venue').value = ev.venue || '';
     $('ke-next-date').value = ''; $('ke-next-dateend').value = ''; $('ke-next-image').value = ''; $('ke-next-inherit').checked = false;
     loadedEventId = String(ev.id); ttTouched = false; noteTouched = false;
@@ -2078,11 +2158,13 @@ function normalizeTimeLabel(s) {
         timeLabel: payload.timeLabel || '', startMin: payload.startMin, endMin: payload.endMin,
         venue: payload.venue || '', venueSpaceNote: payload.venueSpaceNote || '',
         area: payload.area || '', prefecture: payload.prefecture || '',
-        category: payload.category || '', categories: [payload.category || ''].concat(payload.categories || []).filter(function (c) { return !!c; }).join('、'),
+        category: payload.category || '', categories: [payload.category || ''].concat(payload.categories || []).filter(function (c) { return !!c; }).join('、'), subCategories: (payload.subCategories || []).slice(), venues: (payload.venues || []).slice(),
         price: payload.price || '', performers: (payload.performers || []).join('、'), performersNone: !!payload.performersNone,
         description: descText, appearingMembers: payload.appearingMembers || '', absentMembers: payload.absentMembers || '', cancelledPerformers: payload.cancelledPerformers || '', imageUrl: (payload.importImageUrls || [])[0] || '', imageUrls: (payload.importImageUrls || []).slice(), attachedCount: (payload.attachedImages || []).length, baselineImageUrls: (function(){ if(prevEntry && prevEntry.ev && Array.isArray(prevEntry.ev.baselineImageUrls)) return prevEntry.ev.baselineImageUrls; try{ var cur0=(payload.kind==='edit' && window.KGEditorBridge && window.KGEditorBridge.getById)?window.KGEditorBridge.getById(payload.targetId):null; return cur0&&Array.isArray(cur0.imageUrls)?cur0.imageUrls.slice():[]; }catch(_){ return []; } })(), attachedDataUrls: (function(){ if(Array.isArray(payload._attachedDataUrls)) return payload._attachedDataUrls.slice(); if(prevEntry && prevEntry.ev && Array.isArray(prevEntry.ev.attachedDataUrls)) return prevEntry.ev.attachedDataUrls.slice(); return []; })(), imageCount: (function(){ var seen={}; (payload.importImageUrls || []).forEach(function(u){ if(u) seen[u]=1; }); return Object.keys(seen).length + (payload.attachedImages || []).length; })(), imagesTouched: !!payload.imagesTouched,
-        linkWeb: payload.linkWeb || '', linkTicket: payload.linkTicket || '', linkX: payload.linkX || '', linkInstagram: payload.linkInstagram || '',
-        organizerName: payload.organizerName || '', isFree: !!payload.isFree, priceClass: payload.priceClass || ''
+        linkWeb: payload.linkWeb || '', linkTicket: payload.linkTicket || '', linkX: payload.linkX || '', linkInstagram: payload.linkInstagram || '', linkEventPage: payload.linkEventPage || '',
+        ticketLinks: (payload.ticketLinks || []).slice(), viewingOptions: (payload.viewingOptions || []).slice(), relatedEventIds: (payload.relatedEventIds || []).map(String),
+        notes: payload.notes || '', photoNote: payload.photoNote || '',
+        organizerName: payload.organizerName || '', organizerWeb: payload.organizerWeb || '', organizerX: payload.organizerX || '', organizerInstagram: payload.organizerInstagram || '', isFree: !!payload.isFree, priceClass: payload.priceClass || ''
       };
       var storedPayload = {};
       Object.keys(payload).forEach(function (k) { if (k !== 'idToken' && k !== 'attachedImages' && k !== '_attachedDataUrls') storedPayload[k] = payload[k]; });
@@ -2281,6 +2363,15 @@ function normalizeTimeLabel(s) {
     return '';
   }
   function buildEventPayload(attachFailed) {
+    /* 項目追加: 説明文が最後に変わっていれば専用欄を追随させ、専用欄が
+       最後なら見出し行へ書き戻す。どちらも手書き見出し行を落とさない */
+    if ($('ke-desc').value !== keCatDescSnapshot) keCatSyncFromDesc();
+    else {
+      var _parsed = keCatParseNote($('ke-desc').value), _differ = false;
+      KE_CAT_MAIN_FIELDS.forEach(function (lab, i) { var el = $('ke-catmain-' + i); if (el && el.value.trim() !== _parsed.main[i]) _differ = true; });
+      KE_CAT_LP_FIELDS.forEach(function (lab, i) { var el = $('ke-catlp-' + i); if (el && el.value.trim() !== _parsed.lp[i]) _differ = true; });
+      if (_differ) keCatSyncToDesc();
+    }
     brushVenueInput();
     /* 保存直前の最終確認: タイムテーブルに終了時刻の根拠があって欄が
        空（または自動入力値）なら入れてから送る。手入力は上書きしない */
@@ -2325,6 +2416,7 @@ function normalizeTimeLabel(s) {
     /* 詳細未発表: 新規は常時、修正は読み込み時に状態が判明したときだけ送る
        （不明なまま送ると、ガイド側の既存の印を消してしまうため） */
     if ($('ke-kind').value === 'new' || keTbaKnown) payload.detailsTba = $('ke-tba').checked;
+    if ($('ke-kind').value === 'edit' && !keClosedKnown) delete payload.detailsClosed;
     if (attachFailed && attachFailed.length) {
       payload.attachedImages = attachFailed.slice(0, 30).map(function (im) { return { name: im.name, mime: im.mime, b64: im.b64, smallB64: (im.small && im.small.b64) || '' }; });
       payload.imagesTouched = true;
@@ -2713,7 +2805,7 @@ function normalizeTimeLabel(s) {
         var wantCount = (typeof pev.imageCount === 'number') ? pev.imageCount : expUrls.length + (Array.isArray(pev.attachedImages) ? pev.attachedImages.length : (pev.attachedCount || 0));
         if (wantCount === 0) { if (r.imageUrl) return false; }
         else if (!r.imageUrl) return false;
-        else if (expUrls.length && expUrls[0] && baseUrls[0] && expUrls[0] !== baseUrls[0] && r.imageUrl === baseUrls[0]) return false;
+        else if (expUrls.length && expUrls[0] && r.imageUrl !== expUrls[0]) return false;
         else if (!expUrls.length && baseUrls[0] && r.imageUrl === baseUrls[0]) return false;
       }
       return true;
@@ -3441,6 +3533,7 @@ function normalizeTimeLabel(s) {
     var tid = $('ke-target').value.trim();
     if ($('ke-kind').value !== 'edit' || !tid) { status('削除は、修正でイベントを読み込んでから使ってください。'); return; }
     if (!deleteArmed) { deleteArmed = true; $('ke-delete-note').style.display = ''; status('削除の確認です。取り消せません。'); return; }
+    keCatSyncFromDesc();
     deleteArmed = false; $('ke-delete-note').style.display = 'none';
     if (!kgLoggedIn()) { applyEditorGate(); status('ログインが必要です。ログインしてから送信してください。'); return; }
     if (!cfg.formAction && !cfg.uploadEndpoint) { status('送信先が未設定です（受付の準備中）。'); return; }
@@ -4807,7 +4900,7 @@ function normalizeTimeLabel(s) {
       case 'categories': selCats = keSeparateIdolCats(c.extra.cats.slice()); syncCatFieldsFromSel(); renderCatChips(); renderSubChips(); break;
       case 'photoNote': $('ke-photonote').value = v; break;
       case 'notes': $('ke-notes').value = v; break;
-      case 'desc': $('ke-desc').value = v; noteTouched = true; break;
+      case 'desc': $('ke-desc').value = v; noteTouched = true; keCatSyncFromDesc(); break;
       case 'image': var curI = lines('ke-images'); if (curI.indexOf(v) < 0) { if (curI.length >= 30) { status('画像は30枚までです。取り込んだ画像は追加されませんでした。'); } else { curI.unshift(v); setLines('ke-images', curI); imagesTouched = true; imgPreview(); } } break;
     }
   }
@@ -5083,7 +5176,7 @@ function normalizeTimeLabel(s) {
     var dn = $('ke-delete-note'); if (dn) dn.style.display = 'none';
     $('ke-kind').value = 'new';
     $('ke-date').value = ''; $('ke-dateend').value = '';
-    $('ke-isfree').checked = false; $('ke-collab').checked = false; $('ke-closed').checked = false; $('ke-tba').checked = false; keTbaKnown = true; $('ke-next-inherit').checked = false;
+    $('ke-isfree').checked = false; $('ke-collab').checked = false; $('ke-closed').checked = false; keClosedKnown = true; $('ke-tba').checked = false; keTbaKnown = true; $('ke-next-inherit').checked = false;
     ['ke-view-live', 'ke-view-delayed', 'ke-view-paid', 'ke-view-free'].forEach(function (id) { var el = $(id); if (el) el.checked = false; });
     var upSt = $('ke-img-up-status'); if (upSt) upSt.textContent = '';
     imagesTouched = false;
@@ -5169,8 +5262,8 @@ function normalizeTimeLabel(s) {
   function keWinPlain() {
     try { var p = JSON.parse(localStorage.getItem('kg_trial_prefs_v1') || '{}'); return p.pcWinPip === 'plain'; } catch (err) { return false; }
   }
-  function keOpenInBrowserWindow(id, fallbackFn) {
-    try { var _rj = JSON.stringify({ kind: 'editor', target: 'editor', id: (id == null ? null : id), ts: Date.now() }); localStorage.setItem('kg_editor_only_win_req_v1', _rj); localStorage.setItem(KG_EDITOR_WIN_REQ, _rj); } catch (err) {}
+  function keOpenInBrowserWindow(id, fallbackFn, focusId) {
+    try { var _rj = JSON.stringify({ kind: 'editor', target: 'editor', id: (id == null ? null : id), focus: focusId || null, ts: Date.now() }); localStorage.setItem('kg_editor_only_win_req_v1', _rj); localStorage.setItem(KG_EDITOR_WIN_REQ, _rj); } catch (err) {}
     if (kePipWin && !kePipWin.closed) { try { kePipWin.focus(); } catch (err) {} return; }
     if (kePipPending) return;
     if (!keWinPlain() && window.documentPictureInPicture && typeof documentPictureInPicture.requestWindow === 'function' && !(kePopupWin && !kePopupWin.closed)) {
@@ -5280,11 +5373,16 @@ function normalizeTimeLabel(s) {
   };
   /* 詳細モーダルからの導線: 対象イベントがセット済みの状態で開く */
   window.KGEditorOpenWithId = function (id, focusId) {
-    if (keEditorMode() === 'window') { keOpenInBrowserWindow(id, function () { KGEditorOpenWithIdInPage(id, focusId, true); }); return; }
-    if (keEditorMode() === 'panel' && window.kgPanelOpen && kgPanelOpen({ kind: 'editor', id: id, title: 'イベントの編集' })) return;
+    if (keEditorMode() === 'window') { keOpenInBrowserWindow(id, function () { KGEditorOpenWithIdInPage(id, focusId, true); }, focusId); return; }
+    if (keEditorMode() === 'panel' && window.kgPanelOpen && kgPanelOpen({ kind: 'editor', id: id, focus: focusId || null, title: 'イベントの編集' })) return;
     KGEditorOpenWithIdInPage(id, focusId, false);
   };
   function KGEditorOpenWithIdInPage(id, focusId, forcePanel) {
+    if (dlg.open && String($('ke-target').value || '') === String(id == null ? '' : id)) {
+      keShowDialog(forcePanel);
+      if (focusId) setTimeout(function () { keFocusField(focusId); }, 60);
+      return;
+    }
     if ((dlg.open || keSending) && !keGuardOverwrite('別のイベントの編集')) { keShowDialog(forcePanel); return; }
     resetEditorForm(); applyEditorGate(); refreshDraftBar(); keScheduleDictLoad();
     /* パネル表示時は、詳細モーダルの下に隠れないよう詳細を閉じてから開く */
@@ -5305,17 +5403,11 @@ function normalizeTimeLabel(s) {
       }, 750);
     }
     /* 管理画面の不備の印から来たときは、該当欄までスクロールして目立たせる */
-    if (focusId) setTimeout(function () {
-      var el = $(focusId);
-      if (!el) return;
-      el.scrollIntoView({ block: 'center' });
-      try { el.focus({ preventScroll: true }); } catch (e) {}
-      el.style.outline = '3px solid #b8860b';
-      setTimeout(function () { el.style.outline = ''; }, 2600);
-    }, 400);
+    if (focusId) setTimeout(function () { keFocusField(focusId); }, 400);
   };
   if (/[?&]kgpanel=editor/.test(location.search || '')) {
     var kgPanelTarget = new URLSearchParams(location.search).get('target');
+    var kgPanelFocus = new URLSearchParams(location.search).get('focus');
     setTimeout(function () {
       var draftReq = null;
       try { draftReq = JSON.parse(localStorage.getItem('kg_editor_draft_req_v1') || 'null'); } catch (_) {}
@@ -5323,7 +5415,7 @@ function normalizeTimeLabel(s) {
         try { localStorage.removeItem('kg_editor_draft_req_v1'); } catch (_) {}
         if (keOpenDraftInPage(draftReq.key, false)) return;
       }
-      if (kgPanelTarget) KGEditorOpenWithIdInPage(kgPanelTarget, null, false);
+      if (kgPanelTarget) KGEditorOpenWithIdInPage(kgPanelTarget, kgPanelFocus || null, false);
       else openEditorInPage(false);
     }, 600);
   }
@@ -5372,8 +5464,10 @@ function normalizeTimeLabel(s) {
         if (draftReq2 && draftReq2.key && Date.now() - (draftReq2.ts || 0) < 60000) {
           try { localStorage.removeItem('kg_editor_draft_req_v1'); } catch (err) {}
           keOpenDraftInPage(draftReq2.key, false);
-        } else if (!(edlg && edlg.open && curTarget === wantTarget)) {
-          if (req.id == null) openEditor(); else window.KGEditorOpenWithId(req.id);
+        } else if (edlg && edlg.open && curTarget === wantTarget) {
+          if (req.focus) keFocusField(req.focus);
+        } else {
+          if (req.id == null) openEditor(); else window.KGEditorOpenWithId(req.id, req.focus || undefined);
         }
         if (edlg && edlg.open) { keWinLastTs = req.ts; keWinDone = true; }
       } catch (err) {}

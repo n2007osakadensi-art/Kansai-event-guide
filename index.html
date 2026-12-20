@@ -3405,7 +3405,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1247';
+  window.__kgShell='v1248';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -5481,6 +5481,9 @@ function parseGvizObject(json){
   Object.keys(idx).forEach(function(k){ var lk=k.toLowerCase(); if(lk==="liveviewing") voFlagIdx.liveViewing=idx[k]; if(lk==="delayedviewing") voFlagIdx.delayedViewing=idx[k]; if(lk==="paidstreaming"||lk==="paidstream") voFlagIdx.paidStreaming=idx[k]; if(lk==="freestreaming"||lk==="freestream") voFlagIdx.freeStreaming=idx[k]; });
   /* 複数画像タブ（events_images）用： imageUrls 列（公開URLのJSON配列文字列） */
   var imgUrlsIdx = idx["imageUrls"]!=null ? idx["imageUrls"] : null;
+  /* 削除墓標タブ用（survivorId / deletedAt。イベントタブには無い列） */
+  var survIdx=null, delAtIdx=null;
+  Object.keys(idx).forEach(function(k){ var lk3=k.toLowerCase(); if(lk3==="survivorid") survIdx=idx[k]; if(lk3==="deletedat") delAtIdx=idx[k]; });
   var events=[];
   rows.forEach(function(r){
     var c=r.c||[]; var ev={};
@@ -5511,6 +5514,8 @@ function parseGvizObject(json){
     ev.viewingOptions = voIdx==null ? [] : parseViewingOptionsCell(rawCellValue(c[voIdx]));
     ["liveViewing","delayedViewing","paidStreaming","freeStreaming"].forEach(function(k){ if(voFlagIdx[k]!=null && parseSheetBool(rawCellValue(c[voFlagIdx[k]]))===true && ev.viewingOptions.indexOf(k)<0) ev.viewingOptions.push(k); });
     ev.sheetImageUrls = imgUrlsIdx==null ? null : String(rawCellValue(c[imgUrlsIdx])||"");
+    ev.survivorId = survIdx==null ? "" : String(rawCellValue(c[survIdx])||"").trim();
+    ev.deletedAt = delAtIdx==null ? "" : String(rawCellValue(c[delAtIdx])||"").trim();
     if(!ev.title && !ev.id) return;
     ev.date = normalizeDate(ev.date);
     ev.dateEnd = ev.dateEnd ? normalizeDate(ev.dateEnd) : "";
@@ -6004,7 +6009,7 @@ function kgWikiInline(text,ctx){
  s=s.replace(/\[\[(Category|カテゴリ):[^\]]+\]\]/gi,"");
  s=s.replace(/\[\[(artist|venue|organizer|event):([^\]|]+)(?:\|([^\]]+))?\]\]/gi,function(_,kind,name,label){
   name=name.trim();label=(label||name).trim();
-  var href="#/"+kind+"/"+encodeURIComponent(name);
+  var href="#/wiki/"+kind+"/"+encodeURIComponent(name);
   var broken=ctx.resolve&&!ctx.resolve(kind,name);
   return '<a href="'+kgDescEsc(href)+'" class="kg-wiki-link'+(broken?" kg-wiki-broken":"")+'">'+kgDescEsc(label)+"</a>";
  });
@@ -6012,7 +6017,7 @@ function kgWikiInline(text,ctx){
   name=name.trim();label=(label||name).trim();
   var kind=ctx.resolveBare?ctx.resolveBare(name):"";
   if(!kind)return '<span class="kg-wiki-broken">'+kgDescEsc(label)+"</span>";
-  return '<a href="#/'+kind+"/"+encodeURIComponent(name)+'" class="kg-wiki-link">'+kgDescEsc(label)+"</a>";
+  return '<a href="#/wiki/'+kind+"/"+encodeURIComponent(name)+'" class="kg-wiki-link">'+kgDescEsc(label)+"</a>";
  });
  s=s.replace(/\{\{\s*(撮影条件|物販|特典会|注意事項|公演概要)\s*\|([\s\S]*?)\}\}/g,"**$1：** $2");
  s=s.replace(/\{\{\s*要再確認\s*\|([\s\S]*?)\}\}/g,"**要再確認：** $1");
@@ -6375,7 +6380,7 @@ function kgWikiRecordFromSource(kind,src,meta,ctx){
  var evidence=[];
  (meta.evidence||[]).forEach(function(u){if(u&&evidence.indexOf(u)<0)evidence.push(u);});
  (parsed.citations||[]).forEach(function(c){if(c.url&&evidence.indexOf(c.url)<0)evidence.push(c.url);});
- if(fields.source)String(fields.source).match(/https?:\/\/[^\s<>"]+/g||[]).forEach(function(u){if(evidence.indexOf(u)<0)evidence.push(u);});
+ if(fields.source)(String(fields.source).match(/https?:\/\/[^\s<>"]+/g)||[]).forEach(function(u){if(evidence.indexOf(u)<0)evidence.push(u);});
  if(kind==="event"&&!evidence.length&&check.warnings.join("").indexOf("出典")<0)
   check.warnings.push("根拠・出典がありません");
  return {kind:kind,id:meta.id||"",name:kind==="event"?(fields.title||meta.name||""):(fields.name||meta.name||""),
@@ -7051,8 +7056,18 @@ function evExtras(ev){
     for(var i=0;i<EXTRA_KINDS.length;i++){
       var k=EXTRA_KINDS[i];
       if(k.re.test(t)){
+        /* 無料・招待と書かれた優先エリア等を「有料」と表示しない
+           （2026-12-21 SAKURA SAKU: 全席無料・優先招待なのにカードだけ
+           「優先エリア有料」だった）。金額・有料の明記がある場合だけ有料。
+           無料側は料金テキスト自体が詳細・LPに出るため付随費用には出さない */
+        var amt=/(?:¥|￥)\s*(\d[\d,]*)|(\d[\d,]*)\s*円/.exec(t);
+        var freeKind=/(入園料|入場料|入館料|撮影料|入場チケット|入場券|入園チケット|入園券|入場パス|撮影パス|撮影チケット|カメラパス)(は|が)?無料/.test(t);
+        var paid=(amt && parseInt(String(amt[1]||amt[2]).replace(/,/g,""),10)>0)
+          || /有料/.test(t)
+          || (k.kind==="priority" ? !/無料|招待/.test(t) : !freeKind);
+        if(!paid) break;
         var key=k.kind+"|"+t;
-        if(!seen[key]){ seen[key]=1; out.push({kind:k.kind, label:k.label, short:k.short, text:t.slice(0,60)}); }
+        if(!seen[key]){ seen[key]=1; out.push({kind:k.kind, label:k.label, short:k.short, text:t.slice(0,60), paid:true}); }
         break;
       }
     }
@@ -7060,11 +7075,7 @@ function evExtras(ev){
   ev._extras=out; return out;
 }
 function evHasPaidExtras(ev){
-  return evExtras(ev).some(function(x){
-    var m=/(\d[\d,]*)\s*円|¥\s*(\d[\d,]*)/.exec(x.text);
-    if(m) return parseInt(String(m[1]||m[2]).replace(/,/g,""),10)>0;
-    return !/無料/.test(x.text);
-  });
+  return evExtras(ev).some(function(x){ return !!x.paid; });
 }
 function extrasHTML(ev){
   var ex=evExtras(ev); if(!ex.length) return "";
@@ -14250,6 +14261,17 @@ function loadEventImages(){
   return eventImagesLoading;
 }
 function eventImageList(ev){
+  /* リスト外メインがこの公演のものと結び付くか: ev<自ID> 形式か、
+     公式リンク・詳細ページ・主催リンクと同一ホストのときだけ真 */
+  function kgMainImgTied(){
+    var u=String(ev.imageUrl||"").trim();
+    if(!u) return false;
+    var m=u.match(/\/ev(\d+)-\d+\.(?:svg|jpe?g|png|webp)(?:[?#]|$)/i);
+    if(m) return String(m[1])===String(ev.id);
+    function host(x){ try{ return new URL(String(x||"")).hostname.replace(/^www\./,"").toLowerCase(); }catch(e){ return ""; } }
+    var mh=host(u); if(!mh) return false;
+    return [ev.linkWeb, ev.linkEventPage, ev.organizerWeb].some(function(x){ return host(x)===mh; });
+  }
   if(ev && Array.isArray(ev._pendingImageUrls)) return kgImgCleanList(ev._pendingImageUrls);
   if(!ev) return [];
   /* シート証拠で複数画像なしが確定したら、残存する旧一覧を返さず
@@ -14265,8 +14287,13 @@ function eventImageList(ev){
     if(urls.length===1 && mainOk && urls[0]!==ev.imageUrl.trim() && !eventImagesSheetIds[String(ev.id)]) return [ev.imageUrl.trim()];
     /* 複数枚は同一所有者の集合として扱う。シート一覧が正本のときは
        一覧に無いメインを混ぜない（先頭置換は1枚落として別公演画像と
-       混ざる）。同梱一覧だけの間は最新メインを先頭へ足し、全枚残す */
-    if(urls.length>1 && mainOk && urls.indexOf(ev.imageUrl.trim())<0 && !eventImagesSheetIds[String(ev.id)])
+       混ざる）。同梱一覧だけの間は最新メインを先頭へ足し、全枚残す。
+       例外（2026-12-21 SAKURA SAKU id10809）: メインが公式サイトと
+       同一ホスト（公式og画像）等でこの公演へ結び付く場合は、シート
+       一覧に無くてもメインを失わず先頭へ足し、一覧は全枚残す。
+       結び付かないリスト外メインは差し違え疑いとして従来どおり混ぜない */
+    if(urls.length>=1 && mainOk && urls.indexOf(ev.imageUrl.trim())<0
+       && (!eventImagesSheetIds[String(ev.id)] || kgMainImgTied()))
       return [ev.imageUrl.trim()].concat(urls);
     if(urls.length) return urls;
   }
@@ -14925,7 +14952,7 @@ function renderDetailInner(){
     var aprof=artistProfileFor(name);
     var resolvedCat=artistCategoryOf(name);
     if(resolvedCat || readingByName[name]) head+='<p style="margin-top:10px">'+(resolvedCat?'カテゴリ：'+esc(resolvedCat):"")+(readingByName[name]?' ／ 読み：'+esc(readingByName[name]):"")+'</p>';
-    head+='<div class="prof-actions prof-actions-sub"><button class="modal-fav" type="button" id="detailProfEditBtn">プロフィールの追加・修正を送る</button>'+kgSpaceEditBtnInline("detailSpaceEditBtn")+'</div>';
+    head+='<div class="prof-actions prof-actions-sub"><button class="modal-fav" type="button" data-wiki-db="'+kind+'" data-wiki-db-name="'+esc(name)+'">概要・Wikiを見る</button><button class="modal-fav" type="button" id="detailProfEditBtn">プロフィールの追加・修正を送る</button>'+kgSpaceEditBtnInline("detailSpaceEditBtn")+'</div>';
     if(aprof){
       var alinks="";
       if(aprof.w) alinks+='<a class="link-btn lb-web" href="'+esc(aprof.w)+'" target="_blank" rel="noopener">公式サイト</a>';
@@ -14954,7 +14981,7 @@ function renderDetailInner(){
       +'<p class="prof-note">フォローすると、この主催のイベントがタイムラインの「フォロー中」に流れます。</p>'
       + (function(){ var oprof=organizerProfileFor(name); if(!oprof) return ""; var oh=[psHandleOf(oprof.x), psHandleOf(oprof.i)].filter(Boolean).join(" ・ "); var ol=""; if(oprof.w) ol+='<a class="link-btn lb-web" href="'+esc(oprof.w)+'" target="_blank" rel="noopener">公式サイト</a>'; if(oprof.x) ol+='<a class="link-btn lb-x" href="'+esc(oprof.x)+'" target="_blank" rel="noopener">X</a>'; if(oprof.i) ol+='<a class="link-btn lb-ig" href="'+esc(oprof.i)+'" target="_blank" rel="noopener">Instagram</a>'; return (oh? '<p class="ps-handle">'+esc(oh)+'</p>' : "")+(ol? '<div class="link-row">'+ol+'</div>' : ""); })()
       + profSchedPostBtnHTML("organizer", name)
-      +'<div class="prof-actions prof-actions-sub"><button class="modal-fav" type="button" id="detailProfEditBtn">プロフィールの追加・修正を送る</button></div>'
+      +'<div class="prof-actions prof-actions-sub"><button class="modal-fav" type="button" data-wiki-db="'+kind+'" data-wiki-db-name="'+esc(name)+'">概要・Wikiを見る</button><button class="modal-fav" type="button" id="detailProfEditBtn">プロフィールの追加・修正を送る</button></div>'
       +'</div>';
   } else {
     var vinfo=buildVenues().filter(function(v){ return v.name===name; })[0]||{};
@@ -14984,7 +15011,7 @@ function renderDetailInner(){
     head+='<div class="prof-actions"><button class="modal-fav prof-act-main'+(venueFollowed(name)?" on":"")+'" type="button" id="detailFollowBtn">'+(venueFollowed(name)?"フォロー中":"フォローする")+'</button>'
       +'<button class="modal-fav" type="button" id="detailListBtn">リストに追加</button></div>';
     head+='<p class="prof-note">フォローすると、この会場のイベントがタイムラインの「フォロー中」に流れます。</p>';
-    head+='<div class="prof-actions prof-actions-sub"><button class="modal-fav" type="button" id="detailProfEditBtn">プロフィールの追加・修正を送る</button>'+kgSpaceEditBtnInline("detailSpaceEditBtn")+'</div>';
+    head+='<div class="prof-actions prof-actions-sub"><button class="modal-fav" type="button" data-wiki-db="'+kind+'" data-wiki-db-name="'+esc(name)+'">概要・Wikiを見る</button><button class="modal-fav" type="button" id="detailProfEditBtn">プロフィールの追加・修正を送る</button>'+kgSpaceEditBtnInline("detailSpaceEditBtn")+'</div>';
     head+='</div>';
   }
   var shownUpcoming=(typeof kgPartTransformList==="function")? kgPartTransformList(upcoming) : upcoming;
@@ -15023,7 +15050,7 @@ function renderDetailInner(){
   var body=head
     +'<div class="kg-db-tabs" role="tablist" aria-label="'+esc(name)+'の表示切替">'
     +'<button type="button" class="kg-db-tab" role="tab" id="kgDbTabEvents" aria-controls="kgDbPanelEvents" aria-selected="'+(_tab==="events")+'" tabindex="'+(_tab==="events"?"0":"-1")+'" data-db-tab="events">イベント一覧</button>'
-    +'<button type="button" class="kg-db-tab" role="tab" id="kgDbTabInfo" aria-controls="kgDbPanelInfo" aria-selected="'+(_tab==="info")+'" tabindex="'+(_tab==="info"?"0":"-1")+'" data-db-tab="info">情報</button>'
+    +'<button type="button" class="kg-db-tab" role="tab" id="kgDbTabInfo" aria-controls="kgDbPanelInfo" aria-selected="'+(_tab==="info")+'" tabindex="'+(_tab==="info"?"0":"-1")+'" data-db-tab="info">情報・Wiki</button>'
     +'</div>'
     +'<div class="kg-db-tabpanel" role="tabpanel" id="kgDbPanelEvents" aria-labelledby="kgDbTabEvents"'+(_tab==="events"?"":" hidden")+'>'+eventsBody+'</div>'
     +'<div class="kg-db-tabpanel" role="tabpanel" id="kgDbPanelInfo" aria-labelledby="kgDbTabInfo"'+(_tab==="info"?"":" hidden")+'>'+kgDbOverviewHTML(kind,name)+'</div>';
@@ -18928,7 +18955,7 @@ function kgPanelOpen(spec){
   ifr.name="kg-panel-"+(++kgPanelSeq);
   if(spec.kind==="event") ifr.src=location.pathname+"?kgpanel=event#/event/"+encodeURIComponent(spec.id);
   else if(spec.kind==="settings") ifr.src=location.pathname+"?kgpanel=settings";
-  else if(spec.kind==="editor") ifr.src=location.pathname+"?kgpanel=editor"+(spec.id? "&target="+encodeURIComponent(spec.id):"");
+  else if(spec.kind==="editor") ifr.src=location.pathname+"?kgpanel=editor"+(spec.id? "&target="+encodeURIComponent(spec.id):"")+(spec.focus? "&focus="+encodeURIComponent(spec.focus):"");
   else if(spec.kind==="chklist") ifr.src=location.pathname+"?kgpanel=chklist";
   else if(spec.kind==="calendar") ifr.src=location.pathname+"?kgpanel=calendar";
   else if(spec.kind==="artist"||spec.kind==="venue"||spec.kind==="timeline"||spec.kind==="mytt"||spec.kind==="list") ifr.src=location.pathname+"?kgpanel="+spec.kind;
@@ -18975,7 +19002,12 @@ function kgPendingStatus(p){
   }
   if(p.kind==="edit" && p.targetId){
     var base=null; for(var i=0;i<src.length;i++){ if(String(src[i].id)===String(p.targetId)){ base=src[i]; break; } }
-    if(!base) return {state:"stuck", label:"未反映（対象が見つかりません）", reason:"対象イベント（id "+p.targetId+"）がシートにありません。削除済みかIDが変わった可能性があります", next:"要確認です。内容を確認してから再送してください"};
+    if(!base){
+      var tsurv=(typeof pendTombstoneSurvivor==="function")? pendTombstoneSurvivor(p, src, (typeof kgTombMap!=="undefined")?kgTombMap:null) : null;
+      if(tsurv) return {state:"done", label:"反映済み（統合済み）", reason:"対象イベント（id "+p.targetId+"）は重複統合で生存レコード（id "+tsurv.survivor.id+"）へ統合されています", next:"この項目は自動で一覧から外れます"};
+      if(typeof kgTombstoneEnsure==="function" && (typeof kgTombMap==="undefined" || !kgTombMap)) kgTombstoneEnsure();
+      return {state:"stuck", label:"未反映（対象が見つかりません）", reason:"対象イベント（id "+p.targetId+"）がシートにありません。削除済みかIDが変わった可能性があります", next:"要確認です。内容を確認してから再送してください"};
+    }
     var f=p.ev||{}, diff=[];
     if(pendNormText(base.title)!==pendNormText(f.title)) diff.push("タイトル");
     if(String(base.date||"")!==String(f.date||"")) diff.push("日付");
@@ -18990,11 +19022,12 @@ function kgPendingStatus(p){
     if(!pendMembersMatch(base,f)) diff.push("メンバー・欠席・キャンセル");
     if(typeof base.startMin==="number" && typeof f.startMin==="number" && base.startMin!==f.startMin) diff.push("開始時刻");
     if(typeof base.endMin==="number" && typeof f.endMin==="number" && base.endMin!==f.endMin) diff.push("終了時刻");
+    pendExtraDiffs(base,f).forEach(function(x){ if(diff.indexOf(x)<0) diff.push(x); });
     if(f.imagesTouched && !pendImageOk(base,f)){
       var _n=0; try{ _n=eventImageList(base).length; }catch(e){ _n=base.imageUrl?1:0; }
       diff.push("画像（シート"+_n+"枚／送信"+(f.imageCount||0)+"枚）");
     }
-    if(!diff.length) return {state:"checking", label:"確認中（主要項目は反映済み）", reason:"タイトル・日付・会場・時刻・料金・出演者はシートと一致しています。詳細・画像の確認が終わると自動で外れます", next:"自動で再確認します"};
+    if(!diff.length) return {state:"done", label:"反映済み", reason:"タイトル・日付・会場・時刻・料金・出演者・リンク・主催・カテゴリ・詳細・画像はシートと一致しています", next:"この項目は自動で一覧から外れます"};
     return {state:(resendN>=3?"stuck":"waiting"), label:"未反映（変更）", reason:"シート側と違う項目："+diff.join("・"), next:nextTxt};
   }
   if(p.kind==="duplicateDates" || p.kind==="splitDays" || p.kind==="nextEvent"){
@@ -19179,6 +19212,7 @@ async function kgPendAutoResend(){
   var target=allPend.find(function(p){
     if(!p || !kgPendPayloadOf(p)) return false;
     if(window.KGPendingReflected && KGPendingReflected(p)) return false;
+    if(typeof pendTargetMissing==="function" && pendTargetMissing(p)) return false;
     /* 同じ公演への新しい修正がある古い修正は再送しない（別端末から
        復活した古い反映待ちが新しい内容を巻き戻す事故の防止） */
     if(p.kind==="edit" && p.targetId && allPend.some(function(q){ return q!==p && q.kind==="edit" && String(q.targetId)===String(p.targetId) && (q.ts||0)>(p.ts||0); })) return false;
@@ -19223,6 +19257,7 @@ async function kgPendAutoResend(){
       target=all2.find(function(p){
         if(!p || !kgPendPayloadOf(p)) return false;
         if(window.KGPendingReflected && KGPendingReflected(p)) return false;
+        if(typeof pendTargetMissing==="function" && pendTargetMissing(p)) return false;
         if(p.kind==="edit" && p.targetId && all2.some(function(q){ return q!==p && q.kind==="edit" && String(q.targetId)===String(p.targetId) && (q.ts||0)>(p.ts||0); })) return false;
         var busyErr2=/ロックのタイムアウト|混雑のため未適用|kg-busy/.test(String(p.lastResendError||""));
         if(busyErr2) return (now2-(p.lastResendAt||p.ts||0))>60*1000;
@@ -23689,6 +23724,61 @@ function kgPendPull(){
     }).catch(function(){ kgPendSyncBusy=false; if(kgPendPushQueued){ kgPendPushQueued=false; kgPendPush(loadPendings()); } });
 }
 window.kgSavePendings=savePendings; window.kgPendPushNow=function(){ kgPendPush(loadPendings()); };
+/* LP編集・詳細削除も送信前に反映待ちへ保持する（2026-12-21）:
+   通常編集だけ送信箱があり、LP保存は応答不明・失敗で内容が消えた。
+   同じ対象の古い修正は置き換え、再送用payloadをそのまま残す */
+function kgSaveEditPending(payload, sendState, sendError){
+  try{
+    if(!payload || (payload.kind!=="edit" && payload.kind!=="delete")) return false;
+    if(!payload.submissionId) payload.submissionId="kg-"+payload.kind+"-"+(payload.targetId||"new")+"-"+Date.now()+"-"+Math.random().toString(36).slice(2,8);
+    var list=loadPendings(), prev=null;
+    list.forEach(function(p){ if(p.payload && p.payload.submissionId===payload.submissionId) prev=p; });
+    var desc=payload.description||"";
+    if(payload.timetableStages && payload.timetableStages.length){
+      desc=JSON.stringify({rows:payload.timetableRows||[], note:desc, stages:payload.timetableStages.map(function(st){
+        return {name:st.name||"", venue:st.venue||"", kind:st.kind==="merch"?"merch":"stage",
+          rows:(st.rows||[]).map(function(r){ return Array.isArray(r)?r:[r.time||"",r.act||r.text||""]; })};
+      })});
+    }
+    var ev={title:payload.title||"", date:payload.date||"", dateEnd:payload.dateEnd||"",
+      timeLabel:payload.timeLabel||"", startMin:(typeof payload.startMin==="number"?payload.startMin:null),
+      endMin:(typeof payload.endMin==="number"?payload.endMin:null), venue:payload.venue||"",
+      venueSpaceNote:payload.venueSpaceNote||"", venues:Array.isArray(payload.venues)?payload.venues.slice():[],
+      area:payload.area||"", prefecture:payload.prefecture||"", category:payload.category||"",
+      categories:[payload.category||""].concat(payload.categories||[]).filter(Boolean).join("、"),
+      subCategories:Array.isArray(payload.subCategories)?payload.subCategories.slice():[],
+      price:payload.price||"", priceClass:payload.priceClass||"", isFree:!!payload.isFree,
+      performers:Array.isArray(payload.performers)?payload.performers.join("、"):(payload.performers||""),
+      performersNone:!!payload.performersNone, description:desc,
+      appearingMembers:payload.appearingMembers||"", absentMembers:payload.absentMembers||"",
+      cancelledPerformers:payload.cancelledPerformers||"", organizerName:payload.organizerName||"",
+      organizerWeb:payload.organizerWeb||"", organizerX:payload.organizerX||"", organizerInstagram:payload.organizerInstagram||"",
+      linkWeb:payload.linkWeb||"", linkTicket:payload.linkTicket||"", linkX:payload.linkX||"",
+      linkInstagram:payload.linkInstagram||"", linkEventPage:payload.linkEventPage||"",
+      ticketLinks:Array.isArray(payload.ticketLinks)?payload.ticketLinks.slice():[],
+      viewingOptions:Array.isArray(payload.viewingOptions)?payload.viewingOptions.slice():[],
+      relatedEventIds:Array.isArray(payload.relatedEventIds)?payload.relatedEventIds.map(String):[],
+      notes:payload.notes||"", photoNote:payload.photoNote||"",
+      imageUrls:Array.isArray(payload.importImageUrls)?payload.importImageUrls.slice():[],
+      imageUrl:(payload.importImageUrls||[])[0]||"", imageCount:(payload.importImageUrls||[]).length,
+      imagesTouched:!!payload.imagesTouched, baselineImageUrls:(prev&&prev.ev&&prev.ev.baselineImageUrls)||[]};
+    var stored={}; Object.keys(payload).forEach(function(k){ if(k!=="idToken") stored[k]=payload[k]; });
+    list=list.filter(function(p){
+      if(p.payload && p.payload.submissionId===payload.submissionId) return false;
+      if(payload.kind==="edit" && p.kind==="edit" && String(p.targetId)===String(payload.targetId)) return false;
+      if(payload.kind==="delete" && p.kind==="delete" && String(p.targetId)===String(payload.targetId)) return false;
+      return true;
+    });
+    list.push({kind:payload.kind, targetId:String(payload.targetId||""), ts:prev?(prev.ts||Date.now()):Date.now(),
+      ev:ev, payload:stored, sendState:sendState||"accepted", sendError:sendError||"", updatedAt:Date.now(),
+      resendCount:prev?(prev.resendCount||0):0, lastResendAt:prev?(prev.lastResendAt||0):0});
+    var ok=savePendings(list);
+    window.dispatchEvent(new CustomEvent("kg:pending-change"));
+    return ok!==false;
+  }catch(_){ return false; }
+}
+window.kgSaveEditPending=kgSaveEditPending;
+
 if(!window.__kgIsPanel){ window.kgIdle(kgPendPull,3000,{key:"pending-pull",priority:26}); setInterval(function(){ if(!document.hidden) window.kgIdle(kgPendPull,0,{key:"pending-pull",priority:26}); }, 60000); }
 function kgPendingBadgeLabel(ev){
   if(ev._pendingState==="failed") return "未達・仮表示";
@@ -23701,9 +23791,9 @@ function pendingEventObject(p){
     id:"pend"+(p.ts||0), title:f.title||"", date:f.date||"", dateEnd:(f.dateEnd&&f.dateEnd!==f.date)?f.dateEnd:"",
     timeLabel:f.timeLabel||"", startMin:(typeof f.startMin==="number")?f.startMin:null, endMin:(typeof f.endMin==="number")?f.endMin:null,
     venue:f.venue||"", sheetVs:f.venueSpaceNote||"", area:f.area||"", prefecture:f.prefecture||"",
-    category:f.category||"", categories:f.categories||"", price:f.price||"", performers:f.performers||"", performersNone:!!f.performersNone,
+    category:f.category||"", categories:f.categories||"", subCategories:Array.isArray(f.subCategories)?f.subCategories.slice():[], price:f.price||"", performers:f.performers||"", performersNone:!!f.performersNone,
     description:f.description||"", linkWeb:f.linkWeb||"", linkTicket:f.linkTicket||"", linkX:f.linkX||"",
-    linkInstagram:f.linkInstagram||"", linkEventPage:f.linkEventPage||"", notes:f.notes||"", photoNote:f.photoNote||"", organizerName:f.organizerName||"", imageUrl:((Array.isArray(f.imageUrls)&&f.imageUrls[0])||(Array.isArray(f.attachedDataUrls)&&f.attachedDataUrls[0])||f.imageUrl||""), _pendingImageUrls:(f.imagesTouched? ((Array.isArray(f.imageUrls)?f.imageUrls:[]).concat(Array.isArray(f.attachedDataUrls)?f.attachedDataUrls:[])) : undefined),
+    linkInstagram:f.linkInstagram||"", linkEventPage:f.linkEventPage||"", notes:f.notes||"", photoNote:f.photoNote||"", organizerName:f.organizerName||"", organizerWeb:f.organizerWeb||"", organizerX:f.organizerX||"", organizerInstagram:f.organizerInstagram||"", venuesList:Array.isArray(f.venues)?f.venues.slice():(Array.isArray(f.venuesList)?f.venuesList.slice():[]), ticketLinks:Array.isArray(f.ticketLinks)?f.ticketLinks.slice():[], viewingOptions:Array.isArray(f.viewingOptions)?f.viewingOptions.slice():[], relatedIds:Array.isArray(f.relatedEventIds)?f.relatedEventIds.map(String):(Array.isArray(f.relatedIds)?f.relatedIds.map(String):[]), imageUrl:((Array.isArray(f.imageUrls)&&f.imageUrls[0])||(Array.isArray(f.attachedDataUrls)&&f.attachedDataUrls[0])||f.imageUrl||""), _pendingImageUrls:(f.imagesTouched? ((Array.isArray(f.imageUrls)?f.imageUrls:[]).concat(Array.isArray(f.attachedDataUrls)?f.attachedDataUrls:[])) : undefined),
     appearingMembers:(f.appearingMembers!=null?f.appearingMembers:((p.payload||{}).appearingMembers||"")),
     absentMembers:(f.absentMembers!=null?f.absentMembers:((p.payload||{}).absentMembers||"")),
     cancelledPerformers:(f.cancelledPerformers!=null?f.cancelledPerformers:((p.payload||{}).cancelledPerformers||"")),
@@ -23724,6 +23814,8 @@ function pendingOverlayObject(base, p){
   ["title","date","dateEnd","timeLabel","startMin","endMin","venue","sheetVs","area","prefecture","category","categories","price","performers","description","linkWeb","linkTicket","linkX","linkInstagram","linkEventPage","notes","photoNote","organizerName","imageUrl","appearingMembers","absentMembers","cancelledPerformers"].forEach(function(k){
     if(ev[k]!=null && String(ev[k]).trim()!=="") out[k]=ev[k];
   });
+  ["organizerWeb","organizerX","organizerInstagram"].forEach(function(k){ if(ev[k]) out[k]=ev[k]; });
+  ["venuesList","ticketLinks","viewingOptions","relatedIds","subCategories"].forEach(function(k){ if(Array.isArray(ev[k]) && ev[k].length) out[k]=ev[k].slice(); });
   if(ev.performers) out.performersNone=!!ev.performersNone;
   if(ev.isFree) { out._freeSheet=ev._freeSheet; out._pcSheet=ev._pcSheet; }
   out.id=base.id;
@@ -23761,7 +23853,94 @@ function pendVenueMatch(a,b){
   var short=ka.length<kb.length?ka:kb, long=ka.length<kb.length?kb:ka;
   return short.length>=4 && long.slice(-short.length)===short;
 }
-function pendPriceKey(x){ var t=String(x==null? "":x); try{ t=t.normalize("NFKC"); }catch(e){} return t.replace(/[,，\s円¥￥]/g,"").replace(/[～〜~]/g,"~"); }
+/* 料金の表記差だけを吸収する（2026-12-21 反映待ち3件）: 前売/前売り、
+   ¥/円、区切りの /・／・空白、＋1D と 1D別 のような書き方の差は同じ料金。
+   金額・前売と当日の対応・1D別と1D込・無料と有料のような条件差は残す */
+function pendPriceKey(x){
+  var t=String(x==null? "":x); try{ t=t.normalize("NFKC"); }catch(e){}
+  t=t.replace(/前売り/g,"前売").replace(/前売券/g,"前売").replace(/当日券/g,"当日")
+    .replace(/ワンドリンク/g,"1D").replace(/1ドリンク/g,"1D")
+    .replace(/\+(1D|ドリンク)/g,"$1別").replace(/(1D|ドリンク)別\s*(\d+)/g,"$1$2別").replace(/別途/g,"別")
+    .replace(/(1D|ドリンク)代別/g,"$1別")
+    .replace(/[,，\s円¥￥\/|｜・、;；:：()（）【】\[\]]/g,"")
+    .replace(/[～〜~]/g,"~");
+  return t;
+}
+/* エリアの粒度差（2026-12-21）: 「大阪市」と「大阪市内（区不明）」、
+   「大阪市」と「大阪市中央区」のような同一自治体の粗い/細かい表記は
+   同じエリアとして扱う。区まで書かれた同士が違う場合（中央区と浪速区）や
+   自治体自体が違う場合は一致にしない */
+function pendAreaKey(x){
+  return pendNormText(x).replace(/[（(][^（）()]*[）)]\s*$/,"").replace(/\s+/g,"")
+    .replace(/(市|府|県)内$/,"$1");
+}
+function pendAreaMatch(a,b){
+  var ka=pendAreaKey(a), kb=pendAreaKey(b);
+  if(!ka||!kb) return ka===kb;
+  if(ka===kb) return true;
+  var short=ka.length<kb.length?ka:kb, long=ka.length<kb.length?kb:ka;
+  if(long.indexOf(short)!==0) return false;
+  var rest=long.slice(short.length);
+  return /^(市|府|県|内|市内|府内|県内|某所)$/.test(rest)
+    || (/(市|府|県)$/.test(short) && /^[^市府県]+区$/.test(rest));
+}
+/* タイトル末尾の記号差（「！！」の有無等）だけでは別公演にしない */
+function pendTitleCore(x){
+  return pendNormText(x).replace(/[\s!！?？。．・…~〜\-ー]+$/,"");
+}
+/* 削除墓標（シート「削除墓標」タブ）: 重複統合で消えたIDへの反映待ちを
+   survivorId の生存レコードへ結び付ける。墓標が無い・生存レコードが
+   無い/複数ある・日付/会場/タイトル核が合わない場合は結び付けない */
+var kgTombMap=null, kgTombLoading=false, kgTombTriedAt=0;
+function pendTombstoneSurvivor(p, sheetEvents, tombMap){
+  if(!p || !p.targetId || !tombMap) return null;
+  var rows=tombMap[String(p.targetId)];
+  if(!rows || !rows.length) return null;
+  var survIds={};
+  rows.forEach(function(r){ if(r && r.survivorId) survIds[String(r.survivorId)]=1; });
+  var ids=Object.keys(survIds);
+  if(ids.length!==1 || ids[0]===String(p.targetId)) return null;
+  var cands=(sheetEvents||[]).filter(function(ev){ return String(ev.id)===ids[0]; });
+  if(cands.length!==1) return null;
+  var surv=cands[0], f=p.ev||{};
+  if(String(surv.date||"")!==String(f.date||"")) return null;
+  if(pendTitleCore(surv.title)!==pendTitleCore(f.title)) return null;
+  if(f.venue && !pendVenueMatch(surv.venue, f.venue)) return null;
+  var tomb=null;
+  rows.forEach(function(r){ if(r && String(r.survivorId)===ids[0] && (!r.date || String(r.date)===String(f.date||""))) tomb=r; });
+  if(!tomb) return null;
+  return {survivor:surv, tomb:tomb};
+}
+function kgTombstoneEnsure(){
+  if(kgTombMap || kgTombLoading) return;
+  if(Date.now()-kgTombTriedAt<5*60*1000) return;
+  kgTombLoading=true; kgTombTriedAt=Date.now();
+  try{
+    loadSheetRace("削除墓標", function(rows){
+      kgTombLoading=false;
+      var map={};
+      (rows||[]).forEach(function(r){
+        if(!r || r.id==null || String(r.id)==="" || !r.survivorId) return;
+        var k=String(r.id);
+        if(!map[k]) map[k]=[];
+        map[k].push({survivorId:String(r.survivorId), title:r.title||"", date:r.date||"",
+          venue:r.venue||"", deletedAt:r.deletedAt||""});
+      });
+      kgTombMap=map;
+      window.dispatchEvent(new CustomEvent("kg:pending-change"));
+    }, function(){ kgTombLoading=false; });
+  }catch(e){ kgTombLoading=false; }
+}
+/* 修正対象がシートに無い間は自動再送しない（墓標統合済みIDへ再送して
+   重複を復活させる経路の防止）。墓標の取得を始めて判定を待つ */
+function pendTargetMissing(p){
+  if(!p || p.kind!=="edit" || !p.targetId) return false;
+  var src=(typeof lastSheetEvents!=="undefined" && lastSheetEvents) || [];
+  if(src.length<=100) return false;
+  if(src.some(function(ev){ return String(ev.id)===String(p.targetId); })) return false;
+  if(!kgTombMap) kgTombstoneEnsure();
+  return true;
+}
 function pendTimeKey(x){ return pendNormText(x).replace(/(開場|開演|終演|START|start|OPEN|open)/g,"").replace(/[\s／/|｜・:：]/g,"").replace(/[～〜~]/g,"~"); }
 function pendImageOk(sheetEv, f){
   if(!f || !f.imagesTouched) return true;
@@ -23776,12 +23955,14 @@ function pendImageOk(sheetEv, f){
   var base=Array.isArray(f.baselineImageUrls)?f.baselineImageUrls.filter(Boolean):[];
   if(exp.length){
     var allIn=exp.every(function(u){ return sheetUrls.indexOf(u)>=0; });
-    if(allIn) return true;
-    /* GAS側でURLが再ホスト・正規化されると文字列は変わる。その場合は
-       送信前の基準から変わっていること＋枚数充足で判定する */
-    if(base.length && sheetUrls.join("\n")!==base.join("\n")) return true;
-    if(!base.length && sheetEv.imageUrl && exp.indexOf(sheetEv.imageUrl)<0 && sheetUrls.length>=want) return false;
-    return false;
+    /* URLが分かっている画像は同一性まで一致させる。枚数一致＋基準から
+       変わっただけでは、別公演の画像へ差し違っても反映済みになる */
+    if(exp.length>=want) return allIn && sheetUrls[0]===exp[0];
+    /* 添付画像だけ再ホストでURL不明。その場合も既知URLは全て残り、
+       基準のままではないことを条件にする */
+    if(!allIn) return false;
+    if(base.length && sheetUrls.join("\n")===base.join("\n")) return false;
+    return true;
   }
   /* 添付のみ: 基準と同一のままなら未適用 */
   if(base.length && sheetUrls.join("\n")===base.join("\n")) return false;
@@ -23791,7 +23972,8 @@ function pendingReflectedIn(sheetEv, f){
   if(!sheetEv) return false;
   return pendNormText(sheetEv.title)===pendNormText(f.title) && sheetEv.date===(f.date||"")
     && pendVenueMatch(sheetEv.venue, f.venue)
-    && pendImageOk(sheetEv, f); /* 時刻表記は新規の反映判定では見ない */
+    && pendImageOk(sheetEv, f)
+    && pendExtraDiffs(sheetEv, f).length===0; /* 時刻表記は新規の反映判定では見ない */
 }
 /* 修正の反映済み判定: 対象IDが固定されているので、上書きされる項目が
    すべてシート側と一致したときだけ「反映済み」とする。タイトル等の
@@ -23828,6 +24010,71 @@ function pendDescKey(x){
   }
   return pendNormText(t);
 }
+
+/* リンク・主催・カテゴリ等の反映判定（2026-12-21）: これらだけを直した
+   保存が、主要項目の一致だけで反映済みになり古い値へ戻る経路を止める。
+   旧反映待ちに無い項目は判定対象にしない（消えなくなる事故を避ける）。
+   GASで寄せ直されるリンクは、項目をまたいだ集合としても一致を認める */
+function pendUrlKey(x){
+  var t=pendNormText(x).replace(/^https?:\/\/(www\.)?/i,"").replace(/^(twitter\.com|mobile\.twitter\.com)\//i,"x.com/");
+  return t.replace(/\/+$/,"").toLowerCase();
+}
+function pendSetKey(x, url){
+  var arr=[];
+  if(Array.isArray(x)) arr=x;
+  else if(x!=null && String(x)!=="") arr=String(x).split(/[、,，\n\r|｜]+/);
+  var out=[];
+  arr.forEach(function(v){
+    var t=(v && typeof v==="object") ? (v.url||v.href||v.name||"") : v;
+    t=url? pendUrlKey(t) : pendNormText(t);
+    if(t && out.indexOf(t)<0) out.push(t);
+  });
+  return out.sort().join("|");
+}
+function pendExtraDiffs(sheetEv, f){
+  if(!sheetEv || !f) return ["対象"];
+  var diff=[], has=function(k){ return Object.prototype.hasOwnProperty.call(f,k); };
+  function textDiff(key, label, sheetVal){
+    if(has(key) && pendNormText(sheetVal==null?"":sheetVal)!==pendNormText(f[key]==null?"":f[key])) diff.push(label);
+  }
+  function urlDiff(key, label){
+    if(!has(key)) return;
+    if(pendUrlKey(sheetEv[key]||"")===pendUrlKey(f[key]||"")) return;
+    var all=[sheetEv.linkWeb,sheetEv.linkTicket,sheetEv.linkX,sheetEv.linkInstagram,sheetEv.linkEventPage]
+      .concat((sheetEv.ticketLinks||[]).map(function(t){ return (t&&typeof t==="object")?(t.url||t.href||""):t; }))
+      .map(pendUrlKey).filter(Boolean);
+    if(f[key] && all.indexOf(pendUrlKey(f[key]))>=0) return;
+    diff.push(label);
+  }
+  urlDiff("linkWeb","公式リンク"); urlDiff("linkTicket","チケットリンク");
+  urlDiff("linkX","公式X"); urlDiff("linkInstagram","公式Instagram");
+  urlDiff("linkEventPage","イベント詳細ページ");
+  textDiff("organizerName","主催者",sheetEv.organizerName);
+  textDiff("notes","備考",sheetEv.notes);
+  if(has("venueSpaceNote")) textDiff("venueSpaceNote","会場補足",sheetEv.sheetVs||sheetEv.venueSpaceNote||sheetEv.vs||"");
+  if(has("area") && f.area && !pendAreaMatch(sheetEv.area, f.area)) diff.push("エリア");
+  if(has("prefecture") && f.prefecture) textDiff("prefecture","府県",sheetEv.prefecture);
+  if(has("category") || has("categories")){
+    var want=pendSetKey([f.category||""].concat(Array.isArray(f.categories)?f.categories:String(f.categories||"").split(/[、,，|｜\/／]+/)));
+    var got=pendSetKey([sheetEv.category||""].concat(String(sheetEv.categories||"").split(/[、,，|｜\/／]+/)));
+    if(want && want!==got) diff.push("カテゴリ");
+  }
+  if(has("ticketLinks")){
+    var wantTk=pendSetKey((Array.isArray(f.ticketLinks)?f.ticketLinks:[]).concat(f.linkTicket?[f.linkTicket]:[]), true);
+    var gotTk=pendSetKey((Array.isArray(sheetEv.ticketLinks)?sheetEv.ticketLinks:[]).concat(sheetEv.linkTicket?[sheetEv.linkTicket]:[]), true);
+    if(wantTk!==gotTk) diff.push("チケットリンク一覧");
+  }
+  if(has("viewingOptions") && pendSetKey(f.viewingOptions)!==pendSetKey(sheetEv.viewingOptions)) diff.push("視聴オプション");
+  if(has("relatedEventIds") && pendSetKey(f.relatedEventIds)!==pendSetKey(sheetEv.relatedIds)) diff.push("関連イベント");
+  if(has("venues")){
+    var wantV=(Array.isArray(f.venues)?f.venues:[]).map(pendVenueKey).filter(Boolean).sort().join("|");
+    var gotV=(Array.isArray(sheetEv.venuesList)?sheetEv.venuesList:[]).map(pendVenueKey).filter(Boolean).sort().join("|");
+    if(wantV!==gotV) diff.push("複数会場");
+  }
+  if(has("priceClass") && f.priceClass && sheetEv._pcSheet!=null && sheetEv._pcSheet!=="" && sheetEv._pcSheet!==f.priceClass) diff.push("料金区分");
+  if(has("isFree") && typeof sheetEv._freeSheet==="boolean" && sheetEv._freeSheet!==!!f.isFree) diff.push("無料フラグ");
+  return diff;
+}
 function pendingEditReflected(sheetEv, f){
   if(!sheetEv) return false;
   function s(x){ return x==null ? "" : String(x); }
@@ -23854,7 +24101,8 @@ function pendingEditReflected(sheetEv, f){
     && perfNormSorted(sheetEv.performers)===perfNormSorted(f.performers)
     && minEq(sheetEv.startMin, f.startMin) && minEq(sheetEv.endMin, f.endMin)
     && (!f.description || pendDescKey(sheetEv.description)===pendDescKey(f.description))
-    && (!!sheetEv.performersNone)===(!!f.performersNone) && pendMembersMatch(sheetEv, f) && pendImageOk(sheetEv, f);
+    && (!!sheetEv.performersNone)===(!!f.performersNone) && pendMembersMatch(sheetEv, f) && pendImageOk(sheetEv, f)
+    && pendExtraDiffs(sheetEv, f).length===0;
 }
 /* 30分経過後の反映済み扱い（説明文の整形差などで完全一致しない場合の救済）。
    タイトル・日付・会場だけでは、料金・時刻・出演者だけの修正が未適用でも
@@ -23866,7 +24114,8 @@ function pendPartialReflected(sheetEv, f){
     && pendVenueMatch(sheetEv.venue, f.venue) && pendMembersMatch(sheetEv, f) && pendImageOk(sheetEv, f)
     && pendTimeKey(sheetEv.timeLabel)===pendTimeKey(f.timeLabel)
     && pendPriceKey(sheetEv.price)===pendPriceKey(f.price)
-    && pn(sheetEv.performers)===pn(f.performers);
+    && pn(sheetEv.performers)===pn(f.performers)
+    && pendExtraDiffs(sheetEv, f).length===0;
 }
 function mergePendingEvents(sheetEvents){
   /* 表示側の多重防止（v886）: 同一タイトル＋日付＋会場＋時刻の行が複数あっても
@@ -23907,9 +24156,27 @@ function mergePendingEvents(sheetEvents){
       var base=null;
       for(var i=0;i<sheetEvents.length;i++){ if(String(sheetEvents[i].id)===String(p.targetId)){ base=sheetEvents[i]; break; } }
       if(!base){
-        var moved=sheetEvents.some(function(ev2){ return pendNormText(ev2.title)===pendNormText(p.ev.title) && String(ev2.date||"")===String(p.ev.date||""); });
-        if(moved && dataReady && (now-p.ts)>30*60*1000){ pruned=true; return; }
-        kept.push(p); return;
+        /* 重複統合で対象IDが墓標化された反映待ち（2026-12-21 id13013→13127）:
+           survivorId の生存レコードが日付・会場・タイトル核で一致すれば、
+           統合前に送られた修正は統合済みとして終了させる。統合後に送られた
+           修正は生存レコードへ移行し、通常の反映判定に委ねる。
+           墓標が未取得なら取得を始めるだけで、勝手には消さない */
+        if(dataReady){
+          var tsurv=pendTombstoneSurvivor(p, sheetEvents, kgTombMap);
+          if(tsurv){
+            var delAt=Date.parse(tsurv.tomb.deletedAt||"");
+            if(isNaN(delAt) || (p.ts||0)<=delAt+5*60*1000){ pruned=true; prunedReflected.push(p); return; }
+            p.targetId=String(tsurv.survivor.id);
+            if(p.payload) p.payload.targetId=String(tsurv.survivor.id);
+            p.updatedAt=now; pruned=true; /* 移行分を保存し直す */
+            base=tsurv.survivor;
+          }else{
+            if(!kgTombMap) kgTombstoneEnsure();
+            var moved=sheetEvents.some(function(ev2){ return pendNormText(ev2.title)===pendNormText(p.ev.title) && String(ev2.date||"")===String(p.ev.date||""); });
+            if(moved && (now-p.ts)>30*60*1000){ pruned=true; return; }
+            kept.push(p); return;
+          }
+        }else{ kept.push(p); return; }
       }
       if(dataReady && (pendingEditReflected(base, pendEvOf(p)) || ((now-p.ts)>30*60*1000 && (window.__kgDataAt||0)>(p.ts||0) && pendPartialReflected(base, pendEvOf(p))))){ pruned=true; prunedReflected.push(p); return; }
       kept.push(p);
@@ -23958,6 +24225,15 @@ window.KGPendingReflected = function(p){
     }
     if(p.kind === "edit" && p.targetId){
       for(var i=0;i<src.length;i++){ if(String(src[i].id)===String(p.targetId)) return pendingEditReflected(src[i], pendEvOf(p)) || ((Date.now()-(p.ts||0))>30*60*1000 && (window.__kgDataAt||0)>(p.ts||0) && pendPartialReflected(src[i], pendEvOf(p))); }
+      /* 対象IDが墓標化され生存レコードへ統合済みなら反映済み扱い。
+         墓標未取得の間は取得を始め、自動再送で重複を復活させない */
+      var tsurv=pendTombstoneSurvivor(p, src, kgTombMap);
+      if(tsurv){
+        var delAt=Date.parse(tsurv.tomb.deletedAt||"");
+        if(isNaN(delAt) || (p.ts||0)<=delAt+5*60*1000) return true;
+        return pendingEditReflected(tsurv.survivor, pendEvOf(p));
+      }
+      if(!kgTombMap) kgTombstoneEnsure();
       return false;
     }
     return src.some(function(ev){ return pendingReflectedIn(ev, p.ev); });
@@ -25273,7 +25549,8 @@ document.querySelectorAll(".view-tab").forEach(function(t){
 var kgHist={stack:[], idx:-1, applying:false};
 function kgHistState(){
   return { v:view,
-           dir:(typeof detailCtx!=="undefined" && detailCtx && (view==="artistDetail" || view==="venueDetail" || view==="organizerDetail"))? {kind:detailCtx.kind, name:detailCtx.name} : null,
+           dir:(typeof detailCtx!=="undefined" && detailCtx && (view==="artistDetail" || view==="venueDetail" || view==="organizerDetail"))? {kind:detailCtx.kind, name:detailCtx.name, tab:(typeof detailDbTab!=="undefined"? detailDbTab : "events")} : null,
+           wiki:(view==="eventwiki" && typeof kgWikiEvId!=="undefined" && kgWikiEvId)? String(kgWikiEvId) : null,
            ev:(typeof currentEv!=="undefined" && currentEv)? String(currentEv.id) : null };
 }
 function kgHistSame(a,b){ return JSON.stringify(a)===JSON.stringify(b); }
@@ -25301,7 +25578,8 @@ function kgHistGo(d){
   kgHist.applying=true;
   try{
     if(els.overlay && els.overlay.classList.contains("open")) closeModal();
-    if(st.dir){ openDirDetail(st.dir.kind, st.dir.name); }
+    if(st.wiki){ var wev=allEvents.find(function(x){ return String(x.id)===String(st.wiki); }); if(wev) openWikiPage(wev,false); }
+    else if(st.dir){ openDirDetail(st.dir.kind, st.dir.name); if(st.dir.tab==="info"){ detailDbTab="info"; renderDetail(); } }
     else{
       var t=document.querySelector('.view-tab[data-view="'+st.v+'"]');
       if(t) t.click();
@@ -25581,7 +25859,7 @@ function kgOpenHashTarget(forceT){
       /* タブ指定URLはLPとしてそのタブで開く（表示パターンによらず、
          共有されたページをそのまま見せる） */
       if(((typeof kgLpShouldPage==="function" && kgLpShouldPage(ev)) || (t.tab && t.tab!=="overview")) && !window.__kgInWin) openEventPage(ev, false, t.tab||"overview");
-      else openModal(ev); }
+      else { if(view==="eventwiki"){ view=(kgWikiReturnView&&kgWikiReturnView!=="eventwiki")?kgWikiReturnView:"home"; var _tb=document.querySelector('.view-tab[data-view="'+view+'"]')||document.querySelector('.view-tab[data-view="home"]'); if(_tb)_tb.click(); } openModal(ev); } }
   } else if(t.kind==="artist"){
     var rn=resolveArtistName(t.value);
     if(artistProfileFor(rn) || artistEvents(rn).length){ kgHashOpened=true; openDirDetail("artist", rn); }
@@ -27109,11 +27387,10 @@ async function evDeleteRequest(ev){
   var submitter=tagLoggedIn();
   if(submitter!=="admin"){ toast("削除は管理者だけが使えます"); return false; }
   var delPayload={ kind:"delete", targetId:String(ev.id), title:ev.title||"", date:ev.date||"", venue:ev.venue||"", submitter:submitter, _subject:"【イベント削除】"+(ev.title||"") };
+  kgSaveEditPending(delPayload, "sending", "");
   var ok=await tagSendPayload(delPayload);
-  if(!ok){ toast("送信できませんでした。通信の状態を確認してください"); return false; }
-  var list=loadPendings().filter(function(p){ return !(p.kind==="delete" && String(p.targetId)===String(ev.id)); });
-  list.push({ kind:"delete", targetId:String(ev.id), ts:Date.now(), ev:{ title:ev.title||"", date:ev.date||"", venue:ev.venue||"" }, payload:delPayload });
-  savePendings(list);
+  kgSaveEditPending(delPayload, ok ? "accepted" : "failed", window.__kgLastSendError||"");
+  if(!ok){ toast("送信できませんでした。内容は反映待ちに保持し、自動で再送します"); return false; }
   window.dispatchEvent(new CustomEvent("kg:pending-change"));
   closeModal();
   toast("削除を受け付けました。この端末では非表示になりました");
@@ -31594,7 +31871,7 @@ var SETTINGS_INDEX=[
 {t:"スキン", s:"設定 › スキン", kw:"スキン デザイン 着せ替え チケット フォルダ 写真 ライブハウス 横型 自作 共有 取り込み 書き出し 外部AI 面ごと 部分 詳細 タイムライン マイタイムテーブル 回し データベース", j:["sec","スキン"]},
 {t:"イベント詳細・ページ設定", s:"設定 › イベント詳細・ページ設定", kw:"イベント詳細 ページ LP DB情報 設定 まとめ ハブ 表示・詳細設定 詳細設定 モーダル 表示パターン", j:["sec","イベント詳細・ページ設定"]},
 {t:"イベントページと詳細のDB情報", s:"設定 › イベント詳細・ページ設定", kw:"イベントページ LP DB情報 アーティスト 会場 主催者 取り消し オフ", j:["tog","eventpage"]},
-{t:"詳細・ページにDB情報を表示", s:"設定 › イベント詳細・ページ設定", kw:"DB情報 アーティスト 会場 主催者 紹介 今後の予定", j:["tog","detaildb"]}, {t:"メイン詳細の共通項目", s:"設定 › イベント詳細・ページ設定", kw:"カテゴリ別 メイン詳細 販売段階 入場 物販 MC 公演形式 お笑い フェス", j:["tog","catmain"]}, {t:"LP専用のカテゴリ別項目", s:"設定 › イベント詳細・ページ設定", kw:"カテゴリ別 LP専用 販売履歴 グッズ ネタ コーナー 荒天 お笑い フェス", j:["tog","catlp"]}, {t:"詳細に索引・カテゴリを表示", s:"設定 › イベント詳細・ページ設定", kw:"索引 カテゴリ 逆リンク 関連件数 同じ会場 同じ主催 同じカテゴリ Wiki", j:["tog","wikiindex"]},
+{t:"詳細・ページにDB情報を表示", s:"設定 › イベント詳細・ページ設定", kw:"DB情報 アーティスト 会場 主催者 紹介 今後の予定", j:["tog","detaildb"]}, {t:"メイン詳細の共通項目", s:"設定 › イベント詳細・ページ設定", kw:"カテゴリ別 メイン詳細 販売段階 入場 物販 MC 公演形式 お笑い フェス", j:["tog","catmain"]}, {t:"LP専用のカテゴリ別項目", s:"設定 › イベント詳細・ページ設定", kw:"カテゴリ別 LP専用 販売履歴 グッズ ネタ コーナー 荒天 お笑い フェス", j:["tog","catlp"]}, {t:"詳細に索引・カテゴリを表示（Wiki）", s:"設定 › イベント詳細・ページ設定", kw:"索引 カテゴリ 逆リンク 関連件数 同じ会場 同じ主催 同じカテゴリ Wiki", j:["tog","wikiindex"]},
 {t:"イベント詳細の表示パターン（LP・イベントページ）", s:"設定 › イベント詳細・ページ設定", kw:"表示パターン 従来通り 全部適用 特定 イベントページ LP モーダル スマホ 既定 開く 表示・詳細設定 詳細設定", j:["txt","イベント詳細の表示パターン（LP・イベントページ）"]},
 {t:"イベントページで開く（LP表示）", s:"イベント詳細 › 表示・詳細設定／設定 › イベント詳細・ページ設定", kw:"イベントページ LP 表示 開く 一つのイベントページ 表示・詳細設定 詳細設定", j:["txt","イベント詳細の表示パターン（LP・イベントページ）"]},
 {t:"スマホではモーダルで開く（従来通り）", s:"設定 › イベント詳細・ページ設定", kw:"スマホ モーダル 従来通り 既定 LP 必要ない", j:["txt","従来通り（モーダルで開く・スマホ既定）"]},
@@ -32878,7 +33155,14 @@ els.dirList.addEventListener("click", function(e){
   openDirDetail(view==="artists" ? "artist" : "venue", b.getAttribute("data-dir-open"));
 });
 document.getElementById("detailBack").addEventListener("click", function(){
-  view = detailCtx && detailCtx.kind==="artist" ? "artists" : "venues";
+  var _rv=detailReturn&&detailReturn.view;
+  if(_rv==="eventwiki"||_rv==="eventpage"){
+    detailReturn=null; detailCtx=null;
+    if(_rv==="eventwiki"){ var _wev=kgLpEvById(kgWikiEvId); if(_wev){ openWikiPage(_wev); return; } }
+    if(_rv==="eventpage"){ var _lev=kgLpEvById(kgLpEvId),_lr=kgLpReturnView; if(_lev){ openEventPage(_lev,false,kgLpTab); kgLpReturnView=_lr; return; } }
+    document.querySelector('.view-tab[data-view="home"]').click(); return;
+  }
+  view = detailCtx && detailCtx.kind==="artist" ? "artists" : detailCtx && detailCtx.kind==="venue" ? "venues" : "home";
   /* 検索（イベント一覧）から開いた詳細は、検索結果の一覧へ戻る。検索語と
      完全一致の条件は保持したままにする（v307、Kota指示 2026-11-29）。
      一覧タブを手で切り替えたときの検索リセット（v267）とは別経路で、そちらは変えない */
@@ -39922,6 +40206,9 @@ function kgLpMergeNote(note, fields){
   var _catMain=fields.catMain || (_existingCat&&_existingCat.main) || {};
   var _catLp=fields.catLp || (_existingCat&&_existingCat.lp) || {};
   KG_CAT_MAIN_FIELDS.forEach(function(d){
+    /* 席種・料金は上部の専用欄（fields.seats）と共通項目で二重に持たない。
+       両方渡されても見出し行は1行だけ（上部欄を正とする） */
+    if(d[0]==="seatTypes" && fields.seats) return;
     var v=String(_catMain[d[0]]||"").trim();
     if(v) head.push(d[1]+"："+v.replace(/\s*\n\s*/g,"／"));
   });
@@ -40075,7 +40362,8 @@ function kgLpModalHTML(ev){
   /* v1141: 元の詳細項目は項目通りにそのまま。従来通り（スマホ既定）でも
      LP・表示設定の入口だけは1行で見えるようにする（DB情報は出さず、
      項目の重なりは作らない）。イベントページは選んだときだけ開く */
-  if(!kgLpOn() || !ev) return "";
+  if(!ev) return "";
+  if(!kgLpOn()) return '<div class="lp-modal-entry"><span class="lp-entry-txt"><b>Wiki表示</b>（目次・情報ボックス・索引）</span><button type="button" class="mini-btn" data-wiki-open="'+esc(ev.id)+'">Wiki表示</button></div>';
   if(kgLpPattern()==="legacy"){
     return '<div class="lp-modal-entry"><span class="lp-entry-txt"><b>イベントページ（LP）表示：従来通り</b>（モーダルで開いています。スマホ既定）</span>'
       + '<button type="button" class="mini-btn" data-lp-open="'+esc(ev.id)+'">イベントページで開く</button>'
@@ -40127,7 +40415,7 @@ function kgLpBack(){
   }
   var back=(kgLpReturnView && kgLpReturnView!=="eventpage")? kgLpReturnView : "home";
   view=back;
-  try{ history.pushState(null,"",location.pathname+location.search+(back==="store"? "#/store" : back==="genre" && typeof kgStageHashFor==="function"? kgStageHashFor(genreKey, genreTheater, genreCast, genreTab) : "")); }catch(e){}
+  try{ history.pushState(null,"",location.pathname+location.search+(back==="store"? "#/store" : back==="eventwiki" && typeof kgWikiEvId!=="undefined" && kgWikiEvId? kgWikiHashFor("event",kgWikiEvId) : back==="genre" && typeof kgStageHashFor==="function"? kgStageHashFor(genreKey, genreTheater, genreCast, genreTab) : "")); }catch(e){}
   /* v1147: タブのクリック経由だと描画が後回しになり、裏の再描画で
      取り消されてLPが残ることがあった。戻るはその場で描く */
   render(); window.scrollTo(0,0);
@@ -40329,7 +40617,7 @@ function kgWikiBack(){
  }
  var back=(kgWikiReturnView&&kgWikiReturnView!=="eventwiki")?kgWikiReturnView:"home";
  view=back;
- try{history.pushState(null,"",location.pathname+location.search+(back==="store"?"#/store":""));}catch(e){}
+ try{history.pushState(null,"",location.pathname+location.search+(back==="store"?"#/store":back==="eventpage"&&typeof kgLpEvId!=="undefined"&&kgLpEvId?kgLpHashFor(kgLpEvId,typeof kgLpTab!=="undefined"?kgLpTab:"overview") :""));}catch(e){}
  render();window.scrollTo(0,0);
 }
 function renderWikiPage(){
@@ -40413,12 +40701,12 @@ function kgWikiPageHTML(ev){
  var src=kgWikiSourceFromEvent(ev),parsed=kgWikiParseSource(src),f=parsed.fields,ctx=kgWikiCtx();
  var imgs=eventImageList(ev),links=kgEventLinks(ev);
  var sections=[["overview","概要"],["timetable","タイムテーブル"],["detail","詳細"],["performers","出演者"],["place","会場・主催"],["index","関連・索引"],["sources","出典・要確認"]];
- var idPrefix=embedded?"kg-db-overview-":"kg-wiki-";
- var jumpAttr=embedded?"data-db-overview-jump":"data-wiki-jump";
+ var idPrefix="kg-wiki-";
+ var jumpAttr="data-wiki-jump";
  var toc='<nav class="kg-wiki-toc" aria-label="概要の目次"><b>目次</b><ol>'+sections.map(function(s){
   return '<li><button type="button" '+jumpAttr+'="'+idPrefix+s[0]+'">'+s[1]+"</button></li>";
  }).join("")+"</ol></nav>";
- function entity(kind,name){return name?'<a class="kg-wiki-link" href="#/'+kind+"/"+encodeURIComponent(name)+'">'+esc(name)+"</a>":"";}
+ function entity(kind,name){return name?'<a class="kg-wiki-link" href="#/wiki/'+kind+"/"+encodeURIComponent(name)+'">'+esc(name)+"</a>":"";}
  var info=[
   ["開催日",esc(dateLabel(ev))+(ev.timeLabel?"　"+esc(ev.timeLabel):"")],
   ["会場",entity("venue",ev.venue)+(ev.venueSpaceNote?"（"+esc(ev.venueSpaceNote)+"）":"")],
@@ -40464,7 +40752,7 @@ function kgWikiPageHTML(ev){
  return '<article class="kg-wiki-page">'
   +'<div class="lp-topbar"><button type="button" class="mini-btn" data-wiki-back>‹ 戻る</button>'
   +'<span class="lp-acts"><button type="button" class="mini-btn" data-lp-modal="'+esc(ev.id)+'">詳細モーダル</button>'
-  +'<button type="button" class="mini-btn" data-lp-open="'+esc(ev.id)+'">LP表示</button>'
+  +(kgLpOn()?'<button type="button" class="mini-btn" data-lp-open="'+esc(ev.id)+'">LP表示</button>':"")
   +'<button type="button" class="mini-btn" data-wiki-edit="'+esc(ev.id)+'">Wiki編集</button></span></div>'
   +'<header class="kg-wiki-head"><span class="cat-chip" style="background:'+esc(catColor(ev.category))+'">'+esc(ev.category||"イベント")+'</span>'
   +'<h2>'+esc(ev.title)+'</h2><p>'+esc(dateLabel(ev))+(ev.timeLabel?"　"+esc(ev.timeLabel):"")+(ev.venue?" ／ "+esc(ev.venue):"")+"</p></header>"
@@ -40477,7 +40765,7 @@ function kgWikiPageHTML(ev){
   +'<section id="kg-wiki-timetable"><h3>タイムテーブル</h3>'+tt+"</section>"
   +'<section id="kg-wiki-detail"><h3>詳細</h3>'+detail+"</section>"
   +'<section id="kg-wiki-performers"><h3>出演者</h3>'
-  +((ev._perfList||[]).length?'<div class="perf-list">'+kgPerfDisplayEntries(ev).map(function(e){return '<button class="perf" type="button" data-lp-artist="'+esc(e.name)+'">'+esc(e.display)+"</button>";}).join("")+"</div>":'<p class="kg-wiki-empty">出演者情報はありません。</p>')
+  +((ev._perfList||[]).length?'<div class="perf-list">'+kgPerfDisplayEntries(ev).map(function(e){return '<button class="perf" type="button" data-wiki-db="artist" data-wiki-db-name="'+esc(e.name)+'">'+esc(e.display)+"</button>";}).join("")+"</div>":'<p class="kg-wiki-empty">出演者情報はありません。</p>')
   +((ev.appearingMembers||ev.absentMembers||ev.cancelledPerformers)?'<dl class="detail">'
     +(ev.appearingMembers?"<dt>出演メンバー</dt><dd>"+esc(ev.appearingMembers)+"</dd>":"")
     +(ev.absentMembers?"<dt>欠席メンバー</dt><dd>"+esc(ev.absentMembers)+"</dd>":"")
@@ -40520,7 +40808,7 @@ function kgWikiProfilePageHTML(kind,name,embedded){
  var past=evs.filter(function(ev){return isEnded(ev);}).sort(function(a,b){return a.date>b.date?-1:a.date<b.date?1:0;});
  var src=kgWikiSourceFromProfile(kind,name,data);
  var kindLabel=kind==="artist"?"アーティスト":kind==="venue"?"会場":"主催者";
- function entity(k,n){return n?'<a class="kg-wiki-link" href="#/'+k+"/"+encodeURIComponent(n)+'">'+esc(n)+"</a>":"";}
+ function entity(k,n){return n?'<a class="kg-wiki-link" href="#/wiki/'+k+"/"+encodeURIComponent(n)+'">'+esc(n)+"</a>":"";}
  var info=[];
  kgWikiFieldDefs(kind).forEach(function(def){
   var k=def[0];if(["name","profileText","summary","source","notes","image"].indexOf(k)>=0)return;
@@ -40541,8 +40829,10 @@ function kgWikiProfilePageHTML(kind,name,embedded){
  if(kind==="venue")sections.push(["venue","会場詳細"]);
  if(f.schedules&&f.schedules.length)sections.push(["schedules","予定"]);
  sections.push(["events","公演"],["index","関連・索引"],["sources","出典・要確認"]);
+ var idPrefix=embedded?"kg-db-overview-":"kg-wiki-";
+ var jumpAttr=embedded?"data-db-overview-jump":"data-wiki-jump";
  var toc='<nav class="kg-wiki-toc" aria-label="目次"><b>目次</b><ol>'+sections.map(function(s){
-  return '<li><button type="button" data-wiki-jump="kg-wiki-'+s[0]+'">'+s[1]+"</button></li>";
+  return '<li><button type="button" '+jumpAttr+'="'+idPrefix+s[0]+'">'+s[1]+"</button></li>";
  }).join("")+"</ol></nav>";
  var memberHTML="";
  if(kind==="artist"&&embedded&&data.profile&&data.profile.m&&data.profile.m.length){
@@ -40595,7 +40885,7 @@ function kgWikiProfilePageHTML(kind,name,embedded){
  var sourceRows=[];
  [["公式サイト",f.linkWeb],["公式X",f.linkX],["公式Instagram",f.linkInstagram],["TikTok",f.linkTikTok],["施設案内",f.facilityLink]]
   .forEach(function(r){if(r[1])sourceRows.push(r);});
- String(f.source||"").match(/https?:\/\/[^\s<>"]+/g||[]).forEach(function(u){sourceRows.push(["出典",u]);});
+ (String(f.source||"").match(/https?:\/\/[^\s<>"]+/g)||[]).forEach(function(u){sourceRows.push(["出典",u]);});
  var unconfirmed=String(prose||"").split("\n").filter(function(line){return /要再確認|未確認|要確認|食い違い/.test(line)&&line.trim();});
  var evAttr=embedded?"data-db-overview-ev":"data-wiki-ev";
  var bodySections=
@@ -40626,24 +40916,27 @@ function kgWikiProfilePageHTML(kind,name,embedded){
   +"</section>";
  if(embedded){
   return '<section class="kg-db-overview" aria-label="'+esc(name)+'の概要">'
-   +'<div class="kg-db-overview-head"><h3>概要</h3>'
-   +'<button type="button" class="mini-btn" data-db-overview-edit="'+kind+'" data-db-overview-name="'+esc(name)+'">概要を編集・ファイル読み込み</button></div>'
+   +'<div class="kg-db-overview-head"><h3>概要・Wiki</h3>'
+   +'<button type="button" class="mini-btn" data-db-overview-edit="'+kind+'" data-db-overview-name="'+esc(name)+'">概要・Wiki編集・ファイル読み込み</button></div>'
    +'<div class="kg-wiki-layout"><div class="kg-wiki-main">'+toc+bodySections+"</div>"+infobox+"</div></section>";
  }
  return '<article class="kg-wiki-page kg-wiki-db-page">'
   +'<div class="lp-topbar"><button type="button" class="mini-btn" data-wiki-back>‹ 戻る</button>'
   +'<span class="lp-acts"><button type="button" class="mini-btn" data-wiki-db="'+kind+'" data-wiki-db-name="'+esc(name)+'">DB詳細の概要へ</button>'
-  +'<button type="button" class="mini-btn" data-wiki-profile-edit="'+kind+'" data-wiki-profile-name="'+esc(name)+'">概要を編集・ファイル読み込み</button></span></div>'
+  +'<button type="button" class="mini-btn" data-wiki-profile-edit="'+kind+'" data-wiki-profile-name="'+esc(name)+'">概要・Wiki編集・ファイル読み込み</button></span></div>'
   +'<header class="kg-wiki-head"><span class="cat-chip">'+kindLabel+'</span><h2>'+esc(name)+'</h2>'
   +'<p>開催予定 '+upcoming.length+'件／終了 '+past.length+'件</p></header>'
   +'<div class="kg-wiki-layout"><div class="kg-wiki-main">'+toc+bodySections+"</div>"+infobox+"</div></article>";
 }
 function kgDbOverviewHTML(kind,name){
- try{return kgWikiProfilePageHTML(kind,name,true);}catch(e){return "";}
+ try{return kgWikiProfilePageHTML(kind,name,true);}catch(e){
+  return '<section class="kg-db-overview"><h3>概要・Wiki</h3><p class="kg-wiki-empty">表示できませんでした。イベント一覧は使えます。</p></section>';
+ }
 }
 function openWikiProfilePage(kind,name,pushHash){
  /* 互換ルート: 別画面ではなく既存DB詳細の概要拡充へ寄せる */
  if(!kind||!name)return;
+ if(typeof tlState!=="undefined"&&tlState.open&&typeof tlSuspend==="function")tlSuspend();
  if(kind==="artist")name=resolveArtistName(name);
  openDirDetail(kind,name);
  detailDbTab="info"; renderDetail();
@@ -40672,7 +40965,7 @@ function kgLpBuildPayload(ev, fields, submitter){
     category:cats[0]||ev.category||"", categories:cats.slice(1),
     subCategories:Array.isArray(ev.subCategories)? ev.subCategories.slice() : [],
     price:fields.price!=null? fields.price : (ev.price||""),
-    priceClass:ev.priceClass||"", isFree:!!ev.isFree,
+    priceClass:ev._pcSheet||ev.priceClass||"", isFree:(ev._freeSheet===true || ev.isFree===true || ev.isFree==="TRUE"),
     performers:fields.cast? fields.cast.split(/[、,\n]/).map(function(s){ return s.trim(); }).filter(Boolean) : (ev._perfList||[]).slice(),
     performersNone:!!ev.performersNone,
     timetableRows:stages.reduce(function(a,s){ return a.concat(s.rows.map(function(r){ return [r.time, r.act]; })); }, []),
@@ -40685,7 +40978,9 @@ function kgLpBuildPayload(ev, fields, submitter){
     ticketLinks:Array.isArray(ev.ticketLinks)? ev.ticketLinks.slice(0,10) : [],
     relatedEventIds:(ev.relatedIds||[]).map(String).slice(0,50),
     imagesTouched:false, viewingOptions:Array.isArray(ev.viewingOptions)? ev.viewingOptions.slice() : [],
-    importImageUrls:[], collabCafe:!!ev.collabCafe, detailsClosed:!!ev.detailsClosed,
+    importImageUrls:[], collabCafe:!!ev.collabCafe,
+    detailsClosed:(typeof ev.detailsClosed==="boolean" ? ev.detailsClosed :
+      ((typeof kgClosedLoaded!=="undefined" && kgClosedLoaded && typeof kgClosedSet!=="undefined") ? kgClosedSet.has(String(ev.id)) : undefined)),
     sourceType:ev.sourceType||"", photoNote:ev.photoNote||"", notes:ev.notes||"",
     submitter:submitter||kgLpSubmitter(),
     _subject:"【編集入力】修正："+(ev.title||""), _template:"table", _captcha:"false"
@@ -40712,7 +41007,7 @@ function kgLpEditorOpen(ev){
     + field("あらすじ","kgLpEdSynopsis",f.synopsis,3)
     + field("作・演出","kgLpEdStaff",f.staff,2)
     + field("キャスト（出演者、読点区切り）","kgLpEdCast",f.cast,2)
-    + field("席種・料金","kgLpEdSeats",f.seats,2)
+    + field("席種・料金（メイン共通項目）","kgLpEdSeats",f.seats,2)
     + (((typeof kgStageDetailDef==="function" && (kgStageDetailDef(ev)||{}).key==="nmb48")
         || Object.keys(f.nmbItems||{}).length)
       ? '<div class="lp-ed-sec">NMB48劇場公演の項目（公式ブログ・FANYチケットの記載）</div>'
@@ -40723,6 +41018,7 @@ function kgLpEditorOpen(ev){
     + field("チケット販売期間（抽選・先行・一般の区分と開始・終了。例：FC先行 12/20 10:00〜12/25 23:59／一般 1/10 10:00〜）","kgLpEdTicketSale",f.ticketSale,2)
     + '<div class="lp-ed-sec">メイン詳細の共通項目（判断用・任意）'+(f.catTemplate==="comedy"?"：お笑いテンプレート":f.catTemplate==="major"?"：メジャー／ツアー／フェステンプレート":"")+'</div>'
     + KG_CAT_MAIN_FIELDS.map(function(d,i){
+        if(d[0]==="seatTypes") return ""; /* 上部の席種・料金欄が正（二重欄にしない） */
         return field(d[1], "kgLpEdCatMain"+i, (f.catMain||{})[d[0]]||"", 1);
       }).join("")
     + '<div class="lp-ed-sec">LP専用のカテゴリ別項目（任意）</div>'
@@ -40763,6 +41059,7 @@ async function kgLpEditorSave(ev, wrap, btn){
     seats:val("kgLpEdSeats"), ticketSale:val("kgLpEdTicketSale"), price:val("kgLpEdPrice"), timeLabel:val("kgLpEdTime")};
   fields.catMain={}; fields.catLp={};
   KG_CAT_MAIN_FIELDS.forEach(function(d,i){ fields.catMain[d[0]]=val("kgLpEdCatMain"+i); });
+  fields.catMain.seatTypes=fields.seats;
   KG_CAT_LP_FIELDS.forEach(function(d,i){ fields.catLp[d[0]]=val("kgLpEdCatLp"+i); });
   if(document.getElementById("kgLpEdNmb0")){
     fields.nmbItems={};
@@ -40772,9 +41069,12 @@ async function kgLpEditorSave(ev, wrap, btn){
   if(!window.KGSendPayload){ if(status) status.textContent="保存経路を開けませんでした。タブとDB情報の出し方だけ保存しました。"; return; }
   btn.disabled=true; btn.textContent="送信中…";
   if(status) status.textContent="送信しています…";
+  var payload=null;
   try{
-    var payload=kgLpBuildPayload(ev, fields);
+    payload=kgLpBuildPayload(ev, fields);
+    kgSaveEditPending(payload, "sending", "");
     var res=await window.KGSendPayload(payload);
+    kgSaveEditPending(payload, (res && (res.ok || res.uncertain)) ? "accepted" : "failed", (res&&res.error)||"");
     window.__kgLastSend=res;
     if(res && (res.ok || res.uncertain)){
       if(window.kgAfterOwnSave) try{ window.kgAfterOwnSave(); }catch(e){}
@@ -40784,11 +41084,12 @@ async function kgLpEditorSave(ev, wrap, btn){
       else if(currentEv && String(currentEv.id)===String(ev.id)) openModal(ev);
     } else {
       btn.disabled=false; btn.textContent="保存する";
-      if(status) status.textContent="保存できませんでした："+((res&&res.error)||"通信を確認して、もう一度お試しください");
+      if(status) status.textContent="保存できませんでした："+((res&&res.error)||"通信を確認して、もう一度お試しください")+"。内容は反映待ちに保持し、自動で再送します。";
     }
   }catch(err){
+    if(payload) kgSaveEditPending(payload, "failed", (err&&err.message)||"通信エラー");
     btn.disabled=false; btn.textContent="保存する";
-    if(status) status.textContent="保存できませんでした。通信を確認して、もう一度お試しください。";
+    if(status) status.textContent=payload ? "保存できませんでした。通信を確認して、もう一度お試しください。内容は反映待ちに保持し、自動で再送します。" : "保存内容を作成できませんでした。入力を確認して、もう一度お試しください。";
   }
 }
 function kgLpSettingsHTML(togRow){
@@ -40797,11 +41098,11 @@ function kgLpSettingsHTML(togRow){
   var patLabel=patNow==="all"? "全部適用（イベントページ・LP）" : patNow==="select"? "特定のイベントだけイベントページ・LP" : "従来通り（モーダル）";
   h+='<div style="font-size:12.5px;color:var(--muted);line-height:1.6;margin:0 2px 8px">イベント詳細とイベントページ（LP）まわりの設定をここにまとめています。既存の置き場所の設定と同じ値で、どちらで変えても反映されます。スマホ既定は従来通りモーダルで、イベントページは選んだときだけ開きます。元の詳細項目（日時・会場・料金・出演者・詳細文）は項目通りにそのまま出し、関西ステージガイド独自の公演情報・俳優女優・劇場ページは追加項目として柔軟に確認できます。</div>';
   h+='<div class="set-sub" style="padding:4px 2px 8px">現在の表示パターン：<b>'+patLabel+'</b>（下の「イベント詳細の表示パターン」で切り替え）</div>';
-  h+=togRow("eventpage", "イベントページと詳細のDB情報", "詳細からイベントページ（LP）を開けるようにし、詳細とページにアーティスト・会場・主催者のDB情報を載せます。オフにすると入口・DB情報・ページ既定が消え、今までの表示に戻ります", prefs.eventPageOff!==true);
+  h+=togRow("eventpage", "イベントページと詳細のDB情報", "詳細からイベントページ（LP）を開けるようにし、詳細とページにアーティスト・会場・主催者のDB情報を載せます。オフにするとLP入口・DB情報・ページ既定が消え、今までの表示に戻ります（Wiki表示の入口は詳細に残ります）", prefs.eventPageOff!==true);
   h+=togRow("detaildb", "詳細・ページにDB情報を表示", "出演者・会場・主催者の紹介・公式リンク・今後の予定を、折りたたみで出します", prefs.detailDbOff!==true);
   h+=togRow("catmain", "メイン詳細の共通項目", "販売段階・入場・物販開始・配信など、全カテゴリ共通の判断用項目を詳細に出します", prefs.catMainOff!==true);
   h+=togRow("catlp", "LP専用のカテゴリ別項目", "MC・公演形式・販売履歴・グッズ一覧・ネタ／コーナー・荒天時対応など、カテゴリ別項目はLPだけに出します", prefs.catLpOff!==true);
-  h+=togRow("wikiindex", "詳細に索引・カテゴリを表示", "同じ会場・主催・カテゴリの関連件数を詳細に関連イベントの前へ自動集計して出します。オフでもWiki表示とDB情報タブの索引は残ります", prefs.wikiIndexOff!==true);
+  h+=togRow("wikiindex", "詳細に索引・カテゴリを表示", "同じ会場・主催・カテゴリの関連件数を詳細に関連イベントの前へ自動集計して出します。オフでも、詳細・LPの「Wiki表示」とDB「情報・Wiki」タブの索引は残ります", prefs.wikiIndexOff!==true);
   h+='<div class="set-sub" style="padding:8px 2px 2px">イベント詳細の表示パターン（LP・イベントページ）</div>';
   [["legacy","従来通り（モーダルで開く・スマホ既定）","詳細モーダルは今まで通りの項目・デザインです。イベントページは詳細内の「イベントページで開く」を押したときだけ開きます"],
    ["all","全部適用（全イベントをイベントページ・LPで開く）","全イベントをイベントページ（LP）で開き、詳細・ページ・タイムラインのカードにDB情報と大きいポスターを載せます"],
@@ -40840,7 +41141,7 @@ function kgLpSettingsHTML(togRow){
   h+=togRow("detailview", "視聴オプションを表示", "ライブビューイング・配信などのチップです", !prefs.detailViewChipsOff);
   h+=togRow("detailperf", "出演者を表示", "イベント詳細の出演者リストです", !prefs.detailPerfOff);
   h+=togRow("detailrelated", "関連イベントを表示", "イベント詳細の関連イベントです", !prefs.detailRelatedOff);
-  h+=togRow("wikiindex", "詳細に索引・カテゴリを表示", "同じ会場・主催・カテゴリの関連件数を自動集計して出します。オフでもWiki表示とDB情報タブの索引は残ります", prefs.wikiIndexOff!==true);
+  h+=togRow("wikiindex", "詳細に索引・カテゴリを表示", "同じ会場・主催・カテゴリの関連件数を自動集計して出します。オフでも、詳細・LPの「Wiki表示」とDB「情報・Wiki」タブの索引は残ります", prefs.wikiIndexOff!==true);
   h+=togRow("detailnote", "推し活ノートを表示", "終了した公演の詳細に出る記録です。オフでも記録は残ります", !prefs.detailLognoteOff);
   h+='<div class="set-sub" style="padding:8px 2px 2px">公演カレンダーの出し方</div>';
   [["show","公演カレンダーを表示","日付行のある期間イベントの詳細に出します"],
@@ -40932,7 +41233,7 @@ function kgLpHandleClick(e){
     if(b.hasAttribute("data-wiki-ev")){ var wev2=kgLpEvById(b.getAttribute("data-wiki-ev")); if(wev2) openWikiPage(wev2); return true; }
     if(b.hasAttribute("data-wiki-jump")){ var jt=document.getElementById(b.getAttribute("data-wiki-jump")); if(jt) jt.scrollIntoView({block:"start"}); return true; }
     if(b.hasAttribute("data-wiki-edit")){ var wev3=kgLpEvById(b.getAttribute("data-wiki-edit")); if(wev3&&window.KGEditorOpenWithId) window.KGEditorOpenWithId(wev3.id,"ke-wiki-src"); else if(wev3&&window.KGEditorOpen) window.KGEditorOpen(); return true; }
-    if(b.hasAttribute("data-wiki-db")){ openDirDetail(b.getAttribute("data-wiki-db"), b.getAttribute("data-wiki-db-name")); return true; }
+    if(b.hasAttribute("data-wiki-db")){ closeModal(); if(typeof profSheetState!=="undefined"&&profSheetState.open)closeProfSheet(); openWikiProfilePage(b.getAttribute("data-wiki-db"), b.getAttribute("data-wiki-db-name")||""); return true; }
     if(b.hasAttribute("data-wiki-profile-edit")){
       var pk=b.getAttribute("data-wiki-profile-edit"), pn=b.getAttribute("data-wiki-profile-name");
       if(window.KGProfileEditor) window.KGProfileEditor.open(pk,pn);
@@ -42312,7 +42613,7 @@ function renderProfSheet(){
     + '<p class="prof-note">'+(kind==="artist" ? "推し登録がフォローです。公演がタイムラインの「フォロー中」に流れます。" : "フォローすると、タイムラインの「フォロー中」に流れます。")+'</p>'
     + '</div>'
     + '<div id="psChk" style="padding:0 16px"></div>'
-    + '<div class="ps-tabs"><button type="button" class="fopt" data-ps-tab="sched" aria-pressed="'+(profSheetState.tab==="sched")+'">スケジュール</button><button type="button" class="fopt" data-ps-tab="info" aria-pressed="'+(profSheetState.tab==="info")+'">情報</button></div>'
+    + '<div class="ps-tabs"><button type="button" class="fopt" data-ps-tab="sched" aria-pressed="'+(profSheetState.tab==="sched")+'">スケジュール</button><button type="button" class="fopt" data-ps-tab="info" aria-pressed="'+(profSheetState.tab==="info")+'">情報・Wiki</button></div>'
     + '<div class="ps-body">';
   if(profSheetState.tab==="sched"){
     if(kind==="artist"){
@@ -42406,7 +42707,7 @@ function psRowHTML(ev, idx){
   return '<button type="button" class="ps-row" data-ps-ev="'+idx+'"><span class="pd">'+esc(fmtDate(ev.date))+'</span><span class="pt">'+esc(ev.title)+'<span class="pv">'+esc(parts.filter(Boolean).join(" ・ "))+(profSheetState.kind!=="venue"? vsChipHTML(ev) : '')+'</span></span></button>';
 }
 function psInfoHTML(kind, name, prof, upcoming, evs){
-  var h="";
+  var h='<div class="prof-actions prof-actions-sub" style="margin:0 0 12px"><button class="modal-fav" type="button" data-wiki-db="'+kind+'" data-wiki-db-name="'+esc(name)+'">概要・Wikiを開く（目次・情報ボックス・索引）</button></div>';
   if(kind==="artist"){
     var cat=artistCategoryOf(name);
     if(cat || readingByName[name]) h+='<p>'+(cat? "カテゴリ："+esc(cat) : "")+(readingByName[name]? " ／ 読み："+esc(readingByName[name]) : "")+'</p>';
@@ -43223,6 +43524,9 @@ window.KGEditorBridge = {
           performersNone: !!ev.performersNone,
           appearingMembers: ev.appearingMembers || '', absentMembers: ev.absentMembers || '', cancelledPerformers: ev.cancelledPerformers || '',
           description: ev.description || '', organizerName: ev.organizerName || '',
+          notes: ev.notes || '', photoNote: ev.photoNote || '',
+          subCategories: Array.isArray(ev.subCategories) ? ev.subCategories.slice() : [],
+          collabCafe: !!ev.collabCafe, sourceType: ev.sourceType || '',
           linkWeb: ev.linkWeb || '', linkTicket: ev.linkTicket || '', linkX: ev.linkX || '', linkInstagram: ev.linkInstagram || '',
           linkEventPage: ev.linkEventPage || '',
           ticketLinks: (Array.isArray(ev.ticketLinks) ? ev.ticketLinks : []).map(function (t) { if (typeof t === 'string') return t; if (!t) return ''; var tu = t.url || t.href || ''; var tl = t.label || t.site || t.name || ''; return (tl && tu) ? (tl + '|' + tu) : tu; }).filter(Boolean),
@@ -43254,7 +43558,7 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1247"></script>
+<script src="account.js?v=1248"></script>
 <script src="editor-config.js?v=1197"></script>
 <script src="./pwa-ui.js"></script>
 <script>
@@ -43301,10 +43605,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1247"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1248"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1247"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1248"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });

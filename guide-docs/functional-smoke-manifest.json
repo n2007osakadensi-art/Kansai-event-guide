@@ -1,824 +1,835 @@
 {
-  "schema": 1,
-  "lastVerifiedVersion": "v1247",
-  "lastVerifiedAt": "2026-12-20",
-  "rule": "A surface is not verified by a button, label, handler name, or version marker alone. Each entry must name an outcome test in test_v592.js or an explicit known gap. When the app version changes, update lastVerifiedVersion only after running functional_smoke_audit.js.",
-  "inventories": {
-    "sortOptions": [
-      "dateAsc",
-      "reco",
-      "dateDesc",
-      "startAsc",
-      "startDesc",
-      "titleAsc"
-    ],
-    "launcherItems": [
-      "event",
-      "template",
-      "sched",
-      "prof",
-      "admin",
-      "calintake",
-      "holds",
-      "check",
-      "chklist",
-      "curated",
-      "nowstart",
-      "urgent",
-      "ttctl",
-      "pending",
-      "search",
-      "history",
-      "store",
-      "settings"
-    ],
-    "settingsToggles": [
-      "catmain",
-      "catlp",
-      "detaildb",
-      "detailmap",
-      "detailnote",
-      "detailperf",
-      "detailrelated",
-      "detailtt",
-      "detailview",
-      "dirgroup",
-      "dirsign",
-      "editorgen",
-      "editortttools",
-      "ended",
-      "entitycard",
-      "eventpage",
-      "feat",
-      "gcal",
-      "genresummary",
-      "liveui",
-      "lptabs",
-      "mawari",
-      "myttGuide",
-      "myttNotices",
-      "periodcard",
-      "poster",
-      "psfeed",
-      "reco",
-      "shard",
-      "svjihou",
-      "svnews",
-      "tlacct",
-      "wikiindex"
-    ]
-  },
-  "surfaces": [
-    {
-      "id": "sort-list-calendar",
-      "surface": "一覧・カレンダー選択日の並び替え6種",
-      "coverage": "outcome",
-      "outcome": "Each option returns the expected event-id order, including timeLabel-only, multi-day display date, cross-midnight, no-time and ended events; calendar consumes sortMode and grouping cannot overwrite it.",
-      "tests": [
-        "v1225 sort dateAsc",
-        "v1225 sort dateDesc",
-        "v1225 sort startAsc",
-        "v1225 sort startDesc",
-        "v1225 sort titleAsc ja",
-        "v1225 sort reco score, ended last",
-        "v1225 calendar uses sortMode",
-        "v1225 live area grouping only dateAsc",
-        "v1225 split resort"
-      ],
-      "neighbours": [
-        "filter-clear-chips-profile",
-        "calendar-condition-cache",
-        "search-clear-ime",
-        "label-state-mismatch"
-      ],
-      "sharedMechanisms": [
-        "state/render/handler path named in outcome"
-      ]
-    },
-    {
-      "id": "filter-clear-chips-profile",
-      "surface": "絞り込み・条件クリア・適用チップ・保存済み条件",
-      "coverage": "outcome",
-      "outcome": "Clearing resets period, sets, toggles, time range, audit filters, My Tab selection and inputs; chips expose time-range/audit filters; saved profiles capture the same fields.",
-      "tests": [
-        "v1225 clear panel filters all",
-        "v1225 chips include timerange/kgf",
-        "v1225 profile capture complete",
-        "smoke calendar clear uses helper"
-      ],
-      "neighbours": [
-        "sort-list-calendar",
-        "ended-toggle",
-        "calendar-condition-cache",
-        "checklist-settings"
-      ],
-      "sharedMechanisms": [
-        "state/render/handler path named in outcome"
-      ]
-    },
-    {
-      "id": "ended-toggle",
-      "surface": "終了したイベントも表示（一覧・絞り込み・設定）",
-      "coverage": "partial-gap",
-      "outcome": "All entry points mutate one showEnded state, sync checkbox/button/settings, persist it, rerender, and include it in calendar/cache signatures.",
-      "tests": [
-        "v1225 sort startAsc",
-        "v1225 sort reco score, ended last"
-      ],
-      "knownGap": "No extracted contentPass outcome test yet proves ended events enter/leave the rendered list for every entry point; audit checks the cross-entry state contract in code.",
-      "neighbours": [
-        "filter-clear-chips-profile",
-        "sort-list-calendar",
-        "calendar-condition-cache",
-        "label-state-mismatch"
-      ],
-      "sharedMechanisms": [
-        "state/render/handler path named in outcome"
-      ]
-    },
-    {
-      "id": "calendar-condition-cache",
-      "surface": "カレンダー条件キャッシュ署名",
-      "coverage": "outcome",
-      "outcome": "Changing period, dates, exact target, time range, audit filters, interest/oshi-only or search settings changes the cache signature; restoring conditions returns to the base signature.",
-      "tests": [
-        "v1225 cal sig period",
-        "v1225 cal sig dates",
-        "v1225 cal sig exact value",
-        "v1225 cal sig timeFrom",
-        "v1225 cal sig kgf",
-        "v1225 cal sig intOnly",
-        "v1225 cal sig oshiOnly",
-        "v1225 cal sig searchSettings",
-        "v1225 cal sig back to base"
-      ],
-      "neighbours": [
-        "sort-list-calendar",
-        "filter-clear-chips-profile",
-        "ended-toggle",
-        "mytab-mytt-follow"
-      ],
-      "sharedMechanisms": [
-        "state/render/handler path named in outcome"
-      ]
-    },
-    {
-      "id": "launcher-push-roll",
-      "surface": "ランチャー押し・巻き2回押し／他項目",
-      "coverage": "handler-outcome",
-      "outcome": "First valid press adjusts and leaves the same launcher open; rapid second press returns on-time then closes/resets; seconds-apart second press readjusts; invalid presses do not count; neighbouring items still close and work. Broader scenarios: start/mid/end-boundary/end-overrun press and next-slot carry, transition/merch/break gap targets previous with no current, ended/future stage and sequential part candidates dropped (overrun window kept), cross-midnight 24:xx/0:xx, cancelled/postponed event and cancelled slot blocked, delayed receipt keeps absolute corrected end, rapid double vs seconds-apart, stale undo does not resurrect, hidden adjustment absorbs push, exactly one current per stage.",
-      "tests": [
-        "v1224 rapid second press ontime then closes/resets",
-        "v1224 reopen starts fresh two-press sequence",
-        "v1224 neighbouring item unchanged closes and works",
-        "v1224 no-target press not counted stays open",
-        "v1224 confirm-cancel not counted stays open",
-        "v1224 press exception not counted stays open",
-        "v1222 correction persists across boundary",
-        "pushroll-c start exact full",
-        "pushroll-c end overrun gap returns overrun",
-        "pushroll-c overrun carry next slot",
-        "pushroll-c gap candidate previous",
-        "pushroll-c ended stage candidate dropped",
-        "pushroll-c future stage candidate dropped",
-        "pushroll-c part ended dropped part2 ontime",
-        "pushroll-c cross midnight 24xx press",
-        "pushroll-c cancelled event press blocked",
-        "pushroll-c cancelled slot not current",
-        "pushroll-c delayed receipt remaining not reset",
-        "pushroll-c rapid double ontime",
-        "pushroll-c seconds apart readjusts not cancel",
-        "pushroll-c stale undo fresh press current",
-        "pushroll-c hidden adjustment returns ontime",
-        "pushroll-c exactly one current per stage",
-        "pushroll-c long after end no resurrection"
-      ],
-      "neighbours": [
-        "dummy-timetable",
-        "detail-tt-image",
-        "dock-launcher-detail-tt-checklist-visibility",
-        "skin-containment"
-      ],
-      "sharedMechanisms": [
-        "state/render/handler path named in outcome"
-      ]
-    },
-    {
-      "id": "search-clear-ime",
-      "surface": "検索クリア・タブ切替・IME変換",
-      "coverage": "handler-outcome",
-      "outcome": "Clear/tab switch removes stale query and suggestions; composition start cancels pending render/suggest work; composition update/input does not render; commit is deduplicated and Enter is not hijacked.",
-      "tests": [
-        "v1197 clear button scheduled",
-        "smoke tab switch clears query",
-        "v1197 IME cancels pending work",
-        "v1197 IME update no work",
-        "v1197 IME input isComposing",
-        "v1197 IME commit dedupe",
-        "v1197 IME enter not hijacked",
-        "v1197 backspace adaptive interval"
-      ],
-      "neighbours": [
-        "sort-list-calendar",
-        "filter-clear-chips-profile",
-        "hidden-controls-discoverability",
-        "label-state-mismatch"
-      ],
-      "sharedMechanisms": [
-        "state/render/handler path named in outcome"
-      ]
-    },
-    {
-      "id": "detail-tt-image",
-      "surface": "イベント詳細・タイムテーブル・画像",
-      "coverage": "outcome",
-      "outcome": "Detail media evaluates for 0/1/2/3 images, LP payload retains timetable and untouched images, detail fields wrap without truncation, and current-performer timer remains attached to the correct slot. Sheet image deletion evidence (empty row or absence in a trusted complete events_images response) clears stale/static lists without resurrecting crossed images, and refresh updates the open detail/gallery. No-adjustment multi-stage TT v1234: stage identity is recovered from 【stage/part】 prefixes, stage headings, or desc.stages venue order, so simultaneous stages each keep one current performer and row mark; exact boundaries advance only that stage.",
-      "tests": [
-        "modal-media evaluates n=",
-        "lp payload keeps timetable",
-        "lp payload images untouched",
-        "v1214 fields wrap guard",
-        "v1206 screenshot ontime current NaNiYoRi",
-        "v1221 display rewinds from next ontime",
-        "v1230 refresh deletion clears open detail",
-        "v1230 gallery sheet list coherent, stale main not mixed",
-        "v1234 no-adjust multi-stage candidates both",
-        "v1234 exact boundary next slot only per stage",
-        "v1234 heading stages both",
-        "v1234 desc stages venue identity",
-        "v1234 ttNow no-adjust both stages displayed",
-        "v1234 ttNow both rows marked"
-      ],
-      "neighbours": [
-        "launcher-push-roll",
-        "mytab-mytt-follow",
-        "visual-truncation-overflow",
-        "responsive-widths",
-        "sheet-image-deletion"
-      ],
-      "sharedMechanisms": [
-        "state/render/handler path named in outcome"
-      ]
-    },
-    {
-      "id": "mytab-mytt-follow",
-      "surface": "マイタブ／マイタイムテーブル／フォロー・推し",
-      "coverage": "outcome",
-      "outcome": "My Timetable includes performer rows, excludes parallel merch by default and includes it only when selected; timetable follow covers the whole timetable; duplicate My Tab extras are identified deterministically.",
-      "tests": [
-        "ttf whole timetable",
-        "mytt still performer only",
-        "mytt par excluded default",
-        "mytt par included when tk",
-        "v1160 dedupe extras",
-        "v1144 tl oshi follow scope"
-      ],
-      "neighbours": [
-        "detail-tt-image",
-        "calendar-condition-cache",
-        "checklist-settings",
-        "dock-launcher-detail-tt-checklist-visibility"
-      ],
-      "sharedMechanisms": [
-        "state/render/handler path named in outcome"
-      ]
-    },
-    {
-      "id": "checklist-settings",
-      "surface": "チェックリスト・設定トグル",
-      "coverage": "partial-gap",
-      "outcome": "Every settings toggle has a handler branch; checklist date tabs, pin, done checkbox and admin mark/clear/next handlers are paired with generated controls.",
-      "tests": [
-        "settings control handled: ",
-        "settings wired guard present",
-        "settings registration before filter/myTT init"
-      ],
-      "knownGap": "Checklist persistence/account-sync and each settings toggle's visible end state are not all extracted outcome tests; audit checks generated-control/handler pairing and reports this gap.",
-      "neighbours": [
-        "mytab-mytt-follow",
-        "hidden-controls-discoverability",
-        "label-state-mismatch",
-        "dock-launcher-detail-tt-checklist-visibility"
-      ],
-      "sharedMechanisms": [
-        "state/render/handler path named in outcome"
-      ]
-    },
-    {
-      "id": "dummy-timetable",
-      "surface": "タイムテーブル管理ダミー2件",
-      "coverage": "outcome",
-      "outcome": "Exactly two local-only dummies are created, 15-minute and 20-minute slots run 10 hours across midnight, create/delete preserves real/manual state, and presses give full duration, boundary persistence and rapid-double on-time. Multi-event TT v1234: assigned events show a running overview sorted by remaining time, filter/sort controls persist, search results can be bulk-assigned, each event/stage keeps current and next slots (transition/break/merch excluded from next), multiple assigned stages can be toggled with legacy single-stage compatibility, an active push-roll stage does not hide other stages on-time buttons in launcher/management, detail/TT-follow show per-stage next, and management refreshes while open without push permission.",
-      "tests": [
-        "v1223 dummy exactly two names/ids",
-        "v1223 dummy 15 slots 10h cross-midnight",
-        "v1223 dummy 20 slots 10h cross-midnight",
-        "v1223 dummy create preserves manual/real state",
-        "v1223 dummy delete preserves manual/real",
-        "v1223 dummy15 press full duration",
-        "v1223 dummy20 press full duration",
-        "v1223 dummy-only save no fetch/no dirty",
-        "v1234 assigned stages legacy and multi",
-        "v1234 urgency order running remaining first",
-        "v1234 next per stage retained",
-        "v1234 management overview filter sort bulk",
-        "v1234 active stage does not hide other stage buttons"
-      ],
-      "neighbours": [
-        "launcher-push-roll",
-        "detail-tt-image",
-        "checklist-settings",
-        "version-pwa-delivery"
-      ],
-      "sharedMechanisms": [
-        "state/render/handler path named in outcome"
-      ]
-    },
-    {
-      "id": "version-pwa-delivery",
-      "surface": "版数・PWA・更新到達",
-      "coverage": "handler-outcome",
-      "outcome": "Index shell and service-worker cache versions match; resume bypasses the 30-minute version-check throttle; skins cannot hide the launcher; editor/account script queries are explicit.",
-      "tests": [
-        "version sync index/pwa",
-        "v1224 resume version check bypasses 30m throttle",
-        "v1224 skin cannot hide launcher",
-        "editor query version"
-      ],
-      "neighbours": [
-        "launcher-push-roll",
-        "skin-containment",
-        "responsive-widths",
-        "hidden-controls-discoverability"
-      ],
-      "sharedMechanisms": [
-        "state/render/handler path named in outcome"
-      ]
-    },
-    {
-      "id": "visual-truncation-overflow",
-      "surface": "文字切れ・横溢れ（詳細／LP／カード／チップ／ボタン）",
-      "coverage": "partial-gap",
-      "outcome": "Detail/LP value columns use minmax(0,1fr), long fields and TT rows wrap, badges are capped, and modal width rules remain phone-full/PC-capped.",
-      "tests": [
-        "v1214 fields wrap guard",
-        "v1214 venue perf link chips guard",
-        "detail dl minmax",
-        "tt row wrap",
-        "title wrap",
-        "absolute badges capped",
-        "v1214 detail width preserved"
-      ],
-      "knownGap": "Code/CSS invariants cannot prove iPhone Safari/PWA rendering, font metrics, skin combinations, or every long real-data string; visual check remains real-device/browser only.",
-      "neighbours": [
-        "detail-tt-image",
-        "responsive-widths",
-        "skin-containment",
-        "label-state-mismatch"
-      ],
-      "sharedMechanisms": [
-        "CSS grid/wrap rules",
-        "skin/custom CSS guards",
-        "modal/LP/panel containers"
-      ]
-    },
-    {
-      "id": "hidden-controls-discoverability",
-      "surface": "隠れた操作・見つけやすさ（設定検索／ランチャー／ドック／絞り込み）",
-      "coverage": "partial-gap",
-      "outcome": "Launcher/settings inventories are enumerated; new launcher items or settings toggles fail audit until mapped; dock entries yield/open, settings registration precedes filter/MyTT init, and LP settings are searchable.",
-      "tests": [
-        "dock open yields",
-        "settings registration before filter/myTT init",
-        "lp settings index",
-        "filter toggle wired",
-        "v1170 search not hidden when folded"
-      ],
-      "knownGap": "Inventory presence does not prove a first-time user can find the control or that it is reachable above overlays on a real phone; discoverability remains visual/real-device.",
-      "neighbours": [
-        "launcher-push-roll",
-        "checklist-settings",
-        "dock-launcher-detail-tt-checklist-visibility",
-        "label-state-mismatch"
-      ],
-      "sharedMechanisms": [
-        "launcher inventory",
-        "settings registry/search",
-        "dock/overlay stacking"
-      ]
-    },
-    {
-      "id": "label-state-mismatch",
-      "surface": "表示ラベルと実状態の一致（並び替え／終了表示／押し・巻き／条件チップ）",
-      "coverage": "partial-gap",
-      "outcome": "Sort selection persists and clears calendar override, chips expose active time/audit filters, push-roll label shows corrected end/offset, and ended entry points share one state contract.",
-      "tests": [
-        "v1225 sort change clears cal override + persists",
-        "v1225 chips include timerange/kgf",
-        "v1216 mid notation",
-        "v1220 concise notation",
-        "v1224 neighbouring item unchanged closes and works"
-      ],
-      "knownGap": "Search relevance can still override sort order while the select shows a sort mode; exact label/state on device and in every skin remains visual/real-device.",
-      "neighbours": [
-        "sort-list-calendar",
-        "ended-toggle",
-        "launcher-push-roll",
-        "filter-clear-chips-profile"
-      ],
-      "sharedMechanisms": [
-        "persisted UI state",
-        "aria-pressed/checked sync",
-        "rendered label generation"
-      ]
-    },
-    {
-      "id": "skin-containment",
-      "surface": "スキン封じ込め（基盤UI・詳細幅・ランチャー・検索）",
-      "coverage": "outcome",
-      "outcome": "Skin CSS cannot set modal width, hide the launcher, or rebuild search; surface-specific skins resolve independently for detail/MyTT/timetable.",
-      "tests": [
-        "skin css modal max-width removed",
-        "skin css modal width removed",
-        "v1224 skin cannot hide launcher",
-        "skin switch no search rebuild",
-        "surface detail keeps live",
-        "surface mytt folder wins",
-        "builtin skin no modal width"
-      ],
-      "neighbours": [
-        "visual-truncation-overflow",
-        "responsive-widths",
-        "launcher-push-roll",
-        "search-clear-ime"
-      ],
-      "sharedMechanisms": [
-        "skin CSS sanitizer/scope guard",
-        "surface skin resolution",
-        "base UI exclusion list"
-      ]
-    },
-    {
-      "id": "responsive-widths",
-      "surface": "スマホ／PC／パネル幅",
-      "coverage": "partial-gap",
-      "outcome": "Phone detail is full-width, PC modal is capped, panel exceptions remain bounded, and smartphone detail buttons stay compact without changing normal layouts.",
-      "tests": [
-        "detail width phone rule in block",
-        "detail width pc cap in block",
-        "panel modal exception kept",
-        "in-panel modal exception kept",
-        "v1171 smartphone detail buttons compact",
-        "pc modal width cap kept"
-      ],
-      "knownGap": "390px real rendering, narrow-panel container width, tablet/foldable, trackpad gestures and PWA safe-area behaviour cannot be proven by code checks.",
-      "neighbours": [
-        "visual-truncation-overflow",
-        "detail-tt-image",
-        "skin-containment",
-        "dock-launcher-detail-tt-checklist-visibility"
-      ],
-      "sharedMechanisms": [
-        "media/container width rules",
-        "modal/panel containers",
-        "dock/launcher positioning"
-      ]
-    },
-    {
-      "id": "dock-launcher-detail-tt-checklist-visibility",
-      "surface": "ドック／ランチャー／詳細／タイムテーブル／チェックリストの可視性",
-      "coverage": "partial-gap",
-      "outcome": "Dock entries open/yield, launcher push-roll stays reachable for two presses, detail media/TT current slot render, dummy TT is pressable, and checklist controls are paired with handlers.",
-      "tests": [
-        "dock open yields",
-        "v1224 rapid second press ontime then closes/resets",
-        "modal-media evaluates n=",
-        "v1223 dummy15 press full duration",
-        "settings control handled: "
-      ],
-      "knownGap": "Overlay stacking, scroll reachability to the last launcher/checklist item, dock disappearance, and tap targets on iPhone/PWA remain visual/real-device only.",
-      "neighbours": [
-        "launcher-push-roll",
-        "detail-tt-image",
-        "checklist-settings",
-        "hidden-controls-discoverability"
-      ],
-      "sharedMechanisms": [
-        "overlay/launcher/dock stacking",
-        "scroll containers",
-        "detail/TT/checklist render paths"
-      ]
-    },
-    {
-      "id": "performance-budgets",
-      "surface": "不具合由来の重さ・性能予算（検索／詳細／現在の出番／同期／保存）",
-      "coverage": "partial-gap",
-      "outcome": "Episode-key cache uses a counter instead of enumerating all keys; render busy marker writes once per burst and remains on hang; description parsing is LRU-cached; venue supplement does not invalidate search hay when unchanged; My Tab save clears kinds/prep caches; suggestions keep only top 9 per category and rebuild on profile generation; checklist duplicate merge is date-grouped without deleting unrelated items; related index preserves bucket order and rebuilds on data replacement; card image wiring touches only unwired images and stamp fit skips unchanged containers; hidden current-performer/checklist/timeline work is skipped; account change detection hashes raw storage without full parse/stringify; unchanged full event data skips slim/IndexedDB rewrite while apply/render still run.",
-      "tests": [
-        "v1226 episode cache counter 12283",
-        "v1226 busy marker burst writes",
-        "v1226 busy marker remains on hang",
-        "v1226 parseDesc cache identity",
-        "v1226 venue supp unchanged keeps hay",
-        "v1226 saveMyCalendars clears kinds+prep",
-        "v1226 suggest bounded top9",
-        "v1226 checklist mergeDupes date grouped",
-        "v1226 related index buckets order",
-        "v1226 wire only unwired images",
-        "v1226 stamp fit same signature skips",
-        "v1226 now hidden early return",
-        "v1226 account raw sig stable",
-        "v1226 del snapshot set equality",
-        "v1226 ev sig catches link change",
-        "v1226 evcache unchanged skips rewrite",
-        "v1230 shell/worker/account/editor query"
-      ],
-      "knownGap": "Sandbox operation-count tests cannot prove iPhone Safari/PWA freeze, scroll/typing feel, memory pressure, service-worker resume, or two-device latency. Background full-data refresh still fetches/parses/applies/renders even when unchanged; only slim/IndexedDB rewrite is skipped. First suggestion-index build and related-index build remain synchronous on first use after data replacement.",
-      "neighbours": [
-        "search-clear-ime",
-        "detail-tt-image",
-        "launcher-push-roll",
-        "checklist-settings",
-        "mytab-mytt-follow",
-        "calendar-condition-cache",
-        "version-pwa-delivery",
-        "skin-containment"
-      ],
-      "sharedMechanisms": [
-        "render/busy marker and storage writes",
-        "search/suggest indexes and profile/dictionary generations",
-        "detail related/hashigo indexes",
-        "current-performer 1s timer and override storage",
-        "account userdata raw signature and deletion tombstones",
-        "event cache signature/slim snapshot/IndexedDB",
-        "card image wiring and stamp fit"
-      ]
-    },
-    {
-      "id": "desc-markdown-html",
-      "surface": "説明文Markdown/HTML描画・編集プレビュー・外部AIテンプレート",
-      "coverage": "outcome",
-      "outcome": "Markdown headings/lists/bold/links/table/quote and whitelisted HTML render in detail/LP/day-part; script/iframe/event-handler/javascript href are neutralized; legacy plain and one-line heading descriptions keep line breaks; editor template/preview controls exist with dedicated-field duplication warning; description CSS wraps without truncation under skins.",
-      "tests": [
-        "desc md heading",
-        "desc md list",
-        "desc md bold link",
-        "desc html whitelist",
-        "desc xss script",
-        "desc xss handler",
-        "desc plain legacy",
-        "desc one-line headings render",
-        "desc render sites detail/lp/day",
-        "desc editor help/preview/template",
-        "desc css wrap guard"
-      ],
-      "knownGap": "iPhone/PWA real-device rendering and skin combinations unverified.",
-      "neighbours": [
-        "detail-tt-image",
-        "visual-truncation-overflow",
-        "skin-containment",
-        "responsive-widths"
-      ],
-      "sharedMechanisms": [
-        "description render path (kgRenderDescHTML)",
-        "editor ke-desc save/load verbatim"
-      ]
-    },
-    {
-      "id": "wiki-notation-index-edit",
-      "surface": "Wikipediaっぽく更新・情報提示（既存編集/詳細のWiki記法・テンプレート・索引・逆リンク、かんたん/項目/Wiki編集、イベントWiki表示、DB概要拡充）",
-      "coverage": "outcome",
-      "outcome": "Wiki infobox/templates/headings/internal links/categories/citations parse and render in existing description/detail and Wiki view; index/backlink counts derive from allEvents via the related index (venue facility match, trimmed organizer, category union excluding self; zero axes hidden; detail index can be turned off in settings while Wiki/DB info index remains); source-form round-trip and quick-update diff apply only to existing editor form; validation catches required fields, field-prose duplication, unknown templates and broken links; XSS remains blocked.",
-      "tests": [
-        "wiki parse title",
-        "wiki parse tt rows",
-        "wiki validate duplicate prose",
-        "wiki broken link warning",
-        "wiki render category index",
-        "wiki notation in existing desc",
-        "wiki source roundtrip tt",
-        "wiki quick diff summary",
-        "wiki route/entry/index",
-        "wiki editor three modes",
-        "wiki editor desc notation buttons",
-        "wiki editor apply existing form",
-        "wiki external ai docs",
-        "v1242 backlink counts venue-org-category union",
-        "v1242 backlink html nonzero only",
-        "v1242 detail index sports nonzero",
-        "v1242 detail index setting off hides",
-        "v1242 detail index empty hidden",
-        "v1242 wikiindex settings both surfaces"
-      ],
-      "knownGap": "iPhone/PWA real-device rendering, skin combinations, narrow panel/tablet/foldable, editor operation on device, and external-AI live Wiki submission/read-back unverified.",
-      "neighbours": [
-        "desc-markdown-html",
-        "detail-tt-image",
-        "skin-containment",
-        "responsive-widths",
-        "visual-truncation-overflow"
-      ],
-      "sharedMechanisms": [
-        "description render path (kgRenderDescHTML)",
-        "existing editor form/draft/save/reflection path",
-        "event structured fields and timetable stages",
-        "related/index derivation from events"
-      ]
-    },
-    {
-      "id": "wiki-file-import-db",
-      "surface": "Wikiファイル読み込み（イベント/アーティスト/会場/主催者編集、.wiki/.md/.txt/.json、複数レコード）とアーティスト/会場/主催者DB詳細のイベント一覧/情報タブ（情報=概要拡充）",
-      "coverage": "outcome",
-      "outcome": "External-AI Wiki/JSON files parse into existing event/profile fields with preview, field diff and validation; only the selected record applies by preservation merge to the form/draft, never auto-save/submit/publish; artist/venue/organizer DB detail preserves current head info and event list in the default イベント一覧 tab and puts overview expansion (infobox/index/category/backlinks/citations/unconfirmed/members/venue details/schedules/performances/related entities/source, edit/file-import entry) in the 情報 tab, switchable by click and arrow/Home/End keys with aria-selected/tabpanel state; compatibility #/wiki/<kind>/<name> routes land on the 情報 tab; skin CSS guards keep tabs/import/diff/infobox/TOC wrapped at phone/tablet/PC/narrow-panel widths.",
-      "tests": [
-        "wiki import text multiple kinds",
-        "wiki import json envelope",
-        "wiki import malformed json",
-        "wiki import large",
-        "wiki import record cap",
-        "wiki import duplicate record",
-        "wiki import validation warnings",
-        "wiki import xss render blocked",
-        "wiki artist roundtrip member icon",
-        "wiki venue roundtrip aliases",
-        "wiki merge aliases union",
-        "wiki merge prose keeps unique",
-        "wiki import diff fields",
-        "wiki event editor file import",
-        "wiki profile editor file import",
-        "wiki db overview expansion",
-        "wiki db compatibility route to overview",
-        "wiki skin containment css",
-        "wiki file docs canonical+kit",
-        "v1230 profile editor query",
-        "wiki db detail tabs"
-      ],
-      "knownGap": "iPhone/PWA real-device file picking/rendering, built-in/custom skin combinations, narrow panel/tablet/foldable operation, external-AI live file import and profile submission read-back unverified.",
-      "neighbours": [
-        "wiki-notation-index-edit",
-        "desc-markdown-html",
-        "detail-tt-image",
-        "skin-containment",
-        "responsive-widths",
-        "visual-truncation-overflow"
-      ],
-      "sharedMechanisms": [
-        "existing event editor form/draft/save/reflection path",
-        "existing profile editor form/submission path",
-        "artist/venue/organizer profile data and DB detail",
-        "description/Wiki render path (kgRenderDescHTML/kgWikiRenderHTML)",
-        "skin variables and responsive layout"
-      ]
-    },
-    {
-      "id": "sheet-image-deletion",
-      "surface": "シート画像削除証拠・同梱JSON復活防止",
-      "coverage": "partial-gap",
-      "outcome": "Empty-array/blank events_images rows pass through loaders as deletion evidence; a trusted complete sheet response (at least 10 ids and at least 60% of previously seen) sweeps absent ids including static-only lists and blocks later static JSON from resurrecting deleted/crossed or unseen ids; a partial response clears nothing by absence while explicit empty rows clear only their own id; eventImageList returns main-only on sheet-empty evidence and keeps static fallback without sheet evidence; refresh deletion/replacement reopens the open detail and closes/updates the lightbox, with no reopen on no-change or closed detail. Image loading v1231: detail/LP/wiki main use 1200px display URLs with original retained for lightbox/fallback, LP/wiki reserve 4/3 boxes, thumbs/gallery/day-strip have error fallback, slow images are not restarted on the same URL, and PWA caches Drive/googleusercontent images. Image loading v1232: kgThumbUrl also sizes Drive uc/file/usercontent (thumbnail endpoint), googleusercontent suffix/segment/bare, twimg profile variants, WordPress Photon, Unsplash/microCMS/Sanity/Contentful, prcdn Fastly width, Shopify and ytimg variants, leaving jsDelivr/GitHub/raw/signed hosts untouched with no third-party proxy; event-image surfaces send referrerpolicy=no-referrer, stage/street/curated/cover surfaces use sized URLs with original fallback, lightbox keeps data-orig with one error retry and next-image preload, editor/profile previews are sized with original fallback, error retry applies once to all hosts online (signed URLs retried without cache-bust), and the PWA image cache covers the added hosts/suffixes and stores kgretry refetches under the canonical URL.",
-      "tests": [
-        "v1230 sheetMap empty array and blank cell pass through",
-        "v1230 sheetMap no-column and broken json are not evidence",
-        "v1230 loaders use kgSheetImageMap",
-        "v1230 static after sheet deletion stays deleted",
-        "v1230 static after trusted sheet cannot add unseen id",
-        "v1230 sheet after static deletion clears",
-        "v1230 empty array row clears stale list blank main",
-        "v1230 eventImageList sheet empty returns main only",
-        "v1230 partial sheet response clears nothing absent",
-        "v1230 partial explicit empty clears only that id",
-        "v1230 tiny first sheet not trusted static fallback kept",
-        "v1230 seen id static skipped before trusted",
-        "v1230 eventImageList no sheet evidence keeps static fallback",
-        "v1230 refresh deletion clears open detail",
-        "v1230 refresh same-count replacement reopens detail",
-        "v1230 refresh no change does not reopen detail",
-        "v1230 refresh deletion closes lightbox",
-        "v1230 closed detail not reopened by refresh",
-        "v1230 shell/worker/account/editor query",
-        "v1231 detail lp wiki sized display",
-        "v1231 lp wiki reserved aspect",
-        "v1231 thumbs gallery error fallback",
-        "v1231 slow image no same-url restart",
-        "v1231 pwa caches drive images",
-        "v1232 drive uc/file/usercontent to thumbnail",
-        "v1232 googleusercontent suffix segment append",
-        "v1232 twimg media and profile variants",
-        "v1232 wp unsplash ytimg prcdn imgix shopify notion",
-        "v1232 non-resizable hosts untouched no proxy",
-        "v1232 retry url signed untouched unsigned busts",
-        "v1232 referrerpolicy on event image surfaces",
-        "v1232 stage street curated fallback wiring",
-        "v1232 lightbox orig retry preload",
-        "v1232 error retry all hosts once online only",
-        "v1232 pwa img hosts and suffixes",
-        "v1232 pwa kgretry canonical cache",
-        "v1232 editor profile previews sized referrer fallback",
-        "v1232 shell worker account editor profile query"
-      ],
-      "knownGap": "Extracted state/order tests cannot prove live sheet response completeness, iPhone/PWA detail/gallery/lightbox rendering, skin combinations, or LP/panel surfaces on a real device; first trusted sheet load also assumes a response of at least 10 ids is complete when no previous seen count exists. v1232 host resizing/referrer behaviour is proven only by extracted URL outcomes; live prcdn/Photon/ytimg responses, hotlink 403 recovery and iPhone thumbnail intermittency remain unverified on a real device.",
-      "neighbours": [
-        "detail-tt-image",
-        "sort-list-calendar",
-        "skin-containment",
-        "version-pwa-delivery",
-        "dock-launcher-detail-tt-checklist-visibility"
-      ],
-      "sharedMechanisms": [
-        "applyEventImages/eventImageList shared by list cards, detail modal, LP, timeline, lightbox and skins",
-        "events_images sheet loaders (initial load and refresh) via kgSheetImageMap",
-        "refreshImageSurfaces list/timeline re-render and openModal detail rebuild"
-      ]
-    },
-    {
-      "id": "category-field-split",
-      "surface": "共通項目（メイン詳細）とカテゴリ別LP項目の分離",
-      "coverage": "outcome",
-      "outcome": "Main detail renders common fields only (販売段階/席種・料金/入場・本人確認/年齢制限/ドリンク代/物販開始/撮影・再入場/アクセス・シャトル/配信・アーカイブ) and never LP category fields; LP renders common plus LP-only category fields (MC/公演形式/ネタ・コーナー・トーク/販売履歴・当落・入金/グッズ一覧/ステージ運営/荷物・クローク/荒天時対応/出演者変更履歴/配信詳細/詳細注意事項/物販・サイン/アーカイブ詳細) under カテゴリ別詳細; structured heading lines are stripped from plain description; catmain/catlp settings off hide only their section; LP editor has split common/LP inputs; external-AI schema documents the split.",
-      "tests": [
-        "v1240 cat fields extractable",
-        "v1240 main common only",
-        "v1240 lp category fields",
-        "v1240 strip structured lines",
-        "v1240 main setting off restores",
-        "v1240 lp setting off keeps common",
-        "v1240 editor split fields",
-        "v1240 settings toggles",
-        "v1240 external schema split"
-      ],
-      "knownGap": "Extracted-function outcomes only; iPhone/PWA visual rendering, skins/custom CSS, narrow panel, Wiki/day-part/summary/NMB LP/stage LP surfaces, editor draft/save/reflection and live external-AI submission read-back remain unverified on a real device.",
-      "neighbours": [
-        "detail-tt-image",
-        "skin-containment",
-        "dock-launcher-detail-tt-checklist-visibility"
-      ],
-      "sharedMechanisms": [
-        "description heading-line parsing shared by modal detail, LP overview and LP editor merge",
-        "prefs toggles catmain/catlp in both settings surfaces"
-      ]
-    },
-    {
-      "id": "search-scope-pulldown",
-      "surface": "検索バー横の対象プルダウン",
-      "coverage": "outcome",
-      "outcome": "Pulldown beside search defaults to category and scopes keyword search within selected category/performer/venue/organizer/date/area/prefecture; settings in search panel and general settings choose axis or off (off restores prior search bar); existing filters/suggestions/history/IME/relevance unchanged and scope combines by AND with active chip clear.",
-      "tests": [
-        "v1245 scope select beside search",
-        "v1245 scope default category",
-        "v1245 scope settings both surfaces",
-        "v1245 scope off restores",
-        "v1245 scope active chip clear",
-        "v1245 scope category hit",
-        "v1245 scope performer hit",
-        "v1245 scope date preset hit",
-        "v1245 scope month miss"
-      ],
-      "knownGap": "Extracted-function and source outcomes only; iPhone/PWA visual width, skins/custom CSS, narrow panel and real-device search feel remain unverified.",
-      "neighbours": [
-        "skin-containment",
-        "responsive-widths",
-        "dock-launcher-detail-tt-checklist-visibility"
-      ],
-      "sharedMechanisms": [
-        "contentPass shared by list/calendar/timeline search",
-        "searchSettings persistence and settings search index",
-        "kgAggregates candidate counts"
-      ]
-    },
-    {
-      "id": "discover-unknown-encounters",
-      "surface": "まだ見ぬ出会い（未知イベント・出演者への発見入口）",
-      "coverage": "outcome",
-      "outcome": "Search scope axis discover routes to unregistered co-performers, unfollowed venues, free within 14 days, weekend new candidates, nearby/familiar-area new candidates, less-viewed categories and mood category sets; marked events excluded, known-only performers/venues/familiar categories excluded. Empty search suggestions show discovery routes alongside frequent/recent history without hiding either; typed artist/venue suggestions label unknown performers/venues with only a tiny within-relevance nudge. Settings toggle ssDiscover and scope axis in both settings surfaces; off restores prior suggestions/scope choices. No favorite/oshi priority and no ranking numbers.",
-      "tests": [
-        "v1246 discover axis both settings",
-        "v1246 discover setting toggle",
-        "v1246 empty suggest routes plus history",
-        "v1246 discover pick not history",
-        "v1246 unknown suggest labels",
-        "v1246 discover unknown co-performer",
-        "v1246 discover unknown venue",
-        "v1246 discover free soon",
-        "v1246 discover weekend",
-        "v1246 discover nearby unknown",
-        "v1246 discover less viewed category",
-        "v1246 discover mood music",
-        "v1246 discover marked event excluded",
-        "v1246 discover known performers excluded"
-      ],
-      "knownGap": "Extracted-function and source outcomes only; iPhone/PWA suggestion height, skins/custom CSS, narrow panel, real-device discovery feel and healthy-image performance remain unverified.",
-      "neighbours": [
-        "search-scope-pulldown",
-        "skin-containment",
-        "responsive-widths",
-        "dock-launcher-detail-tt-checklist-visibility"
-      ],
-      "sharedMechanisms": [
-        "contentPass shared by list/calendar/timeline search",
-        "collectSuggestItems relevance and history",
-        "searchSettings persistence and settings search",
-        "oshi/follow/marked state read-only for unknown判定"
-      ]
-    }
+ "schema": 1,
+ "lastVerifiedVersion": "v1248",
+ "lastVerifiedAt": "2026-12-20",
+ "rule": "A surface is not verified by a button, label, handler name, or version marker alone. Each entry must name an outcome test in test_v592.js or an explicit known gap. When the app version changes, update lastVerifiedVersion only after running functional_smoke_audit.js.",
+ "inventories": {
+  "sortOptions": [
+   "dateAsc",
+   "reco",
+   "dateDesc",
+   "startAsc",
+   "startDesc",
+   "titleAsc"
   ],
-  "neighbourRule": "Every fix must list shared mechanisms and check every neighbouring surface in this manifest before done; a target-only pass is unverified for neighbours."
+  "launcherItems": [
+   "event",
+   "template",
+   "sched",
+   "prof",
+   "admin",
+   "calintake",
+   "holds",
+   "check",
+   "chklist",
+   "curated",
+   "nowstart",
+   "urgent",
+   "ttctl",
+   "pending",
+   "search",
+   "history",
+   "store",
+   "settings"
+  ],
+  "settingsToggles": [
+   "catmain",
+   "catlp",
+   "detaildb",
+   "detailmap",
+   "detailnote",
+   "detailperf",
+   "detailrelated",
+   "detailtt",
+   "detailview",
+   "dirgroup",
+   "dirsign",
+   "editorgen",
+   "editortttools",
+   "ended",
+   "entitycard",
+   "eventpage",
+   "feat",
+   "gcal",
+   "genresummary",
+   "liveui",
+   "lptabs",
+   "mawari",
+   "myttGuide",
+   "myttNotices",
+   "periodcard",
+   "poster",
+   "psfeed",
+   "reco",
+   "shard",
+   "svjihou",
+   "svnews",
+   "tlacct",
+   "wikiindex"
+  ]
+ },
+ "surfaces": [
+  {
+   "id": "sort-list-calendar",
+   "surface": "一覧・カレンダー選択日の並び替え6種",
+   "coverage": "outcome",
+   "outcome": "Each option returns the expected event-id order, including timeLabel-only, multi-day display date, cross-midnight, no-time and ended events; calendar consumes sortMode and grouping cannot overwrite it.",
+   "tests": [
+    "v1225 sort dateAsc",
+    "v1225 sort dateDesc",
+    "v1225 sort startAsc",
+    "v1225 sort startDesc",
+    "v1225 sort titleAsc ja",
+    "v1225 sort reco score, ended last",
+    "v1225 calendar uses sortMode",
+    "v1225 live area grouping only dateAsc",
+    "v1225 split resort"
+   ],
+   "neighbours": [
+    "filter-clear-chips-profile",
+    "calendar-condition-cache",
+    "search-clear-ime",
+    "label-state-mismatch"
+   ],
+   "sharedMechanisms": [
+    "state/render/handler path named in outcome"
+   ]
+  },
+  {
+   "id": "filter-clear-chips-profile",
+   "surface": "絞り込み・条件クリア・適用チップ・保存済み条件",
+   "coverage": "outcome",
+   "outcome": "Clearing resets period, sets, toggles, time range, audit filters, My Tab selection and inputs; chips expose time-range/audit filters; saved profiles capture the same fields.",
+   "tests": [
+    "v1225 clear panel filters all",
+    "v1225 chips include timerange/kgf",
+    "v1225 profile capture complete",
+    "smoke calendar clear uses helper"
+   ],
+   "neighbours": [
+    "sort-list-calendar",
+    "ended-toggle",
+    "calendar-condition-cache",
+    "checklist-settings"
+   ],
+   "sharedMechanisms": [
+    "state/render/handler path named in outcome"
+   ]
+  },
+  {
+   "id": "ended-toggle",
+   "surface": "終了したイベントも表示（一覧・絞り込み・設定）",
+   "coverage": "partial-gap",
+   "outcome": "All entry points mutate one showEnded state, sync checkbox/button/settings, persist it, rerender, and include it in calendar/cache signatures.",
+   "tests": [
+    "v1225 sort startAsc",
+    "v1225 sort reco score, ended last"
+   ],
+   "knownGap": "No extracted contentPass outcome test yet proves ended events enter/leave the rendered list for every entry point; audit checks the cross-entry state contract in code.",
+   "neighbours": [
+    "filter-clear-chips-profile",
+    "sort-list-calendar",
+    "calendar-condition-cache",
+    "label-state-mismatch"
+   ],
+   "sharedMechanisms": [
+    "state/render/handler path named in outcome"
+   ]
+  },
+  {
+   "id": "calendar-condition-cache",
+   "surface": "カレンダー条件キャッシュ署名",
+   "coverage": "outcome",
+   "outcome": "Changing period, dates, exact target, time range, audit filters, interest/oshi-only or search settings changes the cache signature; restoring conditions returns to the base signature.",
+   "tests": [
+    "v1225 cal sig period",
+    "v1225 cal sig dates",
+    "v1225 cal sig exact value",
+    "v1225 cal sig timeFrom",
+    "v1225 cal sig kgf",
+    "v1225 cal sig intOnly",
+    "v1225 cal sig oshiOnly",
+    "v1225 cal sig searchSettings",
+    "v1225 cal sig back to base"
+   ],
+   "neighbours": [
+    "sort-list-calendar",
+    "filter-clear-chips-profile",
+    "ended-toggle",
+    "mytab-mytt-follow"
+   ],
+   "sharedMechanisms": [
+    "state/render/handler path named in outcome"
+   ]
+  },
+  {
+   "id": "launcher-push-roll",
+   "surface": "ランチャー押し・巻き2回押し／他項目",
+   "coverage": "handler-outcome",
+   "outcome": "First valid press adjusts and leaves the same launcher open; rapid second press returns on-time then closes/resets; seconds-apart second press readjusts; invalid presses do not count; neighbouring items still close and work. Broader scenarios: start/mid/end-boundary/end-overrun press and next-slot carry, transition/merch/break gap targets previous with no current, ended/future stage and sequential part candidates dropped (overrun window kept), cross-midnight 24:xx/0:xx, cancelled/postponed event and cancelled slot blocked, delayed receipt keeps absolute corrected end, rapid double vs seconds-apart, stale undo does not resurrect, hidden adjustment absorbs push, exactly one current per stage.",
+   "tests": [
+    "v1224 rapid second press ontime then closes/resets",
+    "v1224 reopen starts fresh two-press sequence",
+    "v1224 neighbouring item unchanged closes and works",
+    "v1224 no-target press not counted stays open",
+    "v1224 confirm-cancel not counted stays open",
+    "v1224 press exception not counted stays open",
+    "v1222 correction persists across boundary",
+    "pushroll-c start exact full",
+    "pushroll-c end overrun gap returns overrun",
+    "pushroll-c overrun carry next slot",
+    "pushroll-c gap candidate previous",
+    "pushroll-c ended stage candidate dropped",
+    "pushroll-c future stage candidate dropped",
+    "pushroll-c part ended dropped part2 ontime",
+    "pushroll-c cross midnight 24xx press",
+    "pushroll-c cancelled event press blocked",
+    "pushroll-c cancelled slot not current",
+    "pushroll-c delayed receipt remaining not reset",
+    "pushroll-c rapid double ontime",
+    "pushroll-c seconds apart readjusts not cancel",
+    "pushroll-c stale undo fresh press current",
+    "pushroll-c hidden adjustment returns ontime",
+    "pushroll-c exactly one current per stage",
+    "pushroll-c long after end no resurrection"
+   ],
+   "neighbours": [
+    "dummy-timetable",
+    "detail-tt-image",
+    "dock-launcher-detail-tt-checklist-visibility",
+    "skin-containment"
+   ],
+   "sharedMechanisms": [
+    "state/render/handler path named in outcome"
+   ]
+  },
+  {
+   "id": "search-clear-ime",
+   "surface": "検索クリア・タブ切替・IME変換",
+   "coverage": "handler-outcome",
+   "outcome": "Clear/tab switch removes stale query and suggestions; composition start cancels pending render/suggest work; composition update/input does not render; commit is deduplicated and Enter is not hijacked.",
+   "tests": [
+    "v1197 clear button scheduled",
+    "smoke tab switch clears query",
+    "v1197 IME cancels pending work",
+    "v1197 IME update no work",
+    "v1197 IME input isComposing",
+    "v1197 IME commit dedupe",
+    "v1197 IME enter not hijacked",
+    "v1197 backspace adaptive interval"
+   ],
+   "neighbours": [
+    "sort-list-calendar",
+    "filter-clear-chips-profile",
+    "hidden-controls-discoverability",
+    "label-state-mismatch"
+   ],
+   "sharedMechanisms": [
+    "state/render/handler path named in outcome"
+   ]
+  },
+  {
+   "id": "detail-tt-image",
+   "surface": "イベント詳細・タイムテーブル・画像",
+   "coverage": "outcome",
+   "outcome": "Detail media evaluates for 0/1/2/3 images, LP payload retains timetable and untouched images, detail fields wrap without truncation, and current-performer timer remains attached to the correct slot. Sheet image deletion evidence (empty row or absence in a trusted complete events_images response) clears stale/static lists without resurrecting crossed images, and refresh updates the open detail/gallery. No-adjustment multi-stage TT v1234: stage identity is recovered from 【stage/part】 prefixes, stage headings, or desc.stages venue order, so simultaneous stages each keep one current performer and row mark; exact boundaries advance only that stage.",
+   "tests": [
+    "modal-media evaluates n=",
+    "lp payload keeps timetable",
+    "lp payload images untouched",
+    "v1214 fields wrap guard",
+    "v1206 screenshot ontime current NaNiYoRi",
+    "v1221 display rewinds from next ontime",
+    "v1230 refresh deletion clears open detail",
+    "v1230 gallery sheet list coherent, stale main not mixed",
+    "v1234 no-adjust multi-stage candidates both",
+    "v1234 exact boundary next slot only per stage",
+    "v1234 heading stages both",
+    "v1234 desc stages venue identity",
+    "v1234 ttNow no-adjust both stages displayed",
+    "v1234 ttNow both rows marked"
+   ],
+   "neighbours": [
+    "launcher-push-roll",
+    "mytab-mytt-follow",
+    "visual-truncation-overflow",
+    "responsive-widths",
+    "sheet-image-deletion"
+   ],
+   "sharedMechanisms": [
+    "state/render/handler path named in outcome"
+   ]
+  },
+  {
+   "id": "mytab-mytt-follow",
+   "surface": "マイタブ／マイタイムテーブル／フォロー・推し",
+   "coverage": "outcome",
+   "outcome": "My Timetable includes performer rows, excludes parallel merch by default and includes it only when selected; timetable follow covers the whole timetable; duplicate My Tab extras are identified deterministically.",
+   "tests": [
+    "ttf whole timetable",
+    "mytt still performer only",
+    "mytt par excluded default",
+    "mytt par included when tk",
+    "v1160 dedupe extras",
+    "v1144 tl oshi follow scope"
+   ],
+   "neighbours": [
+    "detail-tt-image",
+    "calendar-condition-cache",
+    "checklist-settings",
+    "dock-launcher-detail-tt-checklist-visibility"
+   ],
+   "sharedMechanisms": [
+    "state/render/handler path named in outcome"
+   ]
+  },
+  {
+   "id": "checklist-settings",
+   "surface": "チェックリスト・設定トグル",
+   "coverage": "partial-gap",
+   "outcome": "Every settings toggle has a handler branch; checklist date tabs, pin, done checkbox and admin mark/clear/next handlers are paired with generated controls.",
+   "tests": [
+    "settings control handled: ",
+    "settings wired guard present",
+    "settings registration before filter/myTT init"
+   ],
+   "knownGap": "Checklist persistence/account-sync and each settings toggle's visible end state are not all extracted outcome tests; audit checks generated-control/handler pairing and reports this gap.",
+   "neighbours": [
+    "mytab-mytt-follow",
+    "hidden-controls-discoverability",
+    "label-state-mismatch",
+    "dock-launcher-detail-tt-checklist-visibility"
+   ],
+   "sharedMechanisms": [
+    "state/render/handler path named in outcome"
+   ]
+  },
+  {
+   "id": "dummy-timetable",
+   "surface": "タイムテーブル管理ダミー2件",
+   "coverage": "outcome",
+   "outcome": "Exactly two local-only dummies are created, 15-minute and 20-minute slots run 10 hours across midnight, create/delete preserves real/manual state, and presses give full duration, boundary persistence and rapid-double on-time. Multi-event TT v1234: assigned events show a running overview sorted by remaining time, filter/sort controls persist, search results can be bulk-assigned, each event/stage keeps current and next slots (transition/break/merch excluded from next), multiple assigned stages can be toggled with legacy single-stage compatibility, an active push-roll stage does not hide other stages on-time buttons in launcher/management, detail/TT-follow show per-stage next, and management refreshes while open without push permission.",
+   "tests": [
+    "v1223 dummy exactly two names/ids",
+    "v1223 dummy 15 slots 10h cross-midnight",
+    "v1223 dummy 20 slots 10h cross-midnight",
+    "v1223 dummy create preserves manual/real state",
+    "v1223 dummy delete preserves manual/real",
+    "v1223 dummy15 press full duration",
+    "v1223 dummy20 press full duration",
+    "v1223 dummy-only save no fetch/no dirty",
+    "v1234 assigned stages legacy and multi",
+    "v1234 urgency order running remaining first",
+    "v1234 next per stage retained",
+    "v1234 management overview filter sort bulk",
+    "v1234 active stage does not hide other stage buttons"
+   ],
+   "neighbours": [
+    "launcher-push-roll",
+    "detail-tt-image",
+    "checklist-settings",
+    "version-pwa-delivery"
+   ],
+   "sharedMechanisms": [
+    "state/render/handler path named in outcome"
+   ]
+  },
+  {
+   "id": "version-pwa-delivery",
+   "surface": "版数・PWA・更新到達",
+   "coverage": "handler-outcome",
+   "outcome": "Index shell and service-worker cache versions match; resume bypasses the 30-minute version-check throttle; skins cannot hide the launcher; editor/account script queries are explicit.",
+   "tests": [
+    "version sync index/pwa",
+    "v1224 resume version check bypasses 30m throttle",
+    "v1224 skin cannot hide launcher",
+    "editor query version"
+   ],
+   "neighbours": [
+    "launcher-push-roll",
+    "skin-containment",
+    "responsive-widths",
+    "hidden-controls-discoverability"
+   ],
+   "sharedMechanisms": [
+    "state/render/handler path named in outcome"
+   ]
+  },
+  {
+   "id": "visual-truncation-overflow",
+   "surface": "文字切れ・横溢れ（詳細／LP／カード／チップ／ボタン）",
+   "coverage": "partial-gap",
+   "outcome": "Detail/LP value columns use minmax(0,1fr), long fields and TT rows wrap, badges are capped, and modal width rules remain phone-full/PC-capped.",
+   "tests": [
+    "v1214 fields wrap guard",
+    "v1214 venue perf link chips guard",
+    "detail dl minmax",
+    "tt row wrap",
+    "title wrap",
+    "absolute badges capped",
+    "v1214 detail width preserved"
+   ],
+   "knownGap": "Code/CSS invariants cannot prove iPhone Safari/PWA rendering, font metrics, skin combinations, or every long real-data string; visual check remains real-device/browser only.",
+   "neighbours": [
+    "detail-tt-image",
+    "responsive-widths",
+    "skin-containment",
+    "label-state-mismatch"
+   ],
+   "sharedMechanisms": [
+    "CSS grid/wrap rules",
+    "skin/custom CSS guards",
+    "modal/LP/panel containers"
+   ]
+  },
+  {
+   "id": "hidden-controls-discoverability",
+   "surface": "隠れた操作・見つけやすさ（設定検索／ランチャー／ドック／絞り込み）",
+   "coverage": "partial-gap",
+   "outcome": "Launcher/settings inventories are enumerated; new launcher items or settings toggles fail audit until mapped; dock entries yield/open, settings registration precedes filter/MyTT init, and LP settings are searchable.",
+   "tests": [
+    "dock open yields",
+    "settings registration before filter/myTT init",
+    "lp settings index",
+    "filter toggle wired",
+    "v1170 search not hidden when folded"
+   ],
+   "knownGap": "Inventory presence does not prove a first-time user can find the control or that it is reachable above overlays on a real phone; discoverability remains visual/real-device.",
+   "neighbours": [
+    "launcher-push-roll",
+    "checklist-settings",
+    "dock-launcher-detail-tt-checklist-visibility",
+    "label-state-mismatch"
+   ],
+   "sharedMechanisms": [
+    "launcher inventory",
+    "settings registry/search",
+    "dock/overlay stacking"
+   ]
+  },
+  {
+   "id": "label-state-mismatch",
+   "surface": "表示ラベルと実状態の一致（並び替え／終了表示／押し・巻き／条件チップ）",
+   "coverage": "partial-gap",
+   "outcome": "Sort selection persists and clears calendar override, chips expose active time/audit filters, push-roll label shows corrected end/offset, and ended entry points share one state contract.",
+   "tests": [
+    "v1225 sort change clears cal override + persists",
+    "v1225 chips include timerange/kgf",
+    "v1216 mid notation",
+    "v1220 concise notation",
+    "v1224 neighbouring item unchanged closes and works"
+   ],
+   "knownGap": "Search relevance can still override sort order while the select shows a sort mode; exact label/state on device and in every skin remains visual/real-device.",
+   "neighbours": [
+    "sort-list-calendar",
+    "ended-toggle",
+    "launcher-push-roll",
+    "filter-clear-chips-profile"
+   ],
+   "sharedMechanisms": [
+    "persisted UI state",
+    "aria-pressed/checked sync",
+    "rendered label generation"
+   ]
+  },
+  {
+   "id": "skin-containment",
+   "surface": "スキン封じ込め（基盤UI・詳細幅・ランチャー・検索）",
+   "coverage": "outcome",
+   "outcome": "Skin CSS cannot set modal width, hide the launcher, or rebuild search; surface-specific skins resolve independently for detail/MyTT/timetable.",
+   "tests": [
+    "skin css modal max-width removed",
+    "skin css modal width removed",
+    "v1224 skin cannot hide launcher",
+    "skin switch no search rebuild",
+    "surface detail keeps live",
+    "surface mytt folder wins",
+    "builtin skin no modal width"
+   ],
+   "neighbours": [
+    "visual-truncation-overflow",
+    "responsive-widths",
+    "launcher-push-roll",
+    "search-clear-ime"
+   ],
+   "sharedMechanisms": [
+    "skin CSS sanitizer/scope guard",
+    "surface skin resolution",
+    "base UI exclusion list"
+   ]
+  },
+  {
+   "id": "responsive-widths",
+   "surface": "スマホ／PC／パネル幅",
+   "coverage": "partial-gap",
+   "outcome": "Phone detail is full-width, PC modal is capped, panel exceptions remain bounded, and smartphone detail buttons stay compact without changing normal layouts.",
+   "tests": [
+    "detail width phone rule in block",
+    "detail width pc cap in block",
+    "panel modal exception kept",
+    "in-panel modal exception kept",
+    "v1171 smartphone detail buttons compact",
+    "pc modal width cap kept"
+   ],
+   "knownGap": "390px real rendering, narrow-panel container width, tablet/foldable, trackpad gestures and PWA safe-area behaviour cannot be proven by code checks.",
+   "neighbours": [
+    "visual-truncation-overflow",
+    "detail-tt-image",
+    "skin-containment",
+    "dock-launcher-detail-tt-checklist-visibility"
+   ],
+   "sharedMechanisms": [
+    "media/container width rules",
+    "modal/panel containers",
+    "dock/launcher positioning"
+   ]
+  },
+  {
+   "id": "dock-launcher-detail-tt-checklist-visibility",
+   "surface": "ドック／ランチャー／詳細／タイムテーブル／チェックリストの可視性",
+   "coverage": "partial-gap",
+   "outcome": "Dock entries open/yield, launcher push-roll stays reachable for two presses, detail media/TT current slot render, dummy TT is pressable, and checklist controls are paired with handlers.",
+   "tests": [
+    "dock open yields",
+    "v1224 rapid second press ontime then closes/resets",
+    "modal-media evaluates n=",
+    "v1223 dummy15 press full duration",
+    "settings control handled: "
+   ],
+   "knownGap": "Overlay stacking, scroll reachability to the last launcher/checklist item, dock disappearance, and tap targets on iPhone/PWA remain visual/real-device only.",
+   "neighbours": [
+    "launcher-push-roll",
+    "detail-tt-image",
+    "checklist-settings",
+    "hidden-controls-discoverability"
+   ],
+   "sharedMechanisms": [
+    "overlay/launcher/dock stacking",
+    "scroll containers",
+    "detail/TT/checklist render paths"
+   ]
+  },
+  {
+   "id": "performance-budgets",
+   "surface": "不具合由来の重さ・性能予算（検索／詳細／現在の出番／同期／保存）",
+   "coverage": "partial-gap",
+   "outcome": "Episode-key cache uses a counter instead of enumerating all keys; render busy marker writes once per burst and remains on hang; description parsing is LRU-cached; venue supplement does not invalidate search hay when unchanged; My Tab save clears kinds/prep caches; suggestions keep only top 9 per category and rebuild on profile generation; checklist duplicate merge is date-grouped without deleting unrelated items; related index preserves bucket order and rebuilds on data replacement; card image wiring touches only unwired images and stamp fit skips unchanged containers; hidden current-performer/checklist/timeline work is skipped; account change detection hashes raw storage without full parse/stringify; unchanged full event data skips slim/IndexedDB rewrite while apply/render still run.",
+   "tests": [
+    "v1226 episode cache counter 12283",
+    "v1226 busy marker burst writes",
+    "v1226 busy marker remains on hang",
+    "v1226 parseDesc cache identity",
+    "v1226 venue supp unchanged keeps hay",
+    "v1226 saveMyCalendars clears kinds+prep",
+    "v1226 suggest bounded top9",
+    "v1226 checklist mergeDupes date grouped",
+    "v1226 related index buckets order",
+    "v1226 wire only unwired images",
+    "v1226 stamp fit same signature skips",
+    "v1226 now hidden early return",
+    "v1226 account raw sig stable",
+    "v1226 del snapshot set equality",
+    "v1226 ev sig catches link change",
+    "v1226 evcache unchanged skips rewrite",
+    "v1230 shell/worker/account/editor query"
+   ],
+   "knownGap": "Sandbox operation-count tests cannot prove iPhone Safari/PWA freeze, scroll/typing feel, memory pressure, service-worker resume, or two-device latency. Background full-data refresh still fetches/parses/applies/renders even when unchanged; only slim/IndexedDB rewrite is skipped. First suggestion-index build and related-index build remain synchronous on first use after data replacement.",
+   "neighbours": [
+    "search-clear-ime",
+    "detail-tt-image",
+    "launcher-push-roll",
+    "checklist-settings",
+    "mytab-mytt-follow",
+    "calendar-condition-cache",
+    "version-pwa-delivery",
+    "skin-containment"
+   ],
+   "sharedMechanisms": [
+    "render/busy marker and storage writes",
+    "search/suggest indexes and profile/dictionary generations",
+    "detail related/hashigo indexes",
+    "current-performer 1s timer and override storage",
+    "account userdata raw signature and deletion tombstones",
+    "event cache signature/slim snapshot/IndexedDB",
+    "card image wiring and stamp fit"
+   ]
+  },
+  {
+   "id": "desc-markdown-html",
+   "surface": "説明文Markdown/HTML描画・編集プレビュー・外部AIテンプレート",
+   "coverage": "outcome",
+   "outcome": "Markdown headings/lists/bold/links/table/quote and whitelisted HTML render in detail/LP/day-part; script/iframe/event-handler/javascript href are neutralized; legacy plain and one-line heading descriptions keep line breaks; editor template/preview controls exist with dedicated-field duplication warning; description CSS wraps without truncation under skins.",
+   "tests": [
+    "desc md heading",
+    "desc md list",
+    "desc md bold link",
+    "desc html whitelist",
+    "desc xss script",
+    "desc xss handler",
+    "desc plain legacy",
+    "desc one-line headings render",
+    "desc render sites detail/lp/day",
+    "desc editor help/preview/template",
+    "desc css wrap guard"
+   ],
+   "knownGap": "iPhone/PWA real-device rendering and skin combinations unverified.",
+   "neighbours": [
+    "detail-tt-image",
+    "visual-truncation-overflow",
+    "skin-containment",
+    "responsive-widths"
+   ],
+   "sharedMechanisms": [
+    "description render path (kgRenderDescHTML)",
+    "editor ke-desc save/load verbatim"
+   ]
+  },
+  {
+   "id": "wiki-notation-index-edit",
+   "surface": "Wikipediaっぽく更新・情報提示（既存編集/詳細のWiki記法・テンプレート・索引・逆リンク、かんたん/項目/Wiki編集、LPとは別画面のイベントWiki表示、DB概要拡充）",
+   "coverage": "outcome",
+   "outcome": "Wiki infobox/templates/headings/internal links/categories/citations parse and render in existing description/detail and Wiki view; index/backlink counts derive from allEvents via the related index (venue facility match, trimmed organizer, category union excluding self; zero axes hidden; detail index can be turned off in settings while Wiki/DB info index remains); source-form round-trip and quick-update diff apply only to existing editor form; validation catches required fields, field-prose duplication, unknown templates and broken links; XSS remains blocked. Event Wiki page itself is actually rendered by extracted-function tests (TOC jump ids, back, Wiki編集, separate LP表示/詳細モーダル entries, entity links to DB 情報・Wiki); LP-off hides LP entry only and keeps detail Wiki entry; Wiki/LP/DB back routes keep separate hashes/return views.",
+   "tests": [
+    "wiki parse title",
+    "wiki parse tt rows",
+    "wiki validate duplicate prose",
+    "wiki broken link warning",
+    "wiki render category index",
+    "wiki notation in existing desc",
+    "wiki source roundtrip tt",
+    "wiki quick diff summary",
+    "wiki route/entry/index",
+    "wiki editor three modes",
+    "wiki editor desc notation buttons",
+    "wiki editor apply existing form",
+    "wiki external ai docs",
+    "v1242 backlink counts venue-org-category union",
+    "v1242 backlink html nonzero only",
+    "v1242 detail index sports nonzero",
+    "v1242 detail index setting off hides",
+    "v1242 detail index empty hidden",
+    "v1242 wikiindex settings both surfaces",
+    "wiki event page renders toc/back/edit",
+    "wiki event page keeps lp/detail separate",
+    "wiki entry survives lp off",
+    "wiki back routes separate lp/wiki/db",
+    "wiki editor focus mode/panel/window",
+    "lp off master"
+   ],
+   "knownGap": "iPhone/PWA real-device rendering incl. 390px, skin combinations, narrow panel/tablet/foldable, editor operation on device, public-site display after publish, and external-AI live Wiki submission/read-back unverified. Extracted render tests do not prove real-device layout/click handling.",
+   "neighbours": [
+    "desc-markdown-html",
+    "detail-tt-image",
+    "skin-containment",
+    "responsive-widths",
+    "visual-truncation-overflow"
+   ],
+   "sharedMechanisms": [
+    "description render path (kgRenderDescHTML)",
+    "existing editor form/draft/save/reflection path",
+    "event structured fields and timetable stages",
+    "related/index derivation from events"
+   ]
+  },
+  {
+   "id": "wiki-file-import-db",
+   "surface": "Wikiファイル読み込み（イベント/アーティスト/会場/主催者編集、.wiki/.md/.txt/.json、複数レコード）とアーティスト/会場/主催者DB詳細のイベント一覧/情報・Wikiタブ（情報・Wiki=概要拡充、LPとは別面）",
+   "coverage": "outcome",
+   "outcome": "External-AI Wiki/JSON files parse into existing event/profile fields with preview, field diff and validation; only the selected record applies by preservation merge to the form/draft, never auto-save/submit/publish; artist/venue/organizer DB detail preserves current head info and event list in the default イベント一覧 tab and puts overview expansion (infobox/index/category/backlinks/citations/unconfirmed/members/venue details/schedules/performances/related entities/source, edit/file-import entry) in the 情報・Wiki tab, switchable by click and arrow/Home/End keys with aria-selected/tabpanel state; compatibility #/wiki/<kind>/<name> routes land on the 情報・Wiki tab; skin CSS guards keep tabs/import/diff/infobox/TOC wrapped at phone/tablet/PC/narrow-panel widths. Embedded DB overview and standalone profile Wiki are actually rendered by extracted-function tests incl. no-URL source text; DB head 概要・Wikiを見る and profile-sheet 概要・Wikiを開く route into the 情報・Wiki tab; organizer back does not land on venue list.",
+   "tests": [
+    "wiki import text multiple kinds",
+    "wiki import json envelope",
+    "wiki import malformed json",
+    "wiki import large",
+    "wiki import record cap",
+    "wiki import duplicate record",
+    "wiki import validation warnings",
+    "wiki import xss render blocked",
+    "wiki artist roundtrip member icon",
+    "wiki venue roundtrip aliases",
+    "wiki merge aliases union",
+    "wiki merge prose keeps unique",
+    "wiki import diff fields",
+    "wiki event editor file import",
+    "wiki profile editor file import",
+    "wiki db overview expansion",
+    "wiki db compatibility route to overview",
+    "wiki skin containment css",
+    "wiki file docs canonical+kit",
+    "v1230 profile editor query",
+    "wiki db detail tabs",
+    "wiki db overview renders embedded toc/edit",
+    "wiki profile standalone renders toc/back",
+    "wiki db overview no-source-url renders",
+    "wiki import source without url",
+    "wiki entry labels db/profile/settings"
+   ],
+   "knownGap": "iPhone/PWA real-device file picking/rendering incl. 390px, built-in/custom skin combinations, narrow panel/tablet/foldable operation, public-site display after publish, external-AI live file import and profile submission read-back unverified. Extracted render tests do not prove real-device layout/click handling.",
+   "neighbours": [
+    "wiki-notation-index-edit",
+    "desc-markdown-html",
+    "detail-tt-image",
+    "skin-containment",
+    "responsive-widths",
+    "visual-truncation-overflow"
+   ],
+   "sharedMechanisms": [
+    "existing event editor form/draft/save/reflection path",
+    "existing profile editor form/submission path",
+    "artist/venue/organizer profile data and DB detail",
+    "description/Wiki render path (kgRenderDescHTML/kgWikiRenderHTML)",
+    "skin variables and responsive layout"
+   ]
+  },
+  {
+   "id": "sheet-image-deletion",
+   "surface": "シート画像削除証拠・同梱JSON復活防止",
+   "coverage": "partial-gap",
+   "outcome": "Empty-array/blank events_images rows pass through loaders as deletion evidence; a trusted complete sheet response (at least 10 ids and at least 60% of previously seen) sweeps absent ids including static-only lists and blocks later static JSON from resurrecting deleted/crossed or unseen ids; a partial response clears nothing by absence while explicit empty rows clear only their own id; eventImageList returns main-only on sheet-empty evidence and keeps static fallback without sheet evidence; refresh deletion/replacement reopens the open detail and closes/updates the lightbox, with no reopen on no-change or closed detail. Image loading v1231: detail/LP/wiki main use 1200px display URLs with original retained for lightbox/fallback, LP/wiki reserve 4/3 boxes, thumbs/gallery/day-strip have error fallback, slow images are not restarted on the same URL, and PWA caches Drive/googleusercontent images. Image loading v1232: kgThumbUrl also sizes Drive uc/file/usercontent (thumbnail endpoint), googleusercontent suffix/segment/bare, twimg profile variants, WordPress Photon, Unsplash/microCMS/Sanity/Contentful, prcdn Fastly width, Shopify and ytimg variants, leaving jsDelivr/GitHub/raw/signed hosts untouched with no third-party proxy; event-image surfaces send referrerpolicy=no-referrer, stage/street/curated/cover surfaces use sized URLs with original fallback, lightbox keeps data-orig with one error retry and next-image preload, editor/profile previews are sized with original fallback, error retry applies once to all hosts online (signed URLs retried without cache-bust), and the PWA image cache covers the added hosts/suffixes and stores kgretry refetches under the canonical URL.",
+   "tests": [
+    "v1230 sheetMap empty array and blank cell pass through",
+    "v1230 sheetMap no-column and broken json are not evidence",
+    "v1230 loaders use kgSheetImageMap",
+    "v1230 static after sheet deletion stays deleted",
+    "v1230 static after trusted sheet cannot add unseen id",
+    "v1230 sheet after static deletion clears",
+    "v1230 empty array row clears stale list blank main",
+    "v1230 eventImageList sheet empty returns main only",
+    "v1230 partial sheet response clears nothing absent",
+    "v1230 partial explicit empty clears only that id",
+    "v1230 tiny first sheet not trusted static fallback kept",
+    "v1230 seen id static skipped before trusted",
+    "v1230 eventImageList no sheet evidence keeps static fallback",
+    "v1230 refresh deletion clears open detail",
+    "v1230 refresh same-count replacement reopens detail",
+    "v1230 refresh no change does not reopen detail",
+    "v1230 refresh deletion closes lightbox",
+    "v1230 closed detail not reopened by refresh",
+    "v1230 shell/worker/account/editor query",
+    "v1231 detail lp wiki sized display",
+    "v1231 lp wiki reserved aspect",
+    "v1231 thumbs gallery error fallback",
+    "v1231 slow image no same-url restart",
+    "v1231 pwa caches drive images",
+    "v1232 drive uc/file/usercontent to thumbnail",
+    "v1232 googleusercontent suffix segment append",
+    "v1232 twimg media and profile variants",
+    "v1232 wp unsplash ytimg prcdn imgix shopify notion",
+    "v1232 non-resizable hosts untouched no proxy",
+    "v1232 retry url signed untouched unsigned busts",
+    "v1232 referrerpolicy on event image surfaces",
+    "v1232 stage street curated fallback wiring",
+    "v1232 lightbox orig retry preload",
+    "v1232 error retry all hosts once online only",
+    "v1232 pwa img hosts and suffixes",
+    "v1232 pwa kgretry canonical cache",
+    "v1232 editor profile previews sized referrer fallback",
+    "v1232 shell worker account editor profile query"
+   ],
+   "knownGap": "Extracted state/order tests cannot prove live sheet response completeness, iPhone/PWA detail/gallery/lightbox rendering, skin combinations, or LP/panel surfaces on a real device; first trusted sheet load also assumes a response of at least 10 ids is complete when no previous seen count exists. v1232 host resizing/referrer behaviour is proven only by extracted URL outcomes; live prcdn/Photon/ytimg responses, hotlink 403 recovery and iPhone thumbnail intermittency remain unverified on a real device.",
+   "neighbours": [
+    "detail-tt-image",
+    "sort-list-calendar",
+    "skin-containment",
+    "version-pwa-delivery",
+    "dock-launcher-detail-tt-checklist-visibility"
+   ],
+   "sharedMechanisms": [
+    "applyEventImages/eventImageList shared by list cards, detail modal, LP, timeline, lightbox and skins",
+    "events_images sheet loaders (initial load and refresh) via kgSheetImageMap",
+    "refreshImageSurfaces list/timeline re-render and openModal detail rebuild"
+   ]
+  },
+  {
+   "id": "category-field-split",
+   "surface": "共通項目（メイン詳細）とカテゴリ別LP項目の分離",
+   "coverage": "outcome",
+   "outcome": "Main detail renders common fields only (販売段階/席種・料金/入場・本人確認/年齢制限/ドリンク代/物販開始/撮影・再入場/アクセス・シャトル/配信・アーカイブ) and never LP category fields; LP renders common plus LP-only category fields (MC/公演形式/ネタ・コーナー・トーク/販売履歴・当落・入金/グッズ一覧/ステージ運営/荷物・クローク/荒天時対応/出演者変更履歴/配信詳細/詳細注意事項/物販・サイン/アーカイブ詳細) under カテゴリ別詳細; structured heading lines are stripped from plain description; catmain/catlp settings off hide only their section; LP editor has split common/LP inputs; external-AI schema documents the split.",
+   "tests": [
+    "v1240 cat fields extractable",
+    "v1240 main common only",
+    "v1240 lp category fields",
+    "v1240 strip structured lines",
+    "v1240 main setting off restores",
+    "v1240 lp setting off keeps common",
+    "v1240 editor split fields",
+    "v1240 settings toggles",
+    "v1240 external schema split"
+   ],
+   "knownGap": "Extracted-function outcomes only; iPhone/PWA visual rendering, skins/custom CSS, narrow panel, Wiki/day-part/summary/NMB LP/stage LP surfaces, editor draft/save/reflection and live external-AI submission read-back remain unverified on a real device.",
+   "neighbours": [
+    "detail-tt-image",
+    "skin-containment",
+    "dock-launcher-detail-tt-checklist-visibility"
+   ],
+   "sharedMechanisms": [
+    "description heading-line parsing shared by modal detail, LP overview and LP editor merge",
+    "prefs toggles catmain/catlp in both settings surfaces"
+   ]
+  },
+  {
+   "id": "search-scope-pulldown",
+   "surface": "検索バー横の対象プルダウン",
+   "coverage": "outcome",
+   "outcome": "Pulldown beside search defaults to category and scopes keyword search within selected category/performer/venue/organizer/date/area/prefecture; settings in search panel and general settings choose axis or off (off restores prior search bar); existing filters/suggestions/history/IME/relevance unchanged and scope combines by AND with active chip clear.",
+   "tests": [
+    "v1245 scope select beside search",
+    "v1245 scope default category",
+    "v1245 scope settings both surfaces",
+    "v1245 scope off restores",
+    "v1245 scope active chip clear",
+    "v1245 scope category hit",
+    "v1245 scope performer hit",
+    "v1245 scope date preset hit",
+    "v1245 scope month miss"
+   ],
+   "knownGap": "Extracted-function and source outcomes only; iPhone/PWA visual width, skins/custom CSS, narrow panel and real-device search feel remain unverified.",
+   "neighbours": [
+    "skin-containment",
+    "responsive-widths",
+    "dock-launcher-detail-tt-checklist-visibility"
+   ],
+   "sharedMechanisms": [
+    "contentPass shared by list/calendar/timeline search",
+    "searchSettings persistence and settings search index",
+    "kgAggregates candidate counts"
+   ]
+  },
+  {
+   "id": "discover-unknown-encounters",
+   "surface": "まだ見ぬ出会い（未知イベント・出演者への発見入口）",
+   "coverage": "outcome",
+   "outcome": "Search scope axis discover routes to unregistered co-performers, unfollowed venues, free within 14 days, weekend new candidates, nearby/familiar-area new candidates, less-viewed categories and mood category sets; marked events excluded, known-only performers/venues/familiar categories excluded. Empty search suggestions show discovery routes alongside frequent/recent history without hiding either; typed artist/venue suggestions label unknown performers/venues with only a tiny within-relevance nudge. Settings toggle ssDiscover and scope axis in both settings surfaces; off restores prior suggestions/scope choices. No favorite/oshi priority and no ranking numbers.",
+   "tests": [
+    "v1246 discover axis both settings",
+    "v1246 discover setting toggle",
+    "v1246 empty suggest routes plus history",
+    "v1246 discover pick not history",
+    "v1246 unknown suggest labels",
+    "v1246 discover unknown co-performer",
+    "v1246 discover unknown venue",
+    "v1246 discover free soon",
+    "v1246 discover weekend",
+    "v1246 discover nearby unknown",
+    "v1246 discover less viewed category",
+    "v1246 discover mood music",
+    "v1246 discover marked event excluded",
+    "v1246 discover known performers excluded"
+   ],
+   "knownGap": "Extracted-function and source outcomes only; iPhone/PWA suggestion height, skins/custom CSS, narrow panel, real-device discovery feel and healthy-image performance remain unverified.",
+   "neighbours": [
+    "search-scope-pulldown",
+    "skin-containment",
+    "responsive-widths",
+    "dock-launcher-detail-tt-checklist-visibility"
+   ],
+   "sharedMechanisms": [
+    "contentPass shared by list/calendar/timeline search",
+    "collectSuggestItems relevance and history",
+    "searchSettings persistence and settings search",
+    "oshi/follow/marked state read-only for unknown判定"
+   ]
+  }
+ ],
+ "neighbourRule": "Every fix must list shared mechanisms and check every neighbouring surface in this manifest before done; a target-only pass is unverified for neighbours."
 }
