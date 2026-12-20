@@ -3402,7 +3402,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1237';
+  window.__kgShell='v1238';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -7676,7 +7676,7 @@ function buildPickups(){
 }
 function pickupRowHTML(ev, why){
   var img=ev.imageUrl
-    ? '<img referrerpolicy="no-referrer" class="rank-thumb" src="'+esc(kgThumbUrl(ev.imageUrl,320))+'" data-orig="'+esc(ev.imageUrl)+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)">'
+    ? '<img referrerpolicy="no-referrer" class="rank-thumb" src="'+esc(kgThumbUrl(ev.imageUrl,320))+' data-orig="'+esc(ev.imageUrl)+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)">'
     : '<span class="rank-thumb rank-ph" style="background:'+catColor(ev.category)+'"></span>';
   return '<div class="rank-row" data-id="'+esc(ev.id)+'" role="button" tabindex="0" aria-label="'+esc(ev.title)+'">'
     + '<span class="rank-no pickup-pin">📌</span>'
@@ -7693,7 +7693,7 @@ function cardHTML(ev){
   var oshi=hasOshi(ev);
   var mediaList = eventImageList(ev);
   var media = mediaList.length
-    ? '<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(mediaList[0],400))+'" data-orig="'+esc(mediaList[0])+'" alt="'+esc(ev.title)+' のフライヤー画像" loading="lazy" decoding="async" data-fallback="1" data-fbk="'+esc(ev.id)+':0" data-fbmode="card" onerror="evImgErr(this)" onload="stampImgFit(this)"><div class="ph hidden" style="background:'+catColor(ev.category)+'"><div class="ph-cat">'+catIcon(ev.category,24)+esc(ev.category||"イベント")+'</div><div class="ph-sub">'+esc(fmtDate(ev.date))+'</div></div>'
+    ? '<img referrerpolicy="no-referrer" '+kgImgSrcAttr(mediaList[0],400)+' data-orig="'+esc(mediaList[0])+'" alt="'+esc(ev.title)+' のフライヤー画像" loading="lazy" decoding="async" data-fallback="1" data-fbk="'+esc(ev.id)+':0" data-fbmode="card" onerror="evImgErr(this)" onload="stampImgFit(this)"><div class="ph hidden" style="background:'+catColor(ev.category)+'"><div class="ph-cat">'+catIcon(ev.category,24)+esc(ev.category||"イベント")+'</div><div class="ph-sub">'+esc(fmtDate(ev.date))+'</div></div>'
     : '<div class="ph" style="background:'+catColor(ev.category)+'"><div class="ph-cat">'+catIcon(ev.category,24)+esc(ev.category||"イベント")+'</div><div class="ph-sub">'+esc(fmtDate(ev.date))+'</div></div>';
   var ended=isEnded(ev), ongoing=isOngoing(ev), longRun=isLongRun(ev);
   var nextPerf=perfNextText(ev);
@@ -9241,6 +9241,7 @@ function stampFitAll(root){
   (root||document).querySelectorAll(".gal-slide, .modal-media, .card-media").forEach(function(c){ stampFitContainer(c); });
 }
 window.stampImgFit=function(img){
+  if(img.dataset && img.dataset.kgDefer){ kgDeferWatch(img); return; }
   var c=img && img.closest? img.closest(".gal-slide, .modal-media, .card-media") : null;
   if(c) stampFitContainer(c);
 };
@@ -13453,11 +13454,40 @@ function kgImgRetryUrl(u, stamp){
   if(/[?&](X-Amz-Signature|oh|oe|token|sig|signature)=/i.test(s)) return s;
   return s+(s.indexOf("?")>=0?"&":"?")+"kgretry="+(stamp||"1");
 }
+/* v1238 画像実測: jsDelivr/GitHub SVGラップ・CloudFront等は縮小できず
+   カードでも中央値580KB〜最大3MB。画面近傍まで取得を遅らせ、
+   速いスクロールで何MBも先読みして表示中画像と競合させない。
+   403等で落ち続けるホストは2回で回路遮断し、原寸・再試行の
+   無駄な往復を止めて予備/プレースホルダへ即進む */
+var kgImgHostFail={};
+function kgImgHostOf(u){ try{ return new URL(u).hostname; }catch(e){ return ""; } }
+function kgImgSrcAttr(u,w){
+  var t=kgThumbUrl(u,w), h=kgImgHostOf(u);
+  if(h==="cdn.jsdelivr.net"||h==="raw.githubusercontent.com"||/\.github\.io$/.test(h)
+     ||/\.cloudfront\.net$/.test(h)||h==="cdn.funity.live")
+    return 'src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" data-kg-defer="'+esc(t)+'" fetchpriority="low" onload="kgDeferWatch(this)"';
+  return 'src="'+esc(t)+'"';
+}
+var kgDeferObs=null;
+function kgDeferWatch(img){
+  if(!img.dataset.kgDefer) return;
+  if(!("IntersectionObserver" in window)){ img.src=img.dataset.kgDefer; delete img.dataset.kgDefer; return; }
+  if(!kgDeferObs) kgDeferObs=new IntersectionObserver(function(es){
+    es.forEach(function(en){ if(en.isIntersecting){ var i=en.target; kgDeferObs.unobserve(i);
+      if(i.dataset.kgDefer){ i.src=i.dataset.kgDefer; delete i.dataset.kgDefer; } } });
+  },{rootMargin:"200px"});
+  kgDeferObs.observe(img);
+}
+window.kgDeferWatch=kgDeferWatch;
 function evImgErr(img){
   var spec=(img.getAttribute("data-fbk")||"").split(":");
   var id=spec[0], pos=parseInt(spec[1]||"0",10)||0;
   if(!id){ var card=img.closest?img.closest("[data-id]"):null; if(card){ id=card.getAttribute("data-id"); } }
   var mode=img.getAttribute("data-fbmode")||"remove";
+  var kgHost=kgImgHostOf(img.getAttribute("src")||"");
+  if(kgHost && !img.dataset.kgHostCounted){ img.dataset.kgHostCounted="1";
+    kgImgHostFail[kgHost]=(kgImgHostFail[kgHost]||0)+1; }
+  var kgHostDead=kgHost && kgImgHostFail[kgHost]>=2;
   function fail(){
     if(mode==="gal"){
       /* 失敗スライドは消さず再試行表示にする（ドット/カウンタと枚数を一致させる） */
@@ -13480,7 +13510,7 @@ function evImgErr(img){
   }
   /* 縮小版（段階5）が読めなかったら、まず原寸URLで1回だけ取り直す */
   var origUrl=img.getAttribute("data-orig")||"";
-  if(origUrl && !img.dataset.kgThumbRetried && (img.getAttribute("src")||"")!==origUrl){
+  if(origUrl && !kgHostDead && !img.dataset.kgThumbRetried && (img.getAttribute("src")||"")!==origUrl){
     img.dataset.kgThumbRetried="1";
     img.style.visibility=""; img.style.display="";
     img.src=origUrl;
@@ -13504,7 +13534,7 @@ function evImgErr(img){
       if(mode==="ph"){ var nx=img.nextElementSibling; if(nx) nx.style.display="none"; }
     }, {once:true});
     img.src=fb;
-  } else if(!img.dataset.kgErrRetried && navigator.onLine!==false){
+  } else if(!kgHostDead && !img.dataset.kgErrRetried && navigator.onLine!==false){
     /* 予備URLが無い画像の一時的な読み込み失敗では即座に消さず、
        1回だけ取り直す（v614。v1232で対象を全ホストへ広げた。
        prcdn等の間欠403や中継の混雑でも1回は粘る。署名付きURLは
@@ -15254,7 +15284,7 @@ function renderEntityCard(){
     h+='<div class="ent-row" aria-label="今後のスケジュール">'+m.upcoming.map(function(ev){
       var imgs=eventImageList(ev);
       var media=imgs.length
-        ? '<span class="ent-ev-media"><img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(imgs[0],320))+'" data-orig="'+esc(imgs[0])+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)"></span>'
+        ? '<span class="ent-ev-media"><img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(imgs[0],320))+' data-orig="'+esc(imgs[0])+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)"></span>'
         : '<span class="ent-ev-media" style="background:'+catColor(ev.category)+(window.kgSkinActive? ';--skin-cat-on:'+kgSkinOnColor(catColor(ev.category)) : '')+'">'+esc(ev.category||"イベント")+'</span>';
       return '<button type="button" class="ent-ev" data-ent-ev="'+esc(ev.id)+'" aria-label="'+esc(ev.title)+'の詳細を開く">'+media
         +'<span class="ent-ev-body"><span class="ent-ev-date">'+esc(dateLabel(ev))+(ev.timeLabel? " "+esc(ev.timeLabel) : "")+'</span>'
@@ -18220,7 +18250,7 @@ function dayBodyHTML(dev, ev, headingText, lp){
   }
   var devImgs=[]; try{ devImgs=eventImageList(dev); }catch(e){}
   if(devImgs.length){
-    h+='<div class="day-img-strip" aria-label="この日の画像">'+devImgs.map(function(u,i){ return '<button type="button" class="gal-thumb" data-dayimg="'+esc(String(dev.id))+':'+i+'" aria-label="この日の画像'+(i+1)+'枚目を拡大表示"><img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(u,320))+'" data-orig="'+esc(u)+'" data-fbk="'+esc(String(dev.id))+':'+i+'" alt="" loading="lazy" decoding="async" data-fbmode="remove" onerror="evImgErr(this)"></button>'; }).join("")+'</div>';
+    h+='<div class="day-img-strip" aria-label="この日の画像">'+devImgs.map(function(u,i){ return '<button type="button" class="gal-thumb" data-dayimg="'+esc(String(dev.id))+':'+i+'" aria-label="この日の画像'+(i+1)+'枚目を拡大表示"><img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(u,320))+' data-orig="'+esc(u)+'" data-fbk="'+esc(String(dev.id))+':'+i+'" alt="" loading="lazy" decoding="async" data-fbmode="remove" onerror="evImgErr(this)"></button>'; }).join("")+'</div>';
   }
   if(dev._synthetic){
     if(dev._dayTime && dev.price) h+='<div style="margin-top:8px;font-size:13.5px"><span style="color:var(--muted)">料金</span>　'+esc(dev.price)+'</div>';
@@ -18964,12 +18994,12 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
     /* 複数画像: 横スワイプのギャラリー（スナップ＋ドット＋カウンタ）。
        タップでその画像をライトボックスで開く */
     media='<div class="gal-track" id="galTrack">'
-      + imgList.map(function(u,i){ return '<div class="gal-slide">'+phHTML+'<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(u,1200))+'" data-orig="'+esc(u)+'" alt="'+esc(dispTitle)+' のフライヤー画像（'+(i+1)+'枚目）" data-lbopen="'+i+'" draggable="false"'+(i>0?' loading="lazy" decoding="async"':' decoding="async" fetchpriority="high"')+' data-fbk="'+esc(ev.id)+':'+i+'" data-fbmode="gal" onerror="evImgErr(this)" onload="stampImgFit(this)"><span class="stamp-layer">'+stampsHTML(ev, i)+'</span></div>'; }).join("")
+      + imgList.map(function(u,i){ return '<div class="gal-slide">'+phHTML+'<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(u,1200))+' data-orig="'+esc(u)+'" alt="'+esc(dispTitle)+' のフライヤー画像（'+(i+1)+'枚目）" data-lbopen="'+i+'" draggable="false"'+(i>0?' loading="lazy" decoding="async"':' decoding="async" fetchpriority="high"')+' data-fbk="'+esc(ev.id)+':'+i+'" data-fbmode="gal" onerror="evImgErr(this)" onload="stampImgFit(this)"><span class="stamp-layer">'+stampsHTML(ev, i)+'</span></div>'; }).join("")
       + '</div>'
       + '<div class="gal-ui"><button class="gal-nav" type="button" id="galPrev" aria-label="前の画像" disabled>‹</button>'+(imgList.length<9?'<span class="gal-dots">'+imgList.map(function(_,i){ return '<button type="button" class="gal-dot'+(i===0?" on":"")+'" data-gal-dot="'+i+'" aria-label="'+(i+1)+'枚目の画像を表示" aria-pressed="'+(i===0)+'"></button>'; }).join("")+'</span>':"")+'<span class="gal-count" id="galCount">1/'+imgList.length+'</span><button class="gal-nav" type="button" id="galNext" aria-label="次の画像">›</button></div>';
   } else if(imgList.length===1){
     // fix fallback layering: placeholder behind image
-    media=phHTML+'<img referrerpolicy="no-referrer" decoding="async" fetchpriority="high" src="'+esc(kgThumbUrl(imgList[0],1200))+'" data-orig="'+esc(imgList[0])+'" alt="'+esc(dispTitle)+' のフライヤー画像" class="lb-openable" data-lbopen="0" style="position:relative" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)" onload="stampImgFit(this)">';
+    media=phHTML+'<img referrerpolicy="no-referrer" decoding="async" fetchpriority="high" src="'+esc(kgThumbUrl(imgList[0],1200))+' data-orig="'+esc(imgList[0])+'" alt="'+esc(dispTitle)+' のフライヤー画像" class="lb-openable" data-lbopen="0" style="position:relative" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)" onload="stampImgFit(this)">';
   } else {
     media='<div class="ph" style="background:'+catColor(ev.category)+(window.kgSkinActive? ';--skin-cat-on:'+kgSkinOnColor(catColor(ev.category)) : '')+'"><div class="ph-cat">'+catIcon(ev.category,24)+esc(ev.category||"イベント")+'</div><div class="ph-sub">'+esc(fmtDate(ev.date))+'</div></div>';
   }
@@ -23986,7 +24016,7 @@ function rankScore(ev){
 }
 function rankRowHTML(ev, no, why){
   var img=ev.imageUrl
-    ? '<img referrerpolicy="no-referrer" class="rank-thumb" src="'+esc(kgThumbUrl(ev.imageUrl,320))+'" data-orig="'+esc(ev.imageUrl)+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)">'
+    ? '<img referrerpolicy="no-referrer" class="rank-thumb" src="'+esc(kgThumbUrl(ev.imageUrl,320))+' data-orig="'+esc(ev.imageUrl)+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)">'
     : '<span class="rank-thumb rank-ph" style="background:'+catColor(ev.category)+'"></span>';
   return '<div class="rank-row" data-id="'+esc(ev.id)+'" role="button" tabindex="0" aria-label="'+esc(ev.title)+'">'
     + '<span class="rank-no'+(no<=3?" top":"")+'">'+no+'</span>'
@@ -32692,7 +32722,7 @@ function sgCardHTML(ev, opts){
   opts=opts||{};
   var sgList = eventImageList(ev);
   var media = sgList.length
-    ? '<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(sgList[0],400))+'" data-orig="'+esc(sgList[0])+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':0" data-fbmode="ph" onerror="evImgErr(this)"><div class="sg-ph" style="display:none;background:'+catColor(ev.category)+'"><span>'+esc(ev.category||"イベント")+'</span></div>'
+    ? '<img referrerpolicy="no-referrer" '+kgImgSrcAttr(sgList[0],400)+' data-orig="'+esc(sgList[0])+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':0" data-fbmode="ph" onerror="evImgErr(this)"><div class="sg-ph" style="display:none;background:'+catColor(ev.category)+'"><span>'+esc(ev.category||"イベント")+'</span></div>'
     : '<div class="sg-ph" style="background:'+catColor(ev.category)+'"><span>'+esc(ev.category||"イベント")+'</span></div>';
   var metric="";
   if(opts.metric){
@@ -33523,7 +33553,7 @@ function tlChipsHTML(ev){
 function tlMediaHTML(ev){
   var ph='<span>'+esc(ev.category||"イベント")+'</span>';
   var tlImgs=eventImageList(ev);
-  if(tlImgs.length) return '<div class="tl-media noimg" style="background:'+catColor(ev.category)+'">'+ph+'<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(tlImgs[0],640))+'" data-orig="'+esc(tlImgs[0])+'" alt="" loading="lazy" decoding="async" draggable="false" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)"></div>';
+  if(tlImgs.length) return '<div class="tl-media noimg" style="background:'+catColor(ev.category)+'">'+ph+'<img referrerpolicy="no-referrer" '+kgImgSrcAttr(tlImgs[0],640)+' data-orig="'+esc(tlImgs[0])+'" alt="" loading="lazy" decoding="async" draggable="false" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)"></div>';
   return '<div class="tl-media noimg" style="background:'+catColor(ev.category)+'">'+ph+'</div>';
 }
 /* カードからアーティスト／会場／主催のプロフィールへ入る導線（v89） */
@@ -35146,7 +35176,7 @@ function streetSoonHTML(cur){
     var ev=allEvents.find(function(x){ return String(x.id)===String(r.pe.id); }) || null;
     var img=ev? (eventImageList(ev)[0]||"") : "";
     var inner='<span class="st-date">'+esc(fmtDate(r.pe.date))+'</span>'
-      +(img?'<img referrerpolicy="no-referrer" class="st-soon-img" src="'+esc(kgThumbUrl(img,320))+'" data-orig="'+esc(img)+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(String(r.pe.id))+':0" data-fbmode="remove" onerror="evImgErr(this)">':"")
+      +(img?'<img referrerpolicy="no-referrer" class="st-soon-img" src="'+esc(kgThumbUrl(img,320))+' data-orig="'+esc(img)+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(String(r.pe.id))+':0" data-fbmode="remove" onerror="evImgErr(this)">':"")
       +'<span class="st-soon-main"><span class="st-soon-title">'+esc(r.pe.title)+'</span>'
       +'<span class="st-soon-sub">'+esc(r.names.join("、"))+(ev&&ev.venue?' ＠ '+esc(ev.venue):"")+(ev&&ev.timeLabel?' '+esc(ev.timeLabel):"")+'</span></span>'
       +'<span class="st-go">›</span>';
@@ -39539,10 +39569,10 @@ function kgLpPageHTML(ev){
   var galStart=(kgLpGalState.id===String(ev.id))? Math.max(0, Math.min(imgs.length-1, kgLpGalState.idx|0)) : 0;
   var media=imgs.length
     ? '<div class="lp-media" data-lp-gal="'+esc(ev.id)+'" data-lp-gal-idx="'+galStart+'">'
-      + '<img referrerpolicy="no-referrer" decoding="async" fetchpriority="high" src="'+esc(kgThumbUrl(imgs[galStart],1200))+'" data-orig="'+esc(imgs[galStart])+'" alt="'+esc(ev.title)+' のフライヤー画像'+(imgs.length>1?"（"+(galStart+1)+"枚目）":"")+'" class="lb-openable" data-lp-gal-open="cur" onerror="evImgErr(this)" data-fbk="'+esc(ev.id)+':'+galStart+'" data-fbmode="remove">'
+      + '<img referrerpolicy="no-referrer" decoding="async" fetchpriority="high" src="'+esc(kgThumbUrl(imgs[galStart],1200))+' data-orig="'+esc(imgs[galStart])+'" alt="'+esc(ev.title)+' のフライヤー画像'+(imgs.length>1?"（"+(galStart+1)+"枚目）":"")+'" class="lb-openable" data-lp-gal-open="cur" onerror="evImgErr(this)" data-fbk="'+esc(ev.id)+':'+galStart+'" data-fbmode="remove">'
       + (imgs.length>1? '<div class="gal-ui"><button class="gal-nav" type="button" data-lp-gal-nav="-1" aria-label="前の画像"'+(galStart<=0?" disabled":"")+'>‹</button>'+(imgs.length<9?'<span class="gal-dots">'+imgs.map(function(_,i){ return '<span class="gal-dot'+(i===galStart?" on":"")+'"></span>'; }).join("")+'</span>':"")+'<span class="gal-count" data-lp-gal-count>'+(galStart+1)+'/'+imgs.length+'</span><button class="gal-nav" type="button" data-lp-gal-nav="1" aria-label="次の画像"'+(galStart>=imgs.length-1?" disabled":"")+'>›</button></div>' : "")
       + '<button class="zoom-btn" type="button" data-lp-gal-open="cur" aria-label="'+esc(ev.title)+' の画像を拡大表示">画像を拡大</button></div>'
-      + (imgs.length>1? '<div class="lp-thumbs">'+imgs.map(function(u,i){ return '<button type="button" class="lp-thumb'+(i===galStart?" on":"")+'" data-lp-gal-thumb="'+i+'" aria-label="'+(i+1)+'枚目の画像を表示" aria-pressed="'+(i===galStart)+'"><img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(u,320))+'" data-orig="'+esc(u)+'" data-fbk="'+esc(ev.id)+':'+i+'" alt="" loading="lazy" decoding="async" data-fbmode="remove" onerror="evImgErr(this)"></button>'; }).join("")+'</div>' : "")
+      + (imgs.length>1? '<div class="lp-thumbs">'+imgs.map(function(u,i){ return '<button type="button" class="lp-thumb'+(i===galStart?" on":"")+'" data-lp-gal-thumb="'+i+'" aria-label="'+(i+1)+'枚目の画像を表示" aria-pressed="'+(i===galStart)+'"><img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(u,320))+' data-orig="'+esc(u)+'" data-fbk="'+esc(ev.id)+':'+i+'" alt="" loading="lazy" decoding="async" data-fbmode="remove" onerror="evImgErr(this)"></button>'; }).join("")+'</div>' : "")
     : '<div class="lp-media lp-noimg" style="background:'+esc(catColor(ev.category))+'"><span>'+esc(ev.category||"イベント")+'</span><span>'+esc(fmtDate(ev.date))+'</span></div>';
   var links="", evLinks=kgEventLinks(ev);
   if(evLinks.web) links+='<a class="link-btn lb-web" href="'+esc(evLinks.web)+'" target="_blank" rel="noopener">公式サイト</a>';
@@ -39773,7 +39803,7 @@ function kgWikiPageHTML(ev){
   ["撮影",esc(ev.photoNote||"")],["備考",esc(ev.notes||"")]
  ].filter(function(r){return String(r[1]||"").trim();});
  var infobox='<aside class="kg-wiki-infobox" aria-label="イベント情報">'
-  +(imgs.length?'<img referrerpolicy="no-referrer" decoding="async" fetchpriority="high" src="'+esc(kgThumbUrl(imgs[0],1200))+'" data-orig="'+esc(imgs[0])+'" alt="'+esc(ev.title)+' のフライヤー画像" class="lb-openable" data-wiki-img="0" onerror="evImgErr(this)" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove">':"")
+  +(imgs.length?'<img referrerpolicy="no-referrer" decoding="async" fetchpriority="high" src="'+esc(kgThumbUrl(imgs[0],1200))+' data-orig="'+esc(imgs[0])+'" alt="'+esc(ev.title)+' のフライヤー画像" class="lb-openable" data-wiki-img="0" onerror="evImgErr(this)" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove">':"")
   +"<table><caption>"+esc(ev.title)+"</caption><tbody>"
   +info.map(function(r){return "<tr><th>"+r[0]+"</th><td>"+r[1]+"</td></tr>";}).join("")
   +"</tbody></table></aside>";
@@ -39822,7 +39852,7 @@ function kgWikiPageHTML(ev){
   +'<section id="kg-wiki-overview"><h3>概要</h3>'
   +(linkBtns?'<div class="link-row">'+linkBtns+"</div>":"")
   +kgTicketSaleHTML(ev)
-  +(imgs.length>1?'<div class="kg-wiki-gallery">'+imgs.map(function(u,i){return '<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(u,480))+'" data-orig="'+esc(u)+'" alt="'+esc(ev.title)+' の画像'+(i+1)+'" class="lb-openable" data-wiki-img="'+i+'" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':'+i+'" data-fbmode="remove" onerror="evImgErr(this)">';}).join("")+"</div>":"")
+  +(imgs.length>1?'<div class="kg-wiki-gallery">'+imgs.map(function(u,i){return '<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(u,480))+' data-orig="'+esc(u)+'" alt="'+esc(ev.title)+' の画像'+(i+1)+'" class="lb-openable" data-wiki-img="'+i+'" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':'+i+'" data-fbmode="remove" onerror="evImgErr(this)">';}).join("")+"</div>":"")
   +"</section>"
   +'<section id="kg-wiki-timetable"><h3>タイムテーブル</h3>'+tt+"</section>"
   +'<section id="kg-wiki-detail"><h3>詳細</h3>'+detail+"</section>"
@@ -39881,7 +39911,7 @@ function kgWikiProfilePageHTML(kind,name,embedded){
  });
  info.push(["公演数","開催予定 "+upcoming.length+"件／終了 "+past.length+"件"]);
  var infobox='<aside class="kg-wiki-infobox" aria-label="'+kindLabel+'情報">'
-  +(f.image?'<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(f.image,640))+'" data-orig="'+esc(f.image)+'" alt="'+esc(name)+' の画像" loading="lazy" decoding="async" onerror="if(!this.dataset.o){this.dataset.o=1;this.src=this.dataset.orig}else{this.remove()}">':"")
+  +(f.image?'<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(f.image,640))+' data-orig="'+esc(f.image)+'" alt="'+esc(name)+' の画像" loading="lazy" decoding="async" onerror="if(!this.dataset.o){this.dataset.o=1;this.src=this.dataset.orig}else{this.remove()}">':"")
   +"<table><caption>"+esc(name)+"</caption><tbody>"
   +info.map(function(r){return "<tr><th>"+esc(r[0])+"</th><td>"+r[1]+"</td></tr>";}).join("")
   +"</tbody></table></aside>";
@@ -40495,7 +40525,7 @@ function kgStageCardHTML(ev, def, today){
   var badge=kgGenreBadge(ev, def, today);
   var org=kgGenreHeadOf(ev, def);
   var media=imgs.length
-    ? '<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(imgs[0],(typeof window!=="undefined"&&window.innerWidth&&window.innerWidth<=699)?320:400))+'" data-orig="'+esc(imgs[0])+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)">'
+    ? '<img referrerpolicy="no-referrer" '+kgImgSrcAttr(imgs[0],(typeof window!=="undefined"&&window.innerWidth&&window.innerWidth<=699)?320:400)+' data-orig="'+esc(imgs[0])+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)">'
     : '<div class="stage-card-ph" style="background:'+esc(catColor(ev.category))+'"><span class="ph-cat">'+esc(ev.category||def.label)+'</span><span class="ph-sub">'+esc(fmtDate(ev.date))+'</span></div>';
   return '<button type="button" class="stage-card" data-stage-ev="'+esc(ev.id)+'" aria-label="'+esc(ev.title)+' の詳細を開く">'
     + '<span class="stage-card-media">'+media
@@ -42580,7 +42610,7 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1237"></script>
+<script src="account.js?v=1238"></script>
 <script src="editor-config.js?v=1197"></script>
 <script src="./pwa-ui.js"></script>
 <script>
@@ -42627,10 +42657,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1237"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1238"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1237"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1238"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
@@ -42761,7 +42791,7 @@ function curatedRender(sh, slug){
     if(!curatedRows || !curatedRows.length) h+='<p style="color:var(--muted)">まだまとめページがありません。</p>';
     (curatedRows||[]).forEach(function(pg){
       h+='<div style="border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0;cursor:pointer" data-cur-open="'+esc(pg.slug)+'">'
-        +(pg.image? '<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(pg.image,800))+'" data-orig="'+esc(pg.image)+'" alt="" loading="lazy" decoding="async" onerror="if(!this.dataset.o){this.dataset.o=1;this.src=this.dataset.orig}else{this.remove()}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px">' : '')
+        +(pg.image? '<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(pg.image,800))+' data-orig="'+esc(pg.image)+'" alt="" loading="lazy" decoding="async" onerror="if(!this.dataset.o){this.dataset.o=1;this.src=this.dataset.orig}else{this.remove()}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px">' : '')
         +'<div style="font-size:12px;color:var(--muted);margin-top:6px">'+esc(pg.kind||"まとめ")+'</div>'
         +'<div style="font-size:18px;font-weight:800">'+esc(pg.title)+'</div>'
         +(pg.catch? '<div style="font-size:14px;margin-top:2px">'+esc(pg.catch)+'</div>' : '')
@@ -42775,7 +42805,7 @@ function curatedRender(sh, slug){
       h+='<div style="font-size:12px;color:var(--muted);margin-top:14px">'+esc(pg.kind||"まとめ")+'</div>'
         +'<h2 style="margin:2px 0 4px;font-size:26px">'+esc(pg.title)+'</h2>'
         +(pg.catch? '<p style="font-size:16px;margin:0 0 10px">'+esc(pg.catch)+'</p>' : '')
-        +(pg.image? '<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(pg.image,1200))+'" data-orig="'+esc(pg.image)+'" alt="" decoding="async" fetchpriority="high" onerror="if(!this.dataset.o){this.dataset.o=1;this.src=this.dataset.orig}else{this.remove()}" style="width:100%;max-height:360px;object-fit:cover;border-radius:14px">' : '')
+        +(pg.image? '<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(pg.image,1200))+' data-orig="'+esc(pg.image)+'" alt="" decoding="async" fetchpriority="high" onerror="if(!this.dataset.o){this.dataset.o=1;this.src=this.dataset.orig}else{this.remove()}" style="width:100%;max-height:360px;object-fit:cover;border-radius:14px">' : '')
         +(pg.desc? '<p style="white-space:pre-wrap;line-height:1.8">'+esc(pg.desc)+'</p>' : '');
       String(pg.sections||"").split(/\n##\s*/).filter(Boolean).forEach(function(sec){
         var lines=sec.split("\n");
@@ -42787,7 +42817,7 @@ function curatedRender(sh, slug){
       function evRow(ev){
         var rows=[['日程',ev.date+(ev.dateEnd&&ev.dateEnd!==ev.date?'〜'+ev.dateEnd:'')],['開場 / 開演',ev.timeLabel||''],['料金',ev.price||''],['出演者',ev.performers||''],['主催',ev.organizerName||''],['会場',ev.venue||''],['アクセス',ev.access||ev.area||''],['注意事項',ev.note||ev.notes||'']].filter(function(r){return r[1];});
         return '<div style="border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0;cursor:pointer" data-cur-ev="'+esc(String(ev.id))+'">'
-          +(ev.imageUrl?'<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(ev.imageUrl,400))+'" data-orig="'+esc(ev.imageUrl)+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(String(ev.id))+':0" data-fbmode="remove" onerror="evImgErr(this)" style="width:100%;max-height:240px;object-fit:cover;border-radius:10px;margin-bottom:8px">':'')
+          +(ev.imageUrl?'<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(ev.imageUrl,400))+' data-orig="'+esc(ev.imageUrl)+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(String(ev.id))+':0" data-fbmode="remove" onerror="evImgErr(this)" style="width:100%;max-height:240px;object-fit:cover;border-radius:10px;margin-bottom:8px">':'')
           +'<div style="font-size:17px;font-weight:800">'+esc(ev.title)+'</div>'
           +rows.map(function(r){ return '<div style="display:flex;gap:10px;font-size:13.5px;margin-top:4px"><span style="color:var(--muted);min-width:84px">'+r[0]+'</span><span>'+esc(r[1])+'</span></div>'; }).join('')
           +'<div style="margin-top:8px;font-weight:800;color:var(--accent)">LIVE UP ›</div></div>';
