@@ -1066,6 +1066,9 @@
   $('ke-perf-none').addEventListener('change', applyPerfNoneLock);
   /* 画像URLプレビュー: 貼ったURLの画像をその場で表示し、読み込めないURLは知らせる */
   function escA(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+  /* プレビューは縮小版で読む（v1232）。本体の kgThumbUrl があれば使う。
+     読めなければ原寸へ1回戻してからエラー表示にする */
+  function thumbUrl(u, w) { try { return (typeof kgThumbUrl === 'function') ? kgThumbUrl(u, w) : u; } catch (_) { return u; } }
   var imgPrevTimer = null, imagesTouched = false;
   function imgPreview() {
     var box = $('ke-img-preview'); if (!box) return;
@@ -1073,11 +1076,14 @@
     var urls = allUrls.slice(0, 30);
     if (!urls.length) { box.innerHTML = ''; return; }
     box.innerHTML = (allUrls.length > 30 ? '<p style="color:#c26900;font-weight:700">画像は30枚までです。' + allUrls.length + '枚あるため、31枚目以降は送信されません。</p>' : '') + urls.map(function (u, i) {
-      return '<figure><img src="' + escA(u) + '" alt="" loading="lazy"><figcaption>' + (i === 0 ? '1枚目（メイン）' : (i + 1) + '枚目') + '</figcaption><div class="imgctl"><button type="button" data-imgact="up" data-idx="' + i + '">前へ</button><button type="button" data-imgact="down" data-idx="' + i + '">後へ</button><button type="button" data-imgact="del" data-idx="' + i + '">削除</button></div></figure>';
+      return '<figure><img referrerpolicy="no-referrer" src="' + escA(thumbUrl(u, 320)) + '" data-orig="' + escA(u) + '" alt="" loading="lazy" decoding="async"><figcaption>' + (i === 0 ? '1枚目（メイン）' : (i + 1) + '枚目') + '</figcaption><div class="imgctl"><button type="button" data-imgact="up" data-idx="' + i + '">前へ</button><button type="button" data-imgact="down" data-idx="' + i + '">後へ</button><button type="button" data-imgact="del" data-idx="' + i + '">削除</button></div></figure>';
     }).join('');
     box.querySelectorAll('figure').forEach(function (f) {
       var img = f.querySelector('img');
-      img.addEventListener('error', function () { f.classList.add('bad'); f.querySelector('figcaption').textContent = '読み込めませんでした（URLを確認してください）'; });
+      img.addEventListener('error', function () {
+        if (!img.dataset.o && img.dataset.orig && img.getAttribute('src') !== img.dataset.orig) { img.dataset.o = '1'; img.src = img.dataset.orig; return; }
+        f.classList.add('bad'); f.querySelector('figcaption').textContent = '読み込めませんでした（URLを確認してください）';
+      });
     });
   }
   $('ke-images').addEventListener('input', function () { imagesTouched = true; clearTimeout(imgPrevTimer); imgPrevTimer = setTimeout(imgPreview, 400); });
@@ -4544,7 +4550,7 @@ function normalizeTimeLabel(s) {
         var urls = (ev && ev.imageUrls && ev.imageUrls.length) ? ev.imageUrls : (ev && ev.imageUrl ? [ev.imageUrl] : []);
         if (!urls.length) { reuseImgs.innerHTML = '<p class="mini">このイベントに画像はありません。</p>'; return; }
         reuseImgs.innerHTML = urls.map(function (u, i) {
-          return '<label style="display:inline-block;margin:6px 6px 0 0;text-align:center"><img src="' + escA(u) + '" alt="" loading="lazy" style="width:84px;height:84px;object-fit:cover;border-radius:8px;border:1px solid #bbb;display:block"><input type="checkbox" class="ke-reuse-chk" value="' + escA(u) + '" checked style="width:18px;height:18px;min-height:0;margin-top:4px"></label>';
+          return '<label style="display:inline-block;margin:6px 6px 0 0;text-align:center"><img referrerpolicy="no-referrer" src="' + escA(thumbUrl(u, 160)) + '" data-orig="' + escA(u) + '" alt="" loading="lazy" decoding="async" onerror="if(!this.dataset.o){this.dataset.o=1;this.src=this.dataset.orig}" style="width:84px;height:84px;object-fit:cover;border-radius:8px;border:1px solid #bbb;display:block"><input type="checkbox" class="ke-reuse-chk" value="' + escA(u) + '" checked style="width:18px;height:18px;min-height:0;margin-top:4px"></label>';
         }).join('');
       };
       reuseList.appendChild(b);

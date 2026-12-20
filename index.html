@@ -3402,7 +3402,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1231';
+  window.__kgShell='v1232';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -4234,7 +4234,7 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
       <button class="lb-btn" type="button" id="lbClose">閉じる</button>
     </span>
   </div>
-  <div class="lb-stage" id="lbStage"><img id="lbImg" alt=""><div class="lb-loading" id="lbLoading">画像を読み込み中…</div><button class="lb-nav prev" type="button" id="lbPrev" aria-label="前の画像">‹</button><button class="lb-nav next" type="button" id="lbNext" aria-label="次の画像">›</button></div>
+  <div class="lb-stage" id="lbStage"><img id="lbImg" alt="" decoding="async" fetchpriority="high" referrerpolicy="no-referrer"><div class="lb-loading" id="lbLoading">画像を読み込み中…</div><button class="lb-nav prev" type="button" id="lbPrev" aria-label="前の画像">‹</button><button class="lb-nav next" type="button" id="lbNext" aria-label="次の画像">›</button></div>
   <p class="lb-hint" id="lbHint">画像をタップすると閉じます。ダブルタップか「拡大する」ボタンで拡大でき、拡大時はドラッグ（指でスライド）で移動、ピンチやマウスホイールでも拡大縮小できます。拡大中にタップすると元の大きさに戻ります。「画像を保存」を押すと原寸画像が開くので、そのまま保存できます。</p>
 </div>
 <div class="ob-overlay" id="obOverlay" role="dialog" aria-modal="true" aria-label="好みのアンケート">
@@ -7676,7 +7676,7 @@ function buildPickups(){
 }
 function pickupRowHTML(ev, why){
   var img=ev.imageUrl
-    ? '<img class="rank-thumb" src="'+esc(kgThumbUrl(ev.imageUrl,320))+'" data-orig="'+esc(ev.imageUrl)+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)">'
+    ? '<img referrerpolicy="no-referrer" class="rank-thumb" src="'+esc(kgThumbUrl(ev.imageUrl,320))+'" data-orig="'+esc(ev.imageUrl)+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)">'
     : '<span class="rank-thumb rank-ph" style="background:'+catColor(ev.category)+'"></span>';
   return '<div class="rank-row" data-id="'+esc(ev.id)+'" role="button" tabindex="0" aria-label="'+esc(ev.title)+'">'
     + '<span class="rank-no pickup-pin">📌</span>'
@@ -7693,7 +7693,7 @@ function cardHTML(ev){
   var oshi=hasOshi(ev);
   var mediaList = eventImageList(ev);
   var media = mediaList.length
-    ? '<img src="'+esc(kgThumbUrl(mediaList[0],640))+'" data-orig="'+esc(mediaList[0])+'" alt="'+esc(ev.title)+' のフライヤー画像" loading="lazy" decoding="async" data-fallback="1" data-fbk="'+esc(ev.id)+':0" data-fbmode="card" onerror="evImgErr(this)" onload="stampImgFit(this)"><div class="ph hidden" style="background:'+catColor(ev.category)+'"><div class="ph-cat">'+catIcon(ev.category,24)+esc(ev.category||"イベント")+'</div><div class="ph-sub">'+esc(fmtDate(ev.date))+'</div></div>'
+    ? '<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(mediaList[0],640))+'" data-orig="'+esc(mediaList[0])+'" alt="'+esc(ev.title)+' のフライヤー画像" loading="lazy" decoding="async" data-fallback="1" data-fbk="'+esc(ev.id)+':0" data-fbmode="card" onerror="evImgErr(this)" onload="stampImgFit(this)"><div class="ph hidden" style="background:'+catColor(ev.category)+'"><div class="ph-cat">'+catIcon(ev.category,24)+esc(ev.category||"イベント")+'</div><div class="ph-sub">'+esc(fmtDate(ev.date))+'</div></div>'
     : '<div class="ph" style="background:'+catColor(ev.category)+'"><div class="ph-cat">'+catIcon(ev.category,24)+esc(ev.category||"イベント")+'</div><div class="ph-sub">'+esc(fmtDate(ev.date))+'</div></div>';
   var ended=isEnded(ev), ongoing=isOngoing(ev), longRun=isLongRun(ev);
   var nextPerf=perfNextText(ev);
@@ -13364,6 +13364,15 @@ var eventImages={}, eventImagesLoaded=false, eventImagesLoading=null;
    assets/event-image-fallbacks.json = {eventId: [位置ごとの元URL]} */
 var eventImageFallbacks={}, eventImageFallbacksLoaded=false, fbWaiters=[];
 function fbUrlFor(id,pos){ var l=eventImageFallbacks[String(id)]; return (l && l[pos])? l[pos] : ""; }
+/* 失敗時の取り直しURL（v1232）: 署名付きURL（S3/Instagram等）は
+   クエリを足すと署名が壊れて必ず失敗するため、そのまま取り直す。
+   署名なしは kgretry を足して古いキャッシュ・中継の失敗を回避する。
+   遅いだけの画像には使わない（v1231の再送なしを維持） */
+function kgImgRetryUrl(u, stamp){
+  var s=String(u||"");
+  if(/[?&](X-Amz-Signature|oh|oe|token|sig|signature)=/i.test(s)) return s;
+  return s+(s.indexOf("?")>=0?"&":"?")+"kgretry="+(stamp||"1");
+}
 function evImgErr(img){
   var spec=(img.getAttribute("data-fbk")||"").split(":");
   var id=spec[0], pos=parseInt(spec[1]||"0",10)||0;
@@ -13379,7 +13388,7 @@ function evImgErr(img){
         rb.type="button"; rb.className="gal-retry"; rb.textContent="画像を読み込めませんでした。タップで再試行";
         rb.onclick=function(ev2){ ev2.stopPropagation(); rb.remove(); delete img.dataset.fbTried; delete img.dataset.kgErrRetried;
           img.style.visibility=""; var o=img.getAttribute("data-orig")||img.getAttribute("src");
-          img.src=o+(o.indexOf("?")>=0?"&":"?")+"kgretry="+Date.now(); };
+          img.src=kgImgRetryUrl(o, Date.now()); };
         slide.appendChild(rb);
       }
       return;
@@ -13415,14 +13424,15 @@ function evImgErr(img){
       if(mode==="ph"){ var nx=img.nextElementSibling; if(nx) nx.style.display="none"; }
     }, {once:true});
     img.src=fb;
-  } else if(!img.dataset.kgErrRetried && /notion\.so|cdn\.jsdelivr\.net|github\.io|drive\.google\.com|googleusercontent\.com/.test(img.getAttribute("src")||"")){
-    /* 予備URLが無い画像の一時的な読み込み失敗（プロキシ側の混雑等）では
-       即座に消さず、同じURLを1回だけ取り直す（v614、Kota指摘の複数画像の
-       不安定対策。2枚目以降に多いNotion経由が一過性エラーで消えていた） */
+  } else if(!img.dataset.kgErrRetried && navigator.onLine!==false){
+    /* 予備URLが無い画像の一時的な読み込み失敗では即座に消さず、
+       1回だけ取り直す（v614。v1232で対象を全ホストへ広げた。
+       prcdn等の間欠403や中継の混雑でも1回は粘る。署名付きURLは
+       kgImgRetryUrl がクエリを足さずそのまま取り直す） */
     img.dataset.kgErrRetried="1";
     img.style.visibility="";
     var src0=img.getAttribute("src");
-    setTimeout(function(){ if(img.isConnected) img.src=src0+(src0.indexOf("?")>=0?"&":"?")+"kgretry=1"; }, 1200);
+    setTimeout(function(){ if(img.isConnected) img.src=kgImgRetryUrl(src0); }, 1200);
   } else fail();
 }
 window.evImgErr=evImgErr;
@@ -13778,30 +13788,69 @@ function eventImageList(ev){
 function kgDriveDisp(u){
   return String(u||"").replace(/([?&]sz=)w\d+/, "$1w1200");
 }
-/* 軽量化 段階5（v1067）: 一覧・カード等の小さい表示では、配信側が
-   縮小できるURLだけ幅を指定して取得・デコードを軽くする。
-   対応していない配信元はそのまま。縮小版が読めなかった場合は
-   evImgErr が data-orig の原寸URLへ1回戻してから予備URLへ進む */
+/* 軽量化 段階5（v1067、v1232で対応ホスト追加）: 一覧・カード等の
+   小さい表示では、配信側が縮小できるURLだけ幅を指定して取得・
+   デコードを軽くする。対応していない配信元はそのまま。縮小版が
+   読めなかった場合は evImgErr が data-orig の原寸URLへ1回戻して
+   から予備URLへ進む */
+function kgSetImgParam(s, name, val){
+  var hash="", hi=s.indexOf("#");
+  if(hi>=0){ hash=s.slice(hi); s=s.slice(0,hi); }
+  var re=new RegExp("([?&])"+name+"=[^&]*");
+  if(re.test(s)) return s.replace(re, "$1"+name+"="+val)+hash;
+  return s+(s.indexOf("?")>=0?"&":"?")+name+"="+val+hash;
+}
 function kgThumbUrl(u, w){
   var s=String(u||"");
   if(!s || !w) return s;
-  if(/notion\.so\/image\//.test(s)){
-    if(/[?&]width=\d+/.test(s)) return s.replace(/([?&]width=)\d+/, "$1"+w);
-    return s+(s.indexOf("?")>=0?"&":"?")+"width="+w;
-  }
-  if(/drive\.google\.com/.test(s)){
-    if(/[?&]sz=w\d+/.test(s)) return s.replace(/([?&]sz=)w\d+/, "$1w"+w);
-    if(/\/thumbnail\?/.test(s)) return s+(s.indexOf("?")>=0?"&":"?")+"sz=w"+w;
+  var host="";
+  try{ host=new URL(s).hostname; }catch(e){ return s; }
+  if(/(^|\.)notion\.so$/.test(host)){
+    if(/\/image\//.test(s)) return kgSetImgParam(s, "width", w);
     return s;
   }
-  if(/pbs\.twimg\.com/.test(s)){
-    var nm=w<=680?"small":"medium";
-    if(/[?&]name=[^&]+/.test(s)) return s.replace(/([?&]name=)[^&]+/, "$1"+nm);
-    return s+(s.indexOf("?")>=0?"&":"?")+"name="+nm;
+  if(host==="drive.google.com" || host==="drive.usercontent.google.com"){
+    if(/[?&]sz=w\d+/.test(s)) return s.replace(/([?&]sz=)w\d+/, "$1w"+w);
+    /* uc?id= / file/d/ID/view 形式は原寸ダウンロードになるため、
+       サムネイル配信へ寄せる（読めなければ evImgErr が原寸へ戻す） */
+    var dm=s.match(/\/file\/d\/([\w-]+)/) || s.match(/[?&]id=([\w-]+)/);
+    if(dm) return "https://drive.google.com/thumbnail?id="+dm[1]+"&sz=w"+w;
+    return s;
   }
-  if(/googleusercontent\.com/.test(s) && /=[whs]\d+(-[a-z0-9-]+)?$/.test(s)){
-    return s.replace(/=[whs]\d+(-[a-z0-9-]+)?$/, "=w"+w);
+  if(host==="pbs.twimg.com"){
+    if(/\/profile_images\//.test(s)){
+      var pv=w<=64?"_normal":(w<=200?"_bigger":"_400x400");
+      if(/_(mini|normal|bigger|400x400)(\.\w+)(\?.*)?$/.test(s))
+        return s.replace(/_(mini|normal|bigger|400x400)(\.\w+)(\?.*)?$/, pv+"$2$3");
+      return s;
+    }
+    var nm=w<=680?"small":(w<=1200?"medium":"large");
+    return kgSetImgParam(s, "name", nm);
   }
+  if(/(^|\.)googleusercontent\.com$/.test(host)){
+    if(/=[whs]\d+(-[a-z0-9-]+)?$/.test(s)) return s.replace(/=[whs]\d+(-[a-z0-9-]+)?$/, "=w"+w);
+    if(/\/(s|w)\d+(-h\d+)?(-[a-z]+)?\//.test(s)) return s.replace(/\/(s|w)\d+(-h\d+)?(-[a-z]+)?\//, "/w"+w+"/");
+    if(!/\.[a-z0-9]{2,5}(\?|$)/i.test(s) && s.indexOf("=")<0) return s+"=w"+w;
+    return s;
+  }
+  if(host==="i.ytimg.com"){
+    var yv=w<=320?"mqdefault":(w<=480?"hqdefault":(w<=640?"sddefault":"maxresdefault"));
+    return s.replace(/\/(default|mqdefault|hqdefault|sddefault|maxresdefault|hq720|0|1|2|3)\.jpg(\?.*)?$/, "/"+yv+".jpg$2");
+  }
+  if(/^(i[0-2]\.wp\.com|[^.]+\.files\.wordpress\.com)$/.test(host)){
+    var t=s.replace(/([?&])(resize|fit)=[^&]*&?/g, "$1").replace(/[?&]$/, "");
+    return kgSetImgParam(t, "w", w);
+  }
+  if(host==="images.unsplash.com" || host==="images.microcms-assets.io"
+     || host==="cdn.sanity.io" || host==="images.ctfassets.net"){
+    return kgSetImgParam(s, "w", w);
+  }
+  if(host==="prcdn.freetls.fastly.net" || host==="cdn.shopify.com"){
+    return kgSetImgParam(s, "width", w);
+  }
+  /* jsDelivr・GitHub Pages/raw・署名付きS3/Instagram等は配信側で
+     縮小できないため原寸のまま（第三者プロキシは使わない）。
+     失敗時は evImgErr の予備URL／1回取り直しで受ける */
   return s;
 }
 function loadProfiles(){
@@ -14422,7 +14471,7 @@ function renderDetailInner(){
     var vinfo=buildVenues().filter(function(v){ return v.name===name; })[0]||{};
     var vprof=vinfo.profile||venueProfileFor(name);
     var cats=Object.keys(vinfo.cats||{}).join("、");
-    head='<div class="detail-head prof-venue"><div class="prof-cover"'+(vprof&&vprof.hi?' style="background-image:url(\''+esc(vprof.hi)+'\')"':"")+'></div><span class="cat-chip" style="background:var(--gold)">会場</span>'
+    head='<div class="detail-head prof-venue"><div class="prof-cover"'+(vprof&&vprof.hi?' style="background-image:url(\''+esc(kgThumbUrl(vprof.hi,1200))+'\')"':"")+'></div><span class="cat-chip" style="background:var(--gold)">会場</span>'
       +'<div style="display:flex;align-items:center;gap:12px;margin-top:8px"><span class="prof-ava-ph" style="background:var(--gold)">'+esc(String(kgVenueDisplayName(name)).slice(0,1))+'</span><h2 style="margin:0">'+esc(kgVenueDisplayName(name))+'</h2></div>'
       +'<p>'+esc([vinfo.area,vinfo.prefecture].filter(Boolean).join(" ・ "))+(cats?" ／ 主なカテゴリ："+esc(cats):"")+'</p>'
       + profStatsHTML("venue", evs, upcoming);
@@ -15120,7 +15169,7 @@ function renderEntityCard(){
     h+='<div class="ent-row" aria-label="今後のスケジュール">'+m.upcoming.map(function(ev){
       var imgs=eventImageList(ev);
       var media=imgs.length
-        ? '<span class="ent-ev-media"><img src="'+esc(kgThumbUrl(imgs[0],320))+'" data-orig="'+esc(imgs[0])+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)"></span>'
+        ? '<span class="ent-ev-media"><img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(imgs[0],320))+'" data-orig="'+esc(imgs[0])+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)"></span>'
         : '<span class="ent-ev-media" style="background:'+catColor(ev.category)+(window.kgSkinActive? ';--skin-cat-on:'+kgSkinOnColor(catColor(ev.category)) : '')+'">'+esc(ev.category||"イベント")+'</span>';
       return '<button type="button" class="ent-ev" data-ent-ev="'+esc(ev.id)+'" aria-label="'+esc(ev.title)+'の詳細を開く">'+media
         +'<span class="ent-ev-body"><span class="ent-ev-date">'+esc(dateLabel(ev))+(ev.timeLabel? " "+esc(ev.timeLabel) : "")+'</span>'
@@ -18086,7 +18135,7 @@ function dayBodyHTML(dev, ev, headingText, lp){
   }
   var devImgs=[]; try{ devImgs=eventImageList(dev); }catch(e){}
   if(devImgs.length){
-    h+='<div class="day-img-strip" aria-label="この日の画像">'+devImgs.map(function(u,i){ return '<button type="button" class="gal-thumb" data-dayimg="'+esc(String(dev.id))+':'+i+'" aria-label="この日の画像'+(i+1)+'枚目を拡大表示"><img src="'+esc(kgThumbUrl(u,320))+'" data-orig="'+esc(u)+'" data-fbk="'+esc(String(dev.id))+':'+i+'" alt="" loading="lazy" decoding="async" data-fbmode="remove" onerror="evImgErr(this)"></button>'; }).join("")+'</div>';
+    h+='<div class="day-img-strip" aria-label="この日の画像">'+devImgs.map(function(u,i){ return '<button type="button" class="gal-thumb" data-dayimg="'+esc(String(dev.id))+':'+i+'" aria-label="この日の画像'+(i+1)+'枚目を拡大表示"><img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(u,320))+'" data-orig="'+esc(u)+'" data-fbk="'+esc(String(dev.id))+':'+i+'" alt="" loading="lazy" decoding="async" data-fbmode="remove" onerror="evImgErr(this)"></button>'; }).join("")+'</div>';
   }
   if(dev._synthetic){
     if(dev._dayTime && dev.price) h+='<div style="margin-top:8px;font-size:13.5px"><span style="color:var(--muted)">料金</span>　'+esc(dev.price)+'</div>';
@@ -18830,12 +18879,12 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
     /* 複数画像: 横スワイプのギャラリー（スナップ＋ドット＋カウンタ）。
        タップでその画像をライトボックスで開く */
     media='<div class="gal-track" id="galTrack">'
-      + imgList.map(function(u,i){ return '<div class="gal-slide">'+phHTML+'<img src="'+esc(kgThumbUrl(u,1200))+'" data-orig="'+esc(u)+'" alt="'+esc(dispTitle)+' のフライヤー画像（'+(i+1)+'枚目）" data-lbopen="'+i+'" draggable="false"'+(i>0?' loading="lazy" decoding="async"':' decoding="async" fetchpriority="high"')+' data-fbk="'+esc(ev.id)+':'+i+'" data-fbmode="gal" onerror="evImgErr(this)" onload="stampImgFit(this)"><span class="stamp-layer">'+stampsHTML(ev, i)+'</span></div>'; }).join("")
+      + imgList.map(function(u,i){ return '<div class="gal-slide">'+phHTML+'<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(u,1200))+'" data-orig="'+esc(u)+'" alt="'+esc(dispTitle)+' のフライヤー画像（'+(i+1)+'枚目）" data-lbopen="'+i+'" draggable="false"'+(i>0?' loading="lazy" decoding="async"':' decoding="async" fetchpriority="high"')+' data-fbk="'+esc(ev.id)+':'+i+'" data-fbmode="gal" onerror="evImgErr(this)" onload="stampImgFit(this)"><span class="stamp-layer">'+stampsHTML(ev, i)+'</span></div>'; }).join("")
       + '</div>'
       + '<div class="gal-ui"><button class="gal-nav" type="button" id="galPrev" aria-label="前の画像" disabled>‹</button>'+(imgList.length<9?'<span class="gal-dots">'+imgList.map(function(_,i){ return '<button type="button" class="gal-dot'+(i===0?" on":"")+'" data-gal-dot="'+i+'" aria-label="'+(i+1)+'枚目の画像を表示" aria-pressed="'+(i===0)+'"></button>'; }).join("")+'</span>':"")+'<span class="gal-count" id="galCount">1/'+imgList.length+'</span><button class="gal-nav" type="button" id="galNext" aria-label="次の画像">›</button></div>';
   } else if(imgList.length===1){
     // fix fallback layering: placeholder behind image
-    media=phHTML+'<img decoding="async" fetchpriority="high" src="'+esc(kgThumbUrl(imgList[0],1200))+'" data-orig="'+esc(imgList[0])+'" alt="'+esc(dispTitle)+' のフライヤー画像" class="lb-openable" data-lbopen="0" style="position:relative" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)" onload="stampImgFit(this)">';
+    media=phHTML+'<img referrerpolicy="no-referrer" decoding="async" fetchpriority="high" src="'+esc(kgThumbUrl(imgList[0],1200))+'" data-orig="'+esc(imgList[0])+'" alt="'+esc(dispTitle)+' のフライヤー画像" class="lb-openable" data-lbopen="0" style="position:relative" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)" onload="stampImgFit(this)">';
   } else {
     media='<div class="ph" style="background:'+catColor(ev.category)+(window.kgSkinActive? ';--skin-cat-on:'+kgSkinOnColor(catColor(ev.category)) : '')+'"><div class="ph-cat">'+catIcon(ev.category,24)+esc(ev.category||"イベント")+'</div><div class="ph-sub">'+esc(fmtDate(ev.date))+'</div></div>';
   }
@@ -19615,12 +19664,16 @@ function lbShow(){
   /* 拡大表示にも画像の保険を効かせる（v101）: ここでも失敗したら元URLへ
      差し替え、それも駄目ならライトボックスを閉じる */
   delete lbImg.dataset.fbTried; delete lbImg.dataset.fbWait;
+  delete lbImg.dataset.kgErrRetried; delete lbImg.dataset.kgThumbRetried;
+  lbImg.setAttribute("data-orig", src);
   lbImg.setAttribute("data-fbk", String(ev.id)+":"+lbPos);
   lbImg.setAttribute("data-fbmode", "lb");
   lbImg.onerror=function(){ evImgErr(lbImg); };
   lbImg.onload=function(){ if(lbLoading) lbLoading.classList.remove("on"); };
   if(lbLoading) lbLoading.classList.add("on");
   lbImg.src=src;
+  /* 次の1枚だけ先読みしてスワイプ時の待ちを減らす（v1232） */
+  if(lbUrls[lbPos+1]){ try{ var pre=new Image(); pre.referrerPolicy="no-referrer"; pre.src=lbUrls[lbPos+1]; }catch(e){} }
   lbImg.alt=ev.title+" のフライヤー画像（"+(lbPos+1)+"枚目）";
   lbSave.href=src;
   var multi=lbUrls.length>1;
@@ -23848,7 +23901,7 @@ function rankScore(ev){
 }
 function rankRowHTML(ev, no, why){
   var img=ev.imageUrl
-    ? '<img class="rank-thumb" src="'+esc(kgThumbUrl(ev.imageUrl,320))+'" data-orig="'+esc(ev.imageUrl)+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)">'
+    ? '<img referrerpolicy="no-referrer" class="rank-thumb" src="'+esc(kgThumbUrl(ev.imageUrl,320))+'" data-orig="'+esc(ev.imageUrl)+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)">'
     : '<span class="rank-thumb rank-ph" style="background:'+catColor(ev.category)+'"></span>';
   return '<div class="rank-row" data-id="'+esc(ev.id)+'" role="button" tabindex="0" aria-label="'+esc(ev.title)+'">'
     + '<span class="rank-no'+(no<=3?" top":"")+'">'+no+'</span>'
@@ -32462,7 +32515,7 @@ function sgCardHTML(ev, opts){
   opts=opts||{};
   var sgList = eventImageList(ev);
   var media = sgList.length
-    ? '<img src="'+esc(kgThumbUrl(sgList[0],640))+'" data-orig="'+esc(sgList[0])+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':0" data-fbmode="ph" onerror="evImgErr(this)"><div class="sg-ph" style="display:none;background:'+catColor(ev.category)+'"><span>'+esc(ev.category||"イベント")+'</span></div>'
+    ? '<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(sgList[0],640))+'" data-orig="'+esc(sgList[0])+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':0" data-fbmode="ph" onerror="evImgErr(this)"><div class="sg-ph" style="display:none;background:'+catColor(ev.category)+'"><span>'+esc(ev.category||"イベント")+'</span></div>'
     : '<div class="sg-ph" style="background:'+catColor(ev.category)+'"><span>'+esc(ev.category||"イベント")+'</span></div>';
   var metric="";
   if(opts.metric){
@@ -33293,7 +33346,7 @@ function tlChipsHTML(ev){
 function tlMediaHTML(ev){
   var ph='<span>'+esc(ev.category||"イベント")+'</span>';
   var tlImgs=eventImageList(ev);
-  if(tlImgs.length) return '<div class="tl-media noimg" style="background:'+catColor(ev.category)+'">'+ph+'<img src="'+esc(kgThumbUrl(tlImgs[0],800))+'" data-orig="'+esc(tlImgs[0])+'" alt="" loading="lazy" decoding="async" draggable="false" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)"></div>';
+  if(tlImgs.length) return '<div class="tl-media noimg" style="background:'+catColor(ev.category)+'">'+ph+'<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(tlImgs[0],800))+'" data-orig="'+esc(tlImgs[0])+'" alt="" loading="lazy" decoding="async" draggable="false" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)"></div>';
   return '<div class="tl-media noimg" style="background:'+catColor(ev.category)+'">'+ph+'</div>';
 }
 /* カードからアーティスト／会場／主催のプロフィールへ入る導線（v89） */
@@ -34916,7 +34969,7 @@ function streetSoonHTML(cur){
     var ev=allEvents.find(function(x){ return String(x.id)===String(r.pe.id); }) || null;
     var img=ev? (eventImageList(ev)[0]||"") : "";
     var inner='<span class="st-date">'+esc(fmtDate(r.pe.date))+'</span>'
-      +(img?'<img class="st-soon-img" src="'+esc(kgThumbUrl(img,320))+'" alt="" loading="lazy" decoding="async" onerror="this.style.display=\'none\'">':"")
+      +(img?'<img referrerpolicy="no-referrer" class="st-soon-img" src="'+esc(kgThumbUrl(img,320))+'" data-orig="'+esc(img)+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(String(r.pe.id))+':0" data-fbmode="remove" onerror="evImgErr(this)">':"")
       +'<span class="st-soon-main"><span class="st-soon-title">'+esc(r.pe.title)+'</span>'
       +'<span class="st-soon-sub">'+esc(r.names.join("、"))+(ev&&ev.venue?' ＠ '+esc(ev.venue):"")+(ev&&ev.timeLabel?' '+esc(ev.timeLabel):"")+'</span></span>'
       +'<span class="st-go">›</span>';
@@ -39309,10 +39362,10 @@ function kgLpPageHTML(ev){
   var galStart=(kgLpGalState.id===String(ev.id))? Math.max(0, Math.min(imgs.length-1, kgLpGalState.idx|0)) : 0;
   var media=imgs.length
     ? '<div class="lp-media" data-lp-gal="'+esc(ev.id)+'" data-lp-gal-idx="'+galStart+'">'
-      + '<img decoding="async" fetchpriority="high" src="'+esc(kgThumbUrl(imgs[galStart],1200))+'" data-orig="'+esc(imgs[galStart])+'" alt="'+esc(ev.title)+' のフライヤー画像'+(imgs.length>1?"（"+(galStart+1)+"枚目）":"")+'" class="lb-openable" data-lp-gal-open="cur" onerror="evImgErr(this)" data-fbk="'+esc(ev.id)+':'+galStart+'" data-fbmode="remove">'
+      + '<img referrerpolicy="no-referrer" decoding="async" fetchpriority="high" src="'+esc(kgThumbUrl(imgs[galStart],1200))+'" data-orig="'+esc(imgs[galStart])+'" alt="'+esc(ev.title)+' のフライヤー画像'+(imgs.length>1?"（"+(galStart+1)+"枚目）":"")+'" class="lb-openable" data-lp-gal-open="cur" onerror="evImgErr(this)" data-fbk="'+esc(ev.id)+':'+galStart+'" data-fbmode="remove">'
       + (imgs.length>1? '<div class="gal-ui"><button class="gal-nav" type="button" data-lp-gal-nav="-1" aria-label="前の画像"'+(galStart<=0?" disabled":"")+'>‹</button>'+(imgs.length<9?'<span class="gal-dots">'+imgs.map(function(_,i){ return '<span class="gal-dot'+(i===galStart?" on":"")+'"></span>'; }).join("")+'</span>':"")+'<span class="gal-count" data-lp-gal-count>'+(galStart+1)+'/'+imgs.length+'</span><button class="gal-nav" type="button" data-lp-gal-nav="1" aria-label="次の画像"'+(galStart>=imgs.length-1?" disabled":"")+'>›</button></div>' : "")
       + '<button class="zoom-btn" type="button" data-lp-gal-open="cur" aria-label="'+esc(ev.title)+' の画像を拡大表示">画像を拡大</button></div>'
-      + (imgs.length>1? '<div class="lp-thumbs">'+imgs.map(function(u,i){ return '<button type="button" class="lp-thumb'+(i===galStart?" on":"")+'" data-lp-gal-thumb="'+i+'" aria-label="'+(i+1)+'枚目の画像を表示" aria-pressed="'+(i===galStart)+'"><img src="'+esc(kgThumbUrl(u,320))+'" data-orig="'+esc(u)+'" data-fbk="'+esc(ev.id)+':'+i+'" alt="" loading="lazy" decoding="async" data-fbmode="remove" onerror="evImgErr(this)"></button>'; }).join("")+'</div>' : "")
+      + (imgs.length>1? '<div class="lp-thumbs">'+imgs.map(function(u,i){ return '<button type="button" class="lp-thumb'+(i===galStart?" on":"")+'" data-lp-gal-thumb="'+i+'" aria-label="'+(i+1)+'枚目の画像を表示" aria-pressed="'+(i===galStart)+'"><img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(u,320))+'" data-orig="'+esc(u)+'" data-fbk="'+esc(ev.id)+':'+i+'" alt="" loading="lazy" decoding="async" data-fbmode="remove" onerror="evImgErr(this)"></button>'; }).join("")+'</div>' : "")
     : '<div class="lp-media lp-noimg" style="background:'+esc(catColor(ev.category))+'"><span>'+esc(ev.category||"イベント")+'</span><span>'+esc(fmtDate(ev.date))+'</span></div>';
   var links="", evLinks=kgEventLinks(ev);
   if(evLinks.web) links+='<a class="link-btn lb-web" href="'+esc(evLinks.web)+'" target="_blank" rel="noopener">公式サイト</a>';
@@ -39543,7 +39596,7 @@ function kgWikiPageHTML(ev){
   ["撮影",esc(ev.photoNote||"")],["備考",esc(ev.notes||"")]
  ].filter(function(r){return String(r[1]||"").trim();});
  var infobox='<aside class="kg-wiki-infobox" aria-label="イベント情報">'
-  +(imgs.length?'<img decoding="async" fetchpriority="high" src="'+esc(kgThumbUrl(imgs[0],1200))+'" data-orig="'+esc(imgs[0])+'" alt="'+esc(ev.title)+' のフライヤー画像" class="lb-openable" data-wiki-img="0" onerror="evImgErr(this)" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove">':"")
+  +(imgs.length?'<img referrerpolicy="no-referrer" decoding="async" fetchpriority="high" src="'+esc(kgThumbUrl(imgs[0],1200))+'" data-orig="'+esc(imgs[0])+'" alt="'+esc(ev.title)+' のフライヤー画像" class="lb-openable" data-wiki-img="0" onerror="evImgErr(this)" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove">':"")
   +"<table><caption>"+esc(ev.title)+"</caption><tbody>"
   +info.map(function(r){return "<tr><th>"+r[0]+"</th><td>"+r[1]+"</td></tr>";}).join("")
   +"</tbody></table></aside>";
@@ -39592,7 +39645,7 @@ function kgWikiPageHTML(ev){
   +'<section id="kg-wiki-overview"><h3>概要</h3>'
   +(linkBtns?'<div class="link-row">'+linkBtns+"</div>":"")
   +kgTicketSaleHTML(ev)
-  +(imgs.length>1?'<div class="kg-wiki-gallery">'+imgs.map(function(u,i){return '<img src="'+esc(kgThumbUrl(u,480))+'" data-orig="'+esc(u)+'" alt="'+esc(ev.title)+' の画像'+(i+1)+'" class="lb-openable" data-wiki-img="'+i+'" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':'+i+'" data-fbmode="remove" onerror="evImgErr(this)">';}).join("")+"</div>":"")
+  +(imgs.length>1?'<div class="kg-wiki-gallery">'+imgs.map(function(u,i){return '<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(u,480))+'" data-orig="'+esc(u)+'" alt="'+esc(ev.title)+' の画像'+(i+1)+'" class="lb-openable" data-wiki-img="'+i+'" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':'+i+'" data-fbmode="remove" onerror="evImgErr(this)">';}).join("")+"</div>":"")
   +"</section>"
   +'<section id="kg-wiki-timetable"><h3>タイムテーブル</h3>'+tt+"</section>"
   +'<section id="kg-wiki-detail"><h3>詳細</h3>'+detail+"</section>"
@@ -39651,7 +39704,7 @@ function kgWikiProfilePageHTML(kind,name,embedded){
  });
  info.push(["公演数","開催予定 "+upcoming.length+"件／終了 "+past.length+"件"]);
  var infobox='<aside class="kg-wiki-infobox" aria-label="'+kindLabel+'情報">'
-  +(f.image?'<img src="'+esc(f.image)+'" alt="'+esc(name)+' の画像" loading="lazy" decoding="async" onerror="this.remove()">':"")
+  +(f.image?'<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(f.image,640))+'" data-orig="'+esc(f.image)+'" alt="'+esc(name)+' の画像" loading="lazy" decoding="async" onerror="if(!this.dataset.o){this.dataset.o=1;this.src=this.dataset.orig}else{this.remove()}">':"")
   +"<table><caption>"+esc(name)+"</caption><tbody>"
   +info.map(function(r){return "<tr><th>"+esc(r[0])+"</th><td>"+r[1]+"</td></tr>";}).join("")
   +"</tbody></table></aside>";
@@ -40263,7 +40316,7 @@ function kgStageCardHTML(ev, def, today){
   var badge=kgGenreBadge(ev, def, today);
   var org=kgGenreHeadOf(ev, def);
   var media=imgs.length
-    ? '<img src="'+esc(kgThumbUrl(imgs[0],(typeof window!=="undefined"&&window.innerWidth&&window.innerWidth<=699)?320:640))+'" alt="" loading="lazy" decoding="async">'
+    ? '<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(imgs[0],(typeof window!=="undefined"&&window.innerWidth&&window.innerWidth<=699)?320:640))+'" data-orig="'+esc(imgs[0])+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)">'
     : '<div class="stage-card-ph" style="background:'+esc(catColor(ev.category))+'"><span class="ph-cat">'+esc(ev.category||def.label)+'</span><span class="ph-sub">'+esc(fmtDate(ev.date))+'</span></div>';
   return '<button type="button" class="stage-card" data-stage-ev="'+esc(ev.id)+'" aria-label="'+esc(ev.title)+' の詳細を開く">'
     + '<span class="stage-card-media">'+media
@@ -41379,8 +41432,8 @@ function renderProfSheet(){
   var prof = kind==="artist" ? artistProfileFor(name) : kind==="venue" ? venueProfileFor(name) : organizerProfileFor(name);
   var wrapCls = kind==="artist" ? "prof-artist" : kind==="venue" ? "prof-venue" : "prof-org";
   var coverStyle="";
-  if(kind==="venue" && prof && prof.hi) coverStyle=' style="background-image:url(\''+esc(prof.hi)+'\')"';
-  if(kind==="artist" && prof && prof.av) coverStyle=' style="background-image:url(\''+esc(prof.av)+'\')"';
+  if(kind==="venue" && prof && prof.hi) coverStyle=' style="background-image:url(\''+esc(kgThumbUrl(prof.hi,1200))+'\')"';
+  if(kind==="artist" && prof && prof.av) coverStyle=' style="background-image:url(\''+esc(kgThumbUrl(prof.av,800))+'\')"';
   var ava="";
   if(kind==="artist" && prof && prof.av) ava='<img class="prof-ava-ph ps-ava" style="padding:0;object-fit:cover" src="'+esc(prof.av)+'" alt="" onerror="this.style.display=\'none\'">';
   else ava='<span class="prof-ava-ph ps-ava" style="background:'+(kind==="artist"?"var(--oshi)":kind==="venue"?"var(--gold)":"var(--accent)")+'">'+esc(String(name).slice(0,1))+'</span>';
@@ -41481,7 +41534,7 @@ function renderProfSheet(){
 function psPostHTML(ev, idx){
   var imgs = eventImageList(ev);
   var media = imgs.length
-    ? '<span class="ps-post-media"><img src="' + esc(kgThumbUrl(imgs[0],640)) + '" data-orig="' + esc(imgs[0]) + '" alt="" loading="lazy" decoding="async" data-fbk="' + esc(ev.id) + ':0" data-fbmode="remove" onerror="evImgErr(this)"></span>'
+    ? '<span class="ps-post-media"><img referrerpolicy="no-referrer" src="' + esc(kgThumbUrl(imgs[0],640)) + '" data-orig="' + esc(imgs[0]) + '" alt="" loading="lazy" decoding="async" data-fbk="' + esc(ev.id) + ':0" data-fbmode="remove" onerror="evImgErr(this)"></span>'
     : '<span class="ps-post-media noimg" style="background:' + catColor(ev.category) + '"><span>' + esc(ev.category || "イベント") + '</span></span>';
   return '<button type="button" class="ps-post" data-ps-ev="' + idx + '">'
     + media
@@ -42348,7 +42401,7 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1231"></script>
+<script src="account.js?v=1232"></script>
 <script src="editor-config.js?v=1197"></script>
 <script src="./pwa-ui.js"></script>
 <script>
@@ -42395,10 +42448,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1231"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1232"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1231"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1232"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
@@ -42529,7 +42582,7 @@ function curatedRender(sh, slug){
     if(!curatedRows || !curatedRows.length) h+='<p style="color:var(--muted)">まだまとめページがありません。</p>';
     (curatedRows||[]).forEach(function(pg){
       h+='<div style="border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0;cursor:pointer" data-cur-open="'+esc(pg.slug)+'">'
-        +(pg.image? '<img src="'+esc(pg.image)+'" alt="" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px">' : '')
+        +(pg.image? '<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(pg.image,800))+'" data-orig="'+esc(pg.image)+'" alt="" loading="lazy" decoding="async" onerror="if(!this.dataset.o){this.dataset.o=1;this.src=this.dataset.orig}else{this.remove()}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px">' : '')
         +'<div style="font-size:12px;color:var(--muted);margin-top:6px">'+esc(pg.kind||"まとめ")+'</div>'
         +'<div style="font-size:18px;font-weight:800">'+esc(pg.title)+'</div>'
         +(pg.catch? '<div style="font-size:14px;margin-top:2px">'+esc(pg.catch)+'</div>' : '')
@@ -42543,7 +42596,7 @@ function curatedRender(sh, slug){
       h+='<div style="font-size:12px;color:var(--muted);margin-top:14px">'+esc(pg.kind||"まとめ")+'</div>'
         +'<h2 style="margin:2px 0 4px;font-size:26px">'+esc(pg.title)+'</h2>'
         +(pg.catch? '<p style="font-size:16px;margin:0 0 10px">'+esc(pg.catch)+'</p>' : '')
-        +(pg.image? '<img src="'+esc(pg.image)+'" alt="" style="width:100%;max-height:360px;object-fit:cover;border-radius:14px">' : '')
+        +(pg.image? '<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(pg.image,1200))+'" data-orig="'+esc(pg.image)+'" alt="" decoding="async" fetchpriority="high" onerror="if(!this.dataset.o){this.dataset.o=1;this.src=this.dataset.orig}else{this.remove()}" style="width:100%;max-height:360px;object-fit:cover;border-radius:14px">' : '')
         +(pg.desc? '<p style="white-space:pre-wrap;line-height:1.8">'+esc(pg.desc)+'</p>' : '');
       String(pg.sections||"").split(/\n##\s*/).filter(Boolean).forEach(function(sec){
         var lines=sec.split("\n");
@@ -42555,7 +42608,7 @@ function curatedRender(sh, slug){
       function evRow(ev){
         var rows=[['日程',ev.date+(ev.dateEnd&&ev.dateEnd!==ev.date?'〜'+ev.dateEnd:'')],['開場 / 開演',ev.timeLabel||''],['料金',ev.price||''],['出演者',ev.performers||''],['主催',ev.organizerName||''],['会場',ev.venue||''],['アクセス',ev.access||ev.area||''],['注意事項',ev.note||ev.notes||'']].filter(function(r){return r[1];});
         return '<div style="border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0;cursor:pointer" data-cur-ev="'+esc(String(ev.id))+'">'
-          +(ev.imageUrl?'<img src="'+esc(ev.imageUrl)+'" alt="" style="width:100%;max-height:240px;object-fit:cover;border-radius:10px;margin-bottom:8px">':'')
+          +(ev.imageUrl?'<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(ev.imageUrl,640))+'" data-orig="'+esc(ev.imageUrl)+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(String(ev.id))+':0" data-fbmode="remove" onerror="evImgErr(this)" style="width:100%;max-height:240px;object-fit:cover;border-radius:10px;margin-bottom:8px">':'')
           +'<div style="font-size:17px;font-weight:800">'+esc(ev.title)+'</div>'
           +rows.map(function(r){ return '<div style="display:flex;gap:10px;font-size:13.5px;margin-top:4px"><span style="color:var(--muted);min-width:84px">'+r[0]+'</span><span>'+esc(r[1])+'</span></div>'; }).join('')
           +'<div style="margin-top:8px;font-weight:800;color:var(--accent)">LIVE UP ›</div></div>';

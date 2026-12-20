@@ -10,7 +10,7 @@
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v1231';
+var CACHE_NAME=CACHE_PREFIX+'v1232';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
@@ -125,7 +125,18 @@ self.addEventListener('activate',function(event){
 });
 
 var IMG_CACHE='kg-event-guide-imgcache-v1';
-var IMG_HOSTS=['www.notion.so','notion.so','storage.googleapis.com','pbs.twimg.com','prod-files-secure.s3.us-west-2.amazonaws.com','n2007osakadensi-art.github.io','cdn.jsdelivr.net','drive.google.com','lh3.googleusercontent.com','d13rtcers002cb.cloudfront.net','cdn.funity.live'];
+var IMG_HOSTS=['www.notion.so','notion.so','storage.googleapis.com','pbs.twimg.com','prod-files-secure.s3.us-west-2.amazonaws.com','n2007osakadensi-art.github.io','cdn.jsdelivr.net','drive.google.com','drive.usercontent.google.com','lh3.googleusercontent.com','d13rtcers002cb.cloudfront.net','cdn.funity.live','prcdn.freetls.fastly.net','i.ytimg.com','images.unsplash.com','raw.githubusercontent.com','images.microcms-assets.io','cdn.sanity.io','images.ctfassets.net','cdn.shopify.com'];
+/* lh4/lh5等のgoogleusercontent、WordPress.com系はサブドメインが
+   変わるため接尾辞で受ける（v1232） */
+var IMG_HOST_SUFFIXES=['.googleusercontent.com','.files.wordpress.com','.wp.com'];
+function isImgHost(hostname){
+  if(IMG_HOSTS.indexOf(hostname)>=0)return true;
+  for(var i=0;i<IMG_HOST_SUFFIXES.length;i++){
+    var suf=IMG_HOST_SUFFIXES[i];
+    if(hostname.length>suf.length&&hostname.slice(-suf.length)===suf)return true;
+  }
+  return false;
+}
 var imgTrimBusy=false;
 var imgTrimLast=0;
 function trimImgCache(cache){
@@ -175,10 +186,20 @@ self.addEventListener('fetch',function(event){
   var url=new URL(request.url);
   /* イベント画像（既知の画像ホストのみ）: 一度表示した画像を端末に残し、
      オフラインでも見られるようにする。容量の上限として古いものから消す */
-  if(request.destination==='image'&&url.origin!==self.location.origin&&IMG_HOSTS.indexOf(url.hostname)>=0){
+  if(request.destination==='image'&&url.origin!==self.location.origin&&isImgHost(url.hostname)){
     event.respondWith((async function(){
       var cache=await caches.open(IMG_CACHE);
-      var hit=await cache.match(request);
+      /* kgretry付きは失敗後の取り直し（v1232）: 保存済みを返さず
+         ネットワークで取り直し、成功したら kgretry を外した正規URLの
+         保存を置き換える。取り直しURLのまま保存すると重複が溜まる */
+      var isRetry=url.searchParams.has('kgretry');
+      var cacheKey=request;
+      if(isRetry){
+        var cu=new URL(request.url);
+        cu.searchParams.delete('kgretry');
+        cacheKey=cu.href;
+      }
+      var hit=isRetry?null:await cache.match(request);
       if(hit){
         /* 差し替え反映（v615）: キャッシュを即返しつつ裏で取り直し、
            次に表示するときは新しい画像にする。従来はキャッシュ優先のみで、
@@ -195,7 +216,7 @@ self.addEventListener('fetch',function(event){
       try{
         var resp=await fetch(request);
         if(resp&&(resp.status===200||resp.type==='opaque')){
-          try{ await cache.put(request,resp.clone()); trimImgCache(cache); }catch(ignore){}
+          try{ await cache.put(cacheKey,resp.clone()); trimImgCache(cache); }catch(ignore){}
         }
         return resp;
       }catch(e){

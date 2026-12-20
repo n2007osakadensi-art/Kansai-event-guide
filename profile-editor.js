@@ -51,6 +51,7 @@
   document.body.appendChild(ov);
   function $(id) { return ov.querySelector('#' + id); }
   function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
+  function thumbUrl(u, w) { try { return (typeof kgThumbUrl === 'function') ? kgThumbUrl(u, w) : u; } catch (_) { return u; } }
   function field(label, id, val, area) {
     if (area) return '<label for="' + id + '">' + label + '</label><textarea id="' + id + '">' + esc(val) + '</textarea>';
     return '<label for="' + id + '">' + label + '</label><input id="' + id + '" type="text" value="' + esc(val) + '">';
@@ -144,7 +145,7 @@
   }
   function imgWidgetHTML(id, label, curUrl, allowSNS, round) {
     var h = '<label>' + label + '</label><div class="kp-img" data-imgbox="' + id + '">';
-    if (curUrl) h += '<img class="kp-img-prev ' + (round ? 'round' : 'wide') + '" data-imgprev src="' + esc(curUrl) + '" alt="">';
+    if (curUrl) h += '<img referrerpolicy="no-referrer" class="kp-img-prev ' + (round ? 'round' : 'wide') + '" data-imgprev src="' + esc(thumbUrl(curUrl, round ? 160 : 640)) + '" data-orig="' + esc(curUrl) + '" alt="" decoding="async" onerror="if(!this.dataset.o){this.dataset.o=1;this.src=this.dataset.orig}">';
     else h += '<p class="kp-img-state" style="margin-top:0">現在、画像は設定されていません。</p>';
     h += '<input type="text" data-imgurl placeholder="画像のURLを貼る">'
       + '<div class="kp-img-btns">'
