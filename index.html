@@ -3402,7 +3402,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1232';
+  window.__kgShell='v1236';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -7693,7 +7693,7 @@ function cardHTML(ev){
   var oshi=hasOshi(ev);
   var mediaList = eventImageList(ev);
   var media = mediaList.length
-    ? '<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(mediaList[0],640))+'" data-orig="'+esc(mediaList[0])+'" alt="'+esc(ev.title)+' のフライヤー画像" loading="lazy" decoding="async" data-fallback="1" data-fbk="'+esc(ev.id)+':0" data-fbmode="card" onerror="evImgErr(this)" onload="stampImgFit(this)"><div class="ph hidden" style="background:'+catColor(ev.category)+'"><div class="ph-cat">'+catIcon(ev.category,24)+esc(ev.category||"イベント")+'</div><div class="ph-sub">'+esc(fmtDate(ev.date))+'</div></div>'
+    ? '<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(mediaList[0],400))+'" data-orig="'+esc(mediaList[0])+'" alt="'+esc(ev.title)+' のフライヤー画像" loading="lazy" decoding="async" data-fallback="1" data-fbk="'+esc(ev.id)+':0" data-fbmode="card" onerror="evImgErr(this)" onload="stampImgFit(this)"><div class="ph hidden" style="background:'+catColor(ev.category)+'"><div class="ph-cat">'+catIcon(ev.category,24)+esc(ev.category||"イベント")+'</div><div class="ph-sub">'+esc(fmtDate(ev.date))+'</div></div>'
     : '<div class="ph" style="background:'+catColor(ev.category)+'"><div class="ph-cat">'+catIcon(ev.category,24)+esc(ev.category||"イベント")+'</div><div class="ph-sub">'+esc(fmtDate(ev.date))+'</div></div>';
   var ended=isEnded(ev), ongoing=isOngoing(ev), longRun=isLongRun(ev);
   var nextPerf=perfNextText(ev);
@@ -10558,15 +10558,18 @@ function kgFabMenuRender(){
       if(kgNowStartBlocked(_ev)) return '<button type="button" disabled style="opacity:.45">押し・巻き（開始前）</button>';
       if(!_ev) return '<button type="button" data-fab-act="nowstart">押し・巻き</button>';
       var _act=(window.kgNowActive?window.kgNowActive(_ev.id):[]);
+      var _cand=(window.kgNowCandidates?window.kgNowCandidates(_ev):[]);
       if(_act.length){
+        var _actStages=_act.map(function(o){return o.stage||"";});
+        /* 複数ステージ（v1234）: 1ステージが修正中でも、他ステージの
+           オンタイム候補を隠さない。各ステージ1ボタンだけ。 */
         return _act.map(function(o){
           var st=o.stage||"", enc=encodeURIComponent(st), pre=st?esc(st)+"：":"";
-          /* 押し・巻きは1ボタンだけ（2026-12-19 Kota訂正）。±1分や別置きの
-             戻すボタンは置かず、押下時の逆算で状態を変える。 */
           return '<button type="button" style="white-space:normal;overflow-wrap:anywhere" data-fab-act="nowstart" data-now-stage="'+enc+'">'+pre+esc(window.kgNowLabel?window.kgNowLabel(o):"押し・巻き修正中")+'</button>';
+        }).join("")+_cand.filter(function(c){return _actStages.indexOf(c.stage||"")<0;}).map(function(c){
+          return '<button type="button" style="white-space:normal;overflow-wrap:anywhere" data-fab-act="nowstart" data-now-stage="'+encodeURIComponent(c.stage||"")+'">'+esc(c.stage||"メイン")+'：'+esc(window.kgNowOnTimeLabel?window.kgNowOnTimeLabel(c.slot):"押し・巻き（オンタイム／ずれ0）")+'</button>';
         }).join("");
       }
-      var _cand=(window.kgNowCandidates?window.kgNowCandidates(_ev):[]);
       if(_cand.length>1){
         return _cand.map(function(c){ return '<button type="button" style="white-space:normal;overflow-wrap:anywhere" data-fab-act="nowstart" data-now-stage="'+encodeURIComponent(c.stage||"")+'">'+esc(c.stage||"メイン")+'：'+esc(window.kgNowOnTimeLabel?window.kgNowOnTimeLabel(c.slot):"押し・巻き（オンタイム／ずれ0）")+'</button>'; }).join("");
       }
@@ -11251,7 +11254,7 @@ function kgPickRender(q){
       var info=ttNowSlots(_evNow);
       if(line){
         var main=(typeof ttNowLineText==="function")
-          ? (info.list.length ? ttNowLineText(info).replace('ただいま出演中','現在の出番')
+          ? (info.list.length ? ttNowLineText(info).replace('ただいま出演中','現在の出番')+((info.nextList&&info.nextList.length)?'／次：'+info.nextList.map(function(x){return ttNowSlotText(x,false);}).join('／'):'')
              : (info.next ? ((info.started?'次の出番：':'イベント開始まで：')+ttNowSlotText(info.next,false)) : '現在の出番：—'))
           : "";
         var rowsSig=Object.keys(info.rows||{}).sort().join(",");
@@ -11275,6 +11278,22 @@ function kgPickRender(q){
       });
     }catch(e){}
   };
+  /* v1234: 現在の出番・見えない時間調整の送信先。既定は本体GAS。
+     小さい専用GAS(kg-now-fast)を別プロジェクトで公開したら、そのURLを
+     window.KG_NOW_ENDPOINT か localStorage kg_now_endpoint_v1 に入れるだけで
+     切り替わる。本体GASは7,800行級で、doGetだけでも入口に5〜6秒かかる
+     実測のため、押し・巻きだけを小さいプロジェクトへ切り離すのが本命。 */
+  window.kgNowGasUrl=function(){
+    try{
+      var u=window.KG_NOW_ENDPOINT||localStorage.getItem('kg_now_endpoint_v1')||'';
+      if(/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(u)) return u;
+      if(/^https:\/[A-Za-z0-9.-]+\.workers\.dev\/?$/.test(u)) return u.replace(/\/$/,'');
+    }catch(e){}
+    return "https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec";
+  };
+  window.kgNowIsFastEndpoint=function(){
+    return /\.workers\.dev$/.test(window.kgNowGasUrl()) || !!window.__kgNowFast;
+  };
   window.kgNowSave=function(list, opts){
     opts=opts||{};
     var allDeletedKeys=opts.deletedKeys||[], allReplaceKeys=opts.replaceKeys||[];
@@ -11294,7 +11313,7 @@ function kgPickRender(q){
        pollが古いサーバー値で端末の押し・巻きを上書きしていた */
     try{ localStorage.setItem('kg_now_dirty_v1','1'); }catch(err){}
     try{ localStorage.setItem('kg_now_pending_v1', JSON.stringify({deletedKeys:deletedKeys,replaceKeys:replaceKeys})); }catch(err){}
-    var gasUrl="https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec";
+    var gasUrl=window.kgNowGasUrl?window.kgNowGasUrl():"https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec";
     function postNow(value){
       /* 押し・巻き送信は重い同期キューに入れず、その場で1回だけ送る */
       return fetch(gasUrl,{method:"POST",headers:{"Content-Type":"text/plain"},keepalive:true,body:JSON.stringify({op:"nowset",fast:1,value:value,deletedKeys:deletedKeys,replaceKeys:replaceKeys})})
@@ -11625,6 +11644,35 @@ function kgPickRender(q){
     });
     return slots;
   };
+  /* v1234: 配列行のdescRowPartsはstageを返さず、複数ステージは
+     【amHALL】演者／【1部】演者の接頭辞、見出し行、desc.stagesの
+     連結順で表される。接頭辞を落として全枠を同じ無名ステージにすると、
+     時間調整が無くても同時進行の片方だけが現在の出番から消えた。
+     現在判定・押し・巻き・終了推定で同じステージ識別を使う。 */
+  window.kgNowStagePrefix=function(act){
+    var m=String(act||"").trim().match(/^【([^】]+)】\s*(.*)$/);
+    if(!m) return {stage:"",act:String(act||"").trim()};
+    var st=m[1].trim();
+    if(!st || /^\d{4}[-/年]/.test(st) || /^\d{1,2}月\d{1,2}日/.test(st) || /^\d{1,2}\/\d{1,2}/.test(st)
+       || /^(中止|延期|物販|特典会|並行物販|並行特典会|開場|開演|終演|時間調整|調整|休憩|転換)$/.test(st)){
+      return {stage:"",act:String(act||"").trim()};
+    }
+    return {stage:st,act:m[2].trim()};
+  };
+  window.kgNowDescStageMap=function(desc){
+    var map={};
+    try{
+      var stages=(desc&&Array.isArray(desc.stages))?desc.stages:[];
+      var total=0; stages.forEach(function(st){ total+=Array.isArray(st.rows)?st.rows.length:0; });
+      if(!stages.length || total!==(desc.rows||[]).length) return map;
+      var idx=0;
+      stages.forEach(function(st){
+        var name=String((st&&st.name)||(st&&st.venue)||"").trim();
+        (st.rows||[]).forEach(function(){ if(name) map[idx]=name; idx++; });
+      });
+    }catch(e){}
+    return map;
+  };
   window.kgNowSlots=function(ev){
     var desc=null; try{ desc=parseDesc(ev&&ev.description); }catch(e){}
     if(!desc || !desc.rows) return [];
@@ -11635,19 +11683,31 @@ function kgPickRender(q){
         if(acts0 && Object.keys(acts0).length){ todayRows={}; Object.keys(acts0).forEach(function(k){ if(acts0[k].date===today) todayRows[String(k).split("@")[0]]=1; }); }
       }catch(e){}
     }
-    var slots=[], boundaries=[];
+    var slots=[], boundaries=[], headingStage="", stageMap=window.kgNowDescStageMap(desc), prevStartByStage={};
     desc.rows.forEach(function(row,i){
-      if(todayRows && !todayRows[i]) return;
       var pp=descRowParts(row); if(!pp) return;
-      var ts=rfTimesOf(pp.time); if(!ts.length) return;
-      var act=myttStripDatePrefix(((pp.label&&pp.text)?(pp.label+" "+pp.text):(pp.text||pp.label||"")).trim()).replace(/^【[^】]+】\s*/,"");
-      if(!act) return;
-      if(typeof isTtNowExcludedAct==="function" && isTtNowExcludedAct(act)){
-        var kind=window.kgNowBoundaryKind(act);
-        if(kind) boundaries.push({i:i,s:ts[0],stage:pp.stage||"",kind:kind,act:act});
+      var rawAct=myttStripDatePrefix(((pp.label&&pp.text)?(pp.label+" "+pp.text):(pp.text||pp.label||"")).trim());
+      var ts=rfTimesOf(pp.time);
+      if(!ts.length){
+        var hd=window.kgNowStagePrefix(rawAct);
+        if(hd.stage && !hd.act) headingStage=hd.stage;
         return;
       }
-      slots.push({i:i,s:ts[0],e:(ts.length>1?ts[1]:null),schedS:ts[0],schedE:(ts.length>1?ts[1]:null),act:act,time:pp.time,stage:pp.stage||""});
+      if(todayRows && !todayRows[i]) return;
+      var parsed=window.kgNowStagePrefix(rawAct);
+      var act=parsed.act.replace(/^【[^】]+】\s*/,"");
+      var stage=pp.stage||parsed.stage||stageMap[i]||headingStage||"";
+      if(!act) return;
+      var start=ts[0], end=(ts.length>1?ts[1]:null);
+      var prevStart=prevStartByStage[stage];
+      if(prevStart!=null && prevStart>=1080 && start<720){ start+=1440; if(end!=null && end<720) end+=1440; }
+      prevStartByStage[stage]=start;
+      if(typeof isTtNowExcludedAct==="function" && isTtNowExcludedAct(act)){
+        var kind=window.kgNowBoundaryKind(act);
+        if(kind) boundaries.push({i:i,s:start,stage:stage,kind:kind,act:act});
+        return;
+      }
+      slots.push({i:i,s:start,e:end,schedS:start,schedE:end,act:act,time:pp.time,stage:stage});
     });
     slots=window.kgNowDedupeSlots(slots);
     var cfgEv={};
@@ -11740,9 +11800,10 @@ function kgPickRender(q){
     slots.forEach(function(sl){ if(stages.indexOf(sl.stage||"")<0) stages.push(sl.stage||""); });
     var pref=preferredStage;
     if(pref===undefined || pref===null){
-      try{ pref=((JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}')[String(ev.id)]||{})._event||{}).stage||null; }catch(e){ pref=null; }
+      try{ var _ce=((JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}')[String(ev.id)]||{})._event||{}); pref=(Array.isArray(_ce.stages)&&_ce.stages.length)?_ce.stages:(_ce.stage||null); }catch(e){ pref=null; }
     }
-    if(pref) stages=stages.filter(function(st){ return st===pref; });
+    if(Array.isArray(pref)&&pref.length) stages=stages.filter(function(st){ return pref.indexOf(st)>=0; });
+    else if(pref) stages=stages.filter(function(st){ return st===pref; });
     var out=[];
     stages.forEach(function(stage){
       var ss=window.kgNowEffectiveSlots(ev, stage, slots, list, now);
@@ -11969,10 +12030,11 @@ function kgPickRender(q){
       var _tm=_ctl?setTimeout(function(){ _ctl.abort(); },window.__kgNowFast?20000:25000):null; /* 旧GAS nowget実測7〜10秒。8秒abortでは受信が成立しない */
       /* 19h以降は版数が変わるまで待つロングポーリング。押下でキャッシュが
          更新された瞬間に返るので、受信間隔分の待ちが無い */
-      var _pollBody=window.__kgNowFast
-        ? {op:"nowget",since:(window.__kgNowVersion==null?null:window.__kgNowVersion),wait:12000}
+      var _fastPoll=window.kgNowIsFastEndpoint&&window.kgNowIsFastEndpoint();
+      var _pollBody=_fastPoll
+        ? {op:"nowget",since:(window.__kgNowVersion==null?null:window.__kgNowVersion),wait:25000}
         : {op:"nowget"};
-      fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(_pollBody),signal:_ctl?_ctl.signal:undefined})
+      fetch(window.kgNowGasUrl(),{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(_pollBody),signal:_ctl?_ctl.signal:undefined})
         .then(function(r){ if(_tm)clearTimeout(_tm); return r.json(); })
         .then(function(j){
           window.__kgNowPollBusy=false; window.__kgNowPollCtl=null;
@@ -12026,6 +12088,10 @@ function kgPickRender(q){
     /* 自動の現在の出番は詳細を開いたままでも時刻で切り替える。
        overlay判定に閉じると、パネル/LP等で上部表示と行バッジだけ古いまま
        タイマーだけ進んだ。ttNowLineがある面では同じ判定で毎回そろえる */
+    if(_admOpen && Date.now()-(window.__kgTtAutoAt||0)>=15000 && !(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName||""))){
+      window.__kgTtAutoAt=Date.now();
+      try{ var _admP=document.getElementById("admPanel"); var _admSt=_admP?_admP.scrollTop:0; if(typeof renderTtControl==="function" && document.querySelector("[data-ttctl-start],[data-ttctl-open],[data-ttctl-filter]")){ renderTtControl(); if(_admP) _admP.scrollTop=_admSt; } }catch(e){}
+    }
     if(document.getElementById("ttNowLine") && Date.now()-(window.__kgNowAutoAt||0)>=5000){
       window.__kgNowAutoAt=Date.now();
       try{
@@ -12238,7 +12304,7 @@ function kgPickRender(q){
       var notice=txt.trim()? {eventId:String(_urgEv.id||""), text:txt.trim(), at:Date.now()} : null;
       try{ if(notice) localStorage.setItem('kg_urgent_notice_v1', JSON.stringify(notice)); else localStorage.removeItem('kg_urgent_notice_v1'); }catch(err){}
       window.__kgNowSentAt=Date.now();
-      fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"noticeset",value:notice})})
+      fetch(window.kgNowGasUrl(),{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"noticeset",value:notice})})
         .then(function(r){ if(!r.ok) throw new Error("http "+r.status); return r.json().catch(function(){ return {}; }); })
         .then(function(j){ if(j && j.ok===false) throw new Error(j.error||"保存できませんでした");
           toast(notice?"緊急のお知らせを反映しました":"緊急のお知らせを消去しました"); })
@@ -13430,7 +13496,12 @@ function evImgErr(img){
        prcdn等の間欠403や中継の混雑でも1回は粘る。署名付きURLは
        kgImgRetryUrl がクエリを足さずそのまま取り直す） */
     img.dataset.kgErrRetried="1";
-    img.style.visibility="";
+    img.style.visibility=""; img.style.display="";
+    img.addEventListener("load", function(){
+      img.style.visibility=""; img.style.display="";
+      if(mode==="card"){ var ph2=img.nextElementSibling; if(ph2) ph2.classList.add("hidden"); }
+      if(mode==="ph"){ var nx2=img.nextElementSibling; if(nx2) nx2.style.display="none"; }
+    }, {once:true});
     var src0=img.getAttribute("src");
     setTimeout(function(){ if(img.isConnected) img.src=kgImgRetryUrl(src0); }, 1200);
   } else fail();
@@ -13822,7 +13893,7 @@ function kgThumbUrl(u, w){
       var pv=w<=64?"_normal":(w<=200?"_bigger":"_400x400");
       if(/_(mini|normal|bigger|400x400)(\.\w+)(\?.*)?$/.test(s))
         return s.replace(/_(mini|normal|bigger|400x400)(\.\w+)(\?.*)?$/, pv+"$2$3");
-      return s;
+      return s.replace(/(\.\w+)(\?.*)?$/, pv+"$1$2");
     }
     var nm=w<=680?"small":(w<=1200?"medium":"large");
     return kgSetImgParam(s, "name", nm);
@@ -14725,7 +14796,7 @@ function wireCardImages(root){
   root.querySelectorAll("img[data-fallback]:not([data-kg-wired])").forEach(function(img){
     img.dataset.kgWired="1";
     img.setAttribute("data-fbmode","card");
-    img.addEventListener("error", function(){ evImgErr(img); });
+    if(!img.getAttribute("onerror")) img.addEventListener("error", function(){ evImgErr(img); });
     if(img.complete && img.naturalWidth===0 && img.src){ evImgErr(img); }
     fresh.push(img);
   });
@@ -26652,10 +26723,24 @@ window.kgTtCfgFetch=function(eventIds,force){
   if(Array.isArray(eventIds) && eventIds.length && !ids.length) return Promise.resolve(false);
   var key=ids?ids.join(","):"*";
   window.__kgTtCfgFetchAt=window.__kgTtCfgFetchAt||{};
-  if(!force && Date.now()-(window.__kgTtCfgFetchAt[key]||0)<60000) return Promise.resolve(false);
+  if(window.__kgTtCfgBusy&&window.__kgTtCfgBusy[key]) return Promise.resolve(false); /* v1234: 見えない時間調整の受信は60秒絞りをやめ、表示中は4秒間隔・同時1本まで */
+  var _ttFast=window.kgNowIsFastEndpoint&&window.kgNowIsFastEndpoint();
+  if(!force && !_ttFast && Date.now()-(window.__kgTtCfgFetchAt[key]||0)<4000) return Promise.resolve(false);
   window.__kgTtCfgFetchAt[key]=Date.now();
-  return fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(ids?{op:"ttctlget",eventIds:ids}:{op:"ttctlget"})})
+  window.__kgTtCfgBusy=window.__kgTtCfgBusy||{}; window.__kgTtCfgBusy[key]=1;
+  var _ttBody=_ttFast?{op:"ttctlget",eventIds:ids||undefined,since:(window.__kgTtVersion==null?null:window.__kgTtVersion),wait:25000}:(ids?{op:"ttctlget",eventIds:ids}:{op:"ttctlget"});
+  return fetch(window.kgNowGasUrl(),{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(_ttBody)})
     .then(function(r){return r.json();}).then(function(j){
+      if(window.__kgTtCfgBusy) delete window.__kgTtCfgBusy[key];
+      if(j&&j.fast&&j.version!=null) window.__kgTtVersion=j.version;
+      if(j&&j.unchanged){
+        /* 高速経路は再接続の空白を50msに抑える。面が閉じたら再接続しない */
+        setTimeout(function(){
+          var open=!document.hidden&&((document.getElementById("overlay")&&document.getElementById("overlay").classList.contains("open"))||document.getElementById("ttNowLine")||(document.getElementById("myttSheet")&&document.getElementById("myttSheet").classList.contains("open"))||(typeof ttfmState!=="undefined"&&ttfmState.open)||(document.getElementById("admSheet")&&document.getElementById("admSheet").classList.contains("open")));
+          if(open&&window.kgTtCfgFetch) window.kgTtCfgFetch(ids,true);
+        },50);
+        return false;
+      }
       var tv=j&&j.value; var remote=(tv&&tv.cfg&&typeof tv.cfg==='object'&&!Array.isArray(tv.cfg))?tv.cfg:null;
       if(!remote) return false;
       var local=kgTtCfgLoad(), dirty=window.kgTtCfgDirtyEvents(), changed=false;
@@ -26673,7 +26758,7 @@ window.kgTtCfgFetch=function(eventIds,force){
         try{ if(typeof renderTtfm==="function" && typeof ttfmState!=="undefined" && ttfmState.open) renderTtfm(); }catch(e){}
       }
       return changed;
-    }).catch(function(){ return false; });
+    }).catch(function(){ if(window.__kgTtCfgBusy) delete window.__kgTtCfgBusy[key]; return false; });
 };
 function kgTtAssignSave(list){
   list=(list||[]).filter(function(id){ return !(window.kgNowIsDummyId&&window.kgNowIsDummyId(id)); });
@@ -26691,9 +26776,20 @@ function kgTtAssignSave(list){
     var rn=window.__kgTtRetryN||0;
     if(rn>=8) return;
     window.__kgTtRetryN=rn+1;
-    setTimeout(function(){ try{ if(localStorage.getItem('kg_ttctl_dirty_v1')==='1') kgTtAssignSave(kgTtAssignLoad()); }catch(e){} }, [5000,10000,20000,40000][Math.min(rn,3)]);
+    setTimeout(function(){ h+='<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0">'
+ +[['all','すべて'],['running','進行中'],['today','今日'],['stage','担当ステージあり']].map(function(x){return '<button type="button" class="mini-btn" data-ttctl-filter="'+x[0]+'" style="'+(_ttView.filter===x[0]?'font-weight:900;text-decoration:underline':'')+'">'+x[1]+'</button>';}).join("")
+ +'<label style="font-size:12.5px;color:var(--muted)">並び <select data-ttctl-sort="1" style="padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"><option value="urgency"'+(_ttView.sort==="urgency"?' selected':'')+'>進行順（残り・次開始）</option><option value="date"'+(_ttView.sort==="date"?' selected':'')+'>日付順</option></select></label></div>';
+var _ttRunningRows=_ttRows.filter(function(r){return r.running;}).sort(function(a,b){return a.key-b.key;});
+if(_ttRunningRows.length){
+  h+='<div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 8px"><div style="font-weight:900;margin-bottom:6px">いま進行中（'+_ttRunningRows.length+'イベント）</div>';
+  _ttRunningRows.forEach(function(r){
+    h+='<div style="padding:6px 0;border-top:1px solid var(--line);overflow-wrap:anywhere"><strong>'+pdEsc(r.ev.title||"")+'</strong><div style="font-size:13px">現在：'+pdEsc(r.cur.map(function(x){return ttNowSlotText(x,true);}).join('／'))+'</div>'+(r.next.length?'<div style="font-size:12.5px;color:var(--muted)">次：'+pdEsc(r.next.map(function(x){return ttNowSlotText(x,false);}).join('／'))+'</div>':'')+'</div>';
+  });
+  h+='</div>';
+}
+try{ if(localStorage.getItem('kg_ttctl_dirty_v1')==='1') kgTtAssignSave(kgTtAssignLoad()); }catch(e){} }, [5000,10000,20000,40000][Math.min(rn,3)]);
   }
-  try{ fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"ttctlset",value:{assign:list,cfg:kgTtCfgLoad(),cfgEventIds:window.kgTtCfgDirtyEvents(),cfgMerge:true}}),signal:ttCtl?ttCtl.signal:undefined}).then(function(r){ if(ttTm)clearTimeout(ttTm); return r.json(); }).then(function(j){
+  try{ fetch(window.kgNowGasUrl(),{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"ttctlset",value:{assign:list,cfg:kgTtCfgLoad(),cfgEventIds:window.kgTtCfgDirtyEvents(),cfgMerge:true}}),signal:ttCtl?ttCtl.signal:undefined}).then(function(r){ if(ttTm)clearTimeout(ttTm); return r.json(); }).then(function(j){
     if(j && j.ok && JSON.stringify(kgTtAssignLoad())===sentAssign && JSON.stringify(kgTtCfgLoad())===sentCfg){ try{ localStorage.removeItem('kg_ttctl_dirty_v1'); localStorage.removeItem('kg_ttctl_dirty_events_v1'); }catch(e){} window.__kgTtRetryN=0; }
     else ttRetry();
   }).catch(function(){ if(ttTm)clearTimeout(ttTm); ttRetry(); }); }catch(e){ ttRetry(); }
@@ -26773,6 +26869,25 @@ window.kgDummyTtDelete=function(){
   return kept;
 };
 /* KG-DUMMY-TT-END */
+/* 複数イベントTT（v1234）: 担当ステージは複数持てる。旧stage文字列も読む。 */
+window.kgTtAssignedStages=function(cfgEvent){
+  var c=cfgEvent||{};
+  var a=Array.isArray(c.stages)?c.stages.filter(function(x){return x!=null&&String(x)!=="";}).map(String):[];
+  if(!a.length && c.stage) a=[String(c.stage)];
+  return a.filter(function(x,i){return a.indexOf(x)===i;});
+};
+window.kgTtMultiRows=function(events, infos, today, nowMin){
+  return (events||[]).map(function(ev,idx){
+    var info=(infos&&infos[idx])||{list:[],nextList:[]};
+    var cur=(info.list||[]).slice().sort(function(a,b){return (a.e||9999)-(b.e||9999);});
+    var nxt=(info.nextList||(info.next?[info.next]:[])).slice().sort(function(a,b){return (a.s||9999)-(b.s||9999);});
+    var running=cur.length>0;
+    var key=running? (0*100000+Math.max(0,(cur[0].e||nowMin)-nowMin))
+      : (ev.date===today && nxt.length? (100000+Math.max(0,nxt[0].s-nowMin))
+      : (200000+String(ev.date||"9999-99-99").replace(/-/g,"")*1/100+((ev.startMin==null?9999:ev.startMin)/10000)));
+    return {ev:ev,info:info,cur:cur,next:nxt,running:running,key:key};
+  });
+};
 function renderTtControl(){
 var p=document.getElementById("admPanel"); if(!p) return;
 /* 担当の取得は15秒に1回まで。再描画のたびに取得すると、担当を付け外しした直後の
@@ -26780,7 +26895,7 @@ var p=document.getElementById("admPanel"); if(!p) return;
 if(!window.__kgTtFetchAt || Date.now()-window.__kgTtFetchAt>15000){
   window.__kgTtFetchAt=Date.now();
   var ttLocalAtFetch=JSON.stringify(kgTtAssignLoad())+'|'+JSON.stringify(kgTtCfgLoad());
-  try{ fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"ttctlget"})}).then(function(r){ return r.json(); }).then(function(j){
+  try{ fetch(window.kgNowGasUrl(),{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"ttctlget"})}).then(function(r){ return r.json(); }).then(function(j){
     if(JSON.stringify(kgTtAssignLoad())+'|'+JSON.stringify(kgTtCfgLoad())!==ttLocalAtFetch){ kgTtAssignSave(kgTtAssignLoad()); return; }
     /* v1086: 未送信の担当・尺設定がある間はサーバー側で上書きせず、送り直す */
     var ttDirty=false; try{ ttDirty=localStorage.getItem('kg_ttctl_dirty_v1')==='1'; }catch(e){}
@@ -26815,6 +26930,21 @@ var searchList=q?baseList.filter(function(ev){
   return ((typeof normSearch==="function")? normSearch(hay).indexOf(qn)>=0 : hay.toLowerCase().indexOf(q.toLowerCase())>=0);
 }).sort(function(a,b){ return String(a.date||"").localeCompare(String(b.date||"")) || ((a.startMin==null?9999:a.startMin)-(b.startMin==null?9999:b.startMin)); }).slice(0,30):[];
 var list=assignedList;
+var _ttInfos=list.map(function(ev){ try{return ttNowSlots(ev)||{list:[],nextList:[]};}catch(e){return {list:[],nextList:[]};} });
+var _ttNowMin=(function(){var d=new Date();return d.getHours()*60+d.getMinutes()+d.getSeconds()/60;})();
+var _ttRows=window.kgTtMultiRows(list,_ttInfos,today,_ttNowMin);
+var _ttView={filter:"all",sort:"urgency"};
+try{ var _tv0=JSON.parse(localStorage.getItem('kg_ttctl_view_v1')||'{}'); if(_tv0&&typeof _tv0==='object') _ttView={filter:_tv0.filter||"all",sort:_tv0.sort||"urgency"}; }catch(e){}
+if(window.__kgTtView) _ttView=window.__kgTtView;
+var _ttCfgAll0=kgTtCfgLoad();
+function _ttAssignedStagesOf(ev){ return window.kgTtAssignedStages(((_ttCfgAll0[String(ev.id)]||{})._event)||{}); }
+var _ttDisplayRows=_ttRows.filter(function(r){
+  if(_ttView.filter==="running") return r.running;
+  if(_ttView.filter==="today") return r.ev.date===today || (r.ev.date<=today && today<=(r.ev.dateEnd||r.ev.date));
+  if(_ttView.filter==="stage") return _ttAssignedStagesOf(r.ev).length>0;
+  return true;
+});
+if(_ttView.sort==="urgency") _ttDisplayRows=_ttDisplayRows.slice().sort(function(a,b){return a.key-b.key || String(a.ev.date||"").localeCompare(String(b.ev.date||"")) || String(a.ev.id).localeCompare(String(b.ev.id));});
 var h='<div class="chg-head"><h3>タイムテーブル管理（担当 '+list.length+'件）</h3><button type="button" class="dc-x" data-adm-close="admSheet" aria-label="閉じる">×</button></div>';
 h+='<p class="chg-note">ボタンなしはオンタイム自動です。遅れたステージだけ「押し・巻き」を押してください。開場・開始前は押せません。見えない時間調整・終了時間・1組の尺は「タイムテーブルを見る」から事前に仕込めます。仕込みは共有され、詳細・マイTT・TTフォローの現在の出番とタイマーに効きますが、掲載タイムテーブル自体は変わりません。</p>';
 try{ if(localStorage.getItem('kg_ttctl_dirty_v1')==='1'||localStorage.getItem('kg_now_dirty_v1')==='1') h+='<p class="chg-note" style="color:#b26a00;font-weight:700">未送信の担当・尺設定／現在の出番があります（端末に保持中、復帰後に自動送信）。操作はそのまま続けられます。</p>'; }catch(e){}
@@ -26830,6 +26960,7 @@ if(assignList.length) h+='<button type="button" class="mini-btn" data-ttctl-clea
 h+='<div style="display:flex;gap:6px;margin:0 0 8px"><input type="search" id="kgTtSearch" placeholder="イベント名・会場で検索して担当に追加" value="'+pdEsc(window.__kgTtQuery||"")+'" style="flex:1;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:16px"><button type="button" class="mini-btn" data-ttctl-search="1">検索</button></div>';
 if(q){
   h+='<div style="font-weight:800;margin:6px 0">検索結果 '+searchList.length+'件</div>';
+  if(searchList.some(function(ev){return assignList.indexOf(String(ev.id))<0;})) h+='<button type="button" class="mini-btn" data-ttctl-assign-all="1">表示中をまとめて担当に追加</button> ';
   if(!searchList.length) h+='<p style="color:var(--muted)">見つかりませんでした。</p>';
   searchList.forEach(function(ev){
     var isMine2=assignList.indexOf(String(ev.id))>=0;
@@ -26837,8 +26968,9 @@ if(q){
   });
 }
 if(!list.length) h+='<p style="color:var(--muted)">担当イベントはまだありません。上の検索から追加してください。</p>';
-list.slice(0,100).forEach(function(ev){
-  var info={list:[]}; try{ info=ttNowSlots(ev)||{list:[]}; }catch(e){ info={list:[]}; }
+else if(!_ttDisplayRows.length) h+='<p style="color:var(--muted)">この絞り込みに合う担当イベントはありません。</p>';
+_ttDisplayRows.slice(0,100).forEach(function(_ttRow){
+  var ev=_ttRow.ev; var info=_ttRow.info;
   var blocked=kgNowStartBlocked(ev);
   h+='<div style="background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 8px">';
   h+='<div style="font-weight:800">'+pdEsc(ev.title||"")+'</div>';
@@ -26847,7 +26979,8 @@ list.slice(0,100).forEach(function(ev){
   var _cfgAllE={}; try{ _cfgAllE=(JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}')[String(ev.id)]||{}); }catch(e){}
   var _cfgE=_cfgAllE._event||{}; var _hiddenAdjs=Object.keys(_cfgAllE).filter(function(k){return k!=="_event"&&_cfgAllE[k]&&Number(_cfgAllE[k].adj);}).map(function(k){var v=Number(_cfgAllE[k].adj);return (v>0?"+":"")+v+"分";});
   if(info.list.length>1) h+='<div style="font-size:12.5px;color:var(--muted);margin:2px 0;overflow-wrap:anywhere">監視中（全ステージ）：'+pdEsc(info.list.map(function(x){ return ttNowSlotText(x,true); }).join('／'))+'</div>';
-  h+='<div style="font-size:12.5px;color:var(--muted);margin:2px 0 6px">仕込み：'+(_cfgE.stage?'担当ステージ '+pdEsc(_cfgE.stage):'担当ステージ未設定')+(_cfgE.end?'／終了 '+pdEsc(_cfgE.end):'')+(_cfgE.frame?'／1組 '+_cfgE.frame+'分':'')+(_hiddenAdjs.length?'／見えない時間調整 '+_hiddenAdjs.length+'件（'+pdEsc(_hiddenAdjs.join('・'))+'）':'')+'</div>';
+  if(_ttRow.next.length) h+='<div style="font-size:12.5px;color:var(--muted);margin:2px 0;overflow-wrap:anywhere">次の出番：'+pdEsc(_ttRow.next.map(function(x){ return ttNowSlotText(x,false); }).join('／'))+'</div>';
+  h+='<div style="font-size:12.5px;color:var(--muted);margin:2px 0 6px">仕込み：'+(window.kgTtAssignedStages(_cfgE).length?'担当ステージ '+pdEsc(window.kgTtAssignedStages(_cfgE).join('・')):'担当ステージ未設定')+(_cfgE.end?'／終了 '+pdEsc(_cfgE.end):'')+(_cfgE.frame?'／1組 '+_cfgE.frame+'分':'')+(_hiddenAdjs.length?'／見えない時間調整 '+_hiddenAdjs.length+'件（'+pdEsc(_hiddenAdjs.join('・'))+'）':'')+'</div>';
   var isMine=assignList.indexOf(String(ev.id))>=0;
   var isDummy=!!(window.kgNowIsDummyId&&window.kgNowIsDummyId(ev.id));
   if(isDummy) h+='<div style="font-size:12.5px;color:var(--muted);margin:2px 0 6px">ダミー専用・公開掲載なし・この端末だけ。リセット／削除は上部のボタンから。</div>';
@@ -26859,9 +26992,13 @@ list.slice(0,100).forEach(function(ev){
   if(blocked){
     h+='<button type="button" class="mini-btn" disabled style="opacity:.45">押し・巻き（開始前）</button> ';
   } else if(_actOv.length){
+    var _actStages2=_actOv.map(function(o){return o.stage||"";});
     _actOv.forEach(function(o){
       var _st=o.stage||"", _enc=encodeURIComponent(_st), _pre=_st?pdEsc(_st)+"：":"";
       h+='<button type="button" class="mini-btn" style="min-height:44px;white-space:normal;overflow-wrap:anywhere" data-ttctl-start="'+ev.id+'" data-ttctl-stage="'+_enc+'">'+_pre+pdEsc(window.kgNowLabel?window.kgNowLabel(o):"押し・巻き修正中")+'</button> ';
+    });
+    _candOv.filter(function(c){return _actStages2.indexOf(c.stage||"")<0;}).forEach(function(c){
+      h+='<button type="button" class="mini-btn" style="min-height:44px;white-space:normal;overflow-wrap:anywhere" data-ttctl-start="'+ev.id+'" data-ttctl-stage="'+encodeURIComponent(c.stage||"")+'">'+pdEsc(c.stage||"メイン")+'：'+pdEsc(window.kgNowOnTimeLabel?window.kgNowOnTimeLabel(c.slot):"押し・巻き（オンタイム／ずれ0）")+'</button> ';
     });
   } else if(_candOv.length>1){
     _candOv.forEach(function(c){
@@ -26875,6 +27012,9 @@ list.slice(0,100).forEach(function(ev){
   h+='</div>';
 });
 p.innerHTML=h;
+p.querySelectorAll("[data-ttctl-filter]").forEach(function(b){ b.onclick=function(){ var v={filter:b.getAttribute("data-ttctl-filter"),sort:_ttView.sort}; window.__kgTtView=v; try{localStorage.setItem('kg_ttctl_view_v1',JSON.stringify(v));}catch(e){} renderTtControl(); }; });
+var _sortSel=p.querySelector("[data-ttctl-sort]"); if(_sortSel) _sortSel.onchange=function(){ var v={filter:_ttView.filter,sort:_sortSel.value}; window.__kgTtView=v; try{localStorage.setItem('kg_ttctl_view_v1',JSON.stringify(v));}catch(e){} renderTtControl(); };
+var _assignAll=p.querySelector("[data-ttctl-assign-all]"); if(_assignAll) _assignAll.onclick=function(){ var al=kgTtAssignLoad(), added=0; searchList.forEach(function(ev){ if(al.indexOf(String(ev.id))<0){al.push(String(ev.id));added++;} }); kgTtAssignSave(al); toast(added?added+"件を担当に追加しました":"追加できるイベントはありませんでした"); renderTtControl(); };
 var db=p.querySelector("[data-ttctl-dummy]"); if(db) db.onclick=function(){
   var dummies=window.kgDummyTtCreate(new Date());
   toast("ダミー2件を作りました（15分枠・20分枠／"+dummies[0].timeLabel.replace("開演","")+"開始・10時間）");
@@ -26938,7 +27078,7 @@ p.querySelectorAll("[data-ttctl-tt]").forEach(function(b){ b.onclick=function(){
   var hh='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-size:12px;color:var(--muted)"><label>終了時間<input type="time" data-ttcfg-end="1" value="'+(cfgEv0.end||"")+'" style="padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"></label><label>1組の尺<input type="number" min="1" max="240" data-ttcfg-evframe="1" value="'+(cfgEv0.frame||"")+'" placeholder="分" style="width:60px;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"></label><span>事前仕込み用・共有されます・詳細TTは変えません</span></div>';
   hh+='<div style="display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:8px">';
   order.forEach(function(st){
-    hh+='<div style="min-width:85%;scroll-snap-align:start;border:1px solid var(--line);border-radius:10px;padding:8px"><div style="font-weight:800;margin-bottom:6px">'+pdEsc(st)+' <button type="button" class="mini-btn" data-ttcfg-stage="'+pdEsc(st)+'">'+(((cfgEv0.stage||'')===st)?'✓ 担当ステージ':'担当ステージにする')+'</button></div>';
+    hh+='<div style="min-width:85%;scroll-snap-align:start;border:1px solid var(--line);border-radius:10px;padding:8px"><div style="font-weight:800;margin-bottom:6px">'+pdEsc(st)+' <button type="button" class="mini-btn" data-ttcfg-stage="'+pdEsc(st)+'">'+(window.kgTtAssignedStages(cfgEv0).indexOf(st)>=0?'✓ 担当ステージ（外す）':'担当ステージに追加')+'</button></div>';
     var cfgEv2={}; try{ cfgEv2=(JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}')[id]||{}); }catch(e){}
     stages[st].forEach(function(o){ var r=o.r; var c=cfgEv2[o.i]||{}; hh+='<div style="padding:6px 0;border-bottom:1px solid var(--line);font-size:13px"><div style="display:flex;gap:8px"><span style="white-space:nowrap;color:var(--muted)">'+pdEsc(r[0]||"")+'</span><span>'+pdEsc(String(r[1]||"").replace(/^【[^】]+】/,""))+'</span></div><div style="display:flex;gap:6px;align-items:center;margin-top:4px;font-size:12px;color:var(--muted)"><label>尺<input type="number" min="1" max="240" data-ttcfg-frame="'+o.i+'" value="'+(c.frame||"")+'" placeholder="分" style="width:56px;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"></label><label>見えない時間調整（この枠の開始前）<input type="number" min="-120" max="120" data-ttcfg-adj="'+o.i+'" value="'+(c.adj||"")+'" placeholder="±分" style="width:56px;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"></label><span>掲載TTには出ません</span></div></div>'; });
     hh+='</div>';
@@ -26947,7 +27087,7 @@ p.querySelectorAll("[data-ttctl-tt]").forEach(function(b){ b.onclick=function(){
   if(order.length>1) hh+='<div style="font-size:12px;color:var(--muted);margin-top:4px">横にスライドでステージを切り替えられます</div>';
   body.innerHTML=hh||'<p style="color:var(--muted)">タイムテーブルがありません。</p>';
   body.style.display="block";
-  body.querySelectorAll("[data-ttcfg-stage]").forEach(function(b){ b.onclick=function(){ var all={}; try{ all=JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}'); }catch(e){} if(!all[id]) all[id]={}; if(!all[id]._event) all[id]._event={}; all[id]._event.stage=b.getAttribute("data-ttcfg-stage"); window.kgTtCfgSave(all,id); toast("担当ステージを設定しました"); renderTtControl(); }; });
+  body.querySelectorAll("[data-ttcfg-stage]").forEach(function(b){ b.onclick=function(){ var all={}; try{ all=JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}'); }catch(e){} if(!all[id]) all[id]={}; if(!all[id]._event) all[id]._event={}; var stages=window.kgTtAssignedStages(all[id]._event), st=b.getAttribute("data-ttcfg-stage"), ix=stages.indexOf(st); if(ix>=0) stages.splice(ix,1); else stages.push(st); all[id]._event.stages=stages; if(stages.length) all[id]._event.stage=stages[0]; else delete all[id]._event.stage; window.kgTtCfgSave(all,id); toast(stages.length?"担当ステージ："+stages.join("・"):"担当ステージを外しました"); renderTtControl(); }; });
   body.querySelectorAll("[data-ttcfg-end],[data-ttcfg-evframe]").forEach(function(inp){ inp.onchange=function(){ var all={}; try{ all=JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}'); }catch(e){} if(!all[id]) all[id]={}; if(!all[id]._event) all[id]._event={}; if(inp.hasAttribute("data-ttcfg-end")) all[id]._event.end=inp.value; else { var v2=parseInt(inp.value,10); if(isNaN(v2)) delete all[id]._event.frame; else all[id]._event.frame=v2; } window.kgTtCfgSave(all,id); toast("事前設定を保存しました（詳細は変更なし・共有されます）"); }; });
   body.querySelectorAll("[data-ttcfg-frame],[data-ttcfg-adj]").forEach(function(inp){ inp.onchange=function(){ var all={}; try{ all=JSON.parse(localStorage.getItem('kg_tt_slot_cfg_v1')||'{}'); }catch(e){} if(!all[id]) all[id]={}; var ri2=inp.getAttribute("data-ttcfg-frame")||inp.getAttribute("data-ttcfg-adj"); if(!all[id][ri2]) all[id][ri2]={}; var key=inp.hasAttribute("data-ttcfg-frame")?"frame":"adj"; var v=parseInt(inp.value,10); if(isNaN(v)||v===0) delete all[id][ri2][key]; else all[id][ri2][key]=v; window.kgTtCfgSave(all,id); toast("タイムテーブル管理に保存しました（詳細は変更なし・共有されます）"); }; });
 }; });
@@ -27027,7 +27167,7 @@ p.innerHTML=h;
 var gb=p.querySelector("[data-debug-gas]");
 if(gb) gb.onclick=function(){
   var el=document.getElementById("dbgGas"); el.textContent="GAS接続：確認中…";
-  fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"nowget"})})
+  fetch(window.kgNowGasUrl(),{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({op:"nowget"})})
     .then(function(r){ return r.json(); })
     .then(function(j){ var jv=(j&&j.value)?(Array.isArray(j.value)?j.value:[j.value]):[]; el.textContent="GAS接続：OK（現在の出番の保存="+(jv.length?jv.map(function(o){ return "イベントID "+o.eventId; }).join("、"):"なし")+"）"; })
     .catch(function(){ el.innerHTML='<span style="color:#d32f2f">GAS接続：応答なし。GAS貼り替えが済んでいない可能性があります</span>'; });
@@ -28363,14 +28503,14 @@ function ttfNowNext(ev){
   var cur=info.list.length? {name:info.list[0].act, s:info.list[0].s, e:info.list[0].e, slot:info.list[0]} : null;
   var nxt=info.next? {name:info.next.act, s:info.next.s, e:info.next.e, slot:info.next} : null;
   if(!cur && !nxt) return null;
-  return {cur:cur, nxt:nxt};
+  return {cur:cur, nxt:nxt, curList:info.list||[], nextList:info.nextList||[]};
 }
 function ttfRowHTML(ev){
   var today=todayStr();
   var isToday=ev.date<=today && today<=(ev.dateEnd||ev.date);
   var nn=isToday? ttfNowNext(ev): null;
   var line;
-  if(nn && nn.cur) line='<span class="ttf-now">現在：'+esc(ttNowSlotText(nn.cur.slot,true))+'</span>';
+  if(nn && nn.cur) line='<span class="ttf-now">現在：'+esc((nn.curList||[nn.cur.slot]).map(function(x){return ttNowSlotText(x,true);}).join('／'))+'</span>'+((nn.nextList&&nn.nextList.length)?'<span> 次：'+esc(nn.nextList.map(function(x){return ttNowSlotText(x,false);}).join('／'))+'</span>':'');
   else if(nn && nn.nxt) line='<span>次：'+esc(ttNowSlotText(nn.nxt.slot,false))+'</span>';
   else if(isToday) line='<span>本日のタイムテーブル</span>';
   else line='<span>'+esc(fmtDate(ev.date))+'</span>';
@@ -29053,17 +29193,30 @@ function ttNowSlots(ev){
   var _rowTpl=(typeof kgTtRowCache!=="undefined"&&kgTtRowCache)?kgTtRowCache.get(desc):null;
   if(!_rowTpl){
     _rowTpl={slots:[],boundaries:[]};
+    var _headingStage="", _stageMap=(typeof window!=="undefined"&&window.kgNowDescStageMap)?window.kgNowDescStageMap(desc):{}, _prevStartByStage={};
     desc.rows.forEach(function(row, i){
       var pp=descRowParts(row);
-      var ts=rfTimesOf(pp.time); if(!ts.length) return;
-      var act=myttStripDatePrefix(((pp.label&&pp.text)?(pp.label+" "+pp.text):(pp.text||pp.label)).trim());
-      var actPlain=act.replace(/^【[^】]+】\s*/,"");
-      if(isTtNowExcludedAct(actPlain)){
-        var kind=(typeof window!=="undefined" && window.kgNowBoundaryKind)?window.kgNowBoundaryKind(actPlain):"";
-        if(kind) _rowTpl.boundaries.push({i:i,s:ts[0],stage:pp.stage||"",kind:kind,act:actPlain});
+      var rawAct=myttStripDatePrefix(((pp.label&&pp.text)?(pp.label+" "+pp.text):(pp.text||pp.label)).trim());
+      var ts=rfTimesOf(pp.time);
+      if(!ts.length){
+        var hd=(typeof window!=="undefined"&&window.kgNowStagePrefix)?window.kgNowStagePrefix(rawAct):{stage:"",act:rawAct};
+        if(hd.stage && !hd.act) _headingStage=hd.stage;
         return;
       }
-      _rowTpl.slots.push({i:i, s:ts[0], e:(ts.length>1?ts[1]:null), act:act, time:pp.time, stage:pp.stage||""});
+      var parsed=(typeof window!=="undefined"&&window.kgNowStagePrefix)?window.kgNowStagePrefix(rawAct):{stage:"",act:rawAct};
+      var act=parsed.act;
+      var actPlain=act.replace(/^【[^】]+】\s*/,"");
+      var stage=pp.stage||parsed.stage||_stageMap[i]||_headingStage||"";
+      var start=ts[0], end=(ts.length>1?ts[1]:null);
+      var _prevStart=_prevStartByStage[stage];
+      if(_prevStart!=null && _prevStart>=1080 && start<720){ start+=1440; if(end!=null && end<720) end+=1440; }
+      _prevStartByStage[stage]=start;
+      if(isTtNowExcludedAct(actPlain)){
+        var kind=(typeof window!=="undefined" && window.kgNowBoundaryKind)?window.kgNowBoundaryKind(actPlain):"";
+        if(kind) _rowTpl.boundaries.push({i:i,s:start,stage:stage,kind:kind,act:actPlain});
+        return;
+      }
+      _rowTpl.slots.push({i:i, s:start, e:end, act:actPlain, time:pp.time, stage:stage});
     });
     if(typeof kgTtRowCache!=="undefined"&&kgTtRowCache) kgTtRowCache.set(desc,_rowTpl);
   }
@@ -29217,12 +29370,22 @@ function ttNowSlots(ev){
       if(ov.row!=null && ov.row>=0 && desc.rows[ov.row]) out.rows[ov.row]=true;
     });
   }catch(e){}
-  out.started=slots.some(function(sl){ return (sl.actualStart!=null?sl.actualStart:sl.s)<=now; });
-  if(!out.list.length){
-    var nxt=null;
-    slots.forEach(function(sl){ var _as=(sl.actualStart!=null?sl.actualStart:sl.s); if(_as>now && sl.act && !isTtNowExcludedAct(sl.act) && (!nxt || _as<(nxt.actualStart!=null?nxt.actualStart:nxt.s))) nxt=sl; });
-    if(nxt) out.next={act:nxt.act, time:nxt.time, s:(nxt.actualStart!=null?nxt.actualStart:nxt.s), e:(nxt.actualEnd!=null?nxt.actualEnd:nxt.e), schedS:nxt.schedS, schedE:nxt.schedE, hiddenAdj:nxt.hiddenAdj||0, carryMin:nxt.carryMin||0, basis:(nxt.ownOverride?nxt.ownOverride.basis||"":""), own:!!nxt.ownOverride, stage:nxt.stage};
-  }
+  out.started=slots.some(function(sl){ return (!todayRows || todayRows[sl.i]) && (sl.actualStart!=null?sl.actualStart:sl.s)<=now; });
+  /* 複数イベント／複数ステージ（v1234）: 現在がある間も、ステージごとの
+     次枠を保持する。転換・休憩・物販等の除外行は次枠にしない。 */
+  out.nextList=[];
+  var _nextByStage={};
+  slots.forEach(function(sl){
+    if(todayRows && !todayRows[sl.i]) return;
+    var _as=(sl.actualStart!=null?sl.actualStart:sl.s);
+    if(_as<=now || !sl.act || isTtNowExcludedAct(sl.act)) return;
+    var _st2=sl.stage||"";
+    if(!_nextByStage[_st2] || _as<_nextByStage[_st2].s){
+      _nextByStage[_st2]={act:sl.act, time:sl.time, row:sl.i, s:_as, e:(sl.actualEnd!=null?sl.actualEnd:sl.e), schedS:sl.schedS, schedE:sl.schedE, hiddenAdj:sl.hiddenAdj||0, carryMin:sl.carryMin||0, basis:(sl.ownOverride?sl.ownOverride.basis||"":""), own:!!sl.ownOverride, stage:sl.stage};
+    }
+  });
+  out.nextList=Object.keys(_nextByStage).map(function(k){return _nextByStage[k];}).sort(function(a,b){return a.s-b.s || String(a.stage||"").localeCompare(String(b.stage||""));});
+  out.next=out.nextList[0]||null;
   return out;
 }
 function ttNowSlotText(x, withRemaining){
@@ -29262,7 +29425,7 @@ function ttNowTimerText(info){
 function ttNowLineHTML(ev, info){
   info=info||ttNowSlots(ev);
   var main=info.list.length
-    ? ttNowLineText(info).replace('ただいま出演中','現在の出番')
+    ? ttNowLineText(info).replace('ただいま出演中','現在の出番')+((info.nextList&&info.nextList.length)?'／次：'+info.nextList.map(function(x){return ttNowSlotText(x,false);}).join('／'):'')
     : (info.next ? ((info.started?'次の出番：':'イベント開始まで：')+ttNowSlotText(info.next,false)) : '現在の出番：—');
   return '<div class="tt-now-line on" id="ttNowLine" data-ev-id="'+esc(String(ev.id))+'">'
     +esc(main)+' <span id="kgTtTimer">'+esc(ttNowTimerText(info))+'</span></div>';
@@ -32515,7 +32678,7 @@ function sgCardHTML(ev, opts){
   opts=opts||{};
   var sgList = eventImageList(ev);
   var media = sgList.length
-    ? '<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(sgList[0],640))+'" data-orig="'+esc(sgList[0])+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':0" data-fbmode="ph" onerror="evImgErr(this)"><div class="sg-ph" style="display:none;background:'+catColor(ev.category)+'"><span>'+esc(ev.category||"イベント")+'</span></div>'
+    ? '<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(sgList[0],400))+'" data-orig="'+esc(sgList[0])+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':0" data-fbmode="ph" onerror="evImgErr(this)"><div class="sg-ph" style="display:none;background:'+catColor(ev.category)+'"><span>'+esc(ev.category||"イベント")+'</span></div>'
     : '<div class="sg-ph" style="background:'+catColor(ev.category)+'"><span>'+esc(ev.category||"イベント")+'</span></div>';
   var metric="";
   if(opts.metric){
@@ -33346,7 +33509,7 @@ function tlChipsHTML(ev){
 function tlMediaHTML(ev){
   var ph='<span>'+esc(ev.category||"イベント")+'</span>';
   var tlImgs=eventImageList(ev);
-  if(tlImgs.length) return '<div class="tl-media noimg" style="background:'+catColor(ev.category)+'">'+ph+'<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(tlImgs[0],800))+'" data-orig="'+esc(tlImgs[0])+'" alt="" loading="lazy" decoding="async" draggable="false" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)"></div>';
+  if(tlImgs.length) return '<div class="tl-media noimg" style="background:'+catColor(ev.category)+'">'+ph+'<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(tlImgs[0],640))+'" data-orig="'+esc(tlImgs[0])+'" alt="" loading="lazy" decoding="async" draggable="false" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)"></div>';
   return '<div class="tl-media noimg" style="background:'+catColor(ev.category)+'">'+ph+'</div>';
 }
 /* カードからアーティスト／会場／主催のプロフィールへ入る導線（v89） */
@@ -40023,7 +40186,9 @@ function kgLpGalSet(wrap, idx){
   kgLpGalState={id:String(ev.id), idx:idx};
   var img=wrap.querySelector("img.lb-openable");
   if(img){
-    img.src=kgDriveDisp(imgs[idx]);
+    delete img.dataset.fbTried; delete img.dataset.kgThumbRetried; delete img.dataset.kgErrRetried; delete img.dataset.fbWait;
+    img.style.visibility=""; img.style.display="";
+    img.src=kgThumbUrl(imgs[idx],1200);
     img.setAttribute("data-orig", imgs[idx]);
     img.setAttribute("data-fbk", String(ev.id)+":"+idx);
     img.alt=ev.title+" のフライヤー画像"+(imgs.length>1? "（"+(idx+1)+"枚目）" : "");
@@ -40316,7 +40481,7 @@ function kgStageCardHTML(ev, def, today){
   var badge=kgGenreBadge(ev, def, today);
   var org=kgGenreHeadOf(ev, def);
   var media=imgs.length
-    ? '<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(imgs[0],(typeof window!=="undefined"&&window.innerWidth&&window.innerWidth<=699)?320:640))+'" data-orig="'+esc(imgs[0])+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)">'
+    ? '<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(imgs[0],(typeof window!=="undefined"&&window.innerWidth&&window.innerWidth<=699)?320:400))+'" data-orig="'+esc(imgs[0])+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(ev.id)+':0" data-fbmode="remove" onerror="evImgErr(this)">'
     : '<div class="stage-card-ph" style="background:'+esc(catColor(ev.category))+'"><span class="ph-cat">'+esc(ev.category||def.label)+'</span><span class="ph-sub">'+esc(fmtDate(ev.date))+'</span></div>';
   return '<button type="button" class="stage-card" data-stage-ev="'+esc(ev.id)+'" aria-label="'+esc(ev.title)+' の詳細を開く">'
     + '<span class="stage-card-media">'+media
@@ -41534,7 +41699,7 @@ function renderProfSheet(){
 function psPostHTML(ev, idx){
   var imgs = eventImageList(ev);
   var media = imgs.length
-    ? '<span class="ps-post-media"><img referrerpolicy="no-referrer" src="' + esc(kgThumbUrl(imgs[0],640)) + '" data-orig="' + esc(imgs[0]) + '" alt="" loading="lazy" decoding="async" data-fbk="' + esc(ev.id) + ':0" data-fbmode="remove" onerror="evImgErr(this)"></span>'
+    ? '<span class="ps-post-media"><img referrerpolicy="no-referrer" src="' + esc(kgThumbUrl(imgs[0],400)) + '" data-orig="' + esc(imgs[0]) + '" alt="" loading="lazy" decoding="async" data-fbk="' + esc(ev.id) + ':0" data-fbmode="remove" onerror="evImgErr(this)"></span>'
     : '<span class="ps-post-media noimg" style="background:' + catColor(ev.category) + '"><span>' + esc(ev.category || "イベント") + '</span></span>';
   return '<button type="button" class="ps-post" data-ps-ev="' + idx + '">'
     + media
@@ -42401,7 +42566,7 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1232"></script>
+<script src="account.js?v=1236"></script>
 <script src="editor-config.js?v=1197"></script>
 <script src="./pwa-ui.js"></script>
 <script>
@@ -42448,10 +42613,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1232"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1236"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1232"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1236"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
@@ -42608,7 +42773,7 @@ function curatedRender(sh, slug){
       function evRow(ev){
         var rows=[['日程',ev.date+(ev.dateEnd&&ev.dateEnd!==ev.date?'〜'+ev.dateEnd:'')],['開場 / 開演',ev.timeLabel||''],['料金',ev.price||''],['出演者',ev.performers||''],['主催',ev.organizerName||''],['会場',ev.venue||''],['アクセス',ev.access||ev.area||''],['注意事項',ev.note||ev.notes||'']].filter(function(r){return r[1];});
         return '<div style="border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0;cursor:pointer" data-cur-ev="'+esc(String(ev.id))+'">'
-          +(ev.imageUrl?'<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(ev.imageUrl,640))+'" data-orig="'+esc(ev.imageUrl)+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(String(ev.id))+':0" data-fbmode="remove" onerror="evImgErr(this)" style="width:100%;max-height:240px;object-fit:cover;border-radius:10px;margin-bottom:8px">':'')
+          +(ev.imageUrl?'<img referrerpolicy="no-referrer" src="'+esc(kgThumbUrl(ev.imageUrl,400))+'" data-orig="'+esc(ev.imageUrl)+'" alt="" loading="lazy" decoding="async" data-fbk="'+esc(String(ev.id))+':0" data-fbmode="remove" onerror="evImgErr(this)" style="width:100%;max-height:240px;object-fit:cover;border-radius:10px;margin-bottom:8px">':'')
           +'<div style="font-size:17px;font-weight:800">'+esc(ev.title)+'</div>'
           +rows.map(function(r){ return '<div style="display:flex;gap:10px;font-size:13.5px;margin-top:4px"><span style="color:var(--muted);min-width:84px">'+r[0]+'</span><span>'+esc(r[1])+'</span></div>'; }).join('')
           +'<div style="margin-top:8px;font-weight:800;color:var(--accent)">LIVE UP ›</div></div>';

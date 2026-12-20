@@ -10,7 +10,7 @@
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v1232';
+var CACHE_NAME=CACHE_PREFIX+'v1236';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
@@ -159,19 +159,20 @@ var imgRevalQueue=[];
 var imgRevalActive=0;
 function imgRevalidate(cache,request){
   return new Promise(function(resolve){
+    if(imgRevalQueue.length>=20){ resolve(); return; }
     imgRevalQueue.push({cache:cache,request:request,resolve:resolve});
     imgRevalPump();
   });
 }
 function imgRevalPump(){
-  while(imgRevalActive<2 && imgRevalQueue.length){
+  while(imgRevalActive<1 && imgRevalQueue.length){
     var job=imgRevalQueue.shift();
     imgRevalActive++;
     (async function(){
       try{
-        await new Promise(function(r){ setTimeout(r,3000); });
+        await new Promise(function(r){ setTimeout(r,10000); });
         var r2=await fetch(job.request);
-        if(r2&&(r2.status===200||r2.type==='opaque')){ await job.cache.put(job.request,r2.clone()); trimImgCache(job.cache); }
+        if(r2&&r2.status===200){ await job.cache.put(job.request,r2.clone()); trimImgCache(job.cache); }
       }catch(e){}
       imgRevalActive--;
       job.resolve();
@@ -186,7 +187,8 @@ self.addEventListener('fetch',function(event){
   var url=new URL(request.url);
   /* イベント画像（既知の画像ホストのみ）: 一度表示した画像を端末に残し、
      オフラインでも見られるようにする。容量の上限として古いものから消す */
-  if(request.destination==='image'&&url.origin!==self.location.origin&&isImgHost(url.hostname)){
+  var isSameOriginEventImage=url.origin===self.location.origin&&url.pathname.indexOf('/images/')>=0;
+  if(request.destination==='image'&&(isSameOriginEventImage||(url.origin!==self.location.origin&&isImgHost(url.hostname)))){
     event.respondWith((async function(){
       var cache=await caches.open(IMG_CACHE);
       /* kgretry付きは失敗後の取り直し（v1232）: 保存済みを返さず
@@ -207,7 +209,12 @@ self.addEventListener('fetch',function(event){
            v1114: 一覧スクロールで画像が何十枚も出るたびに全枚を裏で
            取り直すと通信とキャッシュ書き込みが競合して引っかかるため、
            同じURLはSW起動中1回だけ・同時2件まで・少し遅らせて取り直す */
-        if(!imgRevalSeen[request.url]){
+        /* v1236: 一覧サムネイル（width/name/sz付き）と同一オリジン画像は
+           裏で再取得しない。スクロールで見た画像を全部取り直すと、
+           まだ表示されていない画像の取得と回線を奪い合って間欠表示になる。
+           差し替え確認は原寸URLだけ・同時1件・10秒遅延に限定する */
+        var isThumbRequest=url.searchParams.has('width')||url.searchParams.has('name')||url.searchParams.has('sz');
+        if(!isSameOriginEventImage&&!isThumbRequest&&!imgRevalSeen[request.url]){
           imgRevalSeen[request.url]=1;
           event.waitUntil(imgRevalidate(cache,request));
         }
