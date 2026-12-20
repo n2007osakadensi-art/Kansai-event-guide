@@ -145,7 +145,7 @@
   }
   function imgWidgetHTML(id, label, curUrl, allowSNS, round) {
     var h = '<label>' + label + '</label><div class="kp-img" data-imgbox="' + id + '">';
-    if (curUrl) h += '<img referrerpolicy="no-referrer" class="kp-img-prev ' + (round ? 'round' : 'wide') + '" data-imgprev src="' + esc(thumbUrl(curUrl, round ? 160 : 640)) + '" data-orig="' + esc(curUrl) + '" alt="" decoding="async" onerror="if(!this.dataset.o){this.dataset.o=1;this.src=this.dataset.orig}">';
+    if (curUrl) h += '<img referrerpolicy="no-referrer" class="kp-img-prev ' + (round ? 'round' : 'wide') + '" data-imgprev src="' + esc(thumbUrl(curUrl, round ? 160 : 640)) + '" data-orig="' + esc(curUrl) + '" alt="" decoding="async" onerror="if(!this.dataset.o){this.dataset.o=1;this.src=this.dataset.orig}else{this.style.display=\'none\'}">';
     else h += '<p class="kp-img-state" style="margin-top:0">現在、画像は設定されていません。</p>';
     h += '<input type="text" data-imgurl placeholder="画像のURLを貼る">'
       + '<div class="kp-img-btns">'
@@ -174,7 +174,16 @@
         prev.className = 'kp-img-prev wide';
         box.insertBefore(prev, box.firstChild);
       }
-      prev.src = src;
+      if (st.mode === 'url') {
+        prev.setAttribute('referrerpolicy', 'no-referrer');
+        prev.setAttribute('decoding', 'async');
+        prev.dataset.orig = src;
+        prev.onerror = function () { if (!prev.dataset.o && prev.dataset.orig) { prev.dataset.o = '1'; prev.src = prev.dataset.orig; } else { prev.style.display = 'none'; } };
+        prev.src = (typeof kgThumbUrl === 'function') ? kgThumbUrl(src, 640) : src;
+      } else {
+        prev.onerror = null;
+        prev.src = src;
+      }
       prev.style.display = '';
     } else if (prev && st && st.mode === 'clear') {
       prev.style.display = 'none';
@@ -410,7 +419,16 @@
     el.value = el.value.slice(0, s) + text + el.value.slice(el.selectionEnd || s);
     el.focus(); el.selectionStart = el.selectionEnd = s + text.length; kpDirty = true;
   }
+  function kpPerfCanonical(name) {
+    var roles = ['スペシャルゲスト','シークレットゲスト','ゲストボーカル','ゲストヴォーカル','ゲスト','MC','司会','進行','DJ','サポートメンバー','サポート','オープニングアクト','OA','指揮','ピアノ','ヴァイオリン','バイオリン','チェロ','フルート','クラリネット','サックス','トランペット','トロンボーン','ホルン','オルガン','パイプオルガン','エレクトーン','キーボード','ギター','ベース','ドラム','パーカッション','ボーカル','ヴォーカル','Vo.','Vo','歌','演出','講師','案内人','ナレーション','朗読','伴奏','編曲','作曲','振付','出演','特別出演','友情出演','賛助出演'];
+    var s = String(name || '').trim(), m = s.match(/^(.+?)[（(]([^（）()]{1,30})[）)]$/);
+    if (m && roles.indexOf(m[2].trim()) >= 0) return m[1].trim();
+    m = s.match(/^([^:：]{1,16})[:：]\s*(.+)$/);
+    if (m && roles.indexOf(m[1].trim()) >= 0) return kpPerfCanonical(m[2]);
+    return s;
+  }
   function open(kind, name) {
+    if (kind === 'artist') name = kpPerfCanonical(name);
     var bridge = window.KGEditorBridge;
     if (!bridge) return;
     if (!kpLoggedIn()) {
@@ -758,6 +776,7 @@
      そのアーティスト／主催者のページから直接、スケジュールだけを投稿・編集する。
      送信は schedulesOnly で送り、他のプロフィール項目には触らない */
   function openSchedules(kind, name) {
+    if (kind === 'artist') name = kpPerfCanonical(name);
     var bridge = window.KGEditorBridge;
     if (!bridge) return;
     if (!kpLoggedIn()) { open(kind, name); return; }

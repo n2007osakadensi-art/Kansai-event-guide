@@ -10,7 +10,7 @@
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v1238';
+var CACHE_NAME=CACHE_PREFIX+'v1244';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
@@ -24,13 +24,12 @@ var SHELL_FILES=[
   './pwa-worker.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './icons/icon.svg',
-  './assets/artists.json',
-  './assets/dict.json',
-  './assets/readings.json',
-  './assets/venue-supp.json',
-  './assets/seasonal-2026.json',
-  './assets/qrcode.js'
+  './icons/icon.svg'
+  /* 補助データJSON（artists/dict/readings/venue-supp/seasonal）と
+     qrcode.js はインストール時に先取りしない（v1239 起動白画面対策）:
+     更新インストールが起動直後の回線を奪い、白画面・データ取得を
+     遅らせていた。初回利用時に下のfetch処理（assetsはASSETS_CACHE、
+     qrcodeはシェルキャッシュ）へ入り、以後は保存済みが即返る */
 ];
 /* 補助データJSON（会場・アーティスト・辞書・画像表など assets/*.json）の
    保存先。版数キャッシュと分け、版が上がっても消さない。起動のたびに
@@ -120,11 +119,13 @@ self.addEventListener('activate',function(event){
     await Promise.all(shellNames.map(function(name){
       return name!==keepPrev?caches.delete(name):Promise.resolve(false);
     }));
+    /* opaque旧画像キャッシュを消す */
+    await Promise.all(names.filter(n=>n.startsWith('kg-event-guide-imgcache-')&&n!==IMG_CACHE).map(n=>caches.delete(n)));
     await self.clients.claim();
   })());
 });
 
-var IMG_CACHE='kg-event-guide-imgcache-v1';
+var IMG_CACHE='kg-event-guide-imgcache-v2';
 var IMG_HOSTS=['www.notion.so','notion.so','storage.googleapis.com','pbs.twimg.com','prod-files-secure.s3.us-west-2.amazonaws.com','n2007osakadensi-art.github.io','cdn.jsdelivr.net','drive.google.com','drive.usercontent.google.com','lh3.googleusercontent.com','d13rtcers002cb.cloudfront.net','cdn.funity.live','prcdn.freetls.fastly.net','i.ytimg.com','images.unsplash.com','raw.githubusercontent.com','images.microcms-assets.io','cdn.sanity.io','images.ctfassets.net','cdn.shopify.com'];
 /* lh4/lh5等のgoogleusercontent、WordPress.com系はサブドメインが
    変わるため接尾辞で受ける（v1232） */
@@ -154,6 +155,14 @@ function trimImgCache(cache){
   }).catch(function(){}).then(function(){ imgTrimBusy=false; });
 }
 
+function isCacheableImage(resp){
+  if(!resp||resp.status!==200)return false;
+  var ct=(resp.headers.get('content-type')||'').toLowerCase();
+  /* octet-stream は実画像の配信形態として実測あり（CloudFront等）。
+     text/html 等の200エラー頁・中継画面を画像として固定化しない */
+  return ct.indexOf('image/')===0||ct.indexOf('application/octet-stream')===0;
+}
+var shellRevalSeen={};
 var imgRevalSeen={};
 var imgRevalQueue=[];
 var imgRevalActive=0;
@@ -172,7 +181,7 @@ function imgRevalPump(){
       try{
         await new Promise(function(r){ setTimeout(r,10000); });
         var r2=await fetch(job.request);
-        if(r2&&r2.status===200){ await job.cache.put(job.request,r2.clone()); trimImgCache(job.cache); }
+        if(isCacheableImage(r2)){ await job.cache.put(job.request,r2.clone()); trimImgCache(job.cache); }
       }catch(e){}
       imgRevalActive--;
       job.resolve();
@@ -202,6 +211,7 @@ self.addEventListener('fetch',function(event){
         cacheKey=cu.href;
       }
       var hit=isRetry?null:await cache.match(request);
+      if(hit&&!isCacheableImage(hit)){ await cache.delete(request); hit=null; }
       if(hit){
         /* 差し替え反映（v615）: キャッシュを即返しつつ裏で取り直し、
            次に表示するときは新しい画像にする。従来はキャッシュ優先のみで、
@@ -213,7 +223,8 @@ self.addEventListener('fetch',function(event){
            裏で再取得しない。スクロールで見た画像を全部取り直すと、
            まだ表示されていない画像の取得と回線を奪い合って間欠表示になる。
            差し替え確認は原寸URLだけ・同時1件・10秒遅延に限定する */
-        var isThumbRequest=url.searchParams.has('width')||url.searchParams.has('name')||url.searchParams.has('sz');
+        var isThumbRequest=url.searchParams.has('width')||url.searchParams.has('name')||url.searchParams.has('sz')||url.searchParams.has('w')
+          ||url.pathname.indexOf('/profile_images/')>=0||url.hostname==='i.ytimg.com'||/=[whs]\d+(-[a-z0-9-]+)?$/.test(url.pathname);
         if(!isSameOriginEventImage&&!isThumbRequest&&!imgRevalSeen[request.url]){
           imgRevalSeen[request.url]=1;
           event.waitUntil(imgRevalidate(cache,request));
@@ -225,8 +236,13 @@ self.addEventListener('fetch',function(event){
         /* v1237 安定性: opaque応答はエラー頁の可能性があるため保存しない。
            保存すると壊れた画像がキャッシュに残り続け、読み込み不良が
            固定化する。表示自体はそのまま返す */
-        if(resp&&resp.status===200){
-          try{ await cache.put(cacheKey,resp.clone()); trimImgCache(cache); }catch(ignore){}
+        if(isCacheableImage(resp)){
+          /* 保存完了を待たずに画像を返す（v1239）: キャッシュ書き込み
+             待ちが表示を遅らせていた。保存は裏で完結させる */
+          var imgClone=resp.clone();
+          event.waitUntil((async function(){
+            try{ await cache.put(cacheKey,imgClone); trimImgCache(cache); }catch(ignore){}
+          })());
         }
         return resp;
       }catch(e){
@@ -269,76 +285,101 @@ self.addEventListener('fetch',function(event){
            従来は現行キャッシュ優先のみで、SW更新が失敗した端末では
            部品・同一オリジン画像が古いまま固定された。表示は保存済みを
            即返し（速さ維持）、次回表示から新しい部品になる */
-        event.waitUntil((async function(){
-          try{
-            var r2=await fetch(new Request(request,{cache:'no-cache'}));
-            if(r2&&r2.ok&&r2.type==='basic') await cache.put(request,r2.clone());
-          }catch(e){}
-        })());
+        if(!shellRevalSeen[request.url]){
+          shellRevalSeen[request.url]=1;
+          event.waitUntil((async function(){
+            try{
+              var r2=await fetch(new Request(request,{cache:'no-cache'}));
+              if(r2&&r2.ok&&r2.type==='basic') await cache.put(request,r2.clone());
+            }catch(e){}
+          })());
+        }
         return hitPart;
       }
     }
-    /* 画面遷移はネットワーク優先（v1020）: 従来は保存済み画面を即返して
-       裏で取り直す形で、常に1回前の起動の版が表示され、公開しても
-       端末では変わらない状態が続いた。まず最新を取りに行き、取れない
-       とき（オフライン・4秒超過）だけ保存済み画面へ落とす */
-    try{
-      /* JS/CSS/データ等の部品ファイルは、現行バージョンのキャッシュを最優先する。
-         ネットワーク優先だと GitHub Pages の HTTPキャッシュ (max-age=600) が
-         更新直前の古い部品を返すことがあり、画面だけ新しく部品が古い
-         「版は上がったのに機能が無い」状態になる (2026-11-24 v50で実発生)。
-         インストール時に reload で取り直した現行キャッシュが常に正。 */
-      /* 部品もネットワーク優先。古い部品と新しい画面の混在を防ぐ */
-      /* 画面（ナビゲーション）は毎回サーバーへ鮮度確認する（ネットワーク
-         優先は維持）。ただし cache:'reload' は未変更でも約3MBの画面全体を
-         取り直すため、条件付き再検証（no-cache＝ETag確認）に替える。
-         未変更なら304で保存済み本文が返り、更新時は新しい画面が返る。
-         GitHub Pagesの max-age=600 の間も古い画面で固定されない。
-         取得が4秒を超えたら待たずに保存済みの画面へ落とす（固まり防止） */
-      var fetchReq=new Request(request,{cache:'no-cache'});
-      var response;
-      if(isNavigation && self.AbortController){
-        var ac=new AbortController();
-        var ft=setTimeout(function(){ ac.abort(); }, 4000);
-        try{ response=await fetch(fetchReq,{signal:ac.signal}); }
-        finally{ clearTimeout(ft); }
-      } else {
-        response=await fetch(fetchReq);
-      }
-      if(response&&response.ok&&response.type==='basic'){
+    /* 画面遷移（v1239 起動白画面対策）: 従来はネットワーク優先で
+       最大4秒待ち、さらに約3MBの本文を clone().text() で読み切って
+       から返していたため、遅い回線では保存済み画面があるのに
+       白画面が数秒続いた。保存済み画面がある場合はネットワークと
+       700msだけ競わせ、間に合えば最新画面（従来どおり同じ起動で
+       新版）、間に合わなければ保存済み画面を即返して取得は裏で
+       続け、次回起動用の保存を更新する。本文の版確認とキャッシュ
+       保存は常に応答を返した後の裏処理で、ストリーミングを止めない。
+       条件付き再検証（no-cache＝ETag確認）は従来どおり */
+    function storeNav(cloneResp){
+      return (async function(){
         try{
-          if(isNavigation){
-            /* 新版の画面を受け取ったら、旧版の部品キャッシュを消してから返す。
-               残すと新しい画面＋古い部品の混在になり、版は上がったのに
-               機能が無い状態になる。部品はキャッシュに無ければ取り直される */
-            var navTxt=await response.clone().text();
-            var navM=navTxt.match(/__kgShell='(v\d+)'/);
-            if(navM && CACHE_NAME!==CACHE_PREFIX+navM[1]){
-              /* 旧キャッシュは消さない。消すと公開の合間の404で
-                 落ちる先が無くなり、GitHubの404画面が出る。
-                 新画面は新版キャッシュへ入れ、旧世代は予備に残す */
-              var keepCache=await caches.open(CACHE_PREFIX+navM[1]);
-              await keepCache.put(absolute('./index.html'),response.clone());
-              return response;
-            }
+          var navTxt=await cloneResp.clone().text();
+          var navM=navTxt.match(/__kgShell='(v\d+)'/);
+          if(navM && CACHE_NAME!==CACHE_PREFIX+navM[1]){
+            /* 旧キャッシュは消さない（公開の合間の404で落ちる先を残す）。
+               新画面は新版キャッシュへ入れ、旧世代は予備に残す */
+            var keepCache=await caches.open(CACHE_PREFIX+navM[1]);
+            await keepCache.put(absolute('./index.html'),cloneResp);
+            return;
           }
-          await cache.put(request,response.clone());
-          if(isNavigation)await cache.put(absolute('./index.html'),response.clone());
+          await cache.put(request,cloneResp.clone());
+          await cache.put(absolute('./index.html'),cloneResp);
         }catch(ignore){}
+      })();
+    }
+    function storePart(cloneResp){
+      return (async function(){
+        try{ await cache.put(request,cloneResp); }catch(ignore){}
+      })();
+    }
+    var fetchP=(async function(){
+      return fetch(new Request(request,{cache:'no-cache'}));
+    })();
+    if(isNavigation){
+      var cachedShell=await cached(request,cache,true);
+      if(cachedShell){
+        var raced=await Promise.race([
+          fetchP.then(function(r){ return {response:r}; },function(e){ return {error:e}; }),
+          new Promise(function(res){ setTimeout(function(){ res({timeout:true}); },700); })
+        ]);
+        if(raced.timeout){
+          event.waitUntil(fetchP.then(function(r){
+            if(r&&r.ok&&r.type==='basic') return storeNav(r.clone());
+          }).catch(function(){}));
+          return cachedShell;
+        }
+        if(raced.response&&raced.response.ok&&raced.response.type==='basic'){
+          event.waitUntil(storeNav(raced.response.clone()));
+          return raced.response;
+        }
+        /* 404/5xx・通信失敗: 保存済み画面を即返し、取り直しは裏で1回だけ */
+        event.waitUntil((async function(){
+          await new Promise(function(r){setTimeout(r,1500);});
+          try{
+            var retry=await fetch(new Request(request,{cache:'reload'}));
+            if(retry&&retry.ok&&retry.type==='basic') await storeNav(retry.clone());
+          }catch(ignore){}
+        })());
+        return cachedShell;
+      }
+    }
+    try{
+      var response=await fetchP;
+      if(response&&response.ok&&response.type==='basic'){
+        event.waitUntil(isNavigation?storeNav(response.clone()):storePart(response.clone()));
         return response;
       }
       if(isNavigation){
-        /* 公開の合間の404/5xxは、少し待って1回だけ取り直す */
+        /* 保存済み画面が無い初回だけ、公開の合間の404/5xxを待って取り直す */
         await new Promise(function(r){setTimeout(r,1500);});
         try{
-          var retry=await fetch(new Request(request,{cache:'reload'}));
-          if(retry&&retry.ok&&retry.type==='basic')return retry;
+          var retry2=await fetch(new Request(request,{cache:'reload'}));
+          if(retry2&&retry2.ok&&retry2.type==='basic'){
+            event.waitUntil(storeNav(retry2.clone()));
+            return retry2;
+          }
         }catch(ignore){}
         var fallback=await cached(request,cache,isNavigation);
         return fallback||retryPage();
       }
-      var fallback=await cached(request,cache,isNavigation);
-      return fallback||response;
+      var fallback2=await cached(request,cache,isNavigation);
+      return fallback2||response;
     }catch(error){
       var offline=await cached(request,cache,isNavigation);
       if(offline)return offline;

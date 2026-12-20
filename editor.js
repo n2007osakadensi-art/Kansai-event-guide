@@ -903,23 +903,57 @@
     }
     return prev[b.length];
   }
+
+  /* 出演役割と正式名の分離（Kota 2026-12-20、本体indexと同仕様）:
+     編集欄の表示は「大黒摩季（ゲスト）」のままでよいが、保存する
+     performers は正式名だけにし、役割は詳細の「出演役割：」行へ残す。
+     所属・注記の括弧は役割と断定しない。 */
+  var PERF_ROLE_WORDS = ['スペシャルゲスト','シークレットゲスト','ゲストボーカル','ゲストヴォーカル','ゲスト','MC','司会','進行','DJ','サポートメンバー','サポート','オープニングアクト','OA','指揮','ピアノ','ヴァイオリン','バイオリン','チェロ','フルート','クラリネット','サックス','トランペット','トロンボーン','ホルン','オルガン','パイプオルガン','エレクトーン','キーボード','ギター','ベース','ドラム','パーカッション','ボーカル','ヴォーカル','Vo.','Vo','歌','演出','講師','案内人','ナレーション','朗読','伴奏','編曲','作曲','振付','出演','特別出演','友情出演','賛助出演'];
+  function perfRoleNorm(r) { return String(r || '').normalize('NFKC').replace(/\s+/g, '').replace(/[。．]$/, '').toLowerCase(); }
+  function perfIsRole(r) { var n = perfRoleNorm(r); return !!n && PERF_ROLE_WORDS.some(function (w) { return perfRoleNorm(w) === n; }); }
+  function perfParse(raw) {
+    var display = String(raw || '').trim();
+    if (!display) return { name: '', role: '', display: '' };
+    var m = display.match(/^(.+?)[（(]([^（）()]{1,30})[）)]$/);
+    if (m && (perfIsRole(m[2]) || /^[^:：]{1,12}[:：]/.test(m[2]))) {
+      var embedded = String(m[2]).match(/^([^:：]{1,12})[:：]\s*(.+)$/);
+      if (embedded && perfIsRole(embedded[1]) && embedded[2].trim())
+        return { name: m[1].trim(), role: '', display: display, extra: { name: embedded[2].trim(), role: embedded[1].trim(), display: embedded[2].trim() + '（' + embedded[1].trim() + '）' } };
+      if (!perfIsRole(m[2])) return { name: display, role: '', display: display };
+      if (!kgPerfIsRole_(m[2])) return { name: display, role: '', display: display };
+    return { name: m[1].trim(), role: m[2].trim(), display: display };
+    }
+    m = display.match(/^([^:：]{1,16})[:：]\s*(.+)$/);
+    if (m && perfIsRole(m[1]) && m[2].trim()) {
+      var rest = m[2].trim(), inner = perfParse(rest);
+      return { name: inner.name || rest, role: m[1].trim() + (inner.role ? '・' + inner.role : ''), display: rest + '（' + m[1].trim() + '）' };
+    }
+    return { name: display, role: '', display: display };
+  }
+  function perfCanonical(raw) { return perfParse(raw).name; }
+  function perfRoleLine(list) {
+    var roles = (list || []).map(perfParse).filter(function (e) { return e.role; })
+      .map(function (e) { return e.name + '（' + e.role + '）'; });
+    return roles.length ? '出演役割：' + roles.join('、') : '';
+  }
   function registerPerfCanon(canonical, aliases) {
+    canonical = perfCanonical(canonical);
     if (!canonical) return;
     if (perfCanonNames.indexOf(canonical) < 0) perfCanonNames.push(canonical);
     [canonical].concat(aliases || []).forEach(function (a) {
-      if (!a) return;
+      a = perfCanonical(a); if (!a) return;
       var nk = normPerfName(a);
       if (nk && !perfCanon[nk]) { perfCanon[nk] = canonical; if (a !== canonical) perfCanonVia[nk] = a; }
       if (dictNames.indexOf(a) < 0) dictNames.push(a);
     });
   }
   function perfCanonOf(name) {
-    var q = String(name || '').trim(); if (!q) return '';
+    var q = perfCanonical(name); if (!q) return '';
     if (perfCanonNames.indexOf(q) >= 0) return q;
     return perfCanon[normPerfName(q)] || '';
   }
   function perfSuggestions(q, limit) {
-    q = String(q || '').trim(); if (!q) return [];
+    q = perfCanonical(q); if (!q) return [];
     var nq = normPerfName(q), out = [], seen = {};
     function push(name, via, score) {
       if (!name || name === q || seen[name]) return;
@@ -950,8 +984,8 @@
     var ta = $('ke-performers'); if (!ta || !perfCanonNames.length) return;
     var list = perfList(), changed = false;
     var out = list.map(function (name) {
-      var c = perfCanonOf(name);
-      if (c && c !== name) { changed = true; return c; }
+      var e = perfParse(name), c = perfCanonOf(e.name);
+      if (c && c !== e.name) { changed = true; return e.role ? c + '（' + e.role + '）' : c; }
       return name;
     });
     if (changed) { setLines('ke-performers', out); perfPreview(); scheduleDraftSave(); }
@@ -1019,7 +1053,16 @@
       if (cm) t = t.slice(cm[0].length).trim();
       if (!t) return;
       t = t.replace(/\u0001(\d+)\u0002/g, function (_, i) { return hold[+i] || ''; }).trim();
-      if (t && !seen[t]) { seen[t] = 1; out.push(t); }
+      var pe = perfParse(t), plist = pe.extra ? [pe, pe.extra] : [pe];
+      plist.forEach(function (en) {
+        if (!en.name) return;
+        if (seen[en.name]) {
+          var oi = seen[en.name] - 1;
+          if (!perfParse(out[oi]).role && en.role) out[oi] = en.display;
+          return;
+        }
+        seen[en.name] = out.length + 1; out.push(en.display);
+      });
     });
     return out;
   }
@@ -1029,14 +1072,12 @@
     var list = perfList();
     if (!list.length) { box.innerHTML = ''; return; }
     var h = '出演者 ' + list.length + '組：' + list.map(function (name) {
-      var c = perfCanonOf(name);
-      if (c === name) return escT(name);
-      if (c) return escT(name) + '（正式表記：' + escT(c) + '）';
-      return escT(name) + '（DB未登録）';
+      var e = perfParse(name), c = perfCanonOf(e.name) || e.name;
+      return escT(e.display) + (e.role ? '（DB：' + escT(c) + '）' : (perfCanonOf(e.name) && c !== e.name ? '（正式表記：' + escT(c) + '）' : (perfCanonOf(e.name) ? '' : '（DB未登録）')));
     }).join(' / ');
     list.forEach(function (name) {
       if (perfCanonOf(name)) return;
-      var sug = perfSuggestions(name, 3);
+      var sug = perfSuggestions(perfCanonical(name), 3);
       if (sug.length) h += '<br>「' + escT(name) + '」はもしかして：' + sug.map(function (sg) {
         return '<button type="button" data-perf-fix="' + escA(name) + '" data-perf-to="' + escA(sg.name) + '" style="min-height:30px;margin:2px 2px 0 0">' + escT(sg.name) + (sg.via ? '（別名：' + escT(sg.via) + '）' : '') + '</button>';
       }).join('');
@@ -1074,16 +1115,23 @@
     var box = $('ke-img-preview'); if (!box) return;
     var allUrls = lines('ke-images');
     var urls = allUrls.slice(0, 30);
-    if (!urls.length) { box.innerHTML = ''; return; }
+    if (!urls.length) { box.innerHTML = ''; box.dataset.kgPrevKey = ''; return; }
+    var prevKey = urls.join('\n');
+    if (box.dataset.kgPrevKey === prevKey && box.querySelector('figure')) return;
+    box.dataset.kgPrevKey = prevKey;
     box.innerHTML = (allUrls.length > 30 ? '<p style="color:#c26900;font-weight:700">画像は30枚までです。' + allUrls.length + '枚あるため、31枚目以降は送信されません。</p>' : '') + urls.map(function (u, i) {
       return '<figure><img referrerpolicy="no-referrer" src="' + escA(thumbUrl(u, 320)) + '" data-orig="' + escA(u) + '" alt="" loading="lazy" decoding="async"><figcaption>' + (i === 0 ? '1枚目（メイン）' : (i + 1) + '枚目') + '</figcaption><div class="imgctl"><button type="button" data-imgact="up" data-idx="' + i + '">前へ</button><button type="button" data-imgact="down" data-idx="' + i + '">後へ</button><button type="button" data-imgact="del" data-idx="' + i + '">削除</button></div></figure>';
     }).join('');
     box.querySelectorAll('figure').forEach(function (f) {
       var img = f.querySelector('img');
-      img.addEventListener('error', function () {
+      var onErr = function () {
         if (!img.dataset.o && img.dataset.orig && img.getAttribute('src') !== img.dataset.orig) { img.dataset.o = '1'; img.src = img.dataset.orig; return; }
-        f.classList.add('bad'); f.querySelector('figcaption').textContent = '読み込めませんでした（URLを確認してください）';
-      });
+        f.classList.add('bad'); img.style.display = 'none'; f.querySelector('figcaption').textContent = '読み込めませんでした（URLを確認してください）';
+      };
+      img.addEventListener('error', onErr);
+      /* 配線前に失敗が確定していた画像（キャッシュ済み404等）は
+         errorが再発火しないため、完了状態でも同じ倒し方をする */
+      if (img.complete && !img.naturalWidth && img.getAttribute('src')) onErr();
     });
   }
   $('ke-images').addEventListener('input', function () { imagesTouched = true; clearTimeout(imgPrevTimer); imgPrevTimer = setTimeout(imgPreview, 400); });
@@ -2250,7 +2298,7 @@ function normalizeTimeLabel(s) {
       prefecture: $('ke-pref').value, area: $('ke-area').value.trim(),
       category: $('ke-category').value.trim(), categories: lines('ke-categories').filter(function (c) { return c !== $('ke-category').value.trim(); }), subCategories: lines('ke-subcategories'),
       price: priceText, priceClass: priceClass, isFree: $('ke-isfree').checked,
-      performers: $('ke-perf-none').checked ? [] : perfList().map(function (n) { return perfCanonOf(n) || n; }), performersNone: $('ke-perf-none').checked, timetableRows: ttMergedPairs(ttStagesFromBlocks()), timetableStages: ttCleanStages(ttStagesFromBlocks()), description: $('ke-desc').value.trim(),
+      performers: $('ke-perf-none').checked ? [] : perfList().map(function (n) { return perfCanonOf(n) || perfCanonical(n); }), performersNone: $('ke-perf-none').checked, timetableRows: ttMergedPairs(ttStagesFromBlocks()), timetableStages: ttCleanStages(ttStagesFromBlocks()), description: (function () { var d = $('ke-desc').value.trim(), rl = $('ke-perf-none').checked ? '' : perfRoleLine(perfList()); return (rl && d.indexOf(rl) < 0) ? (d ? d + '\n' + rl : rl) : d; })(),
       appearingMembers: $('ke-appearing').value.trim(), absentMembers: $('ke-absent').value.trim(), cancelledPerformers: $('ke-cancelled').value.trim(),
       descriptionUnchanged: ($('ke-kind').value === 'edit' && loadedEventId !== '' && !ttTouched && !noteTouched),
       organizerName: $('ke-organizer').value.trim(), organizerWeb: $('ke-orgweb').value.trim(), organizerX: $('ke-orgx').value.trim(), organizerInstagram: $('ke-orgig').value.trim(),
@@ -3219,7 +3267,7 @@ function normalizeTimeLabel(s) {
   function addPerformerLine(name) {
     name = String(name || '').trim(); if (!name) return;
     if ($('ke-perf-none') && $('ke-perf-none').checked) { status('「出演者なし確定」がオンのため追加できません。先にチェックを外してください。'); return; }
-    if (perfList().indexOf(name) >= 0) { status('「' + name + '」は既に出演者に入っています。'); return; }
+    if (perfList().some(function (n) { return perfCanonical(n) === perfCanonical(name); })) { status('「' + perfCanonical(name) + '」は既に出演者に入っています。'); return; }
     var ta = $('ke-performers');
     var cur = ta.value.replace(/\n+$/, '');
     ta.value = (cur ? cur + '\n' : '') + name + '\n';
@@ -4550,7 +4598,7 @@ function normalizeTimeLabel(s) {
         var urls = (ev && ev.imageUrls && ev.imageUrls.length) ? ev.imageUrls : (ev && ev.imageUrl ? [ev.imageUrl] : []);
         if (!urls.length) { reuseImgs.innerHTML = '<p class="mini">このイベントに画像はありません。</p>'; return; }
         reuseImgs.innerHTML = urls.map(function (u, i) {
-          return '<label style="display:inline-block;margin:6px 6px 0 0;text-align:center"><img referrerpolicy="no-referrer" src="' + escA(thumbUrl(u, 160)) + '" data-orig="' + escA(u) + '" alt="" loading="lazy" decoding="async" onerror="if(!this.dataset.o){this.dataset.o=1;this.src=this.dataset.orig}" style="width:84px;height:84px;object-fit:cover;border-radius:8px;border:1px solid #bbb;display:block"><input type="checkbox" class="ke-reuse-chk" value="' + escA(u) + '" checked style="width:18px;height:18px;min-height:0;margin-top:4px"></label>';
+          return '<label style="display:inline-block;margin:6px 6px 0 0;text-align:center"><img referrerpolicy="no-referrer" src="' + escA(thumbUrl(u, 160)) + '" data-orig="' + escA(u) + '" alt="" loading="lazy" decoding="async" onerror="if(!this.dataset.o){this.dataset.o=1;this.src=this.dataset.orig}else{this.style.display=\'none\'}" style="width:84px;height:84px;object-fit:cover;border-radius:8px;border:1px solid #bbb;display:block"><input type="checkbox" class="ke-reuse-chk" value="' + escA(u) + '" checked style="width:18px;height:18px;min-height:0;margin-top:4px"></label>';
         }).join('');
       };
       reuseList.appendChild(b);

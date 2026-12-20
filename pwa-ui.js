@@ -17,7 +17,10 @@
     navigator.serviceWorker.register('./pwa-worker.js',{scope:'./',updateViaCache:'none'})
       .then(function(reg){
         swStatus='オフライン用の画面キャッシュを準備しました。';
-        if(reg&&reg.update) reg.update().catch(function(){});
+        /* 登録自体が更新確認を兼ねるため、直後の reg.update() は
+           行わない（v1239 起動白画面対策: 起動直後の重複した更新
+           インストールが回線を奪っていた）。以後の確認は30分間隔と
+           復帰時（下記）＋版ずれ確認の遅延実行で足りる */
         /* 開きっぱなしのタブでも新版を取りに行く: 30分ごと＋画面に戻ったとき */
         var lastSwCheck=Date.now();
         setInterval(function(){

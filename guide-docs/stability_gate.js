@@ -13,6 +13,7 @@ const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const bytes=p=>fs.statSync(path.join(root,p)).size;
 const budget=JSON.parse(read('guide-docs/stability-budget.json'));
 const html=read('index.html'), worker=read('pwa-worker.js');
+const editorSrc=read('editor.js'), profileEditorSrc=read('profile-editor.js');
 const failures=[], warnings=[], metrics={};
 const fail=(id,msg)=>failures.push({id,msg});
 const warn=(id,msg)=>warnings.push({id,msg});
@@ -72,7 +73,10 @@ metrics.imgTags=imgTags.length;
 metrics.imgNoLazyOrPriority=imgTags.filter(t=>!/loading=/.test(t)&&!/fetchpriority=/.test(t)).length;
 metrics.imgNoOnerror=imgTags.filter(t=>!/onerror=/.test(t)).length;
 metrics.imgNoReferrer=imgTags.filter(t=>!/referrerpolicy=/.test(t)).length;
-for(const k of ['imgTags','imgNoLazyOrPriority','imgNoOnerror','imgNoReferrer']){
+/* Raw esc(url) img src bypasses kgThumbUrl: avatar/icon originals
+   (twimg profile originals) were fetched for 21-72px slots (v1239). */
+metrics.rawEscImgSrc=count(html,/<img[^>]*src="\'\+esc\((?!kgThumbUrl)/g);
+for(const k of ['imgTags','imgNoLazyOrPriority','imgNoOnerror','imgNoReferrer','rawEscImgSrc']){
   const lim=(budget.image||{})[k];
   if(lim!=null&&metrics[k]>lim) fail('image-tags',`${k} ${metrics[k]} > budget ${lim}`);
 }
@@ -80,8 +84,12 @@ for(const k of ['imgTags','imgNoLazyOrPriority','imgNoOnerror','imgNoReferrer'])
 const widths=[...html.matchAll(/kgThumbUrl\([^,]+,\s*(\d+)\)/g)].map(m=>+m[1]);
 metrics.thumbWidths=[...new Set(widths)].sort((a,b)=>a-b);
 if(widths.some(w=>w>1200)) fail('image-width',`kgThumbUrl width >1200: ${widths.filter(w=>w>1200)}`);
-if(widths.filter(w=>w>400).length>(budget.image||{}).thumbCallsOver400)
-  fail('image-width',`kgThumbUrl calls >400px ${widths.filter(w=>w>400).length} > budget ${(budget.image||{}).thumbCallsOver400}`);
+metrics.thumbCallsOver400=widths.filter(w=>w>400).length;
+metrics.thumbCallsOver800=widths.filter(w=>w>800).length;
+if(metrics.thumbCallsOver400>(budget.image||{}).thumbCallsOver400)
+  fail('image-width',`kgThumbUrl calls >400px ${metrics.thumbCallsOver400} > budget ${(budget.image||{}).thumbCallsOver400}`);
+if(metrics.thumbCallsOver800>(budget.image||{}).thumbCallsOver800)
+  fail('image-width',`kgThumbUrl calls >800px ${metrics.thumbCallsOver800} > budget ${(budget.image||{}).thumbCallsOver800}`);
 /* Slow images must not be resent; opaque/error responses must not poison cache. */
 if(!html.includes('遅いだけの画像を同じURLで再送しない')) fail('image-resend','slow-image no-resend guard missing');
 if(/resp\.type==='opaque'\)\{\s*try\{ await cache\.put/.test(worker))
@@ -90,14 +98,142 @@ if(!worker.includes('imgRevalQueue.length>=20')||!worker.includes('imgRevalActiv
   fail('image-revalidate','PWA image revalidation queue/concurrency cap missing');
 if(!html.includes('img[data-fbk]:not([data-kg-img-done])'))
   fail('image-watch','image watch rescans completed images');
+/* v1239 contracts: lightbox reuses the 1200 thumb (original only on
+   zoom/save), static first-paint Notion cards are width-capped, PWA
+   never stores non-image 200s, shell parts revalidate once per SW
+   life, editor preview does not refetch an unchanged URL list. */
+if(html.includes('lbImg.src=src;')||html.includes('pre.src=lbUrls'))
+  fail('image-lightbox-original','lightbox/preload fetches original size');
+if(!html.includes('lbImg.src=kgThumbUrl(src,1200)'))
+  fail('image-lightbox-original','lightbox 1200-thumb reuse missing');
+if(html.includes('<img src="https://www.notion.so/image/'))
+  fail('image-static-original','static first-paint card fetches Notion original');
+if(!worker.includes('isCacheableImage')||!worker.includes("ct.indexOf('image/')===0"))
+  fail('image-cache-poison','PWA image cache lacks content-type guard');
+if(!worker.includes('shellRevalSeen'))
+  fail('image-shell-reval','shell parts background-refetch on every view');
+if(!worker.includes("url.searchParams.has('w')")||!worker.includes('/profile_images/'))
+  fail('image-thumb-reval','w=/profile thumbs still background-revalidated');
+if(!editorSrc.includes('kgPrevKey'))
+  fail('image-editor-refetch','editor preview refetches unchanged URL list');
+if(!profileEditorSrc.includes('kgThumbUrl(src, 640)'))
+  fail('image-profile-original','profile editor URL preview fetches original');
+
+/* v1239 lane D startup white-screen contracts: the main inline script
+   must parse (a lane C stamp-sample edit dropped \' escapes and the
+   whole app would have died on launch while string-match tests passed),
+   navigation must race the network against the cached shell instead of
+   waiting up to 4s + full-body text() before first paint, install must
+   not precache auxiliary JSON, and cached-data display must not wait
+   on mirror restore. */
+try{
+  const vm=require('vm');
+  const lines=html.split('\n');
+  const start=lines.findIndex(l=>l.trim()==='<script>'&&lines[lines.indexOf(l)+1]&&lines[lines.indexOf(l)+1].includes('(function(){'));
+  const mainStart=lines.findIndex((l,i)=>i>4000&&l.trim()==='<script>');
+  const mainEnd=lines.findIndex((l,i)=>i>mainStart&&l.includes('account-config.js'))-1;
+  new vm.Script(lines.slice(mainStart+1,mainEnd).join('\n'));
+  metrics.mainScriptParses=true;
+}catch(e){
+  metrics.mainScriptParses=false;
+  fail('startup-main-parse',`main inline script does not parse: ${e.message}`);
+}
+if(!worker.includes('cachedShell')||!worker.includes('Promise.race')||worker.includes('navTxt=await response.clone'))
+  fail('startup-nav-race','navigation waits on network/full body before returning cached shell');
+if(/SHELL_FILES=\[[\s\S]*?assets\//.test(worker.split('];')[0]))
+  fail('startup-precache','install precaches auxiliary assets JSON (bandwidth contention at launch)');
+if(html.includes('mirrorWait'))
+  fail('startup-mirror-gate','cached-data display gated on mirror restore wait');
+if(read('pwa-ui.js').includes("if(reg&&reg.update) reg.update()"))
+  fail('startup-sw-update-dup','duplicate SW update check immediately after register');
+
+/* v1239 lane F image-less contract (2026-12-20 Kota): an event with no
+   image (or an empty/invalid URL) and an image that fails to load
+   (404/403/host circuit-breaker) must render the normal placeholder or
+   hide on EVERY surface - never error text, a broken icon, an empty
+   frame, or a leftover zoom button. Editor/profile previews hide the
+   broken icon too (their validation caption is the only error text,
+   and it lives in editor.js, not the display app). */
+if(html.includes('画像を読み込めませんでした')||html.includes('gal-retry'))
+  fail('image-error-text','display surface shows image error text / gal-retry');
+if(!html.includes('function kgImgUrlOk')||!html.includes('function kgImgCleanList')
+   ||!html.includes('return kgImgCleanList(ev._pendingImageUrls)')
+   ||!html.includes('kgImgUrlOk(ev.imageUrl)?[ev.imageUrl.trim()]:[]'))
+  fail('image-empty-url','empty/invalid image URL is not filtered at eventImageList');
+if(!html.includes('data-kg-img-failed')||!html.includes('wrap.classList.add("lp-noimg")')
+   ||!html.includes('d.className="stage-card-ph"'))
+  fail('image-fail-placeholder','failed image does not fall back to normal placeholder');
+if(count(html,/kgAvatarErr\(this\)/g)<9)
+  fail('image-avatar-placeholder','avatar/icon failure does not fall back to initial placeholder');
+if(!html.includes("p.classList.remove('hidden')"))
+  fail('image-static-placeholder','static first-paint card failure leaves placeholder hidden');
+if(!editorSrc.includes("img.style.display = 'none'")||!profileEditorSrc.includes("this.style.display=\\'none\\'"))
+  fail('image-editor-broken-icon','editor/profile preview leaves broken icon visible');
+try{
+  const vm=require('vm');
+  new vm.Script(editorSrc); new vm.Script(profileEditorSrc);
+  metrics.editorScriptsParse=true;
+}catch(e){
+  metrics.editorScriptsParse=false;
+  fail('image-editor-parse',`editor/profile script does not parse: ${e.message}`);
+}
+
+/* Healthy-image performance contract (2026-12-20 Kota): lightness
+   measured while images are missing/broken is not lightness. A
+   same-condition measurement record (guide-docs/perf-measurement.json,
+   produced by perf_measure.js + real-device ops) must show image
+   success rate / bytes / requests TOGETHER with operation timings
+   (startup white screen, scroll, search, detail, PWA resume).
+   Missing/stale record, low success rate, or implausibly few bytes
+   per successful image (images not actually loading) FAILs the gate
+   even if the timings look fast. Budgets are not loosened to pass. */
+(function(){
+  const pb=budget.perfHealthyImage||{};
+  const mf=process.env.KG_PERF_MEASUREMENT||path.join(root,'guide-docs','perf-measurement.json');
+  let rec=null;
+  try{ rec=JSON.parse(fs.readFileSync(mf,'utf8')); }catch(e){}
+  if(!rec){ fail('perf-unverified','no healthy-image perf measurement record (guide-docs/perf-measurement.json); lightness is unverified'); return; }
+  metrics.perf={version:rec.version,measuredAt:rec.measuredAt,
+    successRate:rec.image&&rec.image.successRate,coverage:rec.image&&rec.image.coverage,
+    bytesPerSuccess:rec.image&&rec.image.bytesPerSuccess,requests:rec.image&&rec.image.requests,
+    ops:rec.ops||null};
+  if(rec.version!==shell) fail('perf-stale',`perf measurement for ${rec.version}, current ${shell}`);
+  const ageMs=Date.now()-Date.parse(rec.measuredAt||'');
+  if(!(ageMs>=-86400000&&ageMs<=(pb.maxAgeDays||7)*86400000))
+    fail('perf-stale',`perf measurement age ${Math.round(ageMs/3600000)}h outside 0..${pb.maxAgeDays||7}d`);
+  const cond=rec.condition||{};
+  if(!cond.device||!cond.network||!cond.viewport)
+    fail('perf-condition','perf measurement lacks stated device/network/viewport condition');
+  const im=rec.image||{};
+  if(!(im.sample>=(pb.minSample||30))) fail('perf-sample',`image sample ${im.sample} < ${pb.minSample||30}`);
+  if(!(im.requests>=im.sample)) fail('perf-requests',`image requests ${im.requests} < sample ${im.sample} (images not actually requested)`);
+  if(!(im.successRate>=(pb.minSuccessRate||0.95)))
+    fail('perf-image-success',`image success rate ${im.successRate} < ${pb.minSuccessRate||0.95}; fast timings in this state are image-failure lightness, not performance`);
+  if(!(im.bytesPerSuccess>=(pb.minBytesPerSuccess||8000)))
+    fail('perf-image-bytes',`bytes/successful image ${im.bytesPerSuccess} < ${pb.minBytesPerSuccess||8000}; images are not actually loading at card size`);
+  if(!(typeof im.coverage==='number'&&im.coverage>=0&&im.coverage<=1))
+    fail('perf-coverage','image coverage (share with image) not reported; missing-image lightness cannot be separated');
+  const ops=rec.ops;
+  if(!ops){ fail('perf-unverified','operation timings missing (startup/scroll/search/detail/PWA resume must be measured in the same condition as image success/bytes/requests)'); return; }
+  if(/sandbox/i.test(String(cond.device)))
+    fail('perf-condition','operation timings claimed under sandbox condition, not a real device/browser');
+  for(const [k,cap] of Object.entries(pb.opsMaxMs||{})){
+    const v=ops[k];
+    if(!(typeof v==='number'&&isFinite(v)&&v>=0)) fail('perf-ops',`ops.${k} missing/not a number`);
+    else if(v>cap) fail('perf-ops',`ops.${k} ${v}ms > budget ${cap}ms (healthy-image state)`);
+  }
+})();
 
 /* Ownership audit over bundled shards (--data). Definite failures:
    duplicate IDs, tombstoned IDs present. Shared-image suspects are
    budget-capped so the count can only shrink. */
 if(process.argv.includes('--data')){
   const lite=[];
-  for(const m of ['2026-11','2026-12']){
-    const d=JSON.parse(read(`data/lite_${m}.json`)).table;
+  const liteFiles=fs.readdirSync(path.join(root,'data'))
+    .filter(f=>/^lite_\d{4}-\d{2}\.json$/.test(f)).sort();
+  metrics.dataShards=liteFiles;
+  for(const lf of liteFiles){
+    const d=JSON.parse(read(`data/${lf}`)).table;
     const rows=d.rows.map(r=>r.c.map(c=>c&&c.v));
     const head=rows[0];
     for(const r of rows.slice(1)) lite.push(Object.fromEntries(head.map((h,i)=>[h,r[i]])));
@@ -114,12 +250,14 @@ if(process.argv.includes('--data')){
   const norm=s=>String(s||'').replace(/[\s【】\[\]（）()0-9０-９部昼夜第回volVOL.\-_/]/gi,'').toLowerCase();
   let shared=0,suspect=0,ownerMismatch=0;
   for(const [url,rows] of byImg){
+    /* Owner check covers single-row URLs too (v1239): restricting it
+       to shared URLs undercounted ev12420-1 on id12421. */
+    const om=url.match(/\/ev(\d+)(?:[-_]\d+)?\./);
+    if(om&&!rows.some(x=>String(x.id)===om[1])) ownerMismatch++;
     if(rows.length<2) continue;
     shared++;
     const venues=new Set(rows.map(x=>x.venue)), titles=new Set(rows.map(x=>norm(x.title)));
     if(venues.size>1&&titles.size>1) suspect++;
-    const om=url.match(/\/ev(\d+)-\d+\./);
-    if(om&&!rows.some(x=>String(x.id)===om[1])) ownerMismatch++;
   }
   metrics.sharedImageUrls=shared; metrics.sharedImageSuspects=suspect; metrics.ownerIdMismatchUrls=ownerMismatch;
   const ob=budget.ownership||{};
@@ -136,6 +274,7 @@ else{
   console.log(`stability gate: version=${shell} bytes=${JSON.stringify(metrics.bytes)}`);
   console.log(`counts=${JSON.stringify(metrics.counts)} fastIntervals=${JSON.stringify(metrics.fastIntervals)}`);
   console.log(`images tags=${metrics.imgTags} noLazy=${metrics.imgNoLazyOrPriority} noOnerror=${metrics.imgNoOnerror} noReferrer=${metrics.imgNoReferrer} widths=${JSON.stringify(metrics.thumbWidths)}`);
+  if(metrics.perf) console.log(`perf version=${metrics.perf.version} successRate=${metrics.perf.successRate} coverage=${metrics.perf.coverage} bytesPerSuccess=${metrics.perf.bytesPerSuccess} requests=${metrics.perf.requests} ops=${JSON.stringify(metrics.perf.ops)}`);
   if(metrics.dataRows) console.log(`data rows=${metrics.dataRows} dupIds=${metrics.duplicateIds} shared=${metrics.sharedImageUrls} suspects=${metrics.sharedImageSuspects} ownerMismatch=${metrics.ownerIdMismatchUrls} originalUrls=${metrics.originalSizeUrls}`);
   for(const w of warnings) console.log(`WARN ${w.id}: ${w.msg}`);
   for(const f of failures) console.log(`FAIL ${f.id}: ${f.msg}`);
