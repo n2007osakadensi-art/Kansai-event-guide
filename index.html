@@ -71,7 +71,11 @@
   .meta-toggle{border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;padding:2px 10px;min-height:32px;font-size:12px;cursor:pointer;font-family:inherit}
 
   .controls{position:sticky;top:0;z-index:30;background:var(--bg);padding:12px 0 8px}
-  .search-row{display:flex;gap:8px}
+  .search-row{display:flex;gap:8px;align-items:stretch}
+  .search-scope-sel{flex:0 1 150px;min-width:104px;max-width:170px;min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:0 8px;font:inherit;font-size:14px;font-weight:700}
+  .search-scope-sel[hidden]{display:none}
+  @media (max-width:760px){.search-scope-sel{flex-basis:112px;min-width:92px;padding:0 4px}.reload-btn{padding:0 8px}}
+  @media (max-width:380px){.search-scope-sel{flex-basis:96px;min-width:84px}.reload-btn{font-size:12px;padding:0 6px}}
   .search-hint{font-size:12.5px;color:var(--muted);margin:6px 2px 0;line-height:1.5}
   .search-set-row{text-align:right;margin:2px 2px 0}
   .controls-toggle{display:none;width:100%;margin-top:8px;padding:8px 10px;border:1px solid var(--line,#ccc);border-radius:10px;background:var(--card,#fff);color:var(--muted);font-size:13px;font-weight:700;cursor:pointer}
@@ -3401,7 +3405,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1244';
+  window.__kgShell='v1246';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -3716,6 +3720,7 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
 <div class="wrap">
   <div class="controls" id="controls">
     <div class="search-row" id="searchRow">
+      <select id="searchScopeSel" class="search-scope-sel" aria-label="検索対象"><option value="">すべてのカテゴリ</option></select>
       <div class="search-wrap">
         <label class="search-box" style="flex:1">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.8-3.8"></path></svg>
@@ -3732,6 +3737,9 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
     <div class="search-set-panel" id="searchSetPanel" hidden>
       <div class="ss-head"><strong>検索の設定</strong><button type="button" id="searchSetClose" class="btn-ghost" style="padding:6px 12px;border-radius:8px">閉じる ✕</button></div>
       <p style="margin:0 0 8px;font-size:13px;color:var(--muted)">検索の「言葉の当て方」を変える場所です（条件で絞る「絞り込み」とは別です）。邪魔なものは切れば済みます。使い方は「使い方」ページの「検索の設定の使い方」にまとめています。</p>
+      <p class="ss-group">検索バー横のプルダウン</p>
+      <label style="align-items:center"><span style="flex:1"><strong>プルダウンの対象</strong><span class="ss-desc">選んだ対象の中で検索します。絞り込み・候補・履歴・言葉の当て方は今まで通り併用できます。出演者・会場・主催者は件数の多い順に200件まで出します。</span></span><select id="ssScopeAxis" aria-label="検索バー横のプルダウンの対象" style="min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);padding:0 8px"><option value="category">カテゴリ</option><option value="discover">まだ見ぬ出会い</option><option value="performer">出演者</option><option value="venue">会場</option><option value="organizer">主催者</option><option value="date">日付・期間</option><option value="area">エリア</option><option value="prefecture">都道府県</option><option value="off">表示しない</option></select></label>
+      <label><input type="checkbox" id="ssDiscover"> <span><strong>まだ見ぬ出会いを候補に出す</strong><span class="ss-desc">検索欄が空のとき、未登録の出演者・無料・今週末・あまり見ていないカテゴリへの入口を履歴と一緒に出します。既存の推し・お気に入り優先にはしません。</span></span></label>
       <p class="ss-group">広げ方</p>
       <label><input type="checkbox" id="ssOr"> <span><strong>OR検索</strong>（スペースで区切った語の、どれかを含むものを出す）<span class="ss-desc">切っている間は、入力した文字列そのままを1語として探します。</span></span></label>
       <label><input type="checkbox" id="ssAnd"> <span><strong>ワード組み合わせ検索（AND）</strong>（スペースや「+」で区切った語の、全部を含むものだけに絞る）<span class="ss-desc">ありふれた名前を、場所や別の語と組み合わせて探すときに。入力した言葉そのままが名前として当たる場合は、そちらを優先します。OR検索がオンの間はスペース区切りはOR検索になり、「+」だけがANDになります。邪魔なときは切ってください。</span></span></label>
@@ -4400,7 +4408,7 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
         <li>入れた言葉が特定の出演者・会場・主催者の名前だと分かったときは、その相手の公演を先に並べて表示し、それ以外の一致は「その他の一致」として分けて出します。</li>
         <li>「vol.14」のような開催回数の表記でも探せます。</li>
         <li>URLでも探せます。チケット販売ページのURL（やイベントコード）はもちろん、公式サイトのページや、X・Instagramの告知投稿のURLをそのまま検索欄に貼り付けると、そのリンクが登録されたイベントを探せます。アーティストや主催者のアカウントのURLを貼ると、その相手のイベントがまとめて出ます（名前が分からないときの探し方としても使えます）。</li>
-        <li>検索欄のそばの「検索の設定」で、言葉の当て方を変えられます。「広げ方」（OR検索・ワード組み合わせ検索（AND）・読みの近いもの・単語ごとの変換・メンバー名・辞書の読みや略称・年号や副題を外した形・住所の書き方の吸収・話数や回数・説明文を対象にする）、「出し方」（名前が1つに決まるときはその相手を先に出す・0件のときの「もしかして」）、「候補と履歴」（検索履歴を候補に出す・よく使う検索ワード・履歴を消す）が切り替えられます。検索履歴は回数つきで残り、よく使う言葉は候補の先頭に出ます。履歴の一覧は検索の設定の中で確認・削除できます。邪魔になるものは切れば済みます。表記のそろえ（ひらがな・カタカナ・濁点など）とURLでの検索は常に有効です。</li>
+        <li>検索欄のそばの「検索の設定」で、言葉の当て方を変えられます。「広げ方」（OR検索・ワード組み合わせ検索（AND）・読みの近いもの・単語ごとの変換・メンバー名・辞書の読みや略称・年号や副題を外した形・住所の書き方の吸収・話数や回数・説明文を対象にする）、「出し方」（名前が1つに決まるときはその相手を先に出す・0件のときの「もしかして」）、「候補と履歴」（検索履歴を候補に出す・よく使う検索ワード・履歴を消す）が切り替えられます。検索バー横のプルダウンでは、カテゴリなど選んだ対象の中で検索できます。対象は検索の設定で「まだ見ぬ出会い」・出演者・会場・主催者・日付・エリア・都道府県へ変えたり、表示しないこともできます。「まだ見ぬ出会い」は既存の推し・お気に入りを優先せず、未登録の出演者、未フォローの会場、無料、今週末、近場、あまり見ていないカテゴリ、気分から新しい候補へ進む入口です。検索履歴は回数つきで残り、よく使う言葉は候補の先頭に出ます。履歴の一覧は検索の設定の中で確認・削除できます。邪魔になるものは切れば済みます。表記のそろえ（ひらがな・カタカナ・濁点など）とURLでの検索は常に有効です。</li>
         <li>ワード組み合わせ検索（AND検索）が使えます。スペースや「+」で語を区切ると、全部の語を含むイベントだけに絞れます（例：「くるみ なんば広場」「くるみ + なんば広場」）。ありふれた名前で関係ないものが混ざるときの絞り込みに便利です。入力した言葉そのままが名前として当たる場合はそちらを優先するので、語の組み合わせが名前になっている相手もそのまま探せます。邪魔なときは「検索の設定」で切れます。逆に、区切った語のどれかを含むものを出すのが「OR検索」です（検索の設定で有効にします。OR検索がオンの間は、スペース区切りはOR検索になります）。</li>
         <li>単語ごとに書き方が違っても探せます。たとえば「ラーメンEXPO」は「ラーメンエキスポ」「らーめんえきすぽ」「RAMEN EXPO」でも引けます。カタカナ・ひらがな・英字の変換を単語単位で吸収するので、辞書に登録されていない名前でも効くことがあります（通常の探し方で見つからなかったときだけ、結果を分けて出します。「検索の設定」で切れます）。</li>
         <li>「自分の読み・略称」も検索の設定から追加できます。自分の呼び方や読み方を登録しておくと、その言葉でも探せるようになります。自分だけに効く設定で、ログインしていると他の端末にも同期されます（みんなで使う共有の辞書とは別です）。</li>
@@ -7618,6 +7626,8 @@ window.openDirDetail=openDirDetail; window.resolveArtistName=resolveArtistName;
 window.tagSendPayload=tagSendPayload;
 try{ Object.defineProperty(window,"allEvents",{configurable:true,get:function(){return allEvents;}}); }catch(e){ window.allEvents=allEvents; }
 var exactTarget=null; /* 候補から選んだ条件 {kind:"event"|"artist"|"venue", value}。この条件のみで判定する */
+var searchScopeValue=""; /* 検索バー横プルダウンで選んだ対象値。既存の絞り込みとは独立にANDで効く */
+var KG_SEARCH_SCOPE_LABELS={category:"カテゴリ",discover:"まだ見ぬ出会い",performer:"出演者",venue:"会場",organizer:"主催者",date:"日付・期間",area:"エリア",prefecture:"都道府県",off:"表示しない"};
 var endedRescue=false; /* 検索ヒットが終了分だけのとき、終了分を表示した救済が効いているか（v103） */
 var showEnded=false, periodPreset="all", dateFrom="", dateTo="", sortMode="dateAsc", hideLong=false;
 try{ var _kgSortSaved=localStorage.getItem("kg_trial_sort_mode"); if(["dateAsc","reco","dateDesc","startAsc","startDesc","titleAsc"].indexOf(_kgSortSaved)>=0) sortMode=_kgSortSaved; }catch(e){}
@@ -7636,7 +7646,7 @@ var dirCatFilter="すべて", dirEventsOnly=false;
 var venueGenres=new Set(), venueGenreSubs=new Set(), venueGenreGroups=new Set(), venueGenreClosed={}, venueSugDismissed="";
 try{ showEnded = localStorage.getItem("kg_trial_show_ended")==="1"; }catch(e){}
 var els={};
-["updatedAt","totalCount","controls","loadingState","errorState","errorDetail","grid","emptyState","emptyTitle","emptyText","resultLine","catChips","searchInput","clearSearch","oshiBar","oshiList","oshiEmpty","favCnt","oshiCnt","listMain","planView","planBody","planEmpty","overlay","modal","toast","suggest","filterPanel","filterBadge","showEndedChk","sortSel","prefOpts","areaOpts","areaSearch","priceOpts","themeOpts","venueOpts","venueSearch","dateFrom","dateTo","hideLongBtn","endedBtn","calView","calGrid","calTitle","calNote","calDayList","calScopeAll","calScopeMine","calScopeMix","calScopeFollow","calLegend","dirView","dirSearch","dirCount","dirList","dirEmpty","detailView","detailBody","dirFilters","venueSuggest","dirVenueNote","moreWrap","moreBtn","moreInfo","activeFilters","loadHint","topBtn","perfOpts","perfSearch","dowOpts","timeOpts","durOpts","organizerOpts","organizerSearch","imgOnlyBtn","ticketOnlyBtn","ongoingOnlyBtn","cancelOnlyBtn","filterBackdrop","filterScroll","filterCloseBtn","filterResultCount","catOpts","vgenreOpts","maxPriceOpts","noExtrasBtn","webOnlyBtn","xOnlyBtn","igOnlyBtn","descOnlyBtn","favOnlyBtn","wantOnlyBtn","intOnlyBtn","oshiOnlyBtn","seasonHero","seasonStats","seasonSubs","specialsView","specialsList","specialsSearch","specialsEmpty","storeView","storeList","themeHero","themeTitle","themeDesc","themeStats","genreHero","seasonCnt","themeCntBday","themeCntOneman","themeCntAnniv","xmasCnt","xmasBanner","xmasBannerText","xmasHero","xmasStats","xmasSubs","expoCnt","expoBanner","expoBannerText","glossBanner","expoHero","expoStats","prefsView","prefsCta","genreSuggest","recoShelf","recoGrid","routeView","routeBody","routeFitBtn","routeBack","rfGpsBtn","rfOriginSel","rfMaxSel","rfCatSel","rfFreeChk","rfOriginInfo","listsBar","listsCnt","lpBackdrop","lpSheet","lpTitle","lpBody","lpClose","tlScope","rankShelf","rankList","followShelf","followList","pickupShelf","pickupList","tlSort","searchRow","searchHint","ttfShelf","ttfList"].forEach(function(id){ els[id]=document.getElementById(id); });
+["updatedAt","totalCount","controls","loadingState","errorState","errorDetail","grid","emptyState","emptyTitle","emptyText","resultLine","catChips","searchInput","clearSearch","oshiBar","oshiList","oshiEmpty","favCnt","oshiCnt","listMain","planView","planBody","planEmpty","overlay","modal","toast","suggest","filterPanel","filterBadge","showEndedChk","sortSel","prefOpts","areaOpts","areaSearch","priceOpts","themeOpts","venueOpts","venueSearch","dateFrom","dateTo","hideLongBtn","endedBtn","calView","calGrid","calTitle","calNote","calDayList","calScopeAll","calScopeMine","calScopeMix","calScopeFollow","calLegend","dirView","dirSearch","dirCount","dirList","dirEmpty","detailView","detailBody","dirFilters","venueSuggest","dirVenueNote","moreWrap","moreBtn","moreInfo","activeFilters","loadHint","topBtn","perfOpts","perfSearch","dowOpts","timeOpts","durOpts","organizerOpts","organizerSearch","imgOnlyBtn","ticketOnlyBtn","ongoingOnlyBtn","cancelOnlyBtn","filterBackdrop","filterScroll","filterCloseBtn","filterResultCount","catOpts","vgenreOpts","maxPriceOpts","noExtrasBtn","webOnlyBtn","xOnlyBtn","igOnlyBtn","descOnlyBtn","favOnlyBtn","wantOnlyBtn","intOnlyBtn","oshiOnlyBtn","seasonHero","seasonStats","seasonSubs","specialsView","specialsList","specialsSearch","specialsEmpty","storeView","storeList","themeHero","themeTitle","themeDesc","themeStats","genreHero","seasonCnt","themeCntBday","themeCntOneman","themeCntAnniv","xmasCnt","xmasBanner","xmasBannerText","xmasHero","xmasStats","xmasSubs","expoCnt","expoBanner","expoBannerText","glossBanner","expoHero","expoStats","prefsView","prefsCta","genreSuggest","recoShelf","recoGrid","routeView","routeBody","routeFitBtn","routeBack","rfGpsBtn","rfOriginSel","rfMaxSel","rfCatSel","rfFreeChk","rfOriginInfo","listsBar","listsCnt","lpBackdrop","lpSheet","lpTitle","lpBody","lpClose","tlScope","rankShelf","rankList","followShelf","followList","pickupShelf","pickupList","tlSort","searchRow","searchHint","searchScopeSel","ttfShelf","ttfList"].forEach(function(id){ els[id]=document.getElementById(id); });
 
 if(els.sortSel) els.sortSel.value=sortMode;
 var toastTimer=null;
@@ -7920,8 +7930,8 @@ function artistGroupKey(p){
    ・自分の読み・略称: 利用者が自分用に追加する読み・略称。共有の検索辞書とは別で、
      その人にだけ効く（userdata の aliases で同期）。dictWords の合流点で足すので、
      通常検索・候補・名前解決のすべてに同じく効く */
-var searchSettings={or:false, and:true, expand:true, sound:true, dym:true, members:true, dict:true, desc:false, simple:true, addr:true, episode:true, tier:true, hist:true, spaceName:true};
-try{ var _ssv=JSON.parse(localStorage.getItem("kg_search_settings_v1")||"null"); if(_ssv && typeof _ssv==="object"){ Object.keys(searchSettings).forEach(function(k){ if(typeof _ssv[k]==="boolean") searchSettings[k]=_ssv[k]; }); } }catch(e){}
+var searchSettings={or:false, and:true, expand:true, sound:true, dym:true, members:true, dict:true, desc:false, simple:true, addr:true, episode:true, tier:true, hist:true, spaceName:true, discover:true, scopeAxis:"category"};
+try{ var _ssv=JSON.parse(localStorage.getItem("kg_search_settings_v1")||"null"); if(_ssv && typeof _ssv==="object"){ Object.keys(searchSettings).forEach(function(k){ if(typeof _ssv[k]==="boolean") searchSettings[k]=_ssv[k]; }); if(["category","discover","performer","venue","organizer","date","area","prefecture","off"].indexOf(_ssv.scopeAxis)>=0) searchSettings.scopeAxis=_ssv.scopeAxis; } }catch(e){}
 function saveSearchSettings(){ try{ localStorage.setItem("kg_search_settings_v1", JSON.stringify(searchSettings)); }catch(e){} }
 var myAliases={};
 try{ var _mav=JSON.parse(localStorage.getItem("kg_my_aliases_v1")||"{}"); if(_mav && typeof _mav==="object" && !Array.isArray(_mav)) myAliases=_mav; }catch(e){}
@@ -8247,9 +8257,15 @@ function renderHistList(){
 (function(){
   var btn=document.getElementById("searchSetBtn"), panel=document.getElementById("searchSetPanel");
   if(!btn || !panel) return;
-  var BOXES={ssOr:"or", ssAnd:"and", ssExpand:"expand", ssSound:"sound", ssDym:"dym", ssMembers:"members", ssDict:"dict", ssDesc:"desc", ssSimple:"simple", ssAddr:"addr", ssEpisode:"episode", ssTier:"tier", ssHist:"hist", ssSpaceName:"spaceName"};
+  var BOXES={ssOr:"or", ssAnd:"and", ssExpand:"expand", ssSound:"sound", ssDym:"dym", ssMembers:"members", ssDict:"dict", ssDesc:"desc", ssSimple:"simple", ssAddr:"addr", ssEpisode:"episode", ssTier:"tier", ssHist:"hist", ssSpaceName:"spaceName", ssDiscover:"discover"};
   function syncBoxes(){ Object.keys(BOXES).forEach(function(id){ var c=document.getElementById(id); if(c) c.checked=!!searchSettings[BOXES[id]]; }); }
   syncBoxes();
+  var scopeAxisSel=document.getElementById("ssScopeAxis");
+  function syncScopeAxis(){ if(scopeAxisSel) scopeAxisSel.value=kgSearchScopeAxis(); }
+  syncScopeAxis();
+  if(scopeAxisSel) scopeAxisSel.addEventListener("change", function(){
+    searchSettings.scopeAxis=scopeAxisSel.value; searchScopeValue=""; _kgScopeOptSig=""; saveSearchSettings(); render();
+  });
   btn.addEventListener("click", function(){ var open=panel.hidden; panel.hidden=!open; btn.setAttribute("aria-expanded", open?"true":"false"); if(open){ renderAliasList(); renderHistList(); renderSnipList(); renderSavedWordList(); initScratchPad(); } });
   var ssClose=document.getElementById("searchSetClose");
   if(ssClose) ssClose.addEventListener("click", function(){ panel.hidden=true; btn.setAttribute("aria-expanded","false"); });
@@ -9674,6 +9690,125 @@ function kgQueryCtx(){
   _kgQCtx={key:key, src:allEvents, ctx:ctx};
   return ctx;
 }
+
+function kgSearchScopeAxis(){ var a=(typeof searchSettings!=="undefined"&&searchSettings.scopeAxis)||"category"; return KG_SEARCH_SCOPE_LABELS[a]?a:"category"; }
+var KG_DISCOVER_ROUTES=[
+  ["new-performer","未登録の出演者がいる公演"],
+  ["new-venue","未フォローの会場"],
+  ["free-14","無料・14日以内"],
+  ["weekend","今週末の新しい候補"],
+  ["nearby","近場・よく行くエリアの新しい候補"],
+  ["less-category","あまり見ていないカテゴリ"],
+  ["mood-music","音楽・ライブ気分"],
+  ["mood-outing","お出かけ気分"],
+  ["mood-stage","笑い・舞台気分"]
+];
+function kgDiscoverLabel(value){
+  for(var i=0;i<KG_DISCOVER_ROUTES.length;i++) if(KG_DISCOVER_ROUTES[i][0]===value) return KG_DISCOVER_ROUTES[i][1];
+  return String(value||"");
+}
+function kgDiscoverMarked(ev){
+  var id=String(ev&&ev.id);
+  return !!((typeof favEvents!=="undefined"&&favEvents.has(id))||(typeof wantEvents!=="undefined"&&wantEvents.has(id))||(typeof intEvents!=="undefined"&&intEvents.has(id)));
+}
+function kgDiscoverLearn(map,key){ return (typeof learn!=="undefined"&&learn&&map&&key)?(learn[map][key]||0):0; }
+function kgDiscoverHasNearby(){
+  return !!((typeof prefs!=="undefined"&&prefs&&((prefs.areas||[]).length||(prefs.prefs||[]).length))||(typeof learn!=="undefined"&&learn&&learn.areas&&Object.keys(learn.areas).some(function(k){return learn.areas[k]>0;})));
+}
+function kgDiscoverPass(ev,value){
+  if(!ev || kgDiscoverMarked(ev)) return false;
+  var cats=evCategories(ev);
+  if(value==="new-performer"){
+    var list=(ev._perfList&&ev._perfList.length)?ev._perfList:splitPerfs(ev.performers||"");
+    return list.some(function(p){ return !(typeof oshiNameHit==="function"&&oshiNameHit(p)) && kgDiscoverLearn("artists",p)<=1 && kgDiscoverLearn("artists",resolveArtistName(p))<=1; });
+  }
+  if(value==="new-venue"){ var ven=(ev.venue||"").trim(); return !!ven && !(typeof venueFollowed==="function"&&venueFollowed(ven)); }
+  if(value==="free-14"){
+    if(!ev.date || !(typeof isFreeEvent==="function"&&isFreeEvent(ev))) return false;
+    var range=periodRange("14days"); return !!range && ev.date<=range[1] && effectiveEnd(ev)>=range[0];
+  }
+  if(value==="weekend"){
+    if(!ev.date) return false;
+    var wr=periodRange("weekend"); return !!wr && ev.date<=wr[1] && effectiveEnd(ev)>=wr[0];
+  }
+  if(value==="nearby"){
+    if(!kgDiscoverHasNearby()) return false;
+    return !!(((typeof prefs!=="undefined"&&prefs)&&((prefs.areas||[]).indexOf(ev.area)>=0||(prefs.prefs||[]).indexOf(ev.prefecture)>=0))||kgDiscoverLearn("areas",ev.area)>0||kgDiscoverLearn("areas",ev.prefecture)>0);
+  }
+  if(value==="less-category"){
+    return cats.some(function(c){ return kgDiscoverLearn("cats",c)<=1 && !((typeof prefs!=="undefined"&&prefs)&&(prefs.cats||[]).indexOf(c)>=0); });
+  }
+  var mood={
+    "mood-music":["アイドル","メンズアイドル","メンズ地下アイドル","ユニドル","音楽","DJ","アニクラ","バンド","ガールズバンド","ダンス","ダンスボーカル","歌い手","踊り手"],
+    "mood-outing":["食フェス","バル","マルシェ","ハンドメイド","地域まつり","イルミネーション","展示・展覧会","体験・ワークショップ","スポーツ","ファッションショー"],
+    "mood-stage":["お笑い","舞台・その他","学祭","文化祭","コスプレ","撮影会"]
+  }[value];
+  if(mood) return cats.some(function(c){ return mood.indexOf(c)>=0; });
+  return true;
+}
+function kgSearchScopeLabel(axis,value){
+  if(axis==="discover") return kgDiscoverLabel(value);
+  if(axis==="date"){
+    var dl={today:"今日",tomorrow:"明日",weekend:"今週末",week:"今週（日曜まで）","14days":"14日先まで",month:"今月",nextMonth:"来月"};
+    if(dl[value]) return dl[value];
+    var m=String(value||"").match(/^(\d{4})-(\d{2})$/); if(m) return (+m[1])+"年"+(+m[2])+"月";
+  }
+  return String(value||"");
+}
+function kgSearchScopePass(ev){
+  var axis=kgSearchScopeAxis(), v=searchScopeValue;
+  if(!v || axis==="off") return true;
+  if(axis==="category") return evCategories(ev).indexOf(v)>=0;
+  if(axis==="discover") return kgDiscoverPass(ev,v);
+  if(axis==="performer"){
+    var list=(ev._perfList&&ev._perfList.length)?ev._perfList:splitPerfs(ev.performers||"");
+    var nv=normSearch(v), pv=artistProfileFor(v);
+    return list.some(function(p){ return p===v || resolveArtistName(p)===v || normSearch(p)===nv || (pv && artistProfileFor(p)===pv); });
+  }
+  if(axis==="venue"){ var ven=(ev.venue||"").trim(); return !!ven && (ven===v || sameVenueFacility(ven,v)); }
+  if(axis==="organizer") return (ev.organizerName||"").trim()===v;
+  if(axis==="area") return (ev.area||"（エリア未設定）")===v;
+  if(axis==="prefecture") return ev.prefecture===v;
+  if(axis==="date"){
+    if(!ev.date) return false;
+    var range=null, mm=String(v).match(/^(\d{4})-(\d{2})$/);
+    if(mm){ var last=new Date(+mm[1],+mm[2],0).getDate(); range=[v+"-01",v+"-"+String(last).padStart(2,"0")]; }
+    else range=periodRange(v);
+    return !!range && ev.date<=range[1] && effectiveEnd(ev)>=range[0];
+  }
+  return true;
+}
+var _kgScopeOptSig="";
+function renderSearchScope(){
+  var sel=els.searchScopeSel; if(!sel) return;
+  var axis=kgSearchScopeAxis();
+  sel.hidden=(axis==="off");
+  if(axis==="off"){ if(searchScopeValue) searchScopeValue=""; return; }
+  var agg=kgAggregates(), vals=[], counts={};
+  if(axis==="category"){ vals=agg.cats.filter(function(c){return c!=="すべて";}); counts=agg.catCounts; }
+  else if(axis==="discover"){ vals=KG_DISCOVER_ROUTES.map(function(r){return r[0];}).filter(function(v){return v!=="nearby"||kgDiscoverHasNearby();}); }
+  else if(axis==="performer"){ vals=agg.perfNames.slice(0,200); counts=agg.perfCounts; }
+  else if(axis==="venue"){ vals=agg.venueNames.slice(0,200); counts=agg.venueCounts; }
+  else if(axis==="organizer"){ vals=agg.organizerNames.slice(0,200); counts=agg.organizerCounts; }
+  else if(axis==="area"){ vals=agg.areas.slice(); }
+  else if(axis==="prefecture"){ vals=agg.prefs.slice(); }
+  else if(axis==="date"){
+    vals=["today","tomorrow","weekend","week","14days","month","nextMonth"];
+    var t=todayStr(), y=+t.slice(0,4), mo=+t.slice(5,7);
+    for(var i=0;i<6;i++){ var yy=y+Math.floor((mo-1+i)/12), mm2=((mo-1+i)%12)+1; var ym=yy+"-"+String(mm2).padStart(2,"0"); if(vals.indexOf(ym)<0) vals.push(ym); }
+  }
+  if(searchScopeValue && vals.indexOf(searchScopeValue)<0) vals.unshift(searchScopeValue);
+  var sig=axis+"|"+allEvents.length+"|"+vals.join("\u0001")+"|"+searchScopeValue;
+  sel.setAttribute("aria-label","検索対象（"+KG_SEARCH_SCOPE_LABELS[axis]+"）");
+  if(sig===_kgScopeOptSig){ if(sel.value!==searchScopeValue) sel.value=searchScopeValue; return; }
+  _kgScopeOptSig=sig;
+  var allLabel=axis==="discover"?"出会いの入口を選ぶ":("すべて"+(axis==="category"?"のカテゴリ":axis==="date"?"の日付":""));
+  sel.innerHTML='<option value="">'+esc(allLabel)+'</option>'+vals.map(function(v){
+    var label=kgSearchScopeLabel(axis,v)+(counts[v]!=null?"（"+counts[v]+"）":"");
+    return '<option value="'+esc(v)+'"'+(v===searchScopeValue?" selected":"")+'>'+esc(label)+'</option>';
+  }).join("");
+  sel.value=searchScopeValue;
+}
 function contentPass(ev, opts){
   opts=opts||{};
   /* マイタブ（カスタムカレンダー）専用（v715）: 対象の判定は calCustomKinds だけにし、
@@ -9691,6 +9826,7 @@ function contentPass(ev, opts){
   if(!opts.ignoreEnded && !showEnded && isEnded(ev)) return false;
   if(hideLong && isLongRun(ev)) return false;
   if(activeCat!=="すべて" && evCategories(ev).indexOf(activeCat)<0) return false;
+  if(!kgSearchScopePass(ev)) return false;
   if(selPrefs.size && selPrefs.has(ev.prefecture)===false) return false;
   if(selAreas.size && !selAreas.has(ev.area||"（エリア未設定）")) return false;
   if(selVenues.size && !venueMatchesSel(ev)) return false;
@@ -10059,6 +10195,7 @@ function filtered(){
 }
 function activeFilterCount(){
   var n=0;
+  if(searchScopeValue && kgSearchScopeAxis()!=="off") n++;
   if(periodPreset!=="all") n++;
   if(dateFrom||dateTo) n++;
   n+=selPrefs.size+selAreas.size+selPrices.size+selThemes.size+selVenues.size+selPerfs.size;
@@ -10134,6 +10271,7 @@ function kgSetHTML(el, html){
   el._kgHtml=html; el.innerHTML=html; return true;
 }
 function renderChips(){
+  renderSearchScope();
   /* 正規カテゴリ（CAT_ORDER・全28種）はイベント0件でも常に出す（ガイド本体と同仕様）。
      データにだけある正規外の値（旧表記など）は正規分の後ろに出現順で足す */
   var cats=kgAggregates().cats;
@@ -12982,7 +13120,7 @@ function calFilterSig_(){
   /* contentPass が見る条件は全部署名に入れる（v1225）。従来は期間・日付指定・
      候補選択の中身・開始時刻範囲・気になる/推しのみ等が欠けており、
      条件を変えてもカレンダーの件数・選択日一覧が古いまま残った */
-  return [query||"", exactTarget?(exactTarget.kind+":"+exactTarget.value):"", activeCat, hideLong?1:0, showEnded?1:0,
+  return [query||"", exactTarget?(exactTarget.kind+":"+exactTarget.value):"", activeCat, kgSearchScopeAxis()+":"+searchScopeValue, hideLong?1:0, showEnded?1:0,
     periodPreset, dateFrom, dateTo, (typeof tagFilter!=="undefined"&&tagFilter)||"",
     ss(selCats), ss(selPrefs), ss(selAreas), ss(selVenues), ss(selPerfs), ss(selPrices), ss(selThemes), ss(selDows), ss(selTimeBands), ss(selDurations), ss(selOrganizers), ss(selVenueGenres),
     (maxPrice==null? "":maxPrice), noExtras?1:0, imgOnly?1:0, ticketOnly?1:0, ongoingOnly?1:0, cancelOnly?1:0, webOnly?1:0, xOnly?1:0, igOnly?1:0, descOnly?1:0, favOnly?1:0, wantOnly?1:0, intOnly?1:0, oshiOnly?1:0, favSig,
@@ -13341,6 +13479,7 @@ function contentFiltersActiveForVenue(){
   // スペース版 indexPass と同仕様：日付ブロック（期間・終了表示）は免除し、
   // 内容条件（検索語・カテゴリ・都道府県・エリア・会場・料金・テーマ・長期除外）だけを見る
   if(activeCat!=="すべて") return true;
+  if(searchScopeValue && kgSearchScopeAxis()!=="off") return true;
   if(exactTarget) return true;
   if(selPrefs.size||selAreas.size||selPrices.size||selThemes.size||selVenues.size||selPerfs.size) return true;
   if(selDows.size||selTimeBands.size||selDurations.size||selOrganizers.size) return true;
@@ -15446,7 +15585,7 @@ function renderEntityCard(){
   var h='<section class="ent-card" data-folder-tab="'+esc(kindLabel)+'" style="--ent-accent:'+accent+'" aria-label="'+esc(dispName)+'のプロフィールカード">'
     +'<div class="ent-head">'+ava+'<div class="ent-meta">'
     +'<div class="ent-name">'+esc(dispName)+(prof.vf? '<span class="ent-verified">公認</span>' : '')+'</div>'
-    +'<div class="ent-sub">'+esc((handle? handle+" ・ " : "")+kindLabel)+'</div>'
+    +'<div class="ent-sub">'+esc((handle? handle+" ・ " : "")+kindLabel+((!followed&&typeof searchSettings!=="undefined"&&searchSettings.discover)?" ・ まだ見ぬ出会い":""))+'</div>'
     +(bio? '<p class="ent-bio">'+esc(bio)+'</p>' : '')
     +'<div class="ent-btns">'
     +'<button type="button" class="ent-btn'+(followed?" on":"")+'" data-ent-follow="'+m.kind+'" data-ent-name="'+esc(m.name)+'" aria-pressed="'+followed+'">'+followLabel+'</button>'
@@ -15547,6 +15686,7 @@ function renderActiveFilters(){
   var chips=[];
   if(exactTarget) chips.push({key:"exact", label:(exactTarget.kind==="event"?"イベント":exactTarget.kind==="eventTitle"?"イベント名検索":exactTarget.kind==="artist"?"アーティスト":"会場")+"："+exactTarget.value+(exactTarget.kind==="eventTitle"?"（タイトルに含む全件）":"")});
   if(activeCat!=="すべて") chips.push({key:"cat", label:"カテゴリ："+activeCat});
+  if(searchScopeValue && kgSearchScopeAxis()!=="off") chips.push({key:"scope", label:KG_SEARCH_SCOPE_LABELS[kgSearchScopeAxis()]+"："+kgSearchScopeLabel(kgSearchScopeAxis(),searchScopeValue)});
   if(periodPreset!=="all") chips.push({key:"period", label:"期間："+(PERIOD_LABELS[periodPreset]||periodPreset)});
   if(dateFrom||dateTo) chips.push({key:"dates", label:"日付："+(dateFrom||"…")+" 〜 "+(dateTo||"…")});
   selPrefs.forEach(function(v){ chips.push({key:"pref:"+v, label:"都道府県："+v}); });
@@ -24634,18 +24774,18 @@ function collectSuggestItems(text){
   idx.artists.forEach(function(a){
     var hit=a.forms.some(function(f){ return f.indexOf(text)>=0; });
     if(hit){
-      if(!seenA[a.canon]){ seenA[a.canon]=1; pushTop(artists,{kind:"artist", klabel:"アーティスト", color:"var(--oshi)", label:a.canon, value:a.canon, score:score(a.canon,a.canonNorm)}); }
+      if(!seenA[a.canon]){ seenA[a.canon]=1; var _knownA=(typeof oshiNameHas==="function"&&oshiNameHas(a.canon)); pushTop(artists,{kind:"artist", klabel:"アーティスト", color:"var(--oshi)", label:a.canon, value:a.canon, sub:(!_knownA&&(typeof searchSettings!=="undefined"&&searchSettings.discover))?"まだ見ぬ出演者":"", score:score(a.canon,a.canonNorm)-((!_knownA&&(typeof searchSettings!=="undefined"&&searchSettings.discover))?1:0)}); }
     } else {
       a.members.forEach(function(m, mi){
         var mk="m|"+m;
         if(seenA[mk]) return;
-        if(a.memberNorms[mi].indexOf(text)>=0){ seenA[mk]=1; pushTop(artists,{kind:"artist", klabel:"アーティスト", color:"var(--oshi)", label:m, value:a.canon, sub:a.name+"のメンバー", score:score(m,a.memberNorms[mi])}); }
+        if(a.memberNorms[mi].indexOf(text)>=0){ seenA[mk]=1; var _knownM=(typeof oshiNameHas==="function"&&(oshiNameHas(m)||oshiNameHas(a.canon))); pushTop(artists,{kind:"artist", klabel:"アーティスト", color:"var(--oshi)", label:m, value:a.canon, sub:a.name+"のメンバー"+((!_knownM&&(typeof searchSettings!=="undefined"&&searchSettings.discover))?"・まだ見ぬ出演者":""), score:score(m,a.memberNorms[mi])-((!_knownM&&(typeof searchSettings!=="undefined"&&searchSettings.discover))?1:0)}); }
       });
     }
   });
   idx.venues.forEach(function(v){
     if(v.forms.some(function(f){ return f.indexOf(text)>=0; })){
-      pushTop(venues,{kind:"venue", klabel:"会場", color:"var(--gold)", label:v.name, value:v.name, score:score(v.name,v.nameNorm)});
+      var _knownV=(typeof venueFollowed==="function"&&venueFollowed(v.name)); pushTop(venues,{kind:"venue", klabel:"会場", color:"var(--gold)", label:v.name, value:v.name, sub:(!_knownV&&(typeof searchSettings!=="undefined"&&searchSettings.discover))?"まだ見ぬ会場":"", score:score(v.name,v.nameNorm)-((!_knownV&&(typeof searchSettings!=="undefined"&&searchSettings.discover))?1:0)});
     }
   });
   /* 軽量化 v1117: 同名タイトルの「全○件・期間」は、候補に残った最大9件に
@@ -24691,11 +24831,19 @@ function renderSuggest(){
   if(exactTarget){ els.suggest.classList.remove("show"); els.suggest.innerHTML=""; return; }
   if(q.length<1){
     /* 入力が空のときは、よく使う検索ワードと検索履歴を候補に出す（検索の設定で切れる） */
-    if(searchSettings.hist && searchHistory.length && document.activeElement===els.searchInput){
-      var hrow=function(h, lab, col){ return '<button type="button" role="option" data-suggest="'+esc(h.w)+'" data-suggest-kind="history"><span class="sk" style="background:'+col+'">'+lab+'</span><span>'+esc(h.w)+'</span>'+(h.n>1? '<span style="color:var(--muted);font-size:12.5px">'+h.n+'回</span>' : '')+'</button>'; };
-      var fq=frequentWords(), hh="";
-      if(fq.length) hh+='<div class="sug-saved">よく使う検索ワード</div>'+fq.map(function(h){ return hrow(h, "頻出", "#b07d2b"); }).join("");
-      hh+='<div class="sug-saved">検索履歴（タップで再検索）</div>'+recentWords().map(function(h){ return hrow(h, "履歴", "#8a8f98"); }).join("");
+    if(document.activeElement===els.searchInput && ((typeof searchSettings!=="undefined"&&searchSettings.discover) || (searchSettings.hist && searchHistory.length))){
+      var hh="";
+      if((typeof searchSettings!=="undefined"&&searchSettings.discover)){
+        var routes=["new-performer","free-14","weekend","less-category"];
+        if(kgDiscoverHasNearby()) routes.splice(3,0,"nearby");
+        hh+='<div class="sug-saved">まだ見ぬ出会い（新しい候補へ）</div>'+routes.map(function(v){ return '<button type="button" role="option" data-suggest="'+esc(v)+'" data-suggest-kind="discover"><span class="sk" style="background:var(--accent)">発見</span><span>'+esc(kgDiscoverLabel(v))+'</span></button>'; }).join("");
+      }
+      if(searchSettings.hist && searchHistory.length){
+        var hrow=function(h, lab, col){ return '<button type="button" role="option" data-suggest="'+esc(h.w)+'" data-suggest-kind="history"><span class="sk" style="background:'+col+'">'+lab+'</span><span>'+esc(h.w)+'</span>'+(h.n>1? '<span style="color:var(--muted);font-size:12.5px">'+h.n+'回</span>' : '')+'</button>'; };
+        var fq=frequentWords();
+        if(fq.length) hh+='<div class="sug-saved">よく使う検索ワード</div>'+fq.map(function(h){ return hrow(h, "頻出", "#b07d2b"); }).join("");
+        hh+='<div class="sug-saved">検索履歴（タップで再検索）</div>'+recentWords().map(function(h){ return hrow(h, "履歴", "#8a8f98"); }).join("");
+      }
       els.suggest.innerHTML=hh;
       els.suggest.classList.add("show");
     } else { els.suggest.classList.remove("show"); els.suggest.innerHTML=""; }
@@ -24717,6 +24865,15 @@ function renderSuggest(){
 /* 候補の選択: アーティスト／会場はそのページを直接開く（検索からデータベースへ飛べるように、v202）。
    イベント候補は従来どおり「その候補の条件だけ」で表示する（キーワード検索には戻さない） */
 function applySuggestPick(kind, value){
+  if(kind==="discover"){
+    searchSettings.scopeAxis="discover"; searchScopeValue=value; _kgScopeOptSig=""; saveSearchSettings();
+    els.searchInput.value=""; query=""; exactTarget=null;
+    els.clearSearch.style.display="none";
+    els.suggest.classList.remove("show");
+    view="all";
+    render();
+    return;
+  }
   pushSearchHistory(value);
   if(kind==="history"){
     els.searchInput.value=value; query=value; exactTarget=null;
@@ -24850,6 +25007,7 @@ els.searchInput.addEventListener("compositionend", function(){
   kgLastCommitted={value:els.searchInput.value, at:Date.now()};
   onSearchInput();
 });
+if(els.searchScopeSel) els.searchScopeSel.addEventListener("change", function(){ searchScopeValue=els.searchScopeSel.value||""; if(view==="home" && searchScopeValue) view="all"; render(); });
 els.clearSearch.addEventListener("click", function(){ els.searchInput.value=""; query=""; exactTarget=null; tagFilter=""; els.clearSearch.style.display="none"; els.searchInput.focus(); kgScheduleSearchRender(true); });
 document.getElementById("emptyState").addEventListener("click", function(e){
   if(e.target.closest("[data-genre-relax]")){
@@ -31315,6 +31473,7 @@ var SETTINGS_INDEX=[
 {t:"お知らせ（重なり・移動）を表示", s:"設定 › マイタイムテーブル", kw:"お知らせ 重なり 移動 マイTT", j:["tog","myttNotices"]},
 {t:"当日の案内を表示", s:"設定 › マイタイムテーブル", kw:"案内 リストバンド ドリンク マイTT", j:["tog","myttGuide"]},
 {t:"検索の設定", s:"設定 › 検索", kw:"検索 OR 読み 略称 辞書 当て方", j:["act","search"]},
+{t:"検索バー横のプルダウンの対象", s:"設定 › 検索", kw:"検索 プルダウン 対象 カテゴリ 出演者 会場 主催者 日付 期間 エリア 都道府県 表示しない", j:["txt","検索バー横のプルダウンの対象"]},
 {t:"あなたへのおすすめを表示", s:"設定 › 表示", kw:"おすすめ レコメンド トップ", j:["tog","reco"]},
 {t:"特集バナーを表示", s:"設定 › 表示", kw:"特集 バナー トップ", j:["tog","feat"]},
 {t:"イベント詳細に地図を表示", s:"設定 › 表示 › イベント詳細に表示するもの", kw:"地図 マップ 詳細", j:["tog","detailmap"]},
@@ -31473,6 +31632,10 @@ function renderSettings(){
   h+=togRow("myttGuide", "当日の案内を表示", "リストバンド交換場所やドリンク代などの案内です", !prefs.myttGuideOff);
   h+='<div class="set-sec">検索</div>';
   h+=goRow("search", "検索の設定", "言葉の当て方（OR検索・読みや略称での検索など）と、自分の読み・略称はここです");
+  h+='<div class="set-sub" style="padding:8px 2px 2px">検索バー横のプルダウンの対象</div>';
+  [["category","カテゴリ","カテゴリを選んで、その中で検索します"],["discover","まだ見ぬ出会い","未登録の出演者・未フォローの会場・無料・今週末・近場・気分など、新しい候補への入口を選んで検索します"],["performer","出演者","出演者を選んで、その中で検索します（件数の多い順に200件）"],["venue","会場","会場を選んで、その中で検索します（件数の多い順に200件）"],["organizer","主催者","主催者を選んで、その中で検索します（件数の多い順に200件）"],["date","日付・期間","今日・今週末・月などを選んで、その中で検索します"],["area","エリア","エリアを選んで、その中で検索します"],["prefecture","都道府県","都道府県を選んで、その中で検索します"],["off","表示しない","プルダウンを出さず、今まで通りの検索バーに戻します"]].forEach(function(o){
+    h+='<button type="button" class="set-row" data-set-searchscope="'+o[0]+'"><span>検索対象：'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+(kgSearchScopeAxis()===o[0]?'<span class="set-state on">選択中</span>':"")+'</button>';
+  });
   h+=kgLpSettingsHTML(togRow);
   h+='<div class="set-sec">表示</div>';
   h+=togRow("reco", "あなたへのおすすめを表示", "トップページの初期表示のときだけ出ます", !prefs.recoOff);
@@ -31829,6 +31992,8 @@ function settingsAction(act){
     if(psv2){ if(kgPresetSave(Number(psv2.getAttribute("data-preset-save")))) renderSettings(); return; }
     var prn2=e.target.closest("[data-preset-rename]");
     if(prn2){ if(kgPresetRename(Number(prn2.getAttribute("data-preset-rename")))) renderSettings(); return; }
+    var ssc=e.target.closest("[data-set-searchscope]");
+    if(ssc){ searchSettings.scopeAxis=ssc.getAttribute("data-set-searchscope"); searchScopeValue=""; _kgScopeOptSig=""; saveSearchSettings(); renderSettings(); render(); return; }
     var svw2=e.target.closest("[data-set-startview]");
     if(svw2){ prefs.startView=svw2.getAttribute("data-set-startview"); savePrefs(); renderSettings(); return; }
     var mpv=e.target.closest("[data-set-mapprov]");
@@ -32307,6 +32472,7 @@ document.getElementById("closeFilterBtn").addEventListener("click", function(){
 /* 条件クリアの共通処理（v1225）: 開始時刻範囲・監査用トグル・マイタブも
    含めて消す。従来はこれらが残り「クリアしたのに絞られたまま」になった */
 function kgClearPanelFilters(){
+  searchScopeValue="";
   periodPreset="all"; dateFrom=""; dateTo=""; els.dateFrom.value=""; els.dateTo.value="";
   selPrefs.clear(); selAreas.clear(); selPrices.clear(); selThemes.clear(); selVenues.clear(); selPerfs.clear(); els.venueSearch.value=""; els.perfSearch.value=""; hideLong=false;
   selDows.clear(); selTimeBands.clear(); selDurations.clear(); selOrganizers.clear(); els.organizerSearch.value=""; imgOnly=false; ticketOnly=false; ongoingOnly=false; cancelOnly=false;
@@ -32654,6 +32820,7 @@ els.activeFilters.addEventListener("click", function(e){
     kgClearPanelFilters();
   } else if(key==="exact"){ exactTarget=null; query=""; els.searchInput.value=""; els.clearSearch.style.display="none"; }
   else if(key==="cat"){ activeCat="すべて"; }
+  else if(key==="scope"){ searchScopeValue=""; }
   else if(key==="period"){ periodPreset="all"; }
   else if(key==="dates"){ dateFrom=""; dateTo=""; els.dateFrom.value=""; els.dateTo.value=""; }
   else if(key==="hideLong"){ hideLong=false; }
@@ -42994,7 +43161,7 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1244"></script>
+<script src="account.js?v=1246"></script>
 <script src="editor-config.js?v=1197"></script>
 <script src="./pwa-ui.js"></script>
 <script>
@@ -43041,10 +43208,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1244"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1246"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1244"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1246"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
