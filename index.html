@@ -3402,7 +3402,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1236';
+  window.__kgShell='v1237';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -3584,7 +3584,7 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
   }catch(e){}
   window.__kgLastStall=function(){ try{ return localStorage.getItem('kg_laststall_v1')||''; }catch(e){ return ''; } };
   window.__kgIsPanel=/[?&]kgpanel=/.test(location.search||'') && window.parent && window.parent!==window;
-  if(!window.__kgIsPanel) setInterval(function(){ if(document.hidden) return; try{ localStorage.setItem('kg_hb_v1', String(Date.now())); }catch(e){} }, 15000);
+  if(!window.__kgIsPanel) setInterval(function(){ if(document.hidden) return; try{ localStorage.setItem('kg_hb_v1', String(Date.now())); }catch(e){} }, 60000);
   /* 保存データの隔離: 形式が壊れている保存データは、アプリ本体が読み込む前に
      退避して初期状態で起動できるようにする（本体は消さず kg_quarantine_ に残す） */
   (function(){
@@ -12005,6 +12005,20 @@ function kgPickRender(q){
   };
   /* KG-NOW-CORRECTION-END */
   setInterval(function(){
+    /* v1237 安定性: 現在の出番の面もタイマーも開いていない間は、1秒ごとの
+       DOM走査・localStorage読み・版確認を30秒に1回へ落とす。面が開けば
+       次の1秒 tick から従来どおり即時処理する（押し・巻き受信は不変） */
+    if(document.hidden) return;
+    var _kgNowSurfaceQuick=document.getElementById("ttNowLine")||document.getElementById("kgTtTimer")
+      ||(document.getElementById("overlay")&&document.getElementById("overlay").classList.contains("open"))
+      ||(document.getElementById("myttSheet")&&document.getElementById("myttSheet").classList.contains("open"))
+      ||(document.getElementById("admSheet")&&document.getElementById("admSheet").classList.contains("open"))
+      ||(typeof ttfmState!=="undefined"&&ttfmState.open);
+    if(!_kgNowSurfaceQuick){
+      var _kgNowTick=Date.now();
+      if(_kgNowTick-(window.__kgNowIdleTickAt||0)<30000) return;
+      window.__kgNowIdleTickAt=_kgNowTick;
+    }
     /* 他の端末で押された現在の出番を取り込む（リアルタイム反映） */
     var _ovOpen=document.getElementById("overlay") && document.getElementById("overlay").classList.contains("open");
     var _myttOpen=document.getElementById("myttSheet") && document.getElementById("myttSheet").classList.contains("open");
@@ -13517,13 +13531,13 @@ var kgImgWatchOff=0;
 function kgImgWatchTick(){
   try{
     var now=Date.now();
-    var imgs=document.querySelectorAll("img[data-fbk]");
+    var imgs=document.querySelectorAll("img[data-fbk]:not([data-kg-img-done])");
     /* 全画像の位置取得（強制レイアウト）を1回24件までに抑え、続きは次回へ。
        「もっと見る」で数百枚積み上がった画面でも15秒ごとに固まらない */
     var checked=0, total=imgs.length;
     for(var ii=0; ii<total && checked<24; ii++){
       var img=imgs[(kgImgWatchOff+ii)%total];
-      if(!img.isConnected || img.dataset.fbTried || img.complete) continue;
+      if(!img.isConnected || img.dataset.fbTried || img.complete){ if(img.isConnected) img.dataset.kgImgDone='1'; continue; }
       checked++;
       var r=img.getBoundingClientRect();
       if(r.bottom<-600 || r.top>(window.innerHeight||0)+600) continue;
@@ -42566,7 +42580,7 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1236"></script>
+<script src="account.js?v=1237"></script>
 <script src="editor-config.js?v=1197"></script>
 <script src="./pwa-ui.js"></script>
 <script>
@@ -42613,10 +42627,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1236"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1237"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1236"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1237"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });

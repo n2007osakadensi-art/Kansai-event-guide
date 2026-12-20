@@ -10,7 +10,7 @@
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v1236';
+var CACHE_NAME=CACHE_PREFIX+'v1237';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
@@ -222,7 +222,10 @@ self.addEventListener('fetch',function(event){
       }
       try{
         var resp=await fetch(request);
-        if(resp&&(resp.status===200||resp.type==='opaque')){
+        /* v1237 安定性: opaque応答はエラー頁の可能性があるため保存しない。
+           保存すると壊れた画像がキャッシュに残り続け、読み込み不良が
+           固定化する。表示自体はそのまま返す */
+        if(resp&&resp.status===200){
           try{ await cache.put(cacheKey,resp.clone()); trimImgCache(cache); }catch(ignore){}
         }
         return resp;
