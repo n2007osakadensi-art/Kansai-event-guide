@@ -248,6 +248,167 @@
   }
   var KP_NOTE_DEFAULT = '現在のプロフィール値を表示しています。直す箇所だけ変更して送信してください。空欄にした項目は「未設定への変更」として送られます。送信内容は受付で確認され、ガイド本体のプロフィールに反映されます。反映後にこの画面を開き直すと新しい値で確認できます。';
   var KP_NOTE_OWN = 'あなた本人のプロフィールです。保存すると、そのままガイドに反映されます（反映まで少し時間がかかることがあります）。更新した内容は、運営が後から確認します。空欄にした項目は「未設定への変更」として送られます。';
+  /* Wikiファイル読み込み・Wiki原文（v1229）: アーティスト/会場DBを重点に、
+     外部AI作成ファイルを解析・検証・差分表示し、選んだ1件だけを
+     既存内容を消さない保持マージでフォームへ適用する。自動送信しない */
+  var kpImportResult = null, kpCurData = null;
+  function kpCurrentFields() {
+    var f = { name: cur.name };
+    if (cur.kind === 'artist') {
+      f.category = val('kp-f-cat'); f.reading = val('kp-f-rd'); f.guideId = val('kp-f-h');
+      f.linkWeb = val('kp-f-w'); f.linkX = val('kp-f-x'); f.linkInstagram = val('kp-f-i');
+      f.linkTikTok = val('kp-f-t'); f.profileText = val('kp-f-p');
+      f.aliases = val('kp-f-al') ? val('kp-f-al').split(/[、,，]/).map(function (x) { return x.trim(); }).filter(Boolean) : [];
+      f.abbreviations = val('kp-f-ab') ? val('kp-f-ab').split(/[、,，]/).map(function (x) { return x.trim(); }).filter(Boolean) : [];
+      f.fanNames = val('kp-f-fn') ? val('kp-f-fn').split(/[、,，]/).map(function (x) { return x.trim(); }).filter(Boolean) : [];
+    } else if (cur.kind === 'organizer') {
+      f.guideId = val('kp-f-h'); f.linkWeb = val('kp-f-w'); f.linkX = val('kp-f-x');
+      f.linkInstagram = val('kp-f-i'); f.profileText = val('kp-f-p');
+      f.aliases = val('kp-f-al') ? val('kp-f-al').split(/[、,，]/).map(function (x) { return x.trim(); }).filter(Boolean) : [];
+    } else {
+      f.address = val('kp-f-ad'); f.genre = val('kp-f-gn'); f.type = val('kp-f-tp');
+      f.guideId = val('kp-f-h'); f.linkWeb = val('kp-f-ws'); f.linkX = val('kp-f-x');
+      f.linkInstagram = val('kp-f-ig'); f.access = val('kp-f-ac'); f.capacity = val('kp-f-cp');
+      f.hours = val('kp-f-hr'); f.summary = val('kp-f-sm');
+      f.aliases = val('kp-f-al') ? val('kp-f-al').split(/[、,，]/).map(function (x) { return x.trim(); }).filter(Boolean) : [];
+    }
+    f.source = val('kp-f-src'); f.notes = val('kp-f-note');
+    return f;
+  }
+  function kpCurrentMembers() {
+    return (mTextManual && $('kp-f-mtext')) ? parseMemberLines($('kp-f-mtext').value) : rowsToMembers();
+  }
+  function kpCurrentSchedules() {
+    return rowsToSchedules().map(function (s) { return { d: s.date, t: s.title, p: s.place }; });
+  }
+  function kpDiffHTML(diff, errors, warnings, title) {
+    var h = '<p style="font-weight:700;margin:0 0 6px">' + esc(title || '') + '</p>';
+    if (errors && errors.length) h += '<p style="color:#b42318;font-weight:700;margin:0 0 6px">エラー：' + errors.map(esc).join('／') + '</p>';
+    if (warnings && warnings.length) h += '<p style="color:#b26a00;font-weight:700;margin:0 0 6px">警告：' + warnings.map(esc).join('／') + '</p>';
+    if (!diff.length) h += '<p class="kp-note" style="margin:0">項目の差分はありません。</p>';
+    else h += '<ul style="margin:0;padding-left:20px">' + diff.map(function (d) {
+      return '<li><b>' + esc(d.label) + '</b>：' + esc(d.before || '（空）') + ' → ' + esc(d.after || '（空）') + '</li>';
+    }).join('') + '</ul>';
+    return h;
+  }
+  function kpImportRender() {
+    var box = $('kp-import-result'), sel = $('kp-import-select');
+    if (!box || !sel) return;
+    if (!kpImportResult) { box.style.display = 'none'; $('kp-import-actions').style.display = 'none'; return; }
+    var recs = kpImportResult.records || [];
+    sel.innerHTML = recs.map(function (r, i) {
+      return '<option value="' + i + '">' + esc((r.kind || '') + '：' + (r.name || '（名称なし）')) + (r.ok ? '' : '（エラー）') + '</option>';
+    }).join('');
+    sel.style.display = recs.length > 1 ? '' : 'none';
+    var rec = recs[Math.min(Number(sel.value || 0), Math.max(0, recs.length - 1))];
+    var h = '';
+    if (kpImportResult.errors && kpImportResult.errors.length)
+      h += '<p style="color:#b42318;font-weight:700;margin:0 0 6px">エラー：' + kpImportResult.errors.map(esc).join('／') + '</p>';
+    h += '<p class="kp-note" style="margin:0 0 6px">' + recs.length + '件を読み取りました。適用は選んだ1件だけです（自動送信しません）。</p>';
+    if (rec) {
+      var curF = kpCurrentFields();
+      var diff = (typeof kgWikiImportDiff === 'function')
+        ? kgWikiImportDiff(rec, curF, cur.kind === 'venue' ? curF.summary : curF.profileText,
+            cur.kind === 'artist' ? kpCurrentMembers() : [], kpCurrentSchedules()) : [];
+      h += kpDiffHTML(diff, rec.errors, rec.warnings, '対象：' + rec.kind + ' ' + (rec.name || ''));
+      if (rec.evidence && rec.evidence.length)
+        h += '<p class="kp-note">出典：' + rec.evidence.map(esc).join('／') + '</p>';
+      if (rec.source) h += '<details style="margin-top:6px"><summary>読み込んだ原文</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">' + esc(rec.source.slice(0, 4000)) + '</pre></details>';
+      if (rec.kind !== cur.kind)
+        h += '<p style="color:#b26a00;font-weight:700">編集中の種別と違うため、ここでは適用できません。</p>';
+    }
+    box.innerHTML = h; box.style.display = '';
+    $('kp-import-actions').style.display = (rec && rec.ok && rec.kind === cur.kind) ? '' : 'none';
+  }
+  function kpImportParse(text, filename) {
+    if (typeof kgWikiParseImport !== 'function') return;
+    kpImportResult = kgWikiParseImport(text, {
+      filename: filename || '', expectedKind: cur.kind, expectedName: cur.name,
+      ctx: (typeof kgWikiCtx === 'function') ? kgWikiCtx() : {}
+    });
+    kpImportRender();
+  }
+  function kpSetVal(id, v) { var el = $(id); if (el && v != null) el.value = Array.isArray(v) ? v.join('、') : v; }
+  function kpApplyProfileRecord(rec) {
+    if (!rec || !rec.ok || rec.kind !== cur.kind) return;
+    var merged = kgWikiMergeFields(kpCurrentFields(), rec.fields,
+      ['aliases', 'abbreviations', 'fanNames']);
+    if (rec.note) {
+      var key = cur.kind === 'venue' ? 'summary' : 'profileText';
+      merged[key] = kgWikiMergeNote(merged[key] || '', rec.note);
+    }
+    if (cur.kind === 'artist') {
+      if (merged.category && $('kp-f-cat') && !$('kp-f-cat').querySelector('option[value="' + merged.category.replace(/"/g, '') + '"]')) {
+        var op = document.createElement('option'); op.value = merged.category; op.textContent = merged.category;
+        $('kp-f-cat').appendChild(op);
+      }
+      kpSetVal('kp-f-cat', merged.category); kpSetVal('kp-f-rd', merged.reading);
+      kpSetVal('kp-f-h', merged.guideId); kpSetVal('kp-f-w', merged.linkWeb);
+      kpSetVal('kp-f-x', merged.linkX); kpSetVal('kp-f-i', merged.linkInstagram);
+      kpSetVal('kp-f-t', merged.linkTikTok); kpSetVal('kp-f-p', merged.profileText);
+      kpSetVal('kp-f-al', merged.aliases); kpSetVal('kp-f-ab', merged.abbreviations);
+      kpSetVal('kp-f-fn', merged.fanNames);
+      if (rec.members && rec.members.length) {
+        var mbs = kgWikiMergeMembers(kpCurrentMembers(), rec.members);
+        rebuildMembers(mbs);
+        if ($('kp-f-mtext')) $('kp-f-mtext').value = mbs.map(memberLine).join('\n');
+        mTextManual = false;
+      }
+      if (merged.image) imgSetState('avatar', { mode: 'url', url: merged.image });
+    } else if (cur.kind === 'organizer') {
+      kpSetVal('kp-f-h', merged.guideId); kpSetVal('kp-f-w', merged.linkWeb);
+      kpSetVal('kp-f-x', merged.linkX); kpSetVal('kp-f-i', merged.linkInstagram);
+      kpSetVal('kp-f-p', merged.profileText);
+    } else {
+      kpSetVal('kp-f-ad', merged.address); kpSetVal('kp-f-gn', merged.genre);
+      kpSetVal('kp-f-tp', merged.type); kpSetVal('kp-f-h', merged.guideId);
+      kpSetVal('kp-f-ws', merged.linkWeb); kpSetVal('kp-f-x', merged.linkX);
+      kpSetVal('kp-f-ig', merged.linkInstagram); kpSetVal('kp-f-ac', merged.access);
+      kpSetVal('kp-f-cp', merged.capacity); kpSetVal('kp-f-hr', merged.hours);
+      kpSetVal('kp-f-sm', merged.summary); kpSetVal('kp-f-al', merged.aliases);
+      if (merged.image) imgSetState('header', { mode: 'url', url: merged.image });
+    }
+    if (rec.schedules && rec.schedules.length && $('kp-scheds')) {
+      var scs = kgWikiMergeSchedules(kpCurrentSchedules(), rec.schedules);
+      $('kp-scheds').innerHTML = scs.map(function (s, i) { return schedRow(s, i); }).join('');
+      renumberScheds();
+    }
+    var srcText = merged.source || '';
+    (rec.evidence || []).forEach(function (u) { srcText = kgWikiMergeNote(srcText, u); });
+    kpSetVal('kp-f-src', srcText); kpSetVal('kp-f-note', merged.notes);
+    kpDirty = true;
+    $('kp-status').textContent = 'ファイルの内容をフォームへ適用しました。送信前に項目を確認してください（自動送信はしていません）。';
+  }
+  function kpWikiBoxHTML(kind, name, data) {
+    var src = (typeof kgWikiSourceFromProfile === 'function') ? kgWikiSourceFromProfile(kind, name, data) : '';
+    var tpl = kind === 'artist' ? '{{アーティスト|名称=...}}' : kind === 'venue' ? '{{会場|名称=...}}' : '{{主催者|名称=...}}';
+    return '<div class="kg-wiki-import" id="kp-import-box"><h4>Wiki編集・ファイル読み込み</h4>'
+      + '<p class="kp-note" style="margin-top:0">' + esc(tpl) + '、== 見出し ==、[[artist:名前]]、{{メンバー|名前=...}}、{{予定|日付=...}}、{{出典|URL|表示名}}、[[Category:...]] が使えます。外部AI作成ファイル（.wiki／.md／.txt／.json、上限1MB・50件）も読み込めます。複数レコードは選んだ1件だけを、既存内容を消さない保持マージで適用します。自動送信はしません。</p>'
+      + '<label for="kp-import-file">ファイルを選ぶ</label><input id="kp-import-file" type="file" accept=".wiki,.md,.txt,.json,text/plain,application/json">'
+      + '<label for="kp-import-text">または貼り付ける</label><textarea id="kp-import-text" rows="4" spellcheck="false" placeholder="Wiki原文またはJSON"></textarea>'
+      + '<p class="kg-wiki-import-actions"><button type="button" id="kp-import-paste-btn">貼り付けを解析</button>'
+      + '<select id="kp-import-select" aria-label="読み込むレコード" style="display:none"></select></p>'
+      + '<div id="kp-import-result" class="kg-wiki-import-result" style="display:none"></div>'
+      + '<p id="kp-import-actions" style="display:none"><button type="button" id="kp-import-apply">選んだレコードをフォームへ適用</button> <button type="button" id="kp-import-cancel">やめる</button></p>'
+      + '<label for="kp-wiki-src">Wiki原文（現在のプロフィールから生成）</label>'
+      + '<textarea id="kp-wiki-src" rows="12" spellcheck="false">' + esc(src) + '</textarea>'
+      + '<p class="kg-wiki-import-actions"><button type="button" id="kp-wiki-refresh">フォームから再生成</button>'
+      + '<button type="button" id="kp-wiki-insert-section">節を入れる</button>'
+      + '<button type="button" id="kp-wiki-insert-link">内部リンク</button>'
+      + '<button type="button" id="kp-wiki-insert-cite">出典</button>'
+      + '<button type="button" id="kp-wiki-insert-unconfirmed">要再確認</button>'
+      + '<button type="button" id="kp-wiki-check">Wiki原文を検証・差分</button></p>'
+      + '<div id="kp-wiki-result" class="kg-wiki-import-result" style="display:none"></div>'
+      + '<p id="kp-wiki-actions" style="display:none"><button type="button" id="kp-wiki-apply">Wiki原文をフォームへ適用</button> <button type="button" id="kp-wiki-cancel">やめる</button></p>'
+      + '</div>';
+  }
+  var kpWikiProposal = null;
+  function kpWikiInsert(text) {
+    var el = $('kp-wiki-src'); if (!el) return;
+    var s = el.selectionStart || el.value.length;
+    el.value = el.value.slice(0, s) + text + el.value.slice(el.selectionEnd || s);
+    el.focus(); el.selectionStart = el.selectionEnd = s + text.length; kpDirty = true;
+  }
   function open(kind, name) {
     var bridge = window.KGEditorBridge;
     if (!bridge) return;
@@ -275,12 +436,13 @@
     if (db) { db.style.display = (name && kind !== 'organizer' && (function () { try { return localStorage.getItem('kg_admin_mode_v1') === '1'; } catch (e) { return false; } })()) ? '' : 'none'; db.textContent = 'このプロフィールを削除'; db.dataset.armed = ''; }
     imgState = {};
     var data = kind === 'artist' ? bridge.getArtistProfile(name) : (kind === 'organizer' ? bridge.getOrganizerProfile(name) : bridge.getVenueProfile(name));
+    kpCurData = data; kpImportResult = null; kpWikiProposal = null;
     var p = data.profile || {};
     var ownProf = kpOwnRole(kind, name);
     $('kp-title').textContent = ownProf ? '自分のプロフィールを編集' : (kind === 'artist' ? 'アーティスト' : (kind === 'organizer' ? '主催者' : '会場')) + 'プロフィールの追加・修正';
     var mn = $('kp-mainnote'); if (mn) mn.textContent = ownProf ? KP_NOTE_OWN : KP_NOTE_DEFAULT;
     var sb3 = $('kp-send'); if (sb3) sb3.textContent = ownProf ? '保存する' : '送信する';
-    var h = '<p style="margin:6px 0 0;font-size:15px;font-weight:700">' + esc(name) + '</p>';
+    var h = '<p style="margin:6px 0 0;font-size:15px;font-weight:700">' + esc(name) + '</p>' + kpWikiBoxHTML(kind, name, data);
     if (kind === 'artist') {
       h += imgWidgetHTML('avatar', 'アイコン画像', p.av || '', true, true);
       h += '<label for="kp-f-cat">カテゴリ</label><select id="kp-f-cat"><option value="">（未設定）</option>' + ['アイドル','メンズアイドル','メンズ地下アイドル','ユニドル','音楽','バンド','ガールズバンド','ダンス','ダンスボーカル','食フェス','バル','マルシェ','ハンドメイド','学祭','文化祭','お笑い','地域まつり','舞台・その他','スポーツ','イルミネーション','展示・展覧会','体験・ワークショップ','コスプレ','DJ','アニクラ','歌い手','踊り手','ファッションショー','撮影会'].map(function (c) { return '<option value="' + c + '"' + (c === (p.c || data.cat || '') ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select>';
@@ -290,6 +452,7 @@
       h += field('X', 'kp-f-x', p.x || '');
       h += field('Instagram', 'kp-f-i', p.i || '');
       h += field('TikTok', 'kp-f-t', p.t || '');
+      h += field('別名（読点区切り）', 'kp-f-al', (p.al || []).join('、'));
       h += field('紹介文', 'kp-f-p', p.p || '', true);
       h += schedBlockHTML(p);
       h += field('別名（、区切り）', 'kp-f-al', (p.al || []).join('、'));
@@ -305,6 +468,7 @@
         + '<div class="kp-mbtns"><button type="button" id="kp-m2rows">テキストを行形式に反映</button><button type="button" id="kp-m2text">行形式をテキストに書き出す</button></div>'
         + '<p class="kp-note">1行に1人「名前 | 役割 | X | Instagram | 所属グループ」の形式です。テンプレートを作って貼り付けるのに使えます。テキストを書き換えた場合は、そのまま送信するとテキスト側の内容が優先されます。</p>';
     } else if (kind === 'organizer') {
+      h += field('別名（読点区切り）', 'kp-f-al', (p.al || []).join('、'));
       h += field('ガイドID（@の後ろ。半角英数字と _ . のみ）', 'kp-f-h', p.h || '');
       h += field('公式サイト', 'kp-f-w', p.w || '');
       h += field('X', 'kp-f-x', p.x || '');
@@ -313,6 +477,7 @@
       h += schedBlockHTML(p);
     } else {
       h += imgWidgetHTML('header', 'ヘッダー画像', p.hi || '', false, false);
+      h += field('別名（読点区切り）', 'kp-f-al', (p.al || []).join('、'));
       h += field('住所', 'kp-f-ad', p.ad || '');
       h += field('ジャンル', 'kp-f-gn', p.gn || '');
       h += field('施設種別', 'kp-f-tp', p.tp || '');
@@ -335,6 +500,52 @@
     ov.classList.add('open');
   }
   $('kp-fields').addEventListener('click', function (e) {
+    var bid = e.target && e.target.id;
+    if (bid === 'kp-import-paste-btn') { kpImportParse($('kp-import-text').value, ''); return; }
+    if (bid === 'kp-import-apply') {
+      var rec = kpImportResult && (kpImportResult.records || [])[Number($('kp-import-select').value || 0)];
+      if (rec) { kpApplyProfileRecord(rec); kpImportResult = null; kpImportRender(); }
+      return;
+    }
+    if (bid === 'kp-import-cancel') { kpImportResult = null; kpImportRender(); return; }
+    if (bid === 'kp-wiki-refresh') {
+      if (typeof kgWikiSourceFromProfile === 'function')
+        $('kp-wiki-src').value = kgWikiSourceFromProfile(cur.kind, cur.name,
+          { name: cur.name, profile: Object.assign({}, kpCurrentFields(),
+            { members: cur.kind === 'artist' ? kpCurrentMembers() : [],
+              schedules: kpCurrentSchedules() }) });
+      return;
+    }
+    if (bid === 'kp-wiki-insert-section') { kpWikiInsert('\n\n== 紹介 ==\n'); return; }
+    if (bid === 'kp-wiki-insert-link') { kpWikiInsert('[[artist:名前]]'); return; }
+    if (bid === 'kp-wiki-insert-cite') { kpWikiInsert('{{出典|https://|公式情報}}'); return; }
+    if (bid === 'kp-wiki-insert-unconfirmed') { kpWikiInsert('{{要再確認|未確認の内容}}'); return; }
+    if (bid === 'kp-wiki-check') {
+      if (typeof kgWikiRecordFromSource !== 'function') return;
+      kpWikiProposal = kgWikiRecordFromSource(cur.kind, $('kp-wiki-src').value,
+        { name: cur.name }, (typeof kgWikiCtx === 'function') ? kgWikiCtx() : {});
+      var curF = kpCurrentFields();
+      var diff = kgWikiImportDiff(kpWikiProposal, curF,
+        cur.kind === 'venue' ? curF.summary : curF.profileText,
+        cur.kind === 'artist' ? kpCurrentMembers() : [], kpCurrentSchedules());
+      var box = $('kp-wiki-result');
+      box.innerHTML = kpDiffHTML(diff, kpWikiProposal.errors, kpWikiProposal.warnings,
+        'Wiki原文：' + (kpWikiProposal.name || ''));
+      box.style.display = '';
+      $('kp-wiki-actions').style.display = kpWikiProposal.ok ? '' : 'none';
+      return;
+    }
+    if (bid === 'kp-wiki-apply') {
+      if (kpWikiProposal && kpWikiProposal.ok) {
+        kpApplyProfileRecord(kpWikiProposal); kpWikiProposal = null;
+        $('kp-wiki-actions').style.display = 'none'; $('kp-wiki-result').style.display = 'none';
+      }
+      return;
+    }
+    if (bid === 'kp-wiki-cancel') {
+      kpWikiProposal = null; $('kp-wiki-actions').style.display = 'none';
+      $('kp-wiki-result').style.display = 'none'; return;
+    }
     var ia = e.target && e.target.closest ? e.target.closest('[data-imgact]') : null;
     if (ia) {
       var iid = ia.getAttribute('data-imgid'), act = ia.getAttribute('data-imgact');
@@ -398,6 +609,21 @@
     }
   });
   $('kp-fields').addEventListener('change', function (e) {
+    if (e.target && e.target.id === 'kp-import-select') { kpImportRender(); return; }
+    if (e.target && e.target.id === 'kp-import-file') {
+      var file = e.target.files && e.target.files[0];
+      if (!file) return;
+      if (file.size > 1048576) {
+        kpImportResult = { records: [], errors: ['ファイルが大きすぎます（上限1MB）'], warnings: [] };
+        kpImportRender(); e.target.value = ''; return;
+      }
+      file.text().then(function (text) { kpImportParse(text, file.name); e.target.value = ''; })
+        .catch(function () {
+          kpImportResult = { records: [], errors: ['ファイルを読み取れませんでした。もう一度選んでください'], warnings: [] };
+          kpImportRender(); e.target.value = '';
+        });
+      return;
+    }
     var fi = e.target && e.target.closest ? e.target.closest('[data-imgfile]') : null;
     if (!fi || !fi.files || !fi.files[0]) return;
     var fid = fi.getAttribute('data-imgfile');
@@ -480,6 +706,7 @@
         kind: 'organizerProfile', targetName: cur.name, guideId: kpGuideId(),
         linkWeb: val('kp-f-w'), linkX: val('kp-f-x'),
         linkInstagram: val('kp-f-i'), profileText: val('kp-f-p'),
+        aliases: val('kp-f-al') ? val('kp-f-al').split(/[、,，]/).map(function (x) { return x.trim(); }).filter(Boolean) : [],
         source: val('kp-f-src'), notes: val('kp-f-note'),
         schedules: rowsToSchedules(),
         schedulesText: rowsToSchedules().map(function (s) { return [s.date, s.title, s.place].join('｜'); }).join('\n')
@@ -490,7 +717,9 @@
         address: val('kp-f-ad'), genre: val('kp-f-gn'), type: val('kp-f-tp'),
         linkWeb: val('kp-f-ws'), linkX: val('kp-f-x'), linkInstagram: val('kp-f-ig'),
         access: val('kp-f-ac'), capacity: val('kp-f-cp'), hours: val('kp-f-hr'),
-        summary: val('kp-f-sm'), source: val('kp-f-src'), notes: val('kp-f-note')
+        summary: val('kp-f-sm'),
+        aliases: val('kp-f-al') ? val('kp-f-al').split(/[、,，]/).map(function (x) { return x.trim(); }).filter(Boolean) : [],
+        source: val('kp-f-src'), notes: val('kp-f-note')
       };
       var hdIns = imgInstruction('header');
       if (hdIns) payload.headerImage = hdIns;

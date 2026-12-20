@@ -120,6 +120,33 @@
     '<p><button id="ke-ai-copy" type="button">他のAIへの指示文をコピー</button> <button id="ke-ai-copy-tt" type="button">指示文をコピー（タイムテーブル用）</button></p>' +
     '<div id="ke-cands" style="display:none"></div>' +
     '</div>' +
+    '<div id="ke-wiki-box" style="border:1.5px solid var(--accent,#333);border-radius:14px;padding:12px 14px;margin-top:12px;background:var(--surface,#fff)">' +
+    '<p style="font-weight:800;margin:0 0 4px">更新のしかた（3層・同じデータへ反映）</p>' +
+    '<p class="mini" style="margin:0 0 8px">かんたん更新はチャットに投げる感覚で、項目フォームはいつも通り、Wikiソースは詳しく細かく直す人と外部AI向けです。どれで直しても下の項目フォームへ適用され、保存は通常の確認・下書き・反映待ちを通ります。</p>' +
+    '<p style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px"><button id="ke-mode-quick" type="button">かんたん更新</button><button id="ke-mode-form" type="button">項目フォーム</button><button id="ke-mode-wiki" type="button">Wikiソース</button></p>' +
+    '<div id="ke-quick-panel">' +
+    field('自然文・URL・告知文を投げる', '<textarea id="ke-quick-text" rows="4" placeholder="例：撮影は1,000円でパス返却／Quixotiecも出演／https://x.com/..."></textarea>') +
+    '<p><button id="ke-quick-propose" type="button">差分案を作る</button></p>' +
+    '<div id="ke-quick-diff" style="display:none;border:1px solid var(--line,#ccc);border-radius:10px;padding:10px;margin-top:6px"></div>' +
+    '<p id="ke-quick-actions" style="display:none"><button id="ke-quick-apply" type="button">フォームへ適用</button> <button id="ke-quick-cancel" type="button">やめる</button></p>' +
+    '</div>' +
+    '<div id="ke-wiki-panel" style="display:none">' +
+    '<p class="mini" style="margin:0 0 6px">{{イベント|名称=...|開催日=...|会場=[[venue:...]]}}、== 見出し ==、{{枠|14:00|14:15|内容}}、[[artist:名前]]、{{撮影条件|...}}、{{出典|URL|表示名}} が使えます。項目にある内容は説明文へ再掲しないでください。</p>' +
+    '<p style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px"><button id="ke-wiki-refresh" type="button">項目フォームから生成</button><button id="ke-wiki-insert-section" type="button">節を入れる</button><button id="ke-wiki-insert-link" type="button">内部リンク</button><button id="ke-wiki-insert-cite" type="button">出典</button><button id="ke-wiki-insert-unconfirmed" type="button">要再確認</button><button id="ke-wiki-insert-tt" type="button">タイムテーブル枠</button></p>' +
+    '<div class="kg-wiki-import" id="ke-import-box"><h4>ファイルから読み込む（外部AI作成ファイル）</h4>' +
+    '<p class="mini" style="margin:0 0 6px">.wiki／.md／.txt／.json（上限1MB・50件）。複数レコードは選んだ1件だけを、既存内容を消さない保持マージでフォームへ適用します。自動保存・自動送信はしません。</p>' +
+    field('ファイルを選ぶ', '<input id="ke-import-file" type="file" accept=".wiki,.md,.txt,.json,text/plain,application/json">') +
+    field('または貼り付ける', '<textarea id="ke-import-text" rows="4" spellcheck="false" placeholder="{{イベント|名称=...}} またはJSON"></textarea>') +
+    '<p class="kg-wiki-import-actions"><button id="ke-import-paste-btn" type="button">貼り付けを解析</button>' +
+    '<select id="ke-import-select" aria-label="読み込むレコード" style="display:none"></select></p>' +
+    '<div id="ke-import-result" class="kg-wiki-import-result" style="display:none"></div>' +
+    '<p id="ke-import-actions" style="display:none"><button id="ke-import-apply" type="button">選んだレコードをフォームへ適用</button> <button id="ke-import-cancel" type="button">やめる</button></p></div>' +
+    field('Wiki原文', '<textarea id="ke-wiki-src" rows="14" spellcheck="false"></textarea>') +
+    '<p><button id="ke-wiki-check" type="button">検証・差分・プレビュー</button></p>' +
+    '<div id="ke-wiki-diff" style="display:none;border:1px solid var(--line,#ccc);border-radius:10px;padding:10px;margin-top:6px"></div>' +
+    '<div id="ke-wiki-preview" class="desc" style="display:none;border:1px solid var(--line,#ccc);border-radius:10px;padding:10px;margin-top:6px"></div>' +
+    '<p id="ke-wiki-actions" style="display:none"><button id="ke-wiki-apply" type="button">フォームへ適用</button> <button id="ke-wiki-cancel" type="button">やめる</button></p>' +
+    '</div></div>' +
     sec('種別') +
     field('種別', '<select id="ke-kind"><option value="new">新規登録</option><option value="edit">修正</option></select>') +
     field('対象イベントID（修正のとき）', '<input id="ke-target" type="text" inputmode="numeric">') +
@@ -299,8 +326,8 @@
     field('主催 Instagram', '<input id="ke-orgig" type="url">') +
     sec('13 説明文・備考') +
     field('説明文（補足）', '<textarea id="ke-desc"></textarea>' +
-      '<p class="mini" style="margin:4px 0">Markdown（## 見出し／- 箇条書き／**太字**／[表示名](URL)／表）と安全なHTML（p・ul・strong・a等）で書けます。日時・会場・料金・出演者・主催者・リンク・タイムテーブルは専用項目が正なので、説明文へ再掲しないでください。見出しごとに空行を入れてください。</p>' +
-      '<p style="margin:4px 0"><button id="ke-desc-tmpl" type="button">説明文テンプレートを入れる</button> <button id="ke-desc-preview-btn" type="button">プレビュー</button></p>' +
+      '<p class="mini" style="margin:4px 0">Markdown・安全なHTMLに加え、Wiki記法（== 見出し ==／[[artist:名前]]／{{撮影条件|...}}／{{出典|URL|表示名}}／[[Category:アイドル]]）も使えます。日時・会場・料金・出演者・主催者・リンク・タイムテーブルは専用項目が正なので、説明文へ再掲しないでください。見出しごとに空行を入れてください。</p>' +
+      '<p style="margin:4px 0;display:flex;flex-wrap:wrap;gap:6px"><button id="ke-desc-tmpl" type="button">説明文テンプレートを入れる</button><button id="ke-desc-wiki-section" type="button">Wiki節</button><button id="ke-desc-wiki-link" type="button">内部リンク</button><button id="ke-desc-wiki-template" type="button">テンプレート</button><button id="ke-desc-wiki-category" type="button">カテゴリ</button><button id="ke-desc-wiki-cite" type="button">出典</button><button id="ke-desc-wiki-unconfirmed" type="button">要再確認</button> <button id="ke-desc-preview-btn" type="button">プレビュー・検証</button></p><p id="ke-desc-wiki-msg" class="mini" style="margin:4px 0"></p>' +
       '<div id="ke-desc-preview" class="desc" style="display:none;border:1px solid var(--line,#ccc);border-radius:10px;padding:10px;margin-top:6px"></div>') +
     field('備考（注意事項）', '<textarea id="ke-notes"></textarea>') +
     field('出典種別', '<select id="ke-source"><option value="primary">一次情報</option><option value="summary">まとめのみ</option><option value="unconfirmed">要確認</option></select>') +
@@ -1359,6 +1386,240 @@
   $('ke-tt').addEventListener('input', function () { ttTouched = true; });
   $('ke-tt').addEventListener('click', function () { ttTouched = true; });
   $('ke-desc').addEventListener('input', function () { noteTouched = true; });
+  /* Wiki編集3層（v1228）: かんたん/Wikiは差分案を作り、適用先は現行
+     項目フォームだけ。保存・下書き・反映待ちは既存経路をそのまま使う */
+  var keWikiProposal = null, keQuickProposal = null;
+  function keWikiCurrentFields() {
+    return {
+      title: $('ke-title').value.trim(), date: $('ke-date').value, dateEnd: $('ke-dateend').value,
+      timeLabel: $('ke-time').value.trim(), start: $('ke-start').value, end: $('ke-end').value,
+      venue: $('ke-venue').value.trim(), venueSpaceNote: $('ke-venuespace').value.trim(),
+      venues: lines('ke-venues'), prefecture: $('ke-pref').value, area: $('ke-area').value.trim(),
+      categories: [$('ke-category').value.trim()].concat(lines('ke-categories')).filter(Boolean),
+      price: $('ke-price').value.trim(), organizerName: $('ke-organizer').value.trim(),
+      performers: perfList(), appearingMembers: $('ke-appearing').value.trim(),
+      absentMembers: $('ke-absent').value.trim(), cancelledPerformers: $('ke-cancelled').value.trim(),
+      linkWeb: $('ke-linkweb').value.trim(), linkX: $('ke-linkx').value.trim(),
+      linkInstagram: $('ke-linkig').value.trim(), linkEventPage: $('ke-linkeventpage').value.trim(),
+      ticketLinks: [$('ke-ticket').value.trim()].concat(lines('ke-tickets')).filter(Boolean),
+      photoNote: $('ke-photonote').value.trim(), notes: $('ke-notes').value.trim(),
+      images: lines('ke-images'), relatedIds: lines('ke-related')
+    };
+  }
+  function keWikiCurrentEvent() {
+    var f = keWikiCurrentFields();
+    return {
+      id: $('ke-target').value.trim(), title: f.title, date: f.date, dateEnd: f.dateEnd,
+      timeLabel: f.timeLabel, venue: f.venue, venueSpaceNote: f.venueSpaceNote,
+      venuesList: [f.venue].concat(f.venues).filter(Boolean), prefecture: f.prefecture, area: f.area,
+      category: f.categories[0] || '', categories: f.categories.slice(1), price: f.price,
+      organizerName: f.organizerName, performers: f.performers.join('、'), _perfList: f.performers,
+      appearingMembers: f.appearingMembers, absentMembers: f.absentMembers,
+      cancelledPerformers: f.cancelledPerformers, linkWeb: f.linkWeb, linkX: f.linkX,
+      linkInstagram: f.linkInstagram, linkEventPage: f.linkEventPage,
+      linkTicket: f.ticketLinks[0] || '', ticketLinks: f.ticketLinks,
+      photoNote: f.photoNote, notes: f.notes, imageUrls: f.images, imageUrl: f.images[0] || '',
+      relatedIds: f.relatedIds,
+      description: (typeof ttBuildDescriptionText === 'function')
+        ? ttBuildDescriptionText(ttStagesFromBlocks(), $('ke-desc').value.trim())
+        : $('ke-desc').value.trim()
+    };
+  }
+  function keWikiRefreshSource() {
+    if (typeof kgWikiSourceFromEvent !== 'function') return;
+    $('ke-wiki-src').value = kgWikiSourceFromEvent(keWikiCurrentEvent());
+  }
+  function keWikiDiffHTML(diff, errors, warnings, summary) {
+    var h = '';
+    if (summary && summary.length) h += '<p style="font-weight:700;margin:0 0 6px">' + summary.map(escT).join('／') + '</p>';
+    if (errors && errors.length) h += '<p style="color:#b42318;font-weight:700;margin:0 0 6px">エラー：' + errors.map(escT).join('／') + '</p>';
+    if (warnings && warnings.length) h += '<p style="color:#b26a00;font-weight:700;margin:0 0 6px">警告：' + warnings.map(escT).join('／') + '</p>';
+    if (!diff.length) h += '<p class="mini" style="margin:0">項目の差分はありません。</p>';
+    else h += '<ul style="margin:0;padding-left:20px">' + diff.map(function (d) {
+      return '<li><b>' + escT(d.label) + '</b>：' + escT(d.before || '（空）') + ' → ' + escT(d.after || '（空）') + '</li>';
+    }).join('') + '</ul>';
+    return h;
+  }
+  function keWikiApplyFields(f, note, stages) {
+    if (!f) return;
+    var set = function (id, v) { if (v != null && $(id)) $(id).value = Array.isArray(v) ? v.join('\n') : v; };
+    set('ke-title', f.title); set('ke-date', f.date); set('ke-dateend', f.dateEnd);
+    set('ke-time', f.timeLabel); set('ke-start', f.start); set('ke-end', f.end);
+    set('ke-venue', f.venue); set('ke-venuespace', f.venueSpaceNote);
+    if (f.venues) { setLines('ke-venues', f.venues); buildVenueRows(); }
+    set('ke-pref', f.prefecture); set('ke-area', f.area);
+    if (f.categories) {
+      $('ke-category').value = f.categories[0] || '';
+      setLines('ke-categories', f.categories.slice(1)); syncChipsFromFields();
+    }
+    set('ke-price', f.price); set('ke-organizer', f.organizerName);
+    if (f.performers) setLines('ke-performers', f.performers);
+    set('ke-appearing', f.appearingMembers); set('ke-absent', f.absentMembers);
+    set('ke-cancelled', f.cancelledPerformers);
+    set('ke-linkweb', f.linkWeb); set('ke-linkx', f.linkX);
+    set('ke-linkig', f.linkInstagram); set('ke-linkeventpage', f.linkEventPage);
+    if (f.ticketLinks) {
+      $('ke-ticket').value = f.ticketLinks[0] || '';
+      setLines('ke-tickets', f.ticketLinks.slice(1)); buildTicketRows();
+    }
+    set('ke-photonote', f.photoNote); set('ke-notes', f.notes);
+    if (f.images) { setLines('ke-images', f.images); imagesTouched = true; imgPreview(); }
+    if (f.relatedIds) { $('ke-related').value = f.relatedIds.join(', '); renderRelChips(); }
+    if (note != null) { $('ke-desc').value = note; noteTouched = true; }
+    if (stages && stages.length) { ttWriteStages(stages); ttTouched = true; }
+    keDateCheck(); updatePcAuto(); openFilledSections();
+    if (typeof scheduleDraftSave === 'function') scheduleDraftSave();
+    status('フォームへ適用しました。保存前に項目を確認してください。');
+  }
+  function keWikiMode(mode) {
+    $('ke-quick-panel').style.display = mode === 'quick' ? '' : 'none';
+    $('ke-wiki-panel').style.display = mode === 'wiki' ? '' : 'none';
+    ['quick', 'form', 'wiki'].forEach(function (m) {
+      var b = $('ke-mode-' + m);
+      if (b) { b.setAttribute('aria-pressed', String(m === mode)); b.style.fontWeight = m === mode ? '800' : ''; }
+    });
+    if (mode === 'wiki' && !$('ke-wiki-src').value.trim()) keWikiRefreshSource();
+    if (mode === 'form') {
+      var sec = document.querySelector('[data-ke-sec="1"]') || $('ke-title');
+      if (sec) sec.scrollIntoView({ block: 'center' });
+    }
+  }
+  $('ke-mode-quick').addEventListener('click', function () { keWikiMode('quick'); });
+  $('ke-mode-form').addEventListener('click', function () { keWikiMode('form'); });
+  $('ke-mode-wiki').addEventListener('click', function () { keWikiMode('wiki'); });
+  $('ke-wiki-refresh').addEventListener('click', keWikiRefreshSource);
+  function keWikiInsert(text) {
+    var el = $('ke-wiki-src'), s = el.selectionStart || el.value.length;
+    el.value = el.value.slice(0, s) + text + el.value.slice(el.selectionEnd || s);
+    el.focus(); el.selectionStart = el.selectionEnd = s + text.length;
+    if (typeof scheduleDraftSave === 'function') scheduleDraftSave();
+  }
+  $('ke-wiki-insert-section').addEventListener('click', function () { keWikiInsert('\n\n== 撮影 ==\n* \n'); });
+  $('ke-wiki-insert-link').addEventListener('click', function () { keWikiInsert('[[artist:名前]]'); });
+  $('ke-wiki-insert-cite').addEventListener('click', function () { keWikiInsert('{{出典|https://|公式告知}}'); });
+  $('ke-wiki-insert-unconfirmed').addEventListener('click', function () { keWikiInsert('{{要再確認|未確認の内容}}'); });
+  $('ke-wiki-insert-tt').addEventListener('click', function () { keWikiInsert('\n{{枠|14:00|14:15|内容}}'); });
+  $('ke-wiki-check').addEventListener('click', function () {
+    if (typeof kgWikiParseSource !== 'function') return;
+    var parsed = kgWikiParseSource($('ke-wiki-src').value);
+    var ctx = (typeof kgWikiCtx === 'function') ? kgWikiCtx() : {};
+    var check = kgWikiValidate(parsed, ctx);
+    var diff = kgWikiDiff(keWikiCurrentFields(), parsed.fields);
+    if (parsed.note !== $('ke-desc').value.trim()) diff.push({ label: '説明文', before: $('ke-desc').value.trim().slice(0, 80), after: parsed.note.slice(0, 80) });
+    if (parsed.stages.length) diff.push({ label: 'タイムテーブル', before: '現在の表', after: parsed.stages.reduce(function (a, s) { return a + s.rows.length; }, 0) + '行' });
+    keWikiProposal = { parsed: parsed, check: check };
+    $('ke-wiki-diff').style.display = '';
+    $('ke-wiki-diff').innerHTML = keWikiDiffHTML(diff, check.errors, check.warnings, []);
+    $('ke-wiki-preview').style.display = '';
+    $('ke-wiki-preview').innerHTML = kgWikiRenderHTML($('ke-wiki-src').value, ctx) || '<p>（空です）</p>';
+    $('ke-wiki-actions').style.display = check.ok ? '' : 'none';
+  });
+  $('ke-wiki-apply').addEventListener('click', function () {
+    if (!keWikiProposal || !keWikiProposal.check.ok) return;
+    keWikiApplyFields(keWikiProposal.parsed.fields, keWikiProposal.parsed.note, keWikiProposal.parsed.stages);
+    keWikiProposal = null; $('ke-wiki-actions').style.display = 'none';
+  });
+  $('ke-wiki-cancel').addEventListener('click', function () {
+    keWikiProposal = null; $('ke-wiki-diff').style.display = 'none';
+    $('ke-wiki-preview').style.display = 'none'; $('ke-wiki-actions').style.display = 'none';
+  });
+  $('ke-quick-propose').addEventListener('click', function () {
+    if (typeof kgWikiQuickProposal !== 'function') return;
+    var ev = keWikiCurrentEvent();
+    var proposal = kgWikiQuickProposal($('ke-quick-text').value, ev);
+    var next = Object.assign({}, keWikiCurrentFields(), proposal.patch);
+    var diff = kgWikiDiff(keWikiCurrentFields(), next);
+    proposal.noteAppend.forEach(function (n) { diff.push({ label: '説明文へ追記', before: '', after: n }); });
+    keQuickProposal = proposal;
+    $('ke-quick-diff').style.display = '';
+    $('ke-quick-diff').innerHTML = keWikiDiffHTML(diff, [], [], proposal.summary);
+    $('ke-quick-actions').style.display = diff.length ? '' : 'none';
+  });
+  $('ke-quick-apply').addEventListener('click', function () {
+    if (!keQuickProposal) return;
+    var note = $('ke-desc').value.trim();
+    keQuickProposal.noteAppend.forEach(function (n) { note = (note ? note + '\n\n' : '') + n; });
+    keWikiApplyFields(keQuickProposal.patch, keQuickProposal.noteAppend.length ? note : null, null);
+    keQuickProposal = null; $('ke-quick-actions').style.display = 'none';
+  });
+  $('ke-quick-cancel').addEventListener('click', function () {
+    keQuickProposal = null; $('ke-quick-diff').style.display = 'none'; $('ke-quick-actions').style.display = 'none';
+  });
+  $('ke-wiki-src').addEventListener('input', function () { if (typeof scheduleDraftSave === 'function') scheduleDraftSave(); });
+  $('ke-quick-text').addEventListener('input', function () { if (typeof scheduleDraftSave === 'function') scheduleDraftSave(); });
+
+  /* Wikiファイル読み込み（v1229）: 外部AI作成 .wiki/.md/.txt/.json を
+     解析・検証・差分表示し、選んだ1件だけを保持マージでフォームへ適用。
+     自動保存・自動送信はしない */
+  var keImportResult = null;
+  function keImportRender() {
+    var box = $('ke-import-result'), sel = $('ke-import-select');
+    if (!keImportResult) { box.style.display = 'none'; $('ke-import-actions').style.display = 'none'; return; }
+    var recs = keImportResult.records || [];
+    sel.innerHTML = recs.map(function (r, i) {
+      return '<option value="' + i + '">' + escT((r.kind || '') + '：' + (r.name || '（名称なし）')) + (r.ok ? '' : '（エラー）') + '</option>';
+    }).join('');
+    sel.style.display = recs.length > 1 ? '' : 'none';
+    var idx = Math.min(Number(sel.value || 0), Math.max(0, recs.length - 1));
+    var rec = recs[idx];
+    var h = '';
+    if (keImportResult.errors && keImportResult.errors.length)
+      h += '<p style="color:#b42318;font-weight:700;margin:0 0 6px">エラー：' + keImportResult.errors.map(escT).join('／') + '</p>';
+    h += '<p class="mini" style="margin:0 0 6px">' + recs.length + '件を読み取りました。適用は選んだ1件だけです（自動保存しません）。</p>';
+    if (rec) {
+      var diff = (typeof kgWikiImportDiff === 'function')
+        ? kgWikiImportDiff(rec, keWikiCurrentFields(), $('ke-desc').value.trim(), [], []) : [];
+      h += keWikiDiffHTML(diff, rec.errors, rec.warnings, ['対象：' + rec.kind + ' ' + (rec.name || '')]);
+      if (rec.evidence && rec.evidence.length)
+        h += '<p class="mini" style="margin:6px 0 0">出典：' + rec.evidence.map(escT).join('／') + '</p>';
+      if (rec.source) h += '<details style="margin-top:6px"><summary>読み込んだ原文</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">' + escT(rec.source.slice(0, 4000)) + '</pre></details>';
+    }
+    box.innerHTML = h; box.style.display = '';
+    $('ke-import-actions').style.display = (rec && rec.ok && rec.kind === 'event') ? '' : 'none';
+    if (rec && rec.kind !== 'event')
+      box.innerHTML += '<p style="color:#b26a00;font-weight:700">イベント編集ではイベントレコードだけ適用できます。アーティスト／会場はプロフィール編集で読み込んでください。</p>';
+  }
+  function keImportParse(text, filename) {
+    if (typeof kgWikiParseImport !== 'function') return;
+    keImportResult = kgWikiParseImport(text, {
+      filename: filename || '', expectedKind: 'event',
+      expectedName: $('ke-title').value.trim(),
+      ctx: (typeof kgWikiCtx === 'function') ? kgWikiCtx() : {}
+    });
+    keImportRender();
+    if (typeof scheduleDraftSave === 'function') scheduleDraftSave();
+  }
+  $('ke-import-file').addEventListener('change', function () {
+    var fi = $('ke-import-file'), file = fi.files && fi.files[0];
+    if (!file) return;
+    if (file.size > 1048576) {
+      keImportResult = { records: [], errors: ['ファイルが大きすぎます（上限1MB）'], warnings: [] };
+      keImportRender(); fi.value = ''; return;
+    }
+    file.text().then(function (text) { keImportParse(text, file.name); fi.value = ''; })
+      .catch(function () {
+        keImportResult = { records: [], errors: ['ファイルを読み取れませんでした。もう一度選んでください'], warnings: [] };
+        keImportRender(); fi.value = '';
+      });
+  });
+  $('ke-import-paste-btn').addEventListener('click', function () {
+    keImportParse($('ke-import-text').value, '');
+  });
+  $('ke-import-select').addEventListener('change', keImportRender);
+  $('ke-import-apply').addEventListener('click', function () {
+    if (!keImportResult) return;
+    var rec = (keImportResult.records || [])[Number($('ke-import-select').value || 0)];
+    if (!rec || !rec.ok || rec.kind !== 'event') return;
+    var merged = kgWikiMergeFields(keWikiCurrentFields(), rec.fields,
+      ['venues', 'categories', 'performers', 'ticketLinks', 'images', 'relatedIds']);
+    var note = kgWikiMergeNote($('ke-desc').value.trim(), rec.note);
+    keWikiApplyFields(merged, note, rec.stages && rec.stages.length ? rec.stages : null);
+    keImportResult = null; keImportRender();
+    status('ファイルの内容をフォームへ適用しました。保存前に項目を確認してください（自動保存はしていません）。');
+  });
+  $('ke-import-cancel').addEventListener('click', function () {
+    keImportResult = null; keImportRender();
+  });
   /* 説明文Markdown/HTML（v1227）: テンプレート挿入とプレビュー。保存値は原文のまま */
   $('ke-desc-tmpl').addEventListener('click', function () {
     var tmpl = '## 公演概要\n（専用項目に無い内容だけ。部別内訳・見どころ等）\n\n## 物販・特典会\n- （品目・価格・購入条件。時刻枠はタイムテーブルへ）\n\n## 注意事項\n- （撮影可否・入場条件等）\n\n## 要再確認\n（未確認・食い違いがあれば）';
@@ -1366,10 +1627,23 @@
     el.value = el.value.trim() ? el.value.replace(/\s+$/, '') + '\n\n' + tmpl : tmpl;
     noteTouched = true; el.focus();
   });
+  function keDescInsertWiki(text) {
+    var el = $('ke-desc'), s = el.selectionStart || el.value.length;
+    el.value = el.value.slice(0, s) + text + el.value.slice(el.selectionEnd || s);
+    noteTouched = true; el.focus(); el.selectionStart = el.selectionEnd = s + text.length;
+    if (typeof scheduleDraftSave === 'function') scheduleDraftSave();
+  }
+  $('ke-desc-wiki-section').addEventListener('click', function () { keDescInsertWiki('\n\n== 撮影 ==\n* '); });
+  $('ke-desc-wiki-link').addEventListener('click', function () { keDescInsertWiki('[[artist:名前]]'); });
+  $('ke-desc-wiki-template').addEventListener('click', function () { keDescInsertWiki('{{撮影条件|内容}}'); });
+  $('ke-desc-wiki-category').addEventListener('click', function () { keDescInsertWiki('\n[[Category:アイドル]]'); });
+  $('ke-desc-wiki-cite').addEventListener('click', function () { keDescInsertWiki('{{出典|https://|公式告知}}'); });
+  $('ke-desc-wiki-unconfirmed').addEventListener('click', function () { keDescInsertWiki('{{要再確認|未確認の内容}}'); });
   $('ke-desc-preview-btn').addEventListener('click', function () {
     var pv = $('ke-desc-preview');
     if (pv.style.display !== 'none') { pv.style.display = 'none'; return; }
     pv.innerHTML = (typeof kgRenderDescHTML === 'function') ? (kgRenderDescHTML($('ke-desc').value) || '<p>（説明文が空です）</p>') : '';
+    if (typeof kgWikiParseSource === 'function') { var wp = kgWikiParseSource($('ke-desc').value); var wc = kgWikiValidate(Object.assign({}, wp, { fields: Object.assign({}, keWikiCurrentFields(), wp.fields), categories: wp.categories.length ? wp.categories : keWikiCurrentFields().categories }), (typeof kgWikiCtx === 'function') ? kgWikiCtx() : {}); $('ke-desc-wiki-msg').textContent = (wc.errors.length ? 'エラー：' + wc.errors.join('／') + ' ' : '') + (wc.warnings.length ? '警告：' + wc.warnings.join('／') : 'Wiki検証：問題なし'); }
     pv.style.display = '';
   });
   /* 送信時のタイムテーブル整列（正本 sortTimetables と同じ規則：
@@ -1676,6 +1950,7 @@ function normalizeTimeLabel(s) {
     imgPreview();
     unloadedSnapshot = unloadedState();
     syncChipsFromFields(); openFilledSections();
+    if (typeof keWikiRefreshSource === 'function') keWikiRefreshSource();
     status('読み込みました。直す箇所だけ変更して送信してください。このサイトの表示データに無い項目は、変更していなければガイド側の既存値が保持されます。');
     var rs0 = keRoleScope();
     if (rs0) {
@@ -2536,7 +2811,7 @@ function normalizeTimeLabel(s) {
   var draftTimer = null;
   function collectFormState() {
     var st = { v: 2, ts: Date.now(), draftId: keDraftId(), fields: {}, checks: {}, tt: ttRows(), ttStages: ttStagesFromBlocks() };
-    ['ke-kind', 'ke-target', 'ke-paste', 'ke-images', 'ke-title', 'ke-date', 'ke-dateend', 'ke-time', 'ke-start', 'ke-end', 'ke-venue', 'ke-venuespace', 'ke-venues', 'ke-performers', 'ke-appearing', 'ke-absent', 'ke-cancelled', 'ke-category', 'ke-categories', 'ke-subcategories', 'ke-area', 'ke-price', 'ke-ticket', 'ke-tickets', 'ke-linkweb', 'ke-linkx', 'ke-linkig', 'ke-linkeventpage', 'ke-photonote', 'ke-desc', 'ke-organizer', 'ke-orgweb', 'ke-orgx', 'ke-orgig', 'ke-notes', 'ke-related', 'ke-next-title', 'ke-next-date', 'ke-next-dateend', 'ke-next-venue', 'ke-next-image'].forEach(function (id) { var el = $(id); if (el) st.fields[id] = el.value; });
+    ['ke-kind', 'ke-target', 'ke-paste', 'ke-images', 'ke-title', 'ke-date', 'ke-dateend', 'ke-time', 'ke-start', 'ke-end', 'ke-venue', 'ke-venuespace', 'ke-venues', 'ke-performers', 'ke-appearing', 'ke-absent', 'ke-cancelled', 'ke-category', 'ke-categories', 'ke-subcategories', 'ke-area', 'ke-price', 'ke-ticket', 'ke-tickets', 'ke-linkweb', 'ke-linkx', 'ke-linkig', 'ke-linkeventpage', 'ke-photonote', 'ke-desc', 'ke-organizer', 'ke-orgweb', 'ke-orgx', 'ke-orgig', 'ke-notes', 'ke-related', 'ke-next-title', 'ke-next-date', 'ke-next-dateend', 'ke-next-venue', 'ke-next-image', 'ke-wiki-src', 'ke-quick-text'].forEach(function (id) { var el = $(id); if (el) st.fields[id] = el.value; });
     ['ke-isfree', 'ke-collab', 'ke-closed', 'ke-tba', 'ke-next-inherit', 'ke-perf-none', 'ke-view-live', 'ke-view-delayed', 'ke-view-paid', 'ke-view-free'].forEach(function (id) { var el = $(id); if (el) st.checks[id] = !!el.checked; });
     st.pref = $('ke-pref').value; st.source = $('ke-source').value;
     /* 添付画像（貼り付け・ドロップ）も下書きに保持する。従来は保持されず、
@@ -2656,7 +2931,7 @@ function normalizeTimeLabel(s) {
   function saveDraftNow() {
     try {
       var st = collectFormState();
-      var has = ((st.fields['ke-title'] || '').trim() || (st.fields['ke-performers'] || '').trim() || (st.fields['ke-desc'] || '').trim() || (st.fields['ke-images'] || '').trim() || (st.staged && st.staged.length));
+      var has = ((st.fields['ke-title'] || '').trim() || (st.fields['ke-performers'] || '').trim() || (st.fields['ke-desc'] || '').trim() || (st.fields['ke-wiki-src'] || '').trim() || (st.fields['ke-quick-text'] || '').trim() || (st.fields['ke-images'] || '').trim() || (st.staged && st.staged.length));
       var map = keLoadDraftMap();
       var key = keDraftKeyOf(st);
       if (!has) {
@@ -4724,7 +4999,7 @@ function normalizeTimeLabel(s) {
   /* 開くたびに前回の入力を残さない（下書き扱いはしない） */
   function resetEditorForm() {
     keFormGen++;
-    ['ke-target', 'ke-pick-q', 'ke-paste', 'ke-images', 'ke-title', 'ke-time', 'ke-venue', 'ke-venuespace', 'ke-venues', 'ke-performers', 'ke-appearing', 'ke-absent', 'ke-cancelled', 'ke-category', 'ke-categories', 'ke-subcategories', 'ke-area', 'ke-price', 'ke-ticket', 'ke-tickets', 'ke-linkweb', 'ke-linkx', 'ke-linkig', 'ke-photonote', 'ke-desc', 'ke-organizer', 'ke-orgweb', 'ke-orgx', 'ke-orgig', 'ke-linkeventpage', 'ke-notes', 'ke-related', 'ke-start', 'ke-end', 'ke-rel-q', 'ke-tt-import', 'ke-tt-paste2', 'ke-next-title', 'ke-next-date', 'ke-next-dateend', 'ke-next-venue', 'ke-next-image', 'ke-url-in', 'ke-venue-bulk', 'ke-perf-add', 'ke-reuse-q', 'ke-tmpl-q', 'ke-gen-start', 'ke-gen-turn', 'ke-shift-time'].forEach(function (id) { var el = $(id); if (el) el.value = ''; });
+    ['ke-target', 'ke-pick-q', 'ke-paste', 'ke-images', 'ke-title', 'ke-time', 'ke-venue', 'ke-venuespace', 'ke-venues', 'ke-performers', 'ke-appearing', 'ke-absent', 'ke-cancelled', 'ke-category', 'ke-categories', 'ke-subcategories', 'ke-area', 'ke-price', 'ke-ticket', 'ke-tickets', 'ke-linkweb', 'ke-linkx', 'ke-linkig', 'ke-photonote', 'ke-desc', 'ke-organizer', 'ke-orgweb', 'ke-orgx', 'ke-orgig', 'ke-linkeventpage', 'ke-notes', 'ke-related', 'ke-start', 'ke-end', 'ke-rel-q', 'ke-tt-import', 'ke-tt-paste2', 'ke-next-title', 'ke-next-date', 'ke-next-dateend', 'ke-next-venue', 'ke-next-image', 'ke-url-in', 'ke-venue-bulk', 'ke-perf-add', 'ke-reuse-q', 'ke-tmpl-q', 'ke-gen-start', 'ke-gen-turn', 'ke-shift-time', 'ke-wiki-src', 'ke-quick-text'].forEach(function (id) { var el = $(id); if (el) el.value = ''; });
     /* 前回の作業の残り（URL・各種メッセージ・削除の確認状態）を消す（Kota 2026-12-10） */
     ['ke-url-status', 'ke-ocr-status', 'ke-gen-msg', 'ke-fix-msg', 'ke-shift-msg', 'ke-tt-split-msg', 'ke-tt-import-msg', 'ke-tt-paste-msg', 'ke-days-status'].forEach(function (id) { var el = $(id); if (el) el.textContent = ''; });
     deleteArmed = false;
