@@ -1713,8 +1713,17 @@
      セッションでもログイン状態にならない） */
   var ROLE_REGISTRY_HASH=null, roleAdminLoaded=false;
   async function roleRegistryKey(){ if(!ROLE_REGISTRY_HASH) ROLE_REGISTRY_HASH=await sha256hex('kg-role-registry:v1'); return 'r:'+ROLE_REGISTRY_HASH; }
-  async function roleRegistryRead(){ if(!syncReady()) throw backendMissing(); var v=await kvGet(await roleRegistryKey()); return (v && Array.isArray(v.accounts)) ? v.accounts : []; }
-  async function roleRegistryWrite(accounts){ await kvSet(await roleRegistryKey(), {accounts:accounts, updatedAt:Date.now()}); }
+  /* GAS 20h: 台帳 r: は管理者認証必須。管理者IDトークンを token として付ける
+     （旧GASでは余分な項目として無視される）。取得できない時は付けずに送り、
+     旧GASでの従来動作を壊さない。認証復元待ち・子ウィンドウ借用は
+     kgCurrentIdToken 側の既存仕組みに委ねる */
+  async function roleRegistryToken(){
+    try{ var t=await idToken(); if(t) return t; }catch(_){}
+    try{ if(typeof window.kgCurrentIdToken==='function'){ var t2=await window.kgCurrentIdToken(); if(t2) return t2; } }catch(_){}
+    return undefined;
+  }
+  async function roleRegistryRead(){ if(!syncReady()) throw backendMissing(); var v=await kvGet(await roleRegistryKey(), await roleRegistryToken()); return (v && Array.isArray(v.accounts)) ? v.accounts : []; }
+  async function roleRegistryWrite(accounts){ await kvSet(await roleRegistryKey(), {accounts:accounts, updatedAt:Date.now()}, await roleRegistryToken()); }
   function roleLabel(role){ return role==='artist'? 'アーティスト' : role==='venue'? '会場' : '主催者'; }
   /* コード発行・再発行・無効化に合わせて、ガイド側プロフィールの「公認」
      フラグ（vf）を GAS（kg-editor の profileVerify）へ依頼する。

@@ -1140,8 +1140,9 @@
      editor-config.js の uploadEndpoint（GASの編集用ゲートウェイ）。
      未設定のときは案内だけ出し、URL入力は従来どおり使える */
   function keImgStatus(msg) { var s = $('ke-img-up-status'); if (s) s.textContent = msg; }
+  function keIsImageFile(f) { return !!f && (/^image\//.test(f.type || '') || /\.(png|jpe?g|gif|webp|heic|heif|avif|svg|bmp)$/i.test(f.name || '')); }
   function keUploadFiles(files) {
-    var imgs = Array.prototype.filter.call(files || [], function (f) { return f && /^image\//.test(f.type); });
+    var imgs = Array.prototype.filter.call(files || [], keIsImageFile);
     if (!imgs.length) return;
     imgs.forEach(function (f) {
       if (f.size > 20 * 1024 * 1024) { keImgStatus('「' + f.name + '」は20MBを超えるため添付できませんでした'); return; }
@@ -1152,7 +1153,15 @@
   if (keFileInput) keFileInput.addEventListener('change', function () { keUploadFiles(keFileInput.files); keFileInput.value = ''; });
   dlg.addEventListener('paste', function (e) {
     var files = (e.clipboardData && e.clipboardData.files) || [];
-    if (files.length && Array.prototype.some.call(files, function (f) { return /^image\//.test(f.type); })) {
+    if (!files.length && e.clipboardData && e.clipboardData.items) {
+      files = Array.prototype.filter.call(e.clipboardData.items, function (it) { return it && it.kind === 'file' && (!it.type || /^image\//.test(it.type)); }).map(function (it) {
+        var f = it.getAsFile(); if (!f) return null;
+        /* File側のtype/名前が空でも items 側のtypeで画像と分かる貼り付けは受ける */
+        if (!f.type && it.type && typeof File !== 'undefined') { try { return new File([f], f.name || 'paste.' + (it.type.split('/')[1] || 'png').replace('jpeg', 'jpg'), { type: it.type }); } catch (_) {} }
+        return f;
+      }).filter(Boolean);
+    }
+    if (files.length && Array.prototype.some.call(files, keIsImageFile)) {
       e.preventDefault(); keUploadFiles(files);
     }
   });
@@ -2071,12 +2080,12 @@ function normalizeTimeLabel(s) {
         area: payload.area || '', prefecture: payload.prefecture || '',
         category: payload.category || '', categories: [payload.category || ''].concat(payload.categories || []).filter(function (c) { return !!c; }).join('、'),
         price: payload.price || '', performers: (payload.performers || []).join('、'), performersNone: !!payload.performersNone,
-        description: descText, appearingMembers: payload.appearingMembers || '', absentMembers: payload.absentMembers || '', cancelledPerformers: payload.cancelledPerformers || '', imageUrl: (payload.importImageUrls || [])[0] || '', imageUrls: (payload.importImageUrls || []).slice(), attachedCount: (payload.attachedImages || []).length, baselineImageUrls: (function(){ if(prevEntry && prevEntry.ev && Array.isArray(prevEntry.ev.baselineImageUrls)) return prevEntry.ev.baselineImageUrls; try{ var cur0=(payload.kind==='edit' && window.KGEditorBridge && window.KGEditorBridge.getById)?window.KGEditorBridge.getById(payload.targetId):null; return cur0&&Array.isArray(cur0.imageUrls)?cur0.imageUrls.slice():[]; }catch(_){ return []; } })(), attachedDataUrls: (function(){ try{ return (typeof stagedImages!=='undefined'?stagedImages:[]).map(function(im){ return (im.small&&im.small.dataUrl)||im.dataUrl||''; }).filter(Boolean); }catch(_){ return []; } })(), imageCount: (function(){ var seen={}; (payload.importImageUrls || []).forEach(function(u){ if(u) seen[u]=1; }); return Object.keys(seen).length + (payload.attachedImages || []).length; })(), imagesTouched: !!payload.imagesTouched,
+        description: descText, appearingMembers: payload.appearingMembers || '', absentMembers: payload.absentMembers || '', cancelledPerformers: payload.cancelledPerformers || '', imageUrl: (payload.importImageUrls || [])[0] || '', imageUrls: (payload.importImageUrls || []).slice(), attachedCount: (payload.attachedImages || []).length, baselineImageUrls: (function(){ if(prevEntry && prevEntry.ev && Array.isArray(prevEntry.ev.baselineImageUrls)) return prevEntry.ev.baselineImageUrls; try{ var cur0=(payload.kind==='edit' && window.KGEditorBridge && window.KGEditorBridge.getById)?window.KGEditorBridge.getById(payload.targetId):null; return cur0&&Array.isArray(cur0.imageUrls)?cur0.imageUrls.slice():[]; }catch(_){ return []; } })(), attachedDataUrls: (function(){ if(Array.isArray(payload._attachedDataUrls)) return payload._attachedDataUrls.slice(); if(prevEntry && prevEntry.ev && Array.isArray(prevEntry.ev.attachedDataUrls)) return prevEntry.ev.attachedDataUrls.slice(); return []; })(), imageCount: (function(){ var seen={}; (payload.importImageUrls || []).forEach(function(u){ if(u) seen[u]=1; }); return Object.keys(seen).length + (payload.attachedImages || []).length; })(), imagesTouched: !!payload.imagesTouched,
         linkWeb: payload.linkWeb || '', linkTicket: payload.linkTicket || '', linkX: payload.linkX || '', linkInstagram: payload.linkInstagram || '',
         organizerName: payload.organizerName || '', isFree: !!payload.isFree, priceClass: payload.priceClass || ''
       };
       var storedPayload = {};
-      Object.keys(payload).forEach(function (k) { if (k !== 'idToken' && k !== 'attachedImages') storedPayload[k] = payload[k]; });
+      Object.keys(payload).forEach(function (k) { if (k !== 'idToken' && k !== 'attachedImages' && k !== '_attachedDataUrls') storedPayload[k] = payload[k]; });
       /* 添付画像も再送できるよう保持する（従来は捨てていたため、未達時の
          自動再送で画像だけ消えた）。端末容量を守るため合計約900KBまで（不足時は画像だけ外して本文を残す） */
       if (payload.attachedImages && payload.attachedImages.length) {
@@ -2352,7 +2361,7 @@ function normalizeTimeLabel(s) {
     /* 冪等キーは送信内容全体から作る。以前は主要項目だけだったため、
        画像・カテゴリ・リンク等だけの修正が「同じ送信」と判定され
        GAS側で無言で捨てられていた。トークン等の揮発項目は除く */
-    var skip = { submissionId: 1, idToken: 1, token: 1, _subject: 1, _template: 1, _captcha: 1 };
+    var skip = { submissionId: 1, idToken: 1, token: 1, _subject: 1, _template: 1, _captcha: 1, _attachedDataUrls: 1 };
     var stable = function (v) {
       if (Array.isArray(v)) return '[' + v.map(stable).join(',') + ']';
       if (v && typeof v === 'object') return '{' + Object.keys(v).sort().filter(function (k) { return !skip[k]; }).map(function (k) {
@@ -2481,6 +2490,7 @@ function normalizeTimeLabel(s) {
     var attachDropped = fit.out.length;
     var attachShrunk = fit.shrunk || 0;
     var payload = buildEventPayload(fit.in);
+    payload._attachedDataUrls = fit.in.map(function (im) { return (im.small && im.small.dataUrl) || im.dataUrl || ''; }).filter(Boolean);
     payload.submissionId = keSubmissionId(payload);
     try { payload.draftId = keDraftId(); } catch (_) {}
     if (payload.kind === 'edit' && loadedEventId !== '' && unloadedSnapshot) {
@@ -2516,6 +2526,7 @@ function normalizeTimeLabel(s) {
     keOutboxHeldGen = sendGen;
     if (heldOk) status('送信箱に保持しました。編集画面を閉じて次の作業へ進んで大丈夫です。送信・再送・シート反映の確認は裏で続け、反映できたら下書きも消えます。' + (attachShrunk ? ' ※添付画像' + attachShrunk + '枚は容量制限のため画質を落として保存しました。' : '') + (attachDropped ? ' ※添付画像' + attachDropped + '枚は容量制限で送れませんでした（画像URLで入れるか、ゲートウェイ設置後に貼り付けで送れます）。' : ''));
     var sendModeNow = pendingSendMode; pendingSendMode = 'send';
+    delete payload._attachedDataUrls;
     var bgSend = (async function () {
       try {
         var ctl = ('AbortController' in window) ? new AbortController() : null;
@@ -2697,9 +2708,9 @@ function normalizeTimeLabel(s) {
       if (pev.timeLabel && r.timeLabel != null && tKey(r.timeLabel) !== tKey(pev.timeLabel)) return false;
       if (pev.price && r.price != null && pKey(r.price) !== pKey(pev.price)) return false;
       if (pev.imagesTouched) {
-        var expUrls = Array.isArray(pev.imageUrls) ? pev.imageUrls : [];
+        var expUrls = Array.isArray(pev.imageUrls) ? pev.imageUrls : (Array.isArray(pev.importImageUrls) ? pev.importImageUrls : []);
         var baseUrls = Array.isArray(pev.baselineImageUrls) ? pev.baselineImageUrls : [];
-        var wantCount = (typeof pev.imageCount === 'number') ? pev.imageCount : expUrls.length;
+        var wantCount = (typeof pev.imageCount === 'number') ? pev.imageCount : expUrls.length + (Array.isArray(pev.attachedImages) ? pev.attachedImages.length : (pev.attachedCount || 0));
         if (wantCount === 0) { if (r.imageUrl) return false; }
         else if (!r.imageUrl) return false;
         else if (expUrls.length && expUrls[0] && baseUrls[0] && expUrls[0] !== baseUrls[0] && r.imageUrl === baseUrls[0]) return false;
@@ -2779,7 +2790,12 @@ function normalizeTimeLabel(s) {
     if (!payload || (payload.kind !== 'new' && payload.kind !== 'edit')) return;
     /* savePending と同じ判定: targetId の無い edit は新規として照合する */
     var isEdit = payload.kind === 'edit' && !!payload.targetId;
-    var entry = { kind: isEdit ? 'edit' : 'new', targetId: isEdit ? String(payload.targetId) : '', ev: payload, submissionId: payload.submissionId || '' };
+    var storedEv = null;
+    try {
+      var pendList = JSON.parse(localStorage.getItem('kg_trial_pending_events_v1') || '[]');
+      (Array.isArray(pendList) ? pendList : []).forEach(function (p) { if (p.payload && payload.submissionId && p.payload.submissionId === payload.submissionId) storedEv = p.ev; });
+    } catch (_) {}
+    var entry = { kind: isEdit ? 'edit' : 'new', targetId: isEdit ? String(payload.targetId) : '', ev: storedEv || payload, submissionId: payload.submissionId || '' };
     setTimeout(function () { keVerifyAsync(entry, 12, 8000, true); }, 3000);
   }
   $('ke-send').onclick = function () { keDoSendSafe(false, $('ke-send')); };
@@ -4823,15 +4839,22 @@ function normalizeTimeLabel(s) {
   async function fetchPageForImport(url) {
     /* GAS pagefetch を最優先（v889）。旧 kind:fetchPage は現行GASに無く、
        uploadEndpoint 設定時にそこで失敗して使えなかった。失敗しても次へ落ちる */
+    /* GAS 20h: pagefetch は管理者認証必須。管理者端末だけIDトークンを付け
+       （旧GASでは無視される）、非管理者は従来どおり直接取得へ落ちる */
+    var pfTok = '';
+    try {
+      if (localStorage.getItem('kg_admin_mode_v1') === '1' && typeof window.kgCurrentIdToken === 'function') pfTok = (await window.kgCurrentIdToken()) || '';
+    } catch (eTok) {}
+    var pfBody = { op: 'pagefetch', url: url }; if (pfTok) pfBody.idToken = pfTok;
     if (window.kgAcctCall) {
       try {
-        var j0 = await window.kgAcctCall({ op: 'pagefetch', url: url });
+        var j0 = await window.kgAcctCall(pfBody);
         if (j0 && j0.ok) return j0;
       } catch (e0) {}
     }
     if (cfg.uploadEndpoint) {
       try {
-        var r = await fetch(cfg.uploadEndpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ op: 'pagefetch', url: url }) });
+        var r = await fetch(cfg.uploadEndpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(pfBody) });
         var j = await r.json();
         if (j && j.ok) return j;
       } catch (e1) {}
@@ -4958,7 +4981,7 @@ function normalizeTimeLabel(s) {
     return keStagedChain;
   }
   function stageImageFileInner(file) {
-    if (!file || !/^image\//.test(file.type)) return Promise.resolve();
+    if (!keIsImageFile(file)) return Promise.resolve();
     if (stagedImages.length >= 30) { keImgStatus('添付画像は30枚までです（上限を超えた分は添付されません）。'); return; }
     var needConvert = /heic|heif|avif|svg/i.test(file.type) || /\.(heic|heif|avif|svg)$/i.test(file.name || '');
     var reader = new FileReader();
@@ -4973,7 +4996,7 @@ function normalizeTimeLabel(s) {
         /* 変換できた場合はJPEG化したものを原本として扱う */
         stagedImages.push({ name: (file.name || 'image').replace(/\.[^.]+$/, '') + '.jpg', mime: 'image/jpeg', b64: small.b64, dataUrl: small.dataUrl, small: small });
       } else {
-        stagedImages.push({ name: file.name || 'image.jpg', mime: file.type || 'image/jpeg', b64: dataUrl.split(',')[1] || '', dataUrl: dataUrl, small: small });
+        stagedImages.push({ name: file.name || 'image.jpg', mime: file.type || (/\.png$/i.test(file.name || '') ? 'image/png' : /\.gif$/i.test(file.name || '') ? 'image/gif' : /\.webp$/i.test(file.name || '') ? 'image/webp' : 'image/jpeg'), b64: dataUrl.split(',')[1] || '', dataUrl: dataUrl, small: small });
       }
       renderStaged();
       scheduleDraftSave();

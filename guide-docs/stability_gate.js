@@ -158,7 +158,8 @@ if(html.includes('画像を読み込めませんでした')||html.includes('gal-
   fail('image-error-text','display surface shows image error text / gal-retry');
 if(!html.includes('function kgImgUrlOk')||!html.includes('function kgImgCleanList')
    ||!html.includes('return kgImgCleanList(ev._pendingImageUrls)')
-   ||!html.includes('kgImgUrlOk(ev.imageUrl)?[ev.imageUrl.trim()]:[]'))
+   ||!html.includes('var mainOk=kgImgUrlOk(ev.imageUrl)&&kgImgOwnerOk(ev.id,ev.imageUrl)')
+   ||!html.includes('return mainOk?[ev.imageUrl.trim()]:[]'))
   fail('image-empty-url','empty/invalid image URL is not filtered at eventImageList');
 if(!html.includes('data-kg-img-failed')||!html.includes('wrap.classList.add("lp-noimg")')
    ||!html.includes('d.className="stage-card-ph"'))

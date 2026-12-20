@@ -10,7 +10,7 @@
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v1246';
+var CACHE_NAME=CACHE_PREFIX+'v1247';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
@@ -163,6 +163,22 @@ function isCacheableImage(resp){
   return ct.indexOf('image/')===0||ct.indexOf('application/octet-stream')===0;
 }
 var shellRevalSeen={};
+var imgHostFail={};
+var IMG_DEAD_HOSTS=['prcdn.freetls.fastly.net','www.shochikugeino.co.jp','sites.google.com','static.wixstatic.com'];
+function imgHostCircuitOpen(host){
+  /* Drive/Notion/jsDelivr等で別画像が数枚落ちても、同ホストの正常な
+     2枚目以降まで503にしない。遮断は403実測ホストだけ */
+  if(IMG_DEAD_HOSTS.indexOf(host)<0) return false;
+  var h=imgHostFail[host]; if(!h) return false;
+  if(Date.now()-h.first>60000){ delete imgHostFail[host]; return false; }
+  return h.n>=8 && Date.now()-h.last<30000;
+}
+function imgHostNote(host,ok){
+  if(ok){ delete imgHostFail[host]; return; }
+  var now=Date.now(), h=imgHostFail[host];
+  if(!h||now-h.first>60000) imgHostFail[host]={n:1,first:now,last:now};
+  else { h.n++; h.last=now; }
+}
 var imgRevalSeen={};
 var imgRevalQueue=[];
 var imgRevalActive=0;
@@ -231,8 +247,12 @@ self.addEventListener('fetch',function(event){
         }
         return hit;
       }
+      if(!isRetry&&!isSameOriginEventImage&&imgHostCircuitOpen(url.hostname)){
+        return new Response('',{status:503,statusText:'Image host circuit open'});
+      }
       try{
         var resp=await fetch(request);
+        if(!isSameOriginEventImage) imgHostNote(url.hostname, isCacheableImage(resp)||(resp.status!==403&&resp.status!==404));
         /* v1237 安定性: opaque応答はエラー頁の可能性があるため保存しない。
            保存すると壊れた画像がキャッシュに残り続け、読み込み不良が
            固定化する。表示自体はそのまま返す */
@@ -290,7 +310,10 @@ self.addEventListener('fetch',function(event){
           event.waitUntil((async function(){
             try{
               var r2=await fetch(new Request(request,{cache:'no-cache'}));
-              if(r2&&r2.ok&&r2.type==='basic') await cache.put(request,r2.clone());
+              var qv=url.searchParams.get('v');
+              /* 版付き部品（editor.js?v=1247等）は現行版と一致する時だけ保存。
+                 公開途中の新部品を旧版キャッシュへ混ぜない */
+              if(r2&&r2.ok&&r2.type==='basic'&&(!qv||CACHE_NAME===CACHE_PREFIX+'v'+qv)) await cache.put(request,r2.clone());
             }catch(e){}
           })());
         }
