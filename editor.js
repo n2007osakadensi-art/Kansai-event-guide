@@ -3805,10 +3805,33 @@ function normalizeTimeLabel(s) {
     }
     return rows;
   }
+  /* 会場名だけの見出し行（SUN HALL／FANJ twice／ナンバーゲート等、空白や
+     表記ゆれで会場キーに解決できないもの）をステージ見出しとして拾う。
+     空行の後（または先頭）にあり、次行が時刻行か前半・後半の小見出しの
+     ときだけ見出し化する（2026-12-21 VIVID SOUND CIRCUIT: 会場見出しが
+     行に潰れて全会場が1帯に平坦化した事故の対策）。前半（左列）・
+     後半（右列）は小見出しなので行にしない */
+  function ttMarkVenueHeadings(text) {
+    var lines = String(text || '').split(/\r?\n/);
+    var timeRe = /^[０-９\d]{1,2}[:：][０-９\d]{2}/;
+    var subRe = /^(前半|後半)(（.*）)?$/;
+    return lines.map(function (raw, i) {
+      var line = raw.trim();
+      if (!line || subRe.test(line)) return subRe.test(line) ? '' : raw;
+      if (line.length > 48 || timeRe.test(line) || /[０-９\d]{1,2}[:：][０-９\d]{2}/.test(line)) return raw;
+      if (/^[#■□◆●【]/.test(line)) return raw;
+      var prevBlank = i === 0 || !lines[i - 1].trim();
+      if (!prevBlank) return raw;
+      var next = '';
+      for (var j = i + 1; j < lines.length; j++) { if (lines[j].trim()) { next = lines[j].trim(); break; } }
+      if (next && (timeRe.test(next) || subRe.test(next))) return '# ' + line;
+      return raw;
+    }).join('\n');
+  }
   function ttParseImportText(text) {
     var stages = [], cur = null;
     function ensure() { if (!cur) { cur = { name: '', venue: '', kind: 'stage', rows: [] }; stages.push(cur); } return cur; }
-    String(text || '').split('\n').forEach(function (rawLine) {
+    String(ttMarkVenueHeadings(text)).split('\n').forEach(function (rawLine) {
       var line = rawLine.trim();
       if (!line) return;
       var header = /^#+\s*(.+)$/.exec(line) || /^■\s*(.+)$/.exec(line) || /^【(.+?)】$/.exec(line);
@@ -3909,7 +3932,7 @@ function normalizeTimeLabel(s) {
   function ttParsePasteText(text, targetStageName) {
     var stages = [], cur = null, hasHeaders = false;
     function ensure() { if (!cur) { cur = { name: targetStageName || '', kind: 'stage', rows: [] }; stages.push(cur); } return cur; }
-    String(text || '').split(/\r?\n/).forEach(function (rawLine) {
+    String(ttMarkVenueHeadings(text)).split(/\r?\n/).forEach(function (rawLine) {
       var line = rawLine.trim();
       if (!line) return;
       var header = ttPasteHeaderOf(line);
@@ -4142,7 +4165,7 @@ function normalizeTimeLabel(s) {
     });
     return { stages: out.filter(function (s) { return s.rows.length || s.name || s.venue; }), splits: splits, absorbed: absorbed };
   }
-  function ttStageKeyOfObj(s) { return s.kind === 'merch' ? (s.name ? '物販：' + s.name : '物販') : s.name; }
+  function ttStageKeyOfObj(s) { return s.kind === 'merch' ? (s.name ? '物販：' + s.name : '物販') : (s.name || s.venue || ''); }
   function ttAppendRowsToStageKey(key, srows) {
     var stages = ttStagesFromBlocks();
     var ti = -1;
@@ -4166,7 +4189,7 @@ function normalizeTimeLabel(s) {
     var list = ttNormalizeStagesDup((stages || []).filter(function (s) { return s && ((s.rows && s.rows.length) || s.name || s.venue); }));
     if (!list.length) list = [{ name: '', venue: '', kind: 'stage', rows: [] }];
     list.forEach(function (s) {
-      var key = s.kind === 'merch' ? (s.name ? '物販：' + s.name : '物販') : (s.name || '');
+      var key = s.kind === 'merch' ? (s.name ? '物販：' + s.name : '物販') : (s.name || s.venue || '');
       if (s.venue) ttStageVenues[key] = s.venue;
       var block = ttStageBlock(s);
       (s.rows || []).forEach(function (sr) {
