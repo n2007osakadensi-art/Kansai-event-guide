@@ -3407,7 +3407,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1264';
+  window.__kgShell='v1265';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -17422,6 +17422,16 @@ function kgCmapRouteStages(ev){
   day.forEach(function(e2){ addV(e2.venue); (e2.venuesList||[]).forEach(addV); });
   return out;
 }
+function kgEventVenueNames(ev){
+  var out=[], seen={};
+  function add(nm){ nm=String(nm||"").trim(); if(nm && !seen[nm]){ seen[nm]=1; out.push(nm); } }
+  add(ev.venue); (ev.venuesList||[]).forEach(add);
+  try{
+    var d=typeof ev.description==="string"? JSON.parse(ev.description) : ev.description;
+    if(d && Array.isArray(d.stages)) d.stages.forEach(function(st){ add(st.venue||st.name); });
+  }catch(e){}
+  return out;
+}
 function kgMountCircuitMap(ev){
   var el=document.getElementById("event-circuit-map");
   if(!el) return;
@@ -17448,7 +17458,7 @@ function kgMountCircuitMap(ev){
       if(!stillCurrent()) return;
       var evMap={};
       for(var k in ev) evMap[k]=ev[k];
-      if(ev.venuesList && ev.venuesList.length) evMap.venues=ev.venuesList.slice();
+      evMap.venues=kgEventVenueNames(ev);
       if(chk && chk.checked && conc.length) evMap._concurrentVenues=conc.slice();
       try{
         KGCircuitMap.mount(el, {event:evMap, venuesMap:(typeof venueProfiles!=="undefined"? venueProfiles : {}), hubVenue:kgCmapHubVenue(ev)||undefined, routeStages:kgCmapRouteStages(ev), onVenueOpen:function(key){ if(key) openDirDetail("venue", key); }});
@@ -17467,7 +17477,7 @@ function kgMountCircuitMap(ev){
 }
 function kgCmapAltRender(el, ev, prov){
   var evMap={}; for(var k in ev) evMap[k]=ev[k];
-  if(ev.venuesList && ev.venuesList.length) evMap.venues=ev.venuesList.slice();
+  evMap.venues=kgEventVenueNames(ev);
   var vs=[];
   try{ vs=KGCircuitMap.resolveEventVenues(evMap, (typeof venueProfiles!=="undefined"? venueProfiles : {})); }catch(e){}
   var hub=kgCmapHubVenue(ev);
@@ -43663,7 +43673,7 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1264"></script>
+<script src="account.js?v=1265"></script>
 <script src="editor-config.js?v=1197"></script>
 <script src="./pwa-ui.js"></script>
 <script>
@@ -43710,10 +43720,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1264"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1265"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1264"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1265"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
