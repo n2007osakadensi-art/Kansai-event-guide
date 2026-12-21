@@ -3407,7 +3407,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1263';
+  window.__kgShell='v1264';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -11508,6 +11508,14 @@ function kgPickRender(q){
           var tt=ttNowTimerText(info);
           if(timerEl.textContent!==tt) timerEl.textContent=tt;
         }
+        line.querySelectorAll(".kg-tt-timer").forEach(function(el){
+          var endMin=parseFloat(el.getAttribute("data-end-min"));
+          if(!isFinite(endMin)) return;
+          var d=new Date(); d.setHours(0,0,0,0);
+          var remain=d.getTime()+endMin*60000-Date.now();
+          if(endMin>1440 && remain>12*3600000) remain-=1440*60000;
+          el.textContent=remain>0? "（あと"+Math.floor(remain/60000)+"分"+(Math.floor(remain%60000/1000)<10?"0":"")+Math.floor(remain%60000/1000)+"秒）" : "";
+        });
       }
       document.querySelectorAll("[data-tt-row]").forEach(function(r){
         var on=!!info.rows[r.getAttribute("data-tt-row")];
@@ -30291,6 +30299,20 @@ function ttNowTimerText(info){
 }
 function ttNowLineHTML(ev, info){
   info=info||ttNowSlots(ev);
+  var stages={};
+  (info.list||[]).forEach(function(x){ var k=x.stage||""; stages[k]=stages[k]||{}; stages[k].now=x; });
+  (info.nextList||[]).forEach(function(x){ var k=x.stage||""; stages[k]=stages[k]||{}; if(!stages[k].next) stages[k].next=x; });
+  var keys=Object.keys(stages);
+  if(keys.length>1 || (keys.length===1 && keys[0])){
+    var rows=keys.map(function(k){
+      var st=stages[k];
+      var now=st.now? esc(ttNowSlotText(Object.assign({},st.now,{stage:""}),false)) : "—";
+      var timer=st.now? ' <span class="kg-tt-timer" data-end-min="'+st.now.e+'"></span>' : "";
+      var next=st.next? '<div style="font-size:13px;opacity:.85">次：'+esc(st.next.time+" "+st.next.act)+'</div>' : "";
+      return '<div style="padding:6px 0;border-top:1px solid rgba(0,0,0,.08)"><strong>'+esc(k||"会場")+'</strong>　現在：'+now+timer+next+'</div>';
+    }).join("");
+    return '<div class="tt-now-line on" id="ttNowLine" data-ev-id="'+esc(String(ev.id))+'"><div>現在の出番（会場ごと）</div>'+rows+'</div>';
+  }
   var main=info.list.length
     ? ttNowLineText(info).replace('ただいま出演中','現在の出番')+((info.nextList&&info.nextList.length)?'／次：'+info.nextList.map(function(x){return ttNowSlotText(x,false);}).join('／'):'')
     : (info.next ? ((info.started?'次の出番：':'イベント開始まで：')+ttNowSlotText(info.next,false)) : '現在の出番：—');
@@ -43641,7 +43663,7 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1263"></script>
+<script src="account.js?v=1264"></script>
 <script src="editor-config.js?v=1197"></script>
 <script src="./pwa-ui.js"></script>
 <script>
@@ -43688,10 +43710,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1263"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1264"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1263"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1264"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
