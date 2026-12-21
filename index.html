@@ -3407,7 +3407,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1265';
+  window.__kgShell='v1266';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -11908,12 +11908,20 @@ function kgPickRender(q){
     var map={};
     try{
       var stages=(desc&&Array.isArray(desc.stages))?desc.stages:[];
-      var total=0; stages.forEach(function(st){ total+=Array.isArray(st.rows)?st.rows.length:0; });
-      if(!stages.length || total!==(desc.rows||[]).length) return map;
-      var idx=0;
+      if(!stages.length) return map;
+      /* 統合rowsは時系列順でステージ順ではない（2026-12-21 VIVID）。
+         時刻＋枠名でステージ行と照合して割り当てる */
+      var pool={};
       stages.forEach(function(st){
         var name=String((st&&st.name)||(st&&st.venue)||"").trim();
-        (st.rows||[]).forEach(function(){ if(name) map[idx]=name; idx++; });
+        (st.rows||[]).forEach(function(r){
+          var key=String(r[0]||"")+"|"+String(r[1]||"");
+          (pool[key]=pool[key]||[]).push(name);
+        });
+      });
+      (desc.rows||[]).forEach(function(r,i){
+        var key=String(r[0]||"")+"|"+String(r[1]||"");
+        if(pool[key]&&pool[key].length) map[i]=pool[key].shift();
       });
     }catch(e){}
     return map;
@@ -43673,7 +43681,7 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1265"></script>
+<script src="account.js?v=1266"></script>
 <script src="editor-config.js?v=1197"></script>
 <script src="./pwa-ui.js"></script>
 <script>
@@ -43720,10 +43728,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1265"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1266"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1265"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1266"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
