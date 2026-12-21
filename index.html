@@ -3407,7 +3407,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1255';
+  window.__kgShell='v1256';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -18830,6 +18830,38 @@ while(i<infos.length){
 }
 return {heads:heads, strips:strips};
 }
+var kgDetailRefreshAt={};
+function kgRefreshEventDetail(ev){
+  if(!ev || ev.id==null) return;
+  var id=String(ev.id); if(!/^\d+$/.test(id)) return;
+  var now=Date.now(); if(kgDetailRefreshAt[id] && now-kgDetailRefreshAt[id]<60000) return;
+  kgDetailRefreshAt[id]=now;
+  var cbName="__kgDetailCb"+(++loadSeq);
+  var script=document.createElement("script");
+  var timer=setTimeout(function(){ finish(null); },20000);
+  function finish(val){ clearTimeout(timer); try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); if(val) apply(val); }
+  function apply(resp){
+    try{
+      var rows=((resp&&resp.table)||{}).rows||[];
+      if(!rows.length) return;
+      var c=rows[0].c||[];
+      var performers=c[0]&&c[0].v!=null?String(c[0].v):"";
+      var description=c[1]&&c[1].v!=null?String(c[1].v):"";
+      if(!description || description===ev.description) return;
+      var d=parseDesc(description);
+      if(!d || !(d.rows && d.rows.length)) return;
+      ev.description=description;
+      if(performers) ev.performers=performers;
+      [allEvents,lastSheetEvents].forEach(function(list){ if(!list) return; list.forEach(function(x){ if(String(x.id)===id){ x.description=description; if(performers) x.performers=performers; } }); });
+      if(currentEv && String(currentEv.id)===id && els.overlay && els.overlay.classList.contains("open")) openModal(ev);
+    }catch(e){}
+  }
+  window[cbName]=function(resp){ finish(resp); };
+  script.onerror=function(){ finish(null); };
+  script.async=true;
+  script.src=SHEET_BASE+"?sheet=events_details&headers=1&tq="+encodeURIComponent("select B, C where A = '"+id+"')+"&tqx=out%3Ajson%3BresponseHandler%3A"+cbName+"&_="+now;
+  document.head.appendChild(script);
+}
 function ttDetailHTML(ev, desc, myActs, myPicked, nowInfo){
 var stages=(desc.stages && desc.stages.length)? desc.stages: null;
 if(!stages){ var bh=ttBlockHeads(desc.rows); return '<div class="tt'+ttBandCls()+'">'+desc.rows.map(function(r, ri){ var hd=bh.heads[ri]? '<div class="tt-row tt-head"><span>'+esc(bh.heads[ri])+'</span></div>' : ""; return hd+ttRowHTML(ev, r, ri, myActs, myPicked, nowInfo, bh.strips[ri]||""); }).join("")+'</div>'; }
@@ -19372,6 +19404,12 @@ function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?
   var isPlan=planIds.has(String(ev.id));
   if(!isPlan && typeof kgPartStyle==="function" && kgPartStyle()==="merge"){ var _pg=kgPartGroupOf(ev); if(_pg) isPlan=_pg.entries.some(function(en){ return planIds.has(String(en.ev.id)); }); }
   var desc=parseDesc(ev.description);
+  /* 端末キャッシュ・反映待ちでタイムテーブル枠が無い詳細は、シートの
+     events_details をその場で取り直して開き直す（2026-12-21 VIVID:
+     シートには136/32枠あるのに実機詳細は説明文だけで枠が無かった） */
+  if(!desc || !(desc.rows && desc.rows.length)){
+    try{ kgRefreshEventDetail(ev); }catch(e){}
+  }
   var myActs=desc?myttActsOf(ev):{};
   var myIsPeriod=!!(ev.dateEnd && ev.dateEnd>ev.date);
   var myOpenCount=myIsPeriod? myttLoad().filter(function(p){ return p.evId===String(ev.id); }).length : myttCountForDate(ev.date);
@@ -43588,7 +43626,7 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1255"></script>
+<script src="account.js?v=1256"></script>
 <script src="editor-config.js?v=1197"></script>
 <script src="./pwa-ui.js"></script>
 <script>
@@ -43635,10 +43673,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1255"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1256"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1255"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1256"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
