@@ -3405,7 +3405,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1249';
+  window.__kgShell='v1250';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -18834,10 +18834,22 @@ if(!stages){ var bh=ttBlockHeads(desc.rows); return '<div class="tt'+ttBandCls()
 var total=0; stages.forEach(function(s){ total+=(s.rows||[]).length;});
 var html='<div class="tt'+ttBandCls()+'">';
 if(total===desc.rows.length){
-var idx=0;
+/* desc.rows は時系列統合のこともステージ順のこともある。帯の中身は
+   必ず stages[].rows を正とし、rows 側の行番号は時刻＋内容で対応付ける
+   （2026-12-21 VIVID: 時系列統合rowsをステージ順と誤認し、帯の中身が
+   別会場の出演者になっていた） */
+var usedRi={};
 stages.forEach(function(s){
 html+=ttStageHeadHTML(ev, s);
-(s.rows||[]).forEach(function(){ var r=desc.rows[idx]; var pfx= s.kind==="merch"? (s.name? "【物販："+s.name+"】": "【物販】"): (s.name? "【"+s.name+"】": ""); html+=ttRowHTML(ev, r, idx, myActs, myPicked, nowInfo, pfx); idx++;});
+(s.rows||[]).forEach(function(sr){
+var pfx= s.kind==="merch"? (s.name? "【物販："+s.name+"】": "【物販】"): (s.name? "【"+s.name+"】": "");
+var sp=descRowParts(sr); var stx=(sp.label&&sp.text)?(sp.label+" "+sp.text):(sp.text||sp.label||"");
+var idx=-1;
+desc.rows.forEach(function(dr,di){ if(idx>=0||usedRi[di]) return; var dp=descRowParts(dr); var dtx=(dp.label&&dp.text)?(dp.label+" "+dp.text):(dp.text||dp.label||""); if(String(dp.time||"")===String(sp.time||"") && (dtx===stx || dtx===pfx+stx)) idx=di; });
+if(idx<0) idx=desc.rows.length;
+usedRi[idx]=1;
+html+=ttRowHTML(ev, sr, idx, myActs, myPicked, nowInfo, "");
+});
 });
 } else {
 stages.forEach(function(s){
@@ -43558,7 +43570,7 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1249"></script>
+<script src="account.js?v=1250"></script>
 <script src="editor-config.js?v=1197"></script>
 <script src="./pwa-ui.js"></script>
 <script>
@@ -43605,10 +43617,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1249"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1250"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1249"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1250"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
