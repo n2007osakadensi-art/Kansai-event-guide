@@ -13,6 +13,12 @@
     navigator.serviceWorker.addEventListener('controllerchange',function(){
       if(!hadController) return;
       window.__kgUpdateReady=true; /* 次回起動で新版になる合図だけ残す */
+      /* 起動できていない画面（構文エラー等の壊れた旧シェル）は
+         新SWへ切り替わった時点で1回だけ読み直して復旧する */
+      if(!window.__kgBooted && !window.__kgRecoveryReloaded){
+        window.__kgRecoveryReloaded=true;
+        setTimeout(function(){ if(!window.__kgBooted) location.reload(); },1500);
+      }
     });
     navigator.serviceWorker.register('./pwa-worker.js',{scope:'./',updateViaCache:'none'})
       .then(function(reg){

@@ -10,7 +10,7 @@
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v1261';
+var CACHE_NAME=CACHE_PREFIX+'v1262';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
@@ -335,10 +335,13 @@ self.addEventListener('fetch',function(event){
           var navTxt=await cloneResp.clone().text();
           var navM=navTxt.match(/__kgShell='(v\d+)'/);
           if(navM && CACHE_NAME!==CACHE_PREFIX+navM[1]){
-            /* 旧キャッシュは消さない（公開の合間の404で落ちる先を残す）。
-               新画面は新版キャッシュへ入れ、旧世代は予備に残す */
+            /* 新版画面を保存したら旧世代シェルは消す（2026-12-21:
+               構文エラーの旧画面が残り続け、再読み込みでも旧版へ
+               戻された。404時の落ち先は新版キャッシュが担う） */
             var keepCache=await caches.open(CACHE_PREFIX+navM[1]);
             await keepCache.put(absolute('./index.html'),cloneResp);
+            var names=await caches.keys();
+            await Promise.all(names.filter(function(n){return n.indexOf(CACHE_PREFIX)===0&&n!==CACHE_PREFIX+navM[1];}).map(function(n){return caches.delete(n);}));
             return;
           }
           await cache.put(request,cloneResp.clone());
@@ -359,7 +362,7 @@ self.addEventListener('fetch',function(event){
       if(cachedShell){
         var raced=await Promise.race([
           fetchP.then(function(r){ return {response:r}; },function(e){ return {error:e}; }),
-          new Promise(function(res){ setTimeout(function(){ res({timeout:true}); },700); })
+          new Promise(function(res){ setTimeout(function(){ res({timeout:true}); },4000); })
         ]);
         if(raced.timeout){
           event.waitUntil(fetchP.then(function(r){
