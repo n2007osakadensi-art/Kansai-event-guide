@@ -3407,7 +3407,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1254';
+  window.__kgShell='v1255';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -24201,6 +24201,14 @@ function mergePendingEvents(sheetEvents){
         }else{ kept.push(p); return; }
       }
       if(dataReady && (pendingEditReflected(base, pendEvOf(p)) || ((now-p.ts)>30*60*1000 && (window.__kgDataAt||0)>(p.ts||0) && pendPartialReflected(base, pendEvOf(p))))){ pruned=true; prunedReflected.push(p); return; }
+      /* 既存側のタイムテーブルが反映待ち以上に揃っている編集は、説明文の
+         差だけで上書き表示を続けさせない（2026-12-21 VIVID: 下書き復元の
+         反映待ちが帯名なし説明文で詳細・編集のタイムテーブルを隠した） */
+      if(dataReady && base.description && pendEvOf(p).description){
+        var descInfo2=function(v){ try{ var d=JSON.parse(v||""); var n=Array.isArray(d.rows)?d.rows.length:0; var named=0; if(Array.isArray(d.stages)){ n=Math.max(n,d.stages.reduce(function(a,st){return a+((st&&st.rows)||[]).length;},0)); named=d.stages.filter(function(st){return st&&String(st.name||"").trim();}).length; } return {rows:n,named:named}; }catch(e){ return {rows:0,named:0}; } };
+        var baseDesc2=descInfo2(base.description), pendDesc2=descInfo2(pendEvOf(p).description);
+        if(baseDesc2.rows>0 && baseDesc2.rows>=pendDesc2.rows && baseDesc2.named>=pendDesc2.named && pendNormText(base.title)===pendNormText(pendEvOf(p).title)){ pruned=true; prunedReflected.push(p); return; }
+      }
       kept.push(p);
       if(!out) out=sheetEvents.slice();
       for(var j=0;j<out.length;j++){ if(String(out[j].id)===String(p.targetId)){ out[j]=pendingOverlayObject(base, p); break; } }
@@ -43580,7 +43588,7 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1254"></script>
+<script src="account.js?v=1255"></script>
 <script src="editor-config.js?v=1197"></script>
 <script src="./pwa-ui.js"></script>
 <script>
@@ -43627,10 +43635,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1254"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1255"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1254"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1255"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
