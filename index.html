@@ -3413,7 +3413,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1270';
+  window.__kgShell='v1271';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -11495,7 +11495,18 @@ function kgPickRender(q){
       if(!_evNow) _evNow=window.__kgModalEv || (typeof currentEv!=="undefined"?currentEv:null);
       if(!_evNow) return;
       var info=ttNowSlots(_evNow);
-      if(line){
+      var _multi=false; try{ var _dd=parseDesc(_evNow.description); _multi=!!(_dd&&Array.isArray(_dd.stages)&&_dd.stages.length>1); }catch(e){}
+      if(line && _multi){ line.innerHTML=""; line.classList.remove("on"); line.style.display="none";
+        document.querySelectorAll(".kg-band-timer").forEach(function(el){
+          var stg=el.getAttribute("data-stage")||"";
+          var cur=(info.list||[]).filter(function(x){return (x.stage||"")===stg;})[0];
+          var nxt=(info.nextList||[]).filter(function(x){return (x.stage||"")===stg;})[0];
+          if(cur){ var d2=new Date(); d2.setHours(0,0,0,0); var rem=d2.getTime()+cur.e*60000-Date.now();
+            if(cur.e>1440 && rem>12*3600000) rem-=1440*60000;
+            el.textContent=cur.act.replace(/^\(\d+\)\s*/,"").split("【")[0].trim()+(rem>0?" あと"+Math.floor(rem/60000)+"分"+(Math.floor(rem%60000/1000)<10?"0":"")+Math.floor(rem%60000/1000)+"秒":"");
+          }else if(nxt){ el.textContent="次 "+nxt.time; } else el.textContent="";
+        });
+      }else if(line){
         var main=(typeof ttNowLineText==="function")
           ? (info.list.length ? ttNowLineText(info).replace('ただいま出演中','現在の出番')+((info.nextList&&info.nextList.length)?'／次：'+info.nextList.map(function(x){return ttNowSlotText(x,false);}).join('／'):'')
              : (info.next ? ((info.started?'次の出番：':'イベント開始まで：')+ttNowSlotText(info.next,false)) : '現在の出番：—'))
@@ -17450,7 +17461,7 @@ function kgCmapRouteStages(ev){
 }
 function kgEventVenueNames(ev){
   var out=[], seen={};
-  function add(nm){ nm=String(nm||"").trim(); if(nm && !seen[nm]){ seen[nm]=1; out.push(nm); } }
+  function add(nm){ nm=String(nm||"").trim(); var k=nm.replace(/[（(][^）)]*[）)]\s*$/,"").replace(/[\s　]/g,"").toUpperCase(); if(nm && !seen[k]){ seen[k]=1; out.push(nm); } }
   add(ev.venue); (ev.venuesList||[]).forEach(add);
   try{
     var d=typeof ev.description==="string"? JSON.parse(ev.description) : ev.description;
@@ -43703,7 +43714,7 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1270"></script>
+<script src="account.js?v=1271"></script>
 <script src="editor-config.js?v=1197"></script>
 <script src="./pwa-ui.js"></script>
 <script>
@@ -43750,10 +43761,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1270"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1271"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1270"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1271"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
