@@ -3407,7 +3407,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1258';
+  window.__kgShell='v1259';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -18864,7 +18864,7 @@ function kgRefreshEventDetail(ev){
   window[cbName]=function(resp){ finish(resp); };
   script.onerror=function(){ finish(null); };
   script.async=true;
-  script.src=SHEET_BASE+"?sheet=events_details&headers=1&tq="+encodeURIComponent("select B, C where A = '"+id+"')+"&tqx=out%3Ajson%3BresponseHandler%3A"+cbName+"&_="+now;
+  script.src=SHEET_BASE+"?sheet=events_details&headers=1&tq="+encodeURIComponent("select B, C where A = '"+id+"'")+"&tqx=out%3Ajson%3BresponseHandler%3A"+cbName+"&_="+now;
   document.head.appendChild(script);
 }
 function ttDetailHTML(ev, desc, myActs, myPicked, nowInfo){
@@ -29183,6 +29183,15 @@ function loadSheetProfiles(){
   });
 }
 function loadSheetRace(sheetName, ok, failAll){
+  /* 大きいタブは分割取得を主経路にする（2026-12-21: lite約7MB・details約9.5MBの
+     全件JSONP+fetch並行は端末で詰まり、古い控え約7,000件のまま止まった）。
+     2,500行ずつなら各塊が小さく、失敗してもその塊だけ取り直せる */
+  if(kgChunkLastCol(sheetName)){
+    loadViaFetchChunks(sheetName, ok, function(){
+      loadViaJsonp(sheetName, ok, failAll);
+    });
+    return;
+  }
   var settled=false, jsonpFailed=false, fetchStarted=false, fetchFailed=false, hedgeTimer=null;
   var cancelFetch=null, cancelJsonp=null;
   function done(events){
@@ -43631,7 +43640,7 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1258"></script>
+<script src="account.js?v=1259"></script>
 <script src="editor-config.js?v=1197"></script>
 <script src="./pwa-ui.js"></script>
 <script>
@@ -43678,10 +43687,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1258"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1259"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1258"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1259"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
