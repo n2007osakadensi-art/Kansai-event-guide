@@ -2010,7 +2010,17 @@ function normalizeTimeLabel(s) {
       return false;
     }
     if (!keGuardOverwrite('読み込み')) return false;
-    /* 詳細未読込でも編集を開く。止めると新規作成に見える（2026-12-13） */
+    /* 詳細（タイムテーブル含む）未読込のまま開くと項目が空に見え、保存で
+       消す事故になる。詳細結合が終わるまで待ってから読み込む（2026-12-21）。 */
+    if (!ev.description && window.KGEditorBridge && window.KGEditorBridge.detailsReady && !window.KGEditorBridge.detailsReady() && !(window.KGEditorBridge.detailsFailed && window.KGEditorBridge.detailsFailed())) {
+      status('詳細・タイムテーブルを読み込み中です。読み込み終わり次第、自動で開きます。');
+      var waitTries = 0;
+      var waitTimer = setInterval(function () {
+        waitTries++;
+        if ((window.KGEditorBridge.detailsReady && window.KGEditorBridge.detailsReady()) || waitTries > 60) { clearInterval(waitTimer); loadTarget(); }
+      }, 500);
+      return false;
+    }
     $('ke-kind').value = 'edit';
     $('ke-title').value = ev.title || '';
     $('ke-date').value = ev.date || '';
