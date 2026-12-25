@@ -3416,7 +3416,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1278';
+  window.__kgShell='v1280';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -19299,6 +19299,11 @@ function kgDeleteDraftsForPendings(list){
     if(hit){ delete map[k]; removed++; }
   });
   if(!removed) return 0;
+  kgWriteDraftsMap(map);
+  return removed;
+}
+/* 下書きマップの書き戻し（削除の墓標・旧形式同期・端末間同期込み） */
+function kgWriteDraftsMap(map){
   try{
     var tomb={}; try{ var prevO=JSON.parse(localStorage.getItem("kg_editor_drafts_v2")||"null"); if(prevO&&prevO.deleted) tomb=prevO.deleted; }catch(e){}
     Object.keys(kgLoadDrafts()).forEach(function(k){ if(!map[k]) tomb[k]=Date.now(); });
@@ -19308,18 +19313,71 @@ function kgDeleteDraftsForPendings(list){
     else localStorage.removeItem("kg_editor_draft_v1");
     if(window.kgUdPushSoon) window.kgUdPushSoon();
   }catch(e){}
-  return removed;
+}
+/* 送信済みで48時間より前の下書きの自動掃除（v1280 画面圧迫対策）:
+   送信内容は反映待ち（端末）とシートに保護されているので下書きだけ外す。
+   反映待ちから参照されているもの（未達の再送に必要）は消さない */
+function kgDraftSweepStale(){
+  try{
+    var map=kgLoadDrafts(), pend=loadPendings(), now=Date.now(), rm=0;
+    Object.keys(map).forEach(function(k){
+      var st=map[k];
+      if(!st || !st.sentSubmissionId) return;
+      if((now-(st.updatedAt||st.ts||0)) <= 48*60*60*1000) return;
+      var used=pend.some(function(p){ return (p&&p.payload&&p.payload.submissionId&&p.payload.submissionId===st.sentSubmissionId) || p.draftKey===k; });
+      if(!used){ delete map[k]; rm++; }
+    });
+    if(rm) kgWriteDraftsMap(map);
+    return rm;
+  }catch(e){ return 0; }
+}
+/* 48時間より前の反映待ちの棚卸し（v1280）: 厳密照合は未了でも、掲載の実在が
+   確認できたものを解決扱いにする。他のAI・運営が後から同じ公演を直すと
+   送信時の内容と一致しなくなり、厳密照合が永久に完了しない
+   （反映待ちの滞留・自動再送による二重適用の原因。2026-12-25） */
+function kgPendLenientGone(p, src){
+  if(!p || !p.ev || !src || src.length<=100) return false;
+  var age=Date.now()-((p.updatedAt||p.ts)||0);
+  if(age <= 48*60*60*1000) return false;
+  if(p && p.listHidden) return false; /* 仮表示の保持は厳密判定に任せる */
+  if(p.kind==="edit" && p.targetId){
+    var row=null;
+    for(var i=0;i<src.length;i++){ if(String(src[i].id)===String(p.targetId)){ row=src[i]; break; } }
+    if(!row) return false;
+    return pendNormText(row.title)===pendNormText(p.ev.title||"") || pendVenueMatch(row.venue,p.ev.venue||"");
+  }
+  if(p.kind==="delete") return !src.some(function(ev){ return String(ev.id)===String(p.targetId); });
+  return src.some(function(ev){
+    return pendNormText(ev.title)===pendNormText(p.ev.title||"") && String(ev.date||"")===String(p.ev.date||"")
+      && (!p.ev.venue || pendVenueMatch(ev.venue,p.ev.venue));
+  });
+}
+/* 反映待ちの一括整理（v1280）: 厳密照合で反映済み＋48時間超の実在確認分を
+   一覧から外し、紐づく下書きも一緒に消す。管理画面を開いていなくても
+   定期監視・データ更新後に走る（送信直後の90秒確認で取りこぼした分を拾う） */
+function kgPendPrune(){
+  var allPend=loadPendings();
+  if(!allPend.length) return 0;
+  var src=lastSheetEvents||[];
+  if(src.length<=100) return 0;
+  var remain=allPend.filter(function(p){
+    if(window.KGPendingReflected && KGPendingReflected(p)) return false;
+    return !kgPendLenientGone(p, src);
+  });
+  var removedN=allPend.length-remain.length;
+  if(!removedN) return 0;
+  var removed=allPend.filter(function(p){ return remain.indexOf(p)<0; });
+  kgDeleteDraftsForPendings(removed);
+  savePendings(remain);
+  window.dispatchEvent(new CustomEvent("kg:pending-change"));
+  return removedN;
 }
 function kgPendingRender(body){
+  var prunedN=kgPendPrune();
+  kgDraftSweepStale();
   var allPend=loadPendings();
   var dataReady=(typeof lastSheetEvents!=="undefined" && lastSheetEvents && lastSheetEvents.length>100);
-  var remainPend=dataReady? allPend.filter(function(p){ return !(window.KGPendingReflected && KGPendingReflected(p)); }) : allPend;
-  var prunedN=allPend.length-remainPend.length;
-  if(prunedN){
-    var prunedList=allPend.filter(function(p){ return remainPend.indexOf(p)<0; });
-    kgDeleteDraftsForPendings(prunedList);
-    savePendings(remainPend); window.dispatchEvent(new CustomEvent("kg:pending-change"));
-  }
+  var remainPend=allPend;
   var hiddenN=remainPend.filter(function(p){ return p&&p.listHidden; }).length;
   var list=remainPend.filter(function(p){ return !(p&&p.listHidden); }).slice().reverse();
   var h='<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><strong style="flex:1">反映待ち（'+list.length+'件）</strong>'
@@ -19508,14 +19566,16 @@ function kgPendWatch(){
         if(navigator.onLine){ try{ startNetworkLoad(true); }catch(e){} }
         kgPendAutoResend();
         kgPendWatch();
+        /* データ更新が着た後で反映待ちの棚卸し（v1280: 厳密＋48時間超の実在確認分） */
+        window.kgIdle(function(){ kgPendPrune(); kgDraftSweepStale(); },9000,{key:"pending-prune",priority:23});
       },0,{key:"pending-watch",priority:24});
     },60000);
   }
 }
-window.addEventListener("kg:pending-change", function(){ window.kgIdle(kgPendWatch,300,{key:"pending-watch",priority:24}); });
+window.addEventListener("kg:pending-change", function(){ window.kgIdle(kgPendWatch,300,{key:"pending-watch",priority:24}); window.kgIdle(function(){ kgPendPrune(); kgDraftSweepStale(); },9000,{key:"pending-prune",priority:23}); });
 window.kgIdle(kgPendWatch,3000,{key:"pending-watch",priority:24});
 /* 起動時・復帰時・オンライン復帰時に古い反映待ちをシートで再確認する */
-function kgPendRecheck(){ if(!loadPendings().length || document.hidden || !navigator.onLine) return; try{ startNetworkLoad(true); }catch(e){} window.kgIdle(function(){ kgPendAutoResend(); kgPendWatch(); },4000,{key:"pending-resend",priority:24}); }
+function kgPendRecheck(){ if(!loadPendings().length || document.hidden || !navigator.onLine) return; try{ startNetworkLoad(true); }catch(e){} window.kgIdle(function(){ kgPendAutoResend(); kgPendWatch(); },4000,{key:"pending-resend",priority:24}); window.kgIdle(function(){ kgPendPrune(); kgDraftSweepStale(); },12000,{key:"pending-prune",priority:23}); }
 document.addEventListener("visibilitychange", function(){ if(!document.hidden) window.kgIdle(kgPendRecheck,900,{key:"pending-recheck",priority:22}); });
 window.addEventListener("online", function(){ window.kgIdle(kgPendRecheck,500,{key:"pending-recheck",priority:22}); });
 window.addEventListener("pageshow", function(){ window.kgIdle(kgPendRecheck,900,{key:"pending-recheck",priority:22}); });
@@ -43869,8 +43929,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1278"></script>
-<script src="editor-config.js?v=1278"></script>
+<script src="account.js?v=1280"></script>
+<script src="editor-config.js?v=1280"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -43916,10 +43976,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1278"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1280"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1278"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1280"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });

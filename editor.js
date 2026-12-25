@@ -2631,8 +2631,13 @@ function normalizeTimeLabel(s) {
     delete payload._attachedDataUrls;
     var bgSend = (async function () {
       try {
+        /* 画像の多い送信はGAS側の画像処理が長くても打ち切らない
+           （v1279: 本文60KB超は150秒。従来の25秒では切り上げ→自動再送が
+           重い処理をGASに何度も投げ直し、「送信しています…」が長く続く
+           一因になっていた） */
+        var keSendBig = JSON.stringify(payload).length > 60000;
         var ctl = ('AbortController' in window) ? new AbortController() : null;
-        var timer = ctl ? setTimeout(function () { ctl.abort(); }, 25000) : null;
+        var timer = ctl ? setTimeout(function () { ctl.abort(); }, keSendBig ? 150000 : 25000) : null;
         var okSend = await kgSendPayload(payload, ctl);
         if (timer) clearTimeout(timer);
         var sameForm = (keFormGen === sendFormGen);
@@ -5140,7 +5145,7 @@ function normalizeTimeLabel(s) {
       ? { kind: 'imageUpload', name: simg.name, mime: 'image/jpeg', b64: simg.small.b64, token: window.kgAdminToken ? window.kgAdminToken() : (cfg.uploadToken || '') }
       : { kind: 'imageUpload', name: simg.name, mime: simg.mime, b64: simg.b64, token: window.kgAdminToken ? window.kgAdminToken() : (cfg.uploadToken || '') };
     var ctl = ('AbortController' in window) ? new AbortController() : null;
-    var tm = ctl ? setTimeout(function () { ctl.abort(); }, 25000) : null;
+    var tm = ctl ? setTimeout(function () { ctl.abort(); }, 60000) : null;
     /* 応答本文の読み取りまでタイマーを延伸する（2026-12-25 送信停止対策。
        ヘッダー受信で解除すると本文滞留時に無期限待ちになる） */
     var r, j = null;
