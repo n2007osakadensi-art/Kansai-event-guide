@@ -3413,7 +3413,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1274';
+  window.__kgShell='v1276';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -9431,11 +9431,11 @@ function loadAdminStats(){
           adminStatsByEvent[id]={views:Number(cv(1))||0, viewers:Number(cv(2))||0, ttf:Number(cv(3))||0, want:Number(cv(4))||0, fav:Number(cv(5))||0};
         });
       }catch(e){}
-      try{ delete window[cbName]; }catch(e){}
+      try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; }
     };
     var sc=document.createElement("script");
     sc.src=sheetJsonpBase("集計管理")+"&callback="+cbName;
-    sc.onerror=function(){ try{ delete window[cbName]; }catch(e){} };
+    sc.onerror=function(){ try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; } };
     document.head.appendChild(sc);
   }catch(e){}
 }
@@ -9459,7 +9459,7 @@ function loadStamps(){
   var settled=false;
   var script=document.createElement("script");
   var timer=setTimeout(function(){ finish(); }, 30000);
-  function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); }
+  function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); }
   window[cbName]=function(resp){
     try{
       var rows=(resp && resp.table && resp.table.rows)||[];
@@ -9490,7 +9490,7 @@ function loadDetailsTba(){
   var settled=false;
   var script=document.createElement("script");
   var timer=setTimeout(function(){ finish(); }, 30000);
-  function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); }
+  function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); }
   window[cbName]=function(resp){
     try{
       if(resp && resp.table){
@@ -9520,7 +9520,7 @@ function fetchStampSheet(){
   return new Promise(function(resolve){
     var cbName="__kgStampVerify"+(++loadSeq), settled=false;
     var script=document.createElement("script");
-    function finish(v){ if(settled) return; settled=true; try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); resolve(v); }
+    function finish(v){ if(settled) return; settled=true; try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); resolve(v); }
     window[cbName]=function(resp){
       var out={};
       try{ ((resp && resp.table && resp.table.rows)||[]).forEach(function(r){
@@ -18900,7 +18900,7 @@ function kgRefreshEventDetail(ev){
   var cbName="__kgDetailCb"+(++loadSeq);
   var script=document.createElement("script");
   var timer=setTimeout(function(){ finish(null); },20000);
-  function finish(val){ clearTimeout(timer); try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); if(val) apply(val); }
+  function finish(val){ clearTimeout(timer); try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); if(val) apply(val); }
   function apply(resp){
     try{
       var rows=((resp&&resp.table)||{}).rows||[];
@@ -25897,6 +25897,10 @@ function applyData(events, cachedSavedAt, cachedSlim, cachedLite){
    成否を返す。JSONP ハンドラ内では伝播すると settled 済みで握り潰され、
    読み込み画面のまま固まるため（コード監査 C1） */
 var deepLinkDone=false;
+/* v1276: 直前の applyData がキャッシュ／スナップショット由来かどうか
+   （深いリンク再試行の判定。新鮮なネット適用で見つからない時だけリンクを消費する） */
+var kgAppliedFromCache=false;
+window.__kgDeepLinkOpened=false;
 var kgHashOpened=false;
 /* ページごとURL（スペース版と同形式、2026-11-26）: #/event/<id>、#/artist/<名前>、
    #/venue/<名前>、#/organizer/<名前>（主催者は v277 で追加）。詳細やプロフィールを開くとアドレスバーのURLがそのページのものに
@@ -26058,14 +26062,27 @@ window.addEventListener("hashchange", function(){
   kgOpenHashTarget(t);
 });
 function tryDeepLink(){
-  if(deepLinkDone) return; deepLinkDone=true;
+  if(deepLinkDone) return;
   try{
     var p=new URLSearchParams(location.search); var id=p.get("event");
-    if(!id){ kgOpenHashTarget(); return; }
+    if(!id){ deepLinkDone=true; kgOpenHashTarget(); return; }
     var ev=allEvents.find(function(x){ return String(x.id)===String(id); });
+    if(!ev){
+      /* 深いリンクが時々開かない件の修正（v1276、HANDOVER残作業）:
+         キャッシュ／軽量スナップショットからの初回描画では対象イベントが
+         まだ allEvents に無いことがある。この段階でパラメータを捨てると
+         ネット取得後の再描画で取り返しが付かないので保留して再試行する。
+         ネット取得済み（新鮮なデータ）で見つからない時だけ消費する（対象不在の確定） */
+      if(kgAppliedFromCache) return;
+      deepLinkDone=true;
+      var u0=new URL(location.href); u0.searchParams.delete("event"); history.replaceState(null,"",u0.href);
+      return;
+    }
+    deepLinkDone=true;
     var u=new URL(location.href); u.searchParams.delete("event"); history.replaceState(null,"",u.href);
-    if(ev){ if(typeof kgLpShouldPage==="function" && kgLpShouldPage(ev)) openEventPage(ev); else openModal(ev); }
-  }catch(e){}
+    window.__kgDeepLinkOpened=true;
+    if(typeof kgLpShouldPage==="function" && kgLpShouldPage(ev)) openEventPage(ev); else openModal(ev);
+  }catch(e){ deepLinkDone=true; }
 }
 function applyDataSafe(events){
   try{ applyData(events); return true; }
@@ -26095,7 +26112,7 @@ function maybeApplyStartView(){
   if(k==="restore"){
     startViewDone=true;
     if(window.innerWidth<1200){
-      try{ var saved=localStorage.getItem('kg_last_page_v1'); if(saved && saved!==location.hash) location.hash=saved; }catch(e){}
+      try{ var saved=localStorage.getItem('kg_last_page_v1'); /* v1276: 深いリンクで詳細を開いた直後は復元ハッシュを適用しない（ハッシュ移動のハンドラが開いた詳細を閉じるため） */ if(saved && saved!==location.hash && !window.__kgDeepLinkOpened) location.hash=saved; }catch(e){}
     }
     return;
   }
@@ -26198,6 +26215,7 @@ function applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite){
     obAutoShown=true;
     setTimeout(function(){ if(!prefs.onboarded && !kgAdminOn() && !kgHasLocalSession()) obOpen(); }, 900);
   }
+  kgAppliedFromCache=!!cachedSavedAt;
   if(detailsState!=="pending") tryDeepLink();
   maybeOpenStartFeed();
   maybeApplyStartView();
@@ -26248,6 +26266,19 @@ function loadViaFetch(sheetName, done, fail, opts){
 }
 var loadSeq=0;
 var pendingSheetHandler=null;
+/* gviz JSONP 保険の常設（2026-12-24）: 応答がカスタムコールバックを無視
+   して既定ハンドラ google.visualization.Query.setResponse を呼んだ時、
+   window.google が未定義だと「google is not defined」で応答ごと落ちる。
+   従来は loadViaJsonp の実行時にだけ保険を立てていたが、2026-12-21 から
+   大きいタブは分割取得（fetch）が主経路になり loadViaJsonp が呼ばれない
+   端末が増え、保険のない補助タブ（検索辞書・お知らせ等）の応答が未定義
+   の google を叩いてエラーになっていた。起動時に一度だけ常設する */
+try{
+  window.google = window.google || {};
+  window.google.visualization = window.google.visualization || {};
+  window.google.visualization.Query = window.google.visualization.Query || {};
+  window.google.visualization.Query.setResponse = function(resp){ if(pendingSheetHandler) pendingSheetHandler(resp); };
+}catch(e){}
 function loadViaJsonp(sheetName, done, fail, opts){
   var timeoutMs=(opts && opts.timeoutMs) || 45000;
   var cbName="__kgSheetCb"+(++loadSeq);
@@ -26257,7 +26288,7 @@ function loadViaJsonp(sheetName, done, fail, opts){
   function cleanup(){
     clearTimeout(timer);
     if(pendingSheetHandler===handler) pendingSheetHandler=null;
-    try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; }
+    try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; }
     if(script.parentNode) script.parentNode.removeChild(script);
   }
   function finish(events, err){
@@ -26322,7 +26353,11 @@ function kgFetchText(url, timeoutMs, done, fail){
 function loadViaFetchChunks(sheetName, done, fail){
   var lastCol=kgChunkLastCol(sheetName);
   if(!lastCol){ fail(new Error("分割取得に対応していないタブです")); return; }
-  var CH=2500, MAXCH=8, merged=null, start=1, chunks=0, settled=false;
+  /* MAXCH は暴走防止の上限（2026-12-24: 8→16に延長。終端判定を
+     「0行」に変更したため到達チャンク数が増える。シートが月々成長する
+     中で、上限到達→全件JSONPへ落ちる事故を避ける。到達時は従来どおり
+     分割を諦めて全件取得にフォールバックする） */
+  var CH=2500, MAXCH=16, merged=null, start=1, chunks=0, settled=false;
   function finishOk(){
     if(settled) return; settled=true;
     try{ done(parseGvizObject(merged)); }catch(e){ fail(e); }
@@ -26349,9 +26384,15 @@ function loadViaFetchChunks(sheetName, done, fail){
       chunks++;
       if(!merged) merged=j;
       else merged.table.rows=merged.table.rows.concat(rows);
-      /* 先頭塊は見出し行を含むためデータ行は CH-1 件が満杯（2026-12-21:
-         ここを CH と比べると先頭2,500行だけで完了扱いになり件数が減る） */
-      if(rows.length<(start===1?CH-1:CH)){ finishOk(); return; }
+      /* 終端判定は「0行」だけにする（2026-12-24 Kota復旧指示）:
+         gviz はシート側で非表示（フィルタ・行隠し）の行を応答に含めない
+         ため、塊ごとの行数は満杯未満になり得る。満杯未満を終端と誤判定
+         すると、非表示行を含む最初の塊で打ち切り、イベントが一部しか
+         読み込めない事故が起きた（2026-12-24 時点: 先頭2塊＝4,997件で
+         停止、正本は13,278件）。0行＝範囲に読める行が無い時だけ終端と
+         し、短い塊は次へ進む。真正の末尾は「範囲外のstatus:error」（上の
+         分岐）か「次の塊が0行」で確定する */
+      if(!rows.length){ finishOk(); return; }
       start=end+1;
       next(1);
     }, function(e){
@@ -26978,7 +27019,7 @@ function loadSheetDict(){
   function finish(){
     if(settled) return; settled=true;
     clearTimeout(timer);
-    try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; }
+    try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; }
     if(script.parentNode) script.parentNode.removeChild(script);
     /* v288: 辞書が取れなかったら諦めずに再試行する。シート辞書は同梱スナップ
        ショットより新しい語（読み・略称の追加分）を運ぶ正本なので、1回の失敗で
@@ -27099,7 +27140,7 @@ function loadTagNg(){
   var settled=false;
   var script=document.createElement("script");
   var timer=setTimeout(function(){ finish(); }, 30000);
-  function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); }
+  function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); }
   window[cbName]=function(resp){
     try{
       var rows=(resp && resp.table && resp.table.rows)||[];
@@ -27154,7 +27195,7 @@ function loadProfileImages(){
   var settled=false;
   var script=document.createElement("script");
   var timer=setTimeout(function(){ finish(); }, 30000);
-  function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); }
+  function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); }
   window[cbName]=function(resp){
     try{
       var rows=(resp && resp.table && resp.table.rows)||[];
@@ -27215,7 +27256,7 @@ function loadSpecialItems(){
   var settled=false;
   var script=document.createElement("script");
   var timer=setTimeout(function(){ finish(); }, 30000);
-  function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); }
+  function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); }
   window[cbName]=function(resp){
     try{
       var rows=(resp && resp.table && resp.table.rows)||[];
@@ -27382,7 +27423,7 @@ function loadProvisionalIntake(){
   var settled=false;
   var script=document.createElement("script");
   var timer=setTimeout(function(){ finish(); }, 30000);
-  function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); }
+  function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); }
   window[cbName]=function(resp){
     try{
       var rows=(resp && resp.table && resp.table.rows)||[];
@@ -27421,7 +27462,7 @@ function loadTags(){
   var settled=false;
   var script=document.createElement("script");
   var timer=setTimeout(function(){ finish(); }, 30000);
-  function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); }
+  function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); }
   window[cbName]=function(resp){
     try{
       var rows=(resp && resp.table && resp.table.rows)||[];
@@ -27464,7 +27505,7 @@ function loadPopularity(){
   var settled=false;
   var script=document.createElement("script");
   var timer=setTimeout(function(){ finish(); }, 30000);
-  function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); }
+  function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); }
   window[cbName]=function(resp){
     try{
       var rows=(resp && resp.table && resp.table.rows)||[];
@@ -28164,7 +28205,7 @@ function loadPdMemos(force){
   var settled=false;
   var script=document.createElement("script");
   var timer=setTimeout(function(){ finish(); }, 30000);
-  function finish(){ if(settled) return; settled=true; pdMemoLoading=false; clearTimeout(timer); try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); renderPendingDetails(); }
+  function finish(){ if(settled) return; settled=true; pdMemoLoading=false; clearTimeout(timer); try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); renderPendingDetails(); }
   window[cbName]=function(resp){
     try{
       var rows=(resp && resp.table && resp.table.rows)||[];
@@ -28329,7 +28370,7 @@ function loadCheckLedger(force, done){
   var settled=false;
   var script=document.createElement("script");
   var timer=setTimeout(function(){ finish(); }, 30000);
-  function finish(){ if(settled) return; settled=true; chkLoading=false; clearTimeout(timer); try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); if(done) done(); }
+  function finish(){ if(settled) return; settled=true; chkLoading=false; clearTimeout(timer); try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); if(done) done(); }
   window[cbName]=function(resp){
     try{
       var rows=(resp && resp.table && resp.table.rows)||[];
@@ -28704,7 +28745,7 @@ var cbName="__kgHoldCb"+(++loadSeq);
 var settled=false;
 var script=document.createElement("script");
 var timer=setTimeout(function(){ finish();}, 30000);
-function finish(){ if(settled) return; settled=true; holdLoading=false; clearTimeout(timer); try{ delete window[cbName];}catch(e){ window[cbName]=undefined;} if(script.parentNode) script.parentNode.removeChild(script); renderHolds();}
+function finish(){ if(settled) return; settled=true; holdLoading=false; clearTimeout(timer); try{ window[cbName]=function(){};}catch(e){ window[cbName]=undefined;} if(script.parentNode) script.parentNode.removeChild(script); renderHolds();}
 window[cbName]=function(resp){
 try{
 var rows=(resp && resp.table && resp.table.rows)||[];
@@ -28864,7 +28905,7 @@ function ciLoadList(){
   var settled=false;
   var script=document.createElement("script");
   var timer=setTimeout(function(){ finish(); }, 30000);
-  function finish(){ if(settled) return; settled=true; ciListBusy=false; clearTimeout(timer); try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); renderCalIntake(); }
+  function finish(){ if(settled) return; settled=true; ciListBusy=false; clearTimeout(timer); try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); renderCalIntake(); }
   window[cbName]=function(resp){
     try{
       var rows=(resp && resp.table && resp.table.rows)||[];
@@ -28894,7 +28935,7 @@ var cbName="__kgNtcCb"+(++loadSeq);
 var settled=false;
 var script=document.createElement("script");
 var timer=setTimeout(function(){ finish();}, 30000);
-function finish(){ if(settled) return; settled=true; ntcLoading=false; clearTimeout(timer); try{ delete window[cbName];}catch(e){ window[cbName]=undefined;} if(script.parentNode) script.parentNode.removeChild(script); renderNoticesAdmin();}
+function finish(){ if(settled) return; settled=true; ntcLoading=false; clearTimeout(timer); try{ window[cbName]=function(){};}catch(e){ window[cbName]=undefined;} if(script.parentNode) script.parentNode.removeChild(script); renderNoticesAdmin();}
 window[cbName]=function(resp){
 try{
 var rows=(resp && resp.table && resp.table.rows)||[];
@@ -28941,7 +28982,7 @@ var cbName="__kgDictCb"+(++loadSeq);
 var settled=false;
 var script=document.createElement("script");
 var timer=setTimeout(function(){ finish();}, 30000);
-function finish(){ if(settled) return; settled=true; dictLoading=false; clearTimeout(timer); try{ delete window[cbName];}catch(e){ window[cbName]=undefined;} if(script.parentNode) script.parentNode.removeChild(script); renderDictAdmin();}
+function finish(){ if(settled) return; settled=true; dictLoading=false; clearTimeout(timer); try{ window[cbName]=function(){};}catch(e){ window[cbName]=undefined;} if(script.parentNode) script.parentNode.removeChild(script); renderDictAdmin();}
 window[cbName]=function(resp){
 try{
 var rows=(resp && resp.table && resp.table.rows)||[];
@@ -29085,7 +29126,7 @@ function loadNotices(force){
   var settled=false;
   var script=document.createElement("script");
   var timer=setTimeout(function(){ finish(); }, 30000);
-  function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); }
+  function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); }
   window[cbName]=function(resp){
     try{
       var rows=(resp && resp.table && resp.table.rows)||[];
@@ -29133,7 +29174,7 @@ function loadDetailsClosed(){
   var settled=false;
   var script=document.createElement("script");
   var timer=setTimeout(function(){ finish(); }, 30000);
-  function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); }
+  function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); }
   window[cbName]=function(resp){
     try{
       if(resp && resp.table){
@@ -29167,10 +29208,10 @@ function fetchSheetRows(tab, cb){
   var settled=false;
   var script=document.createElement("script");
   var timer=setTimeout(function(){ finish(); }, 30000);
-  function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); cb(null); }
+  function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); cb(null); }
   window[cbName]=function(resp){
     if(settled) return; settled=true; clearTimeout(timer);
-    try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; }
+    try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; }
     if(script.parentNode) script.parentNode.removeChild(script);
     var rows=[];
     try{ ((resp && resp.table && resp.table.rows)||[]).forEach(function(r){ var row=[]; ((r && r.c)||[]).forEach(function(c){ row.push(c && c.v!=null ? String(c.v) : ""); }); rows.push(row); }); }catch(e){}
@@ -29885,7 +29926,7 @@ function loadChangeLog(force){
   var settled=false;
   var script=document.createElement("script");
   var timer=setTimeout(function(){ finish(); }, 30000);
-  function finish(){ if(settled) return; settled=true; chgLoading=false; clearTimeout(timer); try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); renderChangeLog(); }
+  function finish(){ if(settled) return; settled=true; chgLoading=false; clearTimeout(timer); try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); renderChangeLog(); }
   window[cbName]=function(resp){
     try{
       var rows=(resp && resp.table && resp.table.rows)||[];
@@ -43642,7 +43683,7 @@ window.KGEditorBridge = {
       var settled=false;
       var script=document.createElement("script");
       var timer=setTimeout(function(){ finish(null); }, 25000);
-      function finish(val){ if(settled) return; settled=true; clearTimeout(timer); try{ delete window[cbName]; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); resolve(val); }
+      function finish(val){ if(settled) return; settled=true; clearTimeout(timer); try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); resolve(val); }
       window[cbName]=function(resp){
         try{
           var rows=((resp&&resp.table)||{}).rows||[];

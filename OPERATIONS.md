@@ -2799,3 +2799,18 @@ v282検証で発覚: 範囲切替ハンドラ側に残っていた汎用の空�
 - Kota指示: 第三者が更新したことが私だけ分かるログ機能で対応する。
 - 対応: シートの「更新履歴」タブ（日時／経路／記入者／種別／イベントID／イベント名／内容）を読み、設定の「更新履歴（管理者）」から管理者モードの端末だけで見られる一覧を追加（新しい順に最大100件、再読み込みつき）。記録の書き込みは取り込み側（Apps Script の logChange_ 等）が更新のたびに行う。
 - あわせて同日の文書整備: guide-docs に sheet-direct-write.md（シート直書き手順）と job-processing-specs.md（定例ジョブ処理仕様）を新設し、apps-script/kg-intake.gs（外部AI入力の自動取り込み・画像のドライブ公開・更新履歴の記録）を追加。指示文は docs/ に arena-setup.md を追加して3点。
+
+## v1274〜v1276 (2026-12-25 Arena AI) 読込停止の修正・画像復旧・深いリンク修正
+- v1275 (de75a587): シートchunk取得の早期終了バグ修正。gvizが非表示行を省略するため `rows.length < CH` 判定で chunk2 以降が停止し、公開面が約4,997件で止まっていた。終了条件を「0行 or status:error」のみに変更＋MAXCH 8→16＋起動時の google 保険。ローカル検証: 掲載13,273件・pageerrors 0。
+- v1275 (9656d94e): JSONPクリーンアップの修正。応答到着前に `delete window[cbName]` すると `__kgSheetCbN is not defined` が発生していたため、26サイト全てを no-op スタブ化。監査で pageerrors 0 を確認。
+- 画像復旧 (d8c53b2 / f42e9abf): 画像死活監査（5,143 URL）で判明した dead 33件のうち20イベントを復旧。ソースから再取得（ブラウザUA＋Referer、linkWebのog:image）→ webp再エンコード → images-2 へ `ev<eventId>-1.svg` として追加＋`assets/event-image-fallbacks.json` にフォールバック登録。13659は孤児ファイル evig1220-iron-1.svg の正しい名前複製で修復。evImgErr→fbUrlFor→jsdelivr差替のE2E発火をローカルで検証済み。残13件はソース側403/404で復旧不可（サイトはプレースホルダに劣化）。※pushは運営者判断で保留中。
+- v1276: 詳細への深いリンク（?event=）が時々開かない件を修正（HANDOVER残作業）。原因は2つ: (1) キャッシュ／軽量スナップショットからの初回描画で対象イベントが未収録の時、tryDeepLink がパラメータを消費してしまいネット取得後の再試行が効かなかった。(2) startView=restore の復元ハッシュ適用が開いた詳細を閉じていた。(1)は新鮮なデータで見つからない時だけ消費する＋それまでは保留する方式に、(2)は __kgDeepLinkOpened ガードに変更。E2E検証: キャッシュから対象を消した状態で ?event= を開き、param保持→自動リフレッシュ→詳細が開くことを確認（pageerrors 0）。
+- v1276 あわせて: **pwa-worker.js の CACHE_NAME が v1274 のままだったのを修正（v1276へ）**。v1275の2コミットでシェル改修時のキャッシュ版数更新ルール（HANDOVER）を取りこぼしていたため、利用者端末に旧版が残る事故を未然に防止。
+- 検証環境: ローカルプレビュー（0.0.0.0:8765）。実機・公開面（GitHub Pages）での確認は運営者の push 後に実施。
+
+## 回帰ハーネス導入 (2026-12-25 Arena AI) 「更新のたびにバグが新しく入らない」設計
+- 運営方針（大枠は変えない・機能開発を止めるな）を受けて、修正のたびに同じ種類の事故が再発しない仕組みをリポジトリ内に常設。
+- 新設 `tools/regression/`: `static_checks.py`（数秒・ブラウザ不要）＋ `browser_smoke.py`（Playwright）＋ `run.sh`（一括）＋ README。**commit/push 前に `sh tools/regression/run.sh` を全通過させる**運用（HANDOVERのサイト更新手順にも追記）。
+- 守る事故（全て実发生済みの事故から逆算）: ①__kgShellとpwa-worker CACHE_NAMEの不一致（v1275の取りこぼし）②JSONPのdelete window[cbName]（v1275）③rows.length < CH早期終了（v1274障害）④フォールバック表の空URL・オーナーID不一致⑤全件ロード失敗⑥深いリンク?event=（v1276）⑦検索・モーダル・pageerrors 0・主要アセットHTTP<400。
+- 併せて event-image-fallbacks.json をサニタイズ: 空文字URLを22件除去（pos0を塞いで本命フォールバックが到達不能だった実バグ）、URL改行破損2件（8118/8121。除去後も404で死んでいたため削除）。エントリ1040→1038。サニタイズ後ハーネス全通過を確認。
+- 新しい事故が出た時は README の手順どおり「チェック追加→赤→修正→緑」の順で対応する。
