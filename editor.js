@@ -5141,10 +5141,13 @@ function normalizeTimeLabel(s) {
       : { kind: 'imageUpload', name: simg.name, mime: simg.mime, b64: simg.b64, token: window.kgAdminToken ? window.kgAdminToken() : (cfg.uploadToken || '') };
     var ctl = ('AbortController' in window) ? new AbortController() : null;
     var tm = ctl ? setTimeout(function () { ctl.abort(); }, 25000) : null;
-    var r;
-    try { r = await fetch(cfg.uploadEndpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined }); }
-    finally { if (tm) clearTimeout(tm); }
-    var j = await r.json();
+    /* 応答本文の読み取りまでタイマーを延伸する（2026-12-25 送信停止対策。
+       ヘッダー受信で解除すると本文滞留時に無期限待ちになる） */
+    var r, j = null;
+    try {
+      r = await fetch(cfg.uploadEndpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined });
+      try { j = await r.json(); } catch (eJ) { j = null; }
+    } finally { if (tm) clearTimeout(tm); }
     if (j && j.ok && j.url) return j.url;
     throw new Error('upload');
   }

@@ -70,12 +70,17 @@ async function kgSendPayloadNow(payload, ctl) {
         fetchCtl = new AbortController();
         fetchTimer = setTimeout(function () { fetchCtl.abort(); }, 40000);
       }
-      var r;
+      /* 応答ヘッダー受信の段階でタイマーを解除しない。GASは処理が終わって
+         から応答本文を返すため、ヘッダーで解除すると本文が遅れた場合に
+         json()が無期限待ちになり、直列の送信キュー全体が止まる
+         （2026-12-25 送信停止対策）。json()の読み取りまで同じタイマーで
+         打ち切る（打ち切るとここから下へ進み、j=null→uncertain として
+         反映確認・自動再送へ回る。abort例外は従来どおり外側で拾う） */
+      var r, j = null;
       try {
         r = await fetch(cfg.uploadEndpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(bodyObj), signal: fetchCtl ? fetchCtl.signal : undefined });
+        try { j = await r.json(); } catch (eJ) { j = null; }
       } finally { if (fetchTimer) clearTimeout(fetchTimer); }
-      var j = null;
-      try { j = await r.json(); } catch (e) {}
       if (j && j.ok) return { ok: true, via: 'gateway', id: j.id || '', duplicate: !!j.duplicate,
         ids: j.ids, prepared: j.prepared, skipped: j.skipped, imageCount: j.imageCount, warnings: j.warnings };
       var kgBusy = !!(j && (j.code === 'kg-busy' || j.busy || j.retryable
@@ -138,9 +143,25 @@ function kgSendPump() {
     else return;
   }
   kgSendRunning = true;
-  kgSendPayloadNow(job.payload, job.ctl).then(job.resolve, function (e) {
-    job.resolve({ ok: false, via: 'gateway', uncertain: true, error: String((e && e.message) || e || '') });
-  }).then(function () { kgSendRunning = false; kgSendPump(); });
+  /* 応答が決着しない送信でもキュー全体を止めない。全経路に120秒の見張りを
+     付け、決着しなければ uncertain（適用済みの可能性あり）として打ち切り、
+     次の送信へ進む（2026-12-25 送信停止対策）。通常の応答は打ち切りの
+     40秒より短く、kg-busy再試行（2/5/10秒待ち+応答）も120秒に収まる */
+  var kgJobDone = false;
+  var kgJobFinish = function (v) {
+    if (kgJobDone) return;
+    kgJobDone = true;
+    clearTimeout(kgJobWatch);
+    job.resolve(v);
+    kgSendRunning = false;
+    kgSendPump();
+  };
+  var kgJobWatch = setTimeout(function () {
+    kgJobFinish({ ok: false, via: 'gateway', uncertain: true, error: '送信の応答が120秒で打ち切られました（適用済みの可能性あり）' });
+  }, 120000);
+  kgSendPayloadNow(job.payload, job.ctl).then(kgJobFinish, function (e) {
+    kgJobFinish({ ok: false, via: 'gateway', uncertain: true, error: String((e && e.message) || e || '') });
+  });
 }
 window.KGSendPayload = function (payload, ctl) {
   return new Promise(function (resolve) {

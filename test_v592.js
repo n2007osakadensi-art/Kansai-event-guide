@@ -5554,6 +5554,88 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
 
 ok("v1274 search row shrinkable", html.indexOf(".search-row>*{min-width:0}")>=0 && html.indexOf(".search-wrap{position:relative;flex:1 1 0;min-width:0")>=0);
 ok("v1274 scope label short", html.indexOf('"全カテゴリ"')>=0 && html.indexOf('placeholder="イベント名・会場・出演者で検索"')>=0);
+
+/* ===== v1277 詳細タイムテーブルの日付帯（連日1件掲載の日程分け） ===== */
+(function(){
+  const A0=html.indexOf("function kgDedupeTtRows"), A1=html.indexOf("function perfShowsOf");
+  const B0=html.indexOf("function ttRowHTML"), B1=html.indexOf("var kgDetailRefreshAt");
+  const C0=html.indexOf("function myttStripDatePrefix"), C1=html.indexOf("function myttParseActText");
+  ok("v1277 extract A", A0>=0 && A1>A0);
+  ok("v1277 extract B", B0>=0 && B1>B0);
+  ok("v1277 extract C", C0>=0 && C1>C0);
+  ok("v1277 ttDetailHTML delegates", html.indexOf('if(!stages){ return ttDetailRowsHTML(ev, desc.rows, myActs, myPicked, nowInfo); }')>=0);
+  ok("v1277 band timer empty hidden", html.indexOf(".kg-band-timer:empty{display:none}")>=0);
+  const api=new Function(
+    "var WD=['日','月','火','水','木','金','土'];\n"
+    +"function esc(x){return String(x==null?'':x);}\n"
+    +"function kgYearLabel(){return '';}\n"
+    +"function fmtDate(ds){var m=String(ds||'').match(/^(\\d{4})-(\\d{2})-(\\d{2})/);if(!m)return ds||'';var d=new Date(+m[1],+m[2]-1,+m[3]);return (+m[2])+'月'+(+m[3])+'日（'+WD[d.getDay()]+'）';}\n"
+    +"function stageVenueKey(){return '';}\n"
+    +"function ttLinkNamesHTML(ev,x){return esc(x);}\n"
+    +html.slice(A0,A1)+"\n"+html.slice(C0,C1)+"\n"+html.slice(B0,B1)
+    +"\nreturn {rows:ttDetailRowsHTML, parseDesc:parseDesc, descRowParts:descRowParts, norm:ttNormalizeDatedRow, dateOf:ttDateOfHay};")();
+  /* FM802 光のコンサート型（実データ id 11772）: 先頭セルがISO日付の連日行 */
+  const fmDesc={rows:[["2026-12-13","20:30〜21:00 音羽-otoha-（DJ：田中乃絵）"],["2026-12-14","20:30〜21:00 Baby Canta（DJ：岡田夏旺）"],["2026-12-15","20:30〜21:00 Kono（DJ：岡田夏旺）"],["2026-12-22","20:30〜21:00 Tegan（DJ：岡田夏旺）"],["2026-12-24","20:30〜21:00 ヤングスキニー（DJ：ハタノユウスケ）"]],note:""};
+  const evFM={id:"11772",date:"2026-12-11",dateEnd:"2026-12-25",venue:"大阪市役所"};
+  const outFM=api.rows(evFM, fmDesc.rows, [], {}, null);
+  ok("v1277 fm802 band count", (outFM.match(/tt-dayhead/g)||[]).length===5);
+  ok("v1277 fm802 no ISO in html", outFM.indexOf("2026-12-1")<0);
+  ok("v1277 fm802 band label", outFM.indexOf("12月13日（日）")>=0 && outFM.indexOf("12月24日（木）")>=0);
+  ok("v1277 fm802 time moved", outFM.indexOf('<span class="tt-time">20:30〜21:00</span>')>=0);
+  ok("v1277 fm802 act kept", outFM.indexOf("音羽-otoha-（DJ：田中乃絵）")>=0);
+  ok("v1277 fm802 order", outFM.indexOf("12月13日（日）")<outFM.indexOf("12月14日（月）") && outFM.indexOf("12月14日（月）")<outFM.indexOf("12月22日（火）") && outFM.indexOf("12月22日（火）")<outFM.indexOf("12月24日（木）"));
+  ok("v1277 fm802 row index kept", outFM.indexOf('data-tt-row="0"')>=0 && /data-tt-row="4"[^]*ヤングスキニー/.test(outFM));
+  ok("v1277 fm802 no date in time cell", outFM.indexOf('<span class="tt-time">2026')<0);
+  /* 日付見出し行＋無日付行（エディオンなんば型）: 見出し行は帯になり、開場などの行は落ちない */
+  const headDesc={rows:[["12月13日（土）",""],["17:30","開場"],["18:00","演者A"],["12月14日（日）",""],["18:00","開場"],["19:00","演者B"]],note:""};
+  const evHD={id:"9001",date:"2026-12-13",dateEnd:"2026-12-14",venue:"テストホール"};
+  const outHD=api.rows(evHD, headDesc.rows, [], {}, null);
+  ok("v1277 datehead bands", (outHD.match(/tt-dayhead/g)||[]).length===2);
+  ok("v1277 datehead keeps rows", (outHD.match(/開場/g)||[]).length===2 && outHD.indexOf("演者A")>=0 && outHD.indexOf("演者B")>=0);
+  ok("v1277 datehead order", outHD.indexOf("12月13日（日）")<outHD.indexOf("演者A") && outHD.indexOf("演者A")<outHD.indexOf("12月14日（月）") && outHD.indexOf("12月14日（月）")<outHD.indexOf("演者B"));
+  /* 単日は従来どおり（帯を作らない・行を落とさない） */
+  const out1=api.rows(evHD, [["18:00","開場"],["19:00","演者A"]], [], {}, null);
+  ok("v1277 single day no band", out1.indexOf("tt-dayhead")<0 && out1.indexOf("開場")>=0 && out1.indexOf("演者A")>=0);
+  ok("v1277 single day rows kept", out1.indexOf('data-tt-row="0"')>=0 && out1.indexOf('data-tt-row="1"')>=0);
+  /* シートの並びが前後していても帯は日付順（帯の中は元順） */
+  const outInt=api.rows(evHD, [["12/14","B"],["12/13","A"]], [], {}, null);
+  ok("v1277 interleaved sorted", outInt.indexOf("12月13日")<outInt.indexOf("12月14日") && outInt.indexOf("A")>=0 && outInt.indexOf("B")>=0);
+  /* 正規化の単体: 時刻欄の日付を外し先頭時刻を時刻欄へ */
+  const n1=api.norm(api.descRowParts(["2026-12-13","20:30〜21:00 X"]));
+  eq("v1277 norm fm802", n1, {time:"20:30〜21:00",label:"",text:"X",stage:""});
+  const n2=api.norm(api.descRowParts(["12月14日（日）","開場 17:30"]));
+  eq("v1277 norm datehead+label", n2, {time:"",label:"",text:"開場 17:30",stage:""});
+  const n3=api.norm({time:"19:00",label:"",text:"そのまま",stage:""});
+  eq("v1277 norm plain kept", n3, {time:"19:00",label:"",text:"そのまま",stage:""});
+  /* 名前の一部を日付と誤って外さない */
+  const n4=api.norm(api.descRowParts(["2026-12-13","1月1日生まれのA"]));
+  ok("v1277 norm keeps names", n4.text.indexOf("1月1日生まれのA")>=0);
+  /* M/D・曜日括弧・年またぎ */
+  eq("v1277 dateOf ISO", api.dateOf("2026-12-13 開場", evFM), "2026-12-13");
+  eq("v1277 dateOf MD", api.dateOf("12/14（日）", evHD), "2026-12-14");
+  const evNY={id:"9",date:"2026-12-31",dateEnd:"2027-01-02"};
+  eq("v1277 dateOf year rollover", api.dateOf("1/1", evNY), "2027-01-01");
+  ok("v1277 dateOf out-of-range", api.dateOf("1/1", evHD)==="");
+  /* 実データ全件スイープ: 例外ゼロ（data/det_*.json の説明文JSON全て） */
+  let swept=0, banded=0, err=0;
+  ["data/det_2026-11.json","data/det_2026-12.json"].forEach(function(f){
+    let t; try{ t=JSON.parse(fs.readFileSync(f,"utf8")).table.rows; }catch(e){ return; }
+    t.forEach(function(r){
+      const c=(r.c||[]).map(function(x){ return x&&x.v!=null?String(x.v):""; });
+      const d=c[2]&&c[2].trim().charAt(0)==="{"? api.parseDesc(c[2]) : null;
+      if(d && d.rows && d.rows.length){
+        swept++;
+        try{
+          const o=api.rows({id:c[0],date:"2026-12-11",dateEnd:"2026-12-25"}, d.rows, [], {}, null);
+          if(o.indexOf("tt-dayhead")>=0) banded++;
+        }catch(e){ err++; }
+      }
+    });
+  });
+  ok("v1277 sweep no exceptions", err===0);
+  ok("v1277 sweep ran", swept>2000 && banded>=1);
+  console.log("v1277 sweep: "+swept+" TT descs, "+banded+" banded, "+err+" errors");
+})();
 console.log("v602 tests: "+pass+" passed, "+fail+" failed");
 process.exit(fail? 1:0);
 

@@ -985,6 +985,9 @@
   .tt.ttband-dark .tt-row.tt-head{background:#26282d;color:#fff}
   .tt-row.tt-head-link{width:100%;border:0;border-bottom:1px solid var(--line);font:inherit;text-align:left;cursor:pointer}
   .tt-head-go{margin-left:auto;font-size:12px;font-weight:700;opacity:.85;white-space:nowrap}
+  /* 帯タイマーは空のとき行を占有しない（v1277: 帯が空行で2段に折れて見えた対策。
+     出番が始まると更新処理が text を入れ、:empty が外れて自動で表示される） */
+  .kg-band-timer:empty{display:none}
   .venue-multi .venue-link{display:block;margin:3px 0}
   .tt-row:nth-child(even):not(.tt-head){background:var(--surface2)}
   .tt-time{flex:none;font-weight:800;min-width:52px}
@@ -3413,7 +3416,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1276';
+  window.__kgShell='v1277';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -18716,7 +18719,7 @@ function dayBodyHTML(dev, ev, headingText, lp){
     if(dev._dayTime && dev.price) h+='<div style="margin-top:8px;font-size:13.5px"><span style="color:var(--muted)">料金</span>　'+esc(dev.price)+'</div>';
     if((dev._texts||[]).length) h+='<div class="tt'+ttBandCls()+'" style="margin-top:10px">'+(dev._texts||[]).map(function(t){
       var tx=kgStripDateText(t);
-      var tm=tx.match(/^(\d{1,2}[:：]\d{2})[\s　]+(.*)$/);
+      var tm=tx.match(/^(\d{1,2}[:：]\d{2}(?:\s*[〜～~\-–—]\s*\d{1,2}[:：]\d{2})?)[\s　]+(.*)$/);
       if(tm) return '<div class="tt-row"><span class="tt-time">'+esc(tm[1].replace("：",":"))+'</span><span>'+esc(kgStripDateText(tm[2]))+'</span></div>';
       return '<div class="tt-row"><span>'+esc(tx)+'</span></div>';
     }).join("")+'</div>';
@@ -18891,6 +18894,114 @@ while(i<infos.length){
 }
 return {heads:heads, strips:strips};
 }
+/* ===== 詳細タイムテーブルの日付帯（v1277、2026-12-25 Kota指摘）=====
+連日イベントを1件で掲載したとき、タイムテーブルの行に日付が入っていると
+(1) 日付が時刻欄に入って折り返しで崩れる（FM802 光のコンサート型:
+    ["2026-12-13","20:30〜21:00 出演者"]）、(2) 日付見出し行だけのデータでは
+    ttRowHTML が日付行を落とすため帯が消え、複数日の行がつながって
+    順番が分からなくなる。行内の日付（ISO・M/D・M月D日・曜日括弧）を読み
+    取り、日が2日以上あるときは日付帯（tt-head の帯）で日程分けして表示する。
+    時刻欄に入った日付は帯へ移し、残りから先頭時刻（〜終了付き）を時刻欄へ
+    戻すので、行は1行に収まる。data-tt-row は元の desc.rows の通し番号を保つ
+    （マイTT追加・出演中判定・帯タイマーは行番号基準のため）。日が1日のみの
+    従来表示は変えない。日付の年度推定は perfShowsOf と同じ規則。 */
+var TT_DATE_TOKEN=/^(?:\d{4}[-\/年])?\d{1,2}(?:月|[-\/])\d{1,2}日?(?:（[日月火水木金土]）|\([日月火水木金土]\))?/;
+var TT_TIME_LEAD=/^(\d{1,2}[:：]\d{2}(?:\s*[〜～~\-–—]\s*\d{1,2}[:：]\d{2})?)[\s　]*(.*)$/;
+function ttDateOfHay(hay, ev){
+  var s=String(hay||""), dm=s.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+  if(dm) return dm[1]+"-"+String(dm[2]).padStart(2,"0")+"-"+String(dm[3]).padStart(2,"0");
+  var mm=s.match(/(?:^|[^\d])(\d{1,2})[\/月](\d{1,2})日?/);
+  if(mm && ev && ev.date){
+    var y=+ev.date.slice(0,4), cand=y+"-"+String(mm[1]).padStart(2,"0")+"-"+String(mm[2]).padStart(2,"0");
+    if(ev.dateEnd && cand<ev.date) cand=(y+1)+"-"+cand.slice(5);
+    if(cand>=ev.date && (!ev.dateEnd || cand<=ev.dateEnd)) return cand;
+  }
+  return "";
+}
+function ttSplitDateCell(x){
+  var s=String(x||"").trim(), m=TT_DATE_TOKEN.exec(s);
+  if(!m) return null;
+  return {date:s.slice(0,m[0].length), rest:s.slice(m[0].length).replace(/^[\s　:：・\-–—〜～]+/,"")};
+}
+function ttNormalizeDatedRow(pp){
+  /* 時刻欄に入った日付を外し、残りから先頭時刻（〜終了付き）を時刻欄へ移す。
+     テキスト先頭の日付は myttStripDatePrefix（名前の一部は外さない guards 付き）
+     で外してから時刻を読む */
+  var time=String(pp.time||"").trim();
+  var text=(pp.label&&pp.text)?(pp.label+" "+pp.text):(pp.text||pp.label||"");
+  if(time){
+    var dc=ttSplitDateCell(time);
+    if(dc) time=dc.rest;
+  }
+  if(!time && text){
+    var t0=String(text).trim(), t1=myttStripDatePrefix(t0);
+    if(t1!==t0 && t1) text=t1;
+    var m=TT_TIME_LEAD.exec(String(text).trim());
+    if(m){ time=m[1].replace("：",":"); text=m[2]; }
+  }
+  return {time:time, label:"", text:String(text||"").trim(), stage:""};
+}
+function ttDayBandHTML(date){
+  return '<div class="tt-row tt-head tt-dayhead"><span>'+esc(fmtDate(date))+'</span></div>';
+}
+function ttDetailRowsHTML(ev, rows, myActs, myPicked, nowInfo){
+  var bh=ttBlockHeads(rows);
+  var items=rows.map(function(r, ri){
+    var pp=descRowParts(r);
+    var tx=(pp.label&&pp.text)?(pp.label+" "+pp.text):(pp.text||pp.label);
+    var hay=[pp.time,pp.label,pp.stage,pp.text].filter(Boolean).join(" ");
+    var date=ttDateOfHay(hay, ev);
+    return {ri:ri, r:r, pp:pp, date:date, dateOnly:!!(date && ttIsDateOnlyRow(pp, tx))};
+  });
+  var dates=[]; items.forEach(function(it){ if(it.date && dates.indexOf(it.date)<0) dates.push(it.date); });
+  if(dates.length<2){
+    /* 日付が1日（または無し）: 従来どおり。日付だけの行はこれまでどおり落とす */
+    var html='<div class="tt'+ttBandCls()+'">';
+    items.forEach(function(it){
+      if(it.dateOnly) return;
+      var hd=bh.heads[it.ri]? '<div class="tt-row tt-head"><span>'+esc(bh.heads[it.ri])+'</span></div>' : "";
+      html+=hd+ttRowHTML(ev, it.r, it.ri, myActs, myPicked, nowInfo, bh.strips[it.ri]||"");
+    });
+    return html+'</div>';
+  }
+  /* 2日以上: 日付帯で日程分けする。日付の無い行は直前の日付の帯に付く
+     （帯の前に出た無日付行は表の先頭に置く）。帯は日付順、帯の中の行は
+     シートの並び順を保つ。同じ日が離れていても1つの帯へまとめる */
+  var groups=[], byDate={}, prelude=[];
+  function groupFor(date){
+    var g=byDate[date];
+    if(!g){ g={date:date, items:[]}; byDate[date]=g; groups.push(g); }
+    return g;
+  }
+  var curG=null;
+  items.forEach(function(it){
+    if(it.dateOnly){ curG=groupFor(it.date); return; }
+    if(it.date){ curG=groupFor(it.date); curG.items.push(it); return; }
+    if(curG) curG.items.push(it); else prelude.push(it);
+  });
+  var ordered=groups.slice();
+  var allDated=ordered.every(function(g){ return /^\d{4}-\d{2}-\d{2}$/.test(g.date); });
+  if(allDated) ordered.sort(function(a,b){ return a.date<b.date? -1 : a.date>b.date? 1 : 0; });
+  var html='<div class="tt'+ttBandCls()+'">';
+  prelude.forEach(function(it){
+    var hd=bh.heads[it.ri]? '<div class="tt-row tt-head"><span>'+esc(bh.heads[it.ri])+'</span></div>' : "";
+    html+=hd+ttRowHTML(ev, it.r, it.ri, myActs, myPicked, nowInfo, bh.strips[it.ri]||"");
+  });
+  ordered.forEach(function(g){
+    if(!g.items.length) return;
+    html+=ttDayBandHTML(g.date);
+    g.items.forEach(function(it){
+      var row=it.r;
+      if(it.date){
+        var n=ttNormalizeDatedRow(it.pp);
+        if(n && (n.time||n.text)) row=n;
+      }
+      var hd=bh.heads[it.ri]? '<div class="tt-row tt-head"><span>'+esc(bh.heads[it.ri])+'</span></div>' : "";
+      html+=hd+ttRowHTML(ev, row, it.ri, myActs, myPicked, nowInfo, bh.strips[it.ri]||"");
+    });
+  });
+  return html+'</div>';
+}
 var kgDetailRefreshAt={};
 function kgRefreshEventDetail(ev){
   if(!ev || ev.id==null) return;
@@ -18925,7 +19036,9 @@ function kgRefreshEventDetail(ev){
 }
 function ttDetailHTML(ev, desc, myActs, myPicked, nowInfo){
 var stages=(desc.stages && desc.stages.length)? desc.stages: null;
-if(!stages){ var bh=ttBlockHeads(desc.rows); return '<div class="tt'+ttBandCls()+'">'+desc.rows.map(function(r, ri){ var hd=bh.heads[ri]? '<div class="tt-row tt-head"><span>'+esc(bh.heads[ri])+'</span></div>' : ""; return hd+ttRowHTML(ev, r, ri, myActs, myPicked, nowInfo, bh.strips[ri]||""); }).join("")+'</div>'; }
+/* ステージ無しは日付帯対応の共通経路へ（v1277）: 日付入りの連日タイムテーブルを
+   日付帯で日程分けし、日付が時刻欄に入る崩れを防ぐ */
+if(!stages){ return ttDetailRowsHTML(ev, desc.rows, myActs, myPicked, nowInfo); }
 var total=0; stages.forEach(function(s){ total+=(s.rows||[]).length;});
 var html='<div class="tt'+ttBandCls()+'">';
 if(total===desc.rows.length){
