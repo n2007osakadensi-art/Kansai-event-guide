@@ -1,0 +1,2546 @@
+diff --git a/.gitignore b/.gitignore
+new file mode 100644
+index 00000000..b908d4cb
+--- /dev/null
++++ b/.gitignore
+@@ -0,0 +1,3 @@
++__pycache__/
++*.pyc
++.DS_Store
+diff --git a/HANDOVER.md b/HANDOVER.md
+index b99c0fca..89aae9e5 100644
+--- a/HANDOVER.md
++++ b/HANDOVER.md
+@@ -53,7 +53,7 @@ https://docs.google.com/spreadsheets/d/1oUuy1PvoQgNa5f1HoXqMHgLUfdPW_ctVNxyHih0c
+ 
+ - 公開は **mainブランチへのpush = GitHub Pagesへ自動反映**（ブランチデプロイ）。`.github/workflows` は権限の都合でpushできないので使わない。
+ - `index.html` が本体全部入り。補助ファイル: `account.js`（ログイン/同期）、`editor.js`（新規登録・修正フォーム）、`device-transfer.js`（データ引っ越し）、`pwa-worker.js`（Service Worker）。
+-- **シェル側のファイル（index.html / *.js）を変えたら `pwa-worker.js` のキャッシュ版数（CACHE_NAME の v○）を必ず上げる。** 上げないと利用者の端末に旧版が出続ける。公開直後は GitHub Pages のキャッシュ（最大10分）で旧版が見えることがある。
++- **シェル側のファイル（index.html / *.js）を変えたら `python3 tools/pwa/bump_shell.py` を実行する。** シェル構成ファイルの内容ハッシュから版数（v○）を自動で +1 し、index.html の `__kgShell` / pwa-worker.js の `CACHE_NAME` / `tools/pwa/shell.lock` を一括更新する（2026-12-25〜。手で版数を上げる必要はない）。静的回帰（static_checks）が「中身が変わったのに bump 忘れ」を検出すると赤になる（直し方はメッセージに表示）。公開直後は GitHub Pages のキャッシュ（最大10分）で旧版が見えることがある。
+ - データ取得の仕様: 端末内（IndexedDB）に保存して即表示し、自動の再取得は12時間に1回（オフライン・低速回線対策、運営者指示）。ページ内の「再読み込み」ボタンは常に最新を取得する。
+ - gviz の JSONP を使う場合、`tqx` の指定は **`キー:値` 形式（例 `responseHandler:関数名`）が必須**。`=` で書くと Google が指定を無視し、応答が既定形式で返ってコールバックが呼ばれず、無言で固まる（公開ミラーで実際に起きた障害の原因）。
+ - 検索は「入力した文字列のまま」が原則。入力の自動変換・自動置換・自動分割はしない。辞書（`assets/dict.json`、シートの `検索辞書` タブと同期）や読み（`assets/readings.json`）は内部マッチと候補提示にだけ使う。
+@@ -108,7 +108,7 @@ https://docs.google.com/spreadsheets/d/1oUuy1PvoQgNa5f1HoXqMHgLUfdPW_ctVNxyHih0c
+ 
+ 1. この文書と `OPERATIONS.md` を読む。
+ 2. イベント調査を担当する場合は、シートの `外部AI入力` タブに提案を書くところから始める（いきなり本体やシートの公開タブを書き換えない）。
+-3. サイトを直す場合は、このリポジトリを編集し、キャッシュ版数を上げて main へ push する。公開ミラー側の変更は Muse スペースの編集＋再共有が別途必要。
++3. サイトを直す場合は、このリポジトリを編集し、`python3 tools/pwa/bump_shell.py` → `sh tools/regression/run.sh` を通して main へ push する（アップロードするファイルは変更のあったもの＋ `tools/pwa/shell.lock`）。公開ミラー側の変更は Muse スペースの編集＋再共有が別途必要。
+ 4. 判断に迷う仕様は `docs/` のスペックと OPERATIONS.md の履歴を参照し、新しい判断は文書に追記してから実装する。
+ 
+ ## 参照ドキュメント
+diff --git a/OPERATIONS.md b/OPERATIONS.md
+index 4e2fafd2..63e3866d 100644
+--- a/OPERATIONS.md
++++ b/OPERATIONS.md
+@@ -2814,3 +2814,68 @@ v282検証で発覚: 範囲切替ハンドラ側に残っていた汎用の空
+ - 守る事故（全て実发生済みの事故から逆算）: ①__kgShellとpwa-worker CACHE_NAMEの不一致（v1275の取りこぼし）②JSONPのdelete window[cbName]（v1275）③rows.length < CH早期終了（v1274障害）④フォールバック表の空URL・オーナーID不一致⑤全件ロード失敗⑥深いリンク?event=（v1276）⑦検索・モーダル・pageerrors 0・主要アセットHTTP<400。
+ - 併せて event-image-fallbacks.json をサニタイズ: 空文字URLを22件除去（pos0を塞いで本命フォールバックが到達不能だった実バグ）、URL改行破損2件（8118/8121。除去後も404で死んでいたため削除）。エントリ1040→1038。サニタイズ後ハーネス全通過を確認。
+ - 新しい事故が出た時は README の手順どおり「チェック追加→赤→修正→緑」の順で対応する。
++
++## v1277 (2026-12-25 Arena AI) 管理者モード表示の実態化・自己確認UI
++- 現象（Kota報告）: PWAで「ログイン中（同期OK）」と出るが、実際は同期されず管理者の保存も不安定。
++- 原因（コード解析で確定）: (1) ヘッダーの文言が無条件で「同期ON」で、実際の同期失敗（kg_last_cloud_err_v1）を反映していなかった。(2) 管理者モードは「この端末の印（kg_admin_mode_v1）」だけで、Googleログインが切れていても見た目は有効のままで、保存時に初めてブロックされる（editorの送信自体はGASゲートウェイがIDトークンで正しく検証しており、無言で適用されることはない）。
++- 対応: (1) stateLabel() が「最後に同期できた時刻（kg_last_sync_v1）」と「最後に記録された同期エラー（kg_last_cloud_err_v1.t）」を比較し、エラーが新しい時は「管理者モード（同期エラー）」「ログイン中（同期エラー）」「ログイン中（会員コード・同期エラー）」と表示。healthy時は従来文言のまま。未同期は「（未同期）」。(2) アカウント画面の管理者パネルに「管理者認識」行と「この端末の管理者認識を再確認する」ボタンを追加。再確認は sha256照合（login時と同一規則）をやり直し、一致ならIDトークンを強制取得して「本人確認OK」、非一致なら「認識されませんでした」と表示し管理者モードの印を解除（再ログインで復帰）。Googleログインが無い場合は明確な警告を出す。(3) PWA（display-mode:standalone / navigator.standalone）では、Googleログインが完了しないことがある旨と、ブラウザで開く案内・会員コードはアプリ内でも使える旨のヒントをログインフォームに表示。
++- セキュリティ上の注意: 管理者モードの印そのものは従来どおり端末ローカルの目印（サーバ権限ではない）。実際の管理者認可はGASゲートウェイ（kg-core 2026-12-20g）がIDトークンで検証する構成は変更なし。表示の誠実化＋自己診断の追加のみ。
++- 検証（ローカル）: tools/regression/run.sh 全通過（static＋ブラウザスモーク）。Playwrightでアカウント画面を開き、新UI（管理者認識行・再確認ボタン・PWAヒント）の表示と押下動作・pageerrors 0 を確認。
++- 未検証: 実機PWAでのGoogleログイン確定（ポップアップ/リダイレクト）・管理者保存のE2E・他端末での表示。Kota実機確認が必要。
++- 公開経路: この環境にはGitHubの認証情報がないため、変更ファイル（account.js / index.html / pwa-worker.js）のWebアップロードは運営者側で実施すること（CACHE_NAME v1277 に上げ済み。index.html __kgShell と一致）。
++
++## v1277 追記 (2026-12-25 Arena AI) シェル版数の自動管理（アイテム2）
++- 対応: tools/pwa/bump_shell.py を新設。シェル構成ファイル（SHELL_INPUTS = index.html / app.webmanifest / pwa-worker.js / 配布JS全て / icons/*.svg）の内容を正規化（版数行のみ自己参照を切り離す）して sha256 し、tools/pwa/shell.lock の contenthash と比較。差分があれば版数を自動 +1 して index.html・pwa-worker.js・shell.lock を一括更新。`--check` は不一致なら終了コード1。
++- static_checks.py に「shell content hash matches last bump」を追加。bump 忘れは静的回帰で赤になる（負テストで確認: editor.js を無bumpで変更 → NG、再bump → OK）。
++- あわせて pwa-worker.js の SHELL_FILES とプッシュ通知アイコンの参照が存在しない `icons/icon-192.png` `icons/icon-512.png` を指していたのを、実在する `icons/icon-192.svg` `icons/icon-512.svg` に修正（SWインストール時の404と通知アイコン欠落を解消。個別ミスはインストールを壊さない設計だったが、無駄な失敗リクエストと壊れた通知アイコンは実害）。
++- 版数形式は v<数字> のまま維持（pwa-worker.js の navigation 照合と部品再検証クエリ判定が v\\d+ 前提のため）。
++- 運用: シェルに影響するファイルを変えたら `python3 tools/pwa/bump_shell.py` → `sh tools/regression/run.sh` → 変更ファイル＋shell.lock をアップロード。
++- 未検証: 実機SW更新の通し確認（今回の版は v1277 未デプロイのため、Kota実機での挙動確認が必要）。
++
++## v1278 (2026-12-25 Arena AI) AI提出のタイムテーブル未作成の修正（アイテム4）
++- 症状（Kota）: 手動ではタイムテーブルが正常に作れるが、外部AIでイベントを追加するとタイムテーブル項目が作られず、時刻行が詳細本文の文章として表示されてしまう。
++- 原因: 取り込み経路（kg-intake.gs）が「詳細・タイムテーブル」欄の自由文を無検証で description に書いていた。スマホ版は description が {rows:[[time,act],…]} 形式のJSONのときだけタイムテーブルを描き、文章の時刻行は表にしない（従来の平文救済は【タイムテーブル】見出し＋レンジ行3本以上でしか効かなかった）。
++- 対応（2層）:
++  (A) サイト側 index.html parseDescRaw_ の平文救済を強化（v1278）: 時刻で始まる行が3本以上あれば見出し有無を問わずタイムテーブルとして抽出。レンジ無しの単発時刻行・全角コロン・箇条書き prefix 可。【…】行はステージ小見出し扱いで rows の先頭に【ステージ名】を付ける（スマホの現在の出番がステージ分けできる）。3本未満や日付行は従来どおり文章表示。
++  (B) 取り込み側 kg-intake.gs: 新規登録・補完の両方で description を kgSplitDescriptionAndTimetable_() に通し、≥3本の時刻行を検出したら {rows,note} の構造化JSONを書く。検出できなければ従来どおり生テキスト（フェイルクローズ）。サイト側と同じ判定規則。
++- 検証（ローカル）: ブラウザで parseDescRaw_ を直接評価し8サンプル（レンジ/単発/見出しなし/ステージ/少数行/普通文/全角/箇条書き/日付行）全て期待通り。kg-intake.gs のヘルパーをNodeで実行して同じ結果を確認。tools/regression/run.sh 全通過。
++- 未検証・要オペレータ作業: kg-intake.gs は公開シートの Apps Script プロジェクトへ手動で貼り替え再デプロイが必要（新規・補完の提出にのみ効く。デプロイ前の既存データはサイト側(A)が表として表示するので、未デプロイでも表示は改善される）。実機での表示確認もKotaに依頼すること。
++
++## v1279 (2026-12-25 Arena AI) 画像監査（アイテム3）と同梱ギャラリーから404の除去
++- Kota指摘（アイテム3）: 画像・情報の差し違え/消失/枚数不備。
++- 監査（読み出しのみ・シート書き換えなし）: events_images gviz CSVが先頭約560行を1レコード連結出力する障害を独自デコードで回避し全1,355行・URL2,043本を解析。5,728 URLを死活確認（curl→ブラウザUA→Playwright。bang-dream/lovelive-animeはこの経路で200と確定）。events↔events_images↔同梱JSON↔fallbackを突合。報告は guide-docs/image-audit-2026-12-25.md。
++- 結果ハイライト: 404確定17URL（GitHub Pages missing 11ファイル: 1248/1250/3106/5666/6393/6842/8179-2/3/4/8184/884、jsDelivr evig1220 4ファイル: 13799/13800/13801、city.kusatsu 6339、tifa.be 13175＝fallbackあり生存）、403確定30URL（fastly14/livepocket5/tsite2/wixstatic2/funky8022/cloudfront1/sites.google1/tennoji1/instagram署名3）で影響50イベント（予備URL生存確認済み23件、3106の予備2件pbs.twimg.comは404）。取り込み時の空文字パディングで枚数が水増しされている58イベント（計110個の""エントリ）。真の重複4イベント（10885/11766/11829/11877）。差し違え疑いは3010の2枚目（ev615-1.svg＝白良浜の別イベント）のみ。系列公演の画像流用は意図的と判断。
++- 対応: assets/event-images.json（同梱ギャラリー）から404確定の15 URLを除去（2エントリが空になり削除。1,077→1,075件）。json妥当性確認・tools/regression/run.sh 全通過。
++- 未対応・要オペレータ: シート側の修正（58イベントの空URL除去とimageCount実数化、13799/13800/13801/6339/3106の差し替え再ホスト、5768への画像付与、3010の2枚目差し替え、削除済み36IDのevents_images残骸掃除、20イベントのimageUrl空欄）はシート書き込みが必要で未実施。予備URLの生存確認まで。詳細と手順は guide-docs/image-audit-2026-12-25.md セクション4参照。
++
++## v1278 検証（2026-12-25 Arena AI）Apps Script貼り替え後のローカル検証
++- 運営者がkg-intake.gsをApps Scriptへ貼り替えた後、コミット済みファイルが期待どおり動くことをモック検証で確認:
++  - 新規登録: 詳細の時刻行（【タイムテーブル】＋箇条書き・レンジ混在）→ description が {rows,note} の構造化JSONで書かれることを確認（details タブも同様）。
++  - 補完（対象イベントIDあり・空欄）: description がJSONで埋まることを確認。
++  - 補完（既存説明あり・上書き指定なし）: 既存説明は保持（descriptionCellFor_ でも上書きは発生しない）ことを確認。
++  - [上書き] タイムテーブル変更: description がJSONで上書きされることを確認。
++  - 時刻行2本のみ: JSON化せず平文のまま（フェイルクローズ）であることを確認。
++- 再実行: node tools/qa/kg-intake-simulate-tt.js（SpreadsheetApp等をモック。ネットワーク不使用）。
++- 実シートでの最終確認（運営者）: 新規の外部AI入力を1件流し、events タブの description セルが {"rows":[["18:00","開場"],...]} 形式になっていることと、スマホ版詳細にタイムテーブル表が出ることを確認。処理済みの行は再処理されないため、確認は新規提出で行うこと。
++
++## 2026-12-25 外部AI入力の4重ゲート強化＋37列取込（Arena AI指示・arena-rules統合）
++- 対象ファイル: `apps-script/kg-intake.gs`（2026-12-25a）と `kg-core-2026-12-18j.gs`（2026-12-25a）の**両方**を更新。
++- apps-script/kg-intake.gs の変更:
++  - 対象ID照合を追加（タイトルが似ておらず日付か会場も違う提出は保留。別公演への上書き事故を防止）。
++  - `[上書き]` を指定したのに対象ID（B列）が空 → 保留（新規登録へ流さない）。対象IDが存在しない → 保留（同）。
++  - INTAKE_COLS を A〜AK 相当の32列へ拡張（出演メンバー/欠席メンバー/主催者/公式X/公式Instagram/イベント詳細ページ/備考/視聴オプション/主催公式サイト/主催X/主催Instagram/出演キャンセル）。新規登録・補完の両方で events/events_details へ取り込む（events_details に cancelledPerformers 列を追加）。
++  - 備考→notes・視聴オプション→viewingOptions・イベント詳細ページ→linkEventPage・主催者→organizerName を新規登録時に保存（補完時は空欄のみ）。
++- kg-core-2026-12-18j.gs の変更（取り込み経路のみ）:
++  - 詳細・タイムテーブルの平文に時刻行が3本以上ある場合、description を {rows,note} JSON へ構造化して保存（kgSplitDescriptionAndTimetable_ / descriptionCellFor_ / kgTtStructure_ を追加し、新規登録・補完の2か所だけを差し替え）。3行未満は従来どおり平文（フェイルクローズ）。サイト側 v1278 の平文救済と整合。
++  - 本番反映は運営者の貼り替え作業。ライブがこのファイルより新しい場合は全文貼り替えではなく差分（関数3つ追加＋2箇所の呼び出し差し替え＋version行）を手で適用すること。
++- 検証: `node tools/qa/kg-intake-simulate-tt.js`（A〜Iの9シナリオ: 補完JSON化/既存保持/上書き/フェイルクローズ/三点照合NG保留/[上書き]ID空保留/存在しないID保留/表記ゆれ通過/新規37列取込）。kg-core側は kgSplitDescriptionAndTimetable_ / descriptionCellFor_ が簡易版と同一実装であることをテキスト比較で確認済み（動作一致）。
++- 統合ルールブック正本化: `guide-docs/kansai-event-guide-arena-rules.md`（添付 kansai_event_guide_arena_rules.md を2026-12-25実装確認で修正・統合。N列挙動・[画像所有確認]隔離がリポジトリGAS未実装である旨・CellUsageCheck/CategoryGuard未同梱・§13実装対応マップ）。
++- external-ai-submission.md 先頭に arena-rules への参照と [画像所有確認] 隔離の未実装注記を追加。
++
++## v1281 (2026-12-26 Arena AI) 反映待ち同期の凍結解消・削除墓標の自動解消・初回失敗の理由表示（オペレータのv1279〜v1280取り込みと衝突解消）
++- 運営者がリモートへ直接公開した v1279（送信停止対策: editor-config.js の本文タイムアウト延長・120秒見張り、editor.js の60KB超150秒タイムアウト・画像アップロード本文60秒）と v1280（48時間超の反映待ち棚卸し＋連日1件掲載の日付帯v1277表示＋送信停止対策）を、ローカルの作業系列（2044084c まで）へマージ（main-v1280-merge）。index.html/pwa-worker.js のシェル版数衝突を v1281 として解消。
++- 要求1（反映待ち同期の凍結 62,006B@18:23・keepalive 64KB上限で無言失敗）: kgPendPush の fetch から、JSON本文が60KBを超える場合は keepalive を外して送る（64KB超でブラウザが無言中断する回避）。あわせて同期用ペイロードから 4KB超の添付画像 dataURL（attachedImages/attachedDataUrls）を外し、代わりに attachNote を付与する軽量化（kgPendTrimForSync_）。端末内の再送用データ・送信そのものは従来どおり保持（別端末からの再送時のみ画像の再添付が必要になる）。
++- 要求2（削除墓標に入った new / 反映待ちの自動解消）: 生存レコード前提で survivorId を必須にしていた墓標マップ（kgTombstoneEnsure）を、survivorId が無い削除行も保持するように拡張。新規系・修正系の反映待ちが削除墓標（タイトル核＋日付一致、venue一致も条件）に載り、かつシートに実体が無ければ、反映済み扱いで自動的に一覧から外す（pendTombstoneDeleted 新設。kgPendingStatus／KGPendingReflected／mergePendingEvents の new・edit 両分岐と、KGPendingReflected の edit-missing フォールバックへ適用。修正統合用 pendTombstoneSurvivor の挙動は従来どおり）。
++- 要求3（初回失敗でも失敗理由を表示）: 反映待ちカードの「自動再送／理由」行を、resendCount=0 でも sendState=failed または sendError がある場合に表示するよう変更（赤字で「送信未達／理由: …」）。あわせて kgPendingStatus の nextTxt へ、失敗理由と「原因を直してから『再送』ボタンを押してください」を含めるように変更（p.sendError と p.lastResendError を両方参照）。
++- 検証: tools/regression/run.sh → REGRESSION: ALL PASS（bump_shell --check 含む）。shell.lock は v1281 / contenthash aed380921f0c…（版数は tools/pwa/bump_shell.py の出力そのまま）。
++- 注意: 反映待ち9件の手動整理は従来どおり運営者側作業（push と Pages 反映はオペレータ、本番シート書き込みは Kota 承認が必要）。
+diff --git a/account.js b/account.js
+index 0d1bca00..9e836bfa 100644
+--- a/account.js
++++ b/account.js
+@@ -30,7 +30,7 @@
+     '<div id="kg-webview-warn" hidden style="border:1px solid #c0392b;border-radius:10px;padding:10px 12px;margin:8px 0"><p style="margin:0 0 6px;font-weight:700">アプリ内ブラウザではログインできません</p><p style="font-size:13px;margin:0 0 8px">Xなどのアプリの中で開いたページでは、Google本人確認が使えません。ログインしても、いつものブラウザに情報は引き継がれません。通常のブラウザ（Safari／Chrome）で開き直してください。</p><p style="margin:0"><button id="kg-webview-copy" type="button">このページのURLをコピー</button> <a id="kg-webview-open" href="#" hidden>ブラウザで開く（Android）</a></p></div>' +
+     '<div id="kg-sync-panel" hidden><p id="kg-sync-last" style="font-size:13px;margin:4px 0"></p><p id="kg-sync-cloud" style="font-size:13px;margin:4px 0"></p><p id="kg-sync-err" style="font-size:13px;margin:4px 0;color:#b03a2e"></p><p id="kg-sync-note" style="font-size:13px;margin:4px 0">同期は自動で行われます（設定変更時は約1秒後、その他は約45秒ごと・アプリを離れる時）。手動ボタンは、反映を確認したいときやおかしいときの保険です。</p><button id="kg-sync-now" type="button">今すぐ同期する</button><p style="margin:8px 0 4px"><button id="kg-sync-write" type="button">クラウドへ書き込む</button> <button id="kg-sync-read" type="button">クラウドから読み込む</button></p><p id="kg-sync-verify" style="font-size:13px;margin:4px 0"></p><label style="font-size:13px;display:block;margin:6px 0"><input type="checkbox" id="kg-sync-auto-off"> 自動同期を止める（手動だけにする）</label></div>' +
+     '<div id="kg-account-off" hidden><p>ログインの接続設定はまだ完了していません。現在の推し・お気に入りはこの端末だけに保存されます。</p></div>' +
+-    '<div id="kg-login-form" hidden><p>Googleアカウントでログインします（ログインすると、推し・お気に入りの同期も始まります）。</p><button id="kg-google-login" type="button">Googleでログイン</button></div>' +
++    '<div id="kg-login-form" hidden><p>Googleアカウントでログインします（ログインすると、推し・お気に入りの同期も始まります）。</p><button id="kg-google-login" type="button">Googleでログイン</button><p id="kg-standalone-hint" hidden style="font-size:13px;margin:8px 0 0;padding:8px 10px;border-left:3px solid #b03a2e;background:#fdf0ee;color:#7a2a21">この画面（ホーム画面に追加したアプリ）では、Googleへ移動したまま戻ってこられず、ログインが完了しないことがあります。ログインできない場合は、SafariやChromeでこのサイトを開き、そちらでGoogleログインしてください。会員コードでのログインは、このアプリのままでも使えます。</p></div>' +
+     '<div id="kg-account-user" hidden><p id="kg-email-display"></p><p>推し・お気に入り・マイリスト・行きたい／気になる・フォロー・好みなどをこのアカウントに同期します。回しプランはこの情報から作られます。</p><button id="kg-refresh" type="button">クラウドから再読み込み</button> <button id="kg-signout" type="button">ログアウト</button><span id="kg-signout-confirm" hidden> <span style="font-size:13px">ログアウトすると、この端末内のデータをすべて消去します。アカウントのデータは残ります。</span> <button id="kg-signout-yes" type="button">ログアウトする</button> <button id="kg-signout-no" type="button">やめる</button></span></div>' +
+     '<div id="kg-account-choice" hidden><p><strong>この端末のデータをどうしますか？</strong></p><p>統合すると、この端末の推しとお気に入りがアカウントに追加されます。共有端末や別の方のデータなら「アカウントのデータを使う」を選んでください。</p><button id="kg-merge" type="button">この端末のデータを統合</button> <button id="kg-use-cloud" type="button">アカウントのデータを使う</button></div>' +
+     '<div id="kg-member" hidden><hr><p><strong>会員コード</strong>（Googleアカウント不要）</p>' +
+@@ -42,7 +42,10 @@
+     '<div id="kg-guest-on" hidden><p>ゲスト利用中です。推し・お気に入りはこの端末にだけ保存されます。引き継ぎはヘッダーの「データ引っ越し」からバックアップできます。</p><button id="kg-guest-end" type="button">ゲスト利用を終了してデータを消す</button><span id="kg-guest-end-confirm" hidden> <span style="font-size:13px">この端末のデータを消去しますか？</span> <button id="kg-guest-end-yes" type="button">消去する</button> <button id="kg-guest-end-no" type="button">やめる</button></span></div></div>' +
+     '<div id="kg-admin"><hr><p><strong>管理者モード</strong></p>' +
+     '<div id="kg-admin-off"><p style="font-size:13px">管理者のGoogleアカウントでログインすると、この端末は自動で管理者モードになります（同期も同時に始まります）。有効化はGoogleログインだけです。</p></div>' +
+-    '<div id="kg-admin-on" hidden><p>管理者モードが有効です（この端末）。Googleログインで管理者になっている場合は、同期も有効になっています。同期にはGoogleログイン、または会員コードのログインが必要です（併用できます）。</p><div id="kg-role-admin"><hr><p><strong>アーティスト・主催者コード管理</strong></p><p style="font-size:13px">アーティスト・主催者向けの会員コードを発行・管理します。発行したコードを相手に渡してください。相手の初回ログイン時に、Google本人確認でコードがそのGoogleに紐づきます（通常のコードと同じ仕組み）。このコードでログインした相手は、自分が関係するイベント（出演する公演／主催する公演／自分の会場の公演）の新規登録・修正を直接行えます。関係のないイベントは編集できません。更新は適用のたびに確認メールが届き、事後に審査されます。</p><p><label>種別 <select id="kg-role-kind"><option value="artist">アーティスト</option><option value="organizer">主催者</option><option value="venue">会場</option></select></label></p><p><input id="kg-role-email" type="email" placeholder="相手のメールアドレス（任意）" style="min-width:260px;padding:6px"></p><p><input id="kg-role-link" type="text" placeholder="紐づけ先（アーティスト名／主催者名／会場キー）" list="kg-role-link-list" style="min-width:260px;padding:6px"><datalist id="kg-role-link-list"></datalist></p><p><button id="kg-role-issue" type="button">コードを発行する</button></p><p id="kg-role-issued" hidden>発行したコード：<strong id="kg-role-issued-code"></strong> <button id="kg-role-issued-copy" type="button">コピー</button> <button id="kg-role-issued-mail" type="button">返信文をコピー</button><br><span style="font-size:13px">このコードは後から再表示できません。必ず控えてから相手に渡してください。</span></p><p id="kg-role-list-status" style="font-size:13px"></p><div id="kg-role-list"></div><p><button id="kg-role-reload" type="button">一覧を読み直す</button></p></div><div id="kg-notice-admin"><hr><p><strong>\u304a\u77e5\u3089\u305b\u6295\u7a3f</strong></p><p style="font-size:13px">\u7ba1\u7406\u8005\u304b\u3089\u306e\u304a\u77e5\u3089\u305b\u3092\u6295\u7a3f\u3057\u307e\u3059\u3002\u9001\u4fe1\u3059\u308b\u3068\u53d7\u4ed8\u306b\u5c4a\u304d\u3001\u78ba\u8a8d\u5f8c\u306b\u30b5\u30a4\u30c8\u306e\u300c\u304a\u77e5\u3089\u305b\u300d\u3078\u53cd\u6620\u3055\u308c\u307e\u3059\uff08\u901a\u5e3030\u5206\u4ee5\u5185\uff09\u3002SNS\u6295\u7a3f\u306eURL\u3092\u5165\u308c\u308b\u3068\u3001X\u30fbInstagram\u30fbTikTok\u30fbThreads\u306e\u6295\u7a3f\u304c\u57cb\u3081\u8fbc\u307f\u8868\u793a\u3055\u308c\u307e\u3059\u3002</p><p><input id="kg-notice-title" type="text" placeholder="\u30bf\u30a4\u30c8\u30eb\uff08\u4efb\u610f\uff09" style="min-width:260px;padding:6px"></p><p><textarea id="kg-notice-body" rows="3" placeholder="\u672c\u6587" style="min-width:260px;padding:6px"></textarea></p><p><input id="kg-notice-embed" type="url" placeholder="SNS\u6295\u7a3f\u306eURL\uff08\u57cb\u3081\u8fbc\u307f\uff09" style="min-width:260px;padding:6px"></p><p><input id="kg-notice-url" type="url" placeholder="\u30ea\u30f3\u30afURL\uff08\u4efb\u610f\uff09" style="min-width:260px;padding:6px"></p><p><input id="kg-notice-urllabel" type="text" placeholder="\u30ea\u30f3\u30af\u6587\u8a00\uff08\u4efb\u610f\uff09" style="min-width:260px;padding:6px"></p><p><button id="kg-notice-send" type="button">\u304a\u77e5\u3089\u305b\u3092\u9001\u4fe1\u3059\u308b</button></p><p id="kg-notice-status" style="font-size:13px"></p></div><p><button id="kg-admin-disable" type="button">管理者モードを解除する</button></p></div></div>' +
++    '<div id="kg-admin-on" hidden><p>管理者モードが有効です（この端末）。Googleログインで管理者になっている場合は、同期も有効になっています。同期にはGoogleログイン、または会員コードのログインが必要です（併用できます）。</p>' +
++    '<p id="kg-admin-check" style="font-size:13px;margin:8px 0;padding:8px 10px;border:1px solid #d0d0d0;border-radius:10px;background:#fafafa">管理者認識: 未確認</p>' +
++    '<p style="margin:2px 0 10px"><button id="kg-admin-check-btn" type="button">この端末の管理者認識を再確認する</button></p>' +
++    '<div id="kg-role-admin"><hr><p><strong>アーティスト・主催者コード管理</strong></p><p style="font-size:13px">アーティスト・主催者向けの会員コードを発行・管理します。発行したコードを相手に渡してください。相手の初回ログイン時に、Google本人確認でコードがそのGoogleに紐づきます（通常のコードと同じ仕組み）。このコードでログインした相手は、自分が関係するイベント（出演する公演／主催する公演／自分の会場の公演）の新規登録・修正を直接行えます。関係のないイベントは編集できません。更新は適用のたびに確認メールが届き、事後に審査されます。</p><p><label>種別 <select id="kg-role-kind"><option value="artist">アーティスト</option><option value="organizer">主催者</option><option value="venue">会場</option></select></label></p><p><input id="kg-role-email" type="email" placeholder="相手のメールアドレス（任意）" style="min-width:260px;padding:6px"></p><p><input id="kg-role-link" type="text" placeholder="紐づけ先（アーティスト名／主催者名／会場キー）" list="kg-role-link-list" style="min-width:260px;padding:6px"><datalist id="kg-role-link-list"></datalist></p><p><button id="kg-role-issue" type="button">コードを発行する</button></p><p id="kg-role-issued" hidden>発行したコード：<strong id="kg-role-issued-code"></strong> <button id="kg-role-issued-copy" type="button">コピー</button> <button id="kg-role-issued-mail" type="button">返信文をコピー</button><br><span style="font-size:13px">このコードは後から再表示できません。必ず控えてから相手に渡してください。</span></p><p id="kg-role-list-status" style="font-size:13px"></p><div id="kg-role-list"></div><p><button id="kg-role-reload" type="button">一覧を読み直す</button></p></div><div id="kg-notice-admin"><hr><p><strong>\u304a\u77e5\u3089\u305b\u6295\u7a3f</strong></p><p style="font-size:13px">\u7ba1\u7406\u8005\u304b\u3089\u306e\u304a\u77e5\u3089\u305b\u3092\u6295\u7a3f\u3057\u307e\u3059\u3002\u9001\u4fe1\u3059\u308b\u3068\u53d7\u4ed8\u306b\u5c4a\u304d\u3001\u78ba\u8a8d\u5f8c\u306b\u30b5\u30a4\u30c8\u306e\u300c\u304a\u77e5\u3089\u305b\u300d\u3078\u53cd\u6620\u3055\u308c\u307e\u3059\uff08\u901a\u5e3030\u5206\u4ee5\u5185\uff09\u3002SNS\u6295\u7a3f\u306eURL\u3092\u5165\u308c\u308b\u3068\u3001X\u30fbInstagram\u30fbTikTok\u30fbThreads\u306e\u6295\u7a3f\u304c\u57cb\u3081\u8fbc\u307f\u8868\u793a\u3055\u308c\u307e\u3059\u3002</p><p><input id="kg-notice-title" type="text" placeholder="\u30bf\u30a4\u30c8\u30eb\uff08\u4efb\u610f\uff09" style="min-width:260px;padding:6px"></p><p><textarea id="kg-notice-body" rows="3" placeholder="\u672c\u6587" style="min-width:260px;padding:6px"></textarea></p><p><input id="kg-notice-embed" type="url" placeholder="SNS\u6295\u7a3f\u306eURL\uff08\u57cb\u3081\u8fbc\u307f\uff09" style="min-width:260px;padding:6px"></p><p><input id="kg-notice-url" type="url" placeholder="\u30ea\u30f3\u30afURL\uff08\u4efb\u610f\uff09" style="min-width:260px;padding:6px"></p><p><input id="kg-notice-urllabel" type="text" placeholder="\u30ea\u30f3\u30af\u6587\u8a00\uff08\u4efb\u610f\uff09" style="min-width:260px;padding:6px"></p><p><button id="kg-notice-send" type="button">\u304a\u77e5\u3089\u305b\u3092\u9001\u4fe1\u3059\u308b</button></p><p id="kg-notice-status" style="font-size:13px"></p></div><p><button id="kg-admin-disable" type="button">管理者モードを解除する</button></p></div></div>' +
+     '<p style="font-size:13px">メールアドレス・推し・お気に入りを認証・保存サービスで扱います。サービス提供者のプライバシーポリシーをご確認ください。</p></dialog>';
+   document.body.appendChild(overlay);
+   var dialog = $('kg-account-dialog');
+@@ -1668,20 +1671,64 @@
+   var GUEST_FLAG='kg_guest_mode_v1';
+   function guestOn(){ try{ return localStorage.getItem(GUEST_FLAG)==='1'; }catch(_){ return false; } }
+   var bootChoicePending=false;
++  /* 2026-12-25 Kota報告: ヘッダーが無条件で「同期ON」と出ていたため、実際には
++     同期に失敗していてもログイン中だと信じてしまい、管理者モードが「不安定」に
++     見えた。最後に同期できた時刻（kg_last_sync_v1）と最後に記録された同期エラー
++     （kg_last_cloud_err_v1.t）を比較し、エラーが成功より新しい時はヘッダーも
++     「同期エラー」と表示する。文言を出すだけの読み取りで、送信・認証には触れない。 */
++  function syncHealth(){
++    var okT=0, errT=0;
++    try{ okT=Number(localStorage.getItem('kg_last_sync_v1')||0)||0; }catch(_){}
++    try{ var er=JSON.parse(localStorage.getItem('kg_last_cloud_err_v1')||'null'); if(er && er.t) errT=Number(er.t)||0; }catch(_){}
++    if(errT && errT>okT) return 'err';
++    if(okT) return 'ok';
++    return 'unknown';
++  }
++  function syncVerdict(){ var h=syncHealth(); return h==='err'? '（同期エラー）' : h==='ok' ? '（同期ON）' : '（未同期）'; }
+   function stateLabel(){
++    var sv=syncVerdict();
+     if(adminOn()){
+-      if(user||member) return bootChoicePending? '管理者モード（同期は選択待ち）' : '管理者モード（同期ON）';
++      if(user||member) return bootChoicePending? '管理者モード（同期は選択待ち）' : '管理者モード'+sv;
+       if(bootRestoring) return '管理者モード（復旧中）';
+       return '管理者モード（未同期）';
+     }
+     if(bootRestoring && !user && !member) return 'ログイン復旧中…';
+-    if(user) return bootChoicePending? 'ログイン中（同期は選択待ち）' : 'ログイン中（同期ON）';
+-    if(member) return bootChoicePending? 'ログイン中（会員コード・同期は選択待ち）' : 'ログイン中（会員コード）';
++    if(user) return bootChoicePending? 'ログイン中（同期は選択待ち）' : 'ログイン中'+sv;
++    if(member) return bootChoicePending? 'ログイン中（会員コード・同期は選択待ち）' : (syncHealth()==='err' ? 'ログイン中（会員コード・同期エラー）' : 'ログイン中（会員コード）');
+     if(guestOn()) return 'ゲスト利用中';
+     return '未ログイン / 同期';
+   }
++  var kgStandalone=null;
++  function kgIsStandalone(){ if(kgStandalone===null){ try{ kgStandalone=!!((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone===true); }catch(_){ kgStandalone=false; } } return kgStandalone; }
++  function renderAdminCheck(){
++    var el=$('kg-admin-check'); if(!el) return;
++    if(!adminOn()) return;
++    if(!user){ el.textContent='⚠ 管理者モードは有効ですが、Googleログインを確認できません。このままでは新規登録・修正の送信はできません。上の「Googleでログイン」からログインし直してください。'; return; }
++    var h=adminTokenOk;
++    if(h===true){ el.textContent='✓ 管理者として認識されています（本人確認OK）。新規登録・修正の送信ができます。'; return; }
++    if(h===false){ el.textContent='⚠ 管理者の本人確認トークンを取得できません。少し待ってから「再確認」を押してください。何度も失敗する場合は、一度ログアウトしてからログインし直すと直ることがあります。'; return; }
++    el.textContent='管理者認識: 「この端末の管理者認識を再確認する」で、このGoogleアカウントが管理者として認識されているか確認できます。';
++  }
++  var adminTokenOk=null;
++  var adminRechecking=false;
++  async function adminRecheck(){
++    if(adminRechecking) return; adminRechecking=true;
++    var el=$('kg-admin-check'); if(el) el.textContent='管理者認識を確認しています…';
++    try{
++      if(!user){ adminTokenOk=null; renderAdminCheck(); return; }
++      var h2=await sha256hex(String(user.email||'').trim().toLowerCase());
++      if(h2!==ADMIN_EMAIL_HASH){ try{ localStorage.removeItem(ADMIN_FLAG); }catch(_){} renderAdmin(); if(el) el.textContent='⚠ このGoogleアカウント（'+(user.email||'')+'）は管理者として認識されませんでした。管理者モードをこの端末で解除しました。管理者のGoogleアカウントでログインし直すと、再び管理者モードになります。'; return; }
++      try{ localStorage.setItem(ADMIN_FLAG,'1'); }catch(_){}
++      var t=''; try{ t=await window.kgCurrentIdToken(true); }catch(_){}
++      adminTokenOk=!!t;
++      renderAdminCheck();
++    }catch(e){ adminTokenOk=null; if(el) el.textContent='確認に失敗しました（'+((e&&e.message)||'エラー')+'）。通信を確認してください。'; }
++    finally{ adminRechecking=false; }
++  }
+   function renderState(){
+     var b=$('kg-account-open'); if(b) b.textContent=stateLabel();
++    var sah=$('kg-standalone-hint'); if(sah) sah.hidden=!kgIsStandalone();
++    renderAdminCheck();
+     syncPanelRender();
+     var go=$('kg-guest-off'), gn=$('kg-guest-on'); var g=guestOn(); if(go) go.hidden=g; if(gn) gn.hidden=!g;
+   }
+@@ -1961,6 +2008,7 @@
+   /* パスフレーズ方式は廃止（Kota指示 2026-11-27）。管理者の有効化は
+      管理者本人のGoogleログインによる自動判定（noteAdminAccount）だけ。
+      解除はこの端末の印を消すだけ（パスフレーズ照合なし）。 */
++  var kgAdminCheckBtn=$('kg-admin-check-btn'); if(kgAdminCheckBtn) kgAdminCheckBtn.onclick=adminRecheck;
+   $('kg-admin-disable').onclick=function(){
+     try{ localStorage.removeItem(ADMIN_FLAG); }catch(_){}
+     renderAdmin();
+diff --git a/apps-script/kg-intake.gs b/apps-script/kg-intake.gs
+index 5a48d66c..cb2c2bf3 100644
+--- a/apps-script/kg-intake.gs
++++ b/apps-script/kg-intake.gs
+@@ -1,4 +1,5 @@
+-// version: 2026-12-08e
++// version: 2026-12-25a（2026-12-25: 詳細の時刻行3本以上を{rows,note} JSONへ構造化してdescriptionへ保存。
++// 追加: 対象IDの三点照合・[上書き]対象ID必須・提出37列(U〜AK)の取込＋出演キャンセル対応。2026-12-08e の内容を含む）
+ /**
+  * 関西イベントガイド: 外部AI入力の自動取り込み（Apps Script）
+  *
+@@ -74,14 +75,14 @@ var KG_CONFIG = {
+ };
+ 
+ // 外部AI入力タブの列（1始まり。ヘッダー名で引くので並びが変わっても動く）
+-var INTAKE_COLS = ['処理状況','対象イベントID','イベント名','開催日','終了日','時刻ラベル','会場','会場補足','カテゴリ','料金','出演者','詳細・タイムテーブル','チケットリンク','公式リンク','画像URL','指摘・提案内容','根拠URL','記入者','記入日時','処理メモ'];
++var INTAKE_COLS = ['処理状況','対象イベントID','イベント名','開催日','終了日','時刻ラベル','会場','会場補足','カテゴリ','料金','出演者','詳細・タイムテーブル','チケットリンク','公式リンク','画像URL','指摘・提案内容','根拠URL','記入者','記入日時','処理メモ','出演メンバー','欠席メンバー','主催者','公式X','公式Instagram','イベント詳細ページ','備考','視聴オプション','主催公式サイト','主催X','主催Instagram','出演キャンセル']; // A〜AK相当（AF〜AJ判定列は提出禁止のため取込対象外）
+ 
+ // events タブの列順（28列）
+ var EVENTS_COLS = ['id','title','date','dateEnd','timeLabel','startMin','endMin','venue','area','prefecture','category','categories','price','performers','description','linkWeb','linkTicket','linkX','linkInstagram','organizerName','imageUrl','venueSpaceNote','isFree','priceClass','views','impressions','performersNone','relatedEventIds'];
+ // events_lite タブの列順（21列）
+ var LITE_COLS = ['id','title','date','dateEnd','timeLabel','startMin','endMin','venue','area','prefecture','category','categories','price','imageUrl','venueSpaceNote','isFree','priceClass','views','impressions','performersNone','relatedEventIds'];
+ // events_details タブの列順（13列）
+-var DETAILS_COLS = ['id','performers','description','linkWeb','linkTicket','linkX','linkInstagram','organizerName','notes','venues','ticketLinks','viewingOptions','linkEventPage','appearingMembers','absentMembers'];
++var DETAILS_COLS = ['id','performers','description','linkWeb','linkTicket','linkX','linkInstagram','organizerName','notes','venues','ticketLinks','viewingOptions','linkEventPage','appearingMembers','absentMembers','cancelledPerformers'];
+ 
+ // ===== 設置 =====
+ // 対象は公開シート固定（2026-12-06）: どのプロジェクトに貼っても公開シートを処理する
+@@ -131,11 +132,13 @@ function kgPromoteIntake() {
+     }
+ 
+     var dupKeys = {};   // title|date|venue -> [{id, timeLabel}]（2部制など同名公演は時刻で区別する）
++    var byIdInfo = {};  // id -> {title,date,venue}（対象IDの三点照合用 2026-12-25）
+     for (var r = 1; r < eventsData.length; r++) {
+       var id = parseInt(eventsData[r][evHead['id']], 10);
+       if (!isNaN(id)) {
+         if (id > maxId) maxId = id;
+         byIdRow[id] = r + 1;
++        byIdInfo[id] = { title: String(eventsData[r][evHead['title']] || '').trim(), date: String(eventsData[r][evHead['date']] || ''), venue: String(eventsData[r][evHead['venue']] || '').trim() };
+         var dk0 = dupKey(eventsData[r][evHead['title']], eventsData[r][evHead['date']], eventsData[r][evHead['venue']]);
+         if (!dupKeys[dk0]) dupKeys[dk0] = [];
+         dupKeys[dk0].push({ id: id, timeLabel: String(eventsData[r][evHead['timeLabel']] || '').trim() });
+@@ -154,7 +157,7 @@ function kgPromoteIntake() {
+         handleIntakeRow_(ss, intake, i + 1, row, inHead, {
+           eventsSheet: eventsSheet, liteSheet: liteSheet, detailsSheet: detailsSheet,
+           imagesSheet: imagesSheet, venueMap: venueMap, byIdRow: byIdRow,
+-          dupKeys: dupKeys, nextId: function () { return ++maxId; }
++          dupKeys: dupKeys, byIdInfo: byIdInfo, nextId: function () { return ++maxId; }
+         });
+       } catch (e) {
+         setIntakeResult_(intake, i + 1, inHead, '保留', '自動処理でエラー: ' + e.message);
+@@ -350,6 +353,66 @@ function kgRepairDateCells_(eventsSheet, liteSheet) {
+   return fixed;
+ }
+ 
++// ===== 詳細・タイムテーブル欄の構造化（2026-12-25 追加、Kota報告:
++//        AIでイベント追加時にタイムテーブル項目が作成されない） =====
++// 外部AIの提出詳細には、時刻行（例: "19:00 オープニング"）がそのまま
++// description に書かれていたため、スマホ版の「タイムテーブル」が作られず、
++// 時刻行は詳細の文章として表示されるだけだった。ここで登録時に検出・変換する。
++// 変換は「時刻で始まる行が3本以上」のときだけ。パースできない時は生テキストの
++// まま返す（フェイルクローズ: 最悪でも従来どおりの表示になるだけ）。
++// サイト側（index.html parseDescRaw_）と同じ規則で判定すること。
++function kgSplitDescriptionAndTimetable_(text) {
++  var raw = String(text || '');
++  if (!raw.trim()) return null;
++  var trimmed = raw.trim();
++  if (trimmed.charAt(0) === '{') {
++    try { var pre = JSON.parse(trimmed); if (pre && Array.isArray(pre.rows)) return pre; } catch (e) {}
++  }
++  var lines = trimmed.split(/\r?\n/);
++  var reBullet = /^[・\-\u2013\u2014*\u30FB•\s　]*(?:[(（]?\d{1,2}[)）]?[.)、])?\s*/;
++  var reRange = /^(\d{1,2})[:：](\d{2})\s*[〜～~\-\uFF0D\u2013\u2014]\s*(\d{1,2})[:：](\d{2})[\s　]*(?:[・\-\u2013\u2014:：]\s*)*(\S.*)$/;
++  var reSingle = /^(\d{1,2})[:：](\d{2})[\s　]*(?:[・\-\u2013\u2014:：]\s*)*(\S.*)$/;
++  var reTtHead = /^【\s*タイムテーブル/;
++  var reAnyHead = /^【.+】$/;
++  var rows = [], rest = [], curStage = '';
++  for (var li = 0; li < lines.length; li++) {
++    var line = lines[li], t = line.trim();
++    if (reTtHead.test(t)) continue; // タイムテーブル小見出し自体は捨てる
++    if (reAnyHead.test(t)) {
++      var mh = /^【(.{1,40}?)】$/.exec(t);
++      curStage = mh ? mh[1].trim() : '';
++      continue; // 【…】小見出しは以降の行の prefix として使う
++    }
++    var body = t.replace(reBullet, '');
++    var m = body.match(reRange) || body.match(reSingle);
++    if (m) {
++      var h1 = parseInt(m[1], 10), m1 = parseInt(m[2], 10);
++      if (h1 > 29 || m1 > 59) { rest.push(line); continue; }
++      var timeCell, act;
++      if (m.length === 6) {
++        var h2 = parseInt(m[3], 10), m2 = parseInt(m[4], 10);
++        if (h2 > 29 || m2 > 59) { rest.push(line); continue; }
++        timeCell = m[1] + ':' + m[2] + ' - ' + m[3] + ':' + m[4];
++        act = m[5];
++      } else {
++        timeCell = m[1] + ':' + m[2];
++        act = m[3];
++      }
++      act = String(act || '').trim();
++      if (!act) { rest.push(line); continue; }
++      rows.push([timeCell, (curStage ? '【' + curStage + '】' : '') + act]);
++    } else {
++      rest.push(line);
++    }
++  }
++  if (rows.length < 3) return null;
++  return { rows: rows, note: rest.join('\n').trim() };
++}
++function descriptionCellFor_(raw) {
++  var split = kgSplitDescriptionAndTimetable_(raw);
++  return (split && split.rows && split.rows.length >= 3) ? JSON.stringify(split) : raw;
++}
++
+ function handleIntakeRow_(ss, intake, rowNum, row, inHead, ctx) {
+ function v(name) { return String(row[inHead[name]] || '').trim();}
+ var title = v('イベント名'), date = normalizeDate_(v('開催日')), venue = v('会場');
+@@ -361,6 +424,33 @@ if (!v('根拠URL')) return setIntakeResult_(intake, rowNum, inHead, '保留', '
+ 
+ // 画像URLの解釈（「画像なし」の明記は画像URL欄・指摘欄のどちらでも有効）
+ var noteText = v('指摘・提案内容');
++// 対象IDの検証（2026-12-25、運用ルール「書込前4重ゲート」の三点一致をGAS側でも強制）:
++// [上書き]相当の指示がある場合に対象IDが空/不明なら新規登録に流さない。周知の誤爆防止
++var overwriteNote = noteText;
++var owRequested = /\[上書き\]/.test(overwriteNote);
++if (!isNaN(targetId) && !ctx.byIdRow[targetId]) {
++  return setIntakeResult_(intake, rowNum, inHead, '保留',
++    '対象イベントID ' + targetId + ' が見つかりません。新規イベントとしての登録は行いません。IDを確認して再提出してください');
++}
++if (owRequested && isNaN(targetId)) {
++  return setIntakeResult_(intake, rowNum, inHead, '保留',
++    '[上書き] の指示には対象イベントID（B列）が必要です。B列に対象IDを入れて再提出してください。新規イベントとしての登録は行いません');
++}
++// 三点照合: 対象IDが既存イベントを指す場合、タイトルが似ておらず、かつ日付か会場も一致しない提出は
++// 別公演への着弾（上書き事故）の可能性が高いので保留にする（2026-12-25）
++if (!isNaN(targetId) && ctx.byIdRow[targetId]) {
++  var info = (ctx.byIdInfo || {})[targetId];
++  if (info) {
++    var normT = function (x) { return String(x || '').replace(/[\s　]/g, '').toLowerCase(); };
++    var titleSim = normT(info.title) === normT(title);
++    var dateSame = normalizeDate_(info.date) === date;
++    var venueSame = String(info.venue || '').trim() === String(venue || '').trim();
++    if (!titleSim && (!dateSame || !venueSame)) {
++      return setIntakeResult_(intake, rowNum, inHead, '保留',
++        '対象ID照合NG（id ' + targetId + ': 既存「' + info.title + '／' + normalizeDate_(info.date) + '／' + info.venue + '」と提出「' + title + '／' + date + '／' + venue + '」でタイトルが似ておらず、日付または会場も一致しません。IDを確認してください）');
++    }
++  }
++}
+ var noImage = /画像なし/.test(noteText) || /画像なし/.test(v('画像URL'));
+ var srcUrls = splitUrls(v('画像URL'));
+ // 共用部品の画像（他公演のバナー・サイトのパネル・ロゴ等）は、その
+@@ -429,13 +519,13 @@ var ev = {
+ id: String(newId), title: title, date: date, dateEnd: normalizeDate_(v('終了日')), timeLabel: timeLabelN,
+ startMin: times.start, endMin: times.end, venue: venue, area: vp.area, prefecture: vp.prefecture,
+ category: v('カテゴリ'), categories: v('カテゴリ'), price: v('料金'),
+-performers: v('出演者'), description: v('詳細・タイムテーブル'),
+-linkWeb: v('公式リンク'), linkTicket: tickUrls.length? tickUrls[0]: '', linkX: '', linkInstagram: '',
+-organizerName: '', imageUrl: pub.urls.length? pub.urls[0]: '', venueSpaceNote: v('会場補足'),
++performers: v('出演者'), description: descriptionCellFor_(v('詳細・タイムテーブル')),
++linkWeb: v('公式リンク'), linkTicket: tickUrls.length? tickUrls[0]: '', linkX: v('公式X'), linkInstagram: v('公式Instagram'),
++organizerName: v('主催者'), imageUrl: pub.urls.length? pub.urls[0]: '', venueSpaceNote: v('会場補足'),
+ isFree: priceInfo.isFree, priceClass: priceInfo.priceClass, views: '', impressions: '',
+ performersNone: '', relatedEventIds: '',
+-notes: '', venues: '', ticketLinks: ticketLinksCell_(tickUrls), viewingOptions: '', linkEventPage: '',
+-appearingMembers: v('出演メンバー'), absentMembers: v('欠席メンバー')
++notes: v('備考'), venues: '', ticketLinks: ticketLinksCell_(tickUrls), viewingOptions: v('視聴オプション'), linkEventPage: v('イベント詳細ページ'),
++appearingMembers: v('出演メンバー'), absentMembers: v('欠席メンバー'), cancelledPerformers: v('出演キャンセル')
+ };
+ appendRowByHeader_(ctx.eventsSheet, EVENTS_COLS, ev);
+ appendRowByHeader_(ctx.liteSheet, LITE_COLS, ev);
+@@ -575,9 +665,11 @@ function fillExisting_(ss, ctx, id, row, inHead, pubUrls, allowOverwrite, clearI
+     title: v('イベント名'), date: normalizeDate_(v('開催日')), dateEnd: normalizeDate_(v('終了日')), timeLabel: timeLabelN,
+     startMin: times.start, endMin: times.end, venue: v('会場'), venueSpaceNote: v('会場補足'),
+     category: v('カテゴリ'), categories: v('カテゴリ'), price: v('料金'),
+-    performers: v('出演者'), description: v('詳細・タイムテーブル'),
++    performers: v('出演者'), description: descriptionCellFor_(v('詳細・タイムテーブル')),
+     linkWeb: v('公式リンク'), linkTicket: tickUrls.length ? tickUrls[0] : '',
+-    appearingMembers: v('出演メンバー'), absentMembers: v('欠席メンバー')
++    linkX: v('公式X'), linkInstagram: v('公式Instagram'), linkEventPage: v('イベント詳細ページ'),
++    organizerName: v('主催者'), notes: v('備考'), viewingOptions: v('視聴オプション'),
++    appearingMembers: v('出演メンバー'), absentMembers: v('欠席メンバー'), cancelledPerformers: v('出演キャンセル')
+   };
+   var sheets = [
+     { sheet: ctx.eventsSheet, cols: EVENTS_COLS },
+diff --git a/assets/event-images.json b/assets/event-images.json
+index b8c7ac23..8ad41912 100644
+--- a/assets/event-images.json
++++ b/assets/event-images.json
+@@ -37,12 +37,10 @@
+  ],
+  "1248": [
+   "https://www.notion.so/image/https%3A%2F%2Fprod-files-secure.s3.us-west-2.amazonaws.com%2Fe623b4a9-34fe-40a8-917d-443d83c91c43%2F698e7fb4-70fa-447e-adde-dc43a43dcee8%2Fev1248.webp?table=block&id=41f75911-4017-8132-8098-eda8273340f1&spaceId=e623b4a9-34fe-40a8-917d-443d83c91c43&cache=v2",
+-  "https://n2007osakadensi-art.github.io/Kansai-event-guide/images/ev1248-2.svg",
+   "https://n2007osakadensi-art.github.io/Kansai-event-guide/images/ev1248-3.svg"
+  ],
+  "1250": [
+-  "https://www.notion.so/image/https%3A%2F%2Fprod-files-secure.s3.us-west-2.amazonaws.com%2Fe623b4a9-34fe-40a8-917d-443d83c91c43%2F91bdfbd3-3bca-4feb-b6e9-0f33db96f2aa%2Fev1250.webp?table=block&id=41f75911-4017-819d-8038-e1ccd53dad22&spaceId=e623b4a9-34fe-40a8-917d-443d83c91c43&cache=v2",
+-  "https://n2007osakadensi-art.github.io/Kansai-event-guide/images/ev1250-2.svg"
++  "https://www.notion.so/image/https%3A%2F%2Fprod-files-secure.s3.us-west-2.amazonaws.com%2Fe623b4a9-34fe-40a8-917d-443d83c91c43%2F91bdfbd3-3bca-4feb-b6e9-0f33db96f2aa%2Fev1250.webp?table=block&id=41f75911-4017-819d-8038-e1ccd53dad22&spaceId=e623b4a9-34fe-40a8-917d-443d83c91c43&cache=v2"
+  ],
+  "1251": [
+   "https://www.notion.so/image/https%3A%2F%2Fprod-files-secure.s3.us-west-2.amazonaws.com%2Fe623b4a9-34fe-40a8-917d-443d83c91c43%2F0fb850cc-421e-4be0-a79e-79fc1b047883%2Fev1251.webp?table=block&id=41f75911-4017-81c8-8213-fe73eb9f5841&spaceId=e623b4a9-34fe-40a8-917d-443d83c91c43&cache=v2",
+@@ -108,7 +106,6 @@
+  "884": [
+   "https://n2007osakadensi-art.github.io/Kansai-event-guide/images/ev884-1.svg",
+   "https://n2007osakadensi-art.github.io/Kansai-event-guide/images/ev884-2.svg",
+-  "https://n2007osakadensi-art.github.io/Kansai-event-guide/images/ev884-3.svg",
+   "https://n2007osakadensi-art.github.io/Kansai-event-guide/images/ev884-4.svg"
+  ],
+  "4321": [
+@@ -374,26 +371,19 @@
+  ],
+  "6842": [
+   "https://www.notion.so/image/https%3A%2F%2Fprod-files-secure.s3.us-west-2.amazonaws.com%2Fe623b4a9-34fe-40a8-917d-443d83c91c43%2F9f0636e6-46e5-42ec-827e-236b283185f7%2Fev6842.jpg?table=block&id=41d75911-4017-8196-bdb1-fcca9876b48d&spaceId=e623b4a9-34fe-40a8-917d-443d83c91c43&cache=v2",
+-  "https://n2007osakadensi-art.github.io/Kansai-event-guide/images/ev6842-2.svg",
+-  "https://n2007osakadensi-art.github.io/Kansai-event-guide/images/ev6842-3.svg"
++  "https://n2007osakadensi-art.github.io/Kansai-event-guide/images/ev6842-2.svg"
+  ],
+  "6393": [
+-  "https://www.notion.so/image/https%3A%2F%2Fprod-files-secure.s3.us-west-2.amazonaws.com%2Fe623b4a9-34fe-40a8-917d-443d83c91c43%2Ffb4e98d0-4238-4129-8aec-135f86ec8a84%2Fev6393.jpg?table=block&id=41f75911-4017-8142-893a-f110d260b740&spaceId=e623b4a9-34fe-40a8-917d-443d83c91c43&cache=v2",
+-  "https://n2007osakadensi-art.github.io/Kansai-event-guide/images/ev6393-2.svg"
++  "https://www.notion.so/image/https%3A%2F%2Fprod-files-secure.s3.us-west-2.amazonaws.com%2Fe623b4a9-34fe-40a8-917d-443d83c91c43%2Ffb4e98d0-4238-4129-8aec-135f86ec8a84%2Fev6393.jpg?table=block&id=41f75911-4017-8142-893a-f110d260b740&spaceId=e623b4a9-34fe-40a8-917d-443d83c91c43&cache=v2"
+  ],
+  "8179": [
+-  "https://www.notion.so/image/https%3A%2F%2Fprod-files-secure.s3.us-west-2.amazonaws.com%2Fe623b4a9-34fe-40a8-917d-443d83c91c43%2F777f04c7-da0d-46f1-9d30-1c4520d3025d%2Fev8179.png?table=block&id=42075911-4017-81ac-8902-e178b592316d&spaceId=e623b4a9-34fe-40a8-917d-443d83c91c43&cache=v2",
+-  "https://n2007osakadensi-art.github.io/Kansai-event-guide/images/ev8179-2.svg",
+-  "https://n2007osakadensi-art.github.io/Kansai-event-guide/images/ev8179-3.svg",
+-  "https://n2007osakadensi-art.github.io/Kansai-event-guide/images/ev8179-4.svg"
++  "https://www.notion.so/image/https%3A%2F%2Fprod-files-secure.s3.us-west-2.amazonaws.com%2Fe623b4a9-34fe-40a8-917d-443d83c91c43%2F777f04c7-da0d-46f1-9d30-1c4520d3025d%2Fev8179.png?table=block&id=42075911-4017-81ac-8902-e178b592316d&spaceId=e623b4a9-34fe-40a8-917d-443d83c91c43&cache=v2"
+  ],
+  "5666": [
+-  "https://www.notion.so/image/https%3A%2F%2Fprod-files-secure.s3.us-west-2.amazonaws.com%2Fe623b4a9-34fe-40a8-917d-443d83c91c43%2Fc2db9ff1-6828-4ea1-b662-e3aaa1f63ba0%2Fev5666.jpg?table=block&id=41b75911-4017-8148-a6f1-eed1307bdb3d&spaceId=e623b4a9-34fe-40a8-917d-443d83c91c43&cache=v2",
+-  "https://n2007osakadensi-art.github.io/Kansai-event-guide/images/ev5666-2.svg"
++  "https://www.notion.so/image/https%3A%2F%2Fprod-files-secure.s3.us-west-2.amazonaws.com%2Fe623b4a9-34fe-40a8-917d-443d83c91c43%2Fc2db9ff1-6828-4ea1-b662-e3aaa1f63ba0%2Fev5666.jpg?table=block&id=41b75911-4017-8148-a6f1-eed1307bdb3d&spaceId=e623b4a9-34fe-40a8-917d-443d83c91c43&cache=v2"
+  ],
+  "3106": [
+-  "https://www.notion.so/image/https%3A%2F%2Fprod-files-secure.s3.us-west-2.amazonaws.com%2Fe623b4a9-34fe-40a8-917d-443d83c91c43%2Fbeaad5c3-b1fd-40b0-9c3c-db6444e079a9%2Fev3106.jpg?table=block&id=41f75911-4017-8141-a08f-cb01d569aaa9&spaceId=e623b4a9-34fe-40a8-917d-443d83c91c43&cache=v2",
+-  "https://n2007osakadensi-art.github.io/Kansai-event-guide/images/ev3106-2.svg"
++  "https://www.notion.so/image/https%3A%2F%2Fprod-files-secure.s3.us-west-2.amazonaws.com%2Fe623b4a9-34fe-40a8-917d-443d83c91c43%2Fbeaad5c3-b1fd-40b0-9c3c-db6444e079a9%2Fev3106.jpg?table=block&id=41f75911-4017-8141-a08f-cb01d569aaa9&spaceId=e623b4a9-34fe-40a8-917d-443d83c91c43&cache=v2"
+  ],
+  "3804": [
+   "https://n2007osakadensi-art.github.io/Kansai-event-guide/images/ev3804-1.svg",
+@@ -402,8 +392,7 @@
+   "https://n2007osakadensi-art.github.io/Kansai-event-guide/images/ev3804-4.svg"
+  ],
+  "8184": [
+-  "https://www.notion.so/image/https%3A%2F%2Fprod-files-secure.s3.us-west-2.amazonaws.com%2Fe623b4a9-34fe-40a8-917d-443d83c91c43%2F2864cd7d-986c-4074-a182-6be2a11c163b%2Fev8184.jpg?table=block&id=42075911-4017-8195-bbb8-fedc51b1c409&spaceId=e623b4a9-34fe-40a8-917d-443d83c91c43&cache=v2",
+-  "https://n2007osakadensi-art.github.io/Kansai-event-guide/images/ev8184-2.svg"
++  "https://www.notion.so/image/https%3A%2F%2Fprod-files-secure.s3.us-west-2.amazonaws.com%2Fe623b4a9-34fe-40a8-917d-443d83c91c43%2F2864cd7d-986c-4074-a182-6be2a11c163b%2Fev8184.jpg?table=block&id=42075911-4017-8195-bbb8-fedc51b1c409&spaceId=e623b4a9-34fe-40a8-917d-443d83c91c43&cache=v2"
+  ],
+  "7130": [
+   "https://www.notion.so/image/https%3A%2F%2Fprod-files-secure.s3.us-west-2.amazonaws.com%2Fe623b4a9-34fe-40a8-917d-443d83c91c43%2F7726e840-a7cf-4229-a8af-7d43013f5350%2Fev7130.jpg?table=block&id=41d75911-4017-81c6-9c88-cbc492b90b8c&spaceId=e623b4a9-34fe-40a8-917d-443d83c91c43&cache=v2",
+@@ -3403,14 +3392,6 @@
+   "https://n2007osakadensi-art.github.io/Kansai-event-guide/images/ev1303-3.svg",
+   "https://n2007osakadensi-art.github.io/Kansai-event-guide/images/ev1303-4.svg"
+  ],
+- "3633": [
+-  "",
+-  ""
+- ],
+- "1156": [
+-  "",
+-  ""
+- ],
+  "8589": [
+   "https://n2007osakadensi-art.github.io/Kansai-event-guide/images/ev8589-1.svg",
+   "https://n2007osakadensi-art.github.io/Kansai-event-guide/images/ev8589-2.svg"
+diff --git a/guide-docs/admin-login-review-2026-12-25.md b/guide-docs/admin-login-review-2026-12-25.md
+new file mode 100644
+index 00000000..a57f16b2
+--- /dev/null
++++ b/guide-docs/admin-login-review-2026-12-25.md
+@@ -0,0 +1,30 @@
++# 管理者モード・ログインの見直し（2026-12-25、Arena AI）
++
++## 依頼（Kota）
++「管理者モードでのログインが不具合、不安定になったようなので見直しを。そうしないと直接サイトで更新できません。」
++報告シンプトム: PWAで「ログイン中（同期OK）」と表示される。
++
++## 認証・管理経路の構造（コード調査で確定）
++- 管理者の有効化はGoogleログイン時の自動判定のみ（`noteAdminAccount()`：Googleメールのsha256が埋め込みハッシュと一致したら端末に `kg_admin_mode_v1=1` を保存）。パスフレーズ方式は2026-11-27廃止。
++- ヘッダー表示は `stateLabel()`（account.js）→ 従来は無条件に「ログイン中（同期ON）」「管理者モード（同期ON）」。
++- 実際の管理者認可は、編集送信時にGAS編集用ゲートウェイ（editor-config.js uploadEndpoint、kgSendPayloadNow）へ`idToken`を添付し、GAS側が本人か検証する方式（editor-config.js / editor.js submitter判定）。ゲートウェイ未認証なら「管理者の保存には Google ログイン（本人確認）が必要です」で送信自体が止まる（無言で適用されることはない）。
++- `kgCurrentIdToken()` は認証復元を最大16×500ms待つ。`kg_admin_mode_v1`が残っていれば待つが、待っても戻らない場合は空を返し、送信はブロックされる。
++- PWA（app.webmanifest display:standalone）では、Googleログインはポップアップ優先・失敗時リダイレクト自動切替（account.js）。実機で「最後まで進んでもログインにならない」事象が記録されており（同コメント）、ホーム画面アプリではGoogle側の制約で完了しないことがある。
++- 同期の実体は `udPullMerge()` 成功時のみ `markSynced()`（kg_last_sync_v1=現在刻）が呼ばれる。失敗時は noteCloudFail が `kg_last_cloud_err_v1={m,t}` を記録。syncPanelRender は最終同期時刻とエラーをパネルに表示するが、ヘッダー文言は反映していなかった（＝「表示は同期OKだが実際は失敗」という報告の主因）。
++
++## 今回入れた対応（最小・表示と診断の誠実化）
++1. ヘッダー文言を実態連動に（account.js stateLabel/syncHealth/syncVerdict）: エラー>成功の時は「同期エラー」、成功記録あり=「同期ON」（従来文言を維持）、記録なし=「未同期」。
++2. 管理者パネルに「管理者認識」行と「この端末の管理者認識を再確認する」ボタンを追加（adminRecheck()）。sha256照合と強制IDトークン取得で、管理者として認識されているかを画面に出す。誤認識（非管理者Google）なら印を解除し、再ログインで復帰する旨を表示。
++3. PWA（standalone）ではログインフォームに「ログインが完了しないことがある／ブラウザで開く／会員コードはアプリ内でも使える」旨のヒントを表示。
++4. SWシェル版数を v1277 に更新（index.html __kgShell と pwa-worker.js CACHE_NAME を一致。static_checks が検査）。
++5. OPERATIONS.md に変更履歴を追記。
++
++## 意図的に変えていない点
++- 管理者モードの仕組み（端末ローカルの印＋GASゲートウェイでの本人確認）は維持。ポップアップ優先・リダイレクト自動切替の既存ロジックも維持。
++- 会員コード経路・同期経路・送信経路・GASゲートウェイのコードは未変更。
++- `kg_admin_mode_v1` は従来どおりGoogleログアウトでは消えない（パネルの「管理者モードを解除する」でのみ消える）。今回の変更はその印の「見え方」と「自己確認手段」の追加のみ。
++
++## 検証 / 未検証
++- 検証済み（ローカル）: tools/regression/run.sh 全通過。Playwrightで: 管理者フラグのみの端末でヘッダーが「管理者モード（未同期）」、パネルの警告表示、再確認ボタン押下でGoogleログイン警告、pageerrors 0。デスクトップではPWAヒント非表示。
++- 未検証（Kota実機が必要）: PWA上でのGoogleログイン完了、管理者登録・修正の送信E2E、ヘッダー「同期エラー」表示の実感、他端末での再確認ボタン。
++- ゲートウェイの生存は確認済み: GET https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec → {"ok":true,...,"version":"kg-core 2026-12-20g"}（2026-12-25 確認。POSTは送信していない）。
+diff --git a/guide-docs/external-ai-submission.md b/guide-docs/external-ai-submission.md
+index 512b5ab9..6e7a6c70 100644
+--- a/guide-docs/external-ai-submission.md
++++ b/guide-docs/external-ai-submission.md
+@@ -2,6 +2,8 @@
+ 
+ 他のAI（Arena AI 等）が関西イベントガイドへ調査結果を提出するときの仕様です。提出は自動取り込みで処理され、**画像込みで掲載まで完結**します。完結できるかどうかは、提出の形で決まります。この仕様に沿わない提出は、処理側が探し直すため時間がかかるか、保留になります。
+ 
++> 2026-12-25 追記: 本仕様を含む統合運用ルール＋全ジャンル巡回台帳が **guide-docs/kansai-event-guide-arena-rules.md** にあります（添付 `kansai_event_guide_arena_rules.md` を実装確認のうえリポジトリ正本化したもの）。本ファイルと食い違う場合は arena-rules を正とすること。`[画像所有確認]` の「処理側での自動隔離」はリポジトリ同梱の取り込みGAS（`apps-script/kg-intake.gs` / `kg-core-2026-12-18j.gs`）には見当たらないため、提出側の義務として必ずマーカーを付けること（本番での隔離有無は運営者が確認するまで未確定）。
++
+ ## あなたの担当範囲（重要）
+ 
+ - あなたの担当は「調査」と、開催月で振り分けた提出先タブの「外部AI入力」タブへの入力までです。**ガイド本体への登録・画像の公開・シート同期は、Muse 側の自動取り込みが行います。あなたが実行する必要はありませんし、実行できないのが正常です**（Muse 側の環境は外部からは操作できません）
+diff --git a/guide-docs/image-audit-2026-12-25.md b/guide-docs/image-audit-2026-12-25.md
+new file mode 100644
+index 00000000..bec4cbca
+--- /dev/null
++++ b/guide-docs/image-audit-2026-12-25.md
+@@ -0,0 +1,122 @@
++# 画像監査レポート 2026-12-25 — アイテム3: 画像の差し違え・消失・枚数不備
++
++- 実施日: 2026-12-25（Arena AI）
++- 対象: 公開シート `events` / `events_images`（シートID 1oUuy1PvoQgNa5f1HoXqMHgLUfdPW_ctVNxyHih0cNbw）、サイト同梱 `assets/event-images.json`、`assets/event-image-fallbacks.json`、リポジトリ `images/`
++- **シートへの書き込みは一切行っていない**（読み出しのみ）。コード側の修正は同梱JSONの枝刈り1件のみ。
++- 結論: 実在しない参照（404）47件・影響イベント50件（うち予備URL生存を確認済みが23件）。シート側の「空文字パディングによる枚数不備」58イベント。差し違えの明確な1件（3010）。多くの「同一画像の使い回し」は系列公演の流用で問題なし。
++
++## 1. 監査方法と落とし穴
++
++`gviz/tq?tqx=out:csv` でのCSVエクスポートは、シート先頭約560行を**1行の連結レコードにまとめてしまう**出力バグがある（events_imagesで確認。先頭563個の `id/imageCount/imageUrls` がスペース区切りで1レコードになり、引用符内改行が消える）。通常のCSVパーサでは先頭ブロックが読めず「792行しか無い」と誤判定される。本監査は連結レコードを独自にデコードし直し、**全1,355行**を解析した（通常行792行＋連結の563行）。URL合計2,043本（イベント1件平均1.5枚）。
++
++死活確認は (1) curl HEAD（20秒）→ 000/403/405 は (2) ブラウザUA＋`Range: 0-0` のGETで再確認 → (3) `bang-dream.com`・`lovelive-anime.jp` の2件だけは (4) Playwright（実ブラウザ描画）で確認して200と確定。`403`は両方法とも403（ボット対策／署名URLの期限切れと判断）。全5,274＋454＝5,728 URLをチェックし、最終的に404確定17件・403確定29件の計46件＋再評価で47件。
++
++突合: events ↔ events_images ↔ 同梱 event-images.json ↔ event-image-fallbacks.json（予備URL25本を別途死活確認、2件404）。
++
++## 2. 発見事項
++
++### A. 参照先が実在しない（404） — 画像消失（延べ URL 17本）
++
++| # | イベントID | タイトル | 死んでいる参照 | 影響箇所 |
++|---|---|---|---|---|
++| 1 | 1248 | 第12回 ラーメンEXPO 第3幕(12/6) | `…/images/ev1248-2.svg`（GitHub Pages・本体リポジトリ images/ にも無し） | images |
++| 2 | 1250 | 同 第4幕(12/12) | `ev1250-2.svg` 同上 | images |
++| 3 | 3106 | 大阪リボン2026 | `ev3106-2.svg` 同上（**予備URLも2件とも404**・pbs.twimg.com） | images |
++| 4 | 5666 | 推し事.HepLive | `ev5666-2.svg` 同上 | images |
++| 5 | 6393 | アベコベルタ 古本市×古着市×レコード市 | `ev6393-2.svg` 同上 | images |
++| 6 | 6842 | 世界とつながる堺こどもフェス | `ev6842-3.svg` 同上 | images |
++| 7 | 8179 | あべのHoop eスポーツフェスティバル | `ev8179-2.svg` `ev8179-3.svg` `ev8179-4.svg` 同上 | images |
++| 8 | 8184 | CULMENI MUSIC PLAZA Vol.1 | `ev8184-2.svg` 同上 | images |
++| 9 | 884 | 第53回城東まつり | `ev884-3.svg` 同上 | images |
++| 10 | 13347 | 新体制始動記念公演 何かようかい〜2027 | `ev13321-1.svg` / `ev13321-2.svg`（削除済みイベント13321のファイル、images-2に存在） | images（200・生存。削除済み参照） |
++| 11 | 13799 | t.t.t.TIME CULTURE | `evig1220-ttt-time-culture-20261220-1.svg` `-2.svg`（images-2に存在せず） | imageUrl+images |
++| 12 | 13800 | 桜井市場〜ん | `evig1220-sakurai-ichiban-20270214-1.svg` images-2に存在せず | imageUrl+images |
++| 13 | 13801 | COLORFUL vol.29 | `evig1220-colorful-vol29-20270606-1.svg` images-2に存在せず | imageUrl+images |
++| 14 | 6339 | 草津クレアホール クリスマスコンサート2026 | `city.kusatsu.shiga.jp/…/202612Christmas.png` 市サイト404（12/20開催済みイベント） | imageUrl+images |
++| 15 | 13175 | 宝塚市異文化相互理解事業 田村太郎講演会 | `tifa.be/…田村太郎講演会….png?v=20261205144439` 404（予備 ev13175-1.svg は200・生存） | imageUrl |
++| 16 | 12984 | なんば光旅 | `ev4720-91.svg`（200・生存だがファイル名がid4720） | images・要確認扱い |
++
++※ 「確定404で生存しない」のは #1〜#9（GitHub Pages missing 11ファイル）、#11〜#15（jsDelivr 4ファイル、city.kusatsu 1ファイル、tifa.be 1ファイル）で計17 URL。#10・#16は実在する（200）ため一覧には参考として残した。
++※ #11（13799）は 2026-12-20 開催済み、#12（13800）は 2027-02-14、#13（13801）は 2026-06 らしい。いずれも画像が全滅している。
++
++### B. 403／署名切れ（ブラウザでも表示不可） — 実質的消失（31件）
++
++チケットサイト・Instagram・公式サイトの画像が、ブラウザ相当UAでも403を返す（ボット対策・署名付きURLの期限切れ・hotlink拒否）。イープラス系 `prcdn.freetls.fastly.net` は14件全て403。Instagram `scontent-*` は署名URLのため永続しない。CloudFront `d13rtcers002cb.cloudfront.net` 1件（コンテンツタイプXMLのエラー応答）。livepocket 5件・tsite 2件・wixstatic 2件・funky802 2件・tennoji-park 1件・sites.google 1件・lovelive-anime 1件（2026-12-25 確認時200、curl時のみ403）。
++
++影響イベント（主画像 imageUrl に403を含むもの）: 7376, 8417, 9090, 9091, 10321, 11379, 11772, 11839, 11840, 11842, 11843, 11844, 11847, 11889, 12414, 12519, 12734, 12735, 12860, 12980, 12993, 13021, 13055, 13126, 13652, 13857, 14012, 12860 — 計28イベント。
++ギャラリー枠のみに403を含むもの: 3415, 3416, 13510, 11768, 11769, 11770, 12414, 12517, 1458, 11863, 12519, 13021, 9090, 9091, 10321, 13126 など。
++
++**予備URL（event-image-fallbacks.json）の生存確認**: 記載23イベント全ての予備URLが200/206で生存（2026-12-25 確認）。**例外: 3106「大阪リボン2026」の予備2件（pbs.twimg.com）は404** — このイベントは本体・予備とも全滅。
++
++### C. 枚数不備（取り込み時の空白パディング） — 58イベント
++
++`events_images.imageUrls` に空文字 `""` が混入している行が58件（空URL 110個）。`imageCount` はこの空を含めて水増しされている（例: 12420 `count=6` は実質全滅、12421 `count=5` も全滅。6749 は実URL1枚のみで `count=4`）。
++
++対象ID（58）:
++```
++1372,5276,6749,7166,10163,11033,11800,11813,11814,11856,11861,11893,11912,11941,11995,
++11998,11999,12001,12017,12021,12025,12038,12039,12065,12105,12107,12143,12152,12157,
++12187,12197,12201,12215,12236,12239,12242,12244,12267,12268,12274,12275,12282,12283,
++12301,12315,12319,12341,12420,12421,12425,12448,12500,12524,12553,12618,12619,12641,13779
++```
++これらは「1枚以上はあるが取り込み時に失われた分がある」行であり、`imageCount`（＝サイトの話数表示にも使われる）を実枚数に直さず空を残すと、枚数と実表示がズレる。サイトはサーバ描画時に空URLを除外する（kgImgCleanList）ので表示は壊れないが、枚数は誤表示のまま。
++
++### D. 真の重複（同一URLが配列内に2回） — 4イベント
++
++10885, 11766（Notion同一URL各2回）, 11829, 11877（Driveサムネイル同一URL各2回）。いずれも `count=2`。
++
++### E. events ⇔ events_images の不整合
++
++- **5768 / 10373**（His ラブホリ系）: events_images は両方 `count=0`。events.imageUrl は 10373 → Notionのev5768.jpg（5768と同一ファイル）、**5768自身は imageUrl も images も空＝画像ゼロ**。10371も同一画像を共有（こちらは events_images に2件あり生存）。→ 5768にはフライヤーが出せない（要オペレータ確認）。
++- events.imageUrl 空だが events_images に画像あり（live）: 12065,12236,12239,12242,12268,12274,12275,12282,12283,12301,12315,12319,12329,12553,13229,13231,13495,13579,13633,13779（20件。表示はギャラリー先頭にフォールバックするので実害は軽微。ただしカード・予約系は先頭を使う設計なら要再確認）。
++- 削除済みイベントの events_images 残骸: 36 ID（3620,5182,5515,11797,11941,12017,12267,12425,12987,13017,13104,13107,13108,13426,13429,13430,13431,13432,13433,13435,13436,13437,13447,13516,13543,13559,13560,13596,13603,13612,13664,13670,13701,13702,13776,13822）。表示に影響なし。掃除は任意。
++
++### F. 差し違え疑い（画像が別イベントのもの）
++
++ほぼ全てが「系列公演（初日/千秋楽/部別/同一ツアー別会場）のフライヤー流用」で意図的と判断される（1256→1240, 3010等）。例外で要判断の1件:
++- **3010「フェスタ・ルーチェ in 和歌山マリーナシティ（10/31〜2027/2/14）」の2枚目** が `ev615-1.svg`（「白良浜シーサイドイルミネーション」＝別イベント）を参照。実在はする（200）が、掲載イベントと無関係の画像の可能性が高い。
++
++### G. そうではないもの
++- `imageCount` と URL配列長の不一致: 0件（XML崩れ・JSON破損なし）。
++- `events_images` のJSONの二重エスケープ: 検出せず（kgImgJsonBad未発火想定）。
++- 同一URLの複数イベント間共有: 36組。いずれも系列公演の流用（上表F参照）。
++
++## 3. 対応済み（コミット対象）
++
++- `assets/event-images.json`（サイト同梱のギャラリー事前データ）から、監査で確定した404の15件（GitHub Pages missing 11、jsDelivr evig1220 4）＋city.kusatsu／tifa.beの2つが**このファイルには不在**だったため、実際に除去されたのは15件（エントリ2件が空になったため削除）。json妥当性確認済み。
++- 予備URL（fallback）は変更していない（生存確認のみ）。
++
++## 4. 未対応・要オペレータ判断（シート書き込み・要承認）
++
++1. **58イベントの `imageUrls` から空文字を除去し、`imageCount` を実枚数へ直す**（C）。KONAMI実装だとこの修正だけで「枚数」表示が正しくなる。
++2. **404/403参照の差し替えまたは削除**（A/B）。特に:
++   - 13799 / 13800 / 13801（画像全滅・予備なし）— 公式告知ページのカバー画像取得→再ホスト（いつもの移行枠）が必要。
++   - 6339（市サイト404・予備なし）— 開催済み。次回開催に合わせた再取得を。
++   - 3106（予備も全滅）— 公式X/サイトから再取得が必要。
++   - 12984/13347（削除済みイベント13321のファイル参照）— 表示はされるが由緒不明。要差し替え判断。
++   - 403群（fastly/livepocket/tsite/wixstatic/funky802/cloudfront/sites.google）— 一次情報を保存→再ホスト。401はブラウザでも弾かれるので「壊れて見える」扱い。
++3. **5768（His ラブホリ1部）の画像付与**（E）。10373/10371と同一フライヤーを付与するか判断。
++4. **3010の2枚目の差し替え判断**（F）。ev615-1.svgは白良浜の別イベントの画像。
++5. **削除済みID 36件の events_images 残骸の掃除**（任意、E）。
++6. 20イベントの `events.imageUrl` 空欄（E）。ギャラリー先頭で表示されるので動作に実害はないが、表記上は埋めると揃う。
++
++## 5. 未検証・正直な注意点
++
++- ローカルプレビューでのカード/詳細表示の**目視確認は未実施**（404画像は onerror→予備URL→背後プレースホルダへ倒れる実装のため、表示は壊れないと想定されるが実機は未確認）。
++- Instagramの署名URL（3件）は期限切れのため、計測時点ではすでに死亡している可能性が高い（403）。
++- 403判定は「この環境から見えない」であり、運営者の環境では表示できる可能性のあるサイト（Referer検証等）も含まれる。ただし timeout系/XMLエラーは恒久的と判断した。
++- 本監査は data正本（シート）を変更していない。結論はデータの現状（2026-12-25時点）の読み出し結果。
++
++## 6. 数値サマリ
++
++| 指標 | 値 |
++|---|---|
++| events 総数 | 13,120 |
++| events_images 行数 | 1,355（先頭563行が連結レコードで来る→独自デコード） |
++| 同梱 event-images.json エントリ | 1,077 → 1,075（404の15URL除去） |
++| imageCount≠配列長 | 0件 |
++| 空文字パディング混入 | 58イベント / 110個 |
++| 真の重複URL（配列内） | 4イベント（10885/11766/11829/11877） |
++| 死活不通URL | 47本（404:17 / 403:30 / その他0） |
++| 死活不通で画像参照を持つliveイベント | 50件（予備URL生存23件、3106は予備も死亡） |
++| events_images内で別イベントIDのファイルを参照 | 12件（うち系列流用10件、3010のみ疑義） |
+diff --git a/guide-docs/kansai-event-guide-arena-rules.md b/guide-docs/kansai-event-guide-arena-rules.md
+new file mode 100644
+index 00000000..2106d865
+--- /dev/null
++++ b/guide-docs/kansai-event-guide-arena-rules.md
+@@ -0,0 +1,526 @@
++# 関西イベントガイド 外部AI（Arena AI等）共通運用ルール・全ジャンル一次情報巡回台帳
++
++最終更新: 2026-12-25（JST基準・恒久ルール＋全巡回網統合版）
++
++> このファイルは `kansai_event_guide_arena_rules.md`（添付版）をリポジトリ正本へ統合したものです。
++> **2026-12-25 実装確認の結果を反映しています（第4章・第6章・第8章・第10章・第13章）。**
++> 実装の実態と食い違う記述は、§13「実装対応マップ」に基づき修正済みです。
++
++**リポジトリ同梱物との対応（要確認）**: 本番コアは `kg-core-2026-12-18j.gs`（2026-12-25a へ更新）、
++簡易取り込みは `apps-script/kg-intake.gs`。どちらも本リポジトリにありますが、実際に本番の
++Apps Script プロジェクトへ何が貼られているかは運営者側のみが確認できます。
++
++別チャット・別アカウントの Arena AI（および Muse / Felo 等）が「関西イベントガイド公開データ」を**調べ漏れなく・多重なく・誤カテゴリなく**調査・登録・修正するための統合ルールブックです。第1〜10章は**恒久ルール・全ジャンル巡回網**、第11章は時点スナップショット（2026-12-25時点）です。
++
++## 1. 最上位の正本・ブック構成・時計ズレ防止
++
++* **単一正本スプレッドシート（全45タブ）**: `1oUuy1PvoQgNa5f1HoXqMHgLUfdPW_ctVNxyHih0cNbw`
++
++  * URL: `https://docs.google.com/spreadsheets/d/1oUuy1PvoQgNa5f1HoXqMHgLUfdPW_ctVNxyHih0cNbw/edit`
++
++* **画像保存先 Google Drive フォルダ**: `関西イベントガイド_高画質画像`（ID: `1jBIu-f1qWC47LeIoXGF_wCIY789Le8FV`）
++
++* **正本文書（GitHubリポジトリ）**: `n2007osakadensi-art/Kansai-event-guide`
++
++  * `guide-docs/external-ai-submission.md`
++
++  * `guide-docs/event-listing-rules.md`
++
++  * `guide-docs/research-and-categories.md`
++
++* **提出先タブの月別振分ルール**
++
++  * `2026-12以前` → `外部AI入力`
++
++  * `2027-01〜2027-10` → `外部AI入力_202701` 〜 `外部AI入力_202710`
++
++  * `2027-11以降` → `外部AI入力`（報告時に「月別タブ未用意のため外部AI入力へ提出」と明記）
++
++* **旧ブックの使用厳禁**: Google Drive 上にある別スプレッドシート（2026年12月・2027年01月・2027年02月の旧版）はすべて `【旧・使用停止】`。参照・書込ともに厳禁。
++
++* **基準日と時計ズレ防止（重要）**
++
++  * 指示文に特定日付を固定せず、必ず実行時点の日本時間（JST）を基準日・`S列（記入日時）` とする。
++
++  * 作業開始時に提出先タブの最新 `S列` と自セッションの時計を比較し、**食い違いがあれば提出せず停止して運営者（Kota）へ確認**する。
++
++  * Arena AI などセッション時計がズレやすい環境では、実行前に運営者からその回の基準日を上書き指定してもらう。
++
++* **AIごとの推奨役割分担**: 外部AIどうしは自動通信できないため、原則として **補助AI＝拾い漏れ調査・読み取り専用、メイン担当AI＝シート書込一本化** を推奨。直接書き込む場合も必ず本書の手順・4重ゲート（第7章）を通すこと。
++
++## 2. 絶対禁止事項（守らないと多重・破損が再発）
++
++1. **ブラインド追記（無確認の末尾追記）禁止**: `events`・`削除墓標`・提出先タブ（`外部AI入力*`）の既存行を確認せずに末尾へ追記しない（特にヨドバシカメラ マルチメディア梅田のような高密度会場で多重登録が多発した）。トークン上限等で `events` が読めない場合は、**シートへ書き込まずチャット報告のみに留める**。
++
++2. **`削除墓標` の復活禁止**: 手動削除されたイベント・ID、`削除墓標` の登録分は永久に復活・再提出しない。照合は ID だけでなく `日付 | 正規化会場 | 正規化タイトル/出演者` でも行う。
++
++3. **手動編集の上書き・消去禁止**: 運営者が手動更新した行・すでに入力済みのセルを勝手に上書き・クリア・二重登録しない。
++
++4. **勝手な情報作成（創作・推測）禁止**: 一次情報で確認できない時間・料金・出演者・タイムテーブル・注意事項を推測や文字数稼ぎで書かない。
++
++5. **既存 GAS 本番ファイルへの無断上書き禁止**: 既存の `QualityGate.gs` などを直接書き換えない。補助スクリプトを作る場合は **別ファイル・固有プレフィックス・`onOpen()` なし** とする。
++
++6. **対象ID空欄での `[上書き]` 禁止**: `P列` に `[上書き]` を書く場合、必ず `B列` に対象イベントIDを入れ、本体 `events` で**タイトル・開催日・会場の三点一致**を確認する。
++
++7. **非正規カテゴリの使用禁止**: `地下アイドル` など本番未登録のカテゴリ名・独自タグを `I列` に入れない（詳細は第5章）。
++
++## 3. 2段階ワークフロー＋5並列巡回体制（調べ漏れ防止）
++
++### 第1段階：初回完全登録
++
++* 一次情報から **正式タイトル・開催日・終了日・時刻ラベル・正本会場キー・会場補足・正規カテゴリ・料金・出演者・画像URL（フライヤー/TT/グッズ）・TT文字起こし・詳細・リンク分離・根拠URL** を一式完結させる。
++
++* **過去の掲載漏れ（遡及登録）**: すでに終了したイベントでも、掲載漏れが判明したらスキップせず、一次情報で確認できた範囲の事実をもとに登録する（不明な時刻・TTは空欄）。
++
++### 第2段階：事後発表・変更追従（`T-7日 / T-3日 / 前夜 / 当日朝`）
++
++* 出演者追加・変更・代演・個人休演（`V列`）・グループ辞退（`AK列`）・TT公開/改訂・物販/グッズ・中止/延期/振替/雨天判断を再巡回し、`[上書き]`（屋外の中止/延期/雨天は `スタンプ` タブも）で反映する。
++
++* **`V列`（欠席メンバー）の罠**: 空欄で上書き提出しても既存値が消えないことがあるため、解除・修正時は直接クリアして必ず読み戻す。
++
++### 5並列Pod（調べ漏れを構造的に防ぐ役割分割）
++
++大規模調査・週末確認・月末徹底調査では、以下5つの担当に漏れなく分解して調査する（書き込みは必ず親1つに集約）。
++
++* **Pod ①**: チケットサイト・女性地下アイドル・メンズアイドル・対バン・生誕祭・リリイベ・TT画像文字起こし
++
++* **Pod ②**: ライブハウス個別箱・関西6大イベンター・大型アリーナ/ドーム/Zepp・メジャー音楽・横断カレンダー
++
++* **Pod ③**: お笑い・寄席・吉本/松竹・舞台・ミュージカル・歌舞伎・大衆演劇（Wキャスト/昼夜/日替わりを分離）
++
++* **Pod ④**: 商業施設・レコード店・演歌/歌謡曲・公認ストリート・ダンス・学祭・食フェス/マルシェ・地域/寺社/自治体・プロレス13団体・公営競技10場
++
++* **Pod ⑤**: 気象・警報・中止/延期/欠席/辞退の即時検出、`N`/`Z`/`M`/`Q` リンク監査、画像差し違え/403監査、`保留`/重複監査
++
++### 掲載選定ルール（対象・除外）
++
++* **原則除外（運営者の明示指定がない限り登録しない）**: ただの講習のようなセミナー（講習会・説明会・講座のみ）、制作だけの体験イベント・ワークショップ（リース作り・スノードーム作り等）。
++
++* **積極掲載対象**: 餅つき・振る舞いぜんざい等の季節行事・振る舞い系・伝統/地域のお楽しみイベント、上記Pod ①〜④の関西6府県（大阪・兵庫・京都・滋賀・奈良・和歌山）全ジャンル。
++
++## 4. 列定義（全提出タブ `A:AK` 37列統一）
++
++`append` 範囲は必ず **`<タブ名>!A:AK`** を指定。**1回20件以内**（出演者30組超の長大対バン・サーキットを含む場合は `10〜15行単位` で分割 — Recitation制限・中断回避）。
++
++| 列 | ヘッダ名 | 入力ルール | 
++| ----- | ----- | ----- | 
++| A | 処理状況 | 新規提出時は**空欄**（GASが記入） | 
++| B | 対象イベントID | 既存修正・補完時のみ記入（三点一致必須）。新規は空欄 | 
++| C | イベント名 | **必須**。公式表記そのまま（全体の不要な括弧囲い禁止） | 
++| D | 開催日 | **必須**。`YYYY-MM-DD` 形式 | 
++| E | 終了日 | 複数日開催の場合のみ `YYYY-MM-DD` | 
++| F | 時刻ラベル | 開場・開演・終演など（1部/2部は行を分ける） | 
++| G | 会場 | **必須**。`venues` 正本キー1件のみ（`/` 連結禁止） | 
++| H | 会場補足 | 階・スペース名のみ（郵便番号・住所・別会場記載禁止） | 
++| I | カテゴリ | **必須**。登録済み正本カテゴリのみ（第5章参照） | 
++| J | 料金 | 簡潔表記（`1D別` / `別途1D(600円)` など） | 
++| K | 出演者 | 出演者名・グループ名 | 
++| L | 詳細・タイムテーブル | 一次情報のみ。専用項目重複・URL・内部メモ禁止（第6章参照） | 
++| M | チケットリンク | 販売・予約・申込ページのみ（TIGET/LivePocket/TicketDive/e+/ぴあ等） | 
++| N | 公式リンク | 公演・シリーズ・主催・ブランドの**公式サイトのみ**（無ければ空欄） | 
++| O | 画像URL | 直接 `http(s)` 画像URLのみ（複数枚は改行区切り・第8章参照） | 
++| P | 指摘・提案内容 | 既存ID修正は `[上書き]`、画像目視確認済みは `[画像所有確認]` | 
++| Q | 根拠URL | **必須**。一次情報URLのみ（まとめサイト不可） | 
++| R | 記入者 | AI名・作業識別子（例: `Arena` / `Gemini`） | 
++| S | 記入日時 | 実行時点の JST（例: `2026-12-25 14:40`） | 
++| T | 処理メモ | 新規提出時は**空欄**（GASが記入） | 
++| U | 出演メンバー | 個人出演メンバー・俳優・女優・日替わり/Wキャスト回別表記 | 
++| V | 欠席メンバー | **個人**の欠席者**氏名のみ**（備考・理由・グループ名禁止） | 
++| W | 主催者 | 主催団体・会社名 | 
++| X | 公式X | 公式Xの**アカウントURL**のみ（個別投稿URLは不可） | 
++| Y | 公式Instagram | 公式Instagramの**アカウントURL**のみ | 
++| Z | イベント詳細ページ | 個別イベントの公式詳細・告知記事ページのみ（チケットURL不可） | 
++| AA | 備考 | 専用項目に収まらない一次情報の補足のみ（内部メモ禁止） | 
++| AB | 視聴オプション | 配信情報がある場合のみ | 
++| AC | 主催公式サイト | 主催者の公式サイトURL | 
++| AD | 主催X | 主催者のXアカウントURL | 
++| AE | 主催Instagram | 主催者のInstagramアカウントURL | 
++| AF〜AJ | 判定列 | **常に空欄** | 
++| AK | 出演キャンセル | **グループ・アーティスト辞退**の**氏名のみ**（`V列` と混同禁止） |
++
++> **取り込みGASの対応状況（2026-12-25）**: 本番コア `kg-core-2026-12-18j.gs` は上記A〜AK相当の32列を読み取り、`events_details` へ `cancelledPerformers`(AK) を含む形で保存する。`AC 主催公式サイト` / `AD 主催X` / `AE 主催Instagram` は `organizerName`＋主催者プロフィール（`kgProfileUpsert_`）へ保存され、`events_details` に専用列は無い。`AF〜AJ`（判定列）は取込対象外。`apps-script/kg-intake.gs`（簡易版）も2026-12-25aで同32列を読み取るよう修正済み（events側はlinkX/linkInstagram/organizerName、details側は全項目）。 
++
++### リンク分離ルール（最重要）
++
++* **必須URLは `Q列（根拠URL）` のみ。**
++
++* **`N列（公式リンク / linkWeb）` に入れてはいけないもの**: 個別イベント詳細・告知記事（→`Z列`）、チケット販売ページ（→`M列`）、SNS個別投稿（→`Q列`）、SNSアカウント（→`X/Y列`）、ライブハウス・貸館会場トップHP（→`Q/Z列` のみ）。
++
++* **注意（GAS挙動・2026-12-25 実装確認）**: 本番コア（`kg-core-2026-12-18j.gs`）は `M列`/`N列`/`Z列` のURLを種類で機械分類する（`kgClassifyLinks_` / `kgSplitTicketUrls_`）。
++  * チケット販売として判定できない `M列` のURLは、`Z列（イベント詳細ページ）` へ、それも埋まっていれば `linkWeb` へ回る。
++  * `N列` にチケット販売URLが入っていた場合はチケット欄へ回り、`linkWeb` には X/Instagram アカウントURL・SNS投稿URLは入らない。
++  * つまり「N列空欄でMがそのままlinkWebへ入る」わけではないが、**N列を指定しないと意図しない欄へURLが寄る可能性がある**。公式サイトがある公演は必ず `N列` を指定するルールは有効（`apps-script/kg-intake.gs` 簡易版は `linkWeb = N列` のまま転記する）。
++
++* 既存IDで `N列` に個別URL等が混入していたら、三点一致確認後に `B列=既存ID` + `P列=[上書き]` で是正し、読み戻す。
++
++## 5. カテゴリ分類ガードレール（全件厳守）
++
++**「未登録タグを入れる → 本番フィルタから消える → 未掲載に見える → 多重登録される」** という連鎖が最大の故障原因。
++
++* **正本確認ルール**: 作業時は必ず本番スプレッドシートの **`kv` 内 `prefs.cats`（正本カテゴリ定義）** または **`events` / `ルール台帳` / 入力規則の許可リスト** に完全一致する値のみを使う。
++
++  * ※正本は過去時点で「14カテゴリ」〜「28種」と運用により参照先が異なる表現があるため、**勝手な記憶で数を決め打ちせず、迷ったらライブの `CategoryGuard.gs` `cgListRegisteredCategories()` 出力または `kv` / 入力規則を正本にする**。
++  * **2026-12-25 確認**: `CategoryGuard.gs` はこのリポジトリには未同梱（`apps-script/` にも存在しない）。ライブGASプロジェクト側のファイルであり、ローカルでは `kv` / 入力規則の参照を優先する。
++
++* **使用禁止の非正規ラベル例（絶対に入れない）**: `地下アイドル`、`音楽/舞台`、`ミニライブ・リリイベ`、`伝統芸能・神事関連`、`文学・ZINE即売会`、`一次創作同人誌即売会`
++
++* **基本分離ルール（必ず公式プロフィールで出演者属性を確認）**
++
++  * 女性アイドル（地下アイドル・対バン・リリイベ・定期公演・生誕祭含む） → **`アイドル`**（`地下アイドル` も `音楽` も禁止）
++
++  * 男性アイドル・ボーイズアイドル → **`メンズアイドル`**（`アイドル` 禁止）
++
++  * バンド・ソロシンガー・ボーカルグループ（例: `VELLE.J`） → **`音楽`**
++
++  * お笑い・寄席・落語 → **`お笑い`**
++
++  * 舞台・ミュージカル・歌舞伎・大衆演劇 → **`舞台`**
++
++  * 祭礼・十日戎・出初式・地域行事・餅つき → **`地域まつり`**
++
++  * スポーツ・プロレス・公営競技ゲスト → **`スポーツ`**
++
++  * 展示・展覧会 → **`展示・展覧会`**
++
++  * 商業施設・マルシェ・食フェス・ダンス・トーク・DJ・体験系 → 実シートの正本カテゴリ値に完全一致させる（例: `マルシェ`、`食フェス`、`ダンス`、`トークイベント`、`DJ`、`体験・ワークショップ`、`その他`）
++
++## 6. 詳細（`L列`）・備考（`AA列`）・料金（`J列`）品質基準
++
++* **専用項目の重複記載禁止**: `開催日`・`時刻`・`会場`・`料金`・`出演者`・`出演メンバー`・`欠席メンバー`・`主催者`・`SNS`・`URL` に記載できる内容は `L列`/`AA列` に重複記載しない（`【出演者】`・`【主催・制作】`・`【時間】`・`【開催日】`・`【会場】`・重複する `【料金詳細】`・`【ドリンク代】` は禁止）。
++
++* **ドリンク代**: `1D別` / `別途1D(600円)` など最小限の事実のみ。冗長文禁止。
++
++* **不要文・オウム返し・内部メモの完全削除**: 「〇〇で開催される『イベント名』。」、および「要確認」「一次情報で未確認」「まとめと相違」「詳細TTはTIGET記載」「出番順未発表」を詳細にも備考にも残さない。
++
++* **見出し・改行・TT分離**: `【見出し】\n本文` としセクション間は空行（`\n\n`）。TTは専用項目1か所にのみ記載し、複数日・ディナーショー複数部公演も日別/部別に分離する。
++
++* **上書き後の読み戻し**: 必ず本体 `description`・`備考` を実物確認し、古い文言が残っていないことまで確認する。
++
++* **タイムテーブルの構造化保存（2026-12-25 実装追加）**: `L列` に時刻で始まる行が3本以上ある場合、取り込みGASが `description` を `{"rows":[["18:30 - 19:30","○○"],...],"note":"..."}` という構造化JSONとして保存するようになった（`kgSplitDescriptionAndTimetable_` / `descriptionCellFor_`。本番コア `kg-core-2026-12-18j.gs` は2026-12-25aで移植、`apps-script/kg-intake.gs` も同規則）。
++  * `【タイムテーブル】` 見出し行は捨て、`【…】` 小見出しは以降の行の頭に `【…】` を付けて保存する（ステージ分割）。
++  * 時刻行が3本未満・パース不能な場合は**平文のまま**（フェイルクローズ。従来どおり表示されるだけ）。
++  * 既存公演の平文 `description` は遡及変換されない（表示側 v1278 の平文救済が代替）。
++  * JSON保存された行は、スマホ版の「タイムテーブル」表として描画される（サイト側 v1278）。
++
++## 7. 会場キー・サーキット正規化・書込前4重ゲート
++
++### 書込前4重ゲート（全件必須・GASも強制）
++
++> **2026-12-25 実装状況**: ゲート1の重複照合・ゲート2の三点照合・ゲート4のリンク分類・venues照合は、本番コア `kg-core-2026-12-18j.gs`（2026-12-15c/2026-12-18d以降）と簡易版 `apps-script/kg-intake.gs`（2026-12-25aで追加）でGAS側でも強制される。特に以下は保留になる: 対象ID照合NG（タイトルが似ておらず日付か会場も違う → 保留）、`[上書き]` を指定したのに対象IDが空 → 保留、対象IDが存在しない → 保留（新規登録へは流さない）。ただしゲート3（画像個別確認）の「目視」はGASでは機械化できないため、提出者のマーカー（`[画像所有確認]`）と監査に依存する。
++
++1. **3重重複照合**: (a) `events`、(b) `削除墓標`、(c) 同タブ・同バッチ内の `外部AI入力*`。同日・同一部のみ統合、継続別日や1部/2部は分ける。
++
++2. **三点一致（既存ID修正/補完時）**: `B列` のIDについて本体 `events` で **タイトル・開催日・会場** の一致を確認。**必須3列（`C/D/G`）は空欄にしない**。
++
++3. **画像個別確認**: タイトル・日付・会場が一致する公式直画像URLのみ（第8章）。
++
++4. **リンク分離＋`venues` 正本キー照合**: `N`/`Z`/`M`/`Q`/`X`/`Y` と代表会場キーを確認。
++
++### 代表的な `venues` 正本キー・注意点
++
++* `Live House ANIMA`（別名: `心斎橋ANIMA`）、`心斎橋SUNHALL`、`ロフトプラスワン ＷＥＳＴ`（**全角英字**に注意）、`梅田クラブクアトロ`、`梅田 Zeela`、`磔磔`、`KYOTO MOJO`、`GLION ARENA KOBE`、`大和工業アリーナ姫路`、`高津宮`（別名: `高津神社`）、`宇治市文化会館`（別名: `宇治市文化センター`）
++
++* **サーキット・複数会場公演**: `G列` に `/` 連結せず代表会場の正本キー1件のみ。他の参加会場は `H列` または `L列` へ記載。
++
++* **ホテル・サブ会場の事前照合**: ディナーショーのホテルやサブ店舗・地域施設は `venues` 未登録で `保留` になりやすい。勝手に別会場へ寄せず正式名称で提出する。
++
++* **提出後の保留ゼロ確認**: 書込後に `A列`・`T列` を読み戻し、`保留` があればその場で原因特定・是正（または運営者へ会場登録依頼）。
++
++## 8. 画像品質ゲート（`O列`）
++
++* **形式**: 直接 `http(s)` 画像URLのみ（複数枚は改行区切り、文章・注記禁止）。
++
++* **回避・禁止ドメイン（403 / notimage / 持ち越し多発）**:
++
++  * X / Twitter 投稿URL（直接画像ではない）
++
++  * `cdninstagram.com` / `scontent*`（403ブロック多発）
++
++  * `prcdn.freetls.fastly.net`（PR TIMES CDN・403多発）
++
++  * `d13rtcers002cb.cloudfront.net`（`notimage` 応答が発生）
++
++  * `vijon.jp`、`static.wixstatic.com`（再試行持ち越し要注意）
++
++* **優先ソース**: 公式サイト直画像、TicketDive / LivePocket / TIGET の直画像。
++
++* **`[画像所有確認]` ルール**: 画像そのものを目視して「タイトル・日付・会場」一致を確認できた時だけ `P列` に `[画像所有確認]` を付ける。
++  * **2026-12-25 実装確認**: リポジトリ同梱の GAS（`kg-core-2026-12-18j.gs` / `apps-script/kg-intake.gs`）には `[画像所有確認]` の有無で画像を隔離する処理は見つからない（画像URLは提出されたまま登録され、公演の登録は止まらない）。
++  * マーカー無し画像の自動隔離が本番で別途実装されているかは **運営者確認事項**。本ルールブックでは提出側の義務として有効。
++
++* **4シート同期の不変条件**: `events.imageUrl` = `events_lite.imageUrl` = `events_images[0]`、`imageCount` = `imageUrls` 長さ（空文字・重複URLゼロ）。
++
++## 9. 全ジャンル一次情報巡回台帳（URL付き・恒久チェックリスト）
++
++### A. チケットサイト・地下／メンズアイドル（Pod ①・強化版）
++
++* **主要チケットPF（関西絞り込み直URL）**
++
++  * TIGET（アイドルカテゴリ）: `https://tiget.net/events?categories=29`（主催ID例: `551971`, `248922`, `666463`, `1230991` ほか関西検索）
++
++  * LivePocket（大阪一覧／ファン・アイドル×ライブ）: `https://livepocket.jp/event/search?area=%E9%96%A2%E8%A5%BF&pref=%E5%A4%A7%E9%98%AA%E5%BA%9C` / `https://livepocket.jp/event/search?l_cat=%E3%83%95%E3%82%A1%E3%83%B3%E3%83%BB%E3%82%A2%E3%82%A4%E3%83%89%E3%83%AB&s_cat=%E3%83%A9%E3%82%A4%E3%83%96`
++
++  * TicketDive: `https://ticketdive.com/lp/faq`（個別イベント `ticketdive.com/event/...`・出演者ページ `ticketdive.com/artist/...` を定期巡回）
++
++  * イープラス（e+／大阪アイドル・心斎橋周辺・その他大阪）: `https://eplus.jp/sf/live/idol/osaka` / `https://eplus.jp/sf/live/idol/osaka/shinsaibashi` / `https://eplus.jp/sf/live/idol/osaka/others`
++
++  * ローチケ（近畿・北陸／大阪／兵庫）: `https://l-tike.com/kinki/` / `https://l-tike.com/osaka/` / `https://l-tike.com/hyogo/`
++
++  * FANYチケット（検索）: `https://ticket.fany.lol/search/event?k`（なんばグランド花月: `https://ngk.yoshimoto.co.jp/`）
++
++  * チケットぴあ（関西版WEB 音楽カレンダー）: `https://kansai.pia.co.jp/music_calendar/`
++
++  * 補助チケットPF（小規模主催・生誕祭・トーク等で併用）: PassMarket・Peatix・teket・ZAIKO・チケミー・CLOUD PASS
++
++* **地下アイドル・メンズアイドル・リリイベ強化チェック**
++
++  * **対象と分類徹底**: 女性アイドル（自力一次情報先行。**「関西地下アイドルカレンダー」はユーザー手動確認のため自動比較しない**）→ `アイドル`、男性/ボーイズアイドル → `メンズアイドル`、バンド/ソロ/ボーカルグループ → `音楽`
++
++  * ソフマップなんば店 イベントスケジュール: `https://www.sofmap.com/tenpo/?id=event&sid=schedule`（地下アイドル・グラビア・リリイベ定番）
++
++  * **取りこぼしやすい形態**: 無銭ライブ、1部/2部（別行分離）、対バン、生誕祭、卒業/解散、デビューライブ、定期公演、サーキット（`G列` は代表会場正本キー1件のみ）、主催定期シリーズ
++
++  * **3ステップ逆引き巡回**: ① チケットPFを「府県×アイドル／ライブ」日付順で走査 → ② 頻出箱（OSAKA MUSE・ESAKA MUSE・心斎橋SUNHALL・Live House ANIMA・BIGCAT・Music Club JANUS・FANJ twice・Yogibo META VALLEY・なんばMILULARI Delight・日本橋ポルックスシアター 等）で逆引き → ③ 出演者・主催の公式X／Instagramで **TT画像文字起こし・フライヤー・直前欠席（`V列`）・グループ辞退（`AK列`）** を確認
++
++  * **分割提出・画像保護**: 出演者30組超の長大対バンを含む場合は `10〜15行単位` で分割提出し、TicketDive / LivePocket / TIGET の直画像優先（`cdninstagram.com` / `d13rtcers002cb.cloudfront.net` 回避）
++
++### B. 横断カレンダー・関西6大イベンター・大型アリーナ・ライブハウス（Pod ②）
++
++* **発見補助の横断カレンダー**（※必ず一次情報で裏取り）
++
++  * ハコヨル: `https://hakoyoru.jp/`
++
++  * バス比較なび関西: `https://www.bushikaku.net/expedition/concert/shows/all/region-kansai/`
++
++  * ぴあ関西版WEB 音楽カレンダー: `https://kansai.pia.co.jp/music_calendar/`
++
++  * LiveFans: `https://www.livefans.jp/`
++
++* **関西イベンター**
++
++  * キョードー大阪: `https://kyodo-osaka.co.jp/calendar/`
++
++  * サウンドクリエーター: `https://www.sound-c.co.jp/schedule/`
++
++  * 清水音泉: `https://www.shimizuonsen.com/schedule`
++
++  * GREENS: `https://www.greens-corp.co.jp/schedule/`
++
++  * 夢番地: `https://www.yumebanchi.jp/`
++
++  * Now West 1: `https://www.eonet.ne.jp/~nw1/`（X: `@NW1news`）
++
++* **大型アリーナ・ドーム・Zepp**
++
++  * 大阪城ホール: `https://www.osaka-johall.com/event/`
++
++  * 京セラドーム大阪: `https://www.kyoceradome-osaka.jp/schedule/?cat=concert`
++
++  * GLION ARENA KOBE / TOTTEI: `https://www.totteikobe.jp/event`
++
++  * 大和工業アリーナ姫路（ひめじスーパーアリーナ）: `https://shisetsu.mizuno.jp/m-7630` / 行事予定 `https://shisetsu.mizuno.jp/m-7630/sports-schedule`
++
++  * Zepp Namba: `https://www.zepp.co.jp/hall/namba/schedule/`
++
++  * Zepp Osaka Bayside / なんばHatch 各公式
++
++* **中規模〜老舗ライブハウス**: 梅田CLUB QUATTRO、BIGCAT、梅田Zeela、京都磔磔、京都MOJO、KYOTO MUSE、心斎橋ANIMA / DROP / FANJ / JANUS / Pangea / SUNHALL、十三GABU、神戸太陽と虎、日本橋ポルックスシアター ほか各公式
++
++### C. お笑い・寄席・舞台・ミュージカル・大衆演劇（Pod ③）
++
++* **お笑い・寄席**: 吉本興業（NGK・YES THEATER・よしもと漫才劇場・吉本新喜劇・COOL JAPAN PARK OSAKA・FANY・住みます芸人営業）、松竹芸能（心斎橋角座）、天満天神繁昌亭、神戸新開地・喜楽館、楽屋A、舞台袖
++
++* **舞台・ミュージカル**: CoRich舞台芸術！、GETTIIS、カンフェティ、関西えんげきサイト、ごふくいちばん、ローチケ、梅田芸術劇場、新歌舞伎座、シアターセブン、扇町ミュージアムキューブ、近鉄アート館・SPACE9
++
++* **大衆演劇**: `0481.jp`、かんげき（`e-kangeki.net`）、`5291ban.com`、羅い舞座
++
++### D. ダンス（バトル・コンテスト・ショーケース・商業施設ダンス）（Pod ④）
++
++* **ストリートダンス・バトル／コンテスト公式**
++
++  * ENTER THE STAGE（イベント一覧）: `https://et-stage.net/eventList.php`（トップ: `https://et-stage.net/`）
++
++  * DANCE DELIGHT / ADHIP（公式イベント情報）: `https://www.dancedelight.net/event/`（トップ: `https://www.dancedelight.net/`）
++
++  * OFFICIAL BATTLE（大阪予選等）: `https://officialbattle.jp/`
++
++  * 発見補助まとめ（※一次情報で裏取り必須）: `https://xn--u8jxcf8n9cqkma.com/june`（個別月別ページ参考）
++
++* **検索必須のサブジャンル**: K-POPランダムダンス（商業施設・公園開催含む）、キッズ/高校/大学ダンスコンテスト・公演、よさこい・踊り祭り、商業施設ダンスカップ、ユニドル（UNIDOL）
++
++### E. 食フェス・マルシェ・公園・屋外会場（Pod ④）
++
++* **公園・大規模屋外会場の公式イベント一覧**
++
++  * 大阪市「みどりの都市・大阪 ONLINE」（鶴見緑地・うめきた公園・扇町公園・大阪城公園・難波宮跡公園・天王寺公園・長居公園・咲くやこの花館を一括網羅）: `https://parksgreenery.city.osaka.lg.jp/event/`
++
++  * 万博記念公園 公式: `https://www.expo70-park.jp/`（発見補助: `https://osakaschedule.jp/?area_hashtag=%E4%B8%87%E5%8D%9A%E8%A8%98%E5%BF%B5%E5%85%AC%E5%9C%92`）
++
++* **発見補助の食フェス・マルシェ一覧**（※必ず主催・会場の一次情報で裏取り）
++
++  * ウォーカープラス 関西のグルメ・フードフェス: `https://www.walkerplus.com/event_list/ar0700/eg0117/`
++
++  * いこーよ 関西グルメフェス: `https://iko-yo.net/events?region_ids%5B%5D=5&tags%5B%5D=%E3%82%B0%E3%83%AB%E3%83%A1%E3%83%95%E3%82%A7%E3%82%B9%E3%83%BB%E3%83%95%E3%83%BC%E3%83%89%E3%83%95%E3%82%A7%E3%82%B9`
++
++  * グルメ情報局 関西イベント: `https://gourmet-kyoku.com/category/kansai/event-kansai/`
++
++* **巡回必須の定番食フェス・マルシェ**: ラーメンEXPO・カレーEXPO・パンのフェス・肉フェス/餃子フェス・キッチンカーフェス・蚤の市・クラフトマルシェ・朝市・ファーマーズマーケット（※制作だけの体験ワークショップは原則除外）
++
++### F. 地域イベント・6府県公式観光・自治体・寺社祭礼（Pod ④）
++
++* **公式観光・行政のイベント一覧**
++
++  * 大阪観光公式ガイド OSAKA-INFO: `https://osaka-info.jp/`
++
++  * 【京都市公式】京都観光Navi イベント情報: `https://ja.kyoto.travel/event/`
++
++  * 奈良県観光公式 あをによし なら旅ネット イベント・体験: `https://yamatoji.nara-kankou.or.jp/003events/`
++
++  * Feel KOBE 公式: `https://www.feel-kobe.jp/`（個別例: `https://www.feel-kobe.jp/event/38838/`）
++
++  * 近畿経済産業局 地域ブランドPRイベント一覧: `https://www.kansai.meti.go.jp/2kokusai/tiiki_brand/tiiki_brand_eventPRlist.html`
++
++  * 兵庫・滋賀・和歌山は各府県・市町村の公式観光サイト・自治体 `lg.jp` を都度確認（URL未検証のサイトは推測で書かない）
++
++* **積極掲載する地域行事**: 消防出初式、十日戎・えびす祭・初詣関連神事、商店街・商工まつり、地域お祭り、季節の餅つき・振る舞いぜんざい、学祭（学園祭）・地域振興フェス
++
++### G. 商業施設・レコード店・演歌・公認ストリート（Pod ④）
++
++* **レコード店**
++
++  * HMV一覧: `https://www.hmv.co.jp/store/event/`（NAMBA `bsb`・三宮オーパ `san`・西宮ガーデンズ `nis`・天王寺ミオ。※イオンモール伊丹は閉店済みで除外）
++
++  * タワーレコード（一覧閲覧不可時の代替）: `site:tower.jp/store/event/YYYY/MM/` ＋関西11店舗名＋店舗公式X・レーベル公式X
++
++  * ヴィレッジヴァンガード、ディスクピア日本橋、ディスクユニオン大阪、TSUTAYA
++
++* **商業施設・障害時の代替巡回ルート**
++
++  * ヨドバシ梅田: `https://www.yodobashi.com/ec/store/0081/`（超高密度のため重複照合を特に厳重実施）
++
++  * 明石T3テラス: `https://at3t.jp/`
++
++  * イオンモール各店、ららぽーと各店、アリオ各店、キューズモール各店、阪急西宮ガーデンズ
++
++  * **阪急三番街（障害時の代替）**: TOKK（`site:tokk-kansai.jp "阪急三番街"`）、PR TIMES `5179`（`site:prtimes.jp "阪急三番街"`）、Osaka Style、阪急阪神HDリリース、個別URL直引き、`bookeventnavi.com`、`livepocket.jp`、出演芸人SNS
++
++  * 主催シリーズ検索（例: `ATLANTIS MUSIC FESTA` 等の定期主催イベント）
++
++* **演歌・歌謡曲（固定巡回）**: Viva-Kansai（`https://viva-kansai.com/kayoshinpo/enka-schedule.html`）、ミヤコ瓢箪山店（`https://viva-kansai.com/miyako/`）、イズミヤSC各店（変更・中止はレコード会社・アーティスト公式で裏取り）
++
++* **シンガー・公認ストリート**: `MUSIC BUSKER`、`KOBEまちなかパフォーマンス`、清水久美子（★STARS）&生徒（`https://www.kmsrecords.co.jp/stars/live.html`）
++
++### H. 即売会・サブカル・プロレス13団体・公営競技10場（Pod ④）
++
++* **即売会・アート／クラフト**
++
++  * 赤ブーブー通信社: `https://www.akaboo.jp/event/item/20207446.html`（ほか同ドメインの関西開催一覧）
++
++  * 文学フリマ京都11: `https://bunfree.net/event/kyoto11/`
++
++  * 関西コミティア: `https://www.k-comitia.com/`
++
++  * アート＆てづくりバザール（てづバ）: `https://www.tv-osaka.co.jp/event/makingbazaar/`
++
++  * ※ `I列` は `文学・ZINE即売会` / `一次創作同人誌即売会` 等の非正規カテゴリを使用禁止（本番正本カテゴリに統一）
++
++* **プロレス（関西開催・全13団体巡回対象）**
++
++  * DRAGONGATE: `https://www.gaora.co.jp/dragongate/release/tour.html`
++
++  * STARDOM: `https://wwr-stardom.com/schedule/20270228_osaka/`
++
++  * その他主要団体公式（新日本・全日本・NOAH・DDT・大阪プロレス・大日本・GLEAT・東京女子・マリーゴールド 等）
++
++* **公営競技（関西10場・イベント／ゲストステージ）**
++
++  * JRA（阪神・京都）: `https://www.jra.go.jp/news/202612/121205.html`（各開催週のニュース・イベント案内）
++
++  * 地方競馬（園田・姫路）、ボートレース（住之江・尼崎・びわこ）、競輪（和歌山・岸和田・奈良）の公式イベント欄
++
++### I. 気象・欠席/中止・SNSブラインドスポット（Pod ⑤）
++
++* **気象・`スタンプ` タブ**: 気象庁・tenki.jp・ウェザーニュースで当日・週末の予報・警報を確認。**屋外イベントのみ**公式の中止・延期・雨天判断に合わせて `スタンプ`（`eventId | stamp | updatedAt`）を更新する（屋内には付けない・確定発表前の先行付与禁止）。
++
++* **SNSブラインドスポット**: 非X一次情報（チケットサイト・会場・公式サイト・`lg.jp`）で先に裏取りし、X上でしか取れない当日欠席・TT画像・フライヤーは「SNS未確認箇所」として具体的に切り出して報告する。
++
++## 10. 原因分類軸・システム運用ルール（継続改善用）
++
++* **誤り・漏れの固定分類軸**: `情報源漏れ` / `表記・別名` / `会場キー` / `画像` / `必須不足` / `多重` / `日付・時刻` / `カテゴリ` / `配線・キャッシュ不整合`
++
++* **セル数上限の衛生管理**: 2026-12-25に `CellUsageCheck.gs` の `cuTrimEmptyTrailingCells()` で **17,709,453セル** を解放済みとの**運営者報告**（`2,287,912 / 20,000,000 = 11.4%`）。月1回程度の `cuReportCellUsage()` 実行を推奨。
++  * **2026-12-25 確認**: `CellUsageCheck.gs` はこのリポジトリには未同梱（ローカル検証不可。上記は運営者報告に基づく記録）。
++
++* **`kv` タブの分割保存仕様（正常）**: 1セル50,000文字制限のため、長大JSON（行2ユーザーデータ、行6モバイル連携、行10 `kg_admin_pendings`）は **45,000文字ごとに `B列`＋`D列以降` へ分割保存**されている（`C列` は `updatedAt`）。`B列` だけ見てJSON破損と誤認しないこと。
++
++* **大型タブの全読み回避**: `events`・`events_lite`・`events_details`（各13,400〜13,800行）を1回のAI読み取りで全行取得するとトークン上限（約104万トークン）を超過する。AIからは月別入力タブ（`外部AI入力_202701` 等）や末尾数行・`スタンプ`・`更新履歴` 末尾などの軽量範囲のみ読むこと。
++
++## 11. 時点スナップショット（2026-12-25 14:40 JST 時点・随時更新）
++
++> 以下は**運営者報告に基づく記録**であり、ローカルからは実シートを書き込めないため個々の行は未検証。行動する前に必ず本番シートを読んで確認すること。
++
++* **2027年 主要会場の休館・移転（誤掲載防止）**
++
++  * 大阪城ホール: `2027-01-12〜2027-03-10` 大規模改修休館
++
++  * 大阪松竹座: 2026年5月閉館 → 壽 初春歌舞伎特別公演（`1/9〜24`）は **新歌舞伎座（上本町）** へ移行
++
++  * 京都南座: 2027年1月は忍劇「NARUTO」準備のため休館
++
++* **実例（再発防止教材）**
++
++  * 表記揺れ多重: `id 5768`（`1部His ラブホリ`）vs `id 14040`（`12/28(月)<無銭>１部His ラブホリ`）
++
++  * ID不一致ブロック: `B287=12486` を今宮戎として提出したが本体は別公演（`ラピスファミリー合唱団コンサート`）でGASが保護停止
++
++  * 解消済み: `外部AI入力_202701` 行224（`id 13377` 三番街のお正月）は `A224`/`T224` クリア後に `変更上書き済み` で完了
++
++* **残対応・続報待ち**
++
++  * `外部AI入力_202701` 行282（`大阪梅田駅` 未登録で `保留`）、行286（`南市恵毘須神社` 未登録で `保留`）、行287（今宮戎の正しいID確認待ち）
++
++  * `外部AI入力_202701` 行46（`文学・ZINE即売会`）・行52（`一次創作同人誌即売会`）の非正規カテゴリ残存（運営者判断待ち・勝手に変更しない）
++
++  * `外部AI入力_202701` 行225〜226（ヨドバシ梅田 新春よしもと 1/1・1/3）: `[画像所有確認]` なしで画像各1枚隔離中
++
++  * 続報待ち: 西宮神社2027年福男要項・県警規制図、今宮戎2027年宝恵駕行列時刻、舞台『ずらかるやつら』大阪公演（`2027-01-21〜25`）の実施可否
++
++## 12. そのまま Arena AI に渡せる冒頭プロンプト
++
++```
++あなたは「関西イベントガイド公開データ」の運用担当AIです。
++作業前に添付の「kansai-event-guide-arena-rules.md」をすべて適用してください。
++
++【対象ブック（単一正本）】
++ID: 1oUuy1PvoQgNa5f1HoXqMHgLUfdPW_ctVNxyHih0cNbw
++提出先: 2026-12以前は「外部AI入力」、2027-01〜10は「外部AI入力_YYYYMM」、範囲は必ず A:AK（37列・1回20件以内／長大対バンは10〜15行）
++
++【絶対厳守】
++1. 実行時の日本時間（JST）を基準日にし、提出先タブの最新S列と食い違う場合は停止して確認する。
++2. 5並列Pod（①チケット/アイドル ②イベンター/箱/アリーナ ③お笑い/舞台/大衆演劇 ④商業施設/レコ店/演歌/地域/スポーツ ⑤気象/欠席/監査）と第9章URL台帳を使い、調べ漏れを防ぐ。
++3. events・削除墓標・同一タブ既存行を確認せずに追記しない（読めない場合は書込せずチャット報告のみ）。
++4. 手動編集・既存ID・削除墓標を壊さない。既存修正（[上書き]）はB列ID＋三点一致（タイトル/日付/会場）必須、C/D/G列を空欄にしない。
++5. カテゴリ（I列）は本番正本のみ。「地下アイドル」等の未登録名は絶対禁止（アイドル／メンズアイドル／音楽を分離）。
++6. N列（公式リンク）にイベント個別URL・チケット・SNS・会場HPを入れない（個別の公式詳細はZ列、チケットはM列、必須根拠はQ列）。N列空欄でM列が流れないよう公式サイトがある公演は必ずN列を指定。
++7. 一次情報で確認できない情報を創作しない。L列/AA列に専用項目重複・URL・内部メモを残さない。過去の掲載漏れも遡及登録する（講習のみ・制作のみは除外）。
++8. 画像URL（O列）は直画像のみ（X/IG/PR TIMES CDN/cloudfront等を避ける）。目視一致時のみ [画像所有確認] を付ける。
++9. 今回の基準日: [ここにYYYY-MM-DDを記入]
++10. 今回の依頼内容: [ここに調査または確認タスクを記入]
++
++
++```
++
++## 13. 実装対応マップ（2026-12-25 実装確認。迷ったらここを見る）
++
++| 領域 | ファイル | 状態・注意 |
++|---|---|---|
++| 本番コア（取り込み・編集・画像保全・月別タブ・三点照合・32列取込・リンク分類・詳細不備） | `kg-core-2026-12-18j.gs` | **2026-12-25aで更新**（TT平文{rows,note}化を取り込み2か所へ移植）。本番への反映は運営者の貼り替え作業 |
++| 簡易取り込み（検証・モック） | `apps-script/kg-intake.gs` | **2026-12-25aで更新**（32列取込・三点照合・[上書き]対象IDガード・TT{rows,note}化。モック `tools/qa/kg-intake-simulate-tt.js` でA〜Iシナリオ検証済み） |
++| タイムテーブル構造化の規則 | 上記両ファイル＋`index.html` `parseDescRaw_` | 3本以上の時刻行で{rows,note}化、3本未満は平文（フェイルクローズ） |
++| `CellUsageCheck.gs`（セル削減） | 未同梱 | 運営者がライブGASで実行・報告 |
++| `CategoryGuard.gs`（カテゴリ正本） | 未同梱 | ライブGAS側。迷ったら `kv` / 入力規則を参照 |
++| `QualityGate.gs`（既存本番ファイル） | 未同梱 | 無断書き換え禁止 |
++| 月別入力タブ（`外部AI入力_202701` 等） | kg-core | `kgMonthlyTabsEnabled=1` で有効化（既定: 本体登録） |
++| `[画像所有確認]` 隔離 | 未実装（両ファイルとも） | 運営者確認事項。提出側で必ずマーカーを付ける |
++| 既存の平文TT（description）の遡及変換 | しない（設計） | 表示側 v1278 の平文救済が代替 |
++| GAS/Apps Script の本番デプロイ | 運営者作業 | この環境からは push/paste 不可。`kansai-deploy-v1278/DEPLOY.md` 参照 |
+diff --git a/index.html b/index.html
+index b63c6aa4..6a2e8997 100644
+--- a/index.html
++++ b/index.html
+@@ -3416,7 +3416,7 @@
+   var KEY='kg_boot_guard_v1';
+   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
+   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
+-  window.__kgShell='v1280';
++  window.__kgShell='v1285';
+   /* KG-RESUME-COORDINATOR-BEGIN */
+   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
+      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
+@@ -5669,19 +5669,53 @@ function parseDescRaw_(desc){
+     if(salvRows.length||noteM) return (typeof kgNormalizeDescDup==="function"?kgNormalizeDescDup({rows:salvRows, note:noteM?noteM[1].replace(/\\n/g,"\n"):""}):{rows:salvRows,note:noteM?noteM[1].replace(/\\n/g,"\n"):""});
+     return null;
+   }
+-  /* 平文詳細の中のタイムテーブル行（例: ・16:30-16:50 名前（並行 16:55-17:55 A））を
+-     表として表示する（2026-12-16 Kota指摘: ギガソニmini in 大阪のTTが崩れて見えた。
+-     仮表示で重ねた平文TTがそのまま文章表示になっていた） */
+-  var lines=s.split(/\r?\n/), rows=[], rest=[], inTt=false;
++  /* 平文詳細の中のタイムテーブル行を表として表示する（2026-12-16 ギガソニmini指摘 →
++     2026-12-25 v1277 強化）。外部AI（Muse/Gemini等）の提出は「詳細・タイムテーブル」欄へ
++     自由文で書かれるため、次の形を拾う:
++       - 【タイムテーブル】配下の時刻行（従来: レンジ必須 → 開始のみも可に拡張）
++       - 見出しの有無にかかわらず、時刻で始まる行が3本以上あればタイムテーブルとみなす
++     時刻は HH:MM（全角コロン可・29時台まで）、行頭の箇条書き（・-–*、"(1)""1." 形式）は無視。
++     【…】行はステージ小見出しとして、以降の行の先頭に【ステージ名】を付けて merged 形式にする
++     （スマホの「現在の出番」はこの prefix を手がかりにステージ分けする）。
++     日付行（2026-11-18 …）やアクセス行は時刻で始まらないので拾わない。
++     3本に満たない時は従来どおり文章表示に戻す（誤って表にしない）。 */
++  var lines=s.split(/\r?\n/), rest=[];
++  var reTtHead=/^【\s*タイムテーブル/;
++  var reAnyHead=/^【.+】$/;
++  var reBullet=/^[・\-–—*･•\s　]*(?:[(（]?\d{1,2}[)）]?[.)、])?\s*/;
++  var reRange=/^(\d{1,2})[:：](\d{2})\s*[〜～~\-－–—]\s*(\d{1,2})[:：](\d{2})[\s　]*(?:[・\-–—:：]\s*)*(\S.*)$/;
++  var reSingle=/^(\d{1,2})[:：](\d{2})[\s　]*(?:[・\-–—:：]\s*)*(\S.*)$/;
++  var cand=[], curStage='';
+   lines.forEach(function(line){
+     var t=line.trim();
+-    if(/^【タイムテーブル/.test(t)){ inTt=true; return; }
+-    if(inTt && /^【.+】/.test(t)) inTt=false;
+-    var m=inTt? t.match(/^[・\-\s]*(\d{1,2})[:：](\d{2})\s*[〜～~\-－–—]\s*(\d{1,2})[:：](\d{2})[\s　]+(.+)$/) : null;
+-    if(m){ rows.push([m[1]+":"+m[2]+" - "+m[3]+":"+m[4], m[5].trim()]); return; }
+-    rest.push(line);
++    if(reTtHead.test(t)){ cand.push({stage:true, line:t}); return; }
++    var body=t.replace(reBullet,'');
++    if(reAnyHead.test(t)){
++      /* 【タイムテーブル】で始まる行は既に拾った。それ以外の【…】はステージ小見出しとして扱う */
++      var sm=/^【(.{1,40}?)】$/.exec(t);
++      curStage=sm? sm[1].trim() : '';
++      cand.push({stageLine:true});
++      return;
++    }
++    var m=body.match(reRange)||body.match(reSingle), timeCell=null, act=null;
++    if(m){
++      var h1=parseInt(m[1],10), m1=parseInt(m[2],10);
++      if(h1>29||m1>59){ cand.push({plain:line}); return; }
++      if(m.length===6){ var h2=parseInt(m[3],10), m2=parseInt(m[4],10); if(h2>29||m2>59){ cand.push({plain:line}); return; } timeCell=m[1]+':'+m[2]+' - '+m[3]+':'+m[4]; act=m[5]; }
++      else { timeCell=m[1]+':'+m[2]; act=m[3]; }
++      act=String(act||'').trim();
++      if(!act){ rest.push(line); return; }
++      var prefix=curStage? '【'+curStage+'】' : '';
++      cand.push({row:[timeCell, prefix+act]});
++      return;
++    }
++    cand.push({plain:line});
+   });
++  var rows=cand.filter(function(c){ return c.row; }).map(function(c){ return c.row; });
++  cand.forEach(function(c){ if(c.plain!=null) rest.push(c.plain); });
+   if(rows.length>=3) return (typeof kgNormalizeDescDup==="function"?kgNormalizeDescDup({rows:rows, note:rest.join("\n").trim()}):{rows:rows, note:rest.join("\n").trim()});
++  /* 3本に満たない: 従来と同じく文章表示（restに全行を戻す） */
++  rest=lines.slice();
+   return null;
+ }
+ /* v1226: 同じ説明文のJSON解析・重複正規化を繰り返さない。
+@@ -17462,13 +17496,34 @@ function kgCmapRouteStages(ev){
+   day.forEach(function(e2){ addV(e2.venue); (e2.venuesList||[]).forEach(addV); });
+   return out;
+ }
++/* 詳細の「会場」一覧・周回ルート地図に出してよいステージ名かを判定する（v1285）。
++   description.stages の name は「一部」「Aブロック」「12月19日（土）」のような
++   タイムテーブル区切りであることが多く、会場ではない。stage.venue が入っている
++   ときはデータ上の会場指定なのでそのまま使い、name だけのときは
++   会場DB・主会場/追加会場と同一施設のときか、会場名らしい接尾辞があるときだけ採用する */
++function kgStageVenueCandidate(ev, st){
++  var explicit=String((st&&st.venue)||"").trim();
++  if(explicit) return explicit;
++  var nm=String((st&&st.name)||"").trim(); if(!nm) return "";
++  var list=[ev&&ev.venue].concat((ev&&ev.venuesList)||[]).filter(Boolean);
++  for(var i=0;i<list.length;i++){
++    if(sameVenueFacility(nm, list[i]) || nm.indexOf(list[i])>=0) return list[i];
++  }
++  var probe=nm;
++  if(/^(第?\s*[0-9０-９]+\s*部|第?\s*[一二三四五六七八九十]+\s*部|第?\s*[A-Za-zＡ-Ｚａ-ｚ]+\s*ブロック|前半|後半|特典会|物販|休憩|転換|MC|司会)$/i.test(probe)) return "";
++  if(/^(\d{4}[-\/年])?\d{1,2}(月|[-\/.])\d{1,2}日?/.test(probe)) return "";
++  if(/^TIMETABLE$/i.test(probe) || /^(タイムテーブル|出演|ステージ|エントランス)$/.test(probe)) return "";
++  if(venueProfileFor(probe) || venueProfileFor(stripVenueSuffix(probe))) return probe;
++  if(probe.length>=4 && /会場|ホール|公園|広場|スタジアム|アリーナ|ドーム|劇場|シアター|タワー|スクエア|ストア|モール|タウン|ハイハイタウン|センター/.test(probe)) return probe;
++  return "";
++}
+ function kgEventVenueNames(ev){
+   var out=[], seen={};
+   function add(nm){ nm=String(nm||"").trim(); var k=nm.replace(/[（(][^）)]*[）)]\s*$/,"").replace(/[\s　]/g,"").toUpperCase(); if(nm && !seen[k]){ seen[k]=1; out.push(nm); } }
+   add(ev.venue); (ev.venuesList||[]).forEach(add);
+   try{
+     var d=typeof ev.description==="string"? JSON.parse(ev.description) : ev.description;
+-    if(d && Array.isArray(d.stages)) d.stages.forEach(function(st){ add(st.venue||st.name); });
++    if(d && Array.isArray(d.stages)) d.stages.forEach(function(st){ var nm=kgStageVenueCandidate(ev, st); if(nm) add(nm); });
+   }catch(e){}
+   return out;
+ }
+@@ -17847,7 +17902,13 @@ function kgNmbCalHTML(ev, days, cur){
+ function synthDayEvents(ev){
+   var shows=perfShowsOf(ev);
+   var showDates={}; shows.forEach(function(sh){ showDates[sh.date]=1; });
+-  if(Object.keys(showDates).length<2) return synthNoteDayEvents(ev);
++  if(Object.keys(showDates).length<2){
++    /* 行の日付を拾えない場合は、ステージ名の日付を先に使う。
++       noteの日付見出しだけを読むと、全体案内（点灯式など）が
++       直前のタブへ入ってしまう（2026-12-26 てんしば2026） */
++    var stageFallback=synthStageDayEvents(ev); if(stageFallback.length>=2) return stageFallback;
++    return synthNoteDayEvents(ev);
++  }
+   var byDate={}, order=[];
+   shows.forEach(function(sh){
+     var d=byDate[sh.date];
+@@ -17906,6 +17967,8 @@ function synthStageDayEvents(ev){
+       tx=kgStripDateText(String(tx).trim()); if(!tx) return;
+       texts.push(tx);
+       var nm=kgStripDateText(String(pp.text||"").replace(/（[^）]*）\s*$/,"").replace(/\([^)]*\)\s*$/,"").trim());
++      /* 「- 曲名」や「・項目」のような箇条書き行は出演者名ではない */
++      if(/^[\-–—・]/.test(String(pp.text||"").trim())) nm="";
+       if(nm && perfs.indexOf(nm)<0) perfs.push(nm);
+     });
+     if(texts.length) out.push({ id:"", _synthetic:true, date:date, timeLabel:"", _perfList:perfs, _texts:texts, description:"" });
+@@ -17918,6 +17981,9 @@ function synthStageDayEvents(ev){
+    期間内の日付が2つ以上あり、各日に内容があるときだけ切り替えを出す。
+    毎日同じ内容の期間イベント（展示等）には出さないための歯止め */
+ function synthNoteDayEvents(ev){
++  /* noteの日付見出しより、ステージ単位で日付が分かる形を正とする。
++     全体案内の行（例: 点灯式）を最後の日付へ押し込まないため */
++  var stageFirst=synthStageDayEvents(ev); if(stageFirst.length>=2) return stageFirst;
+   var pd=parseDesc(ev.description);
+   var raw="";
+   if(pd && pd.note) raw=String(pd.note);
+@@ -18665,29 +18731,44 @@ function wireDaySwitch(ev){
+     applyDay(keys[nx]);
+   }, { passive:true });
+ }
++/* 日程切り替えの「まとめ」だけに出す全体案内（v1285）。
++   日付ごとの本文（ステージ・行の日付）に混ぜず、全体・別日程の
++   案内として分けて表示する。note内の【タイムテーブル】は表と重複するため外す。 */
++function dayGlobalNoteHTML(ev){
++  if(!ev) return "";
++  var pd=null;
++  try{ pd=parseDesc(ev.description); }catch(e){}
++  var note=pd && pd.note ? kgStripTtNote(pd.note) : "";
++  if(!note) return "";
++  return '<details style="margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:10px 12px">'
++    + '<summary style="font-weight:700;cursor:pointer">全体の案内（日付ごとの本文ではありません）</summary>'
++    + '<div class="desc" style="margin-top:8px">'+kgRenderDescHTML(note)+'</div>'
++    + '</details>';
++}
+ function daySummaryHTML(ev, lp){
+   if(!ev) return '<p style="color:var(--muted)">日付を選ぶと、その日の公演内容を表示します。</p>';
+   var days=dayEventsOf(ev);
+   if(!days.length) return '<p style="color:var(--muted)">まとめ（全日程）の内容は上の「詳細・タイムテーブル」にあります。日付を選ぶと、その日の公演内容を表示します。</p>';
+   var h='<p style="font-size:12.5px;color:var(--muted);margin:10px 0 0">全日程の出演者・詳細・タイムテーブルを日付ごとに表示します。</p>';
++  var common=days.some(function(d2){ return !!d2._synthetic; })? dayGlobalNoteHTML(ev) : "";
+   /* 内訳データが無く各日に全体内容を使う指定公演は、同じ内容を日数分
+      繰り返さず「全日程共通」として1回だけ出す（内容は欠かさない） */
+   if(days.every(function(d2){ return d2._selected && !d2._dayTime; })){
+-    return h+dayBodyHTML(days[0], null, "全日程共通", lp);
++    return h+dayBodyHTML(days[0], ev, "全日程共通", lp, true)+common;
+   }
+   if(days.length<=3){
+-    return h+days.map(function(d2){ return dayBodyHTML(d2, null, "", lp); }).join("");
++    return h+days.map(function(d2){ return dayBodyHTML(d2, ev, "", lp, true); }).join("")+common;
+   }
+   /* 日数が多いときは日付ごとの開閉にして長くなりすぎないようにする。
+      先頭の日だけ開いておき、残りもタップで同じ内容が見られる */
+   return h+days.map(function(d2, i){
+     return '<details'+(i===0?' open':'')+' style="margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px">'
+       + '<summary style="font-weight:700;cursor:pointer">'+esc(fmtDate(d2.date))+(d2.timeLabel?'　'+esc(d2.timeLabel):'')+((typeof kgIsNmbTheaterEv==="function" && kgIsNmbTheaterEv(d2) && d2.title)?'　'+esc(d2.title):'')+'</summary>'
+-      + dayBodyHTML(d2, null, "", lp)
++      + dayBodyHTML(d2, ev, "", lp, true)
+       + '</details>';
+-  }).join("");
++  }).join("")+common;
+ }
+-function dayBodyHTML(dev, ev, headingText, lp){
++function dayBodyHTML(dev, ev, headingText, lp, inSummary){
+   if(!dev) return daySummaryHTML(ev, lp);
+   /* v1175: LP表示の公演カレンダーでは、切り替えた公演もLP専用項目で出す。
+      モーダル詳細（lpなし）の日程表示は従来通り */
+@@ -18726,6 +18807,7 @@ function dayBodyHTML(dev, ev, headingText, lp){
+     if(dev._seriesIds && dev._seriesIds.length){
+       h+='<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px">'+dev._seriesIds.map(function(sid){ return '<button type="button" class="mini-btn" data-dayopen="'+esc(sid)+'">この日の公演を単独で開く</button>'; }).join("")+'</div>';
+     }
++    if(!inSummary && ev && dayGlobalNoteHTML(ev)) h+='<p style="font-size:12px;color:var(--muted);margin:10px 0 0">全体の案内は「まとめ（全日程）」に分けて表示しています。</p>';
+     return h+'</div>';
+   }
+   if(dev.appearingMembers) h+='<div style="margin-top:8px;font-size:13.5px"><span style="color:var(--muted)">出演メンバー</span>　'+esc(dev.appearingMembers)+'</div>';
+@@ -19003,6 +19085,11 @@ function ttDetailRowsHTML(ev, rows, myActs, myPicked, nowInfo){
+   return html+'</div>';
+ }
+ var kgDetailRefreshAt={};
++function kgDayCacheReset(x){
++  if(!x) return;
++  x._perfShows=undefined; x._perfDays=undefined; x._dayEvs=undefined; x._dayEvsMode=undefined;
++  x._dayTimesKey=undefined; x._dayTimes=undefined; x._daySelKey=undefined;
++}
+ function kgRefreshEventDetail(ev){
+   if(!ev || ev.id==null) return;
+   var id=String(ev.id); if(!/^\d+$/.test(id)) return;
+@@ -19024,7 +19111,8 @@ function kgRefreshEventDetail(ev){
+       if(!d || !(d.rows && d.rows.length)) return;
+       ev.description=description;
+       if(performers) ev.performers=performers;
+-      [allEvents,lastSheetEvents].forEach(function(list){ if(!list) return; list.forEach(function(x){ if(String(x.id)===id){ x.description=description; if(performers) x.performers=performers; } }); });
++      kgDayCacheReset(ev);
++      [allEvents,lastSheetEvents].forEach(function(list){ if(!list) return; list.forEach(function(x){ if(String(x.id)===id){ x.description=description; if(performers) x.performers=performers; kgDayCacheReset(x); } }); });
+       if(currentEv && String(currentEv.id)===id && els.overlay && els.overlay.classList.contains("open")) openModal(ev);
+     }catch(e){}
+   }
+@@ -19212,7 +19300,11 @@ function kgPendingStatus(p){
+   if(src.length<=100) return {state:"checking", label:"確認中", reason:"シートデータを読み込んでいます。読み込み後に自動で判定します", next:"判定が終わるまでお待ちください"};
+   var resendN=p.resendCount||0;
+   var canResend=!!kgPendPayloadOf(p);
+-  var nextTxt=!canResend? "再送用データが無いため要確認です" : (resendN>=3? "自動再送の上限（3回）に達しました。「再送」ボタンで手動再送できます" : "未反映の間、自動で再送・再確認します（自動再送 "+resendN+"回／上限3回）");
++  /* 初回失敗（resendCount=0）でも送信失敗の理由を隠さない（2026-12-25 v1281。
++     例: Googleログインの期限切れは送信失敗として sendState=failed と
++     sendError に入る） */
++  var failWhy=(p.sendState==="failed"||p.sendError)? ("送信が未達です"+((p.sendError||p.lastResendError)?("："+(p.sendError||p.lastResendError)):"（理由は未取得）")) : "";
++  var nextTxt=!canResend? "再送用データが無いため要確認です" : (resendN>=3? "自動再送の上限（3回）に達しました。「再送」ボタンで手動再送できます" : (failWhy? failWhy+"。そのままでは再送しても成功しません。原因（ログイン切れ等）を直してから「再送」ボタンを押してください" : "未反映の間、自動で再送・再確認します（自動再送 "+resendN+"回／上限3回）"));
+   if(p.kind==="delete" && p.targetId){
+     var still=src.some(function(ev){ return String(ev.id)===String(p.targetId); });
+     if(!still) return {state:"done", label:"反映済み（削除済み）", reason:"対象イベントはシートから消えています", next:"この項目は自動で一覧から外れます"};
+@@ -19226,6 +19318,8 @@ function kgPendingStatus(p){
+       var tsurv=(typeof pendTombstoneSurvivor==="function")? pendTombstoneSurvivor(p, src, (typeof kgTombMap!=="undefined")?kgTombMap:null) : null;
+       if(tsurv) return {state:"done", label:"反映済み（統合済み）", reason:"対象イベント（id "+p.targetId+"）は重複統合で生存レコード（id "+tsurv.survivor.id+"）へ統合されています", next:"この項目は自動で一覧から外れます"};
+       if(typeof kgTombstoneEnsure==="function" && (typeof kgTombMap==="undefined" || !kgTombMap)) kgTombstoneEnsure();
++      var tdel=(typeof pendTombstoneDeleted==="function")? pendTombstoneDeleted(p, src) : null;
++      if(tdel) return {state:"done", label:"削除済みのため解除", reason:tdel.reason, next:"この項目は自動で一覧から外れます"};
+       return {state:"stuck", label:"未反映（対象が見つかりません）", reason:"対象イベント（id "+p.targetId+"）がシートにありません。削除済みかIDが変わった可能性があります", next:"要確認です。内容を確認してから再送してください"};
+     }
+     var f=p.ev||{}, diff=[];
+@@ -19258,6 +19352,8 @@ function kgPendingStatus(p){
+   var _f=p.ev||{};
+   var reflected=src.some(function(ev){ return pendingReflectedIn(ev,_f); });
+   if(reflected) return {state:"done", label:"反映済み", reason:"同じタイトル・日付・会場の掲載がシートにあります", next:"この項目は自動で一覧から外れます"};
++  var tdel2=(typeof pendTombstoneDeleted==="function")? pendTombstoneDeleted(p, src) : null;
++  if(tdel2) return {state:"done", label:"削除済みのため解除", reason:tdel2.reason, next:"この項目は自動で一覧から外れます"};
+   var _same=src.some(function(ev){ return pendNormText(ev.title)===pendNormText(_f.title) && String(ev.date||"")===String(_f.date||""); });
+   return {state:(resendN>=3?"stuck":"waiting"), label:"未反映（新規）", reason:_same? "同じタイトル・日付の掲載はありますが、会場表記か画像枚数が送信内容と違います" : "シートに同じタイトル・日付・会場の掲載がまだありません", next:nextTxt};
+ }
+@@ -19397,7 +19493,7 @@ function kgPendingRender(body){
+       +'<div style="font-size:12px;color:var(--muted);margin-top:2px">'+esc(st.reason)+'</div>'
+       +'<div style="font-size:12px;color:var(--muted);margin-top:2px">次：'+esc(st.next)+'</div>'
+       +((p.payload&&p.payload.attachNote)? '<div style="font-size:12px;color:#b26a00;margin-top:2px">'+esc(p.payload.attachNote)+'。画像の再添付が必要な場合があります</div>' : '')
+-      +(p.resendCount? '<div style="font-size:12px;color:var(--muted);margin-top:2px">自動再送 '+p.resendCount+'回'+(p.lastResendError? '／直近の失敗: '+esc(p.lastResendError) : '')+'</div>' : '')
++      +(((p.resendCount||0)>0 || p.sendState==="failed" || p.sendError)? '<div style="font-size:12px;color:#b92b37;margin-top:2px">'+(p.resendCount?('自動再送 '+p.resendCount+'回'):'送信未達')+((p.lastResendError||p.sendError)?('／理由: '+esc(p.lastResendError||p.sendError)):'')+'</div>' : '')
+       +'<div style="display:flex;gap:6px;align-items:center;margin-top:5px;flex-wrap:wrap"><span style="font-size:12.5px;font-weight:800;color:'+(st.state==="done"?"#1a7f37":st.state==="stuck"?"#b92b37":st.state==="checking"?"#555":"#b26a00")+'">'+esc(st.label)+'</span>'
+       +(p.targetId? '<button type="button" data-pend-open="'+esc(String(p.targetId))+'" style="min-height:34px">開く</button><button type="button" data-pend-edit="'+esc(String(p.targetId))+'" style="min-height:34px">編集</button>' : "")
+       +(kgPendPayloadOf(p) && !done? '<button type="button" data-pend-resend="'+(p.ts||0)+'" style="min-height:34px">'+(p.kind==="delete"?"削除を再送":"再送")+'</button>' : "")
+@@ -19421,6 +19517,18 @@ function kgPendingRender(body){
+       +'<div style="font-size:12.5px;font-weight:700;color:'+(matched? "#b26a00":"#555")+'">'+(matched? "反映待ちと対応（シート反映を確認したらこの下書きは消えます）" : (st.sentSubmissionId? "送信済み・反映確認待ち" : "未送信の下書き"))+'</div>'
+       +'<div style="display:flex;gap:6px;align-items:center;margin-top:5px;flex-wrap:wrap"><button type="button" data-draft-open="'+esc(k)+'" style="min-height:34px">下書きを編集</button></div></div>';
+   });
++  /* 管理データの退避（2026-12-26 v1282）: 端末にしか無い未送信の下書き・反映待ちを、
++     問題が起きる前にファイルへ書き出し、別端末・別アカウントでも統合して読み込める
++     ようにする。アカウントログイン無しでも使える控え。共有しない前提 */
++  h+='<div style="border-top:1px solid var(--line,#ddd);padding:10px 0 2px">'
++    +'<strong style="font-size:13.5px">下書き・反映待ちの控え</strong>'
++    +'<p style="font-size:12.5px;color:var(--muted);line-height:1.7;margin:6px 0 8px">この端末の下書きと反映待ち（再送できる送信内容・仮表示データ）をファイルへ書き出し、別の端末で読み込めます。読み込みは上書きではなく、この端末の内容と新しい方を優先して合体します。アカウントにログインしていなくても使えます。</p>'
++    +'<p style="font-size:12px;color:#b92b37;line-height:1.6;margin:0 0 8px">控えには未公開の内容が入ります。共有・公開はせず、控えとして保管してください。</p>'
++    +'<div style="display:flex;gap:6px;flex-wrap:wrap">'
++    +'<button type="button" data-pend-backup style="min-height:36px">書き出す</button>'
++    +'<button type="button" data-pend-restore style="min-height:36px">読み込む</button>'
++    +'<input type="file" accept="application/json,.json" data-pend-restore-file style="display:none">'
++    +'</div></div>';
+   h+='<p style="font-size:12px;color:var(--muted);line-height:1.6">「一覧から隠す」は反映待ち一覧から外すだけで、画像・タイムテーブルなどの更新は仮表示のまま残ります。「仮表示も取り消す」と正式反映前の更新は見えなくなり、シート側の現在の内容に戻ります。どちらも受付へ送った内容そのものは取り消せません。</p>';
+   body.innerHTML=h;
+   var rb=body.querySelector("[data-pend-refresh]");
+@@ -19458,6 +19566,18 @@ function kgPendingRender(body){
+     window.dispatchEvent(new CustomEvent("kg:pending-change"));
+     kgPendingRender(body);
+   }; });
++  var bexp=body.querySelector("[data-pend-backup]");
++  if(bexp) bexp.onclick=function(){ kgAdminBackupExport(); };
++  var bres=body.querySelector("[data-pend-restore]");
++  var rfile=body.querySelector("[data-pend-restore-file]");
++  if(bres && rfile){
++    bres.onclick=function(){ rfile.click(); };
++    rfile.onchange=function(){
++      var f=rfile.files && rfile.files[0];
++      if(f) kgAdminBackupImportFile(f, function(){ kgPendingRender(body); });
++      rfile.value="";
++    };
++  }
+ }
+ window.kgOpenPending=function(){
+   if(kgPanelModeOn() && kgPanelOpen({kind:"pending",title:"反映待ち"})) return;
+@@ -19470,6 +19590,172 @@ window.kgOpenPending=function(){
+   sh.querySelector("#kgPendingClose").onclick=function(){ sh.remove(); };
+   kgPendingRender(sh.querySelector("#kgPendingBody"));
+ };
++/* 管理データの退避（2026-12-26 v1282）: 端末にしか無い未送信の下書きと
++   反映待ち（再送ペイロード・仮表示データ）を、問題が起きる前にファイルへ
++   書き出し、別端末・別アカウントでも統合して読み込めるようにする。
++   下書きは同じアカウントにログインしていればアカウント同期でも届くが、
++   この控えはログイン無し・別アカウントでも使える手動の持ち越し手段。
++   受付へ送った送信データ本体はGAS/シートにあるため対象外。
++   墓標（削除済みの印）も一緒に書き出し、読み込み時に復活しないようにする。
++   控えには未公開情報が入るので共有しないこと */
++var KG_ADMIN_BACKUP_APP="kansai-event-guide-admin-backup";
++var KG_ADMIN_BACKUP_MAX=40*1024*1024;
++var KG_ADMIN_BACKUP_TTL=30*24*3600*1000;
++function kgAdminBackupLSGet(key){ try{ return localStorage.getItem(key); }catch(e){ return null; } }
++function kgAdminBackupSafeParse(raw,fallback){ if(!raw) return fallback; try{ var o=JSON.parse(raw); return (o===null||o===undefined)? fallback:o; }catch(e){ return fallback; } }
++function kgAdminBackupNum(v){ var n=Number(v); return (isFinite(n)&&n>0)? n:0; }
++function kgAdminBackupKeys(o){ return (o && typeof o==="object" && !Array.isArray(o))? Object.keys(o):[]; }
++function kgAdminBackupExport(){
++  var skipped=0;
++  var grab=function(key){ var raw=kgAdminBackupLSGet(key); if(!raw) return null; var o=kgAdminBackupSafeParse(raw,undefined); if(o===undefined){ skipped++; return null; } return o; };
++  var pendings=grab("kg_trial_pending_events_v1");
++  var pendingDeleted=grab("kg_trial_pending_deleted_v1");
++  var payload={app:KG_ADMIN_BACKUP_APP, v:1, exportedAt:Date.now(),
++    drafts:grab("kg_editor_drafts_v2"),
++    legacyDraft:grab("kg_editor_draft_v1"),
++    pendings:Array.isArray(pendings)? pendings:null,
++    pendingDeleted:Array.isArray(pendingDeleted)? pendingDeleted:null};
++  var text=JSON.stringify(payload);
++  var now=new Date();
++  var ymd=now.getFullYear()+("0"+(now.getMonth()+1)).slice(-2)+("0"+now.getDate()).slice(-2);
++  try{
++    var blob=new Blob([text],{type:"application/json"});
++    var a=document.createElement("a");
++    a.href=URL.createObjectURL(blob);
++    a.download="kansai-admin-backup-"+ymd+".json";
++    document.body.appendChild(a);
++    a.click();
++    a.remove();
++    setTimeout(function(){ try{ URL.revokeObjectURL(a.href); }catch(e){} }, 5000);
++    if(typeof toast==="function") toast(skipped? ("控えを書き出しました（読めなかった項目 "+skipped+"件は未収録）") : "控えを書き出しました");
++  }catch(e){
++    if(typeof toast==="function") toast("書き出せませんでした");
++  }
++}
++function kgAdminBackupImportFile(file, done){
++  if(!file) return;
++  if(file.size>KG_ADMIN_BACKUP_MAX){ if(typeof toast==="function") toast("控えファイルが大きすぎます（40MBまで）"); return; }
++  var reader;
++  try{ reader=new FileReader(); }catch(e){ if(typeof toast==="function") toast("この端末では控えを読み込めません"); return; }
++  reader.onload=function(){
++    var obj=null;
++    try{ obj=JSON.parse(String(reader.result||"")); }catch(e){}
++    if(!obj || typeof obj!=="object" || obj.app!==KG_ADMIN_BACKUP_APP || obj.v!==1){
++      if(typeof toast==="function") toast("このアプリの控えファイルではありません");
++      return;
++    }
++    if(!window.confirm("控えをこの端末に統合します。\n上書きではなく、この端末の内容と合体し、新しい方を優先します。\n続けますか？")) return;
++    var msg="";
++    try{ msg=kgAdminBackupMerge(obj); }
++    catch(e){ if(typeof toast==="function") toast("控えを読み込めませんでした："+String((e&&e.message)||e).slice(0,60)); return; }
++    if(typeof toast==="function") toast(msg);
++    if(done) done();
++  };
++  reader.onerror=function(){ if(typeof toast==="function") toast("ファイルを読めませんでした"); };
++  try{ reader.readAsText(file); }catch(e){ if(typeof toast==="function") toast("ファイルを読めませんでした"); }
++}
++function kgAdminBackupTombUnion(a, b){
++  /* 端末内の墓標は従来どおり30日で失効させ、控えファイルから来た墓標は
++     復元の解釈を優先して365日で扱う（古い控えを戻したときに、破棄した
++     下書き・反映待ちが静かに復活するのを防ぐ） */
++  var now=Date.now(), out={};
++  function eat(src, ttl){ kgAdminBackupKeys(src).forEach(function(k){
++    if(!k || k.length>300) return;
++    var at=kgAdminBackupNum(src[k]); if(!at) return;
++    if(now-at>ttl) return;
++    if(!out[k] || at>out[k]) out[k]=at;
++  }); }
++  eat(a, KG_ADMIN_BACKUP_TTL);
++  eat(b, 365*24*3600*1000);
++  return out;
++}
++function kgAdminBackupMerge(obj){
++  var now=Date.now();
++  /* ---- 下書き（複数＋旧形式の単一） ---- */
++  var curO=kgAdminBackupSafeParse(kgAdminBackupLSGet("kg_editor_drafts_v2"),null)||{};
++  var curDrafts=(curO.drafts&&typeof curO.drafts==="object"&&!Array.isArray(curO.drafts))? curO.drafts:{};
++  var curDeleted=(curO.deleted&&typeof curO.deleted==="object"&&!Array.isArray(curO.deleted))? curO.deleted:{};
++  var impO=(obj.drafts&&typeof obj.drafts==="object"&&!Array.isArray(obj.drafts))? obj.drafts:{};
++  var impDraftsSrc=(impO.drafts&&typeof impO.drafts==="object"&&!Array.isArray(impO.drafts))? impO.drafts:{};
++  var impDeleted=(impO.deleted&&typeof impO.deleted==="object"&&!Array.isArray(impO.deleted))? impO.deleted:{};
++  /* インポート側の下書きマップはコピーしてから触る（呼び元のオブジェクトを汚さない） */
++  var impDrafts={}; kgAdminBackupKeys(impDraftsSrc).slice(0,2000).forEach(function(k){ impDrafts[k]=impDraftsSrc[k]; });
++  var legO=(obj.legacyDraft&&typeof obj.legacyDraft==="object"&&!Array.isArray(obj.legacyDraft))? obj.legacyDraft:null;
++  if(legO && legO.fields && typeof legO.fields==="object"){
++    var lf=legO.fields, lt=kgAdminBackupNum(legO.ts);
++    var lk=(lf["ke-kind"]==="edit" && String(lf["ke-target"]||"").trim())? ("edit:"+String(lf["ke-target"]).trim()) : ("new:"+(legO.draftId||((lf["ke-title"]||"")+"|"+(lf["ke-date"]||"")+"|"+(lf["ke-venue"]||""))));
++    if(lk.length>300) lk=lk.slice(0,300);
++    var cp={}; Object.keys(legO).forEach(function(k){ cp[k]=legO[k]; }); cp.ts=lt;
++    impDrafts[lk]=cp;
++  }
++  var tomb=kgAdminBackupTombUnion(curDeleted, impDeleted);
++  var merged={};
++  [curDrafts, impDrafts].forEach(function(src){
++    kgAdminBackupKeys(src).slice(0,2000).forEach(function(k){
++      if(!k || k.length>300) return;
++      var st=src[k]; if(!st || typeof st!=="object" || Array.isArray(st)) return;
++      var ts=kgAdminBackupNum(st.ts);
++      if(tomb[k] && (!ts || ts<=tomb[k])) return; /* 破棄済みの印: 復活させない */
++      var ex=merged[k];
++      if(!ex){ merged[k]=st; return; }
++      var exTs=kgAdminBackupNum(ex.ts);
++      if(ts>exTs || (ts===exTs && Array.isArray(st.staged) && st.staged.length && !(Array.isArray(ex.staged) && ex.staged.length))) merged[k]=st;
++    });
++  });
++  var mkeys=Object.keys(merged).sort(function(a,b){ return kgAdminBackupNum(merged[b].ts)-kgAdminBackupNum(merged[a].ts); });
++  var capped=mkeys.length>12;
++  mkeys.slice(12).forEach(function(k){ delete merged[k]; });
++  var bodyOut={v:2, ts:now, drafts:merged, deleted:tomb};
++  var okW=false, errW=null;
++  try{ localStorage.setItem("kg_editor_drafts_v2", JSON.stringify(bodyOut)); okW=true; }catch(e){ errW=e; }
++  if(!okW){
++    /* 容量不足: 添付画像を外した控えで再試行（本文を優先） */
++    var slim={}; Object.keys(merged).forEach(function(k){
++      var st=merged[k];
++      if(st && Array.isArray(st.staged) && st.staged.length){ var cp2={}; Object.keys(st).forEach(function(key){ cp2[key]=st[key]; }); cp2.staged=[]; cp2.stagedDropped=true; slim[k]=cp2; }
++      else slim[k]=st;
++    });
++    bodyOut={v:2, ts:now, drafts:slim, deleted:tomb};
++    try{ localStorage.setItem("kg_editor_drafts_v2", JSON.stringify(bodyOut)); okW=true; }catch(e){ errW=e; }
++  }
++  if(!okW) throw new Error("端末の保存容量が足りません");
++  var skeys=Object.keys(merged).sort(function(a,b){ return kgAdminBackupNum(merged[b].ts)-kgAdminBackupNum(merged[a].ts); });
++  try{ if(skeys.length) localStorage.setItem("kg_editor_draft_v1", JSON.stringify(merged[skeys[0]])); else localStorage.removeItem("kg_editor_draft_v1"); }catch(e){}
++  try{ if(window.kgUdPushSoon) window.kgUdPushSoon(); }catch(e){}
++  /* ---- 反映待ち ---- */
++  var pCur=kgAdminBackupSafeParse(kgAdminBackupLSGet("kg_trial_pending_events_v1"),[]); if(!Array.isArray(pCur)) pCur=[];
++  var pImp=Array.isArray(obj.pendings)? obj.pendings.slice(0,5000):[];
++  var dCurList=kgAdminBackupSafeParse(kgAdminBackupLSGet("kg_trial_pending_deleted_v1"),[]); if(!Array.isArray(dCurList)) dCurList=[];
++  var dImpList=Array.isArray(obj.pendingDeleted)? obj.pendingDeleted.slice(0,5000):[];
++  var tombP={};
++  [dCurList, dImpList].forEach(function(list, li){ list.forEach(function(d){
++    if(!d || typeof d!=="object") return;
++    var k=String(d.k||""); var at=kgAdminBackupNum(d.at);
++    var ttl=(li===0)? KG_ADMIN_BACKUP_TTL : 365*24*3600*1000;
++    if(!k || k.length>300 || !at || now-at>ttl) return;
++    if(!tombP[k] || at>tombP[k]) tombP[k]=at;
++  }); });
++  /* 反映待ちの破棄済みの印を先に書き戻してから保存する
++     （savePendings が「同じ内容を再保存＝墓標解除」の判定をするため） */
++  var tombList=Object.keys(tombP).map(function(k){ return {k:k, at:tombP[k]}; }).slice(-500);
++  try{ localStorage.setItem("kg_trial_pending_deleted_v1", JSON.stringify(tombList)); }catch(e){}
++  var seen={};
++  [pCur, pImp].forEach(function(list){ list.forEach(function(p){
++    if(!p || typeof p!=="object" || Array.isArray(p)) return;
++    var k=""; try{ k=kgPendKey(p); }catch(e){}
++    if(!k || k.length>300) return;
++    var at=kgAdminBackupNum((p.updatedAt||p.ts)||0);
++    if(tombP[k] && (!at || at<=tombP[k])) return; /* 破棄済みの印: 復活させない */
++    var ex=seen[k]; if(!ex || at>=ex.at) seen[k]={p:p, at:at};
++  }); });
++  var mergedP=Object.keys(seen).map(function(k){ return seen[k].p; });
++  mergedP.sort(function(a,b){ return ((b.ts||0)-(a.ts||0)); });
++  mergedP=mergedP.slice(0,500);
++  savePendings(mergedP);
++  try{ window.dispatchEvent(new CustomEvent("kg:pending-change")); }catch(e){}
++  return "統合しました（下書き "+Object.keys(merged).length+"件"+(capped? "・直近12件に整理":"")+"／反映待ち "+mergedP.length+"件）";
++}
++window.kgAdminBackupExport=kgAdminBackupExport; window.kgAdminBackupImportFile=kgAdminBackupImportFile; window.kgAdminBackupMerge=kgAdminBackupMerge;
+ /* 反映待ちの自動再送（2026-12-16 Kota指示「2度と同じこと起こさないで」）:
+    送信がシートへ届かず反映待ちが残り続けた事故（新規2件未掲載・画像/TT未反映）
+    の再発防止。20分以上反映されなければ同じpayloadを自動で再送する
+@@ -23945,7 +24231,27 @@ function kgPendIsAdmin(){ try{ return localStorage.getItem('kg_admin_mode_v1')==
+ /* GAS 20h: pendset/pendget は管理者認証必須。管理者IDトークンを付ける
+    （旧GASでは無視される）。取得できない時は付けずに従来どおり送る */
+ async function kgPendAdminToken(){ try{ if(typeof window.kgCurrentIdToken==="function") return (await window.kgCurrentIdToken())||""; }catch(e){} return ""; }
+-function kgPendPayload(list){ return {v:2, list:list||[], deleted:kgPendDeletedLoad()}; }
++/* pendset 同期用の軽量化（2026-12-25 v1281）: 添付画像のdataURLが大きい
++   エントリは同期から外す（送信そのもの・端末の保存内容は変わらない）。
++   同期は反映待ちの整合のためだけに存在するので、内容の本文・ペイロードは
++   そのまま送る */
++function kgPendTrimForSync_(p){
++  if(!p || !p.payload) return p;
++  var big=false; ["attachedImages","attachedDataUrls"].forEach(function(k){
++    var v=p.payload[k]; if(Array.isArray(v) && v.length && JSON.stringify(v).length>4096) big=true;
++  });
++  if(!big) return p;
++  var slimPl={}; Object.keys(p.payload).forEach(function(k){
++    if(k==="idToken") return;
++    if((k==="attachedImages"||k==="attachedDataUrls") && Array.isArray(p.payload[k]) && JSON.stringify(p.payload[k]).length>4096){
++      slimPl.attachNote=p.payload.attachNote||"添付画像が大きいため、この端末内にのみ保持しています（同期には送られません。別の端末で再送する場合は画像の再添付が必要です）";
++      return;
++    }
++    slimPl[k]=p.payload[k];
++  });
++  var q={}; Object.keys(p).forEach(function(k){ q[k]=p[k]; }); q.payload=slimPl; return q;
++}
++function kgPendPayload(list){ return {v:2, list:(list||[]).map(kgPendTrimForSync_), deleted:kgPendDeletedLoad()}; }
+ var kgPendPushBusy=false, kgPendPushAgain=false;
+ function kgPendPush(list){
+   if(!kgPendIsAdmin()) return;
+@@ -23959,8 +24265,16 @@ function kgPendPush(list){
+     var done=function(){ kgPendPushBusy=false; if(kgPendPushAgain){ kgPendPushAgain=false; kgPendPush(loadPendings()); } };
+     kgPendAdminToken().then(function(tok){
+       var body={op:"pendset",value:kgPendPayload(loadPendings())}; if(tok) body.idToken=tok;
++      /* ブラウザの keepalive 上限（64KB）を超えると fetch が無言で
++         失敗し、反映待ちの同期が止まったまま復活しなくなる
++         （2026-12-25 18:23〜62,006バイトで凍結を確認）。
++         60KBを超えるときは keepalive を外して送る（同期の正しさを
++         優先し、タブ終了時の配送保険だけ諦める） */
++      var bodyStr=JSON.stringify(body);
++      var fetchOpt={method:"POST",headers:{"Content-Type":"text/plain"},body:bodyStr};
++      if(bodyStr.length<=60*1024) fetchOpt.keepalive=true;
+       try{
+-        fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},keepalive:true,body:JSON.stringify(body)}).then(done,done);
++        fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",fetchOpt).then(done,done);
+       }catch(e){ done(); }
+     },done);
+   }, 800);
+@@ -24205,6 +24519,38 @@ function pendTombstoneSurvivor(p, sheetEvents, tombMap){
+   if(!tomb) return null;
+   return {survivor:surv, tomb:tomb};
+ }
++/* 削除墓標に載った反映待ちの自動解消（2026-12-25 v1281）:
++   公演を削除したあとも new/修正 の反映待ちが残ると、永遠に「未反映」の
++   ままになり自動再送も虚無へ向かう。対象イベントのID（修正系）または
++   タイトル・日付・会場（新規系）が削除墓標に載っていれば、この反映待ちは
++   これ以上進まないので「削除済み」として解消する。
++   生存レコードがある重複統合分は pendTombstoneSurvivor 側で処理済み
++   （呼び出し側はそちらを先に評価すること） */
++function pendTombstoneDeleted(p, sheetEvents){
++  if(!p || !kgTombMap) return null;
++  var src=sheetEvents||[];
++  /* 修正系: 対象IDが墓標にあり、かつ実データにも存在しない */
++  if(p.targetId && kgTombMap[String(p.targetId)] && kgTombMap[String(p.targetId)].length){
++    var still=src.some(function(ev){ return String(ev.id)===String(p.targetId); });
++    if(!still) return {reason:"対象イベント（id "+p.targetId+"）はシートから削除されています（削除墓標）"};
++    return null;
++  }
++  /* 新規系（対象IDなし）: タイトル核・日付・会場が墓標のいずれかと一致 */
++  var f=p.ev||{};
++  if(!f.title || !f.date) return null;
++  var ids=Object.keys(kgTombMap);
++  for(var i=0;i<ids.length;i++){
++    var rows=kgTombMap[ids[i]];
++    for(var j=0;j<rows.length;j++){
++      var t=rows[j];
++      if(!t || !t.title || String(t.date||"")!==String(f.date||"")) continue;
++      if(pendTitleCore(t.title)!==pendTitleCore(f.title)) continue;
++      if(t.venue && f.venue && !pendVenueMatch(t.venue, f.venue)) continue;
++      return {reason:"この公演はシートから削除されています（削除墓標・id "+ids[i]+"）"};
++    }
++  }
++  return null;
++}
+ function kgTombstoneEnsure(){
+   if(kgTombMap || kgTombLoading) return;
+   if(Date.now()-kgTombTriedAt<5*60*1000) return;
+@@ -24214,10 +24560,10 @@ function kgTombstoneEnsure(){
+       kgTombLoading=false;
+       var map={};
+       (rows||[]).forEach(function(r){
+-        if(!r || r.id==null || String(r.id)==="" || !r.survivorId) return;
++        if(!r || r.id==null || String(r.id)==="") return;
+         var k=String(r.id);
+         if(!map[k]) map[k]=[];
+-        map[k].push({survivorId:String(r.survivorId), title:r.title||"", date:r.date||"",
++        map[k].push({survivorId:r.survivorId?String(r.survivorId):"", title:r.title||"", date:r.date||"",
+           venue:r.venue||"", deletedAt:r.deletedAt||""});
+       });
+       kgTombMap=map;
+@@ -24466,6 +24812,9 @@ function mergePendingEvents(sheetEvents){
+             base=tsurv.survivor;
+           }else{
+             if(!kgTombMap) kgTombstoneEnsure();
++            /* 削除墓標に載っている修正の反映待ちは自動解消（2026-12-25 v1281）:
++               対象IDが墓標にある＝もう反映のしようがないので、仮表示を残さず外す */
++            if(typeof pendTombstoneDeleted==="function" && pendTombstoneDeleted(p, sheetEvents)){ pruned=true; prunedReflected.push(p); return; }
+             var moved=sheetEvents.some(function(ev2){ return pendNormText(ev2.title)===pendNormText(p.ev.title) && String(ev2.date||"")===String(p.ev.date||""); });
+             if(moved && (now-p.ts)>30*60*1000){ pruned=true; return; }
+             kept.push(p); return;
+@@ -24487,6 +24836,8 @@ function mergePendingEvents(sheetEvents){
+     } else {
+       var reflected=dataReady && sheetEvents.some(function(ev){ return pendingReflectedIn(ev, p.ev); });
+       if(reflected){ pruned=true; prunedReflected.push(p); return; }
++      /* 削除墓標に載った新規の反映待ちは自動解消（2026-12-25 v1281） */
++      if(dataReady && typeof pendTombstoneDeleted==="function" && pendTombstoneDeleted(p, sheetEvents)){ pruned=true; prunedReflected.push(p); return; }
+       kept.push(p);
+       if(!out) out=sheetEvents.slice();
+       out.push(pendingEventObject(p));
+@@ -24536,8 +24887,13 @@ window.KGPendingReflected = function(p){
+         return pendingEditReflected(tsurv.survivor, pendEvOf(p));
+       }
+       if(!kgTombMap) kgTombstoneEnsure();
++      var tdelE=(typeof pendTombstoneDeleted==="function")? pendTombstoneDeleted(p, src) : null;
++      if(tdelE) return true;
+       return false;
+     }
++    /* 新規系も墓標削除なら反映済み扱い（2026-12-25 v1281） */
++    var tdelN=(typeof pendTombstoneDeleted==="function")? pendTombstoneDeleted(p, src) : null;
++    if(tdelN) return true;
+     return src.some(function(ev){ return pendingReflectedIn(ev, p.ev); });
+   }catch(e){ return false; }
+ };
+diff --git a/kg-core-2026-12-18j.gs b/kg-core-2026-12-18j.gs
+index 0d6fa1aa..37f95119 100644
+--- a/kg-core-2026-12-18j.gs
++++ b/kg-core-2026-12-18j.gs
+@@ -1,4 +1,12 @@
+-// version: kg-core 2026-12-18j（会場補足の住所・別会場混入防止: 取り込み・編集保存で会場補足から住所・電話番号・アクセスを機械的に外しスペース・階だけ残す。住所だけの補足は空にし詳細不備に残す。[会場補足クリア]明記＋空欄で既存の誤補足を消せる。2026-12-18i の内容を含む: ロックタイムアウト回避・反映確実化: 取り込みは20秒/8行ごとにロックを譲って再取得し、再取得後に索引と提出行状態を読み直す。重い全タブ走査・画像保全・日付修復は反映本体のロック外の別枠で1作業ずつ実行する。編集送信は本人確認と添付画像保存をロック前に済ませ、混雑時は例外でなく未適用・再試行可（code=kg-busy）を返す。アカウント/ストア書き込みも同様。2026-12-18h の内容を含む: （昼夜・1部2部の部別判別: 1件で昼夜・1部2部を記載しているのに時刻ラベルに部ごとの時刻が無い提出、部で出演者が違うのに部別表記（出演者欄の「昼：…｜夜：…」／部名ステージ／行頭【1部】）が無い提出を詳細不備に残す。2026-12-18g の内容を含む: マイタブストア多重公開防止: storepubは同じ所有者・同じ元タブ(srcId)の既存公開を置き換えて1件にし、余分の重複とフォローを整理する。storeunpubは同じ元タブの重複も一緒に取り消す。storegetは重複を1件に集約して返す。2026-12-18f の内容を含む: タイムテーブル重複防止: rows/stagesがある詳細ではnote内の【タイムテーブル】節を保存時に外し、内容部分へ二重記載しない。2026-12-18e の内容を含む: 多日タイムテーブル再発防止: 補完・上書きで既存詳細の日付数より少ない日付しか含まない詳細を提出したら保留にして他日分を消さない（[TT日程縮小許可]明記時のみ許可）。期間公演でTTの日付が1日分しか無い提出は詳細不備に残す。[リンククリア]明記＋空欄で誤リンク（公式リンク・詳細ページ・チケット）を消せる。2026-12-18d の内容を含む: 画像差し違え再発防止強化: 補完・上書き提出の対象ID照合をタイトル＋日付＋会場の三点にし、タイトルが似ていないうえ日付か会場も違う提出は保留にして別公演へ画像・詳細を着弾させない。2026-12-18c の内容を含む: NMB48劇場公演の詳細項目判定を追加: 公式ブログ・FANYチケットに書かれた申込・販売／入場・本人確認／配信の見出し行不足、公式ブログ（ameblo.jp/nmb48）リンク不足、欠席メンバー欄への備考混入を詳細不備として残す。2026-12-18b のFANYチケットのリンク分類・ラベル、 ticket.fany.lol／yoshimoto.funity.jp／online-ticket.yoshimoto.co.jp をチケット販売URLとしてチケット欄へ寄せ、ticketLinksのラベルを「FANYチケット」にする。公式ブログ（ameblo.jp）は公式リンク／イベント詳細ページのまま保持し、表示側で「公式ブログ」項目として出す。2026-12-18a の舞台・お笑い・NMB48劇場公演の項目不備判定を含む: kgDetailDefects_ が詳細文の行頭見出し（あらすじ／公演内容・作・演出・キャスト・席種・料金）の不足、NMB48劇場公演の出演者NMB48・出演メンバー・料金・チケットリンク不足、期間公演の時刻ラベル日付なしを詳細不備として処理メモへ残す（保留にはしない・掲載は止めない）。2026-12-17a の内容を含む）
++// version: kg-core 2026-12-25a
++// 2026-12-25a の変更点（2026-12-18j の内容を含む）:
++//   外部AI入力の「詳細・タイムテーブル」に時刻で始まる行が3本以上ある場合、description を
++//   {rows,note} の構造化JSONとして保存するようにした（kgSplitDescriptionAndTimetable_ /
++//   descriptionCellFor_ / kgTtStructure_）。スマホ版でタイムテーブル表が自動作成される。
++//   3行未満・パース不能はこれまでどおり生テキストのまま（フェイルクローズ）。
++//   既存公演の平文 description は遡及変換しない（表示側 v1278 の平文救済が補う）。
++//   【タイムテーブル】の見出し行は捨て、【…】小見出しは以降の行の頭に【…】を付ける。
++//   変更箇所は取り込み経路の description 生成2か所（新規登録・空欄補完/上書き）のみ。
+ // 2026-12-17a（日ごとの時刻: 時刻ラベルの日付付き複数表記（例 12/18 17:00-20:00／12/20 15:00-20:00）で、初日の範囲の終わりを代表endMinにする。2026-12-16g（入口許可リストに draftPrepare / organizerProfile を追加。16fでは doPost の SUBMIT_KINDS に無く unsupported kind で弾かれ、下書き準備タブが作られなかった。診断op kgDiag で版数・月別シート到達・トリガーを外から確認可能に。2026-12-16f（裏で掲載準備: draftPrepareで入力中に画像保存・下書き行作成・警告判定、保存時は準備済み画像を使って即時適用。下書きは従来どおり残す。2026-12-16e（現在の出番の反映高速化: nowsetがシート書き込み前にキャッシュへ新値を入れ、nowgetはキャッシュ優先・TTL60秒。他端末は次の取得で新値を受ける。2026-12-16d（保留対策: 会場表記の大文字小文字・中黒ゆれ解決、正式キーを含む表記の一意解決、根拠URL無しでも掲載済み同一公演は統合済み。2026-12-16c（編集適用後の読み戻し検証: シート行・画像枚数が提出に届かなければ失敗として返す。2026-12-16b: スタンプ保存の結果返却・autoは行削除・更新日時記録。2026-12-16a: リンク項目ずれ是正: チケットURLがイベント詳細ページ欄・公式リンク欄、
+ // SNSアカウントが公式サイト欄、公式サイトがチケット欄へ入った提出を正しい項目へ寄せる。
+ // タイムテーブル不備は単独・地域・期間開催を除外する柔軟判定。2026-12-15c の内容を含む）
+@@ -1029,6 +1037,70 @@ function kgStripTtNote_(note) {
+   });
+   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+ }
++// ===== 詳細・タイムテーブル欄の構造化（2026-12-25a、apps-script/kg-intake.gs と同じ規則） =====
++// 外部AIの提出詳細に時刻行（例: "19:00 オープニング"）が生のまま入ると、スマホ版の
++// 「タイムテーブル」が作られず時刻行が本文表示されるだけになる。取り込み時に検出・変換する。
++// 時刻で始まる行が3本以上のときだけ変換し、パースできない時は生テキストのまま返す
++// （フェイルクローズ: 最悪でも従来どおりの表示になるだけ）。
++// サイト側（index.html parseDescRaw_）と同じ規則で判定すること。
++function kgSplitDescriptionAndTimetable_(text) {
++  var raw = String(text || '');
++  if (!raw.trim()) return null;
++  var trimmed = raw.trim();
++  if (trimmed.charAt(0) === '{') {
++    try { var pre = JSON.parse(trimmed); if (pre && Array.isArray(pre.rows)) return pre; } catch (e) {}
++  }
++  var lines = trimmed.split(/\r?\n/);
++  var reBullet = /^[・\-\u2013\u2014*\u30FB•\s　]*(?:[(（]?\d{1,2}[)）]?[.)、])?\s*/;
++  var reRange = /^(\d{1,2})[:：](\d{2})\s*[〜～~\-\uFF0D\u2013\u2014]\s*(\d{1,2})[:：](\d{2})[\s　]*(?:[・\-\u2013\u2014:：]\s*)*(\S.*)$/;
++  var reSingle = /^(\d{1,2})[:：](\d{2})[\s　]*(?:[・\-\u2013\u2014:：]\s*)*(\S.*)$/;
++  var reTtHead = /^【\s*タイムテーブル/;
++  var reAnyHead = /^【.+】$/;
++  var rows = [], rest = [], curStage = '';
++  for (var li = 0; li < lines.length; li++) {
++    var line = lines[li], t = line.trim();
++    if (reTtHead.test(t)) continue;
++    if (reAnyHead.test(t)) {
++      var mh = /^【(.{1,40}?)】$/.exec(t);
++      curStage = mh ? mh[1].trim() : '';
++      continue;
++    }
++    var body = t.replace(reBullet, '');
++    var m = body.match(reRange) || body.match(reSingle);
++    if (m) {
++      var h1 = parseInt(m[1], 10), m1 = parseInt(m[2], 10);
++      if (h1 > 29 || m1 > 59) { rest.push(line); continue; }
++      var timeCell, act;
++      if (m.length === 6) {
++        var h2 = parseInt(m[3], 10), m2 = parseInt(m[4], 10);
++        if (h2 > 29 || m2 > 59) { rest.push(line); continue; }
++        timeCell = m[1] + ':' + m[2] + ' - ' + m[3] + ':' + m[4];
++        act = m[5];
++      } else {
++        timeCell = m[1] + ':' + m[2];
++        act = m[3];
++      }
++      act = String(act || '').trim();
++      if (!act) { rest.push(line); continue; }
++      rows.push([timeCell, (curStage ? '【' + curStage + '】' : '') + act]);
++    } else {
++      rest.push(line);
++    }
++  }
++  if (rows.length < 3) return null;
++  return { rows: rows, note: rest.join('\n').trim() };
++}
++function descriptionCellFor_(raw) {
++  var split = kgSplitDescriptionAndTimetable_(raw);
++  return (split && split.rows && split.rows.length >= 3) ? JSON.stringify(split) : raw;
++}
++// 取り込み経路の description 生成: 構造化できる時はJSONへ、できない時は従来のkgFormatTimetable_へ
++function kgTtStructure_(raw) {
++  var d = descriptionCellFor_(raw);
++  if (String(d || '').trim().charAt(0) === '{') return d;
++  return kgFormatTimetable_(d);
++}
++
+ function kgFormatTimetable_(desc) {
+   var s = String(desc || '');
+   if (s.indexOf('タイムテーブル') < 0) return s;
+@@ -1446,7 +1518,7 @@ var ev = {
+ id: String(newId), title: title, date: date, dateEnd: normalizeDate_(v('終了日')), timeLabel: timeLabelN,
+ startMin: times.start, endMin: times.end, venue: venue, area: vp.area, prefecture: vp.prefecture,
+ category: kgNormalizeCategory_(v('カテゴリ')), categories: kgNormalizeCategory_(v('カテゴリ')), price: priceN,
+-performers: v('出演者'), description: kgNormalizeTtLabels_(kgFormatTimetable_(v('詳細・タイムテーブル')), v('出演者')),
++performers: v('出演者'), description: kgNormalizeTtLabels_(kgTtStructure_(v('詳細・タイムテーブル')), v('出演者')),
+ linkWeb: linksN.linkWeb, linkTicket: tickUrls.length? tickUrls[0]: '', linkX: linksN.linkX, linkInstagram: linksN.linkInstagram,
+ organizerName: v('主催者'), imageUrl: pub.urls.length? pub.urls[0]: '', venueSpaceNote: kgCleanVenueSpaceNote_(v('会場補足')),
+ isFree: priceInfo.isFree, priceClass: priceInfo.priceClass, views: '', impressions: '',
+@@ -1630,7 +1702,7 @@ function fillExisting_(ss, ctx, id, row, inHead, pubUrls, allowOverwrite, clearI
+     title: v('イベント名'), date: normalizeDate_(v('開催日')), dateEnd: normalizeDate_(v('終了日')), timeLabel: timeLabelN,
+     startMin: times.start, endMin: times.end, venue: v('会場'), venueSpaceNote: kgCleanVenueSpaceNote_(v('会場補足')),
+     category: kgNormalizeCategory_(v('カテゴリ')), categories: kgNormalizeCategory_(v('カテゴリ')), price: v('料金'),
+-    performers: v('出演者'), description: kgNormalizeTtLabels_(kgFormatTimetable_(v('詳細・タイムテーブル')), v('出演者')),
++    performers: v('出演者'), description: kgNormalizeTtLabels_(kgTtStructure_(v('詳細・タイムテーブル')), v('出演者')),
+     linkWeb: linksF.linkWeb, linkTicket: tickUrls.length ? tickUrls[0] : '',
+     linkX: linksF.linkX, linkInstagram: linksF.linkInstagram, linkEventPage: linksF.linkEventPage,
+     organizerName: v('主催者'), notes: v('備考'), viewingOptions: v('視聴オプション'),
+diff --git a/pwa-worker.js b/pwa-worker.js
+index 3a3365fd..69e804fb 100644
+--- a/pwa-worker.js
++++ b/pwa-worker.js
+@@ -10,7 +10,7 @@
+ 'use strict';
+ 
+ var CACHE_PREFIX='kg-event-guide-shell-';
+-var CACHE_NAME=CACHE_PREFIX+'v1280';
++var CACHE_NAME=CACHE_PREFIX+'v1285';
+ var SHELL_FILES=[
+   './index.html',
+   './app.webmanifest',
+@@ -22,8 +22,8 @@ var SHELL_FILES=[
+   './account.js',
+   './editor-config.js',
+   './pwa-worker.js',
+-  './icons/icon-192.png',
+-  './icons/icon-512.png',
++  './icons/icon-192.svg',
++  './icons/icon-512.svg',
+   './icons/icon.svg'
+   /* 補助データJSON（artists/dict/readings/venue-supp/seasonal）と
+      qrcode.js はインストール時に先取りしない（v1239 起動白画面対策）:
+@@ -434,8 +434,8 @@ self.addEventListener('push',function(event){
+     body:data.body,
+     tag:data.tag||undefined,
+     data:{url:data.url},
+-    icon:'./icons/icon-192.png',
+-    badge:'./icons/icon-192.png'
++    icon:'./icons/icon-192.svg',
++    badge:'./icons/icon-192.svg'
+   }));
+ });
+ 
+diff --git a/tools/pwa/bump_shell.py b/tools/pwa/bump_shell.py
+new file mode 100644
+index 00000000..1f8173d3
+--- /dev/null
++++ b/tools/pwa/bump_shell.py
+@@ -0,0 +1,170 @@
++#!/usr/bin/env python3
++"""PWAシェル版数の自動管理（2026-12-25、Arena AI / OPERATIONS v1277 を引き継ぐ）。
++
++背景: pwa-worker.js の CACHE_NAME と index.html の __kgShell を手で上げる運用
++だったため、シェル改修時に取りこぼして「版は上がったのに中身が古いまま」が
++実際に発生した（OPERATIONS v1276の項を参照）。このツールは、
++
++  1. シェル構成ファイルの内容を正規化してハッシュし（shell_contenthash）、
++  2. tools/pwa/shell.lock に {version, contenthash} を保存し、
++  3. 中身が変わっていれば版数を自動で +1 して両ファイルを書き換え、
++  4. --check モードでは「中身が変わったのに bump されていない」ことを検出する
++     （tools/regression/static_checks.py から呼ばれ、回帰が赤くなる）
++
++使い方:
++  python3 tools/pwa/bump_shell.py          # 必要なら v を +1 して同期
++  python3 tools/pwa/bump_shell.py --check  # 不整合があれば終了コード1（メッセージに直し方を出す）
++
++版数は v<数字> 形式のまま（pwa-worker.js の navigation 照合・部品再検証の
++クエリ判定が v\\d+ 前提のため）。数字は「人が考える連番」ではなく、このツールが
+++1 するだけにし、取りこぼしを起きなくする。
++"""
++import argparse
++import hashlib
++import io
++import json
++import os
++import re
++import sys
++
++REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
++LOCK = os.path.join(REPO, 'tools', 'pwa', 'shell.lock')
++
++# シェル鮮度に直結するファイル（ここを変えたら端末側キャッシュを入れ替える必要がある）
++# pwa-worker.js の SHELL_FILES と root 直下の配布 JS を網羅する。
++# test_v592.js のようなテスト専用ファイルは含めない。
++SHELL_INPUTS = [
++    'index.html',        # __kgShell 行を正規化してハッシュ
++    'app.webmanifest',
++    'pwa-worker.js',     # CACHE_NAME 行を正規化してハッシュ
++    'pwa-ui.js',
++    'account-config.js',
++    'account.js',
++    'editor-config.js',
++    'editor.js',
++    'glossary.js',
++    'profile-editor.js',
++    'device-transfer.js',
++    'icons/icon.svg',
++    'icons/icon-192.svg',
++    'icons/icon-512.svg',
++]
++
++RE_KGSHELL = re.compile(r"window\.__kgShell='[^']*';")
++RE_CACHENAME = re.compile(r"var CACHE_NAME=CACHE_PREFIX\+'[^']*';")
++RE_SHELL_VER = re.compile(r"window\.__kgShell='(v\d+)';")
++RE_CACHE_VER = re.compile(r"var CACHE_NAME=CACHE_PREFIX\+'(v\d+)';")
++
++
++def read_bytes(path):
++    with open(os.path.join(REPO, path), 'rb') as f:
++        return f.read()
++
++
++def normalize(path, data):
++    if path == 'index.html':
++        text = data.decode('utf-8')
++        return RE_KGSHELL.sub("window.__kgShell='<SELF>';", text).encode('utf-8')
++    if path == 'pwa-worker.js':
++        text = data.decode('utf-8')
++        return RE_CACHENAME.sub("var CACHE_NAME=CACHE_PREFIX+'<SELF>';", text).encode('utf-8')
++    return data
++
++
++def shell_contenthash():
++    h = hashlib.sha256()
++    for rel in SHELL_INPUTS:
++        data = normalize(rel, read_bytes(rel))
++        h.update(rel.encode('utf-8'))
++        h.update(b'\0')
++        h.update(data)
++        h.update(b'\0')
++    return h.hexdigest()
++
++
++def read_versions():
++    idx = io.open(os.path.join(REPO, 'index.html'), encoding='utf-8').read()
++    wkr = io.open(os.path.join(REPO, 'pwa-worker.js'), encoding='utf-8').read()
++    m1 = RE_SHELL_VER.search(idx)
++    m2 = RE_CACHE_VER.search(wkr)
++    shell = m1.group(1) if m1 else None
++    cache = m2.group(1) if m2 else None
++    return shell, cache
++
++
++def read_lock():
++    try:
++        with io.open(LOCK, encoding='utf-8') as f:
++            return json.load(f)
++    except Exception:
++        return None
++
++
++def write_versions(version):
++    for path, regex, repl in [
++        ('index.html', RE_SHELL_VER, "window.__kgShell='" + version + "';"),
++        ('pwa-worker.js', RE_CACHE_VER, "var CACHE_NAME=CACHE_PREFIX+'" + version + "';"),
++    ]:
++        full = os.path.join(REPO, path)
++        text = io.open(full, encoding='utf-8').read()
++        new, n = regex.subn(lambda _: repl, text, count=1)
++        assert n == 1, (path, n)
++        io.open(full, 'w', encoding='utf-8').write(new)
++
++
++def main():
++    ap = argparse.ArgumentParser()
++    ap.add_argument('--check', action='store_true', help='不整合があれば終了コード1')
++    args = ap.parse_args()
++
++    shell, cache = read_versions()
++    hash_now = shell_contenthash()
++    lock = read_lock()
++
++    if args.check:
++        problems = []
++        if shell != cache:
++            problems.append('index.html __kgShell(%s) != pwa-worker.js CACHE_NAME(%s)' % (shell, cache))
++        if lock is None:
++            problems.append('tools/pwa/shell.lock が無い（python3 tools/pwa/bump_shell.py を実行）')
++        else:
++            if lock.get('version') != shell:
++                problems.append('shell.lock の version(%s) != __kgShell(%s)' % (lock.get('version'), shell))
++            if lock.get('contenthash') != hash_now:
++                problems.append('シェル構成ファイルが最後の bump 以降に変更されている（contenthash不一致）')
++        if problems:
++            print('[bump_shell] NG:')
++            for p in problems:
++                print('  - ' + p)
++            print('  直し方: python3 tools/pwa/bump_shell.py を実行してから回帰を回すこと')
++            return 1
++        print('[bump_shell] OK (%s, contenthash %s…)' % (shell, hash_now[:12]))
++        return 0
++
++    # 適用モード
++    if lock and lock.get('contenthash') == hash_now and shell == cache:
++        if lock.get('version') == shell:
++            print('[bump_shell] 既に最新です (%s)' % shell)
++            return 0
++        # 中身は同じだが版だけズレている → lock を合わせるだけ
++        with io.open(LOCK, 'w', encoding='utf-8') as f:
++            json.dump({'version': shell, 'contenthash': hash_now}, f, ensure_ascii=False, indent=2)
++        print('[bump_shell] 版数は %s のまま lock を更新しました' % shell)
++        return 0
++
++    try:
++        current = int(shell[1:]) if shell and shell[0] == 'v' else 0
++    except ValueError:
++        current = 0
++    newver = 'v%d' % (current + 1)
++    write_versions(newver)
++    hash_after = shell_contenthash()
++    with io.open(LOCK, 'w', encoding='utf-8') as f:
++        json.dump({'version': newver, 'contenthash': hash_after}, f, ensure_ascii=False, indent=2)
++    print('[bump_shell] %s -> %s (contenthash %s…)' % (shell, newver, hash_after[:12]))
++    print('  変更ファイル: index.html, pwa-worker.js, tools/pwa/shell.lock')
++    return 0
++
++
++if __name__ == '__main__':
++    sys.exit(main())
+diff --git a/tools/pwa/shell.lock b/tools/pwa/shell.lock
+new file mode 100644
+index 00000000..3471d87f
+--- /dev/null
++++ b/tools/pwa/shell.lock
+@@ -0,0 +1,4 @@
++{
++  "version": "v1285",
++  "contenthash": "96c7047151ab97dd33c45bdb44e6c4482044667691e86311c4a0f9d2cd9c47a1"
++}
+\ No newline at end of file
+diff --git a/tools/qa/audit_images.py b/tools/qa/audit_images.py
+new file mode 100644
+index 00000000..6bb19b3a
+--- /dev/null
++++ b/tools/qa/audit_images.py
+@@ -0,0 +1,235 @@
++#!/usr/bin/env python3
++# -*- coding: utf-8 -*-
++"""
++公開シート画像の定期監査ツール（2026-12-25 Arena AI）。
++
++目的: 掲載画像の「実在しない参照（404/403）」「取り込み時の空文字パディング
++（枚数水増し）」「events ⇔ events_images の不整合」「差し違え疑い」を
++読み出しのみで検出し、Markdown レポートを出力する。
++シートへの書き込みは一切行わない（修正は人のレビュー後に別途実施）。
++
++使い方:
++  python3 tools/qa/audit_images.py                  # 量検査のみ（死活確認なし・数分）
++  python3 tools/qa/audit_images.py --check-urls     # 死活確認あり（約10分・要ネット）
++  python3 tools/qa/audit_images.py --out /tmp/img.md
++  python3 tools/qa/audit_images.py --sheet-id <ID>  # 別スプレッドシート
++
++落とし穴: gviz CSV エクスポートは先頭約560行を1行の連結レコードに
++まとめる出力バグがある（events_images で確認）。このツールは連結レコードを
++独自にデコードして全行を解析する（単純なcsv.readerでは先頭ブロックが消える）。
++終了コード: 0=監査完了 / 2=致命的失敗
++"""
++import argparse
++import csv
++import io
++import json
++import re
++import sys
++import urllib.request
++import urllib.error
++from concurrent.futures import ThreadPoolExecutor
++
++UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
++DEFAULT_SHEET = "1oUuy1PvoQgNa5f1HoXqMHgLUfdPW_ctVNxyHih0cNbw"
++
++
++def fetch(url, timeout=180):
++    req = urllib.request.Request(url, headers={"User-Agent": UA})
++    with urllib.request.urlopen(req, timeout=timeout) as r:
++        return r.read()
++
++
++def load_gviz_csv(sheet_id, sheet, select=None):
++    """gviz CSV を取得し、連結レコードをデコードして行リストを返す。"""
++    tq = f"&tq=select%20{select.replace(' ', '%20')}" if select else ""
++    url = f"https://docs.google.com/spreadsheets/d/{sheet_id}/gviz/tq?tqx=out:csv&sheet={sheet}{tq}"
++    raw = fetch(url)
++    text = raw.decode("utf-8-sig", errors="replace")
++    csv.field_size_limit(1 << 30)
++    rows = list(csv.reader(io.StringIO(text)))
++    return rows
++
++
++def parse_events_images(rows):
++    """events_images の行を (id, imageCount, urls) に正規化。連結ブロックを独自処理。"""
++    data = []
++    big = None
++    for r in rows:
++        if len(r) == 3 and r[0].strip().isdigit():
++            data.append((r[0].strip(), int(r[1]), json.loads(r[2]) if r[2].strip() else []))
++        elif r and r[0].startswith("id "):
++            big = r
++    if big:
++        ids = big[0].split()[1:]
++        cnts = big[1].split()[1:]
++        s = big[2]
++        if s.startswith("imageUrls "):
++            s = s[len("imageUrls "):]
++        arrays, i, depth, cur, in_str, esc = [], 0, 0, "", False, False
++        for ch in s:
++            if depth == 0 and ch == "[":
++                cur, depth = "[", 1
++                continue
++            if depth > 0:
++                if esc:
++                    cur += ch; esc = False; continue
++                if ch == "\\":
++                    cur += ch; esc = True; continue
++                if ch == '"':
++                    cur += ch; in_str = not in_str; continue
++                if not in_str:
++                    if ch == "[": depth += 1
++                    elif ch == "]": depth -= 1
++                cur += ch
++                if depth == 0:
++                    arrays.append(cur); cur = ""
++        urls_list = [json.loads(a) for a in arrays]
++        for j, u in enumerate(urls_list):
++            if j < len(ids):
++                data.append((ids[j], int(cnts[j]), u))
++    return data
++
++
++def load_events_idmap(sheet_id):
++    rows = load_gviz_csv(sheet_id, "events", select="A,B")
++    ev = {}
++    for r in rows:
++        if len(r) == 2 and r[0].strip().isdigit():
++            ev[r[0].strip()] = r[1]
++    return ev
++
++
++def load_events_imageurls(sheet_id):
++    rows = load_gviz_csv(sheet_id, "events", select="A,U")
++    ev = {}
++    for r in rows:
++        if len(r) == 2 and r[0].strip().isdigit():
++            ev[r[0].strip()] = r[1].strip()
++    return ev
++
++
++def check_one_url(u):
++    """HEAD → (000/403/405なら) ブラウザUAでRange GET。(status, content_type) を返す。"""
++    for method in ("HEAD", "GET"):
++        try:
++            req = urllib.request.Request(u, method=method, headers={"User-Agent": UA, "Referer": "https://www.google.com/", "Range": "bytes=0-0"})
++            with urllib.request.urlopen(req, timeout=20) as r:
++                return r.status, r.headers.get("Content-Type", "")
++        except urllib.error.HTTPError as e:
++            if method == "HEAD" and e.code in (403, 405, 000):
++                continue
++            return e.code, e.headers.get("Content-Type", "") if e.headers else ""
++        except Exception:
++            if method == "HEAD":
++                continue
++            return 0, ""
++    return 0, ""
++
++
++def main():
++    ap = argparse.ArgumentParser()
++    ap.add_argument("--sheet-id", default=DEFAULT_SHEET)
++    ap.add_argument("--check-urls", action="store_true")
++    ap.add_argument("--out", default="")
++    args = ap.parse_args()
++
++    print("[1/5] events_images 取得（連結レコード対応）…")
++    imgs = parse_events_images(load_gviz_csv(args.sheet_id, "events_images"))
++    print(f"      行数: {len(imgs)} / URL総数: {sum(len(d[2]) for d in imgs)}")
++
++    print("[2/5] events（id/title/imageUrl）取得…")
++    title = load_events_idmap(args.sheet_id)
++    ev_img = load_events_imageurls(args.sheet_id)
++
++    findings = {}
++    # imageCount vs len(urls)
++    bad_counts = [(i, c, len(u)) for i, c, u in imgs if c != len(u)]
++    findings["imageCount≠配列長"] = bad_counts
++    # 空文字パディング
++    pad = []  # (id, count, empty_count)
++    for i, c, u in imgs:
++        e = sum(1 for x in u if not str(x).strip())
++        if e: pad.append((i, c, e))
++    findings["空文字パディング"] = pad
++    # 真の重複（空を除く）
++    true_dup = [i for i, c, u in imgs if len([x for x in u if x.strip()]) != len(set(x for x in u if x.strip()))]
++    findings["真の重複URL"] = true_dup
++    # events⇔events_images
++    ev_ids = set(title)
++    orphans = sorted([i for i, c, u in imgs if i not in ev_ids], key=int)
++    findings["削除済みイベントの残骸"] = orphans
++    live_no_main = sorted([i for i, c, u in imgs if c > 0 and i in ev_img and not ev_img[i]], key=int)
++    findings["imageUrl空欄だが画像あり(live)"] = live_no_main
++    zero_with_main = [i for i, c, u in imgs if c == 0 and i in ev_img and ev_img[i]]
++    findings["images=0だがimageUrlあり"] = zero_with_main
++    # クロスID参照
++    mism = []
++    for i, c, u in imgs:
++        for x in u:
++            m = re.search(r"ev(\d+)[-_]", x)
++            if m and m.group(1) != i and "rehost" not in x:
++                mism.append((i, x))
++    findings["別IDファイル参照"] = mism
++
++    # 死活確認（任意）
++    dead = {}
++    if args.check_urls:
++        all_urls = sorted({x for _, _, u in imgs for x in u if str(x).strip()} | {v for v in ev_img.values() if v})
++        print(f"[3/5] URL死活確認（{len(all_urls)}本・20秒timeout・12並行）…")
++        with ThreadPoolExecutor(max_workers=12) as ex:
++            for u, (st, ct) in zip(all_urls, ex.map(check_one_url, all_urls)):
++                if not (st in (200, 206, 304) or (st == 0 and False)):
++                    dead[u] = st
++        print(f"      不通: {len(dead)}本")
++    else:
++        print("[3/5] URL死活確認はスキップ（--check-urls で有効化）")
++
++    # レポート
++    print("[4/5] レポート生成…")
++    lines = []
++    lines.append("# 画像監査レポート（自動生成）\n")
++    lines.append(f"- 対象スプレッドシート: `{args.sheet_id}`\n")
++    lines.append(f"- events_images 行数: {len(imgs)} / events 行数: {len(title)}\n")
++    def sec(name, rows, fmt):
++        lines.append(f"\n## {name}（{len(rows)}件）\n")
++        for x in rows[:200]:
++            lines.append(f"- {fmt(x)}\n")
++        if len(rows) > 200:
++            lines.append(f"- …他 {len(rows)-200}件\n")
++    sec("imageCount≠配列長", bad_counts, lambda x: f"id {x[0]}: imageCount={x[1]} 配列長={x[2]}")
++    sec("空文字パディング（枚数水増し）", pad, lambda x: f"id {x[0]}: count={x[1]} 空={x[2]} 実枚数={x[1]-x[2]}")
++    sec("真の重複URL（配列内）", true_dup, lambda x: f"id {x}")
++    sec("削除済みイベントの残骸（events不在）", orphans, lambda x: f"id {x}")
++    sec("imageUrl空欄だが画像あり（live）", live_no_main, lambda x: f"id {x}")
++    sec("images=0だがimageUrlあり", zero_with_main, lambda x: f"id {x}")
++    sec("別IDファイル参照（差し違え疑い）", mism, lambda x: f"id {x[0]} -> {x[1][:120]}")
++    lines.append("\n## 死活不通URL\n")
++    if not args.check_urls:
++        lines.append("（--check-urls なしのため未確認）\n")
++    else:
++        affected = {}
++        for i, c, u in imgs:
++            for x in u:
++                if x in dead:
++                    affected.setdefault(i, []).append(x)
++        for eid, u in ev_img.items():
++            if u in dead:
++                affected.setdefault(eid, []).append(u)
++        lines.append(f"不通URL: {len(dead)}本 / 影響イベント: {len(affected)}件\n")
++        for eid in sorted(affected, key=int):
++            lines.append(f"- id {eid}: {title.get(eid, '<削除済み>')}\n")
++            for x in affected[eid]:
++                lines.append(f"    - [{dead[x]}] {x[:140]}\n")
++    out = "".join(lines)
++    if args.out:
++        with open(args.out, "w", encoding="utf-8") as f:
++            f.write(out)
++        print(f"[5/5] レポート書き出し: {args.out}")
++    else:
++        print(out)
++    print("監査完了（シートへの書き込みは行っていません）")
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/tools/qa/kg-intake-simulate-tt.js b/tools/qa/kg-intake-simulate-tt.js
+new file mode 100644
+index 00000000..b32af650
+--- /dev/null
++++ b/tools/qa/kg-intake-simulate-tt.js
+@@ -0,0 +1,109 @@
++#!/usr/bin/env node
++/**
++ * 外部AI入力取り込み（kg-intake.gs）のタイムテーブル構造化シミュレーション。
++ * Apps Script 環境をモックして、新規登録／補完／上書き／少数行の4経路を
++ * ネットワークなしで検証する（2026-12-25 追加）。
++ * 使い方: node tools/qa/kg-intake-simulate-tt.js
++ */
++const fs = require('fs');
++const src = fs.readFileSync('/home/user/Kansai-event-guide/apps-script/kg-intake.gs', 'utf8');
++class FakeRange {
++  constructor(sheet, r, c, nr, nc) { this.sheet = sheet; this.r = r; this.c = c; this.nr = nr; this.nc = nc; }
++  getValues() { const out = []; for (let i = 0; i < this.nr; i++) { const row = []; for (let j = 0; j < this.nc; j++) row.push(this.sheet.cell(this.r + i, this.c + j)); out.push(row); } return out; }
++  setValue(v) { this.sheet.setCell(this.r, this.c, v); }
++}
++class FakeSheet {
++  constructor(name, header) { this.name = name; this.grid = [header.slice()]; }
++  cell(r, c) { const row = this.grid[r - 1]; return row ? (row[c - 1] !== undefined ? row[c - 1] : '') : ''; }
++  setCell(r, c, v) { while (this.grid.length < r) this.grid.push([]); const row = this.grid[r - 1]; while (row.length < c) row.push(''); row[c - 1] = v; }
++  getDataRange() { return { getValues: () => this.grid.map(r => r.slice()) }; }
++  getLastRow() { return this.grid.length; }
++  getLastColumn() { return Math.max(...this.grid.map(r => r.length)); }
++  getRange(r, c, nr, nc) { return new FakeRange(this, r, c, nr || 1, nc || 1); }
++  appendRow(row) { this.grid.push(row.slice()); }
++  deleteRow(r) { this.grid.splice(r - 1, 1); }
++  getName() { return this.name; }
++}
++const setC = (arr, cols, key, val) => { arr[cols.indexOf(key)] = val; };
++function run(label, opts) {
++  const sheets = {};
++  const ss = {
++    getSheetByName: (n) => sheets[n] || null,
++    insertSheet: (n) => { const s = new FakeSheet(n, []); sheets[n] = s; return s; }
++  };
++  const api = {
++    SpreadsheetApp: { openById: () => ss, getActiveSpreadsheet: () => ss },
++    LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
++    DriveApp: { getFolderById: () => { throw new Error('no drive'); }, getFoldersByName: () => ({ hasNext: () => false }), createFolder: () => { throw new Error('no drive'); } },
++    UrlFetchApp: { fetch: () => { throw new Error('network disabled'); } },
++    ScriptApp: { getProjectTriggers: () => [], newTrigger: () => ({ timeBased: () => ({ everyMinutes: () => ({ create: () => {} }) }) }), deleteTrigger: () => {} },
++    Utilities: { formatDate: () => '2026/12/25 00:00' },
++    Session: { getActiveUser: () => ({ getEmail: () => 'sim' }) },
++    console
++  };
++  const names = ['SpreadsheetApp','LockService','DriveApp','UrlFetchApp','ScriptApp','Utilities','Session','console'];
++  const fn = new Function(...names, src + '\n;return { kgPromoteIntake, EVENTS_COLS, LITE_COLS, DETAILS_COLS, INTAKE_COLS };');
++  const m = fn(...names.map(n => api[n]));
++  const { EVENTS_COLS, LITE_COLS, DETAILS_COLS, INTAKE_COLS } = m;
++  sheets['events'] = new FakeSheet('events', EVENTS_COLS);
++  sheets['events_lite'] = new FakeSheet('events_lite', LITE_COLS);
++  sheets['events_details'] = new FakeSheet('events_details', DETAILS_COLS);
++  sheets['events_images'] = new FakeSheet('events_images', ['id', 'imageCount', 'imageUrls']);
++  sheets['venues'] = new FakeSheet('venues', ['name', 'json']);
++  sheets['venues'].appendRow(['テストホール（大阪市）', '{"pr":"大阪府","ar":"大阪市"}']);
++  sheets['更新履歴'] = new FakeSheet('更新履歴', ['日時','経路','記入者','種別','イベントID','イベント名','内容']);
++  const evRow = new Array(EVENTS_COLS.length).fill('');
++  setC(evRow, EVENTS_COLS, 'id', '9999'); setC(evRow, EVENTS_COLS, 'title', '既存テストイベント');
++  setC(evRow, EVENTS_COLS, 'date', '2026-12-31'); setC(evRow, EVENTS_COLS, 'venue', 'テストホール（大阪市）');
++  setC(evRow, EVENTS_COLS, 'description', opts.prefilled || '');
++  sheets['events'].appendRow(evRow);
++  const ltRow = new Array(LITE_COLS.length).fill('');
++  setC(ltRow, LITE_COLS, 'id', '9999'); setC(ltRow, LITE_COLS, 'title', '既存テストイベント');
++  setC(ltRow, LITE_COLS, 'date', '2026-12-31'); setC(ltRow, LITE_COLS, 'venue', 'テストホール（大阪市）');
++  setC(ltRow, LITE_COLS, 'area', '大阪市'); setC(ltRow, LITE_COLS, 'prefecture', '大阪府');
++  sheets['events_lite'].appendRow(ltRow);
++  const dtRow = new Array(DETAILS_COLS.length).fill('');
++  setC(dtRow, DETAILS_COLS, 'id', '9999'); setC(dtRow, DETAILS_COLS, 'description', opts.prefilled || '');
++  sheets['events_details'].appendRow(dtRow);
++  const TT4 = '出演：テストバンド\n【タイムテーブル】\n・18:00 開場\n・18:30-19:30 テストバンド\n・19:45-20:45 二組目\n・21:00 終演\n持ち物：チケット持参';
++  const TT2 = 'メモ\n19:00 開場\n20:00 開演\n持ち物：特になし';
++  const mkRow = (obj) => INTAKE_COLS.map(c => obj[c] !== undefined ? obj[c] : '');
++  const intake = new FakeSheet('外部AI入力', INTAKE_COLS);
++  const rowObj = Object.assign({
++    '対象イベントID': '9999', 'イベント名': '既存テストイベント', '開催日': '2026-12-31',
++    '会場': 'テストホール（大阪市）', '詳細・タイムテーブル': TT4,
++    '公式リンク': 'https://example.com/x', '根拠URL': 'https://example.com/x', '記入者': 'Arenaテスト',
++    // 37列（U〜AK）相当の提出項目: 取り込まれることを確認する
++    '出演者': 'テストバンド',
++    '出演メンバー': 'A君・B君', '欠席メンバー': 'C君', '主催者': 'テスト主催',
++    '公式X': 'https://x.com/testofficial', '公式Instagram': 'https://www.instagram.com/testofficial/',
++    'イベント詳細ページ': 'https://example.com/event/123', '備考': '雨天時は中止',
++    '視聴オプション': 'なんばグランド花月で当日生中継', '出演キャンセル': 'Dユニット'
++  }, opts.rowExtra || {});
++  if (opts.rowDelete) for (const k of opts.rowDelete) delete rowObj[k];
++  intake.appendRow(mkRow(rowObj));
++  sheets['外部AI入力'] = intake;
++  m.kgPromoteIntake();
++  const finalDesc = String(sheets['events'].grid[sheets['events'].grid.length - 1][EVENTS_COLS.indexOf('description')] || '');
++  const sI = INTAKE_COLS.indexOf('処理状況'), memoI = INTAKE_COLS.indexOf('処理メモ');
++  const isJson = finalDesc.trim().charAt(0) === '{';
++  console.log('---', label);
++  console.log('  intake 処理状況:', intake.grid[1][sI], '| memo:', String(intake.grid[1][memoI]).slice(0, 80));
++  if (isJson) { const o = JSON.parse(finalDesc); console.log('  description: JSON rows=' + o.rows.length, JSON.stringify(o.rows), 'note=' + JSON.stringify(o.note)); }
++  else console.log('  description(raw):', JSON.stringify(finalDesc));
++  const ev = sheets['events'].grid[sheets['events'].grid.length - 1];
++  const det = sheets['events_details'].grid[sheets['events_details'].grid.length - 1];
++  const colOf = (cols, name) => cols.indexOf(name);
++  const pick = (grid, cols, name) => String(grid[colOf(cols, name)] || '');
++  console.log('  events: linkX=%s linkInstagram=%s organizer=%s', pick(ev, EVENTS_COLS, 'linkX') || '(blank)', pick(ev, EVENTS_COLS, 'linkInstagram') || '(blank)', pick(ev, EVENTS_COLS, 'organizerName') || '(blank)');
++  console.log('  details: notes=%j viewingOptions=%j linkEventPage=%j appear=%j absent=%j cancelled=%j', pick(det, DETAILS_COLS, 'notes'), pick(det, DETAILS_COLS, 'viewingOptions'), pick(det, DETAILS_COLS, 'linkEventPage'), pick(det, DETAILS_COLS, 'appearingMembers'), pick(det, DETAILS_COLS, 'absentMembers'), pick(det, DETAILS_COLS, 'cancelledPerformers'));
++}
++run('A. 空欄9999へTT4行補完（上書き指定なし）→ JSONで埋まるはず', { prefilled: '' });
++run('B. 既存説明あり・補完（上書き指定なし）→ 既存説明は保持されるはず', { prefilled: '既存の説明文' });
++run('C. 既存説明あり・[上書き]TT変更 → JSONで上書きされるはず', { prefilled: '既存の説明文', rowExtra: { '指摘・提案内容': '[上書き] タイムテーブル変更' } });
++run('D. 空欄9999・TT2行のみ → 平文のまま（JSON化しないはず）', { prefilled: '', rowExtra: { '詳細・タイムテーブル': 'メモ\n19:00 開場\n20:00 開演\n持ち物：特になし' } });
++run('E. 三点照合NG: 既存とタイトルが違い日付も違う → 保留・書き込みなし', { prefilled: '', rowExtra: { 'イベント名': 'まったく別の公演', '開催日': '2027-01-15' } });
++run('F. [上書き] なのに対象ID空 → 保留', { prefilled: '', rowDelete: ['対象イベントID'], rowExtra: { '指摘・提案内容': '[上書き] タイムテーブル変更' } });
++run('G. 対象ID 99999（存在しない）→ 保留・新規登録しない', { prefilled: '', rowExtra: { '対象イベントID': '99999' } });
++run('H. タイトルが違っても日付・会場が一致（軽微な表記ゆれ）→ 補完は通るはず', { prefilled: '', rowExtra: { 'イベント名': '既存テストイベント！' } });
++run('I. 新規登録（対象IDなし・画像なし明記）→ 新規イベントが37列の値とともに作成されるはず', { rowDelete: ['対象イベントID'], rowExtra: { 'イベント名': '新規テスト公演', '開催日': '2027-02-20', '指摘・提案内容': '画像なし（公式に存在しない）' } });
+diff --git a/tools/regression/README.md b/tools/regression/README.md
+index a6d3ca1b..447efc15 100644
+--- a/tools/regression/README.md
++++ b/tools/regression/README.md
+@@ -25,6 +25,7 @@ python3 tools/regression/browser_smoke.py --base http://127.0.0.1:8765
+ | チェック | 守る事故 |
+ |---|---|
+ | `__kgShell` と pwa-worker `CACHE_NAME` の一致 | v1275: シェルを変えてもSWキャッシュ版数を上げ忘れ、利用者に旧版が残り続けた |
++| シェル内容ハッシュと shell.lock の一致（bump 忘れ検出） | v1275事故の構造的防止（2026-12-25）。`python3 tools/pwa/bump_shell.py` で解消 |
+ | JSONPの `delete window[cbName]` 禁止 | v1275: 応答前にコールバックを削除し `__kgSheetCbN is not defined` |
+ | `rows.length < CH` 早期終了の禁止＋MAXCH≥16 | v1274: gvizの非表示行省略でchunk取得が全停止し約4,997件しか出なかった |
+ | フォールバック表の https・形状・オーナーID一致 | 別イベントの画像が差し替わる／壊れたURLが静かに無効になる |
+diff --git a/tools/regression/browser_smoke.py b/tools/regression/browser_smoke.py
+index fcf86a66..b072b75e 100644
+--- a/tools/regression/browser_smoke.py
++++ b/tools/regression/browser_smoke.py
+@@ -110,6 +110,22 @@ def main():
+         )
+         check("search returns results", hits["cards"] > 0 or hits["empty"], str(hits))
+ 
++        # 5b) タイムテーブル平文救済（v1278退行防止）
++        #   サイト内の parseDescRaw_ を関数単位で抽出してページ内評価し、
++        #   AI提出の「時刻行だけの詳細」からrowsを拾えることを確認する。
++        idx_src = index_path.read_text(encoding="utf-8", errors="replace")
++        fn_m = re.search(r"function parseDescRaw_\(desc\)\{.*?\n\}", idx_src, re.S)
++        tt = page.evaluate(
++            """([fn, sample]) => { eval(fn); var r = parseDescRaw_(sample); return r ? r.rows : null; }""",
++            [fn_m.group(0) if fn_m else "", "出演：〇〇。\n19:00 オープニング\n19:30 ライブ\n20:30 MC\nアクセス：駅前"]
++        )
++        check("plain-text timetable parsed (>=3 rows)", isinstance(tt, list) and len(tt) >= 3, str(tt))
++        tt_fail = page.evaluate(
++            """([fn, sample]) => { eval(fn); var r = parseDescRaw_(sample); return r ? r.rows : null; }""",
++            [fn_m.group(0) if fn_m else "", "19:00 1行だけ\n20:00 2行だけ\n普通の文章"]
++        )
++        check("plain-text timetable NOT promoted (<3 rows)", tt_fail is None, str(tt_fail))
++
+         # 6) モーダル開閉（検索結果の先頭）
+         page.evaluate(
+             """() => {
+diff --git a/tools/regression/static_checks.py b/tools/regression/static_checks.py
+index b3d70f5e..00b893ea 100644
+--- a/tools/regression/static_checks.py
++++ b/tools/regression/static_checks.py
+@@ -52,6 +52,26 @@ def main():
+             f"{m_shell.group(1)} != {m_cache.group(1)}（index.html/*.js を変えたら CACHE_NAME も上げる）",
+         )
+ 
++    # --- 1b. シェル内容ハッシュの一致（ポン付け忘れの構造的防止） ---
++    # tools/pwa/shell.lock に「最後に bump した時点の内容ハッシュ」を保存し、
++    # シェル構成ファイル（SHELL_INPUTS 相当）が変わっていたら回帰を落とす。
++    # 直し方: python3 tools/pwa/bump_shell.py を実行すること。
++    try:
++        import subprocess
++
++        proc = subprocess.run(
++            [sys.executable, str(ROOT / "tools" / "pwa" / "bump_shell.py"), "--check"],
++            capture_output=True,
++            text=True,
++        )
++        check(
++            "shell content hash matches last bump (bump forgotten?)",
++            proc.returncode == 0,
++            (proc.stdout or "") + (proc.stderr or ""),
++        )
++    except Exception as e:
++        check("shell content hash matches last bump (bump forgotten?)", False, str(e))
++
+     # --- 2. JSON のパース ---
+     json_files = [
+         ROOT / "assets" / "event-image-fallbacks.json",
