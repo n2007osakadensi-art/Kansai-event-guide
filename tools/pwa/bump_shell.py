@@ -51,6 +51,7 @@ SHELL_INPUTS = [
 ]
 
 RE_KGSHELL = re.compile(r"window\.__kgShell='[^']*';")
+RE_SUBJS_VER = re.compile(r'((?:account|editor-config|editor|profile-editor)\.js\?v=)\d+')
 RE_CACHENAME = re.compile(r"var CACHE_NAME=CACHE_PREFIX\+'[^']*';")
 RE_SHELL_VER = re.compile(r"window\.__kgShell='(v\d+)';")
 RE_CACHE_VER = re.compile(r"var CACHE_NAME=CACHE_PREFIX\+'(v\d+)';")
@@ -64,7 +65,9 @@ def read_bytes(path):
 def normalize(path, data):
     if path == 'index.html':
         text = data.decode('utf-8')
-        return RE_KGSHELL.sub("window.__kgShell='<SELF>';", text).encode('utf-8')
+        text = RE_KGSHELL.sub("window.__kgShell='<SELF>';", text)
+        text = RE_SUBJS_VER.sub(r"\g<1><SELF>", text)
+        return text.encode('utf-8')
     if path == 'pwa-worker.js':
         text = data.decode('utf-8')
         return RE_CACHENAME.sub("var CACHE_NAME=CACHE_PREFIX+'<SELF>';", text).encode('utf-8')
@@ -101,15 +104,20 @@ def read_lock():
 
 
 def write_versions(version):
-    for path, regex, repl in [
-        ('index.html', RE_SHELL_VER, "window.__kgShell='" + version + "';"),
-        ('pwa-worker.js', RE_CACHE_VER, "var CACHE_NAME=CACHE_PREFIX+'" + version + "';"),
-    ]:
-        full = os.path.join(REPO, path)
-        text = io.open(full, encoding='utf-8').read()
-        new, n = regex.subn(lambda _: repl, text, count=1)
-        assert n == 1, (path, n)
-        io.open(full, 'w', encoding='utf-8').write(new)
+    ver_num = version[1:] if version.startswith('v') else version
+    idx_full = os.path.join(REPO, 'index.html')
+    idx_text = io.open(idx_full, encoding='utf-8').read()
+    idx_new, n1 = RE_SHELL_VER.subn(lambda _: "window.__kgShell='" + version + "';", idx_text, count=1)
+    assert n1 == 1, ('index.html __kgShell', n1)
+    idx_new, n_sub = RE_SUBJS_VER.subn(lambda m: m.group(1) + ver_num, idx_new)
+    assert n_sub == 4, ('index.html subjs ?v=', n_sub)
+    io.open(idx_full, 'w', encoding='utf-8').write(idx_new)
+
+    wkr_full = os.path.join(REPO, 'pwa-worker.js')
+    wkr_text = io.open(wkr_full, encoding='utf-8').read()
+    wkr_new, n2 = RE_CACHE_VER.subn(lambda _: "var CACHE_NAME=CACHE_PREFIX+'" + version + "';", wkr_text, count=1)
+    assert n2 == 1, ('pwa-worker.js', n2)
+    io.open(wkr_full, 'w', encoding='utf-8').write(wkr_new)
 
 
 def main():
@@ -120,11 +128,16 @@ def main():
     shell, cache = read_versions()
     hash_now = shell_contenthash()
     lock = read_lock()
+    idx_raw = io.open(os.path.join(REPO, 'index.html'), encoding='utf-8').read()
+    subjs_vers = re.findall(r'(?:account|editor-config|editor|profile-editor)\.js\?v=(\d+)', idx_raw)
+    want_num = shell[1:] if shell and shell.startswith('v') else ''
 
     if args.check:
         problems = []
         if shell != cache:
             problems.append('index.html __kgShell(%s) != pwa-worker.js CACHE_NAME(%s)' % (shell, cache))
+        if len(subjs_vers) != 4 or any(v != want_num for v in subjs_vers):
+            problems.append('index.html の外部JS ?v=(%s) が __kgShell(%s) と不一致' % (','.join(subjs_vers), shell))
         if lock is None:
             problems.append('tools/pwa/shell.lock が無い（python3 tools/pwa/bump_shell.py を実行）')
         else:
@@ -142,7 +155,8 @@ def main():
         return 0
 
     # 適用モード
-    if lock and lock.get('contenthash') == hash_now and shell == cache:
+    subjs_ok = (len(subjs_vers) == 4 and all(v == want_num for v in subjs_vers))
+    if lock and lock.get('contenthash') == hash_now and shell == cache and subjs_ok:
         if lock.get('version') == shell:
             print('[bump_shell] 既に最新です (%s)' % shell)
             return 0
