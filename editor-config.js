@@ -51,24 +51,36 @@ async function kgSendPayloadNow(payload, ctl) {
     payload.idToken = idTok;
   }
   if (cfg.uploadEndpoint) {
+    /* オフライン明示時は無駄な待機をせず即未達として返す（通信復帰時に自動再送） */
+    try {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        return { ok: false, via: 'gateway', code: 'offline', retryable: true, error: 'オフラインのため未送信です。通信回復後に自動で再送します' };
+      }
+    } catch (_oe) {}
     /* v1162 ロック混雑の自動再試行: GASが code=kg-busy（未適用）を返した
        場合と、旧GASの「ロックのタイムアウト」例外の場合だけ、同じ送信を
        間隔をあけて送り直す。未適用が明示されているので二重適用にならない。
        応答が読めない uncertain は適用済みの可能性があるため再送しない。 */
+    var reqTimeoutMs = (payload && Number(payload._timeoutMs) > 0) ? Number(payload._timeoutMs) : 0;
     var kgBusyWaits = [2000, 5000, 10000];
     for (var kgAttempt = 0; kgAttempt <= kgBusyWaits.length; kgAttempt++) {
     try {
+      if (ctl && ctl.signal && ctl.signal.aborted) {
+        if (payload && payload.kind === 'draftPrepare') return { ok: false, via: 'gateway', skipped: true, code: 'kg-prepare-aborted' };
+        return { ok: false, via: 'gateway', uncertain: true };
+      }
       var bodyObj = {};
       for (var k in payload) bodyObj[k] = payload[k];
       delete bodyObj.__kgAuthRetried;
+      delete bodyObj._timeoutMs;
       bodyObj.token = window.kgAdminToken();
-      /* 応答が返らない送信で送信キュー全体を止めない。呼び出し側の
-         中断指定が無い経路（自動再送・手動再送等）には40秒で打ち切り、
-         uncertain（適用済みの可能性あり）として反映確認へ回す */
+      /* 応答が返らない送信で送信キュー全体を止めない。タイムアウト計測は
+         キュー待機中ではなく実送信開始時（ここ）から開始し、kg-busy再試行時は
+         試行ごとに新しい制限時間を与える */
       var fetchCtl = ctl, fetchTimer = null;
       if (!fetchCtl && typeof AbortController !== 'undefined') {
         fetchCtl = new AbortController();
-        fetchTimer = setTimeout(function () { fetchCtl.abort(); }, 40000);
+        fetchTimer = reqTimeoutMs ? setTimeout(function () { fetchCtl.abort(); }, reqTimeoutMs) : setTimeout(function () { fetchCtl.abort(); }, 40000);
       }
       /* 応答ヘッダー受信の段階でタイマーを解除しない。GASは処理が終わって
          から応答本文を返すため、ヘッダーで解除すると本文が遅れた場合に
@@ -107,34 +119,42 @@ async function kgSendPayloadNow(payload, ctl) {
         }
       }
       if (j) return { ok: false, via: 'gateway', error: j.error || 'gateway error', code: j.code || '' };
+      if (payload && payload.kind === 'draftPrepare' && ctl && ctl.signal && ctl.signal.aborted) {
+        return { ok: false, via: 'gateway', skipped: true, code: 'kg-prepare-aborted' };
+      }
       return { ok: false, via: 'gateway', uncertain: true };
     } catch (e) {
+      if (payload && payload.kind === 'draftPrepare' && ctl && ctl.signal && ctl.signal.aborted) {
+        return { ok: false, via: 'gateway', skipped: true, code: 'kg-prepare-aborted' };
+      }
       return { ok: false, via: 'gateway', uncertain: true };
     }
     }
   }
-  var payloadJson = JSON.stringify(payload);
+  var cleanPayload = {};
+  for (var kp in payload) { if (kp !== '__kgAuthRetried' && kp !== '_timeoutMs') cleanPayload[kp] = payload[kp]; }
+  var payloadJson = JSON.stringify(cleanPayload);
   if (payloadJson.length > 34000) {
     return { ok: false, via: 'form', error: '送信データが大きすぎてフォーム経路では送れません（' + Math.round(payloadJson.length / 1024) + 'KB）。画像を減らすか、時間を置いて再送してください。' };
   }
   var body = new URLSearchParams();
-  body.set(cfg.formSubjectEntry, payload._subject || '【編集入力】');
+  body.set(cfg.formSubjectEntry, cleanPayload._subject || '【編集入力】');
   body.set(cfg.formPayloadEntry, payloadJson);
   await fetch(cfg.formAction, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString(), signal: ctl ? ctl.signal : undefined });
   return { ok: true, via: 'form' };
 };
 
-/* 連続投稿の送信キュー（2026-12-19 Kota指示）:
+/* 連続投稿の送信キュー（2026-12-19 Kota指示 / v1286 本送信プリエンプト強化）:
    保存を連続しても、自分の送信同士がGASロックを取り合って
    kg-busy再試行（2/5/10秒待ち）を踏まないよう、本送信は
    1件ずつ順に送る。保存ボタン側は送信箱保持後に次へ進めるため、
    キュー待ちは作業を止めない。裏準備（draftPrepare）は任意の
-   先行処理なので、本送信が実行中・待機中なら送らずに譲る
-   （保存本体が同じ内容を送るため欠落にならない）。裏準備同士も
-   最新1件だけに絞り、古い準備でロックを占有しない。 */
+   先行処理なので、本送信が到着したら待機中の裏準備を破棄し、
+   実行中の裏準備も即 abort して本送信へすぐ席を譲る。 */
 var kgSendQueue = [];
 var kgSendRunning = false;
 var kgPrepareQueued = null;
+var kgActivePrepareCtl = null;
 function kgSendPump() {
   if (kgSendRunning) return;
   var job = kgSendQueue.shift();
@@ -143,22 +163,28 @@ function kgSendPump() {
     else return;
   }
   kgSendRunning = true;
-  /* 応答が決着しない送信でもキュー全体を止めない。全経路に120秒の見張りを
-     付け、決着しなければ uncertain（適用済みの可能性あり）として打ち切り、
-     次の送信へ進む（2026-12-25 送信停止対策）。通常の応答は打ち切りの
-     40秒より短く、kg-busy再試行（2/5/10秒待ち+応答）も120秒に収まる */
+  var isPrep = !!(job.payload && job.payload.kind === 'draftPrepare');
+  if (isPrep && !job.ctl && typeof AbortController !== 'undefined') {
+    job.ctl = new AbortController();
+  }
+  if (isPrep) kgActivePrepareCtl = job.ctl || null;
+  /* 応答が決着しない送信でもキュー全体を止めない。大容量画像送信は180秒、
+     通常は120秒の見張りを付け、決着しなければ uncertain として打ち切り、
+     次の送信へ進む */
+  var watchMs = (job.payload && Number(job.payload._timeoutMs) > 90000) ? 180000 : 120000;
   var kgJobDone = false;
   var kgJobFinish = function (v) {
     if (kgJobDone) return;
     kgJobDone = true;
     clearTimeout(kgJobWatch);
+    if (isPrep && kgActivePrepareCtl === job.ctl) kgActivePrepareCtl = null;
     job.resolve(v);
     kgSendRunning = false;
     kgSendPump();
   };
   var kgJobWatch = setTimeout(function () {
-    kgJobFinish({ ok: false, via: 'gateway', uncertain: true, error: '送信の応答が120秒で打ち切られました（適用済みの可能性あり）' });
-  }, 120000);
+    kgJobFinish({ ok: false, via: 'gateway', uncertain: true, error: '送信の応答が時間内に決着しませんでした（適用済みの可能性あり）' });
+  }, watchMs);
   kgSendPayloadNow(job.payload, job.ctl).then(kgJobFinish, function (e) {
     kgJobFinish({ ok: false, via: 'gateway', uncertain: true, error: String((e && e.message) || e || '') });
   });
@@ -174,6 +200,15 @@ window.KGSendPayload = function (payload, ctl) {
       kgPrepareQueued = { payload: payload, ctl: ctl, resolve: resolve };
       kgSendPump();
       return;
+    }
+    /* 本送信が来たら待機中・実行中の裏準備を即中断して待たせない */
+    if (kgPrepareQueued) {
+      kgPrepareQueued.resolve({ ok: false, via: 'gateway', skipped: true, code: 'kg-prepare-skipped' });
+      kgPrepareQueued = null;
+    }
+    if (kgActivePrepareCtl) {
+      try { kgActivePrepareCtl.abort(); } catch (_ae) {}
+      kgActivePrepareCtl = null;
     }
     kgSendQueue.push({ payload: payload, ctl: ctl, resolve: resolve });
     kgSendPump();

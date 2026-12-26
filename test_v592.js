@@ -5636,6 +5636,91 @@ ok("v1274 scope label short", html.indexOf('"全カテゴリ"')>=0 && html.index
   ok("v1277 sweep ran", swept>2000 && banded>=1);
   console.log("v1277 sweep: "+swept+" TT descs, "+banded+" banded, "+err+" errors");
 })();
+
+/* v1286: Module 0-5 総合回帰検証（PWA更新耐性・保存確実性・記録折りたたみ・URL/SNS自動取得・リッチ説明文＆備考・Wikipedia風Wiki強化） */
+(function(){
+  const path=require("path");
+  const html=fs.readFileSync(path.join(__dirname,"index.html"),"utf8");
+  const ed=fs.readFileSync(path.join(__dirname,"editor.js"),"utf8");
+  const ecfg=fs.readFileSync(path.join(__dirname,"editor-config.js"),"utf8");
+  const acct=fs.readFileSync(path.join(__dirname,"account.js"),"utf8");
+  const prof=fs.readFileSync(path.join(__dirname,"profile-editor.js"),"utf8");
+  const bump=fs.readFileSync(path.join(__dirname,"tools/pwa/bump_shell.py"),"utf8");
+  /* Module 0 */
+  ok("v1286 bump_shell syncs sub-js queries", bump.includes("'account.js'") && bump.includes("'profile-editor.js'"));
+  ok("v1286 kgForceUpdate fallback timer", html.includes("setTimeout(go, 3000)") && html.includes("r.unregister().catch"));
+  /* Module 1 */
+  ok("v1286 acct token timeout", acct.includes("8500"));
+  ok("v1286 sendPayloadNow custom timeout & offline fast-fail", ecfg.includes("reqTimeoutMs") && ecfg.includes("navigator.onLine === false"));
+  ok("v1286 editor refreshEvents after confirmed save", ed.includes("KGEditorBridge.refreshEvents") && html.includes("e.key===LS_PENDING"));
+  ok("v1286 profile editor uncertain state & refreshEvents", prof.includes("lres.uncertain") && prof.includes("refreshEvents"));
+  /* Module 2 */
+  ok("v1286 lognote default closed", html.includes("detailLognoteOpen:false"));
+  ok("v1286 lognote summary & close button", html.includes("data-lognote-close") && html.includes("物販"));
+  /* Module 3 */
+  ok("v1286 multi-url textarea & social direct fetch", ed.includes('<textarea id="ke-url-in"') && ed.includes("keFetchSocialDirect") && ed.includes("api.fxtwitter.com") && ed.includes("public.api.bsky.app"));
+  ok("v1286 jsonld & social media extraction", ed.includes("application/ld+json") && ed.includes("twimg\\.com\\/media"));
+  /* Module 4 & 5 VM execution */
+  const vm=require("vm");
+  const s1Start=html.indexOf("function kgFormatDescText(text)");
+  const s1End=html.indexOf("/* 説明文JSONの1行");
+  const ctx={esc:function(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}};
+  vm.runInNewContext(html.slice(s1Start,s1End),ctx);
+  const richSample=[
+    ":::info 入場案内",
+    "整理番号順でのご入場です。==ドリンク代600円==をご用意ください。",
+    ":::",
+    "",
+    "> [!WARNING]",
+    "> 録音・録画は禁止です [!重要:撮影パス必須]",
+    "",
+    ":::details グッズ詳細を開く",
+    "| 品目 | 価格 | 備考 |",
+    "| :--- | ---: | :---: |",
+    "| チェキ | 1,500円 | ~~2,000円~~ |",
+    ":::",
+    "",
+    "開場時間",
+    ": 18:00（先行物販 17:00）[^1]",
+    "",
+    "- [x] 本人確認書類",
+    "- [ ] ペンライト",
+    "",
+    "[^1]: 公式X告知より"
+  ].join("\n");
+  const rOut=ctx.kgRenderDescHTML(richSample);
+  ok("v1286 rich callout rendered", rOut.includes("kg-callout-info") && rOut.includes('<mark class="kg-desc-mark">ドリンク代600円</mark>'));
+  ok("v1286 github alert & badge rendered", rOut.includes("kg-callout-warn") && rOut.includes("kg-desc-badge-danger") && rOut.includes("撮影パス必須"));
+  ok("v1286 details & aligned table rendered", rOut.includes('<details class="kg-details">') && rOut.includes("text-align:right") && rOut.includes("<del>2,000円</del>"));
+  ok("v1286 dl & tasklist & footnotes rendered", rOut.includes('class="kg-desc-dl"') && rOut.includes("kg-task-box on") && rOut.includes('class="kg-footnotes"'));
+  /* XSS safety on markdown link */
+  const xssOut=ctx.kgRenderDescHTML("[悪意](javascript:alert(1)) [安全](https://example.com)");
+  ok("v1286 markdown link blocks javascript: href", !xssOut.includes('href="javascript:') && xssOut.includes('href="https://example.com"'));
+  /* MediaWiki table + <ref> + templates */
+  const wikiSample=[
+    "== 来歴 ==",
+    "{{関連参照|[[venue:BIGCAT]]}}",
+    "関西を中心に活動する<ref>[https://example.com/1 公式プロフィール]</ref>。",
+    '{| class="wikitable"',
+    "|+ 主なワンマン公演",
+    "! 日付 !! 会場 !! 動員",
+    "|-",
+    "| 2026-05-01 || [[venue:BIGCAT]] || 800人",
+    "|}",
+    "{{情報枠|音楽性|バンドサウンドとダンスの融合}}",
+    "{{セットリスト|M1. 光／M2. 未来}}",
+    "== 脚注 ==",
+    "{{脚注}}"
+  ].join("\n");
+  const wOut=ctx.kgWikiRenderHTML(wikiSample,{artists:new Set(),venues:new Set(["BIGCAT"]),organizers:new Set()});
+  ok("v1286 mediawiki table rendered standalone", wOut.includes("kg-wikitable") && wOut.includes("<caption>主なワンマン公演</caption>") && !wOut.includes("<br><div class=\"kg-desc-tablewrap\">"));
+  ok("v1286 mediawiki ref & reflist rendered cleanly", wOut.includes("kg-wiki-ref") && wOut.includes("kg-wiki-reflist") && wOut.includes("https://example.com/1") && !wOut.includes("{{脚注}}"));
+  ok("v1286 wiki templates box/hatnote/setlist rendered", wOut.includes("kg-wiki-hatnote") && wOut.includes("kg-callout-info") && wOut.includes("セットリスト") && !wOut.includes("{{関連参照"));
+  /* Notes section present in modal & LP */
+  ok("v1286 ev.notes rendered in modal & LP", html.includes("kgEventNotesSectionHTML(ev, false)") && html.includes("kgEventNotesSectionHTML(ev, true)"));
+  /* Editor UI buttons */
+  ok("v1286 editor & profile wiki/desc snippet buttons", ed.includes("data-ke-desc-snip") && ed.includes("data-ke-wiki-snip") && prof.includes("kp-wiki-insert-table"));
+})();
 console.log("v602 tests: "+pass+" passed, "+fail+" failed");
 process.exit(fail? 1:0);
 

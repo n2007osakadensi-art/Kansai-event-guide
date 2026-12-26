@@ -1985,21 +1985,37 @@
         if (_src2 && typeof _src2.kgCurrentIdToken === 'function') return await _src2.kgCurrentIdToken(force);
       }
     } catch (e) {}
-    /* v1085: 認証復元が終わる前に保存すると fbUser がまだ無く、
+    /* v1085 / v1286: 認証復元が終わる前に保存すると fbUser がまだ無く、
        「Googleログインが必要」で止まっていた（ログアウトに見える）。
-       最大8秒、復元を待ってから判定する。一時エラーでセッションは消さない */
-    for(var wi=0; wi<16; wi++){
+       最大8秒、復元を待ってから判定する。さらに u.getIdToken() 自体が通信不調で
+       無限待機して「送信しています…」のまま固まる事故を防ぐため、各呼び出しと
+       全体待ち時間の両方に上限を設ける。一時エラーでセッションは消さない */
+    var deadline = Date.now() + 8500;
+    function getTokBounded(usr, frc, ms) {
+      return Promise.race([
+        Promise.resolve().then(function () { return usr.getIdToken(!!frc); }),
+        new Promise(function (_, rej) { setTimeout(function () { rej(new Error('token-timeout')); }, ms || 4000); })
+      ]);
+    }
+    for(var wi=0; wi<16 && Date.now() < deadline; wi++){
       try {
         var u = fbUser || (client && client.auth ? client.auth.currentUser : null);
         if (u && typeof u.getIdToken === 'function') {
-          var tk = await u.getIdToken(!!force);
+          var tk = '';
+          try { tk = await getTokBounded(u, !!force, 4000); } catch (_te) {}
           if(tk) return tk;
-          tk = await u.getIdToken(true);
-          if(tk) return tk;
+          if(force){
+            /* 強制更新がタイムアウトした場合は有効キャッシュがあれば救済 */
+            try { tk = await getTokBounded(u, false, 2000); } catch (_te2) {}
+            if(tk) return tk;
+          } else {
+            try { tk = await getTokBounded(u, true, 3500); } catch (_te3) {}
+            if(tk) return tk;
+          }
         }
       } catch (e) {}
       var had=false; try{ had=!!(localStorage.getItem(currentMarker)||localStorage.getItem('kg_admin_mode_v1')==='1'); }catch(_){}
-      if(!had) break;
+      if(!had || Date.now() + 450 >= deadline) break;
       await new Promise(function(r){ setTimeout(r,500); });
     }
     return '';

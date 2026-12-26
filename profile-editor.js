@@ -407,7 +407,14 @@
       + '<button type="button" id="kp-wiki-insert-link">内部リンク</button>'
       + '<button type="button" id="kp-wiki-insert-cite">出典</button>'
       + '<button type="button" id="kp-wiki-insert-unconfirmed">要再確認</button>'
-      + '<button type="button" id="kp-wiki-check">Wiki原文を検証・差分</button></p>'
+      + '<button type="button" id="kp-wiki-insert-table">Wiki表</button>'
+      + '<button type="button" id="kp-wiki-insert-box">情報枠</button>'
+      + '<button type="button" id="kp-wiki-insert-fold">折りたたみ</button>'
+      + '<button type="button" id="kp-wiki-insert-ref">脚注(&lt;ref&gt;)</button>'
+      + '<button type="button" id="kp-wiki-check">Wiki原文を検証・差分・プレビュー</button></p>'
+      + '<details style="margin:4px 0;font-size:12px;color:var(--muted,#666)"><summary style="cursor:pointer;font-weight:700">Wiki・装飾記法ミニガイド</summary><div style="padding:6px 8px;border:1px solid var(--line,#ddd);border-radius:8px;margin-top:4px;line-height:1.6">'
+      + '<code>== 来歴 ==</code>（節見出し・目次へ自動反映） ／ <code>[[artist:名前]]</code>・<code>[[venue:会場名]]</code> ／ <code>{| class="wikitable" ... |}</code>（MediaWiki表） ／ <code>&lt;ref&gt;出典&lt;/ref&gt;</code>＋<code>{{脚注}}</code> ／ <code>{{情報枠|見出し|本文}}</code> ／ <code>{{折りたたみ|見出し|本文}}</code>'
+      + '</div></details>'
       + '<div id="kp-wiki-result" class="kg-wiki-import-result" style="display:none"></div>'
       + '<p id="kp-wiki-actions" style="display:none"><button type="button" id="kp-wiki-apply">Wiki原文をフォームへ適用</button> <button type="button" id="kp-wiki-cancel">やめる</button></p>'
       + '</div>';
@@ -539,17 +546,25 @@
     if (bid === 'kp-wiki-insert-link') { kpWikiInsert('[[artist:名前]]'); return; }
     if (bid === 'kp-wiki-insert-cite') { kpWikiInsert('{{出典|https://|公式情報}}'); return; }
     if (bid === 'kp-wiki-insert-unconfirmed') { kpWikiInsert('{{要再確認|未確認の内容}}'); return; }
+    if (bid === 'kp-wiki-insert-table') { kpWikiInsert('\n{| class="wikitable"\n|+ 主な履歴・作品\n! 年月 !! 内容 !! 備考\n|-\n| 2026年 || 初ワンマン公演 || [[venue:会場名]]\n|}\n'); return; }
+    if (bid === 'kp-wiki-insert-box') { kpWikiInsert('\n{{情報枠|特徴・活動方針|ここに概要や特徴を記載}}\n'); return; }
+    if (bid === 'kp-wiki-insert-fold') { kpWikiInsert('\n{{折りたたみ|詳細データ・過去の編成|ここに折りたたみ内容}}\n'); return; }
+    if (bid === 'kp-wiki-insert-ref') { kpWikiInsert('<ref>[https:// 公式プロフィール]</ref>\n\n== 脚注 ==\n{{脚注}}'); return; }
     if (bid === 'kp-wiki-check') {
       if (typeof kgWikiRecordFromSource !== 'function') return;
+      var wctx = (typeof kgWikiCtx === 'function') ? kgWikiCtx() : {};
       kpWikiProposal = kgWikiRecordFromSource(cur.kind, $('kp-wiki-src').value,
-        { name: cur.name }, (typeof kgWikiCtx === 'function') ? kgWikiCtx() : {});
+        { name: cur.name }, wctx);
       var curF = kpCurrentFields();
       var diff = kgWikiImportDiff(kpWikiProposal, curF,
         cur.kind === 'venue' ? curF.summary : curF.profileText,
         cur.kind === 'artist' ? kpCurrentMembers() : [], kpCurrentSchedules());
       var box = $('kp-wiki-result');
+      var prevHTML = (typeof kgWikiRenderHTML === 'function')
+        ? '<div class="desc kg-wiki-desc" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--line,#ccc)"><b>表示プレビュー</b>' + kgWikiRenderHTML($('kp-wiki-src').value, wctx) + '</div>'
+        : '';
       box.innerHTML = kpDiffHTML(diff, kpWikiProposal.errors, kpWikiProposal.warnings,
-        'Wiki原文：' + (kpWikiProposal.name || ''));
+        'Wiki原文：' + (kpWikiProposal.name || '')) + prevHTML;
       box.style.display = '';
       $('kp-wiki-actions').style.display = kpWikiProposal.ok ? '' : 'none';
       return;
@@ -753,11 +768,11 @@
     kpSending = true;
     status('送信しています…');
     try {
-      var ctl = ('AbortController' in window) ? new AbortController() : null;
-      var timer = ctl ? setTimeout(function () { ctl.abort(); }, 25000) : null;
-      var okSend = await kgSendPayload(payload, ctl);
-      if (timer) clearTimeout(timer);
-      if (okSend) {
+      payload._timeoutMs = JSON.stringify(payload).length > 50000 ? 120000 : 35000;
+      var okSend = await kgSendPayload(payload, null);
+      delete payload._timeoutMs;
+      var lres = window.__kgLastSend || {};
+      if (okSend && lres.ok && !lres.uncertain) {
         try {
           var lg = [];
           try { lg = JSON.parse(localStorage.getItem('kg_trial_submissions_v1') || '[]'); if (!Array.isArray(lg)) lg = []; } catch (_) { lg = []; }
@@ -765,10 +780,17 @@
           localStorage.setItem('kg_trial_submissions_v1', JSON.stringify(lg.slice(-50)));
         } catch (_) {}
         kpDirty = false;
-        status('送信を受け付けました。確認のうえガイドへ反映されます。開き直して新しい値になっているか確認してください。');
+        try { if (window.kgAfterOwnSave) window.kgAfterOwnSave(); } catch (_) {}
+        try { if (window.KGEditorBridge && window.KGEditorBridge.refreshEvents) window.KGEditorBridge.refreshEvents(); } catch (_) {}
+        status('✓ 送信完了：サーバーへの保存を受け付けました。画面を閉じて大丈夫です（開き直すと新しい値で確認できます）。');
+      } else if (okSend) {
+        status('応答が時間内に返りませんでした（サーバー側で保存済みの可能性があります）。少し待って開き直し、未反映のときだけ再送してください。');
+      } else {
+        var peErr = lres.error ? ('（' + lres.error + '）') : '';
+        status('送信できませんでした' + peErr + '。入力内容は残っているので、時間をおいてもう一度押してください。');
       }
-      else status('送信できませんでした。入力内容は残っているので、時間をおいてもう一度押してください。');
     } catch (e) {
+      delete payload._timeoutMs;
       status('送信の確認ができませんでした。入力内容は残っているので、少し時間をおき、開き直して反映されていないときだけ再送してください。');
     } finally { btn.disabled = false; kpSending = false; }
   });
