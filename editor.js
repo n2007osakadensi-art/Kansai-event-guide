@@ -1827,19 +1827,19 @@
     targetEl.selectionEnd = s + pre.length + sel.length;
     if (typeof scheduleDraftSave === 'function') scheduleDraftSave();
   }
-  box.querySelectorAll('[data-ke-desc-snip]').forEach(function (btn) {
+  dlg.querySelectorAll('[data-ke-desc-snip]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var sp = KE_DESC_SNIPS[btn.getAttribute('data-ke-desc-snip')];
       if (sp) keWrapOrInsert($('ke-desc'), sp[0], sp[1], sp[2], true);
     });
   });
-  box.querySelectorAll('[data-ke-wiki-snip]').forEach(function (btn) {
+  dlg.querySelectorAll('[data-ke-wiki-snip]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var snip = KE_WIKI_SNIPS[btn.getAttribute('data-ke-wiki-snip')];
       if (snip) keWikiInsert(snip);
     });
   });
-  box.querySelectorAll('[data-ke-notes-snip]').forEach(function (btn) {
+  dlg.querySelectorAll('[data-ke-notes-snip]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var k = btn.getAttribute('data-ke-notes-snip');
       if (k === 'list') keWrapOrInsert($('ke-notes'), '- ', '', '入場時に別途1ドリンク代600円が必要', false);
