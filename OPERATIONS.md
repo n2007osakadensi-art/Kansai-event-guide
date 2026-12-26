@@ -2814,3 +2814,68 @@ v282検証で発覚: 範囲切替ハンドラ側に残っていた汎用の空�
 - 守る事故（全て実发生済みの事故から逆算）: ①__kgShellとpwa-worker CACHE_NAMEの不一致（v1275の取りこぼし）②JSONPのdelete window[cbName]（v1275）③rows.length < CH早期終了（v1274障害）④フォールバック表の空URL・オーナーID不一致⑤全件ロード失敗⑥深いリンク?event=（v1276）⑦検索・モーダル・pageerrors 0・主要アセットHTTP<400。
 - 併せて event-image-fallbacks.json をサニタイズ: 空文字URLを22件除去（pos0を塞いで本命フォールバックが到達不能だった実バグ）、URL改行破損2件（8118/8121。除去後も404で死んでいたため削除）。エントリ1040→1038。サニタイズ後ハーネス全通過を確認。
 - 新しい事故が出た時は README の手順どおり「チェック追加→赤→修正→緑」の順で対応する。
+
+## v1277 (2026-12-25 Arena AI) 管理者モード表示の実態化・自己確認UI
+- 現象（Kota報告）: PWAで「ログイン中（同期OK）」と出るが、実際は同期されず管理者の保存も不安定。
+- 原因（コード解析で確定）: (1) ヘッダーの文言が無条件で「同期ON」で、実際の同期失敗（kg_last_cloud_err_v1）を反映していなかった。(2) 管理者モードは「この端末の印（kg_admin_mode_v1）」だけで、Googleログインが切れていても見た目は有効のままで、保存時に初めてブロックされる（editorの送信自体はGASゲートウェイがIDトークンで正しく検証しており、無言で適用されることはない）。
+- 対応: (1) stateLabel() が「最後に同期できた時刻（kg_last_sync_v1）」と「最後に記録された同期エラー（kg_last_cloud_err_v1.t）」を比較し、エラーが新しい時は「管理者モード（同期エラー）」「ログイン中（同期エラー）」「ログイン中（会員コード・同期エラー）」と表示。healthy時は従来文言のまま。未同期は「（未同期）」。(2) アカウント画面の管理者パネルに「管理者認識」行と「この端末の管理者認識を再確認する」ボタンを追加。再確認は sha256照合（login時と同一規則）をやり直し、一致ならIDトークンを強制取得して「本人確認OK」、非一致なら「認識されませんでした」と表示し管理者モードの印を解除（再ログインで復帰）。Googleログインが無い場合は明確な警告を出す。(3) PWA（display-mode:standalone / navigator.standalone）では、Googleログインが完了しないことがある旨と、ブラウザで開く案内・会員コードはアプリ内でも使える旨のヒントをログインフォームに表示。
+- セキュリティ上の注意: 管理者モードの印そのものは従来どおり端末ローカルの目印（サーバ権限ではない）。実際の管理者認可はGASゲートウェイ（kg-core 2026-12-20g）がIDトークンで検証する構成は変更なし。表示の誠実化＋自己診断の追加のみ。
+- 検証（ローカル）: tools/regression/run.sh 全通過（static＋ブラウザスモーク）。Playwrightでアカウント画面を開き、新UI（管理者認識行・再確認ボタン・PWAヒント）の表示と押下動作・pageerrors 0 を確認。
+- 未検証: 実機PWAでのGoogleログイン確定（ポップアップ/リダイレクト）・管理者保存のE2E・他端末での表示。Kota実機確認が必要。
+- 公開経路: この環境にはGitHubの認証情報がないため、変更ファイル（account.js / index.html / pwa-worker.js）のWebアップロードは運営者側で実施すること（CACHE_NAME v1277 に上げ済み。index.html __kgShell と一致）。
+
+## v1277 追記 (2026-12-25 Arena AI) シェル版数の自動管理（アイテム2）
+- 対応: tools/pwa/bump_shell.py を新設。シェル構成ファイル（SHELL_INPUTS = index.html / app.webmanifest / pwa-worker.js / 配布JS全て / icons/*.svg）の内容を正規化（版数行のみ自己参照を切り離す）して sha256 し、tools/pwa/shell.lock の contenthash と比較。差分があれば版数を自動 +1 して index.html・pwa-worker.js・shell.lock を一括更新。`--check` は不一致なら終了コード1。
+- static_checks.py に「shell content hash matches last bump」を追加。bump 忘れは静的回帰で赤になる（負テストで確認: editor.js を無bumpで変更 → NG、再bump → OK）。
+- あわせて pwa-worker.js の SHELL_FILES とプッシュ通知アイコンの参照が存在しない `icons/icon-192.png` `icons/icon-512.png` を指していたのを、実在する `icons/icon-192.svg` `icons/icon-512.svg` に修正（SWインストール時の404と通知アイコン欠落を解消。個別ミスはインストールを壊さない設計だったが、無駄な失敗リクエストと壊れた通知アイコンは実害）。
+- 版数形式は v<数字> のまま維持（pwa-worker.js の navigation 照合と部品再検証クエリ判定が v\\d+ 前提のため）。
+- 運用: シェルに影響するファイルを変えたら `python3 tools/pwa/bump_shell.py` → `sh tools/regression/run.sh` → 変更ファイル＋shell.lock をアップロード。
+- 未検証: 実機SW更新の通し確認（今回の版は v1277 未デプロイのため、Kota実機での挙動確認が必要）。
+
+## v1278 (2026-12-25 Arena AI) AI提出のタイムテーブル未作成の修正（アイテム4）
+- 症状（Kota）: 手動ではタイムテーブルが正常に作れるが、外部AIでイベントを追加するとタイムテーブル項目が作られず、時刻行が詳細本文の文章として表示されてしまう。
+- 原因: 取り込み経路（kg-intake.gs）が「詳細・タイムテーブル」欄の自由文を無検証で description に書いていた。スマホ版は description が {rows:[[time,act],…]} 形式のJSONのときだけタイムテーブルを描き、文章の時刻行は表にしない（従来の平文救済は【タイムテーブル】見出し＋レンジ行3本以上でしか効かなかった）。
+- 対応（2層）:
+  (A) サイト側 index.html parseDescRaw_ の平文救済を強化（v1278）: 時刻で始まる行が3本以上あれば見出し有無を問わずタイムテーブルとして抽出。レンジ無しの単発時刻行・全角コロン・箇条書き prefix 可。【…】行はステージ小見出し扱いで rows の先頭に【ステージ名】を付ける（スマホの現在の出番がステージ分けできる）。3本未満や日付行は従来どおり文章表示。
+  (B) 取り込み側 kg-intake.gs: 新規登録・補完の両方で description を kgSplitDescriptionAndTimetable_() に通し、≥3本の時刻行を検出したら {rows,note} の構造化JSONを書く。検出できなければ従来どおり生テキスト（フェイルクローズ）。サイト側と同じ判定規則。
+- 検証（ローカル）: ブラウザで parseDescRaw_ を直接評価し8サンプル（レンジ/単発/見出しなし/ステージ/少数行/普通文/全角/箇条書き/日付行）全て期待通り。kg-intake.gs のヘルパーをNodeで実行して同じ結果を確認。tools/regression/run.sh 全通過。
+- 未検証・要オペレータ作業: kg-intake.gs は公開シートの Apps Script プロジェクトへ手動で貼り替え再デプロイが必要（新規・補完の提出にのみ効く。デプロイ前の既存データはサイト側(A)が表として表示するので、未デプロイでも表示は改善される）。実機での表示確認もKotaに依頼すること。
+
+## v1279 (2026-12-25 Arena AI) 画像監査（アイテム3）と同梱ギャラリーから404の除去
+- Kota指摘（アイテム3）: 画像・情報の差し違え/消失/枚数不備。
+- 監査（読み出しのみ・シート書き換えなし）: events_images gviz CSVが先頭約560行を1レコード連結出力する障害を独自デコードで回避し全1,355行・URL2,043本を解析。5,728 URLを死活確認（curl→ブラウザUA→Playwright。bang-dream/lovelive-animeはこの経路で200と確定）。events↔events_images↔同梱JSON↔fallbackを突合。報告は guide-docs/image-audit-2026-12-25.md。
+- 結果ハイライト: 404確定17URL（GitHub Pages missing 11ファイル: 1248/1250/3106/5666/6393/6842/8179-2/3/4/8184/884、jsDelivr evig1220 4ファイル: 13799/13800/13801、city.kusatsu 6339、tifa.be 13175＝fallbackあり生存）、403確定30URL（fastly14/livepocket5/tsite2/wixstatic2/funky8022/cloudfront1/sites.google1/tennoji1/instagram署名3）で影響50イベント（予備URL生存確認済み23件、3106の予備2件pbs.twimg.comは404）。取り込み時の空文字パディングで枚数が水増しされている58イベント（計110個の""エントリ）。真の重複4イベント（10885/11766/11829/11877）。差し違え疑いは3010の2枚目（ev615-1.svg＝白良浜の別イベント）のみ。系列公演の画像流用は意図的と判断。
+- 対応: assets/event-images.json（同梱ギャラリー）から404確定の15 URLを除去（2エントリが空になり削除。1,077→1,075件）。json妥当性確認・tools/regression/run.sh 全通過。
+- 未対応・要オペレータ: シート側の修正（58イベントの空URL除去とimageCount実数化、13799/13800/13801/6339/3106の差し替え再ホスト、5768への画像付与、3010の2枚目差し替え、削除済み36IDのevents_images残骸掃除、20イベントのimageUrl空欄）はシート書き込みが必要で未実施。予備URLの生存確認まで。詳細と手順は guide-docs/image-audit-2026-12-25.md セクション4参照。
+
+## v1278 検証（2026-12-25 Arena AI）Apps Script貼り替え後のローカル検証
+- 運営者がkg-intake.gsをApps Scriptへ貼り替えた後、コミット済みファイルが期待どおり動くことをモック検証で確認:
+  - 新規登録: 詳細の時刻行（【タイムテーブル】＋箇条書き・レンジ混在）→ description が {rows,note} の構造化JSONで書かれることを確認（details タブも同様）。
+  - 補完（対象イベントIDあり・空欄）: description がJSONで埋まることを確認。
+  - 補完（既存説明あり・上書き指定なし）: 既存説明は保持（descriptionCellFor_ でも上書きは発生しない）ことを確認。
+  - [上書き] タイムテーブル変更: description がJSONで上書きされることを確認。
+  - 時刻行2本のみ: JSON化せず平文のまま（フェイルクローズ）であることを確認。
+- 再実行: node tools/qa/kg-intake-simulate-tt.js（SpreadsheetApp等をモック。ネットワーク不使用）。
+- 実シートでの最終確認（運営者）: 新規の外部AI入力を1件流し、events タブの description セルが {"rows":[["18:00","開場"],...]} 形式になっていることと、スマホ版詳細にタイムテーブル表が出ることを確認。処理済みの行は再処理されないため、確認は新規提出で行うこと。
+
+## 2026-12-25 外部AI入力の4重ゲート強化＋37列取込（Arena AI指示・arena-rules統合）
+- 対象ファイル: `apps-script/kg-intake.gs`（2026-12-25a）と `kg-core-2026-12-18j.gs`（2026-12-25a）の**両方**を更新。
+- apps-script/kg-intake.gs の変更:
+  - 対象ID照合を追加（タイトルが似ておらず日付か会場も違う提出は保留。別公演への上書き事故を防止）。
+  - `[上書き]` を指定したのに対象ID（B列）が空 → 保留（新規登録へ流さない）。対象IDが存在しない → 保留（同）。
+  - INTAKE_COLS を A〜AK 相当の32列へ拡張（出演メンバー/欠席メンバー/主催者/公式X/公式Instagram/イベント詳細ページ/備考/視聴オプション/主催公式サイト/主催X/主催Instagram/出演キャンセル）。新規登録・補完の両方で events/events_details へ取り込む（events_details に cancelledPerformers 列を追加）。
+  - 備考→notes・視聴オプション→viewingOptions・イベント詳細ページ→linkEventPage・主催者→organizerName を新規登録時に保存（補完時は空欄のみ）。
+- kg-core-2026-12-18j.gs の変更（取り込み経路のみ）:
+  - 詳細・タイムテーブルの平文に時刻行が3本以上ある場合、description を {rows,note} JSON へ構造化して保存（kgSplitDescriptionAndTimetable_ / descriptionCellFor_ / kgTtStructure_ を追加し、新規登録・補完の2か所だけを差し替え）。3行未満は従来どおり平文（フェイルクローズ）。サイト側 v1278 の平文救済と整合。
+  - 本番反映は運営者の貼り替え作業。ライブがこのファイルより新しい場合は全文貼り替えではなく差分（関数3つ追加＋2箇所の呼び出し差し替え＋version行）を手で適用すること。
+- 検証: `node tools/qa/kg-intake-simulate-tt.js`（A〜Iの9シナリオ: 補完JSON化/既存保持/上書き/フェイルクローズ/三点照合NG保留/[上書き]ID空保留/存在しないID保留/表記ゆれ通過/新規37列取込）。kg-core側は kgSplitDescriptionAndTimetable_ / descriptionCellFor_ が簡易版と同一実装であることをテキスト比較で確認済み（動作一致）。
+- 統合ルールブック正本化: `guide-docs/kansai-event-guide-arena-rules.md`（添付 kansai_event_guide_arena_rules.md を2026-12-25実装確認で修正・統合。N列挙動・[画像所有確認]隔離がリポジトリGAS未実装である旨・CellUsageCheck/CategoryGuard未同梱・§13実装対応マップ）。
+- external-ai-submission.md 先頭に arena-rules への参照と [画像所有確認] 隔離の未実装注記を追加。
+
+## v1281 (2026-12-26 Arena AI) 反映待ち同期の凍結解消・削除墓標の自動解消・初回失敗の理由表示（オペレータのv1279〜v1280取り込みと衝突解消）
+- 運営者がリモートへ直接公開した v1279（送信停止対策: editor-config.js の本文タイムアウト延長・120秒見張り、editor.js の60KB超150秒タイムアウト・画像アップロード本文60秒）と v1280（48時間超の反映待ち棚卸し＋連日1件掲載の日付帯v1277表示＋送信停止対策）を、ローカルの作業系列（2044084c まで）へマージ（main-v1280-merge）。index.html/pwa-worker.js のシェル版数衝突を v1281 として解消。
+- 要求1（反映待ち同期の凍結 62,006B@18:23・keepalive 64KB上限で無言失敗）: kgPendPush の fetch から、JSON本文が60KBを超える場合は keepalive を外して送る（64KB超でブラウザが無言中断する回避）。あわせて同期用ペイロードから 4KB超の添付画像 dataURL（attachedImages/attachedDataUrls）を外し、代わりに attachNote を付与する軽量化（kgPendTrimForSync_）。端末内の再送用データ・送信そのものは従来どおり保持（別端末からの再送時のみ画像の再添付が必要になる）。
+- 要求2（削除墓標に入った new / 反映待ちの自動解消）: 生存レコード前提で survivorId を必須にしていた墓標マップ（kgTombstoneEnsure）を、survivorId が無い削除行も保持するように拡張。新規系・修正系の反映待ちが削除墓標（タイトル核＋日付一致、venue一致も条件）に載り、かつシートに実体が無ければ、反映済み扱いで自動的に一覧から外す（pendTombstoneDeleted 新設。kgPendingStatus／KGPendingReflected／mergePendingEvents の new・edit 両分岐と、KGPendingReflected の edit-missing フォールバックへ適用。修正統合用 pendTombstoneSurvivor の挙動は従来どおり）。
+- 要求3（初回失敗でも失敗理由を表示）: 反映待ちカードの「自動再送／理由」行を、resendCount=0 でも sendState=failed または sendError がある場合に表示するよう変更（赤字で「送信未達／理由: …」）。あわせて kgPendingStatus の nextTxt へ、失敗理由と「原因を直してから『再送』ボタンを押してください」を含めるように変更（p.sendError と p.lastResendError を両方参照）。
+- 検証: tools/regression/run.sh → REGRESSION: ALL PASS（bump_shell --check 含む）。shell.lock は v1281 / contenthash aed380921f0c…（版数は tools/pwa/bump_shell.py の出力そのまま）。
+- 注意: 反映待ち9件の手動整理は従来どおり運営者側作業（push と Pages 反映はオペレータ、本番シート書き込みは Kota 承認が必要）。

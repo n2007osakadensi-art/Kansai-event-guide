@@ -52,6 +52,26 @@ def main():
             f"{m_shell.group(1)} != {m_cache.group(1)}（index.html/*.js を変えたら CACHE_NAME も上げる）",
         )
 
+    # --- 1b. シェル内容ハッシュの一致（ポン付け忘れの構造的防止） ---
+    # tools/pwa/shell.lock に「最後に bump した時点の内容ハッシュ」を保存し、
+    # シェル構成ファイル（SHELL_INPUTS 相当）が変わっていたら回帰を落とす。
+    # 直し方: python3 tools/pwa/bump_shell.py を実行すること。
+    try:
+        import subprocess
+
+        proc = subprocess.run(
+            [sys.executable, str(ROOT / "tools" / "pwa" / "bump_shell.py"), "--check"],
+            capture_output=True,
+            text=True,
+        )
+        check(
+            "shell content hash matches last bump (bump forgotten?)",
+            proc.returncode == 0,
+            (proc.stdout or "") + (proc.stderr or ""),
+        )
+    except Exception as e:
+        check("shell content hash matches last bump (bump forgotten?)", False, str(e))
+
     # --- 2. JSON のパース ---
     json_files = [
         ROOT / "assets" / "event-image-fallbacks.json",

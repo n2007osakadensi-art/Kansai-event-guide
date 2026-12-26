@@ -53,7 +53,7 @@ https://docs.google.com/spreadsheets/d/1oUuy1PvoQgNa5f1HoXqMHgLUfdPW_ctVNxyHih0c
 
 - 公開は **mainブランチへのpush = GitHub Pagesへ自動反映**（ブランチデプロイ）。`.github/workflows` は権限の都合でpushできないので使わない。
 - `index.html` が本体全部入り。補助ファイル: `account.js`（ログイン/同期）、`editor.js`（新規登録・修正フォーム）、`device-transfer.js`（データ引っ越し）、`pwa-worker.js`（Service Worker）。
-- **シェル側のファイル（index.html / *.js）を変えたら `pwa-worker.js` のキャッシュ版数（CACHE_NAME の v○）を必ず上げる。** 上げないと利用者の端末に旧版が出続ける。公開直後は GitHub Pages のキャッシュ（最大10分）で旧版が見えることがある。
+- **シェル側のファイル（index.html / *.js）を変えたら `python3 tools/pwa/bump_shell.py` を実行する。** シェル構成ファイルの内容ハッシュから版数（v○）を自動で +1 し、index.html の `__kgShell` / pwa-worker.js の `CACHE_NAME` / `tools/pwa/shell.lock` を一括更新する（2026-12-25〜。手で版数を上げる必要はない）。静的回帰（static_checks）が「中身が変わったのに bump 忘れ」を検出すると赤になる（直し方はメッセージに表示）。公開直後は GitHub Pages のキャッシュ（最大10分）で旧版が見えることがある。
 - データ取得の仕様: 端末内（IndexedDB）に保存して即表示し、自動の再取得は12時間に1回（オフライン・低速回線対策、運営者指示）。ページ内の「再読み込み」ボタンは常に最新を取得する。
 - gviz の JSONP を使う場合、`tqx` の指定は **`キー:値` 形式（例 `responseHandler:関数名`）が必須**。`=` で書くと Google が指定を無視し、応答が既定形式で返ってコールバックが呼ばれず、無言で固まる（公開ミラーで実際に起きた障害の原因）。
 - 検索は「入力した文字列のまま」が原則。入力の自動変換・自動置換・自動分割はしない。辞書（`assets/dict.json`、シートの `検索辞書` タブと同期）や読み（`assets/readings.json`）は内部マッチと候補提示にだけ使う。
@@ -108,7 +108,7 @@ https://docs.google.com/spreadsheets/d/1oUuy1PvoQgNa5f1HoXqMHgLUfdPW_ctVNxyHih0c
 
 1. この文書と `OPERATIONS.md` を読む。
 2. イベント調査を担当する場合は、シートの `外部AI入力` タブに提案を書くところから始める（いきなり本体やシートの公開タブを書き換えない）。
-3. サイトを直す場合は、このリポジトリを編集し、キャッシュ版数を上げて main へ push する。公開ミラー側の変更は Muse スペースの編集＋再共有が別途必要。
+3. サイトを直す場合は、このリポジトリを編集し、`python3 tools/pwa/bump_shell.py` → `sh tools/regression/run.sh` を通して main へ push する（アップロードするファイルは変更のあったもの＋ `tools/pwa/shell.lock`）。公開ミラー側の変更は Muse スペースの編集＋再共有が別途必要。
 4. 判断に迷う仕様は `docs/` のスペックと OPERATIONS.md の履歴を参照し、新しい判断は文書に追記してから実装する。
 
 ## 参照ドキュメント

@@ -1,4 +1,5 @@
-// version: 2026-12-08e
+// version: 2026-12-25a（2026-12-25: 詳細の時刻行3本以上を{rows,note} JSONへ構造化してdescriptionへ保存。
+// 追加: 対象IDの三点照合・[上書き]対象ID必須・提出37列(U〜AK)の取込＋出演キャンセル対応。2026-12-08e の内容を含む）
 /**
  * 関西イベントガイド: 外部AI入力の自動取り込み（Apps Script）
  *
@@ -74,14 +75,14 @@ var KG_CONFIG = {
 };
 
 // 外部AI入力タブの列（1始まり。ヘッダー名で引くので並びが変わっても動く）
-var INTAKE_COLS = ['処理状況','対象イベントID','イベント名','開催日','終了日','時刻ラベル','会場','会場補足','カテゴリ','料金','出演者','詳細・タイムテーブル','チケットリンク','公式リンク','画像URL','指摘・提案内容','根拠URL','記入者','記入日時','処理メモ'];
+var INTAKE_COLS = ['処理状況','対象イベントID','イベント名','開催日','終了日','時刻ラベル','会場','会場補足','カテゴリ','料金','出演者','詳細・タイムテーブル','チケットリンク','公式リンク','画像URL','指摘・提案内容','根拠URL','記入者','記入日時','処理メモ','出演メンバー','欠席メンバー','主催者','公式X','公式Instagram','イベント詳細ページ','備考','視聴オプション','主催公式サイト','主催X','主催Instagram','出演キャンセル']; // A〜AK相当（AF〜AJ判定列は提出禁止のため取込対象外）
 
 // events タブの列順（28列）
 var EVENTS_COLS = ['id','title','date','dateEnd','timeLabel','startMin','endMin','venue','area','prefecture','category','categories','price','performers','description','linkWeb','linkTicket','linkX','linkInstagram','organizerName','imageUrl','venueSpaceNote','isFree','priceClass','views','impressions','performersNone','relatedEventIds'];
 // events_lite タブの列順（21列）
 var LITE_COLS = ['id','title','date','dateEnd','timeLabel','startMin','endMin','venue','area','prefecture','category','categories','price','imageUrl','venueSpaceNote','isFree','priceClass','views','impressions','performersNone','relatedEventIds'];
 // events_details タブの列順（13列）
-var DETAILS_COLS = ['id','performers','description','linkWeb','linkTicket','linkX','linkInstagram','organizerName','notes','venues','ticketLinks','viewingOptions','linkEventPage','appearingMembers','absentMembers'];
+var DETAILS_COLS = ['id','performers','description','linkWeb','linkTicket','linkX','linkInstagram','organizerName','notes','venues','ticketLinks','viewingOptions','linkEventPage','appearingMembers','absentMembers','cancelledPerformers'];
 
 // ===== 設置 =====
 // 対象は公開シート固定（2026-12-06）: どのプロジェクトに貼っても公開シートを処理する
@@ -131,11 +132,13 @@ function kgPromoteIntake() {
     }
 
     var dupKeys = {};   // title|date|venue -> [{id, timeLabel}]（2部制など同名公演は時刻で区別する）
+    var byIdInfo = {};  // id -> {title,date,venue}（対象IDの三点照合用 2026-12-25）
     for (var r = 1; r < eventsData.length; r++) {
       var id = parseInt(eventsData[r][evHead['id']], 10);
       if (!isNaN(id)) {
         if (id > maxId) maxId = id;
         byIdRow[id] = r + 1;
+        byIdInfo[id] = { title: String(eventsData[r][evHead['title']] || '').trim(), date: String(eventsData[r][evHead['date']] || ''), venue: String(eventsData[r][evHead['venue']] || '').trim() };
         var dk0 = dupKey(eventsData[r][evHead['title']], eventsData[r][evHead['date']], eventsData[r][evHead['venue']]);
         if (!dupKeys[dk0]) dupKeys[dk0] = [];
         dupKeys[dk0].push({ id: id, timeLabel: String(eventsData[r][evHead['timeLabel']] || '').trim() });
@@ -154,7 +157,7 @@ function kgPromoteIntake() {
         handleIntakeRow_(ss, intake, i + 1, row, inHead, {
           eventsSheet: eventsSheet, liteSheet: liteSheet, detailsSheet: detailsSheet,
           imagesSheet: imagesSheet, venueMap: venueMap, byIdRow: byIdRow,
-          dupKeys: dupKeys, nextId: function () { return ++maxId; }
+          dupKeys: dupKeys, byIdInfo: byIdInfo, nextId: function () { return ++maxId; }
         });
       } catch (e) {
         setIntakeResult_(intake, i + 1, inHead, '保留', '自動処理でエラー: ' + e.message);
@@ -350,6 +353,66 @@ function kgRepairDateCells_(eventsSheet, liteSheet) {
   return fixed;
 }
 
+// ===== 詳細・タイムテーブル欄の構造化（2026-12-25 追加、Kota報告:
+//        AIでイベント追加時にタイムテーブル項目が作成されない） =====
+// 外部AIの提出詳細には、時刻行（例: "19:00 オープニング"）がそのまま
+// description に書かれていたため、スマホ版の「タイムテーブル」が作られず、
+// 時刻行は詳細の文章として表示されるだけだった。ここで登録時に検出・変換する。
+// 変換は「時刻で始まる行が3本以上」のときだけ。パースできない時は生テキストの
+// まま返す（フェイルクローズ: 最悪でも従来どおりの表示になるだけ）。
+// サイト側（index.html parseDescRaw_）と同じ規則で判定すること。
+function kgSplitDescriptionAndTimetable_(text) {
+  var raw = String(text || '');
+  if (!raw.trim()) return null;
+  var trimmed = raw.trim();
+  if (trimmed.charAt(0) === '{') {
+    try { var pre = JSON.parse(trimmed); if (pre && Array.isArray(pre.rows)) return pre; } catch (e) {}
+  }
+  var lines = trimmed.split(/\r?\n/);
+  var reBullet = /^[・\-\u2013\u2014*\u30FB•\s　]*(?:[(（]?\d{1,2}[)）]?[.)、])?\s*/;
+  var reRange = /^(\d{1,2})[:：](\d{2})\s*[〜～~\-\uFF0D\u2013\u2014]\s*(\d{1,2})[:：](\d{2})[\s　]*(?:[・\-\u2013\u2014:：]\s*)*(\S.*)$/;
+  var reSingle = /^(\d{1,2})[:：](\d{2})[\s　]*(?:[・\-\u2013\u2014:：]\s*)*(\S.*)$/;
+  var reTtHead = /^【\s*タイムテーブル/;
+  var reAnyHead = /^【.+】$/;
+  var rows = [], rest = [], curStage = '';
+  for (var li = 0; li < lines.length; li++) {
+    var line = lines[li], t = line.trim();
+    if (reTtHead.test(t)) continue; // タイムテーブル小見出し自体は捨てる
+    if (reAnyHead.test(t)) {
+      var mh = /^【(.{1,40}?)】$/.exec(t);
+      curStage = mh ? mh[1].trim() : '';
+      continue; // 【…】小見出しは以降の行の prefix として使う
+    }
+    var body = t.replace(reBullet, '');
+    var m = body.match(reRange) || body.match(reSingle);
+    if (m) {
+      var h1 = parseInt(m[1], 10), m1 = parseInt(m[2], 10);
+      if (h1 > 29 || m1 > 59) { rest.push(line); continue; }
+      var timeCell, act;
+      if (m.length === 6) {
+        var h2 = parseInt(m[3], 10), m2 = parseInt(m[4], 10);
+        if (h2 > 29 || m2 > 59) { rest.push(line); continue; }
+        timeCell = m[1] + ':' + m[2] + ' - ' + m[3] + ':' + m[4];
+        act = m[5];
+      } else {
+        timeCell = m[1] + ':' + m[2];
+        act = m[3];
+      }
+      act = String(act || '').trim();
+      if (!act) { rest.push(line); continue; }
+      rows.push([timeCell, (curStage ? '【' + curStage + '】' : '') + act]);
+    } else {
+      rest.push(line);
+    }
+  }
+  if (rows.length < 3) return null;
+  return { rows: rows, note: rest.join('\n').trim() };
+}
+function descriptionCellFor_(raw) {
+  var split = kgSplitDescriptionAndTimetable_(raw);
+  return (split && split.rows && split.rows.length >= 3) ? JSON.stringify(split) : raw;
+}
+
 function handleIntakeRow_(ss, intake, rowNum, row, inHead, ctx) {
 function v(name) { return String(row[inHead[name]] || '').trim();}
 var title = v('イベント名'), date = normalizeDate_(v('開催日')), venue = v('会場');
@@ -361,6 +424,33 @@ if (!v('根拠URL')) return setIntakeResult_(intake, rowNum, inHead, '保留', '
 
 // 画像URLの解釈（「画像なし」の明記は画像URL欄・指摘欄のどちらでも有効）
 var noteText = v('指摘・提案内容');
+// 対象IDの検証（2026-12-25、運用ルール「書込前4重ゲート」の三点一致をGAS側でも強制）:
+// [上書き]相当の指示がある場合に対象IDが空/不明なら新規登録に流さない。周知の誤爆防止
+var overwriteNote = noteText;
+var owRequested = /\[上書き\]/.test(overwriteNote);
+if (!isNaN(targetId) && !ctx.byIdRow[targetId]) {
+  return setIntakeResult_(intake, rowNum, inHead, '保留',
+    '対象イベントID ' + targetId + ' が見つかりません。新規イベントとしての登録は行いません。IDを確認して再提出してください');
+}
+if (owRequested && isNaN(targetId)) {
+  return setIntakeResult_(intake, rowNum, inHead, '保留',
+    '[上書き] の指示には対象イベントID（B列）が必要です。B列に対象IDを入れて再提出してください。新規イベントとしての登録は行いません');
+}
+// 三点照合: 対象IDが既存イベントを指す場合、タイトルが似ておらず、かつ日付か会場も一致しない提出は
+// 別公演への着弾（上書き事故）の可能性が高いので保留にする（2026-12-25）
+if (!isNaN(targetId) && ctx.byIdRow[targetId]) {
+  var info = (ctx.byIdInfo || {})[targetId];
+  if (info) {
+    var normT = function (x) { return String(x || '').replace(/[\s　]/g, '').toLowerCase(); };
+    var titleSim = normT(info.title) === normT(title);
+    var dateSame = normalizeDate_(info.date) === date;
+    var venueSame = String(info.venue || '').trim() === String(venue || '').trim();
+    if (!titleSim && (!dateSame || !venueSame)) {
+      return setIntakeResult_(intake, rowNum, inHead, '保留',
+        '対象ID照合NG（id ' + targetId + ': 既存「' + info.title + '／' + normalizeDate_(info.date) + '／' + info.venue + '」と提出「' + title + '／' + date + '／' + venue + '」でタイトルが似ておらず、日付または会場も一致しません。IDを確認してください）');
+    }
+  }
+}
 var noImage = /画像なし/.test(noteText) || /画像なし/.test(v('画像URL'));
 var srcUrls = splitUrls(v('画像URL'));
 // 共用部品の画像（他公演のバナー・サイトのパネル・ロゴ等）は、その
@@ -429,13 +519,13 @@ var ev = {
 id: String(newId), title: title, date: date, dateEnd: normalizeDate_(v('終了日')), timeLabel: timeLabelN,
 startMin: times.start, endMin: times.end, venue: venue, area: vp.area, prefecture: vp.prefecture,
 category: v('カテゴリ'), categories: v('カテゴリ'), price: v('料金'),
-performers: v('出演者'), description: v('詳細・タイムテーブル'),
-linkWeb: v('公式リンク'), linkTicket: tickUrls.length? tickUrls[0]: '', linkX: '', linkInstagram: '',
-organizerName: '', imageUrl: pub.urls.length? pub.urls[0]: '', venueSpaceNote: v('会場補足'),
+performers: v('出演者'), description: descriptionCellFor_(v('詳細・タイムテーブル')),
+linkWeb: v('公式リンク'), linkTicket: tickUrls.length? tickUrls[0]: '', linkX: v('公式X'), linkInstagram: v('公式Instagram'),
+organizerName: v('主催者'), imageUrl: pub.urls.length? pub.urls[0]: '', venueSpaceNote: v('会場補足'),
 isFree: priceInfo.isFree, priceClass: priceInfo.priceClass, views: '', impressions: '',
 performersNone: '', relatedEventIds: '',
-notes: '', venues: '', ticketLinks: ticketLinksCell_(tickUrls), viewingOptions: '', linkEventPage: '',
-appearingMembers: v('出演メンバー'), absentMembers: v('欠席メンバー')
+notes: v('備考'), venues: '', ticketLinks: ticketLinksCell_(tickUrls), viewingOptions: v('視聴オプション'), linkEventPage: v('イベント詳細ページ'),
+appearingMembers: v('出演メンバー'), absentMembers: v('欠席メンバー'), cancelledPerformers: v('出演キャンセル')
 };
 appendRowByHeader_(ctx.eventsSheet, EVENTS_COLS, ev);
 appendRowByHeader_(ctx.liteSheet, LITE_COLS, ev);
@@ -575,9 +665,11 @@ function fillExisting_(ss, ctx, id, row, inHead, pubUrls, allowOverwrite, clearI
     title: v('イベント名'), date: normalizeDate_(v('開催日')), dateEnd: normalizeDate_(v('終了日')), timeLabel: timeLabelN,
     startMin: times.start, endMin: times.end, venue: v('会場'), venueSpaceNote: v('会場補足'),
     category: v('カテゴリ'), categories: v('カテゴリ'), price: v('料金'),
-    performers: v('出演者'), description: v('詳細・タイムテーブル'),
+    performers: v('出演者'), description: descriptionCellFor_(v('詳細・タイムテーブル')),
     linkWeb: v('公式リンク'), linkTicket: tickUrls.length ? tickUrls[0] : '',
-    appearingMembers: v('出演メンバー'), absentMembers: v('欠席メンバー')
+    linkX: v('公式X'), linkInstagram: v('公式Instagram'), linkEventPage: v('イベント詳細ページ'),
+    organizerName: v('主催者'), notes: v('備考'), viewingOptions: v('視聴オプション'),
+    appearingMembers: v('出演メンバー'), absentMembers: v('欠席メンバー'), cancelledPerformers: v('出演キャンセル')
   };
   var sheets = [
     { sheet: ctx.eventsSheet, cols: EVENTS_COLS },

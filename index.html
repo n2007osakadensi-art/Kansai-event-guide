@@ -3416,7 +3416,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1280';
+  window.__kgShell='v1285';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -5669,19 +5669,53 @@ function parseDescRaw_(desc){
     if(salvRows.length||noteM) return (typeof kgNormalizeDescDup==="function"?kgNormalizeDescDup({rows:salvRows, note:noteM?noteM[1].replace(/\\n/g,"\n"):""}):{rows:salvRows,note:noteM?noteM[1].replace(/\\n/g,"\n"):""});
     return null;
   }
-  /* 平文詳細の中のタイムテーブル行（例: ・16:30-16:50 名前（並行 16:55-17:55 A））を
-     表として表示する（2026-12-16 Kota指摘: ギガソニmini in 大阪のTTが崩れて見えた。
-     仮表示で重ねた平文TTがそのまま文章表示になっていた） */
-  var lines=s.split(/\r?\n/), rows=[], rest=[], inTt=false;
+  /* 平文詳細の中のタイムテーブル行を表として表示する（2026-12-16 ギガソニmini指摘 →
+     2026-12-25 v1277 強化）。外部AI（Muse/Gemini等）の提出は「詳細・タイムテーブル」欄へ
+     自由文で書かれるため、次の形を拾う:
+       - 【タイムテーブル】配下の時刻行（従来: レンジ必須 → 開始のみも可に拡張）
+       - 見出しの有無にかかわらず、時刻で始まる行が3本以上あればタイムテーブルとみなす
+     時刻は HH:MM（全角コロン可・29時台まで）、行頭の箇条書き（・-–*、"(1)""1." 形式）は無視。
+     【…】行はステージ小見出しとして、以降の行の先頭に【ステージ名】を付けて merged 形式にする
+     （スマホの「現在の出番」はこの prefix を手がかりにステージ分けする）。
+     日付行（2026-11-18 …）やアクセス行は時刻で始まらないので拾わない。
+     3本に満たない時は従来どおり文章表示に戻す（誤って表にしない）。 */
+  var lines=s.split(/\r?\n/), rest=[];
+  var reTtHead=/^【\s*タイムテーブル/;
+  var reAnyHead=/^【.+】$/;
+  var reBullet=/^[・\-–—*･•\s　]*(?:[(（]?\d{1,2}[)）]?[.)、])?\s*/;
+  var reRange=/^(\d{1,2})[:：](\d{2})\s*[〜～~\-－–—]\s*(\d{1,2})[:：](\d{2})[\s　]*(?:[・\-–—:：]\s*)*(\S.*)$/;
+  var reSingle=/^(\d{1,2})[:：](\d{2})[\s　]*(?:[・\-–—:：]\s*)*(\S.*)$/;
+  var cand=[], curStage='';
   lines.forEach(function(line){
     var t=line.trim();
-    if(/^【タイムテーブル/.test(t)){ inTt=true; return; }
-    if(inTt && /^【.+】/.test(t)) inTt=false;
-    var m=inTt? t.match(/^[・\-\s]*(\d{1,2})[:：](\d{2})\s*[〜～~\-－–—]\s*(\d{1,2})[:：](\d{2})[\s　]+(.+)$/) : null;
-    if(m){ rows.push([m[1]+":"+m[2]+" - "+m[3]+":"+m[4], m[5].trim()]); return; }
-    rest.push(line);
+    if(reTtHead.test(t)){ cand.push({stage:true, line:t}); return; }
+    var body=t.replace(reBullet,'');
+    if(reAnyHead.test(t)){
+      /* 【タイムテーブル】で始まる行は既に拾った。それ以外の【…】はステージ小見出しとして扱う */
+      var sm=/^【(.{1,40}?)】$/.exec(t);
+      curStage=sm? sm[1].trim() : '';
+      cand.push({stageLine:true});
+      return;
+    }
+    var m=body.match(reRange)||body.match(reSingle), timeCell=null, act=null;
+    if(m){
+      var h1=parseInt(m[1],10), m1=parseInt(m[2],10);
+      if(h1>29||m1>59){ cand.push({plain:line}); return; }
+      if(m.length===6){ var h2=parseInt(m[3],10), m2=parseInt(m[4],10); if(h2>29||m2>59){ cand.push({plain:line}); return; } timeCell=m[1]+':'+m[2]+' - '+m[3]+':'+m[4]; act=m[5]; }
+      else { timeCell=m[1]+':'+m[2]; act=m[3]; }
+      act=String(act||'').trim();
+      if(!act){ rest.push(line); return; }
+      var prefix=curStage? '【'+curStage+'】' : '';
+      cand.push({row:[timeCell, prefix+act]});
+      return;
+    }
+    cand.push({plain:line});
   });
+  var rows=cand.filter(function(c){ return c.row; }).map(function(c){ return c.row; });
+  cand.forEach(function(c){ if(c.plain!=null) rest.push(c.plain); });
   if(rows.length>=3) return (typeof kgNormalizeDescDup==="function"?kgNormalizeDescDup({rows:rows, note:rest.join("\n").trim()}):{rows:rows, note:rest.join("\n").trim()});
+  /* 3本に満たない: 従来と同じく文章表示（restに全行を戻す） */
+  rest=lines.slice();
   return null;
 }
 /* v1226: 同じ説明文のJSON解析・重複正規化を繰り返さない。
@@ -17462,13 +17496,34 @@ function kgCmapRouteStages(ev){
   day.forEach(function(e2){ addV(e2.venue); (e2.venuesList||[]).forEach(addV); });
   return out;
 }
+/* 詳細の「会場」一覧・周回ルート地図に出してよいステージ名かを判定する（v1285）。
+   description.stages の name は「一部」「Aブロック」「12月19日（土）」のような
+   タイムテーブル区切りであることが多く、会場ではない。stage.venue が入っている
+   ときはデータ上の会場指定なのでそのまま使い、name だけのときは
+   会場DB・主会場/追加会場と同一施設のときか、会場名らしい接尾辞があるときだけ採用する */
+function kgStageVenueCandidate(ev, st){
+  var explicit=String((st&&st.venue)||"").trim();
+  if(explicit) return explicit;
+  var nm=String((st&&st.name)||"").trim(); if(!nm) return "";
+  var list=[ev&&ev.venue].concat((ev&&ev.venuesList)||[]).filter(Boolean);
+  for(var i=0;i<list.length;i++){
+    if(sameVenueFacility(nm, list[i]) || nm.indexOf(list[i])>=0) return list[i];
+  }
+  var probe=nm;
+  if(/^(第?\s*[0-9０-９]+\s*部|第?\s*[一二三四五六七八九十]+\s*部|第?\s*[A-Za-zＡ-Ｚａ-ｚ]+\s*ブロック|前半|後半|特典会|物販|休憩|転換|MC|司会)$/i.test(probe)) return "";
+  if(/^(\d{4}[-\/年])?\d{1,2}(月|[-\/.])\d{1,2}日?/.test(probe)) return "";
+  if(/^TIMETABLE$/i.test(probe) || /^(タイムテーブル|出演|ステージ|エントランス)$/.test(probe)) return "";
+  if(venueProfileFor(probe) || venueProfileFor(stripVenueSuffix(probe))) return probe;
+  if(probe.length>=4 && /会場|ホール|公園|広場|スタジアム|アリーナ|ドーム|劇場|シアター|タワー|スクエア|ストア|モール|タウン|ハイハイタウン|センター/.test(probe)) return probe;
+  return "";
+}
 function kgEventVenueNames(ev){
   var out=[], seen={};
   function add(nm){ nm=String(nm||"").trim(); var k=nm.replace(/[（(][^）)]*[）)]\s*$/,"").replace(/[\s　]/g,"").toUpperCase(); if(nm && !seen[k]){ seen[k]=1; out.push(nm); } }
   add(ev.venue); (ev.venuesList||[]).forEach(add);
   try{
     var d=typeof ev.description==="string"? JSON.parse(ev.description) : ev.description;
-    if(d && Array.isArray(d.stages)) d.stages.forEach(function(st){ add(st.venue||st.name); });
+    if(d && Array.isArray(d.stages)) d.stages.forEach(function(st){ var nm=kgStageVenueCandidate(ev, st); if(nm) add(nm); });
   }catch(e){}
   return out;
 }
@@ -17847,7 +17902,13 @@ function kgNmbCalHTML(ev, days, cur){
 function synthDayEvents(ev){
   var shows=perfShowsOf(ev);
   var showDates={}; shows.forEach(function(sh){ showDates[sh.date]=1; });
-  if(Object.keys(showDates).length<2) return synthNoteDayEvents(ev);
+  if(Object.keys(showDates).length<2){
+    /* 行の日付を拾えない場合は、ステージ名の日付を先に使う。
+       noteの日付見出しだけを読むと、全体案内（点灯式など）が
+       直前のタブへ入ってしまう（2026-12-26 てんしば2026） */
+    var stageFallback=synthStageDayEvents(ev); if(stageFallback.length>=2) return stageFallback;
+    return synthNoteDayEvents(ev);
+  }
   var byDate={}, order=[];
   shows.forEach(function(sh){
     var d=byDate[sh.date];
@@ -17906,6 +17967,8 @@ function synthStageDayEvents(ev){
       tx=kgStripDateText(String(tx).trim()); if(!tx) return;
       texts.push(tx);
       var nm=kgStripDateText(String(pp.text||"").replace(/（[^）]*）\s*$/,"").replace(/\([^)]*\)\s*$/,"").trim());
+      /* 「- 曲名」や「・項目」のような箇条書き行は出演者名ではない */
+      if(/^[\-–—・]/.test(String(pp.text||"").trim())) nm="";
       if(nm && perfs.indexOf(nm)<0) perfs.push(nm);
     });
     if(texts.length) out.push({ id:"", _synthetic:true, date:date, timeLabel:"", _perfList:perfs, _texts:texts, description:"" });
@@ -17918,6 +17981,9 @@ function synthStageDayEvents(ev){
    期間内の日付が2つ以上あり、各日に内容があるときだけ切り替えを出す。
    毎日同じ内容の期間イベント（展示等）には出さないための歯止め */
 function synthNoteDayEvents(ev){
+  /* noteの日付見出しより、ステージ単位で日付が分かる形を正とする。
+     全体案内の行（例: 点灯式）を最後の日付へ押し込まないため */
+  var stageFirst=synthStageDayEvents(ev); if(stageFirst.length>=2) return stageFirst;
   var pd=parseDesc(ev.description);
   var raw="";
   if(pd && pd.note) raw=String(pd.note);
@@ -18665,29 +18731,44 @@ function wireDaySwitch(ev){
     applyDay(keys[nx]);
   }, { passive:true });
 }
+/* 日程切り替えの「まとめ」だけに出す全体案内（v1285）。
+   日付ごとの本文（ステージ・行の日付）に混ぜず、全体・別日程の
+   案内として分けて表示する。note内の【タイムテーブル】は表と重複するため外す。 */
+function dayGlobalNoteHTML(ev){
+  if(!ev) return "";
+  var pd=null;
+  try{ pd=parseDesc(ev.description); }catch(e){}
+  var note=pd && pd.note ? kgStripTtNote(pd.note) : "";
+  if(!note) return "";
+  return '<details style="margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:10px 12px">'
+    + '<summary style="font-weight:700;cursor:pointer">全体の案内（日付ごとの本文ではありません）</summary>'
+    + '<div class="desc" style="margin-top:8px">'+kgRenderDescHTML(note)+'</div>'
+    + '</details>';
+}
 function daySummaryHTML(ev, lp){
   if(!ev) return '<p style="color:var(--muted)">日付を選ぶと、その日の公演内容を表示します。</p>';
   var days=dayEventsOf(ev);
   if(!days.length) return '<p style="color:var(--muted)">まとめ（全日程）の内容は上の「詳細・タイムテーブル」にあります。日付を選ぶと、その日の公演内容を表示します。</p>';
   var h='<p style="font-size:12.5px;color:var(--muted);margin:10px 0 0">全日程の出演者・詳細・タイムテーブルを日付ごとに表示します。</p>';
+  var common=days.some(function(d2){ return !!d2._synthetic; })? dayGlobalNoteHTML(ev) : "";
   /* 内訳データが無く各日に全体内容を使う指定公演は、同じ内容を日数分
      繰り返さず「全日程共通」として1回だけ出す（内容は欠かさない） */
   if(days.every(function(d2){ return d2._selected && !d2._dayTime; })){
-    return h+dayBodyHTML(days[0], null, "全日程共通", lp);
+    return h+dayBodyHTML(days[0], ev, "全日程共通", lp, true)+common;
   }
   if(days.length<=3){
-    return h+days.map(function(d2){ return dayBodyHTML(d2, null, "", lp); }).join("");
+    return h+days.map(function(d2){ return dayBodyHTML(d2, ev, "", lp, true); }).join("")+common;
   }
   /* 日数が多いときは日付ごとの開閉にして長くなりすぎないようにする。
      先頭の日だけ開いておき、残りもタップで同じ内容が見られる */
   return h+days.map(function(d2, i){
     return '<details'+(i===0?' open':'')+' style="margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px">'
       + '<summary style="font-weight:700;cursor:pointer">'+esc(fmtDate(d2.date))+(d2.timeLabel?'　'+esc(d2.timeLabel):'')+((typeof kgIsNmbTheaterEv==="function" && kgIsNmbTheaterEv(d2) && d2.title)?'　'+esc(d2.title):'')+'</summary>'
-      + dayBodyHTML(d2, null, "", lp)
+      + dayBodyHTML(d2, ev, "", lp, true)
       + '</details>';
-  }).join("");
+  }).join("")+common;
 }
-function dayBodyHTML(dev, ev, headingText, lp){
+function dayBodyHTML(dev, ev, headingText, lp, inSummary){
   if(!dev) return daySummaryHTML(ev, lp);
   /* v1175: LP表示の公演カレンダーでは、切り替えた公演もLP専用項目で出す。
      モーダル詳細（lpなし）の日程表示は従来通り */
@@ -18726,6 +18807,7 @@ function dayBodyHTML(dev, ev, headingText, lp){
     if(dev._seriesIds && dev._seriesIds.length){
       h+='<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px">'+dev._seriesIds.map(function(sid){ return '<button type="button" class="mini-btn" data-dayopen="'+esc(sid)+'">この日の公演を単独で開く</button>'; }).join("")+'</div>';
     }
+    if(!inSummary && ev && dayGlobalNoteHTML(ev)) h+='<p style="font-size:12px;color:var(--muted);margin:10px 0 0">全体の案内は「まとめ（全日程）」に分けて表示しています。</p>';
     return h+'</div>';
   }
   if(dev.appearingMembers) h+='<div style="margin-top:8px;font-size:13.5px"><span style="color:var(--muted)">出演メンバー</span>　'+esc(dev.appearingMembers)+'</div>';
@@ -19003,6 +19085,11 @@ function ttDetailRowsHTML(ev, rows, myActs, myPicked, nowInfo){
   return html+'</div>';
 }
 var kgDetailRefreshAt={};
+function kgDayCacheReset(x){
+  if(!x) return;
+  x._perfShows=undefined; x._perfDays=undefined; x._dayEvs=undefined; x._dayEvsMode=undefined;
+  x._dayTimesKey=undefined; x._dayTimes=undefined; x._daySelKey=undefined;
+}
 function kgRefreshEventDetail(ev){
   if(!ev || ev.id==null) return;
   var id=String(ev.id); if(!/^\d+$/.test(id)) return;
@@ -19024,7 +19111,8 @@ function kgRefreshEventDetail(ev){
       if(!d || !(d.rows && d.rows.length)) return;
       ev.description=description;
       if(performers) ev.performers=performers;
-      [allEvents,lastSheetEvents].forEach(function(list){ if(!list) return; list.forEach(function(x){ if(String(x.id)===id){ x.description=description; if(performers) x.performers=performers; } }); });
+      kgDayCacheReset(ev);
+      [allEvents,lastSheetEvents].forEach(function(list){ if(!list) return; list.forEach(function(x){ if(String(x.id)===id){ x.description=description; if(performers) x.performers=performers; kgDayCacheReset(x); } }); });
       if(currentEv && String(currentEv.id)===id && els.overlay && els.overlay.classList.contains("open")) openModal(ev);
     }catch(e){}
   }
@@ -19212,7 +19300,11 @@ function kgPendingStatus(p){
   if(src.length<=100) return {state:"checking", label:"確認中", reason:"シートデータを読み込んでいます。読み込み後に自動で判定します", next:"判定が終わるまでお待ちください"};
   var resendN=p.resendCount||0;
   var canResend=!!kgPendPayloadOf(p);
-  var nextTxt=!canResend? "再送用データが無いため要確認です" : (resendN>=3? "自動再送の上限（3回）に達しました。「再送」ボタンで手動再送できます" : "未反映の間、自動で再送・再確認します（自動再送 "+resendN+"回／上限3回）");
+  /* 初回失敗（resendCount=0）でも送信失敗の理由を隠さない（2026-12-25 v1281。
+     例: Googleログインの期限切れは送信失敗として sendState=failed と
+     sendError に入る） */
+  var failWhy=(p.sendState==="failed"||p.sendError)? ("送信が未達です"+((p.sendError||p.lastResendError)?("："+(p.sendError||p.lastResendError)):"（理由は未取得）")) : "";
+  var nextTxt=!canResend? "再送用データが無いため要確認です" : (resendN>=3? "自動再送の上限（3回）に達しました。「再送」ボタンで手動再送できます" : (failWhy? failWhy+"。そのままでは再送しても成功しません。原因（ログイン切れ等）を直してから「再送」ボタンを押してください" : "未反映の間、自動で再送・再確認します（自動再送 "+resendN+"回／上限3回）"));
   if(p.kind==="delete" && p.targetId){
     var still=src.some(function(ev){ return String(ev.id)===String(p.targetId); });
     if(!still) return {state:"done", label:"反映済み（削除済み）", reason:"対象イベントはシートから消えています", next:"この項目は自動で一覧から外れます"};
@@ -19226,6 +19318,8 @@ function kgPendingStatus(p){
       var tsurv=(typeof pendTombstoneSurvivor==="function")? pendTombstoneSurvivor(p, src, (typeof kgTombMap!=="undefined")?kgTombMap:null) : null;
       if(tsurv) return {state:"done", label:"反映済み（統合済み）", reason:"対象イベント（id "+p.targetId+"）は重複統合で生存レコード（id "+tsurv.survivor.id+"）へ統合されています", next:"この項目は自動で一覧から外れます"};
       if(typeof kgTombstoneEnsure==="function" && (typeof kgTombMap==="undefined" || !kgTombMap)) kgTombstoneEnsure();
+      var tdel=(typeof pendTombstoneDeleted==="function")? pendTombstoneDeleted(p, src) : null;
+      if(tdel) return {state:"done", label:"削除済みのため解除", reason:tdel.reason, next:"この項目は自動で一覧から外れます"};
       return {state:"stuck", label:"未反映（対象が見つかりません）", reason:"対象イベント（id "+p.targetId+"）がシートにありません。削除済みかIDが変わった可能性があります", next:"要確認です。内容を確認してから再送してください"};
     }
     var f=p.ev||{}, diff=[];
@@ -19258,6 +19352,8 @@ function kgPendingStatus(p){
   var _f=p.ev||{};
   var reflected=src.some(function(ev){ return pendingReflectedIn(ev,_f); });
   if(reflected) return {state:"done", label:"反映済み", reason:"同じタイトル・日付・会場の掲載がシートにあります", next:"この項目は自動で一覧から外れます"};
+  var tdel2=(typeof pendTombstoneDeleted==="function")? pendTombstoneDeleted(p, src) : null;
+  if(tdel2) return {state:"done", label:"削除済みのため解除", reason:tdel2.reason, next:"この項目は自動で一覧から外れます"};
   var _same=src.some(function(ev){ return pendNormText(ev.title)===pendNormText(_f.title) && String(ev.date||"")===String(_f.date||""); });
   return {state:(resendN>=3?"stuck":"waiting"), label:"未反映（新規）", reason:_same? "同じタイトル・日付の掲載はありますが、会場表記か画像枚数が送信内容と違います" : "シートに同じタイトル・日付・会場の掲載がまだありません", next:nextTxt};
 }
@@ -19397,7 +19493,7 @@ function kgPendingRender(body){
       +'<div style="font-size:12px;color:var(--muted);margin-top:2px">'+esc(st.reason)+'</div>'
       +'<div style="font-size:12px;color:var(--muted);margin-top:2px">次：'+esc(st.next)+'</div>'
       +((p.payload&&p.payload.attachNote)? '<div style="font-size:12px;color:#b26a00;margin-top:2px">'+esc(p.payload.attachNote)+'。画像の再添付が必要な場合があります</div>' : '')
-      +(p.resendCount? '<div style="font-size:12px;color:var(--muted);margin-top:2px">自動再送 '+p.resendCount+'回'+(p.lastResendError? '／直近の失敗: '+esc(p.lastResendError) : '')+'</div>' : '')
+      +(((p.resendCount||0)>0 || p.sendState==="failed" || p.sendError)? '<div style="font-size:12px;color:#b92b37;margin-top:2px">'+(p.resendCount?('自動再送 '+p.resendCount+'回'):'送信未達')+((p.lastResendError||p.sendError)?('／理由: '+esc(p.lastResendError||p.sendError)):'')+'</div>' : '')
       +'<div style="display:flex;gap:6px;align-items:center;margin-top:5px;flex-wrap:wrap"><span style="font-size:12.5px;font-weight:800;color:'+(st.state==="done"?"#1a7f37":st.state==="stuck"?"#b92b37":st.state==="checking"?"#555":"#b26a00")+'">'+esc(st.label)+'</span>'
       +(p.targetId? '<button type="button" data-pend-open="'+esc(String(p.targetId))+'" style="min-height:34px">開く</button><button type="button" data-pend-edit="'+esc(String(p.targetId))+'" style="min-height:34px">編集</button>' : "")
       +(kgPendPayloadOf(p) && !done? '<button type="button" data-pend-resend="'+(p.ts||0)+'" style="min-height:34px">'+(p.kind==="delete"?"削除を再送":"再送")+'</button>' : "")
@@ -19421,6 +19517,18 @@ function kgPendingRender(body){
       +'<div style="font-size:12.5px;font-weight:700;color:'+(matched? "#b26a00":"#555")+'">'+(matched? "反映待ちと対応（シート反映を確認したらこの下書きは消えます）" : (st.sentSubmissionId? "送信済み・反映確認待ち" : "未送信の下書き"))+'</div>'
       +'<div style="display:flex;gap:6px;align-items:center;margin-top:5px;flex-wrap:wrap"><button type="button" data-draft-open="'+esc(k)+'" style="min-height:34px">下書きを編集</button></div></div>';
   });
+  /* 管理データの退避（2026-12-26 v1282）: 端末にしか無い未送信の下書き・反映待ちを、
+     問題が起きる前にファイルへ書き出し、別端末・別アカウントでも統合して読み込める
+     ようにする。アカウントログイン無しでも使える控え。共有しない前提 */
+  h+='<div style="border-top:1px solid var(--line,#ddd);padding:10px 0 2px">'
+    +'<strong style="font-size:13.5px">下書き・反映待ちの控え</strong>'
+    +'<p style="font-size:12.5px;color:var(--muted);line-height:1.7;margin:6px 0 8px">この端末の下書きと反映待ち（再送できる送信内容・仮表示データ）をファイルへ書き出し、別の端末で読み込めます。読み込みは上書きではなく、この端末の内容と新しい方を優先して合体します。アカウントにログインしていなくても使えます。</p>'
+    +'<p style="font-size:12px;color:#b92b37;line-height:1.6;margin:0 0 8px">控えには未公開の内容が入ります。共有・公開はせず、控えとして保管してください。</p>'
+    +'<div style="display:flex;gap:6px;flex-wrap:wrap">'
+    +'<button type="button" data-pend-backup style="min-height:36px">書き出す</button>'
+    +'<button type="button" data-pend-restore style="min-height:36px">読み込む</button>'
+    +'<input type="file" accept="application/json,.json" data-pend-restore-file style="display:none">'
+    +'</div></div>';
   h+='<p style="font-size:12px;color:var(--muted);line-height:1.6">「一覧から隠す」は反映待ち一覧から外すだけで、画像・タイムテーブルなどの更新は仮表示のまま残ります。「仮表示も取り消す」と正式反映前の更新は見えなくなり、シート側の現在の内容に戻ります。どちらも受付へ送った内容そのものは取り消せません。</p>';
   body.innerHTML=h;
   var rb=body.querySelector("[data-pend-refresh]");
@@ -19458,6 +19566,18 @@ function kgPendingRender(body){
     window.dispatchEvent(new CustomEvent("kg:pending-change"));
     kgPendingRender(body);
   }; });
+  var bexp=body.querySelector("[data-pend-backup]");
+  if(bexp) bexp.onclick=function(){ kgAdminBackupExport(); };
+  var bres=body.querySelector("[data-pend-restore]");
+  var rfile=body.querySelector("[data-pend-restore-file]");
+  if(bres && rfile){
+    bres.onclick=function(){ rfile.click(); };
+    rfile.onchange=function(){
+      var f=rfile.files && rfile.files[0];
+      if(f) kgAdminBackupImportFile(f, function(){ kgPendingRender(body); });
+      rfile.value="";
+    };
+  }
 }
 window.kgOpenPending=function(){
   if(kgPanelModeOn() && kgPanelOpen({kind:"pending",title:"反映待ち"})) return;
@@ -19470,6 +19590,172 @@ window.kgOpenPending=function(){
   sh.querySelector("#kgPendingClose").onclick=function(){ sh.remove(); };
   kgPendingRender(sh.querySelector("#kgPendingBody"));
 };
+/* 管理データの退避（2026-12-26 v1282）: 端末にしか無い未送信の下書きと
+   反映待ち（再送ペイロード・仮表示データ）を、問題が起きる前にファイルへ
+   書き出し、別端末・別アカウントでも統合して読み込めるようにする。
+   下書きは同じアカウントにログインしていればアカウント同期でも届くが、
+   この控えはログイン無し・別アカウントでも使える手動の持ち越し手段。
+   受付へ送った送信データ本体はGAS/シートにあるため対象外。
+   墓標（削除済みの印）も一緒に書き出し、読み込み時に復活しないようにする。
+   控えには未公開情報が入るので共有しないこと */
+var KG_ADMIN_BACKUP_APP="kansai-event-guide-admin-backup";
+var KG_ADMIN_BACKUP_MAX=40*1024*1024;
+var KG_ADMIN_BACKUP_TTL=30*24*3600*1000;
+function kgAdminBackupLSGet(key){ try{ return localStorage.getItem(key); }catch(e){ return null; } }
+function kgAdminBackupSafeParse(raw,fallback){ if(!raw) return fallback; try{ var o=JSON.parse(raw); return (o===null||o===undefined)? fallback:o; }catch(e){ return fallback; } }
+function kgAdminBackupNum(v){ var n=Number(v); return (isFinite(n)&&n>0)? n:0; }
+function kgAdminBackupKeys(o){ return (o && typeof o==="object" && !Array.isArray(o))? Object.keys(o):[]; }
+function kgAdminBackupExport(){
+  var skipped=0;
+  var grab=function(key){ var raw=kgAdminBackupLSGet(key); if(!raw) return null; var o=kgAdminBackupSafeParse(raw,undefined); if(o===undefined){ skipped++; return null; } return o; };
+  var pendings=grab("kg_trial_pending_events_v1");
+  var pendingDeleted=grab("kg_trial_pending_deleted_v1");
+  var payload={app:KG_ADMIN_BACKUP_APP, v:1, exportedAt:Date.now(),
+    drafts:grab("kg_editor_drafts_v2"),
+    legacyDraft:grab("kg_editor_draft_v1"),
+    pendings:Array.isArray(pendings)? pendings:null,
+    pendingDeleted:Array.isArray(pendingDeleted)? pendingDeleted:null};
+  var text=JSON.stringify(payload);
+  var now=new Date();
+  var ymd=now.getFullYear()+("0"+(now.getMonth()+1)).slice(-2)+("0"+now.getDate()).slice(-2);
+  try{
+    var blob=new Blob([text],{type:"application/json"});
+    var a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download="kansai-admin-backup-"+ymd+".json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function(){ try{ URL.revokeObjectURL(a.href); }catch(e){} }, 5000);
+    if(typeof toast==="function") toast(skipped? ("控えを書き出しました（読めなかった項目 "+skipped+"件は未収録）") : "控えを書き出しました");
+  }catch(e){
+    if(typeof toast==="function") toast("書き出せませんでした");
+  }
+}
+function kgAdminBackupImportFile(file, done){
+  if(!file) return;
+  if(file.size>KG_ADMIN_BACKUP_MAX){ if(typeof toast==="function") toast("控えファイルが大きすぎます（40MBまで）"); return; }
+  var reader;
+  try{ reader=new FileReader(); }catch(e){ if(typeof toast==="function") toast("この端末では控えを読み込めません"); return; }
+  reader.onload=function(){
+    var obj=null;
+    try{ obj=JSON.parse(String(reader.result||"")); }catch(e){}
+    if(!obj || typeof obj!=="object" || obj.app!==KG_ADMIN_BACKUP_APP || obj.v!==1){
+      if(typeof toast==="function") toast("このアプリの控えファイルではありません");
+      return;
+    }
+    if(!window.confirm("控えをこの端末に統合します。\n上書きではなく、この端末の内容と合体し、新しい方を優先します。\n続けますか？")) return;
+    var msg="";
+    try{ msg=kgAdminBackupMerge(obj); }
+    catch(e){ if(typeof toast==="function") toast("控えを読み込めませんでした："+String((e&&e.message)||e).slice(0,60)); return; }
+    if(typeof toast==="function") toast(msg);
+    if(done) done();
+  };
+  reader.onerror=function(){ if(typeof toast==="function") toast("ファイルを読めませんでした"); };
+  try{ reader.readAsText(file); }catch(e){ if(typeof toast==="function") toast("ファイルを読めませんでした"); }
+}
+function kgAdminBackupTombUnion(a, b){
+  /* 端末内の墓標は従来どおり30日で失効させ、控えファイルから来た墓標は
+     復元の解釈を優先して365日で扱う（古い控えを戻したときに、破棄した
+     下書き・反映待ちが静かに復活するのを防ぐ） */
+  var now=Date.now(), out={};
+  function eat(src, ttl){ kgAdminBackupKeys(src).forEach(function(k){
+    if(!k || k.length>300) return;
+    var at=kgAdminBackupNum(src[k]); if(!at) return;
+    if(now-at>ttl) return;
+    if(!out[k] || at>out[k]) out[k]=at;
+  }); }
+  eat(a, KG_ADMIN_BACKUP_TTL);
+  eat(b, 365*24*3600*1000);
+  return out;
+}
+function kgAdminBackupMerge(obj){
+  var now=Date.now();
+  /* ---- 下書き（複数＋旧形式の単一） ---- */
+  var curO=kgAdminBackupSafeParse(kgAdminBackupLSGet("kg_editor_drafts_v2"),null)||{};
+  var curDrafts=(curO.drafts&&typeof curO.drafts==="object"&&!Array.isArray(curO.drafts))? curO.drafts:{};
+  var curDeleted=(curO.deleted&&typeof curO.deleted==="object"&&!Array.isArray(curO.deleted))? curO.deleted:{};
+  var impO=(obj.drafts&&typeof obj.drafts==="object"&&!Array.isArray(obj.drafts))? obj.drafts:{};
+  var impDraftsSrc=(impO.drafts&&typeof impO.drafts==="object"&&!Array.isArray(impO.drafts))? impO.drafts:{};
+  var impDeleted=(impO.deleted&&typeof impO.deleted==="object"&&!Array.isArray(impO.deleted))? impO.deleted:{};
+  /* インポート側の下書きマップはコピーしてから触る（呼び元のオブジェクトを汚さない） */
+  var impDrafts={}; kgAdminBackupKeys(impDraftsSrc).slice(0,2000).forEach(function(k){ impDrafts[k]=impDraftsSrc[k]; });
+  var legO=(obj.legacyDraft&&typeof obj.legacyDraft==="object"&&!Array.isArray(obj.legacyDraft))? obj.legacyDraft:null;
+  if(legO && legO.fields && typeof legO.fields==="object"){
+    var lf=legO.fields, lt=kgAdminBackupNum(legO.ts);
+    var lk=(lf["ke-kind"]==="edit" && String(lf["ke-target"]||"").trim())? ("edit:"+String(lf["ke-target"]).trim()) : ("new:"+(legO.draftId||((lf["ke-title"]||"")+"|"+(lf["ke-date"]||"")+"|"+(lf["ke-venue"]||""))));
+    if(lk.length>300) lk=lk.slice(0,300);
+    var cp={}; Object.keys(legO).forEach(function(k){ cp[k]=legO[k]; }); cp.ts=lt;
+    impDrafts[lk]=cp;
+  }
+  var tomb=kgAdminBackupTombUnion(curDeleted, impDeleted);
+  var merged={};
+  [curDrafts, impDrafts].forEach(function(src){
+    kgAdminBackupKeys(src).slice(0,2000).forEach(function(k){
+      if(!k || k.length>300) return;
+      var st=src[k]; if(!st || typeof st!=="object" || Array.isArray(st)) return;
+      var ts=kgAdminBackupNum(st.ts);
+      if(tomb[k] && (!ts || ts<=tomb[k])) return; /* 破棄済みの印: 復活させない */
+      var ex=merged[k];
+      if(!ex){ merged[k]=st; return; }
+      var exTs=kgAdminBackupNum(ex.ts);
+      if(ts>exTs || (ts===exTs && Array.isArray(st.staged) && st.staged.length && !(Array.isArray(ex.staged) && ex.staged.length))) merged[k]=st;
+    });
+  });
+  var mkeys=Object.keys(merged).sort(function(a,b){ return kgAdminBackupNum(merged[b].ts)-kgAdminBackupNum(merged[a].ts); });
+  var capped=mkeys.length>12;
+  mkeys.slice(12).forEach(function(k){ delete merged[k]; });
+  var bodyOut={v:2, ts:now, drafts:merged, deleted:tomb};
+  var okW=false, errW=null;
+  try{ localStorage.setItem("kg_editor_drafts_v2", JSON.stringify(bodyOut)); okW=true; }catch(e){ errW=e; }
+  if(!okW){
+    /* 容量不足: 添付画像を外した控えで再試行（本文を優先） */
+    var slim={}; Object.keys(merged).forEach(function(k){
+      var st=merged[k];
+      if(st && Array.isArray(st.staged) && st.staged.length){ var cp2={}; Object.keys(st).forEach(function(key){ cp2[key]=st[key]; }); cp2.staged=[]; cp2.stagedDropped=true; slim[k]=cp2; }
+      else slim[k]=st;
+    });
+    bodyOut={v:2, ts:now, drafts:slim, deleted:tomb};
+    try{ localStorage.setItem("kg_editor_drafts_v2", JSON.stringify(bodyOut)); okW=true; }catch(e){ errW=e; }
+  }
+  if(!okW) throw new Error("端末の保存容量が足りません");
+  var skeys=Object.keys(merged).sort(function(a,b){ return kgAdminBackupNum(merged[b].ts)-kgAdminBackupNum(merged[a].ts); });
+  try{ if(skeys.length) localStorage.setItem("kg_editor_draft_v1", JSON.stringify(merged[skeys[0]])); else localStorage.removeItem("kg_editor_draft_v1"); }catch(e){}
+  try{ if(window.kgUdPushSoon) window.kgUdPushSoon(); }catch(e){}
+  /* ---- 反映待ち ---- */
+  var pCur=kgAdminBackupSafeParse(kgAdminBackupLSGet("kg_trial_pending_events_v1"),[]); if(!Array.isArray(pCur)) pCur=[];
+  var pImp=Array.isArray(obj.pendings)? obj.pendings.slice(0,5000):[];
+  var dCurList=kgAdminBackupSafeParse(kgAdminBackupLSGet("kg_trial_pending_deleted_v1"),[]); if(!Array.isArray(dCurList)) dCurList=[];
+  var dImpList=Array.isArray(obj.pendingDeleted)? obj.pendingDeleted.slice(0,5000):[];
+  var tombP={};
+  [dCurList, dImpList].forEach(function(list, li){ list.forEach(function(d){
+    if(!d || typeof d!=="object") return;
+    var k=String(d.k||""); var at=kgAdminBackupNum(d.at);
+    var ttl=(li===0)? KG_ADMIN_BACKUP_TTL : 365*24*3600*1000;
+    if(!k || k.length>300 || !at || now-at>ttl) return;
+    if(!tombP[k] || at>tombP[k]) tombP[k]=at;
+  }); });
+  /* 反映待ちの破棄済みの印を先に書き戻してから保存する
+     （savePendings が「同じ内容を再保存＝墓標解除」の判定をするため） */
+  var tombList=Object.keys(tombP).map(function(k){ return {k:k, at:tombP[k]}; }).slice(-500);
+  try{ localStorage.setItem("kg_trial_pending_deleted_v1", JSON.stringify(tombList)); }catch(e){}
+  var seen={};
+  [pCur, pImp].forEach(function(list){ list.forEach(function(p){
+    if(!p || typeof p!=="object" || Array.isArray(p)) return;
+    var k=""; try{ k=kgPendKey(p); }catch(e){}
+    if(!k || k.length>300) return;
+    var at=kgAdminBackupNum((p.updatedAt||p.ts)||0);
+    if(tombP[k] && (!at || at<=tombP[k])) return; /* 破棄済みの印: 復活させない */
+    var ex=seen[k]; if(!ex || at>=ex.at) seen[k]={p:p, at:at};
+  }); });
+  var mergedP=Object.keys(seen).map(function(k){ return seen[k].p; });
+  mergedP.sort(function(a,b){ return ((b.ts||0)-(a.ts||0)); });
+  mergedP=mergedP.slice(0,500);
+  savePendings(mergedP);
+  try{ window.dispatchEvent(new CustomEvent("kg:pending-change")); }catch(e){}
+  return "統合しました（下書き "+Object.keys(merged).length+"件"+(capped? "・直近12件に整理":"")+"／反映待ち "+mergedP.length+"件）";
+}
+window.kgAdminBackupExport=kgAdminBackupExport; window.kgAdminBackupImportFile=kgAdminBackupImportFile; window.kgAdminBackupMerge=kgAdminBackupMerge;
 /* 反映待ちの自動再送（2026-12-16 Kota指示「2度と同じこと起こさないで」）:
    送信がシートへ届かず反映待ちが残り続けた事故（新規2件未掲載・画像/TT未反映）
    の再発防止。20分以上反映されなければ同じpayloadを自動で再送する
@@ -23945,7 +24231,27 @@ function kgPendIsAdmin(){ try{ return localStorage.getItem('kg_admin_mode_v1')==
 /* GAS 20h: pendset/pendget は管理者認証必須。管理者IDトークンを付ける
    （旧GASでは無視される）。取得できない時は付けずに従来どおり送る */
 async function kgPendAdminToken(){ try{ if(typeof window.kgCurrentIdToken==="function") return (await window.kgCurrentIdToken())||""; }catch(e){} return ""; }
-function kgPendPayload(list){ return {v:2, list:list||[], deleted:kgPendDeletedLoad()}; }
+/* pendset 同期用の軽量化（2026-12-25 v1281）: 添付画像のdataURLが大きい
+   エントリは同期から外す（送信そのもの・端末の保存内容は変わらない）。
+   同期は反映待ちの整合のためだけに存在するので、内容の本文・ペイロードは
+   そのまま送る */
+function kgPendTrimForSync_(p){
+  if(!p || !p.payload) return p;
+  var big=false; ["attachedImages","attachedDataUrls"].forEach(function(k){
+    var v=p.payload[k]; if(Array.isArray(v) && v.length && JSON.stringify(v).length>4096) big=true;
+  });
+  if(!big) return p;
+  var slimPl={}; Object.keys(p.payload).forEach(function(k){
+    if(k==="idToken") return;
+    if((k==="attachedImages"||k==="attachedDataUrls") && Array.isArray(p.payload[k]) && JSON.stringify(p.payload[k]).length>4096){
+      slimPl.attachNote=p.payload.attachNote||"添付画像が大きいため、この端末内にのみ保持しています（同期には送られません。別の端末で再送する場合は画像の再添付が必要です）";
+      return;
+    }
+    slimPl[k]=p.payload[k];
+  });
+  var q={}; Object.keys(p).forEach(function(k){ q[k]=p[k]; }); q.payload=slimPl; return q;
+}
+function kgPendPayload(list){ return {v:2, list:(list||[]).map(kgPendTrimForSync_), deleted:kgPendDeletedLoad()}; }
 var kgPendPushBusy=false, kgPendPushAgain=false;
 function kgPendPush(list){
   if(!kgPendIsAdmin()) return;
@@ -23959,8 +24265,16 @@ function kgPendPush(list){
     var done=function(){ kgPendPushBusy=false; if(kgPendPushAgain){ kgPendPushAgain=false; kgPendPush(loadPendings()); } };
     kgPendAdminToken().then(function(tok){
       var body={op:"pendset",value:kgPendPayload(loadPendings())}; if(tok) body.idToken=tok;
+      /* ブラウザの keepalive 上限（64KB）を超えると fetch が無言で
+         失敗し、反映待ちの同期が止まったまま復活しなくなる
+         （2026-12-25 18:23〜62,006バイトで凍結を確認）。
+         60KBを超えるときは keepalive を外して送る（同期の正しさを
+         優先し、タブ終了時の配送保険だけ諦める） */
+      var bodyStr=JSON.stringify(body);
+      var fetchOpt={method:"POST",headers:{"Content-Type":"text/plain"},body:bodyStr};
+      if(bodyStr.length<=60*1024) fetchOpt.keepalive=true;
       try{
-        fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},keepalive:true,body:JSON.stringify(body)}).then(done,done);
+        fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",fetchOpt).then(done,done);
       }catch(e){ done(); }
     },done);
   }, 800);
@@ -24205,6 +24519,38 @@ function pendTombstoneSurvivor(p, sheetEvents, tombMap){
   if(!tomb) return null;
   return {survivor:surv, tomb:tomb};
 }
+/* 削除墓標に載った反映待ちの自動解消（2026-12-25 v1281）:
+   公演を削除したあとも new/修正 の反映待ちが残ると、永遠に「未反映」の
+   ままになり自動再送も虚無へ向かう。対象イベントのID（修正系）または
+   タイトル・日付・会場（新規系）が削除墓標に載っていれば、この反映待ちは
+   これ以上進まないので「削除済み」として解消する。
+   生存レコードがある重複統合分は pendTombstoneSurvivor 側で処理済み
+   （呼び出し側はそちらを先に評価すること） */
+function pendTombstoneDeleted(p, sheetEvents){
+  if(!p || !kgTombMap) return null;
+  var src=sheetEvents||[];
+  /* 修正系: 対象IDが墓標にあり、かつ実データにも存在しない */
+  if(p.targetId && kgTombMap[String(p.targetId)] && kgTombMap[String(p.targetId)].length){
+    var still=src.some(function(ev){ return String(ev.id)===String(p.targetId); });
+    if(!still) return {reason:"対象イベント（id "+p.targetId+"）はシートから削除されています（削除墓標）"};
+    return null;
+  }
+  /* 新規系（対象IDなし）: タイトル核・日付・会場が墓標のいずれかと一致 */
+  var f=p.ev||{};
+  if(!f.title || !f.date) return null;
+  var ids=Object.keys(kgTombMap);
+  for(var i=0;i<ids.length;i++){
+    var rows=kgTombMap[ids[i]];
+    for(var j=0;j<rows.length;j++){
+      var t=rows[j];
+      if(!t || !t.title || String(t.date||"")!==String(f.date||"")) continue;
+      if(pendTitleCore(t.title)!==pendTitleCore(f.title)) continue;
+      if(t.venue && f.venue && !pendVenueMatch(t.venue, f.venue)) continue;
+      return {reason:"この公演はシートから削除されています（削除墓標・id "+ids[i]+"）"};
+    }
+  }
+  return null;
+}
 function kgTombstoneEnsure(){
   if(kgTombMap || kgTombLoading) return;
   if(Date.now()-kgTombTriedAt<5*60*1000) return;
@@ -24214,10 +24560,10 @@ function kgTombstoneEnsure(){
       kgTombLoading=false;
       var map={};
       (rows||[]).forEach(function(r){
-        if(!r || r.id==null || String(r.id)==="" || !r.survivorId) return;
+        if(!r || r.id==null || String(r.id)==="") return;
         var k=String(r.id);
         if(!map[k]) map[k]=[];
-        map[k].push({survivorId:String(r.survivorId), title:r.title||"", date:r.date||"",
+        map[k].push({survivorId:r.survivorId?String(r.survivorId):"", title:r.title||"", date:r.date||"",
           venue:r.venue||"", deletedAt:r.deletedAt||""});
       });
       kgTombMap=map;
@@ -24466,6 +24812,9 @@ function mergePendingEvents(sheetEvents){
             base=tsurv.survivor;
           }else{
             if(!kgTombMap) kgTombstoneEnsure();
+            /* 削除墓標に載っている修正の反映待ちは自動解消（2026-12-25 v1281）:
+               対象IDが墓標にある＝もう反映のしようがないので、仮表示を残さず外す */
+            if(typeof pendTombstoneDeleted==="function" && pendTombstoneDeleted(p, sheetEvents)){ pruned=true; prunedReflected.push(p); return; }
             var moved=sheetEvents.some(function(ev2){ return pendNormText(ev2.title)===pendNormText(p.ev.title) && String(ev2.date||"")===String(p.ev.date||""); });
             if(moved && (now-p.ts)>30*60*1000){ pruned=true; return; }
             kept.push(p); return;
@@ -24487,6 +24836,8 @@ function mergePendingEvents(sheetEvents){
     } else {
       var reflected=dataReady && sheetEvents.some(function(ev){ return pendingReflectedIn(ev, p.ev); });
       if(reflected){ pruned=true; prunedReflected.push(p); return; }
+      /* 削除墓標に載った新規の反映待ちは自動解消（2026-12-25 v1281） */
+      if(dataReady && typeof pendTombstoneDeleted==="function" && pendTombstoneDeleted(p, sheetEvents)){ pruned=true; prunedReflected.push(p); return; }
       kept.push(p);
       if(!out) out=sheetEvents.slice();
       out.push(pendingEventObject(p));
@@ -24536,8 +24887,13 @@ window.KGPendingReflected = function(p){
         return pendingEditReflected(tsurv.survivor, pendEvOf(p));
       }
       if(!kgTombMap) kgTombstoneEnsure();
+      var tdelE=(typeof pendTombstoneDeleted==="function")? pendTombstoneDeleted(p, src) : null;
+      if(tdelE) return true;
       return false;
     }
+    /* 新規系も墓標削除なら反映済み扱い（2026-12-25 v1281） */
+    var tdelN=(typeof pendTombstoneDeleted==="function")? pendTombstoneDeleted(p, src) : null;
+    if(tdelN) return true;
     return src.some(function(ev){ return pendingReflectedIn(ev, p.ev); });
   }catch(e){ return false; }
 };

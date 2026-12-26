@@ -25,6 +25,7 @@ python3 tools/regression/browser_smoke.py --base http://127.0.0.1:8765
 | チェック | 守る事故 |
 |---|---|
 | `__kgShell` と pwa-worker `CACHE_NAME` の一致 | v1275: シェルを変えてもSWキャッシュ版数を上げ忘れ、利用者に旧版が残り続けた |
+| シェル内容ハッシュと shell.lock の一致（bump 忘れ検出） | v1275事故の構造的防止（2026-12-25）。`python3 tools/pwa/bump_shell.py` で解消 |
 | JSONPの `delete window[cbName]` 禁止 | v1275: 応答前にコールバックを削除し `__kgSheetCbN is not defined` |
 | `rows.length < CH` 早期終了の禁止＋MAXCH≥16 | v1274: gvizの非表示行省略でchunk取得が全停止し約4,997件しか出なかった |
 | フォールバック表の https・形状・オーナーID一致 | 別イベントの画像が差し替わる／壊れたURLが静かに無効になる |

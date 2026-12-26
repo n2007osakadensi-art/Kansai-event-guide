@@ -1,4 +1,12 @@
-// version: kg-core 2026-12-18j（会場補足の住所・別会場混入防止: 取り込み・編集保存で会場補足から住所・電話番号・アクセスを機械的に外しスペース・階だけ残す。住所だけの補足は空にし詳細不備に残す。[会場補足クリア]明記＋空欄で既存の誤補足を消せる。2026-12-18i の内容を含む: ロックタイムアウト回避・反映確実化: 取り込みは20秒/8行ごとにロックを譲って再取得し、再取得後に索引と提出行状態を読み直す。重い全タブ走査・画像保全・日付修復は反映本体のロック外の別枠で1作業ずつ実行する。編集送信は本人確認と添付画像保存をロック前に済ませ、混雑時は例外でなく未適用・再試行可（code=kg-busy）を返す。アカウント/ストア書き込みも同様。2026-12-18h の内容を含む: （昼夜・1部2部の部別判別: 1件で昼夜・1部2部を記載しているのに時刻ラベルに部ごとの時刻が無い提出、部で出演者が違うのに部別表記（出演者欄の「昼：…｜夜：…」／部名ステージ／行頭【1部】）が無い提出を詳細不備に残す。2026-12-18g の内容を含む: マイタブストア多重公開防止: storepubは同じ所有者・同じ元タブ(srcId)の既存公開を置き換えて1件にし、余分の重複とフォローを整理する。storeunpubは同じ元タブの重複も一緒に取り消す。storegetは重複を1件に集約して返す。2026-12-18f の内容を含む: タイムテーブル重複防止: rows/stagesがある詳細ではnote内の【タイムテーブル】節を保存時に外し、内容部分へ二重記載しない。2026-12-18e の内容を含む: 多日タイムテーブル再発防止: 補完・上書きで既存詳細の日付数より少ない日付しか含まない詳細を提出したら保留にして他日分を消さない（[TT日程縮小許可]明記時のみ許可）。期間公演でTTの日付が1日分しか無い提出は詳細不備に残す。[リンククリア]明記＋空欄で誤リンク（公式リンク・詳細ページ・チケット）を消せる。2026-12-18d の内容を含む: 画像差し違え再発防止強化: 補完・上書き提出の対象ID照合をタイトル＋日付＋会場の三点にし、タイトルが似ていないうえ日付か会場も違う提出は保留にして別公演へ画像・詳細を着弾させない。2026-12-18c の内容を含む: NMB48劇場公演の詳細項目判定を追加: 公式ブログ・FANYチケットに書かれた申込・販売／入場・本人確認／配信の見出し行不足、公式ブログ（ameblo.jp/nmb48）リンク不足、欠席メンバー欄への備考混入を詳細不備として残す。2026-12-18b のFANYチケットのリンク分類・ラベル、 ticket.fany.lol／yoshimoto.funity.jp／online-ticket.yoshimoto.co.jp をチケット販売URLとしてチケット欄へ寄せ、ticketLinksのラベルを「FANYチケット」にする。公式ブログ（ameblo.jp）は公式リンク／イベント詳細ページのまま保持し、表示側で「公式ブログ」項目として出す。2026-12-18a の舞台・お笑い・NMB48劇場公演の項目不備判定を含む: kgDetailDefects_ が詳細文の行頭見出し（あらすじ／公演内容・作・演出・キャスト・席種・料金）の不足、NMB48劇場公演の出演者NMB48・出演メンバー・料金・チケットリンク不足、期間公演の時刻ラベル日付なしを詳細不備として処理メモへ残す（保留にはしない・掲載は止めない）。2026-12-17a の内容を含む）
+// version: kg-core 2026-12-25a
+// 2026-12-25a の変更点（2026-12-18j の内容を含む）:
+//   外部AI入力の「詳細・タイムテーブル」に時刻で始まる行が3本以上ある場合、description を
+//   {rows,note} の構造化JSONとして保存するようにした（kgSplitDescriptionAndTimetable_ /
+//   descriptionCellFor_ / kgTtStructure_）。スマホ版でタイムテーブル表が自動作成される。
+//   3行未満・パース不能はこれまでどおり生テキストのまま（フェイルクローズ）。
+//   既存公演の平文 description は遡及変換しない（表示側 v1278 の平文救済が補う）。
+//   【タイムテーブル】の見出し行は捨て、【…】小見出しは以降の行の頭に【…】を付ける。
+//   変更箇所は取り込み経路の description 生成2か所（新規登録・空欄補完/上書き）のみ。
 // 2026-12-17a（日ごとの時刻: 時刻ラベルの日付付き複数表記（例 12/18 17:00-20:00／12/20 15:00-20:00）で、初日の範囲の終わりを代表endMinにする。2026-12-16g（入口許可リストに draftPrepare / organizerProfile を追加。16fでは doPost の SUBMIT_KINDS に無く unsupported kind で弾かれ、下書き準備タブが作られなかった。診断op kgDiag で版数・月別シート到達・トリガーを外から確認可能に。2026-12-16f（裏で掲載準備: draftPrepareで入力中に画像保存・下書き行作成・警告判定、保存時は準備済み画像を使って即時適用。下書きは従来どおり残す。2026-12-16e（現在の出番の反映高速化: nowsetがシート書き込み前にキャッシュへ新値を入れ、nowgetはキャッシュ優先・TTL60秒。他端末は次の取得で新値を受ける。2026-12-16d（保留対策: 会場表記の大文字小文字・中黒ゆれ解決、正式キーを含む表記の一意解決、根拠URL無しでも掲載済み同一公演は統合済み。2026-12-16c（編集適用後の読み戻し検証: シート行・画像枚数が提出に届かなければ失敗として返す。2026-12-16b: スタンプ保存の結果返却・autoは行削除・更新日時記録。2026-12-16a: リンク項目ずれ是正: チケットURLがイベント詳細ページ欄・公式リンク欄、
 // SNSアカウントが公式サイト欄、公式サイトがチケット欄へ入った提出を正しい項目へ寄せる。
 // タイムテーブル不備は単独・地域・期間開催を除外する柔軟判定。2026-12-15c の内容を含む）
@@ -1029,6 +1037,70 @@ function kgStripTtNote_(note) {
   });
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
+// ===== 詳細・タイムテーブル欄の構造化（2026-12-25a、apps-script/kg-intake.gs と同じ規則） =====
+// 外部AIの提出詳細に時刻行（例: "19:00 オープニング"）が生のまま入ると、スマホ版の
+// 「タイムテーブル」が作られず時刻行が本文表示されるだけになる。取り込み時に検出・変換する。
+// 時刻で始まる行が3本以上のときだけ変換し、パースできない時は生テキストのまま返す
+// （フェイルクローズ: 最悪でも従来どおりの表示になるだけ）。
+// サイト側（index.html parseDescRaw_）と同じ規則で判定すること。
+function kgSplitDescriptionAndTimetable_(text) {
+  var raw = String(text || '');
+  if (!raw.trim()) return null;
+  var trimmed = raw.trim();
+  if (trimmed.charAt(0) === '{') {
+    try { var pre = JSON.parse(trimmed); if (pre && Array.isArray(pre.rows)) return pre; } catch (e) {}
+  }
+  var lines = trimmed.split(/\r?\n/);
+  var reBullet = /^[・\-\u2013\u2014*\u30FB•\s　]*(?:[(（]?\d{1,2}[)）]?[.)、])?\s*/;
+  var reRange = /^(\d{1,2})[:：](\d{2})\s*[〜～~\-\uFF0D\u2013\u2014]\s*(\d{1,2})[:：](\d{2})[\s　]*(?:[・\-\u2013\u2014:：]\s*)*(\S.*)$/;
+  var reSingle = /^(\d{1,2})[:：](\d{2})[\s　]*(?:[・\-\u2013\u2014:：]\s*)*(\S.*)$/;
+  var reTtHead = /^【\s*タイムテーブル/;
+  var reAnyHead = /^【.+】$/;
+  var rows = [], rest = [], curStage = '';
+  for (var li = 0; li < lines.length; li++) {
+    var line = lines[li], t = line.trim();
+    if (reTtHead.test(t)) continue;
+    if (reAnyHead.test(t)) {
+      var mh = /^【(.{1,40}?)】$/.exec(t);
+      curStage = mh ? mh[1].trim() : '';
+      continue;
+    }
+    var body = t.replace(reBullet, '');
+    var m = body.match(reRange) || body.match(reSingle);
+    if (m) {
+      var h1 = parseInt(m[1], 10), m1 = parseInt(m[2], 10);
+      if (h1 > 29 || m1 > 59) { rest.push(line); continue; }
+      var timeCell, act;
+      if (m.length === 6) {
+        var h2 = parseInt(m[3], 10), m2 = parseInt(m[4], 10);
+        if (h2 > 29 || m2 > 59) { rest.push(line); continue; }
+        timeCell = m[1] + ':' + m[2] + ' - ' + m[3] + ':' + m[4];
+        act = m[5];
+      } else {
+        timeCell = m[1] + ':' + m[2];
+        act = m[3];
+      }
+      act = String(act || '').trim();
+      if (!act) { rest.push(line); continue; }
+      rows.push([timeCell, (curStage ? '【' + curStage + '】' : '') + act]);
+    } else {
+      rest.push(line);
+    }
+  }
+  if (rows.length < 3) return null;
+  return { rows: rows, note: rest.join('\n').trim() };
+}
+function descriptionCellFor_(raw) {
+  var split = kgSplitDescriptionAndTimetable_(raw);
+  return (split && split.rows && split.rows.length >= 3) ? JSON.stringify(split) : raw;
+}
+// 取り込み経路の description 生成: 構造化できる時はJSONへ、できない時は従来のkgFormatTimetable_へ
+function kgTtStructure_(raw) {
+  var d = descriptionCellFor_(raw);
+  if (String(d || '').trim().charAt(0) === '{') return d;
+  return kgFormatTimetable_(d);
+}
+
 function kgFormatTimetable_(desc) {
   var s = String(desc || '');
   if (s.indexOf('タイムテーブル') < 0) return s;
@@ -1446,7 +1518,7 @@ var ev = {
 id: String(newId), title: title, date: date, dateEnd: normalizeDate_(v('終了日')), timeLabel: timeLabelN,
 startMin: times.start, endMin: times.end, venue: venue, area: vp.area, prefecture: vp.prefecture,
 category: kgNormalizeCategory_(v('カテゴリ')), categories: kgNormalizeCategory_(v('カテゴリ')), price: priceN,
-performers: v('出演者'), description: kgNormalizeTtLabels_(kgFormatTimetable_(v('詳細・タイムテーブル')), v('出演者')),
+performers: v('出演者'), description: kgNormalizeTtLabels_(kgTtStructure_(v('詳細・タイムテーブル')), v('出演者')),
 linkWeb: linksN.linkWeb, linkTicket: tickUrls.length? tickUrls[0]: '', linkX: linksN.linkX, linkInstagram: linksN.linkInstagram,
 organizerName: v('主催者'), imageUrl: pub.urls.length? pub.urls[0]: '', venueSpaceNote: kgCleanVenueSpaceNote_(v('会場補足')),
 isFree: priceInfo.isFree, priceClass: priceInfo.priceClass, views: '', impressions: '',
@@ -1630,7 +1702,7 @@ function fillExisting_(ss, ctx, id, row, inHead, pubUrls, allowOverwrite, clearI
     title: v('イベント名'), date: normalizeDate_(v('開催日')), dateEnd: normalizeDate_(v('終了日')), timeLabel: timeLabelN,
     startMin: times.start, endMin: times.end, venue: v('会場'), venueSpaceNote: kgCleanVenueSpaceNote_(v('会場補足')),
     category: kgNormalizeCategory_(v('カテゴリ')), categories: kgNormalizeCategory_(v('カテゴリ')), price: v('料金'),
-    performers: v('出演者'), description: kgNormalizeTtLabels_(kgFormatTimetable_(v('詳細・タイムテーブル')), v('出演者')),
+    performers: v('出演者'), description: kgNormalizeTtLabels_(kgTtStructure_(v('詳細・タイムテーブル')), v('出演者')),
     linkWeb: linksF.linkWeb, linkTicket: tickUrls.length ? tickUrls[0] : '',
     linkX: linksF.linkX, linkInstagram: linksF.linkInstagram, linkEventPage: linksF.linkEventPage,
     organizerName: v('主催者'), notes: v('備考'), viewingOptions: v('視聴オプション'),

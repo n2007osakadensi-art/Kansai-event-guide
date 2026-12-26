@@ -10,7 +10,7 @@
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v1280';
+var CACHE_NAME=CACHE_PREFIX+'v1285';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
@@ -22,8 +22,8 @@ var SHELL_FILES=[
   './account.js',
   './editor-config.js',
   './pwa-worker.js',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
+  './icons/icon-192.svg',
+  './icons/icon-512.svg',
   './icons/icon.svg'
   /* 補助データJSON（artists/dict/readings/venue-supp/seasonal）と
      qrcode.js はインストール時に先取りしない（v1239 起動白画面対策）:
@@ -434,8 +434,8 @@ self.addEventListener('push',function(event){
     body:data.body,
     tag:data.tag||undefined,
     data:{url:data.url},
-    icon:'./icons/icon-192.png',
-    badge:'./icons/icon-192.png'
+    icon:'./icons/icon-192.svg',
+    badge:'./icons/icon-192.svg'
   }));
 });
 

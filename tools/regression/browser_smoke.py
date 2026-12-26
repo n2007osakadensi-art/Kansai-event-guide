@@ -110,6 +110,22 @@ def main():
         )
         check("search returns results", hits["cards"] > 0 or hits["empty"], str(hits))
 
+        # 5b) タイムテーブル平文救済（v1278退行防止）
+        #   サイト内の parseDescRaw_ を関数単位で抽出してページ内評価し、
+        #   AI提出の「時刻行だけの詳細」からrowsを拾えることを確認する。
+        idx_src = index_path.read_text(encoding="utf-8", errors="replace")
+        fn_m = re.search(r"function parseDescRaw_\(desc\)\{.*?\n\}", idx_src, re.S)
+        tt = page.evaluate(
+            """([fn, sample]) => { eval(fn); var r = parseDescRaw_(sample); return r ? r.rows : null; }""",
+            [fn_m.group(0) if fn_m else "", "出演：〇〇。\n19:00 オープニング\n19:30 ライブ\n20:30 MC\nアクセス：駅前"]
+        )
+        check("plain-text timetable parsed (>=3 rows)", isinstance(tt, list) and len(tt) >= 3, str(tt))
+        tt_fail = page.evaluate(
+            """([fn, sample]) => { eval(fn); var r = parseDescRaw_(sample); return r ? r.rows : null; }""",
+            [fn_m.group(0) if fn_m else "", "19:00 1行だけ\n20:00 2行だけ\n普通の文章"]
+        )
+        check("plain-text timetable NOT promoted (<3 rows)", tt_fail is None, str(tt_fail))
+
         # 6) モーダル開閉（検索結果の先頭）
         page.evaluate(
             """() => {

@@ -30,7 +30,7 @@
     '<div id="kg-webview-warn" hidden style="border:1px solid #c0392b;border-radius:10px;padding:10px 12px;margin:8px 0"><p style="margin:0 0 6px;font-weight:700">アプリ内ブラウザではログインできません</p><p style="font-size:13px;margin:0 0 8px">Xなどのアプリの中で開いたページでは、Google本人確認が使えません。ログインしても、いつものブラウザに情報は引き継がれません。通常のブラウザ（Safari／Chrome）で開き直してください。</p><p style="margin:0"><button id="kg-webview-copy" type="button">このページのURLをコピー</button> <a id="kg-webview-open" href="#" hidden>ブラウザで開く（Android）</a></p></div>' +
     '<div id="kg-sync-panel" hidden><p id="kg-sync-last" style="font-size:13px;margin:4px 0"></p><p id="kg-sync-cloud" style="font-size:13px;margin:4px 0"></p><p id="kg-sync-err" style="font-size:13px;margin:4px 0;color:#b03a2e"></p><p id="kg-sync-note" style="font-size:13px;margin:4px 0">同期は自動で行われます（設定変更時は約1秒後、その他は約45秒ごと・アプリを離れる時）。手動ボタンは、反映を確認したいときやおかしいときの保険です。</p><button id="kg-sync-now" type="button">今すぐ同期する</button><p style="margin:8px 0 4px"><button id="kg-sync-write" type="button">クラウドへ書き込む</button> <button id="kg-sync-read" type="button">クラウドから読み込む</button></p><p id="kg-sync-verify" style="font-size:13px;margin:4px 0"></p><label style="font-size:13px;display:block;margin:6px 0"><input type="checkbox" id="kg-sync-auto-off"> 自動同期を止める（手動だけにする）</label></div>' +
     '<div id="kg-account-off" hidden><p>ログインの接続設定はまだ完了していません。現在の推し・お気に入りはこの端末だけに保存されます。</p></div>' +
-    '<div id="kg-login-form" hidden><p>Googleアカウントでログインします（ログインすると、推し・お気に入りの同期も始まります）。</p><button id="kg-google-login" type="button">Googleでログイン</button></div>' +
+    '<div id="kg-login-form" hidden><p>Googleアカウントでログインします（ログインすると、推し・お気に入りの同期も始まります）。</p><button id="kg-google-login" type="button">Googleでログイン</button><p id="kg-standalone-hint" hidden style="font-size:13px;margin:8px 0 0;padding:8px 10px;border-left:3px solid #b03a2e;background:#fdf0ee;color:#7a2a21">この画面（ホーム画面に追加したアプリ）では、Googleへ移動したまま戻ってこられず、ログインが完了しないことがあります。ログインできない場合は、SafariやChromeでこのサイトを開き、そちらでGoogleログインしてください。会員コードでのログインは、このアプリのままでも使えます。</p></div>' +
     '<div id="kg-account-user" hidden><p id="kg-email-display"></p><p>推し・お気に入り・マイリスト・行きたい／気になる・フォロー・好みなどをこのアカウントに同期します。回しプランはこの情報から作られます。</p><button id="kg-refresh" type="button">クラウドから再読み込み</button> <button id="kg-signout" type="button">ログアウト</button><span id="kg-signout-confirm" hidden> <span style="font-size:13px">ログアウトすると、この端末内のデータをすべて消去します。アカウントのデータは残ります。</span> <button id="kg-signout-yes" type="button">ログアウトする</button> <button id="kg-signout-no" type="button">やめる</button></span></div>' +
     '<div id="kg-account-choice" hidden><p><strong>この端末のデータをどうしますか？</strong></p><p>統合すると、この端末の推しとお気に入りがアカウントに追加されます。共有端末や別の方のデータなら「アカウントのデータを使う」を選んでください。</p><button id="kg-merge" type="button">この端末のデータを統合</button> <button id="kg-use-cloud" type="button">アカウントのデータを使う</button></div>' +
     '<div id="kg-member" hidden><hr><p><strong>会員コード</strong>（Googleアカウント不要）</p>' +
@@ -42,7 +42,10 @@
     '<div id="kg-guest-on" hidden><p>ゲスト利用中です。推し・お気に入りはこの端末にだけ保存されます。引き継ぎはヘッダーの「データ引っ越し」からバックアップできます。</p><button id="kg-guest-end" type="button">ゲスト利用を終了してデータを消す</button><span id="kg-guest-end-confirm" hidden> <span style="font-size:13px">この端末のデータを消去しますか？</span> <button id="kg-guest-end-yes" type="button">消去する</button> <button id="kg-guest-end-no" type="button">やめる</button></span></div></div>' +
     '<div id="kg-admin"><hr><p><strong>管理者モード</strong></p>' +
     '<div id="kg-admin-off"><p style="font-size:13px">管理者のGoogleアカウントでログインすると、この端末は自動で管理者モードになります（同期も同時に始まります）。有効化はGoogleログインだけです。</p></div>' +
-    '<div id="kg-admin-on" hidden><p>管理者モードが有効です（この端末）。Googleログインで管理者になっている場合は、同期も有効になっています。同期にはGoogleログイン、または会員コードのログインが必要です（併用できます）。</p><div id="kg-role-admin"><hr><p><strong>アーティスト・主催者コード管理</strong></p><p style="font-size:13px">アーティスト・主催者向けの会員コードを発行・管理します。発行したコードを相手に渡してください。相手の初回ログイン時に、Google本人確認でコードがそのGoogleに紐づきます（通常のコードと同じ仕組み）。このコードでログインした相手は、自分が関係するイベント（出演する公演／主催する公演／自分の会場の公演）の新規登録・修正を直接行えます。関係のないイベントは編集できません。更新は適用のたびに確認メールが届き、事後に審査されます。</p><p><label>種別 <select id="kg-role-kind"><option value="artist">アーティスト</option><option value="organizer">主催者</option><option value="venue">会場</option></select></label></p><p><input id="kg-role-email" type="email" placeholder="相手のメールアドレス（任意）" style="min-width:260px;padding:6px"></p><p><input id="kg-role-link" type="text" placeholder="紐づけ先（アーティスト名／主催者名／会場キー）" list="kg-role-link-list" style="min-width:260px;padding:6px"><datalist id="kg-role-link-list"></datalist></p><p><button id="kg-role-issue" type="button">コードを発行する</button></p><p id="kg-role-issued" hidden>発行したコード：<strong id="kg-role-issued-code"></strong> <button id="kg-role-issued-copy" type="button">コピー</button> <button id="kg-role-issued-mail" type="button">返信文をコピー</button><br><span style="font-size:13px">このコードは後から再表示できません。必ず控えてから相手に渡してください。</span></p><p id="kg-role-list-status" style="font-size:13px"></p><div id="kg-role-list"></div><p><button id="kg-role-reload" type="button">一覧を読み直す</button></p></div><div id="kg-notice-admin"><hr><p><strong>\u304a\u77e5\u3089\u305b\u6295\u7a3f</strong></p><p style="font-size:13px">\u7ba1\u7406\u8005\u304b\u3089\u306e\u304a\u77e5\u3089\u305b\u3092\u6295\u7a3f\u3057\u307e\u3059\u3002\u9001\u4fe1\u3059\u308b\u3068\u53d7\u4ed8\u306b\u5c4a\u304d\u3001\u78ba\u8a8d\u5f8c\u306b\u30b5\u30a4\u30c8\u306e\u300c\u304a\u77e5\u3089\u305b\u300d\u3078\u53cd\u6620\u3055\u308c\u307e\u3059\uff08\u901a\u5e3030\u5206\u4ee5\u5185\uff09\u3002SNS\u6295\u7a3f\u306eURL\u3092\u5165\u308c\u308b\u3068\u3001X\u30fbInstagram\u30fbTikTok\u30fbThreads\u306e\u6295\u7a3f\u304c\u57cb\u3081\u8fbc\u307f\u8868\u793a\u3055\u308c\u307e\u3059\u3002</p><p><input id="kg-notice-title" type="text" placeholder="\u30bf\u30a4\u30c8\u30eb\uff08\u4efb\u610f\uff09" style="min-width:260px;padding:6px"></p><p><textarea id="kg-notice-body" rows="3" placeholder="\u672c\u6587" style="min-width:260px;padding:6px"></textarea></p><p><input id="kg-notice-embed" type="url" placeholder="SNS\u6295\u7a3f\u306eURL\uff08\u57cb\u3081\u8fbc\u307f\uff09" style="min-width:260px;padding:6px"></p><p><input id="kg-notice-url" type="url" placeholder="\u30ea\u30f3\u30afURL\uff08\u4efb\u610f\uff09" style="min-width:260px;padding:6px"></p><p><input id="kg-notice-urllabel" type="text" placeholder="\u30ea\u30f3\u30af\u6587\u8a00\uff08\u4efb\u610f\uff09" style="min-width:260px;padding:6px"></p><p><button id="kg-notice-send" type="button">\u304a\u77e5\u3089\u305b\u3092\u9001\u4fe1\u3059\u308b</button></p><p id="kg-notice-status" style="font-size:13px"></p></div><p><button id="kg-admin-disable" type="button">管理者モードを解除する</button></p></div></div>' +
+    '<div id="kg-admin-on" hidden><p>管理者モードが有効です（この端末）。Googleログインで管理者になっている場合は、同期も有効になっています。同期にはGoogleログイン、または会員コードのログインが必要です（併用できます）。</p>' +
+    '<p id="kg-admin-check" style="font-size:13px;margin:8px 0;padding:8px 10px;border:1px solid #d0d0d0;border-radius:10px;background:#fafafa">管理者認識: 未確認</p>' +
+    '<p style="margin:2px 0 10px"><button id="kg-admin-check-btn" type="button">この端末の管理者認識を再確認する</button></p>' +
+    '<div id="kg-role-admin"><hr><p><strong>アーティスト・主催者コード管理</strong></p><p style="font-size:13px">アーティスト・主催者向けの会員コードを発行・管理します。発行したコードを相手に渡してください。相手の初回ログイン時に、Google本人確認でコードがそのGoogleに紐づきます（通常のコードと同じ仕組み）。このコードでログインした相手は、自分が関係するイベント（出演する公演／主催する公演／自分の会場の公演）の新規登録・修正を直接行えます。関係のないイベントは編集できません。更新は適用のたびに確認メールが届き、事後に審査されます。</p><p><label>種別 <select id="kg-role-kind"><option value="artist">アーティスト</option><option value="organizer">主催者</option><option value="venue">会場</option></select></label></p><p><input id="kg-role-email" type="email" placeholder="相手のメールアドレス（任意）" style="min-width:260px;padding:6px"></p><p><input id="kg-role-link" type="text" placeholder="紐づけ先（アーティスト名／主催者名／会場キー）" list="kg-role-link-list" style="min-width:260px;padding:6px"><datalist id="kg-role-link-list"></datalist></p><p><button id="kg-role-issue" type="button">コードを発行する</button></p><p id="kg-role-issued" hidden>発行したコード：<strong id="kg-role-issued-code"></strong> <button id="kg-role-issued-copy" type="button">コピー</button> <button id="kg-role-issued-mail" type="button">返信文をコピー</button><br><span style="font-size:13px">このコードは後から再表示できません。必ず控えてから相手に渡してください。</span></p><p id="kg-role-list-status" style="font-size:13px"></p><div id="kg-role-list"></div><p><button id="kg-role-reload" type="button">一覧を読み直す</button></p></div><div id="kg-notice-admin"><hr><p><strong>\u304a\u77e5\u3089\u305b\u6295\u7a3f</strong></p><p style="font-size:13px">\u7ba1\u7406\u8005\u304b\u3089\u306e\u304a\u77e5\u3089\u305b\u3092\u6295\u7a3f\u3057\u307e\u3059\u3002\u9001\u4fe1\u3059\u308b\u3068\u53d7\u4ed8\u306b\u5c4a\u304d\u3001\u78ba\u8a8d\u5f8c\u306b\u30b5\u30a4\u30c8\u306e\u300c\u304a\u77e5\u3089\u305b\u300d\u3078\u53cd\u6620\u3055\u308c\u307e\u3059\uff08\u901a\u5e3030\u5206\u4ee5\u5185\uff09\u3002SNS\u6295\u7a3f\u306eURL\u3092\u5165\u308c\u308b\u3068\u3001X\u30fbInstagram\u30fbTikTok\u30fbThreads\u306e\u6295\u7a3f\u304c\u57cb\u3081\u8fbc\u307f\u8868\u793a\u3055\u308c\u307e\u3059\u3002</p><p><input id="kg-notice-title" type="text" placeholder="\u30bf\u30a4\u30c8\u30eb\uff08\u4efb\u610f\uff09" style="min-width:260px;padding:6px"></p><p><textarea id="kg-notice-body" rows="3" placeholder="\u672c\u6587" style="min-width:260px;padding:6px"></textarea></p><p><input id="kg-notice-embed" type="url" placeholder="SNS\u6295\u7a3f\u306eURL\uff08\u57cb\u3081\u8fbc\u307f\uff09" style="min-width:260px;padding:6px"></p><p><input id="kg-notice-url" type="url" placeholder="\u30ea\u30f3\u30afURL\uff08\u4efb\u610f\uff09" style="min-width:260px;padding:6px"></p><p><input id="kg-notice-urllabel" type="text" placeholder="\u30ea\u30f3\u30af\u6587\u8a00\uff08\u4efb\u610f\uff09" style="min-width:260px;padding:6px"></p><p><button id="kg-notice-send" type="button">\u304a\u77e5\u3089\u305b\u3092\u9001\u4fe1\u3059\u308b</button></p><p id="kg-notice-status" style="font-size:13px"></p></div><p><button id="kg-admin-disable" type="button">管理者モードを解除する</button></p></div></div>' +
     '<p style="font-size:13px">メールアドレス・推し・お気に入りを認証・保存サービスで扱います。サービス提供者のプライバシーポリシーをご確認ください。</p></dialog>';
   document.body.appendChild(overlay);
   var dialog = $('kg-account-dialog');
@@ -1668,20 +1671,64 @@
   var GUEST_FLAG='kg_guest_mode_v1';
   function guestOn(){ try{ return localStorage.getItem(GUEST_FLAG)==='1'; }catch(_){ return false; } }
   var bootChoicePending=false;
+  /* 2026-12-25 Kota報告: ヘッダーが無条件で「同期ON」と出ていたため、実際には
+     同期に失敗していてもログイン中だと信じてしまい、管理者モードが「不安定」に
+     見えた。最後に同期できた時刻（kg_last_sync_v1）と最後に記録された同期エラー
+     （kg_last_cloud_err_v1.t）を比較し、エラーが成功より新しい時はヘッダーも
+     「同期エラー」と表示する。文言を出すだけの読み取りで、送信・認証には触れない。 */
+  function syncHealth(){
+    var okT=0, errT=0;
+    try{ okT=Number(localStorage.getItem('kg_last_sync_v1')||0)||0; }catch(_){}
+    try{ var er=JSON.parse(localStorage.getItem('kg_last_cloud_err_v1')||'null'); if(er && er.t) errT=Number(er.t)||0; }catch(_){}
+    if(errT && errT>okT) return 'err';
+    if(okT) return 'ok';
+    return 'unknown';
+  }
+  function syncVerdict(){ var h=syncHealth(); return h==='err'? '（同期エラー）' : h==='ok' ? '（同期ON）' : '（未同期）'; }
   function stateLabel(){
+    var sv=syncVerdict();
     if(adminOn()){
-      if(user||member) return bootChoicePending? '管理者モード（同期は選択待ち）' : '管理者モード（同期ON）';
+      if(user||member) return bootChoicePending? '管理者モード（同期は選択待ち）' : '管理者モード'+sv;
       if(bootRestoring) return '管理者モード（復旧中）';
       return '管理者モード（未同期）';
     }
     if(bootRestoring && !user && !member) return 'ログイン復旧中…';
-    if(user) return bootChoicePending? 'ログイン中（同期は選択待ち）' : 'ログイン中（同期ON）';
-    if(member) return bootChoicePending? 'ログイン中（会員コード・同期は選択待ち）' : 'ログイン中（会員コード）';
+    if(user) return bootChoicePending? 'ログイン中（同期は選択待ち）' : 'ログイン中'+sv;
+    if(member) return bootChoicePending? 'ログイン中（会員コード・同期は選択待ち）' : (syncHealth()==='err' ? 'ログイン中（会員コード・同期エラー）' : 'ログイン中（会員コード）');
     if(guestOn()) return 'ゲスト利用中';
     return '未ログイン / 同期';
   }
+  var kgStandalone=null;
+  function kgIsStandalone(){ if(kgStandalone===null){ try{ kgStandalone=!!((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone===true); }catch(_){ kgStandalone=false; } } return kgStandalone; }
+  function renderAdminCheck(){
+    var el=$('kg-admin-check'); if(!el) return;
+    if(!adminOn()) return;
+    if(!user){ el.textContent='⚠ 管理者モードは有効ですが、Googleログインを確認できません。このままでは新規登録・修正の送信はできません。上の「Googleでログイン」からログインし直してください。'; return; }
+    var h=adminTokenOk;
+    if(h===true){ el.textContent='✓ 管理者として認識されています（本人確認OK）。新規登録・修正の送信ができます。'; return; }
+    if(h===false){ el.textContent='⚠ 管理者の本人確認トークンを取得できません。少し待ってから「再確認」を押してください。何度も失敗する場合は、一度ログアウトしてからログインし直すと直ることがあります。'; return; }
+    el.textContent='管理者認識: 「この端末の管理者認識を再確認する」で、このGoogleアカウントが管理者として認識されているか確認できます。';
+  }
+  var adminTokenOk=null;
+  var adminRechecking=false;
+  async function adminRecheck(){
+    if(adminRechecking) return; adminRechecking=true;
+    var el=$('kg-admin-check'); if(el) el.textContent='管理者認識を確認しています…';
+    try{
+      if(!user){ adminTokenOk=null; renderAdminCheck(); return; }
+      var h2=await sha256hex(String(user.email||'').trim().toLowerCase());
+      if(h2!==ADMIN_EMAIL_HASH){ try{ localStorage.removeItem(ADMIN_FLAG); }catch(_){} renderAdmin(); if(el) el.textContent='⚠ このGoogleアカウント（'+(user.email||'')+'）は管理者として認識されませんでした。管理者モードをこの端末で解除しました。管理者のGoogleアカウントでログインし直すと、再び管理者モードになります。'; return; }
+      try{ localStorage.setItem(ADMIN_FLAG,'1'); }catch(_){}
+      var t=''; try{ t=await window.kgCurrentIdToken(true); }catch(_){}
+      adminTokenOk=!!t;
+      renderAdminCheck();
+    }catch(e){ adminTokenOk=null; if(el) el.textContent='確認に失敗しました（'+((e&&e.message)||'エラー')+'）。通信を確認してください。'; }
+    finally{ adminRechecking=false; }
+  }
   function renderState(){
     var b=$('kg-account-open'); if(b) b.textContent=stateLabel();
+    var sah=$('kg-standalone-hint'); if(sah) sah.hidden=!kgIsStandalone();
+    renderAdminCheck();
     syncPanelRender();
     var go=$('kg-guest-off'), gn=$('kg-guest-on'); var g=guestOn(); if(go) go.hidden=g; if(gn) gn.hidden=!g;
   }
@@ -1961,6 +2008,7 @@
   /* パスフレーズ方式は廃止（Kota指示 2026-11-27）。管理者の有効化は
      管理者本人のGoogleログインによる自動判定（noteAdminAccount）だけ。
      解除はこの端末の印を消すだけ（パスフレーズ照合なし）。 */
+  var kgAdminCheckBtn=$('kg-admin-check-btn'); if(kgAdminCheckBtn) kgAdminCheckBtn.onclick=adminRecheck;
   $('kg-admin-disable').onclick=function(){
     try{ localStorage.removeItem(ADMIN_FLAG); }catch(_){}
     renderAdmin();
