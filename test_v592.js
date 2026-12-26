@@ -5720,6 +5720,78 @@ ok("v1274 scope label short", html.indexOf('"全カテゴリ"')>=0 && html.index
   ok("v1286 ev.notes rendered in modal & LP", html.includes("kgEventNotesSectionHTML(ev, false)") && html.includes("kgEventNotesSectionHTML(ev, true)"));
   /* Editor UI buttons */
   ok("v1286 editor & profile wiki/desc snippet buttons", ed.includes("data-ke-desc-snip") && ed.includes("data-ke-wiki-snip") && prof.includes("kp-wiki-insert-table"));
+  /* v1287: editor.js / profile-editor.js 実DOM初期化＆クリック実行回帰検査（未定義変数ReferenceError等の完全防止） */
+  (function(){
+    const byId=new Map(), allEls=[];
+    function parseAttrs(s){ const a={},re=/([a-zA-Z0-9_:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g; let m; while((m=re.exec(s))) a[m[1]]=m[2]!=null?m[2]:(m[3]!=null?m[3]:(m[4]!=null?m[4]:"")); return a; }
+    function makeEl(tag,attrs={}){
+      const listeners={},children=[]; let _html="";
+      const el={
+        tagName:String(tag||"DIV").toUpperCase(),nodeType:1,childNodes:children,children,id:attrs.id||"",value:attrs.value||"",checked:"checked" in attrs,disabled:false,hidden:false,textContent:"",dataset:{},style:{},
+        classList:{_s:new Set((attrs.class||"").split(/\s+/).filter(Boolean)),add(...c){c.forEach(x=>this._s.add(x));},remove(...c){c.forEach(x=>this._s.delete(x));},toggle(c,f){if(f===undefined)f=!this._s.has(c);if(f)this._s.add(c);else this._s.delete(c);return f;},contains(c){return this._s.has(c);}},
+        attributes:Object.assign({},attrs),
+        getAttribute(k){return Object.prototype.hasOwnProperty.call(this.attributes,k)?this.attributes[k]:null;},
+        setAttribute(k,v){this.attributes[k]=String(v);if(k==="id"){this.id=String(v);byId.set(this.id,this);}},
+        removeAttribute(k){delete this.attributes[k];},
+        hasAttribute(k){return Object.prototype.hasOwnProperty.call(this.attributes,k);},
+        addEventListener(ev,fn){(listeners[ev]=listeners[ev]||[]).push(fn);},removeEventListener(){},
+        dispatchEvent(evObj){(listeners[evObj.type]||[]).forEach(fn=>fn.call(this,evObj));},
+        click(){if(typeof this.onclick==="function")this.onclick({target:this,preventDefault(){},stopPropagation(){}});(listeners.click||[]).forEach(fn=>fn.call(this,{target:this,preventDefault(){},stopPropagation(){}}));},
+        focus(){},blur(){},remove(){},scrollIntoView(){},showModal(){this.open=true;},close(){this.open=false;},closest(){return null;},
+        appendChild(ch){children.push(ch);allEls.push(ch);if(ch&&ch.id)byId.set(ch.id,ch);return ch;},
+        insertBefore(ch){return this.appendChild(ch);},
+        removeChild(ch){const i=children.indexOf(ch);if(i>=0)children.splice(i,1);return ch;},
+        _desc(){const r=[],w=ls=>{for(const c of ls){r.push(c);if(c.children&&c.children.length)w(c.children);}};w(children);return r;},
+        querySelector(sel){return this.querySelectorAll(sel)[0]||null;},
+        querySelectorAll(sel){return this._desc().filter(e=>{const ma=sel.match(/^\[([a-zA-Z0-9_:-]+)(?:="([^"]*)")?\]$/);if(ma)return ma[2]!=null?e.getAttribute(ma[1])===ma[2]:e.hasAttribute(ma[1]);if(sel.startsWith("#"))return e.id===sel.slice(1);if(sel.startsWith("."))return e.classList.contains(sel.slice(1));return e.tagName.toLowerCase()===sel.toLowerCase();});}
+      };
+      Object.defineProperty(el,"innerHTML",{get(){return _html;},set(v){_html=String(v||"");children.length=0;const re=/<([a-zA-Z0-9]+)\s+([^>]*?)>/g;let tm;while((tm=re.exec(_html))){const at=parseAttrs(tm[2]);if(at.id||at.class||Object.keys(at).some(k=>k.startsWith("data-"))){const sub=makeEl(tm[1],at);children.push(sub);allEls.push(sub);if(sub.id)byId.set(sub.id,sub);}}}});
+      if(el.id)byId.set(el.id,el); allEls.push(el); return el;
+    }
+    const body=makeEl("body"),head=makeEl("head");
+    body.innerHTML=html.replace(/<script[\s\S]*?<\/script>/gi,"");
+    const doc={body,head,createElement:t=>makeEl(t),getElementById:id=>byId.get(id)||null,querySelector:s=>allEls.find(e=>s.startsWith("#")?e.id===s.slice(1):s.startsWith(".")?e.classList.contains(s.slice(1)):false)||null,querySelectorAll:s=>allEls.filter(e=>{const ma=s.match(/^\[([a-zA-Z0-9_:-]+)(?:="([^"]*)")?\]$/);if(ma)return ma[2]!=null?e.getAttribute(ma[1])===ma[2]:e.hasAttribute(ma[1]);if(s.startsWith("#"))return e.id===s.slice(1);if(s.startsWith("."))return e.classList.contains(s.slice(1));return e.tagName.toLowerCase()===s.toLowerCase();}),addEventListener(){}};
+    const store={},ls={getItem:k=>Object.prototype.hasOwnProperty.call(store,k)?store[k]:null,setItem:(k,v)=>{store[k]=String(v);},removeItem:k=>{delete store[k];}};
+    const mockEv={id:"14034",title:"テスト公演",date:"2026-12-28",venue:"BIGCAT",category:"アイドル",performers:"A、B",_perfList:["A","B"],description:"",notes:"入場時ドリンク代別途"};
+    const sb={window:null,self:null,document:doc,localStorage:ls,sessionStorage:ls,navigator:{onLine:true,userAgent:"Test",clipboard:{writeText:()=>Promise.resolve()}},location:{href:"https://example.com/",pathname:"/",search:"",hash:""},history:{pushState(){},replaceState(){}},performance:{now:()=>0},fetch:()=>Promise.resolve({ok:true,json:()=>Promise.resolve({ok:true})}),setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,clearInterval(){},Promise,URL,URLSearchParams,Blob:class{},FileReader:class{},FormData:class{},AbortController,CustomEvent:class{constructor(t){this.type=t;}},Event:class{constructor(t){this.type=t;}},MutationObserver:class{observe(){}disconnect(){}},IntersectionObserver:class{observe(){}disconnect(){}},requestAnimationFrame:()=>{},addEventListener(){},removeEventListener(){},dispatchEvent(){},alert(){},confirm:()=>true,console,esc:ctx.esc,KGEditorBridge:{getEvents:()=>[mockEv],getById:id=>String(id)==="14034"?mockEv:null,getArtistProfile:()=>({}),getVenueProfile:()=>({}),getOrganizerProfile:()=>({}),isLoggedIn:()=>true,refreshEvents:()=>{}}};
+    sb.window=sb; sb.self=sb; vm.createContext(sb);
+    let runtimeErr=null;
+    try{
+      vm.runInContext(html.slice(s1Start,s1End),sb);
+      vm.runInContext(fs.readFileSync(path.join(__dirname,"account-config.js"),"utf8"),sb);
+      vm.runInContext(acct,sb);
+      vm.runInContext(ecfg,sb);
+      vm.runInContext(ed,sb);
+      vm.runInContext(prof,sb);
+      byId.get("kg-editor-open").click();
+      sb.KGEditorOpenWithId("14034","ke-wiki-src");
+      doc.querySelectorAll("[data-ke-desc-snip]").forEach(b=>b.click());
+      doc.querySelectorAll("[data-ke-wiki-snip]").forEach(b=>b.click());
+      doc.querySelectorAll("[data-ke-notes-snip]").forEach(b=>b.click());
+      byId.get("ke-desc-preview-btn").click();
+      byId.get("ke-notes-preview-btn").click();
+      byId.get("ke-wiki-check").click();
+      ls.setItem("kg_admin_mode_v1","1");
+      sb.KGAccount = Object.assign({}, sb.KGAccount||{}, { current:()=>({id:"u1",role:"admin",name:"Tester"}) });
+      sb.KGProfileEditor.open("artist","A");
+      ["kp-wiki-insert-table","kp-wiki-insert-box","kp-wiki-insert-fold","kp-wiki-insert-ref","kp-wiki-check"].forEach(id=>{const b=byId.get(id);if(b)b.click();});
+      sb.KGProfileEditor.open("artist","A","wiki");
+    }catch(e){ runtimeErr=e; }
+    ok("v1287 editor & profile runtime init + open + snippets zero error", !runtimeErr && typeof sb.KGEditorOpenWithId==="function" && typeof byId.get("kg-editor-open").onclick==="function" && byId.get("ke-desc").value.length>100);
+    ok("v1288 web-finder & clip intake in editor.js", !!byId.get("ke-web-finder") && !!byId.get("ke-url-clip-btn") && new Set(doc.querySelectorAll("[data-ke-find]").map(b=>b.getAttribute("data-ke-find"))).size===8);
+    ok("v1288 autofill & wiki focus mode in profile-editor.js", !!byId.get("kp-autofill-box") && !!byId.get("kp-autofill-btn") && !!byId.get("kp-autofill-members-btn") && !!byId.get("kp-wiki-result") && byId.get("kp-title").textContent.includes("Wikipedia表示"));
+    ok("v1288 LP & Wikipedia edit buttons & modals in index.html",
+      html.includes("function kgWikiEditorOpen(ev, secTitle)") &&
+      html.includes("function kgWikiEditorSave(ev, wrap, btn)") &&
+      html.includes("function kgWikiBuildPayload(ev, parsed, submitter)") &&
+      html.includes('data-wiki-ed-open="') &&
+      html.includes('data-ev-edit="') &&
+      html.includes("LP・ページ表示の編集") &&
+      html.includes("Wikipedia表示の編集"));
+    const artistsJson=JSON.parse(fs.readFileSync(path.join(__dirname,"assets/artists.json"),"utf8"));
+    const readingsJson=JSON.parse(fs.readFileSync(path.join(__dirname,"assets/readings.json"),"utf8"));
+    ok("v1288 artists.json & readings.json enriched", Object.keys(artistsJson).length>=258 && Object.keys(readingsJson).length>=588);
+  })();
 })();
 console.log("v602 tests: "+pass+" passed, "+fail+" failed");
 process.exit(fail? 1:0);

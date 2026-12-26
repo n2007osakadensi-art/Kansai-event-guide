@@ -113,11 +113,29 @@
     '<p style="font-size:13.5px;margin:0 0 12px;line-height:1.6">新規登録・修正の送信は、ログインした方だけが使えます（管理者・主催者・アーティスト運営・閲覧者の役割分けのため）。ログインすると、このままフォームが使えるようになります。</p>' +
     '<button id="kg-editor-tologin" type="button" style="background:#b92b37;color:#fff;border:0;border-radius:999px;padding:10px 22px;font-weight:800;font-size:14px;min-height:44px;cursor:pointer">ログインする</button></div>' +
     '<div id="ke-intake" style="border:1px solid var(--line,#ddd);border-radius:14px;padding:10px 14px 14px;margin-top:12px;background:var(--surface,#fff)">' +
-    '<p style="font-weight:800;margin:2px 0 4px">取り込み</p>' +
-    '<p class="mini" style="margin:0 0 6px">URL・画像・テキストから解析して、項目ごとの候補を出します。採用する項目だけチェックして反映します（推測で埋めることはありません）。</p>' +
+    '<p style="font-weight:800;margin:2px 0 4px">取り込み（外部AI不要・サイト内完結）</p>' +
+    '<p class="mini" style="margin:0 0 6px">URL・画像・テキストから直接解析して項目ごとの候補を出します。採用する項目だけチェックして反映でき、後から手動修正もできます（推測で埋めることはありません）。</p>' +
+    '<details id="ke-web-finder" style="border:1px dashed var(--line,#bbb);border-radius:10px;padding:8px 10px;margin:6px 0 8px;background:var(--bg,#f9f9f7)">' +
+    '<summary style="cursor:pointer;font-weight:700;font-size:13px">🔍 イベント告知・チケットURLを横断検索して探す（外部AIなし）</summary>' +
+    '<div style="margin-top:8px">' +
+    '<p class="mini" style="margin:0 0 6px">アーティスト名・会場名・日付などを入れて検索先を押すと公式告知や販売ページが別タブで開きます。見つかったURLをコピーして下の「クリップボードから貼って取り込む」を押すだけで自動抽出されます。</p>' +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
+    '<input id="ke-find-q" type="text" placeholder="例：カラフルスクリーム 12月 ／ BIGCAT ／ NMB48" autocomplete="off" style="flex:1 1 220px;margin:0">' +
+    '<label class="chk" style="margin:0;padding:2px 4px;white-space:nowrap"><input id="ke-find-kansai" type="checkbox" checked> 関西ワードを添える</label>' +
+    '</div>' +
+    '<div id="ke-find-btns" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">' +
+    '<button type="button" data-ke-find="x" style="min-height:36px;padding:4px 11px;font-size:12.5px;border-radius:999px;border:1px solid var(--line,#bbb);background:var(--surface,#fff);cursor:pointer">X（最新告知）</button>' +
+    '<button type="button" data-ke-find="livepocket" style="min-height:36px;padding:4px 11px;font-size:12.5px;border-radius:999px;border:1px solid var(--line,#bbb);background:var(--surface,#fff);cursor:pointer">LivePocket</button>' +
+    '<button type="button" data-ke-find="tiget" style="min-height:36px;padding:4px 11px;font-size:12.5px;border-radius:999px;border:1px solid var(--line,#bbb);background:var(--surface,#fff);cursor:pointer">TIGET</button>' +
+    '<button type="button" data-ke-find="eplus" style="min-height:36px;padding:4px 11px;font-size:12.5px;border-radius:999px;border:1px solid var(--line,#bbb);background:var(--surface,#fff);cursor:pointer">e+（イープラス）</button>' +
+    '<button type="button" data-ke-find="pia" style="min-height:36px;padding:4px 11px;font-size:12.5px;border-radius:999px;border:1px solid var(--line,#bbb);background:var(--surface,#fff);cursor:pointer">チケットぴあ</button>' +
+    '<button type="button" data-ke-find="ltike" style="min-height:36px;padding:4px 11px;font-size:12.5px;border-radius:999px;border:1px solid var(--line,#bbb);background:var(--surface,#fff);cursor:pointer">ローチケ</button>' +
+    '<button type="button" data-ke-find="fany" style="min-height:36px;padding:4px 11px;font-size:12.5px;border-radius:999px;border:1px solid var(--line,#bbb);background:var(--surface,#fff);cursor:pointer">FANYチケット</button>' +
+    '<button type="button" data-ke-find="google" style="min-height:36px;padding:4px 11px;font-size:12.5px;border-radius:999px;border:1px solid var(--line,#bbb);background:var(--surface,#fff);cursor:pointer">Google横断</button>' +
+    '</div></div></details>' +
     field('URLから取り込む（X・Bluesky・チケットサイト・公式ページ／複数URL一括可）', '<textarea id="ke-url-in" rows="2" placeholder="https://x.com/.../status/... や LivePocket・TIGET・e+・ぴあ・ローチケ・公式サイトURL（改行で複数まとめて貼付OK）" style="min-height:54px"></textarea>') +
     '<p class="mini" style="margin:2px 0 6px">対応：X（投稿本文・フライヤー複数画像・短縮URL展開・投稿内チケットURLの連鎖取得）／Bluesky／YouTube／Mastodon／LivePocket・TIGET・e+・ぴあ・ローチケ・ZAIKO・teket・Peatix・各種公式詳細（JSON-LD・OGP・OPEN/START・料金・会場DB照合・タイムテーブル自動抽出）</p>' +
-    '<p><button id="ke-url-btn" type="button">URLを取り込む</button> <span id="ke-url-status" class="mini"></span></p>' +
+    '<p style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><button id="ke-url-btn" type="button">URLを取り込む</button> <button id="ke-url-clip-btn" type="button">クリップボードから貼って取り込む</button> <span id="ke-url-status" class="mini"></span></p>' +
     field('画像から取り込む（フライヤー画像を文字起こし）', '<input id="ke-ocr-file" type="file" accept="image/*">') +
     '<p><button id="ke-ocr-btn" type="button">画像を読み取る</button> <span id="ke-ocr-status" class="mini"></span></p>' +
     '<p><button id="ke-tmpl-open" type="button">テンプレート・前回開催から呼び出す</button></p>' +
@@ -5648,6 +5666,48 @@ function normalizeTimeLabel(s) {
     if (page.description && !have['desc']) addCand(mkCand('desc', '説明文', page.description, {}, 'ke-desc'));
     return cands;
   }
+  var findBtnsBox = $('ke-find-btns');
+  if (findBtnsBox) findBtnsBox.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-ke-find]') : null;
+    if (!b) return;
+    var site = b.getAttribute('data-ke-find');
+    var q = ($('ke-find-q') ? $('ke-find-q').value.trim() : '') || ($('ke-title') ? $('ke-title').value.trim() : '');
+    var addKansai = $('ke-find-kansai') && $('ke-find-kansai').checked;
+    var qKansai = q ? (addKansai && !/大阪|京都|兵庫|神戸|滋賀|奈良|和歌山|関西/.test(q) ? q + ' (大阪 OR 京都 OR 神戸 OR 関西)' : q) : (addKansai ? 'ライブ 大阪' : 'ライブ');
+    var qSimple = q ? (addKansai && !/大阪|京都|兵庫|神戸|滋賀|奈良|和歌山|関西/.test(q) ? q + ' 大阪' : q) : '大阪';
+    var targetUrl = '';
+    if (site === 'x') targetUrl = 'https://x.com/search?q=' + encodeURIComponent(qKansai + ' (開場 OR 開演 OR チケット OR 出演)') + '&f=live';
+    else if (site === 'livepocket') targetUrl = 'https://t.livepocket.jp/search?word=' + encodeURIComponent(qSimple);
+    else if (site === 'tiget') targetUrl = 'https://tiget.net/events?q=' + encodeURIComponent(qSimple);
+    else if (site === 'eplus') targetUrl = 'https://eplus.jp/sf/search?block=true&koen_kw=' + encodeURIComponent(qSimple);
+    else if (site === 'pia') targetUrl = 'https://t.pia.jp/pia/search_all.do?kw=' + encodeURIComponent(qSimple);
+    else if (site === 'ltike') targetUrl = 'https://l-tike.com/search/?keyword=' + encodeURIComponent(qSimple);
+    else if (site === 'fany') targetUrl = 'https://ticket.fany.lol/search/event?keywords=' + encodeURIComponent(q || 'なんばグランド花月');
+    else targetUrl = 'https://www.google.com/search?q=' + encodeURIComponent((q || '関西 イベント') + (addKansai ? ' 大阪 関西' : '') + ' (site:t.livepocket.jp OR site:tiget.net OR site:eplus.jp OR site:t.pia.jp OR site:x.com)');
+    try { window.open(targetUrl, '_blank', 'noopener'); } catch (_e) { location.href = targetUrl; }
+  });
+  var clipBtn = $('ke-url-clip-btn');
+  if (clipBtn) clipBtn.addEventListener('click', async function () {
+    var st = $('ke-url-status');
+    if (!navigator.clipboard || !navigator.clipboard.readText) {
+      if (st) st.textContent = 'このブラウザでは自動読み取りが許可されていません。上のURL欄へ手動で貼り付けてください。';
+      if ($('ke-url-in')) $('ke-url-in').focus();
+      return;
+    }
+    try {
+      var txt = String(await navigator.clipboard.readText() || '').trim();
+      if (!/https?:\/\//i.test(txt)) {
+        if (st) st.textContent = 'クリップボードにURLが見つかりませんでした（コピーしてから押してください）。';
+        return;
+      }
+      var curIn = $('ke-url-in').value.trim();
+      $('ke-url-in').value = curIn ? (curIn + '\n' + txt) : txt;
+      if (urlBtn) urlBtn.click();
+    } catch (_err) {
+      if (st) st.textContent = 'クリップボード読み取りが拒否されました。上のURL欄へ貼り付けて「URLを取り込む」を押してください。';
+      if ($('ke-url-in')) $('ke-url-in').focus();
+    }
+  });
   var urlBtn = $('ke-url-btn');
   if (urlBtn) urlBtn.addEventListener('click', async function () {
     var rawInput = $('ke-url-in').value.trim();
@@ -6161,12 +6221,17 @@ function normalizeTimeLabel(s) {
       var _try = 0;
       var _iv = setInterval(function () {
         _try++;
-        if ($('ke-title').value || _try > 40) { clearInterval(_iv); return; }
+        if ($('ke-title').value || _try > 40) {
+          clearInterval(_iv);
+          if (focusId && $('ke-title').value) keFocusField(focusId);
+          return;
+        }
         $('ke-kind').value = 'edit'; $('ke-target').value = String(id);
         loadTarget();
+        if (focusId && $('ke-title').value) { clearInterval(_iv); keFocusField(focusId); }
       }, 750);
     }
-    /* 管理画面の不備の印から来たときは、該当欄までスクロールして目立たせる */
+    /* 管理画面の不備の印やWiki編集導線から来たときは、該当欄までスクロールして目立たせる */
     if (focusId) setTimeout(function () { keFocusField(focusId); }, 400);
   };
   if (/[?&]kgpanel=editor/.test(location.search || '')) {

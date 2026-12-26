@@ -434,7 +434,115 @@
     if (m && roles.indexOf(m[1].trim()) >= 0) return kpPerfCanonical(m[2]);
     return s;
   }
-  function open(kind, name) {
+  function kpExtractXHandle(raw) {
+    var s = String(raw || '').trim();
+    if (!s) return '';
+    if (/^@[A-Za-z0-9_]{1,15}$/.test(s)) return s.slice(1);
+    if (/^[A-Za-z0-9_]{1,15}$/.test(s) && !/^https?$/i.test(s)) return s;
+    var m = s.match(/(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})(?:[/?#]|$)/i);
+    if (!m) return '';
+    var h = m[1];
+    if (/^(i|intent|search|hashtag|home|explore|share|status|settings|notifications|messages)$/i.test(h)) return '';
+    return h;
+  }
+  function kpCleanTwAvatar(u) {
+    var s = String(u || '').trim();
+    if (!/^https?:\/\//i.test(s) || /fallback\.png|default_profile/i.test(s)) return '';
+    return s.replace(/_(normal|bigger|mini|400x400|200x200)(\.[a-zA-Z0-9]+)$/, '$2');
+  }
+  var KP_BAD_IG = /^(p|reel|reels|stories|explore|accounts|lit\.link_official|linktr\.ee|neonsign_inc)$/i;
+  var KP_BAD_TT = /^@(http|https|www\.tiktok\.com|tiktok|lit\.link)$/i;
+  function kpExtractSnsLinks(text) {
+    var out = { instagram: '', tiktok: '', x: '', web: '' };
+    var s = String(text || '');
+    var igm = s.match(/https?:\/\/(?:www\.)?instagram\.com\/([A-Za-z0-9_.]{2,30})\/?/i);
+    if (igm && !KP_BAD_IG.test(igm[1])) out.instagram = 'https://www.instagram.com/' + igm[1] + '/';
+    var ttm = s.match(/https?:\/\/(?:www\.)?tiktok\.com\/(@[A-Za-z0-9_.]{2,32})\/?/i);
+    if (ttm && !KP_BAD_TT.test(ttm[1])) out.tiktok = 'https://www.tiktok.com/' + ttm[1];
+    var xm = s.match(/https?:\/\/(?:www\.)?(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})(?:[/?#\s]|$)/i);
+    if (xm && !/^(i|intent|search|hashtag|home|explore|share|status)$/i.test(xm[1])) out.x = 'https://x.com/' + xm[1];
+    return out;
+  }
+  async function kpFetchJsonTimeout(url, ms) {
+    var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var tm = ctl ? setTimeout(function () { try { ctl.abort(); } catch (_e) {} }, ms || 8000) : null;
+    try {
+      var r = await fetch(url, ctl ? { signal: ctl.signal } : {});
+      if (!r.ok) return null;
+      return await r.json();
+    } catch (_e) { return null; }
+    finally { if (tm) clearTimeout(tm); }
+  }
+  async function kpFetchTextTimeout(url, ms) {
+    var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var tm = ctl ? setTimeout(function () { try { ctl.abort(); } catch (_e) {} }, ms || 9000) : null;
+    try {
+      var r = await fetch(url, ctl ? { signal: ctl.signal } : {});
+      if (!r.ok) return '';
+      return await r.text();
+    } catch (_e) { return ''; }
+    finally { if (tm) clearTimeout(tm); }
+  }
+  async function kpFetchXProfile(handle) {
+    var h = kpExtractXHandle(handle);
+    if (!h) return null;
+    var res = { handle: h, xUrl: 'https://x.com/' + h, avatar: '', description: '', web: '', instagram: '', tiktok: '' };
+    var fx = await kpFetchJsonTimeout('https://api.fxtwitter.com/' + encodeURIComponent(h), 8000);
+    if (fx && fx.user) {
+      var u = fx.user;
+      res.avatar = kpCleanTwAvatar(u.avatar_url || '');
+      var desc = String(u.description || '').trim();
+      var facets = (u.raw_description && Array.isArray(u.raw_description.facets)) ? u.raw_description.facets : [];
+      var urlPool = desc;
+      facets.forEach(function (fc) { if (fc && fc.replacement) urlPool += ' ' + fc.replacement; });
+      if (u.website && u.website.url) {
+        var wu = String(u.website.url).trim();
+        urlPool += ' ' + wu;
+        if (/instagram\.com/i.test(wu) || /tiktok\.com/i.test(wu)) { /* handled below */ }
+        else res.web = wu;
+      }
+      var sns = kpExtractSnsLinks(urlPool);
+      res.instagram = sns.instagram;
+      res.tiktok = sns.tiktok;
+      res.description = desc.replace(/https?:\/\/t\.co\/[A-Za-z0-9]+/g, '').trim();
+    }
+    if (!res.avatar) {
+      var ua = await kpFetchJsonTimeout('https://unavatar.io/x/' + encodeURIComponent(h) + '?json', 8000);
+      if (ua && ua.url) res.avatar = kpCleanTwAvatar(ua.url);
+    }
+    return (res.avatar || res.description || res.web || res.instagram || res.tiktok) ? res : null;
+  }
+  async function kpFetchWebMeta(url) {
+    var u = String(url || '').trim();
+    if (!/^https?:\/\//i.test(u) || /(?:x\.com|twitter\.com)\//i.test(u)) return null;
+    var html = await kpFetchTextTimeout('https://api.allorigins.win/raw?url=' + encodeURIComponent(u), 9000);
+    if (!html) html = await kpFetchTextTimeout('https://r.jina.ai/' + u, 9000);
+    if (!html) return null;
+    var out = { web: u, image: '', description: '', x: '', instagram: '', tiktok: '' };
+    var ogImg = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)
+      || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+    if (ogImg && /^https?:\/\//i.test(ogImg[1])) out.image = ogImg[1].trim();
+    var ogDesc = html.match(/<meta[^>]+(?:property=["']og:description["']|name=["']description["'])[^>]+content=["']([^"']+)["']/i)
+      || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+(?:property=["']og:description["']|name=["']description["'])/i);
+    if (ogDesc) out.description = ogDesc[1].replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
+    var sns = kpExtractSnsLinks(html);
+    out.x = sns.x; out.instagram = sns.instagram; out.tiktok = sns.tiktok;
+    return out;
+  }
+  function kpAutofillBoxHTML(kind) {
+    return '<div class="kg-wiki-import" id="kp-autofill-box" style="border-color:var(--accent,#333);margin-top:8px">'
+      + '<h4>SNS・公式URLから自動取得（アイコン・アカウント・概要）</h4>'
+      + '<p class="kp-note" style="margin-top:0">XのURL／@ID、公式サイト、lit.link 等からアイコン画像・紹介文・Web・Instagram・TikTokを自動取得して下の欄へ反映します（空欄のまま押すと、既に入力済みのX・公式サイト欄を参照します）。</p>'
+      + '<input id="kp-auto-url" type="text" placeholder="例：https://x.com/account または @account または https://lit.link/..." autocomplete="off">'
+      + '<label style="display:flex;align-items:center;gap:6px;font-size:12.5px;margin-top:6px;font-weight:400"><input id="kp-auto-overwrite" type="checkbox" style="width:auto;margin:0"> 既に入力済みの項目も上書きする（オフのときは空欄と未変更アイコンのみ補完）</label>'
+      + '<p class="kg-wiki-import-actions" style="margin-top:8px">'
+      + '<button type="button" id="kp-autofill-btn">X・公式URLから自動取得</button>'
+      + (kind === 'artist' ? ' <button type="button" id="kp-autofill-members-btn">メンバー全員のXアイコンを一括取得</button>' : '')
+      + '</p>'
+      + '<p class="kp-note" id="kp-autofill-status" style="margin:4px 0 0;font-weight:700"></p>'
+      + '</div>';
+  }
+  function open(kind, name, focusMode) {
     if (kind === 'artist') name = kpPerfCanonical(name);
     var bridge = window.KGEditorBridge;
     if (!bridge) return;
@@ -465,10 +573,12 @@
     kpCurData = data; kpImportResult = null; kpWikiProposal = null;
     var p = data.profile || {};
     var ownProf = kpOwnRole(kind, name);
-    $('kp-title').textContent = ownProf ? '自分のプロフィールを編集' : (kind === 'artist' ? 'アーティスト' : (kind === 'organizer' ? '主催者' : '会場')) + 'プロフィールの追加・修正';
+    $('kp-title').textContent = focusMode === 'wiki'
+      ? ((kind === 'artist' ? 'アーティスト' : (kind === 'organizer' ? '主催者' : '会場')) + 'のWikipedia表示・概要編集')
+      : (ownProf ? '自分のプロフィールを編集' : (kind === 'artist' ? 'アーティスト' : (kind === 'organizer' ? '主催者' : '会場')) + 'プロフィールの追加・修正');
     var mn = $('kp-mainnote'); if (mn) mn.textContent = ownProf ? KP_NOTE_OWN : KP_NOTE_DEFAULT;
     var sb3 = $('kp-send'); if (sb3) sb3.textContent = ownProf ? '保存する' : '送信する';
-    var h = '<p style="margin:6px 0 0;font-size:15px;font-weight:700">' + esc(name) + '</p>' + kpWikiBoxHTML(kind, name, data);
+    var h = '<p style="margin:6px 0 0;font-size:15px;font-weight:700">' + esc(name) + '</p>' + kpAutofillBoxHTML(kind) + kpWikiBoxHTML(kind, name, data);
     if (kind === 'artist') {
       h += imgWidgetHTML('avatar', 'アイコン画像', p.av || '', true, true);
       h += '<label for="kp-f-cat">カテゴリ</label><select id="kp-f-cat"><option value="">（未設定）</option>' + ['アイドル','メンズアイドル','メンズ地下アイドル','ユニドル','音楽','バンド','ガールズバンド','ダンス','ダンスボーカル','食フェス','バル','マルシェ','ハンドメイド','学祭','文化祭','お笑い','地域まつり','舞台・その他','スポーツ','イルミネーション','展示・展覧会','体験・ワークショップ','コスプレ','DJ','アニクラ','歌い手','踊り手','ファッションショー','撮影会'].map(function (c) { return '<option value="' + c + '"' + (c === (p.c || data.cat || '') ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select>';
@@ -524,9 +634,166 @@
     if (mt) mt.addEventListener('input', function () { mTextManual = true; });
     $('kp-status').textContent = '';
     ov.classList.add('open');
+    if (focusMode === 'wiki') {
+      kpRunWikiPreview();
+      setTimeout(function () {
+        var ws = $('kp-wiki-src'), ib = $('kp-import-box');
+        if (ib && ib.scrollIntoView) ib.scrollIntoView({ block: 'start' });
+        if (ws) {
+          try { ws.focus({ preventScroll: true }); } catch (_e) {}
+          ws.style.outline = '3px solid #b8860b';
+          setTimeout(function () { ws.style.outline = ''; }, 2400);
+        }
+      }, 40);
+    }
+  }
+  function kpRunWikiPreview() {
+    if (typeof kgWikiRecordFromSource !== 'function' || !$('kp-wiki-src') || !$('kp-wiki-result')) return;
+    var wctx = (typeof kgWikiCtx === 'function') ? kgWikiCtx() : {};
+    kpWikiProposal = kgWikiRecordFromSource(cur.kind, $('kp-wiki-src').value,
+      { name: cur.name }, wctx);
+    var curF = kpCurrentFields();
+    var diff = kgWikiImportDiff(kpWikiProposal, curF,
+      cur.kind === 'venue' ? curF.summary : curF.profileText,
+      cur.kind === 'artist' ? kpCurrentMembers() : [], kpCurrentSchedules());
+    var box = $('kp-wiki-result');
+    var prevHTML = (typeof kgWikiRenderHTML === 'function')
+      ? '<div class="desc kg-wiki-desc" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--line,#ccc)"><b>表示プレビュー</b>' + kgWikiRenderHTML($('kp-wiki-src').value, wctx) + '</div>'
+      : '';
+    box.innerHTML = kpDiffHTML(diff, kpWikiProposal.errors, kpWikiProposal.warnings,
+      'Wiki原文：' + (kpWikiProposal.name || '')) + prevHTML;
+    box.style.display = '';
+    if ($('kp-wiki-actions')) $('kp-wiki-actions').style.display = kpWikiProposal.ok ? '' : 'none';
   }
   $('kp-fields').addEventListener('click', function (e) {
     var bid = e.target && e.target.id;
+    if (bid === 'kp-autofill-btn') {
+      (async function () {
+        var stEl = $('kp-autofill-status');
+        var overwrite = !!($('kp-auto-overwrite') && $('kp-auto-overwrite').checked);
+        var rawIn = val('kp-auto-url');
+        var xFieldId = 'kp-f-x';
+        var webFieldId = cur.kind === 'venue' ? 'kp-f-ws' : 'kp-f-w';
+        var igFieldId = cur.kind === 'venue' ? 'kp-f-ig' : 'kp-f-i';
+        var descFieldId = cur.kind === 'venue' ? 'kp-f-sm' : 'kp-f-p';
+        var imgWidgetId = cur.kind === 'venue' ? 'header' : 'avatar';
+        var xCand = kpExtractXHandle(rawIn) || kpExtractXHandle(val(xFieldId));
+        var webCand = (/^https?:\/\//i.test(rawIn) && !kpExtractXHandle(rawIn)) ? rawIn : val(webFieldId);
+        if (!xCand && !webCand) {
+          if (stEl) stEl.textContent = 'XのURL／@ID、または公式サイト・lit.linkのURLを入力してから押してください。';
+          return;
+        }
+        var btn = $('kp-autofill-btn');
+        if (btn) btn.disabled = true;
+        if (stEl) stEl.textContent = '自動取得しています…';
+        var filled = [];
+        function setIf(id, v, label) {
+          if (!v || !$(id)) return;
+          if (!overwrite && String($(id).value || '').trim()) return;
+          $(id).value = v; kpDirty = true; filled.push(label);
+        }
+        try {
+          if (xCand) {
+            var xInfo = await kpFetchXProfile(xCand);
+            if (xInfo) {
+              setIf(xFieldId, xInfo.xUrl, 'X');
+              if (xInfo.web) { setIf(webFieldId, xInfo.web, 'Web'); if (!webCand) webCand = xInfo.web; }
+              if (xInfo.instagram) setIf(igFieldId, xInfo.instagram, 'Instagram');
+              if (cur.kind === 'artist' && xInfo.tiktok) setIf('kp-f-t', xInfo.tiktok, 'TikTok');
+              if (xInfo.description) setIf(descFieldId, xInfo.description, '紹介文');
+              if (xInfo.avatar && $(imgWidgetId === 'header' ? 'kp-fields' : 'kp-fields')) {
+                var ibox = ov.querySelector('[data-imgbox="' + imgWidgetId + '"]');
+                var hasPrev = ibox && ibox.querySelector('[data-imgprev]') && ibox.querySelector('[data-imgprev]').style.display !== 'none';
+                if (ibox && (overwrite || !hasPrev || !imgState[imgWidgetId])) {
+                  var uIn = ibox.querySelector('[data-imgurl]');
+                  if (uIn) uIn.value = xInfo.avatar;
+                  imgSetState(imgWidgetId, { mode: 'url', url: xInfo.avatar });
+                  kpDirty = true; filled.push('アイコン画像');
+                }
+              }
+              setIf('kp-f-src', xInfo.xUrl, '出典');
+            }
+          }
+          if (webCand) {
+            var wInfo = await kpFetchWebMeta(webCand);
+            if (wInfo) {
+              setIf(webFieldId, wInfo.web, 'Web');
+              if (wInfo.x && !xCand) {
+                setIf(xFieldId, wInfo.x, 'X');
+                var xInfo2 = await kpFetchXProfile(wInfo.x);
+                if (xInfo2 && xInfo2.avatar) {
+                  var ibox2 = ov.querySelector('[data-imgbox="' + imgWidgetId + '"]');
+                  var hasPrev2 = ibox2 && ibox2.querySelector('[data-imgprev]') && ibox2.querySelector('[data-imgprev]').style.display !== 'none';
+                  if (ibox2 && (overwrite || !hasPrev2)) {
+                    var uIn2 = ibox2.querySelector('[data-imgurl]');
+                    if (uIn2) uIn2.value = xInfo2.avatar;
+                    imgSetState(imgWidgetId, { mode: 'url', url: xInfo2.avatar });
+                    kpDirty = true; filled.push('Xアイコン');
+                  }
+                }
+              }
+              if (wInfo.instagram) setIf(igFieldId, wInfo.instagram, 'Instagram');
+              if (cur.kind === 'artist' && wInfo.tiktok) setIf('kp-f-t', wInfo.tiktok, 'TikTok');
+              if (wInfo.description) setIf(descFieldId, wInfo.description, '紹介文');
+              if (wInfo.image) {
+                var ibox3 = ov.querySelector('[data-imgbox="' + imgWidgetId + '"]');
+                var hasPrev3 = ibox3 && ibox3.querySelector('[data-imgprev]') && ibox3.querySelector('[data-imgprev]').style.display !== 'none';
+                if (ibox3 && !hasPrev3) {
+                  var uIn3 = ibox3.querySelector('[data-imgurl]');
+                  if (uIn3) uIn3.value = wInfo.image;
+                  imgSetState(imgWidgetId, { mode: 'url', url: wInfo.image });
+                  kpDirty = true; filled.push('OGP画像');
+                }
+              }
+              setIf('kp-f-src', wInfo.web, '出典');
+            }
+          }
+          if (stEl) stEl.textContent = filled.length
+            ? ('✓ 自動取得して反映しました：' + filled.filter(function (x, i, a) { return a.indexOf(x) === i; }).join('・') + '（内容を確認して送信してください）')
+            : '新しく補完できる項目はありませんでした（既に入力済みか、取得元が非公開の可能性があります）。';
+        } catch (_err) {
+          if (stEl) stEl.textContent = '自動取得中に通信エラーが発生しました。URLを確認してもう一度お試しください。';
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      })();
+      return;
+    }
+    if (bid === 'kp-autofill-members-btn') {
+      (async function () {
+        var stEl = $('kp-autofill-status');
+        var overwrite = !!($('kp-auto-overwrite') && $('kp-auto-overwrite').checked);
+        var rows = Array.prototype.slice.call(ov.querySelectorAll('.kp-mrow'));
+        if (!rows.length) { if (stEl) stEl.textContent = 'メンバー行がまだありません。'; return; }
+        var btn = $('kp-autofill-members-btn');
+        if (btn) btn.disabled = true;
+        var done = 0, tried = 0;
+        for (var i = 0; i < rows.length; i++) {
+          var xEl = rows[i].querySelector('.kp-m-x');
+          var hdl = kpExtractXHandle(xEl ? xEl.value : '');
+          if (!hdl) continue;
+          var wEl = rows[i].querySelector('[data-imgid]');
+          var iid = wEl ? wEl.getAttribute('data-imgid') : '';
+          var ibox = iid ? ov.querySelector('[data-imgbox="' + iid + '"]') : null;
+          var hasPrev = ibox && ibox.querySelector('[data-imgprev]') && ibox.querySelector('[data-imgprev]').style.display !== 'none';
+          if (!overwrite && hasPrev) continue;
+          tried++;
+          if (stEl) stEl.textContent = 'メンバーのXアイコンを取得中（' + tried + '人目：@' + hdl + '）…';
+          var xInfo = await kpFetchXProfile(hdl);
+          if (xInfo && xInfo.avatar && iid && ibox) {
+            var uIn = ibox.querySelector('[data-imgurl]');
+            if (uIn) uIn.value = xInfo.avatar;
+            imgSetState(iid, { mode: 'url', url: xInfo.avatar });
+            kpDirty = true; done++;
+          }
+          var igEl = rows[i].querySelector('.kp-m-i');
+          if (xInfo && xInfo.instagram && igEl && (!igEl.value.trim() || overwrite)) { igEl.value = xInfo.instagram; kpDirty = true; }
+        }
+        if (btn) btn.disabled = false;
+        if (stEl) stEl.textContent = done ? ('✓ メンバー ' + done + ' 名のXアイコンを取得しました。') : (tried ? 'アイコンを取得できませんでした（アカウント名を確認してください）。' : '未設定でXリンクが入っているメンバーがありませんでした。');
+      })();
+      return;
+    }
     if (bid === 'kp-import-paste-btn') { kpImportParse($('kp-import-text').value, ''); return; }
     if (bid === 'kp-import-apply') {
       var rec = kpImportResult && (kpImportResult.records || [])[Number($('kp-import-select').value || 0)];
@@ -550,25 +817,7 @@
     if (bid === 'kp-wiki-insert-box') { kpWikiInsert('\n{{情報枠|特徴・活動方針|ここに概要や特徴を記載}}\n'); return; }
     if (bid === 'kp-wiki-insert-fold') { kpWikiInsert('\n{{折りたたみ|詳細データ・過去の編成|ここに折りたたみ内容}}\n'); return; }
     if (bid === 'kp-wiki-insert-ref') { kpWikiInsert('<ref>[https:// 公式プロフィール]</ref>\n\n== 脚注 ==\n{{脚注}}'); return; }
-    if (bid === 'kp-wiki-check') {
-      if (typeof kgWikiRecordFromSource !== 'function') return;
-      var wctx = (typeof kgWikiCtx === 'function') ? kgWikiCtx() : {};
-      kpWikiProposal = kgWikiRecordFromSource(cur.kind, $('kp-wiki-src').value,
-        { name: cur.name }, wctx);
-      var curF = kpCurrentFields();
-      var diff = kgWikiImportDiff(kpWikiProposal, curF,
-        cur.kind === 'venue' ? curF.summary : curF.profileText,
-        cur.kind === 'artist' ? kpCurrentMembers() : [], kpCurrentSchedules());
-      var box = $('kp-wiki-result');
-      var prevHTML = (typeof kgWikiRenderHTML === 'function')
-        ? '<div class="desc kg-wiki-desc" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--line,#ccc)"><b>表示プレビュー</b>' + kgWikiRenderHTML($('kp-wiki-src').value, wctx) + '</div>'
-        : '';
-      box.innerHTML = kpDiffHTML(diff, kpWikiProposal.errors, kpWikiProposal.warnings,
-        'Wiki原文：' + (kpWikiProposal.name || '')) + prevHTML;
-      box.style.display = '';
-      $('kp-wiki-actions').style.display = kpWikiProposal.ok ? '' : 'none';
-      return;
-    }
+    if (bid === 'kp-wiki-check') { kpRunWikiPreview(); return; }
     if (bid === 'kp-wiki-apply') {
       if (kpWikiProposal && kpWikiProposal.ok) {
         kpApplyProfileRecord(kpWikiProposal); kpWikiProposal = null;
@@ -602,6 +851,25 @@
           link = li ? li.value.trim() : '';
         }
         if (!link) { setNote('先に' + (act === 'x' ? 'X' : 'Instagram') + 'のリンクを入力してください'); return; }
+        if (act === 'x') {
+          var hdl = kpExtractXHandle(link);
+          if (hdl) {
+            setNote('@' + hdl + ' のXアイコンを取得しています…');
+            kpFetchXProfile(hdl).then(function (info) {
+              if (info && info.avatar) {
+                var uIn = ibox ? ibox.querySelector('[data-imgurl]') : null;
+                if (uIn) uIn.value = info.avatar;
+                imgSetState(iid, { mode: 'url', url: info.avatar });
+                kpDirty = true;
+                setNote('✓ X（@' + hdl + '）からアイコン画像を取得しました');
+              } else {
+                imgSetState(iid, { mode: 'x' });
+                kpDirty = true;
+              }
+            }).catch(function () { imgSetState(iid, { mode: 'x' }); });
+            return;
+          }
+        }
         imgSetState(iid, { mode: act });
       }
       return;
@@ -815,9 +1083,9 @@
     ov.classList.add('open');
   }
   window.KGProfileEditor = {
-    open: function (kind, name) {
+    open: function (kind, name, focusMode) {
       if (ov.classList.contains('open') && !kpGuardClose()) return;
-      kpDirty = false; open(kind, name);
+      kpDirty = false; open(kind, name, focusMode);
     },
     openSchedules: function (kind, name) {
       if (ov.classList.contains('open') && !kpGuardClose()) return;
