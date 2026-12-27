@@ -6,7 +6,7 @@
 詳細は AI-HANDOVER.md、運用の正本は `OPERATIONS.md`、掲載ルールは
 `guide-docs/external-ai-submission.md` ほか guide-docs/ 配下。
 
-最終更新: 2026-12-27（公開 v1295 / GAS kg-core 2026-12-27d・デプロイ157 時点）
+最終更新: 2026-12-27（公開 v1295 / GAS kg-core 2026-12-27d・デプロイ158・12ファイル 時点）
 
 ## 読む順序（新しいチャット・新しいAIはここから）
 
@@ -59,7 +59,8 @@ Museのチャットを切り替えた場合も、他のAIが引き継ぐ場合�
   「関西イベントガイド公開データ（試作）」
   id `1oUuy1PvoQgNa5f1HoXqMHgLUfdPW_ctVNxyHih0cNbw`。
   サイトは開くたびにシートを読む。**コードの更新とデータの更新は別物**。
-- GAS本番: **kg-core 2026-12-27d**（デプロイ157。詳細は AI-HANDOVER.md §5）。
+- GAS本番: **kg-core 2026-12-27d**（デプロイ158。2026-12-27に旧ファイル退役で
+  プロジェクト55→12件。詳細は AI-HANDOVER.md §5）。
   リポジトリ内の `kg-core-2026-12-18j.gs` は旧系譜（中身は25a）で、
   **貼り付け厳禁**。
 

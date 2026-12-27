@@ -4,7 +4,7 @@ Arena AI・Muse・Gemini・その他GitHubが触れるAIエージェントが、
 同じリポジトリを同時に更新しても壊れないための手順書。
 入口は `AGENTS.md`。ここは詳細版。
 
-最終更新: 2026-12-27（公開 v1295 / GAS kg-core 2026-12-27d・デプロイ157 時点）
+最終更新: 2026-12-27（公開 v1295 / GAS kg-core 2026-12-27d・デプロイ158・12ファイル 時点）
 運営者: Kota。スマホ対応版が正、スペース版はバックアップ。
 
 ---
@@ -20,9 +20,14 @@ Arena AI・Muse・Gemini・その他GitHubが触れるAIエージェントが、
   中身は kg-core 2026-12-25a（18j系譜）で、本番 20g の約93関数を欠いていた。
   そのまま貼ると削除墓標・重複統合・画像所有隔離・押し巻き低遅延などが
   巻き戻るところだった。新規分だけを移植した統合版 27a を作って対応。
-- **旧ファイル同居**: Apps Script プロジェクト内に旧版coreファイルが多数
-  残っており、旧版の `var KG_CONFIG` が現行設定を上書きして取り込みが
-  停止した（27cで設定を固定値へ切り替えて回避）。
+- **旧ファイル同居（2026-12-27退役で解消）**: Apps Script プロジェクト内に
+  旧版coreファイルが多数残っており、旧版の `var KG_CONFIG` が現行設定を
+  上書きして取り込みが停止した（27cで設定を固定値へ切り替えて回避）。
+  同日、プロジェクト55→12件へ旧ファイル退役を実施し、リンク修正
+  id11880・id10859 が実際に反映されて、旧ファイルの後勝ち上書きが
+  原因だったことが実証された。取り込み経路全体を一意名化する27eは
+  不要の可能性が高い（適用しない）。ただし残存12件同士の同名上書き
+  可能性は未確認として残る（§5・§8）。
 - **反映待ちの悪化**: Arena v1280 の「48時間棚卸し」が、タイトルか会場の
   一致だけで未反映の修正を一覧から消し、下書きも一緒に削除していた。
   v1294 で判定を一本化（kgPendJudge）し厳格化した。
@@ -40,8 +45,8 @@ Arena AI・Muse・Gemini・その他GitHubが触れるAIエージェントが、
 | サイトコード | GitHub `n2007osakadensi-art/Kansai-event-guide` main | push=Pages反映 |
 | 公開版数 | index.html `__kgShell` / pwa-worker.js CACHE / shell.lock | 3か所＋`?v=` 一致必須 |
 | イベントデータ | スプレッドシート「関西イベントガイド公開データ（試作）」`1oUuy1PvoQgNa5f1HoXqMHgLUfdPW_ctVNxyHih0cNbw` | events/events_lite/events_details/外部AI入力（月別タブ202701〜202710）/検索辞書/artists/venues/readings/organizers/削除墓標 等 |
-| GAS本番 | kg-core 2026-12-27d・デプロイ157（§5） | リポジトリ内の .gs は控え。貼り付け先はApps Script |
-| GASプロジェクト | 「無題のプロジェクト」`14PHf_1Fn704gN4Yh8P91rQWASAvv2WE8JicEuj05lelQg5B6rQrl5I_F`、対象ファイル `kg-core-2026-12-20g.gs.gs` | 中身が現行版。旧ファイル多数同居（§8） |
+| GAS本番 | kg-core 2026-12-27d・デプロイ158・12ファイル（§5） | リポジトリ内の .gs は控え。貼り付け先はApps Script |
+| GASプロジェクト | 「無題のプロジェクト」`14PHf_1Fn704gN4Yh8P91rQWASAvv2WE8JicEuj05lelQg5B6rQrl5I_F`、対象ファイル `kg-core-2026-12-20g.gs.gs` | 中身が現行版。2026-12-27旧ファイル退役で55→12件（§5・§8） |
 | GASデプロイ | 既存デプロイ `AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN` | 新規デプロイ禁止（URLが変わる）。更新は「新バージョン」 |
 | 公開URL | https://n2007osakadensi-art.github.io/Kansai-event-guide/ | 版数は `__kgShell` で確認 |
 | Muse側作業ツリー | `~/workspace/guide-merge-v1293/` が現在の正 | `guide-repo/`（v1274）・`guide-unified/` は古い。push禁止。`guide-arena-v1288/`・`guide-v1293-package*/` は控え |
@@ -142,7 +147,10 @@ GitHub Actions 案: `.github/workflows/prepublish-check.yml` を用意した。
 
 ## 5. GAS引き継ぎ
 
-- 本番: **kg-core 2026-12-27d**、デプロイ version 157（2026-12-27）。
+- 本番: **kg-core 2026-12-27d**、デプロイ version 158（2026-12-27）。
+  プロジェクト内ファイルは12件: core（27d）・aux・issuance・aggregate・
+  profile-image・dict・audit・related・QualityGate・CategoryGuard・
+  CellUsageCheck・SiteDiag。トリガーは10件。
 - 貼り付け先: Apps Script プロジェクト「無題のプロジェクト」
   （id `14PHf_1Fn704gN4Yh8P91rQWASAvv2WE8JicEuj05lelQg5B6rQrl5I_F`、
   シート「関西イベントガイド公開データ（試作）」にバインド）。
@@ -163,16 +171,23 @@ GitHub Actions 案: `.github/workflows/prepublish-check.yml` を用意した。
   - 27a: 20g＋25a新規分。27b: 取り込み各段の隔離と errors[]。
     27c: 旧ファイル同居対策（設定固定値・関数一意名・トリガー張り替え）。
     27d: 走査回転に本体タブを含め、リンク分類・マージ経路と列定義・
-    修正マーカーを一意名へ退避（リンク修正が反映されなかった対策。
-    再提出・読み戻し確認中）。
+    修正マーカーを一意名へ退避。ただしリンク修正id11880・id10859は
+    27d単独では反映されず、旧ファイル退役（55→12件、デプロイ158）後に
+    実際に反映された。原因は旧ファイルの後勝ち上書きと実証済み。
+    取り込み経路全体を一意名化する27eは作成済みだが不要の可能性が
+    高く、適用しない。
 - 更新方法: 全文貼り付けが効かない環境では、差分（diff）を検索・置換で
   適用する。適用後は検索で版数文字列と新規関数の存在を確認し、保存、
   既存デプロイを新バージョン化、kgDiag/intakeKick で版数応答を確認する。
-- 旧ファイル同居の危険: プロジェクト内に旧版core・kg-intake系が多数残り、
-  同名関数・`var KG_CONFIG` が上書きし合う。削除する場合は
-  「現行ファイル特定→1つずつ削除→その都度デプロイ新バージョン化＋
-  kgDiag/intakeKick確認→トリガーハンドラ所在確認→削除前にGitHubへ保存」
-  の手順を守る。一括削除しない。
+- 旧ファイル同居の危険は2026-12-27の退役（55→12件）で解消した。
+  残存12件（core・aux・issuance・aggregate・profile-image・dict・
+  audit・related・QualityGate・CategoryGuard・CellUsageCheck・
+  SiteDiag）同士で同名関数・グローバルが上書きし合う可能性は
+  未確認として残る。新しい旧版ファイルをプロジェクトへ追加しない。
+  ファイルを削除・追加する場合は「現行ファイル特定→1つずつ変更→
+  その都度デプロイ新バージョン化＋kgDiag/intakeKick確認→
+  トリガーハンドラ所在確認→削除前にGitHubへ保存」の手順を守る。
+  一括削除しない。
 - GASを変更したら個別 .gs ファイルで渡す。変更のないGASを再送しない。
   アプリ側／GAS側／外部AI提出ルールのレーンを混ぜない。
 
@@ -286,8 +301,9 @@ GitHub Actions 案: `.github/workflows/prepublish-check.yml` を用意した。
 
 ## 8. 残るリスク
 
-- Apps Script プロジェクト内の旧ファイル同居（同名関数・KG_CONFIG上書き）。
-  27cで取り込み経路は切り離したが、根本対策は旧ファイル退役。
+- Apps Script プロジェクト内の旧ファイル同居は2026-12-27退役
+  （55→12件、デプロイ158）で解消し、リンク修正の実反映で原因が
+  実証された。残存12件同士の同名上書き可能性は未確認。
 - GitHub Actions が権限で使えない可能性（未検証）。
 - 各AIのローカルツリーが古いまま残ること。作業開始前の head 確認が
   唯一の防波堤。
