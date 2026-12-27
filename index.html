@@ -3582,7 +3582,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1300';
+  window.__kgShell='v1301';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -27995,11 +27995,12 @@ function kgPlausibleCount(n){
    90秒の間隔で最大3回、裏で静かに取り直す。成功したら数え直す */
 var kgLoadRetryN=0, kgLoadRetryTimer=null;
 function kgScheduleLoadRetry(background){
-  if(kgLoadRetryN>=3) return false;
+  /* 2026-12-27: 3回で諦めると「最新を取得できませんでした」が残り続ける。
+     間隔を伸ばしながら成功まで取り直し続ける（表示は控えのまま） */
   kgLoadRetryN++;
-  var delay=[20000,45000,90000][kgLoadRetryN-1]||90000;
+  var delay=[20000,45000,90000,180000,300000][Math.min(kgLoadRetryN-1,4)];
   if(kgLoadRetryTimer) clearTimeout(kgLoadRetryTimer);
-  kgLoadRetryTimer=setTimeout(function(){ try{ startNetworkLoad(background); }catch(e){} }, delay);
+  kgLoadRetryTimer=setTimeout(function(){ try{ startNetworkLoad(true); }catch(e){} }, delay);
   return true;
 }
 /* 月別シャードJSONの先行読み（v379、試験導入）: 設定でオンにした端末だけ、
@@ -28058,9 +28059,9 @@ function shardFastPath(done){
   }, function(){ fin(); });
 }
 function kgDataStatus(t){ var el=document.getElementById("kgDataStatus"); if(el) el.textContent=t||""; }
-var kgLoadBusy=false, kgLoadQueued=false;
+var kgLoadBusy=false, kgLoadQueued=false, kgLoadBusySince=0;
 function kgLoadDone(){
-  kgLoadBusy=false;
+  kgLoadBusy=false; kgLoadBusySince=0;
   if(kgLoadQueued){ kgLoadQueued=false; setTimeout(function(){ startNetworkLoad(true); },300); }
 }
 function startNetworkLoad(background){
@@ -28068,7 +28069,9 @@ function startNetworkLoad(background){
      全件取得を始め、解析と再描画が重なって数秒固まっていた。
      裏取得は1本にまとめ、重なった分は完了後に1回だけ取り直す。
      取得間隔そのものは変えないので反映速度は落ちない */
-  if(background && kgLoadBusy){ kgLoadQueued=true; return; }
+  /* 取得が例外等で完了通知を出せず止まると、裏取得が永遠に待ち行列へ
+     積まれて最新が来なくなる。3分を超えた取得は世代を進めて置き換える */
+  if(background && kgLoadBusy && kgLoadBusySince && Date.now()-kgLoadBusySince<180000){ kgLoadQueued=true; return; }
   kgDataStatus("（最新データ取得中…）");
   if(!background && shardModeOn() && !window.__shardFastTried){
     window.__shardFastTried=1;
@@ -28166,9 +28169,15 @@ function kgFetchTq(sheetName,tq,ok,fail){
   var attempt=0;
   (function go(){
     attempt++;
-    kgFetchText(url,40000,function(text){
-      try{ ok(parseGviz(text)); }catch(e){ if(attempt<3) go(); else fail(e); }
-    },function(e){ if(attempt<3) go(); else fail(e); });
+    /* 同じURLの即時再送は、シート書き直し中・Google側の絞りでは同じ
+       失敗を繰り返すだけ。間隔を空け、取得ごとにURLを変えて取り直す */
+    kgFetchText(url+"&_="+Date.now()+"-"+attempt,40000,function(text){
+      try{ ok(parseGviz(text)); }catch(e){ retry(e); }
+    },function(e){ retry(e); });
+    function retry(e){
+      if(attempt>=3){ fail(e); return; }
+      setTimeout(go, (typeof window!=="undefined"&&window.__kgTqRetryMs!=null)?window.__kgTqRetryMs:(attempt===1?1500:4000));
+    }
   })();
 }
 function kgFetchDetailsForIds(ids,ok,fail){
@@ -28233,7 +28242,12 @@ function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
         var known={};
         (kgStageData[st]||[]).forEach(function(ev){ known[String(ev.id)]=ev; });
         var needIds=ids.filter(function(id){ return st!==3 || !known[String(id)]; });
-        kgFetchDetailsForIds(needIds,finishStage,function(){ finishStage([]); });
+        kgFetchDetailsForIds(needIds,finishStage,function(){
+          /* 詳細だけ落ちた段階を完全取得として保存し切らない。表示は
+             控えの詳細で続け、裏で取り直す（詳細欠けの固定化防止） */
+          try{ window.__kgDetFetchFailed=true; }catch(e){}
+          finishStage([]);
+        });
       }
     },function(err){ fail(err); });
   }
@@ -28249,6 +28263,12 @@ function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
     if(kgStageState.complete && plausible){
       kgDataStatus("");
       kgLoadDone();
+      try{
+        if(window.__kgDetFetchFailed){
+          window.__kgDetFetchFailed=false;
+          if(typeof kgScheduleLoadRetry==="function"){ try{ kgLoadRetryN=Math.max(kgLoadRetryN,3); }catch(e){} kgScheduleLoadRetry(true); }
+        }
+      }catch(e){}
       return;
     }
     kgDataStatus("（全件取得へ切り替え中）");
@@ -28297,7 +28317,7 @@ function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
 }
 var kgLoadGen=0;
 function startNetworkLoadInner(background){
-  kgLoadBusy=true;
+  kgLoadBusy=true; kgLoadBusySince=Date.now();
   var __perfLoadT=(window.performance&&performance.now)?performance.now():0;
   /* 世代ガード（v1024）: 並行取得で古い応答が新しい表示・保存を上書きしない。
      最新の取得だけが apply / evCachePut できる */
@@ -28316,7 +28336,11 @@ function startNetworkLoadInner(background){
     kgLoadDone();
     clearTimers();
     var kgRetryScheduled=kgScheduleLoadRetry(background);
-    if(background){ els.updatedAt.textContent += "（最新を取得できませんでした）"; }
+    if(background){
+      /* 失敗のたびに文言を継ぎ足さない。取得中表示も消し、再試行中と分かる形にする */
+      els.updatedAt.textContent=els.updatedAt.textContent.replace(/（最新を取得できませんでした）/g,"");
+      kgDataStatus(kgRetryScheduled?"（最新を取得できませんでした・自動で再試行中）":"（最新を取得できませんでした）");
+    }
     else { showError(err); if(kgRetryScheduled && els.errorDetail) els.errorDetail.textContent += " 自動で再試行します。そのままお待ちください。"; }
   }
   function fallbackFull(err, fullTab){
@@ -46036,8 +46060,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1300"></script>
-<script src="editor-config.js?v=1300"></script>
+<script src="account.js?v=1301"></script>
+<script src="editor-config.js?v=1301"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -46083,10 +46107,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1300"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1301"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1300"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1301"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
