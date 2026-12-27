@@ -3593,7 +3593,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1308';
+  window.__kgShell='v1309';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -8974,8 +8974,18 @@ function dictWords(name){
   var ws=dictByName[name] ? dictByName[name].slice() : [];
   if(!dictByName[name]){
     /* 辞書の正式名が接頭辞になる名前（例: 辞書「SO.ON project」→ 出演者「SO.ON project OSAKA」）も、
-       空白区切りの接頭辞一致に限って同じ語集合を使う */
-    Object.keys(dictByName).forEach(function(k){
+       空白区切りの接頭辞一致に限って同じ語集合を使う。
+       v1309: 全キー走査（約4,000件×名前ごと）は辞書同梱・シート辞書合流後に
+       検索索引構築や詳細表示を秒単位で止めうるため、先頭4文字の索引で候補を絞る */
+    if(dictWords._pfxSrc!==dictByName || dictWords._pfxVer!==dictDataVer){
+      dictWords._pfxSrc=dictByName; dictWords._pfxVer=dictDataVer; dictWords._pfx={};
+      Object.keys(dictByName).forEach(function(k){
+        if(k.length<4) return;
+        var h=k.slice(0,4);
+        (dictWords._pfx[h]||(dictWords._pfx[h]=[])).push(k);
+      });
+    }
+    (dictWords._pfx[name.slice(0,4)]||[]).forEach(function(k){
       if(k.length>=4 && name.length>k.length && name.indexOf(k)===0 && /[\s　：:／\/（(【・\-—]/.test(name.charAt(k.length))){
         dictByName[k].forEach(function(w){ if(ws.indexOf(w)<0) ws.push(w); });
       }
@@ -20716,9 +20726,57 @@ function kgWireRelDatepager(scope){
     }, {passive:true});
   });
 }
-function openModal(ev){ var __perfDetailT=(window.performance&&performance.now)?performance.now():0; window.__kgModalEv=ev; if(window.__kgFabMenuClose) window.__kgFabMenuClose();
+/* v1309 詳細が開かない事故の再発防止: 詳細HTMLの組み立ては大きな1式で、
+   補助関数のどれか1つが例外を投げると overlay に open が付かず
+   「タップしても何も起きない」になる。例外時は最小詳細を必ず開き、
+   原因はコンソールと画面注記に残す（黙って開かない形を禁止） */
+function kgOpenModalFallback(ev, err){
+  try{ console.error("event detail fallback", err); }catch(e){}
+  if(!ev) return;
+  currentEv=ev;
+  var rows="";
+  function row(k,v){ if(v) rows+='<dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd>'; }
+  row("日時", [ev.date||"", ev.dateEnd&&ev.dateEnd!==ev.date?("〜"+ev.dateEnd):"", ev.timeLabel||""].filter(Boolean).join(" "));
+  row("会場", ev.venue||"");
+  row("エリア", [ev.area||"", ev.prefecture||""].filter(Boolean).join(" ・ "));
+  row("カテゴリ", ev.category||"");
+  row("料金", ev.price||"");
+  row("主催", ev.organizerName||"");
+  row("出演者", ev.performers||(Array.isArray(ev._perfList)?ev._perfList.join("、"):""));
+  var desc=String(ev.description||"");
+  if(desc.charAt(0)==="{"){ try{ var o=JSON.parse(desc); desc=String(o.note||o.description||""); }catch(e){ desc=""; } }
+  els.modal.innerHTML='<div class="modal-in">'
+    + '<div class="close-row"><span class="cat-chip">'+esc(ev.category||"イベント")+'</span>'
+    + '<button class="close-btn" type="button" id="modalClose" aria-label="閉じる">✕</button></div>'
+    + '<h2 id="modalTitle">'+esc(ev.title||"イベント詳細")+'</h2>'
+    + '<p class="pending-note">詳細表示の一部で問題が発生したため、基本情報だけを表示しています。</p>'
+    + '<dl class="detail">'+rows+'</dl>'
+    + (desc?'<h3 style="margin:20px 0 8px;font-size:15px">詳細</h3><div class="desc">'+esc(desc)+'</div>':"")
+    + '</div>';
+  els.overlay.classList.add("open");
+  els.overlay.classList.add("kg-full");
+  document.body.style.overflow="hidden";
+  try{ els.modal.scrollTop=0; }catch(e){}
+  if(/^\d+$/.test(String(ev.id))) kgSetPageHash("#/event/"+ev.id);
+  var cb=document.getElementById("modalClose");
+  if(cb) cb.addEventListener("click", closeModal);
+}
+function openModal(ev){
+  try{ kgOpenModalMain(ev); }
+  catch(e){
+    /* LP描画の例外で view が eventpage に残ると閉じた後も壊れた画面になるため戻す */
+    try{ if(typeof view!=="undefined" && view==="eventpage" && !(els.overlay&&els.overlay.classList.contains("open"))){ view=(typeof kgLpReturnView!=="undefined"&&kgLpReturnView&&kgLpReturnView!=="eventpage")?kgLpReturnView:"home"; } }catch(e2){}
+    kgOpenModalFallback(ev, e);
+  }
+}
+function kgOpenModalMain(ev){ var __perfDetailT=(window.performance&&performance.now)?performance.now():0; window.__kgModalEv=ev; if(window.__kgFabMenuClose) window.__kgFabMenuClose();
   /* KG-EVENTPAGE: 既定がイベントページのときはLPで開く（明示のモーダル指定・子窓・パネル内は除く） */
-  if(ev && !ev._forceModal && !ev._keepInPage && !window.__kgInWin && typeof kgLpShouldPage==="function" && kgLpShouldPage(ev) && !(typeof kgPanelModeOn==="function" && kgPanelModeOn())){ openEventPage(ev); return; }
+  if(ev && !ev._forceModal && !ev._keepInPage && !window.__kgInWin && typeof kgLpShouldPage==="function" && kgLpShouldPage(ev) && !(typeof kgPanelModeOn==="function" && kgPanelModeOn())){
+    try{ openEventPage(ev); if(view==="eventpage") return; }
+    catch(e){ try{ console.error("event page failed, falling back to modal", e); }catch(e2){}
+      if(view==="eventpage") view=(typeof kgLpReturnView!=="undefined"&&kgLpReturnView&&kgLpReturnView!=="eventpage")?kgLpReturnView:"home";
+    }
+  }
   /* PC＋ウィンドウモードでは詳細を別ウィンドウで開く（この窓自身・明示の画面内指定・
      既に開いている詳細の再描画は除く） */
   if(ev && !ev._keepInPage && !window.__kgInWin && (typeof prefs!=="undefined" && prefs.pcOpenMode==="window") && window.innerWidth>=700 && !(currentEv && String(currentEv.id)===String(ev.id) && els.overlay && els.overlay.classList.contains("open")) && window.kgOpenViewWindow && kgOpenViewWindow({kind:"event", id:ev.id, ev:ev}, function(){ ev._keepInPage=true; openModal(ev); ev._keepInPage=false; })) return;
@@ -42345,7 +42403,16 @@ function renderEventPage(){
     els.detailView.appendChild(els.detailBody);
   }
   if(!ev){ els.detailBody.innerHTML='<div class="state"><h2>イベントが見つかりません</h2><p>掲載が終了したか、読み込みが終わっていない可能性があります。</p><button type="button" class="mini-btn" data-lp-back>戻る</button></div>'; return; }
-  els.detailBody.innerHTML=kgLpPageHTML(ev);
+  try{ els.detailBody.innerHTML=kgLpPageHTML(ev); }
+  catch(e){ try{ console.error("LP detail fallback", e); }catch(e2){}
+    els.detailBody.innerHTML='<div class="state"><button type="button" class="mini-btn" data-lp-back>‹ 戻る</button>'
+      +'<h2>'+esc(ev.title||"イベント詳細")+'</h2>'
+      +'<p>'+esc([ev.date||"", ev.timeLabel||"", ev.venue||""].filter(Boolean).join("　"))+'</p>'
+      +(ev.price?'<p>'+esc(ev.price)+'</p>':"")
+      +(ev.performers?'<p>'+esc(ev.performers)+'</p>':"")
+      +'<p>詳細表示の一部で問題が発生したため、基本情報だけを表示しています。</p></div>';
+    return;
+  }
   var slot=document.getElementById("kgLpRelatedSlot");
   if(slot && !(typeof prefs!=="undefined" && prefs.detailRelatedOff)){
     try{
@@ -46206,8 +46273,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1308"></script>
-<script src="editor-config.js?v=1308"></script>
+<script src="account.js?v=1309"></script>
+<script src="editor-config.js?v=1309"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -46253,10 +46320,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1308"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1309"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1308"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1309"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
