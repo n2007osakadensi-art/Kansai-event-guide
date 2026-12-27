@@ -1,0 +1,242 @@
+--- /home/hatch/workspace/your_files/kg-core-2026-12-27b.gs	2026-12-27 15:35:15.272455023 +0900
++++ /home/hatch/workspace/your_files/kg-core-2026-12-27c.gs	2026-12-27 16:07:30.173530117 +0900
+@@ -1,3 +1,4 @@
++// version: kg-core 2026-12-27c（旧coreファイル同居対策: プロジェクト内の旧版KG_CONFIGが上書きされ走査系キーがundefined→NaNになり、候補走査が0行でtruncatedになっていた。取り込み系設定はkgIntakeCfg27c_の固定値を使いKG_CONFIGに依存しない。27bの内容を含む）
+ // version: kg-core 2026-12-27b（intakeKick range行数エラー対策: 候補走査・候補取得・索引構築・結果書き込みの各段を try/catch で隔離し、1タブ/1行の失敗で取り込み全体を止めない。失敗は Logger と戻り値 errors[] に段名つきで残す。getRange の行数・列数は使用前に1以上へ丸める。27aの内容を含む）
+ // version: kg-core 2026-12-27a（統合版: 本番20gを土台に、Arena 25a系譜の新規分だけを移植。
+ //   移植: imagefetch op（管理者IDトークン必須・画像base64返却、20gのkgPublicHttpUrl_で私設・メタデータ宛も遮断）/
+@@ -140,6 +141,32 @@
+ // 「Exception: ロックのタイムアウト」が送信失敗として表に出て、
+ // 適用されたのか未適用なのか分からなくなっていた。tryLock を刻んで
+ // 待ち、取れなければ呼び出し側が「未適用・再試行可」を返せる形にする。
++
++// 27c: 旧coreファイルが同居するプロジェクトでは、後から読み込まれる旧版の
++// KG_CONFIG（19k以前は走査系キーが無い）が現行設定を上書きし、
++// INTAKE_SCAN_* 等が undefined→NaN になって候補走査が0行で止まる。
++// 取り込み系の設定はここで固定し、KG_CONFIG の上書きに影響されないようにする。
++function kgIntakeCfg27c_(key) {
++  var values = {
++    MAX_ROWS_PER_RUN: 36,
++    MAX_HOLD_RETRIES_PER_RUN: 5,
++    INTAKE_TIME_BUDGET_MS: 150000,
++    INTAKE_FAST_BUDGET_MS: 60000,
++    LOCK_YIELD_SLEEP_MS: 2500,
++    LOCK_REACQUIRE_MS: 15000,
++    LOCK_SEGMENT_MS: 8000,
++    LOCK_SEGMENT_ROWS: 4,
++    INTAKE_SCAN_CHUNK_ROWS: 1000,
++    INTAKE_SCAN_MAX_ROWS_PER_TAB: 7000,
++    INTAKE_SCAN_MAX_ROWS_TOTAL: 20000,
++    INTAKE_SCAN_TIME_BUDGET_MS: 15000,
++    INTAKE_SCAN_FAST_TIME_BUDGET_MS: 8000,
++    INTAKE_SCAN_LOCK_SEGMENT_MS: 4000,
++    MAX_HEAL_PER_RUN: 36,
++    MAX_HOLD_CANDIDATES_PER_RUN: 200
++  };
++  return values[key];
++}
+ function kgTryLock_(lock, waitMs) {
+   var deadline = Date.now() + Math.max(0, waitMs || 0);
+   while (true) {
+@@ -547,7 +574,7 @@
+   });
+   var diagDeadline = Date.now() + 30000;
+   kgIntakeEntryOrder_(kgGetAllIntakeSheets_(ss), '').forEach(function (entry) {
+-    var scan = kgScanIntakeEntry_(entry, { countOnly: true, deadlineMs: diagDeadline,
++    var scan = kgScanIntakeEntry27c_(entry, { countOnly: true, deadlineMs: diagDeadline,
+       chunkRows: 2000 });
+     Logger.log(entry.label + ' rows=' + Math.max(0, scan.lastRow - 1) +
+       ' scanned=' + scan.counts.scannedRows + ' 未処理=' + scan.counts.fresh +
+@@ -779,7 +806,7 @@
+ // 1タブを塊読みで走査する。countOnly=true は kgDiag 用（候補を保持しない）。
+ // 候補上限に達したらその行で止め、nextRow から次回再開する。開始行が途中なら
+ // 末尾まで読んだ後に先頭へ回り、カーソルより前の行も取りこぼさない。
+-function kgScanIntakeEntry_(entry, opts) {
++function kgScanIntakeEntry27c_(entry, opts) {
+   opts = opts || {};
+   var sheet = entry.sheet;
+   var inHead = opts.inHead || headerIndex(sheet);
+@@ -794,7 +821,7 @@
+   if (isNaN(startRow) || startRow < 2 || startRow > lastRow) startRow = 2;
+   var maxRows = opts.maxRows != null ? opts.maxRows : Infinity;
+   var deadlineMs = opts.deadlineMs != null ? opts.deadlineMs : Infinity;
+-  var chunkRows = Math.max(1, opts.chunkRows || KG_CONFIG.INTAKE_SCAN_CHUNK_ROWS);
++  var chunkRows = Math.max(1, opts.chunkRows || kgIntakeCfg27c_('INTAKE_SCAN_CHUNK_ROWS'));
+   var freshCap = opts.countOnly ? Infinity : (opts.freshCap != null ? opts.freshCap : Infinity);
+   var holdCap = opts.countOnly ? Infinity : (opts.holdCap != null ? opts.holdCap : Infinity);
+   var healCap = opts.countOnly ? Infinity : (opts.healCap != null ? opts.healCap : Infinity);
+@@ -954,7 +981,19 @@
+   return '';
+ }
+ 
+-function kgPromoteIntake2() { return kgPromoteIntakeRun_(false, 1000); }
++function kgPromoteIntake27c() { return kgPromoteIntakeRun27c_(false, 1000); }
++// 27c: 旧coreファイル同居対策。旧トリガー（kgPromoteIntake / kgPromoteIntake2）は
++// 旧ファイル側の同名関数を呼ぶ恐れがあるため、27c反映後にこの関数を1回だけ
++// 手動実行して、取り込みトリガーを一意名 kgPromoteIntake27c へ張り替える。
++function kgSetup27c() {
++  var triggers = ScriptApp.getProjectTriggers();
++  for (var i = 0; i < triggers.length; i++) {
++    var hf = triggers[i].getHandlerFunction();
++    if (hf === 'kgPromoteIntake' || hf === 'kgPromoteIntake2' || hf === 'kgPromoteIntake27c') ScriptApp.deleteTrigger(triggers[i]);
++  }
++  ScriptApp.newTrigger('kgPromoteIntake27c').timeBased().everyMinutes(5).create();
++  Logger.log('kgSetup27c: intake trigger -> kgPromoteIntake27c (every 5 minutes)');
++}
+ 
+ // fast=true は即時取り込み用: 画像保全・日付修復を次回定期実行へ回し、
+ // 掲載反映そのものを先に終わらせる（2026-12-11 Kota: 5分待ちはリアルタイムでない）
+@@ -1047,7 +1086,7 @@
+       noteImageOwner: noteImageOwner_, maxId: maxId };
+   }
+ 
+-function kgPromoteIntakeRun_(fast, lockWaitMs) {
++function kgPromoteIntakeRun27c_(fast, lockWaitMs) {
+   var lock = LockService.getScriptLock();
+   var lockHeld = kgTryLock_(lock, lockWaitMs);
+   if (!lockHeld) { Logger.log('kgPromoteIntake2: lock取得できず終了（提出行は未処理のまま残る）'); return { ok: false, busy: true, code: 'kg-busy', retryable: true, processed: 0 }; }
+@@ -1061,9 +1100,9 @@
+     var venuesSheet = ss.getSheetByName('venues');
+     if (!intakeEntries.length || !eventsSheet || !liteSheet || !detailsSheet || !imagesSheet) { Logger.log('kgPromoteIntake2: 必要なタブが無い sheet=' + ss.getName()); return { ok: false, error: 'tabs missing', processed: 0 }; }
+     var runStartMs = Date.now();
+-    var intakeDeadlineMs = runStartMs + (fast ? KG_CONFIG.INTAKE_FAST_BUDGET_MS : KG_CONFIG.INTAKE_TIME_BUDGET_MS);
++    var intakeDeadlineMs = runStartMs + (fast ? kgIntakeCfg27c_('INTAKE_FAST_BUDGET_MS') : kgIntakeCfg27c_('INTAKE_TIME_BUDGET_MS'));
+     var scanDeadlineMs = Math.min(intakeDeadlineMs - 5000,
+-      runStartMs + (fast ? KG_CONFIG.INTAKE_SCAN_FAST_TIME_BUDGET_MS : KG_CONFIG.INTAKE_SCAN_TIME_BUDGET_MS));
++      runStartMs + (fast ? kgIntakeCfg27c_('INTAKE_SCAN_FAST_TIME_BUDGET_MS') : kgIntakeCfg27c_('INTAKE_SCAN_TIME_BUDGET_MS')));
+     try { PropertiesService.getScriptProperties().setProperty('kgLastIntakeStartMs', String(runStartMs)); } catch (eHb) {}
+ 
+     // ===== 候補走査（2026-12-19k）=====
+@@ -1083,20 +1122,20 @@
+     var intakeErrors = []; // 27b: 段ごとの失敗を隔離して全体を止めない
+     var scanSegmentStartMs = runStartMs;
+     var yieldScanLock_ = function () {
+-      if (Date.now() - scanSegmentStartMs < KG_CONFIG.INTAKE_SCAN_LOCK_SEGMENT_MS) return true;
++      if (Date.now() - scanSegmentStartMs < kgIntakeCfg27c_('INTAKE_SCAN_LOCK_SEGMENT_MS')) return true;
+       try { SpreadsheetApp.flush(); } catch (e0) {}
+       lock.releaseLock(); lockHeld = false;
+       Utilities.sleep(250);
+-      if (!kgTryLock_(lock, KG_CONFIG.LOCK_REACQUIRE_MS)) { lockLost = true; return false; }
++      if (!kgTryLock_(lock, kgIntakeCfg27c_('LOCK_REACQUIRE_MS'))) { lockLost = true; return false; }
+       lockHeld = true;
+       scanSegmentStartMs = Date.now();
+       return true;
+     };
+     for (var ie = 0; ie < orderedEntries.length; ie++) {
+-      if (freshCandidates.length >= KG_CONFIG.MAX_ROWS_PER_RUN) break;
++      if (freshCandidates.length >= kgIntakeCfg27c_('MAX_ROWS_PER_RUN')) break;
+       var entry = orderedEntries[ie];
+       var entryKey = kgIntakeEntryKey_(entry);
+-      if (Date.now() >= scanDeadlineMs || scanCounts.scannedRows >= KG_CONFIG.INTAKE_SCAN_MAX_ROWS_TOTAL) {
++      if (Date.now() >= scanDeadlineMs || scanCounts.scannedRows >= kgIntakeCfg27c_('INTAKE_SCAN_MAX_ROWS_TOTAL')) {
+         scanTruncated = true;
+         if (!firstTruncatedKey) firstTruncatedKey = entryKey;
+         break;
+@@ -1105,15 +1144,15 @@
+       var scan;
+       try {
+       var inHead = headerIndex(intake);
+-      scan = kgScanIntakeEntry_(entry, {
++      scan = kgScanIntakeEntry27c_(entry, {
+         inHead: inHead, width: intake.getLastColumn(), lastRow: intake.getLastRow(),
+         startRow: cursors[entryKey] || 2,
+-        maxRows: Math.min(KG_CONFIG.INTAKE_SCAN_MAX_ROWS_PER_TAB,
+-          KG_CONFIG.INTAKE_SCAN_MAX_ROWS_TOTAL - scanCounts.scannedRows),
++        maxRows: Math.min(kgIntakeCfg27c_('INTAKE_SCAN_MAX_ROWS_PER_TAB'),
++          kgIntakeCfg27c_('INTAKE_SCAN_MAX_ROWS_TOTAL') - scanCounts.scannedRows),
+         deadlineMs: scanDeadlineMs,
+-        freshCap: KG_CONFIG.MAX_ROWS_PER_RUN - freshCandidates.length,
+-        holdCap: KG_CONFIG.MAX_HOLD_CANDIDATES_PER_RUN - holdQueue.length,
+-        healCap: KG_CONFIG.MAX_HEAL_PER_RUN - healCandidates.length,
++        freshCap: kgIntakeCfg27c_('MAX_ROWS_PER_RUN') - freshCandidates.length,
++        holdCap: kgIntakeCfg27c_('MAX_HOLD_CANDIDATES_PER_RUN') - holdQueue.length,
++        healCap: kgIntakeCfg27c_('MAX_HEAL_PER_RUN') - healCandidates.length,
+         yieldFn: yieldScanLock_
+       });
+       } catch (eScan) {
+@@ -1218,8 +1257,8 @@
+     var yieldLock_ = function () {
+       try { SpreadsheetApp.flush(); } catch (e0) {}
+       lock.releaseLock(); lockHeld = false;
+-      Utilities.sleep(KG_CONFIG.LOCK_YIELD_SLEEP_MS);
+-      if (!kgTryLock_(lock, KG_CONFIG.LOCK_REACQUIRE_MS)) { lockLost = true; return false; }
++      Utilities.sleep(kgIntakeCfg27c_('LOCK_YIELD_SLEEP_MS'));
++      if (!kgTryLock_(lock, kgIntakeCfg27c_('LOCK_REACQUIRE_MS'))) { lockLost = true; return false; }
+       lockHeld = true;
+       segmentStartMs = Date.now(); segmentRows = 0;
+       var idx2 = kgBuildIntakeIndex_(ss, eventsSheet, imagesSheet);
+@@ -1232,8 +1271,8 @@
+     };
+     var runOne_ = function (cand) {
+       if (lockLost) return false;
+-      if (processed > 0 && (segmentRows >= KG_CONFIG.LOCK_SEGMENT_ROWS
+-          || Date.now() - segmentStartMs >= KG_CONFIG.LOCK_SEGMENT_MS)) {
++      if (processed > 0 && (segmentRows >= kgIntakeCfg27c_('LOCK_SEGMENT_ROWS')
++          || Date.now() - segmentStartMs >= kgIntakeCfg27c_('LOCK_SEGMENT_MS'))) {
+         if (!yieldLock_()) return false;
+       }
+       try {
+@@ -1260,21 +1299,21 @@
+     };
+     // 未処理: 本体12月分→月別年月順（走査順そのまま）で処理する。
+     for (var fi = 0; fi < freshCandidates.length && !lockLost &&
+-        processed < KG_CONFIG.MAX_ROWS_PER_RUN && Date.now() < intakeDeadlineMs; fi++) {
++        processed < kgIntakeCfg27c_('MAX_ROWS_PER_RUN') && Date.now() < intakeDeadlineMs; fi++) {
+       runOne_(freshCandidates[fi]);
+     }
+     // 保留再試行: 最大5件、開始位置を回転させて全件へ順に届かせる。
+-    if (!lockLost && holdQueue.length && processed < KG_CONFIG.MAX_ROWS_PER_RUN && Date.now() < intakeDeadlineMs) {
++    if (!lockLost && holdQueue.length && processed < kgIntakeCfg27c_('MAX_ROWS_PER_RUN') && Date.now() < intakeDeadlineMs) {
+       var offset = parseInt(props.getProperty('kgHoldRetryOffset') || '0', 10);
+       if (isNaN(offset) || offset < 0) offset = 0;
+       var selectedHolds = [];
+-      var holdTryCount = Math.min(KG_CONFIG.MAX_HOLD_RETRIES_PER_RUN, holdQueue.length);
++      var holdTryCount = Math.min(kgIntakeCfg27c_('MAX_HOLD_RETRIES_PER_RUN'), holdQueue.length);
+       for (var hi = 0; hi < holdTryCount; hi++) selectedHolds.push(holdQueue[(offset + hi) % holdQueue.length]);
+       try { kgFetchIntakeCandidateRows_(selectedHolds); }
+       catch (eHoldF) { intakeErrors.push('holdFetch: ' + eHoldF.message); }
+       var tried = 0;
+       while (!lockLost && tried < selectedHolds.length &&
+-          processed < KG_CONFIG.MAX_ROWS_PER_RUN && Date.now() < intakeDeadlineMs) {
++          processed < kgIntakeCfg27c_('MAX_ROWS_PER_RUN') && Date.now() < intakeDeadlineMs) {
+         runOne_(selectedHolds[tried]);
+         tried++;
+       }
+@@ -7042,7 +7081,7 @@
+ }
+ 
+ function doGet() {
+-  return kgGatewayJson_({ ok: true, service: 'editor-gateway', role: 'submit+image-upload+fetch', version: 'kg-core 2026-12-27b' });
++  return kgGatewayJson_({ ok: true, service: 'editor-gateway', role: 'submit+image-upload+fetch', version: 'kg-core 2026-12-27c' });
+ }
+ 
+ 
+@@ -7088,7 +7127,7 @@
+       try {
+         var diagDeadline = Date.now() + 30000;
+         kgIntakeEntryOrder_(kgGetAllIntakeSheets_(diagSs), '').forEach(function (entry) {
+-          var scanDg = kgScanIntakeEntry_(entry, { countOnly: true,
++          var scanDg = kgScanIntakeEntry27c_(entry, { countOnly: true,
+             deadlineMs: diagDeadline, chunkRows: 2000 });
+           diagIntake.push({ label: entry.label, sheetName: entry.sheetName,
+             fresh: scanDg.counts.fresh, hold: scanDg.counts.hold,
+@@ -7099,7 +7138,7 @@
+         });
+       } catch (eDg) {}
+       var diagProps = PropertiesService.getScriptProperties();
+-      return json_({ ok: true, version: 'kg-core 2026-12-27b', sheet: diagSs ? diagSs.getName() : null,
++      return json_({ ok: true, version: 'kg-core 2026-12-27c', sheet: diagSs ? diagSs.getName() : null,
+         intake: diagIntake,
+         lastIntakeStartMs: Number(diagProps.getProperty('kgLastIntakeStartMs')) || 0,
+         lastIntakeEndMs: Number(diagProps.getProperty('kgLastIntakeEndMs')) || 0,
+@@ -7113,8 +7152,8 @@
+       // 外部AI入力へ提出した直後に呼ぶ即時取り込み（2026-12-11）。
+       // 5分トリガーは取りこぼし用の保険に降格し、提出→掲載を待たせない。
+       var kickAt = Date.now();
+-      var kickRes = kgPromoteIntakeRun_(true, 5000);
+-      return json_({ ok: !!(kickRes && kickRes.ok), busy: !!(kickRes && kickRes.busy), code: (kickRes && kickRes.code) || '', retryable: !!(kickRes && kickRes.retryable), processed: (kickRes && kickRes.processed) || 0, remainingFresh: (kickRes && kickRes.remainingFresh) || 0, scannedRows: (kickRes && kickRes.scannedRows) || 0, blankFormulaRows: (kickRes && kickRes.blankFormulaRows) || 0, scanTruncated: !!(kickRes && kickRes.scanTruncated), errors: (kickRes && kickRes.errors) || [], error: (kickRes && kickRes.error) || '', version: 'kg-core 2026-12-27b', ms: Date.now() - kickAt });
++      var kickRes = kgPromoteIntakeRun27c_(true, 5000);
++      return json_({ ok: !!(kickRes && kickRes.ok), busy: !!(kickRes && kickRes.busy), code: (kickRes && kickRes.code) || '', retryable: !!(kickRes && kickRes.retryable), processed: (kickRes && kickRes.processed) || 0, remainingFresh: (kickRes && kickRes.remainingFresh) || 0, scannedRows: (kickRes && kickRes.scannedRows) || 0, blankFormulaRows: (kickRes && kickRes.blankFormulaRows) || 0, scanTruncated: !!(kickRes && kickRes.scanTruncated), errors: (kickRes && kickRes.errors) || [], error: (kickRes && kickRes.error) || '', version: 'kg-core 2026-12-27c', ms: Date.now() - kickAt });
+     }
+     if (op === 'nowget') {
+       /* 低遅延受信: 版数が変わるまで最大15秒だけ待つロングポーリング。
