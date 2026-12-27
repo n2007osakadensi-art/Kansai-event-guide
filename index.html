@@ -3582,7 +3582,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1299';
+  window.__kgShell='v1300';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -28120,10 +28120,18 @@ function kgStageStatusText(){
   });
   return parts.join("／");
 }
+function kgKnownTotal(){
+  try{ return +localStorage.getItem("kg_known_total_v1")||0; }catch(e){ return 0; }
+}
 function kgStageCountHTML(total,upcoming){
-  if(kgStageState.complete)
+  if(kgStageState.complete){
+    try{ if(total>0) localStorage.setItem("kg_known_total_v1",String(total)); }catch(e){}
     return "掲載 <strong>"+total.toLocaleString()+"件</strong>（開催予定・開催中 "+upcoming.toLocaleString()+"件／終了 "+(total-upcoming).toLocaleString()+"件は既定で非表示）";
-  return "取得済み <strong>"+total.toLocaleString()+"件</strong>（全件取得中："+kgStageStatusText()+"）";
+  }
+  /* 控えが無い初回取得では段階件数（直近のみ等）がそのまま出る。
+     前回完了時の総数を併記し、部分件数を掲載総数・欠落と誤認させない */
+  var known=kgKnownTotal();
+  return "取得済み <strong>"+total.toLocaleString()+"件</strong>（"+(known>total? "全件約"+known.toLocaleString()+"件取得中：" : "全件取得中：")+kgStageStatusText()+"）";
 }
 function kgStageSeed(r){
   if(kgStageData[1]||kgStageData[2]||kgStageData[3]) return;
@@ -46028,8 +46036,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1299"></script>
-<script src="editor-config.js?v=1299"></script>
+<script src="account.js?v=1300"></script>
+<script src="editor-config.js?v=1300"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -46075,10 +46083,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1299"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1300"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1299"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1300"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
