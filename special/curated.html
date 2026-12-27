@@ -78,6 +78,23 @@ if((window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||naviga
     document.title=isTop? "関西イベントガイド" : dispName+" | 関西イベントガイド";
   }
   show("curated");
+  /* 特集1つ1つが対象: この特集専用のmanifest（名前・id・start_urlにslug）を生成する。
+     iOSはblob manifestを読めない可能性があるため静的manifest＋apple-mobile-web-app-title＋
+     slug付きURLのままにし、Android/Chromeでのみ差し替える。 */
+  if(!(/iPhone|iPad|iPod/.test(navigator.userAgent||"")||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1))){
+    fetch("./curated.webmanifest").then(function(r){return r.json();}).then(function(mf){
+      mf.name=dispName; mf.short_name=dispName.slice(0,12);
+      mf.id=new URL("./curated.html?slug="+encodeURIComponent(slug),location.href).href;
+      mf.start_url=mf.id;
+      mf.scope=new URL("./",location.href).href;
+      mf.icons=(mf.icons||[]).map(function(ic){
+        if(ic.src && ic.src.indexOf("data:")!==0) ic.src=new URL(ic.src,location.href).href;
+        return ic;
+      });
+      var link=document.querySelector('link[rel="manifest"]');
+      if(link) link.href=URL.createObjectURL(new Blob([JSON.stringify(mf)],{type:"application/manifest+json"}));
+    }).catch(function(){});
+  }
   tabTimeline.addEventListener("click",function(){show("timeline");});
   tabTop.addEventListener("click",function(){show("top");});
 
