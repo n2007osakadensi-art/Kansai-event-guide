@@ -24,6 +24,7 @@ AI-HANDOVER.md §6.0 と `guide-docs/external-ai-submission.md` に従う。
 
 | 日付 | 担当 | レーン | 対象 | 土台 | 状態 |
 |---|---|---|---|---|---|
+| 2026-12-27 | Muse | 実装 | タイムライン独立PWA試作（special/timeline.html＋専用manifest＋アイコン、ストアPWA一覧枠） | v1301 | 公開手続き中。iOS/Android実機インストール未検証 |
 
 ## 完了（直近）
 
