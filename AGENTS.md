@@ -6,17 +6,43 @@
 詳細は AI-HANDOVER.md、運用の正本は `OPERATIONS.md`、掲載ルールは
 `guide-docs/external-ai-submission.md` ほか guide-docs/ 配下。
 
-最終更新: 2026-12-27（公開 v1295 / GAS kg-core 2026-12-27c 時点）
+最終更新: 2026-12-27（公開 v1295 / GAS kg-core 2026-12-27d・デプロイ157 時点）
 
-## 読む順序
+## 読む順序（新しいチャット・新しいAIはここから）
+
+Museのチャットを切り替えた場合も、他のAIが引き継ぐ場合も、
+**チャットの記憶に頼らない**。リポジトリとシートが正本である。
+新しいチャットでは、作業に入る前に必ず次の順で読む・確認する。
 
 1. このファイル（AGENTS.md）
-2. `AI-HANDOVER.md`（同時更新手順・機能の所在・GAS引き継ぎ・分担）
-2.5. `AI-WORKLOG.md`（進行中作業の宣言。自分が触る範囲と重ならないか確認し、
-   作業開始時に自分の行を追加する）
-3. 作業対象に応じて `OPERATIONS.md` の該当版履歴、`guide-docs/` の該当文書
-4. `HANDOVER.md` は 2026-11-25 時点で古い（SW v106 表記など）。全体像の
+2. `AI-HANDOVER.md`（同時更新手順・機能の所在・GAS引き継ぎ・分担。
+   チャット切り替えの詳細は §10）
+3. `AI-WORKLOG.md`（進行中作業の宣言と、切り替え前の引き継ぎ記録。
+   自分が触る範囲と重ならないか確認し、作業開始時に自分の行を追加する）
+4. 公開版数とリポジトリ head の確認（公開URLの `__kgShell` と
+   main の最新コミット。手元のツリーと食い違えば手元が古い）
+5. GAS本番版数の確認（kgDiag 等で実測する。文書の表記は実測で上書きする）
+6. 作業対象に応じて `OPERATIONS.md` の該当版履歴、`guide-docs/` の該当文書
+7. `HANDOVER.md` は 2026-11-25 時点で古い（SW v106 表記など）。全体像の
    参考にはなるが、版数・状態は AI-HANDOVER.md と実物を優先する。
+
+## リポジトリ・シート・GASの所在（集約。詳細は AI-HANDOVER.md §2・§5）
+
+- リポジトリ: `n2007osakadensi-art/Kansai-event-guide`（main）。
+  公開URL: https://n2007osakadensi-art.github.io/Kansai-event-guide/
+- スプレッドシート: 「関西イベントガイド公開データ（試作）」
+  id `1oUuy1PvoQgNa5f1HoXqMHgLUfdPW_ctVNxyHih0cNbw`
+- GAS: Apps Script プロジェクト「無題のプロジェクト」
+  id `14PHf_1Fn704gN4Yh8P91rQWASAvv2WE8JicEuj05lelQg5B6rQrl5I_F`、
+  対象ファイル `kg-core-2026-12-20g.gs.gs`（中身が現行版）。
+  既存デプロイ id
+  `AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN`
+  （exec URL はこの id の `/macros/s/.../exec`）。**新規デプロイは作らない**。
+- Muse側の作業ツリー: 現在の正は `~/workspace/guide-merge-v1293/`
+  （v1295＋引き継ぎ文書＋GAS差分控え）。
+  `~/workspace/guide-repo/`（v1274）と `~/workspace/guide-unified/` は
+  **古いツリー**。そこから push しない。`guide-arena-v1288/` と
+  `guide-v1293-package*/` は当時の控えで、作業土台にしない。
 
 ## 現在の正本（2026-12-27 時点、作業開始時に必ず実物で再確認）
 
@@ -33,7 +59,7 @@
   「関西イベントガイド公開データ（試作）」
   id `1oUuy1PvoQgNa5f1HoXqMHgLUfdPW_ctVNxyHih0cNbw`。
   サイトは開くたびにシートを読む。**コードの更新とデータの更新は別物**。
-- GAS本番: **kg-core 2026-12-27c**（詳細は AI-HANDOVER.md §5）。
+- GAS本番: **kg-core 2026-12-27d**（デプロイ157。詳細は AI-HANDOVER.md §5）。
   リポジトリ内の `kg-core-2026-12-18j.gs` は旧系譜（中身は25a）で、
   **貼り付け厳禁**。
 
@@ -118,6 +144,29 @@ UI/UX・GAS・掲載まで全般を担当できる。得意分野マトリクス
 複数案が出たら、実機確認・テスト・gate・副作用の有無で選ぶ。採用しなかった
 案も理由つきで記録する。行き詰まったら、記録済みの版数・コミット・GAS
 デプロイ番号へ戻るか、引き継ぎ文の型（AI-HANDOVER.md §9）で他AIへ渡す。
+
+## チャット切り替え（Museが劣化したら。詳細は AI-HANDOVER.md §10）
+
+Museは一つのチャットで完結できるが、長くなると劣化する（Kota、
+2026-12-27）。次の兆候が出たら、作業を進めずに切り替えを準備する。
+
+- 同じ修正を繰り返す、直したはずの不具合を再び作る
+- Kotaの指示を取り違える、指示にない作業を足す
+- 既存機能を新規として提案・実装しようとする
+- 版数・掲載状態・反映状態を誤認する
+- 未確認のものを完了として報告する
+
+兆候が出たら: ①進行中作業を安全な区切りで止める（公開・提出・
+デプロイの途中なら、その成否を実測してから止める）
+②`AI-WORKLOG.md` へ引き継ぎ記録を書く（型は同ファイルと
+AI-HANDOVER.md §10）③新しいチャットでは冒頭の「読む順序」から
+入り直す。引き継ぎを書かずに切り替えない。
+
+記憶ファイルとの分担: 運用ルールと現在の状態はリポジトリ
+（このファイル・AI-HANDOVER.md・AI-WORKLOG.md）が正本。
+Kotaの意向と経緯は Muse 側の記憶（MEMORY.md 等）が正本。
+食い違ったら、どちらも鵜呑みにせず実物（公開版・シート・GAS実測）を
+確認し、実物に合わせて文書を直す。
 
 ## 報告の作法
 
