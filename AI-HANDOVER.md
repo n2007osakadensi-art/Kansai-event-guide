@@ -4,7 +4,7 @@ Arena AI・Muse・Gemini・その他GitHubが触れるAIエージェントが、
 同じリポジトリを同時に更新しても壊れないための手順書。
 入口は `AGENTS.md`。ここは詳細版。
 
-最終更新: 2026-12-27（公開 v1295 / GAS kg-core 2026-12-27d・デプロイ158・12ファイル 時点）
+最終更新: 2026-12-27（公開 v1296 / GAS kg-core 2026-12-27d・デプロイ158・12ファイル 時点）
 運営者: Kota。スマホ対応版が正、スペース版はバックアップ。
 
 ---
@@ -277,12 +277,14 @@ GitHub Actions 案: `.github/workflows/prepublish-check.yml` を用意した。
 | 機能 | 所在 | 要点 |
 |---|---|---|
 | 反映待ち判定 | index.html `kgPendJudge` / `kgPendingStatus` / `mergePendingEvents` / `kgPendPrune` / `KGPendingReflected` | 判定は kgPendJudge 一本化（v1294）。4分類: 反映済み／未反映／対象消失（墓標確認時のみ消去）／判定不能（保持）。48時間棚卸しは主要項目一致が条件。消した項目は解決記録 `kg_trial_pending_resolved_v1` に理由・日時を残す |
-| 3段階読み込み | index.html `kgStageLoad` / `kgStageState` / `kgStageStatusText` | 直近（土日祝含む約2週間）→以降3ヶ月→アーカイブ。gviz日付範囲クエリ。全段階完了まで「掲載○件」と表示しない。控え保存は全段階完了時のみ。未取得段階を対象消失と判定しない。※`kgStage*` はステージガイド系と名前が混在するので注意 |
+| 3段階読み込み | index.html `kgStageLoad` / `kgStageState` / `kgStageStatusText` | 直近（土日祝含む約2週間）→以降3ヶ月→アーカイブ。gviz日付範囲クエリ。**全件保証とセット（2026-12-27 1,307件停止の対策、v1296）**: 段階失敗は最大2回再試行→次段階へ必ず進む、120秒停滞監視、全段階後に欠け・基準件数（開始時点で固定）の6割未満なら全件取得へフォールバック、表示例外で後続を止めない、アーカイブ24時間省略は控え1,000件以上＋実取得時刻のみ。全段階完了まで「掲載○件」と表示しない（部分は「取得済み○件」）。控え保存は全段階完了時のみ。未取得段階を対象消失と判定しない。保証機構の欠落は prepublish_check「全件読み込み完了検証」・functional smoke（loading-3stage）・stability gate（loading-stall）が機械で止める。※`kgStage*` はステージガイド系と名前が混在するので注意 |
 | 掲載キュー | index.html `kgQueueInboxCount`、localStorage `kg_intake_queue_v1` | URLを溜めて後で掲載、アカウント同期（v1293） |
 | 特集ページ | index.html 特集ページ節（「特集ページは専用データを持たず」コメント付近） | 掲載イベントからその場で集める。AIなし作成支援（v1293） |
-| Wiki / LP分離 | index.html `kgLp*`（LP）、Wikiは `#/wiki/event/<id>` | LPとWikiは別画面・別機能。メイン詳細は共通項目のみ、カテゴリ別項目はLP側。混ぜない |
+| Wiki / LP分離（Wikipedia風表示） | index.html `kgWiki*`（表示・記法・検証・差分・取込）、`kgWikiPageHTML` / `kgWikiHashFor`（`#/wiki/event/<id>`、`#/wiki/artist|venue|organizer/<名前>`）、`kgLp*`（LP、`kgLpHashFor`）、editor.js 項目追加節 | **現在力を入れて更新中（§7.2）**。LPとWikiは土台が同じでも別画面・別機能・別入口・別戻り先。メイン詳細は共通項目のみ、カテゴリ別項目はLP側。混ぜない。項目追加は通常フォーム・新規作成からも入れる |
 | 関西ステージガイド | index.html `kgStageDetailDef` / `kgStageTopTabs`、`#/stage` | 独立専門ページ。ドックと戻る導線を消さない |
 | 押し・巻き／現在の出番 | index.html 現在の出番・帯タイマー節（`.kg-band-timer`） | ボタン押下瞬間が基準。複数会場は会場帯ごとに現在・次・残り時間。会場ごとの押し巻きは未実装（後日） |
+| ランチャー（＋ボタン） | index.html `KG_FAB_ITEMS` / `kgFabItemsOn` / `kgFabMenuRender` / `closeAllSurfaces` / `kgSyncScrollLock`、メニュー開閉ハンドラ（`__kgFabNowPinned`） | **現在力を入れて更新中（§7.1）**。項目19種、設定で出し分け、管理者専用項目と未ログイン制限付き表示。他画面が開いていても閉じて切り替わる。メニュー自身のスクロールでは閉じない |
+| 複数タイムテーブル管理 | index.html `kgOpenTtCtl` / `renderTtControl` / `kgTtAssignLoad`、localStorage `kg_ttctl_assign_v1` / `kg_tt_slot_cfg_v1` | ランチャー項目 ttctl から管理画面内（admSheet）で開く。担当ステージ・会場のみ操作、検索して担当反映したものだけ表示・管理。詳細は変えず尺・調整は現在の出番表示だけに効く |
 | タイムテーブル貼り付け | editor.js `ttParsePasteText` / `ttMarkVenueHeadings` / `ttParseImportText` | 会場見出しをステージとして拾う。前半/後半小見出しは落とす。帯の中身は stages[].rows が正 |
 | チェックリスト | index.html チェックリスト節、`chkUiLoad` 等 | 日付タブ帯スライド、CSV書き出し/インポート |
 | 検索・サジェスト | index.html 検索節、`collectSuggestItems` / `applySuggestPick` | 入力文字列そのままが原則。辞書は内部マッチと候補提示のみ。サジェストは内部スクロール＋フォーカス維持（v1274） |
@@ -291,6 +293,78 @@ GitHub Actions 案: `.github/workflows/prepublish-check.yml` を用意した。
 | プロフィール編集 | profile-editor.js | アーティスト/会場/主催者 |
 | Service Worker | pwa-worker.js | CACHE_PREFIX + 版数。navigationはキャッシュ優先＋新版検出で復旧（v1262） |
 | URL分析・画像文字起こし | editor.js URL分析節、GAS imagefetch/oEmbed | GAS 27a以降が必要。og:image取得は管理者トークン必須 |
+
+### 7.1 ランチャー現行仕様（現在力を入れて更新中、2026-12-27 Kota）
+
+所在は index.html。項目定義 `KG_FAB_ITEMS`（19種: event / template / sched /
+prof / admin / calintake / holds / check / chklist / queue / curated /
+nowstart / urgent / ttctl / pending / search / history / store / settings）、
+出し分け `kgFabItemsOn`（設定 prefs.fabItems、管理者専用は admin:true、
+未ログインは search/history/store の制限付き表示）、描画 `kgFabMenuRender`、
+画面切り替え `closeAllSurfaces`、スクロールロック一元化 `kgSyncScrollLock`。
+
+- 開閉: ＋ボタンで開閉、外側タップ・Escape・画面遷移（hashchange）・
+  背景スクロールで閉じる。**メニュー自身のスクロールでは閉じない**
+  （2026-12-15、スクロールできず下の機能に届かなかった事故の対策）。
+  必要以上に開きっぱなしにしない。
+- 切り替え: 他画面が開いていても「開けない」ではなく、開いている画面を
+  正規の閉じ方で閉じて切り替わって開く（closeAllSurfaces。緊急のお知らせ
+  だけ詳細を残す）。画面が重なったまま残る状態を作らない。
+- 押し・巻き（nowstart）だけ例外: 同じ開き方の中で2回押すまで閉じない
+  （__kgFabNowPinned / __kgFabNowPressCount）。1回目は調整を即反映して
+  開いたまま、素早い2回目はオンタイム、数秒空けた2回目は再調整、その後閉じる。
+  対象なし・確認取消・例外・開始前は数えず開いたまま。対象は詳細モーダルと
+  LP表示中の両方から認識する（kgNowTargetEv）。複数ステージはステージごとに
+  1ボタン（data-now-stage）。押下後はメニュー全体を再描画せずボタンの文字だけ
+  更新し、スクロール位置と二度押しの着地点をずらさない。
+  押し・巻きの本体は window.kgNowPress。時刻入力ではなく押下瞬間が基準で、
+  前の出演者の押しは現在の終了時刻へ引き継ぎ、巻きは大きな空きが無ければ
+  オンタイムへ戻す。タイムテーブル時刻自体は書き換えない。
+- 複数タイムテーブル管理（ttctl）: kgOpenTtCtl → admSheet 内 renderTtControl。
+  担当は kg_ttctl_assign_v1、尺・調整は kg_tt_slot_cfg_v1、アカウント同期と
+  未送信保持・自動再送あり。自動表示せず検索して担当反映したものだけ表示・管理
+  （複数は並べて表示）。詳細データは変えず、管理側の尺・調整は現在の出番・
+  秒数タイマーだけに効く。未掲載イベントも手動作成・担当追加でき、貼り付けで
+  終了時間・尺・調整を仕込む。フォロー／推し／プランから直近1週間を担当追加。
+  会場ごとの押し・巻きは未実装（後日。現在の出番の複数会場表示は帯ごとに対応済み）。
+- 触るときの注意: ドック（下部ナビ）と戻る導線を消さない。ランチャー項目の
+  追加・削除は functional smoke の launcher-items inventory（19件）と
+  manifest を同時に更新する。390px実描画・スクロール到達・タップ対象は
+  実機未検証（smoke knownGap）で、コード確認だけで完了扱いにしない。
+
+### 7.2 Wikipedia風表示現行仕様（現在力を入れて更新中、2026-12-27 Kota）
+
+Wikipediaに負けないDBを目指す表示・更新の仕組み。所在は index.html の
+kgWiki* 群（記法解析 kgWikiParseSource、検証 kgWikiValidate、描画
+kgWikiRenderHTML、差分 kgWikiDiff、かんたん更新 kgWikiQuickProposal、
+取込 kgWikiParseImport / kgWikiImportDiff、プロフィール系 kgWiki*Profile*）、
+イベントWiki画面 kgWikiPageHTML / kgWikiHashFor、LP側 kgLp* 群、
+編集入口は editor.js 項目追加節と既存編集フォーム。
+
+- 分離が絶対条件: LPとWikiは土台（同じイベントデータ）が同じでも
+  別画面・別機能で、入口・ルート・内容・戻り先を分ける。
+  Wikiは `#/wiki/event/<id>` と `#/wiki/artist|venue|organizer/<名前>`、
+  LPは kgLpHashFor のイベントページ。Wiki画面には LP表示／詳細モーダルへの
+  別入口を置き、LPオフでもWiki入口は残す。戻り先ハッシュも分ける。
+- 項目の置き場所: メイン詳細は共通項目のみ、カテゴリ別項目はLP側
+  （カテゴリ別詳細）。Wikiは情報枠・見出し・内部リンク・カテゴリ・出典を
+  持つ百科事典形式。専用項目がある内容を説明文へ集約しない。
+- 項目追加: 通常フォーム・新規作成・LP編集の全経路から入れる
+  （editor.js「13b 項目追加（メイン共通・LPカテゴリ別）」）。
+  説明文の見出し行と専用欄は同期し、既存項目を勝手に消さない。
+- 編集は3方式（かんたん／項目／Wiki記法）で同じデータへ適用し、
+  差分プレビューと検証（必須項目、専用項目と説明文の重複、未知テンプレート、
+  リンク切れ）を通してから既存の保存・反映待ち経路へ流す。
+  ファイル取込もプレビュー・差分・検証・確認を経て、自動保存しない。
+- 索引・逆リンク: 会場・主催・カテゴリ軸の件数は allEvents から導出し、
+  0件の軸は隠す。詳細側の索引は設定で消せるがWiki/DB側は残る。
+- 表示の線引き: 出演本数・フォロワー数・評価などのランキング表示はしない
+  （不平等になるため。データはおすすめ組み立てにだけ使う）。
+- 触るときの注意: LP/Wiki/メイン詳細へ互いの項目・タブ・ドック挙動を
+  漏らさない。関西ステージガイド（#/stage）も独立ページで、ドックと
+  戻る導線を消さない。iPhone/PWA実描画（390px）、スキン組み合わせ、
+  狭いパネル、編集の実機操作、外部AIのWiki提出・読み戻しは未検証
+  （smoke wiki-notation-index-edit / category-field-split の knownGap）。
 
 触る前の注意:
 - スキン/カスタムCSSは対象面だけに効かせる。詳細モーダル幅は変更不可。

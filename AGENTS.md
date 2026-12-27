@@ -6,7 +6,7 @@
 詳細は AI-HANDOVER.md、運用の正本は `OPERATIONS.md`、掲載ルールは
 `guide-docs/external-ai-submission.md` ほか guide-docs/ 配下。
 
-最終更新: 2026-12-27（公開 v1295 / GAS kg-core 2026-12-27d・デプロイ158・12ファイル 時点）
+最終更新: 2026-12-27（公開 v1296 / GAS kg-core 2026-12-27d・デプロイ158・12ファイル 時点）
 
 ## 読む順序（新しいチャット・新しいAIはここから）
 
@@ -39,7 +39,7 @@ Museのチャットを切り替えた場合も、他のAIが引き継ぐ場合�
   `AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN`
   （exec URL はこの id の `/macros/s/.../exec`）。**新規デプロイは作らない**。
 - Muse側の作業ツリー: 現在の正は `~/workspace/guide-merge-v1293/`
-  （v1295＋引き継ぎ文書＋GAS差分控え）。
+  （v1296＋引き継ぎ文書＋GAS差分控え）。
   `~/workspace/guide-repo/`（v1274）と `~/workspace/guide-unified/` は
   **古いツリー**。そこから push しない。`guide-arena-v1288/` と
   `guide-v1293-package*/` は当時の控えで、作業土台にしない。
@@ -49,9 +49,9 @@ Museのチャットを切り替えた場合も、他のAIが引き継ぐ場合�
 - リポジトリ: `n2007osakadensi-art/Kansai-event-guide`、main ブランチ。
   push = GitHub Pages へ自動反映。公開URL:
   https://n2007osakadensi-art.github.io/Kansai-event-guide/
-- 公開版数: **v1295**（index.html `__kgShell='v1295'` /
-  pwa-worker.js `CACHE_PREFIX+'v1295'` / tools/pwa/shell.lock）。
-  版数はこの3か所＋外部JSの `?v=1295` が常に一致していなければならない。
+- 公開版数: **v1296**（index.html `__kgShell='v1296'` /
+  pwa-worker.js `CACHE_PREFIX+'v1296'` / tools/pwa/shell.lock）。
+  版数はこの3か所＋外部JSの `?v=1296` が常に一致していなければならない。
 - 本体は `index.html`（全部入り）。補助: `editor.js`（編集フォーム・
   タイムテーブル貼り付け）、`account.js`（ログイン・同期）、
   `profile-editor.js`、`pwa-worker.js`（Service Worker）。
@@ -90,6 +90,15 @@ Museのチャットを切り替えた場合も、他のAIが引き継ぐ場合�
    反映待ち、画像レーン等）。担当を分けてから始める（AI-HANDOVER.md §6）。
 8. **勝手な削除・統合・改名禁止**。重複の統合は証拠がある場合のみ。
    1部/2部・昼夜・店舗違い・延期前後は別公演として残す。
+9. **部分取得で全件表示を名乗らない／段階読み込みは全件保証とセット**
+   （2026-12-27、取得済み1,307件停止）。軽減のための段階読み込みでも、
+   最終的に全掲載イベントが確認できることが絶対条件。段階失敗・停滞時は
+   再試行→次段階→全件取得フォールバックまで必ず進み、「取得済み○件」の
+   まま止まる経路を作らない。部分件数を「掲載○件」と表示しない。
+   保証機構（proceed／再試行／120秒監視／全件フォールバック／基準件数固定／
+   アーカイブ省略条件／控え保存は完了時のみ）を外す変更は、
+   prepublish_check・functional smoke・stability gate が機械で止める。
+   ゲートを緩めて通すことは禁止。
 
 ## 公開前チェック（ワンコマンド）
 
@@ -97,7 +106,7 @@ Museのチャットを切り替えた場合も、他のAIが引き継ぐ場合�
 python3 tools/prepublish_check.py
 ```
 
-構文解析 → bump_shell --check → test_v592（JST）→ functional smoke →
+構文解析 → 全件読み込み完了検証 → test_v592（JST）→ functional smoke →
 stability gate の順に実行し、FAIL行をすべて表示する。
 既知の失敗（test_v592 の artists/readings 閾値1件、stability gate の
 既存FAIL）は切り分けて表示するが、**新規FAILがあれば公開しない**。
@@ -168,6 +177,12 @@ AI-HANDOVER.md §10）③新しいチャットでは冒頭の「読む順序」�
 Kotaの意向と経緯は Muse 側の記憶（MEMORY.md 等）が正本。
 食い違ったら、どちらも鵜呑みにせず実物（公開版・シート・GAS実測）を
 確認し、実物に合わせて文書を直す。
+
+## 現在力を入れて更新中（2026-12-27 Kota）
+
+**ランチャー**と**Wikipedia風の表示**に力を入れて更新中。仕様の詳細は
+AI-HANDOVER.md §7.1・§7.2。触るときは、ドックと戻る導線を消さない、
+LPとWikiを混在させない、実機未検証項目を完了扱いにしないこと。
 
 ## 報告の作法
 

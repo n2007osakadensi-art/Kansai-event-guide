@@ -269,6 +269,28 @@ if(process.argv.includes('--data')){
   metrics.originalSizeUrls=original;
   if(original>ob.originalSizeUrls) fail('image-original',`original-size image URLs in data ${original} > budget ${ob.originalSizeUrls} (display must downscale)`);
 }
+/* 全件読み込み保証 contract (2026-12-27 1,307件停止): staged loading
+   must never stop at a partial count. Stage failure/stall proceeds to the
+   next stage and finally falls back to full fetch; partial counts are
+   never the listing total; cache writes only on completion. Removing any
+   guard FAILs the gate (counts as a new FAIL, blocks publishing). */
+(function(){
+  const a=html.indexOf('function kgStageLoad(');
+  const b=html.indexOf('var kgLoadGen=0;',a);
+  const stage=(a>=0&&b>a)?html.slice(a,b):'';
+  metrics.stageLoadSlice=stage.length;
+  const guards=[
+    ['proceed-next-stage', stage.includes('function proceed(st)')&&stage.includes('runStage(st+1)')],
+    ['stage-retry', stage.includes('attempts[st]<2')],
+    ['stall-watchdog-120s', stage.includes('},120000);')],
+    ['full-fallback', stage.includes('fallbackFull(new Error')],
+    ['base-count-fixed', stage.includes('var baseCount=0;')&&stage.includes('baseCount*0.6')],
+    ['archive-skip-1000', stage.includes('kgStageData[3].length>=1000')],
+    ['cache-complete-only', stage.includes('evCachePut(kgStageUnion(),false)')],
+  ];
+  for(const [id,okv] of guards) if(!okv) fail('loading-stall',`staged-loading full-count guard missing: ${id} (partial-count stop can recur)`);
+})();
+
 const report={version:shell,metrics,warnings,failures};
 if(process.argv.includes('--json')) console.log(JSON.stringify(report,null,2));
 else{

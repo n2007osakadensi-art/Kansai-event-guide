@@ -4,7 +4,8 @@
 使い方: python3 tools/prepublish_check.py [--quick]
   --quick: test_v592 を省略（構文・版数・smoke・gate のみ）
 
-順序: 版数整合 -> bump_shell --check -> 構文解析 -> test_v592(JST)
+順序: 版数整合 -> bump_shell --check -> 構文解析 -> 全件読み込み完了検証
+      -> test_v592(JST)
       -> functional smoke -> stability gate
 FAIL行はすべて表示する。既知の失敗は切り分けて表示するが、
 新規FAILがあれば終了コード1。公開判断は人間/AIがFAIL全行を読んで行う。
@@ -51,7 +52,7 @@ def main():
             head = open(os.path.join(ROOT, f), encoding="utf-8", errors="ignore").read(200)
             m = re.search(r"// version: (\S+ \S+)", head)
             print(f"GAS控え {f}: {m.group(1) if m else '版数不明'}")
-    print("注意: kg-core-2026-12-18j.gs は旧系譜（25a）。貼り付け厳禁。本番は27c。")
+    print("注意: kg-core-2026-12-18j.gs は旧系譜（25a）。貼り付け厳禁。本番は27d・デプロイ158。")
 
     # 2. bump_shell --check
     rc, _ = run("bump_shell --check", ["python3", "tools/pwa/bump_shell.py", "--check"])
@@ -68,6 +69,34 @@ def main():
         "console.log(bad?('PARSE FAIL '+bad):'PARSE OK');process.exit(bad?1:0)"])
     if rc != 0:
         problems.append("構文解析失敗（公開禁止）")
+
+    # 3.5 全件読み込み完了検証（2026-12-27 1,307件停止の再発防止）
+    # 段階読み込みは全件保証とセット。保証機構のどれかが欠けたら公開禁止。
+    print("\n=== 全件読み込み完了検証 ===")
+    a = html.find("function kgStageLoad(")
+    b = html.find("var kgLoadGen=0;", a)
+    stage = html[a:b] if a >= 0 and b > a else ""
+    tests_src = open(os.path.join(ROOT, "test_v592.js"), encoding="utf-8").read()
+    checks = [
+        ("kgStageLoad 本体", bool(stage)),
+        ("段階失敗でも次段階へ進む proceed", "function proceed(st)" in stage and "runStage(st+1)" in stage),
+        ("段階ごとの再試行（最大2回）", "attempts[st]<2" in stage),
+        ("停滞監視タイマー120秒", "},120000);" in stage and "段階取得が停滞" in stage),
+        ("欠けたら全件取得へフォールバック", "fallbackFull(new Error" in stage and "全件取得へ切り替え中" in stage),
+        ("全件判定の基準件数を開始時点で固定", "var baseCount=0;" in stage and "baseCount*0.6" in stage),
+        ("アーカイブ省略は控え1,000件以上のみ", "kgStageData[3].length>=1000" in stage),
+        ("控え保存は全段階完了時のみ", "evCachePut(kgStageUnion(),false)" in stage and "kgStageState.complete" in stage),
+        ("表示例外で後続段階を止めない", "表示側の例外で後続段階を止めない" in stage),
+        ("部分件数を掲載総数と表示しないテスト", "v1295 partial count not listing total" in tests_src),
+        ("段階2失敗→全件フォールバックテスト", "stage guarantee stage2 fail falls back" in tests_src),
+        ("段階3失敗→全件フォールバックテスト", "stage guarantee stage3 fail falls back" in tests_src),
+        ("全段階失敗→全件フォールバックテスト", "stage guarantee all fail falls back" in tests_src),
+        ("全段階成功→完了テスト", "stage guarantee all complete" in tests_src),
+    ]
+    for label, okv in checks:
+        print(("OK: " if okv else "NG: ") + label)
+        if not okv:
+            problems.append("全件読み込み完了検証 NG: " + label + "（部分取得で止まる経路が復活している可能性。公開禁止）")
 
     # 4. test_v592 (JST)
     if not QUICK:
