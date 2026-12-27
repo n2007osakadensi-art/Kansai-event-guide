@@ -3593,7 +3593,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1309';
+  window.__kgShell='v1311';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -20044,6 +20044,7 @@ function kgPendResolvedAdd(entries){
     var p=e.p||e;
     return {at:now, kind:p.kind||"", title:(p.ev&&p.ev.title)||"", date:(p.ev&&p.ev.date)||"",
       venue:(p.ev&&p.ev.venue)||"", targetId:p.targetId?String(p.targetId):"",
+      key:(function(){ try{ return (typeof kgPendKey==="function")?kgPendKey(p):""; }catch(_){ return ""; } })(),
       submissionId:(p.payload&&p.payload.submissionId)||"", reason:e.reason||"反映済み"};
   });
   try{ localStorage.setItem(LS_PEND_RESOLVED, JSON.stringify(add.concat(kgPendResolvedLoad()).slice(0,100))); }catch(err){}
@@ -20271,7 +20272,7 @@ function kgPendPrune(){
   if(!allPend.length) return 0;
   var src=lastSheetEvents||[];
   if(src.length<=100) return 0;
-  var now=Date.now(), remain=[], resolvedEntries=[];
+  var now=Date.now(), remain=[], resolvedEntries=[], verdictChanged=false;
   allPend.forEach(function(p){
     if(!p || !p.ev || !p.ts || (now-p.ts)>PENDING_TTL_MS){
       if(p && p.ev) resolvedEntries.push({p:p,reason:"保存期限（30日）切れのため一覧から外しました"});
@@ -20282,10 +20283,20 @@ function kgPendPrune(){
     }
     var j=kgPendJudge(p, src);
     if(j.remove){ resolvedEntries.push({p:p,reason:j.resolvedReason||j.reason}); return; }
+    /* 判定結果を項目へ刻んで同期する（2026-12-28）: 端末ごとに
+       取得段階・キャッシュが違い「反映されたか分からないまま残る」
+       ため、判定分類・理由・判定時刻を他端末でも同じに見せる */
+    var lj=p.lastJudge||{};
+    if(lj.cat!==j.cat || lj.label!==j.label || lj.reason!==j.reason){
+      p.lastJudge={cat:j.cat,label:j.label,reason:j.reason,diff:j.diff||[],at:now,
+        dataAt:(typeof window!=="undefined"&&window.__kgDataAt)||0,
+        complete:!!(typeof kgStageState!=="undefined"&&kgStageState&&kgStageState.complete)};
+      verdictChanged=true;
+    }
     remain.push(p);
   });
   var removedN=allPend.length-remain.length;
-  if(!removedN) return 0;
+  if(!removedN && !verdictChanged) return 0;
   kgPendResolvedAdd(resolvedEntries);
   savePendings(remain);
   window.dispatchEvent(new CustomEvent("kg:pending-change"));
@@ -20300,11 +20311,12 @@ function kgPendingRender(body){
   var hiddenN=remainPend.filter(function(p){ return p&&p.listHidden; }).length;
   var syncSt=kgPendSyncLoad();
   var syncFmt=function(t){ if(!t) return "記録なし"; var sd=new Date(t); return (sd.getMonth()+1)+"/"+sd.getDate()+" "+("0"+sd.getHours()).slice(-2)+":"+("0"+sd.getMinutes()).slice(-2); };
-  var syncHtml=(typeof kgPendIsAdmin==="function" && kgPendIsAdmin())
-    ? (syncSt.lastError && (!syncSt.lastOkAt || (syncSt.lastErrorAt||0)>syncSt.lastOkAt)
+  var syncEligible=(typeof kgPendSyncEligible==="function")?kgPendSyncEligible():false;
+  var syncHtml=!syncEligible
+    ? '<p style="color:#b26a00;font-size:12.5px;margin:0 0 6px">このブラウザは未ログインのため、反映待ちはこの端末内だけにあります。管理者アカウントでログインすると端末・ブラウザ間で一覧と判定が一致します</p>'
+    : (syncSt.lastError && (!syncSt.lastOkAt || (syncSt.lastErrorAt||0)>syncSt.lastOkAt)
         ? '<p style="color:#b92b37;font-size:12.5px;margin:0 0 6px">反映待ちの同期が止まっています（最終同期 '+syncFmt(syncSt.lastOkAt)+'／失敗 '+syncFmt(syncSt.lastErrorAt)+'：'+esc(syncSt.lastError)+'）。端末間で一覧が食い違う場合があります</p>'
-        : '<p style="color:var(--muted);font-size:12.5px;margin:0 0 6px">反映待ちの最終同期：'+syncFmt(syncSt.lastOkAt)+'</p>')
-    : "";
+        : '<p style="color:var(--muted);font-size:12.5px;margin:0 0 6px">反映待ちの最終同期：'+syncFmt(syncSt.lastOkAt)+'（端末・ブラウザ間で共有）</p>');
   var list=remainPend.filter(function(p){ return !(p&&p.listHidden); }).slice().reverse();
   var h='<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><strong style="flex:1">反映待ち（'+list.length+'件）</strong>'
     +'<button type="button" data-pend-refresh style="min-height:36px">今すぐ確認</button></div>'
@@ -20313,12 +20325,17 @@ function kgPendingRender(body){
     +(!dataReady? '<p style="color:#b26a00;font-size:12.5px;margin:0 0 6px">データ読み込み中のため判定は保留しています</p>' : "")
     +(hiddenN? '<p style="color:var(--muted);font-size:12.5px;margin:0 0 6px">一覧から隠した反映待ち '+hiddenN+'件は、画像・タイムテーブルなどの仮表示を保ったまま正式反映を待っています</p>' : "");
   if(!list.length) h+='<p style="color:var(--muted);line-height:1.7">反映待ちの送信はありません。送信したものがガイドへ反映されると、ここから消えます。</p>';
+  var catCounts={done:prunedN,unreflected:0,gone:0,unknown:0};
+  list.forEach(function(p){ var c=kgPendingStatus(p).cat; if(catCounts[c]!=null) catCounts[c]++; });
+  if(list.length||prunedN) h+='<p style="font-size:12.5px;font-weight:700;margin:0 0 6px">判定内訳：反映済み '+catCounts.done+'件／未反映 '+catCounts.unreflected+'件／対象消失 '+catCounts.gone+'件／判定不能 '+catCounts.unknown+'件</p>';
   list.forEach(function(p){
     var st=kgPendingStatus(p); var done=!!st.remove;
+    var catWord=st.cat==="done"?"反映済み":st.cat==="gone"?"対象消失":st.cat==="unknown"?"判定不能（確認中）":"未反映";
     var d=new Date(p.ts||0);
     h+='<div style="border-top:1px solid var(--line,#ddd);padding:8px 0">'
       +'<div style="font-size:13.5px;font-weight:700">'+esc((p.kind==="edit"?"修正：":p.kind==="delete"?"削除：":p.kind==="nextEvent"?"次回登録：":p.kind==="duplicateDates"?"日程複製：":p.kind==="splitDays"?"日別分割：":"新規：")+((p.ev&&p.ev.title)||""))+(p.sendState==="failed"?'（未達・自動再送対象）':p.sendState==="sending"?'（送信中）':'')+'</div>'
-      +'<div style="font-size:12.5px;font-weight:700;color:'+(p.sendState==="failed"?"#b92b37":p.sendState==="sending"?"#555":"#b26a00")+'">状態：'+(p.sendState==="failed"?"未達（自動再送対象・内容保持中）":p.sendState==="sending"?"送信中":st.state==="done"?"反映確認済み":"受付済み・シート未確認")+'</div>'
+      +'<div style="font-size:12.5px;font-weight:700;color:'+(st.cat==="done"?"#1a7f37":st.cat==="gone"?"#b92b37":st.cat==="unknown"?"#555":"#b26a00")+'">判定：'+catWord+(p.sendState==="failed"?"／送信未達（自動再送対象・内容保持中）":p.sendState==="sending"?"／送信中":"")+'</div>'
+      +((p.lastJudge&&p.lastJudge.at)? '<div style="font-size:12px;color:var(--muted);margin-top:2px">判定時刻：'+syncFmt(p.lastJudge.at)+(p.lastJudge.complete?"（全件取得後の判定）":"（取得途中の判定・完了後に再判定）")+'</div>' : '')
       +'<div style="font-size:12.5px;color:var(--muted)">'+esc((p.ev&&p.ev.date)||"")+' '+esc((p.ev&&p.ev.venue)||"")+'／送信 '+(d.getMonth()+1)+'/'+d.getDate()+' '+("0"+d.getHours()).slice(-2)+':'+("0"+d.getMinutes()).slice(-2)+'</div>'
       +'<div style="font-size:12px;color:var(--muted);margin-top:2px">'+esc(st.reason)+'</div>'
       +'<div style="font-size:12px;color:var(--muted);margin-top:2px">次：'+esc(st.next)+'</div>'
@@ -20372,7 +20389,7 @@ function kgPendingRender(body){
   h+='<p style="font-size:12px;color:var(--muted);line-height:1.6">「一覧から隠す」は反映待ち一覧から外すだけで、画像・タイムテーブルなどの更新は仮表示のまま残ります。「仮表示も取り消す」と正式反映前の更新は見えなくなり、シート側の現在の内容に戻ります。どちらも受付へ送った内容そのものは取り消せません。</p>';
   body.innerHTML=h;
   var rb=body.querySelector("[data-pend-refresh]");
-  if(rb) rb.onclick=function(){ rb.disabled=true; rb.textContent="確認中…"; var beforeAt=window.__kgDataAt||0; try{ startNetworkLoad(true); }catch(e){}
+  if(rb) rb.onclick=function(){ rb.disabled=true; rb.textContent="確認中…"; var beforeAt=window.__kgDataAt||0; try{ startNetworkLoad(true); }catch(e){} try{ if(window.kgPendPullNow) window.kgPendPullNow(); }catch(e){}
     /* 固定5秒で描き直すと取得完了前の古い判定を見せていた。新しいデータが
        届くまで（最大約25秒）待ってから描き直す */
     var tries=0; var iv=setInterval(function(){ tries++; if((window.__kgDataAt||0)>beforeAt || tries>=25){ clearInterval(iv); if(body.isConnected) kgPendingRender(body); } },1000); };
@@ -20420,6 +20437,7 @@ function kgPendingRender(body){
   }
 }
 window.kgOpenPending=function(){
+  try{ if(window.kgPendPullNow) window.kgPendPullNow(); }catch(e){}
   if(kgPanelModeOn() && kgPanelOpen({kind:"pending",title:"反映待ち"})) return;
   var old=document.getElementById("kgPendingSheet"); if(old){ old.style.zIndex=190; kgPendingRender(old.querySelector("#kgPendingBody")); return; }
   var sh=document.createElement("div"); sh.id="kgPendingSheet";
@@ -20701,7 +20719,7 @@ function kgPendWatch(){
 window.addEventListener("kg:pending-change", function(){ window.kgIdle(kgPendWatch,300,{key:"pending-watch",priority:24}); window.kgIdle(function(){ kgPendPrune(); kgDraftSweepStale(); },9000,{key:"pending-prune",priority:23}); });
 window.kgIdle(kgPendWatch,3000,{key:"pending-watch",priority:24});
 /* 起動時・復帰時・オンライン復帰時に古い反映待ちをシートで再確認する */
-function kgPendRecheck(){ if(!loadPendings().length || document.hidden || !navigator.onLine) return; try{ startNetworkLoad(true); }catch(e){} window.kgIdle(function(){ kgPendAutoResend(); kgPendWatch(); },4000,{key:"pending-resend",priority:24}); window.kgIdle(function(){ kgPendPrune(); kgDraftSweepStale(); },12000,{key:"pending-prune",priority:23}); }
+function kgPendRecheck(){ if(document.hidden || !navigator.onLine) return; try{ if(window.kgPendPullNow) window.kgPendPullNow(); }catch(e){} if(!loadPendings().length) return; try{ startNetworkLoad(true); }catch(e){} window.kgIdle(function(){ kgPendAutoResend(); kgPendWatch(); },4000,{key:"pending-resend",priority:24}); window.kgIdle(function(){ kgPendPrune(); kgDraftSweepStale(); },12000,{key:"pending-prune",priority:23}); }
 document.addEventListener("visibilitychange", function(){ if(!document.hidden) window.kgIdle(kgPendRecheck,900,{key:"pending-recheck",priority:22}); });
 window.addEventListener("online", function(){ window.kgIdle(kgPendRecheck,500,{key:"pending-recheck",priority:22}); });
 window.addEventListener("pageshow", function(){ window.kgIdle(kgPendRecheck,900,{key:"pending-recheck",priority:22}); });
@@ -25125,6 +25143,15 @@ function savePendings(list){
    （2026-12-11 Kota指示。端末ごとの反映待ちが多重・未反映の原因） */
 var kgPendSyncBusy=false, kgPendPushTimer=null, kgPendPushQueued=false;
 function kgPendIsAdmin(){ try{ return localStorage.getItem('kg_admin_mode_v1')==='1'; }catch(e){ return false; } }
+/* 同期対象（2026-12-28）: 従来は管理者フラグのあるブラウザだけで
+   同期し、同じアカウントでもフラグの無いブラウザ・PWAでは一覧が
+   端末内に残って食い違った。ログイン済み（会員セッション／アカウント
+   印）でも共有一覧を取得・統合する。書き込みは取得・統合後の
+   一覧だけを送るため、古い端末が他端末分を消す経路は作らない */
+function kgPendSyncEligible(){
+  try{ return kgPendIsAdmin() || !!localStorage.getItem('kg_member_session_v2') || !!localStorage.getItem('kg_account_selected_user_v1'); }catch(e){ return false; }
+}
+var kgPendPulledOkAt=0;
 /* GAS 20h: pendset/pendget は管理者認証必須。管理者IDトークンを付ける
    （旧GASでは無視される）。取得できない時は付けずに従来どおり送る */
 async function kgPendAdminToken(){ try{ if(typeof window.kgCurrentIdToken==="function") return (await window.kgCurrentIdToken())||""; }catch(e){} return ""; }
@@ -25151,13 +25178,17 @@ function kgPendTrimForSync_(p){
 function kgPendPayload(list){ return {v:2, list:(list||[]).map(kgPendTrimForSync_), deleted:kgPendDeletedLoad()}; }
 var kgPendPushBusy=false, kgPendPushAgain=false;
 function kgPendPush(list){
-  if(!kgPendIsAdmin()) return;
+  if(!kgPendSyncEligible()) return;
   if(kgPendSyncBusy){ kgPendPushQueued=true; return; }
   clearTimeout(kgPendPushTimer);
   kgPendPushTimer=setTimeout(function(){
     /* 送信を直列化する（古い一覧の送信が後から届いて、反映済みで消えた
        項目をサーバー側へ復活させる経路の防止）。keepaliveでタブ終了時も送る */
     if(kgPendPushBusy){ kgPendPushAgain=true; return; }
+    /* 最終取得から60秒以上経っていたら、先に共有一覧を取得・統合して
+       から書く（古い一覧の上書きで他端末の反映待ち・解決を消さない）。
+       統合結果が共有側と違えば kgPendPull 側が書き戻す */
+    if(Date.now()-kgPendPulledOkAt>60000 && !kgPendSyncBusy && !document.hidden){ kgPendPushQueued=true; kgPendPull(); return; }
     kgPendPushBusy=true;
     var done=function(){ kgPendPushBusy=false; if(kgPendPushAgain){ kgPendPushAgain=false; kgPendPush(loadPendings()); } };
     kgPendAdminToken().then(function(tok){
@@ -25180,7 +25211,7 @@ function kgPendPush(list){
 }
 function kgPendPull(){
   if(typeof kgInPanelFrame==="function" && kgInPanelFrame()) return;
-  if(!kgPendIsAdmin() || kgPendSyncBusy || document.hidden) return;
+  if(!kgPendSyncEligible() || kgPendSyncBusy || document.hidden) return;
   kgPendSyncBusy=true;
   kgPendAdminToken().then(function(tok){
     var body={op:"pendget"}; if(tok) body.idToken=tok;
@@ -25189,6 +25220,7 @@ function kgPendPull(){
     .then(function(r){ if(!r.ok) throw new Error("pendget HTTP "+r.status); return r.json(); })
     .then(function(j){
       kgPendSyncBusy=false;
+      kgPendPulledOkAt=Date.now();
       kgPendSyncNote(true);
       var remoteRaw=j?j.value:null;
       var remote=Array.isArray(remoteRaw)?remoteRaw:((remoteRaw&&Array.isArray(remoteRaw.list))?remoteRaw.list:[]);
@@ -25196,6 +25228,15 @@ function kgPendPull(){
       var del=kgPendDeletedSave(kgPendDeletedLoad().concat(remoteDel));
       var delKeys={}; del.forEach(function(d){ delKeys[d.k]=1; });
       var local=loadPendings();
+      /* 他端末で解決済み（墓標）になった分は、この端末でも
+         「最近解決した項目」へ理由つきで残す。解決記録自体は
+         端末内保存のため、これが無いと消えた理由が分からなかった */
+      var resolvedFromRemote=local.filter(function(p){ return p && delKeys[kgPendKey(p)]; });
+      if(resolvedFromRemote.length && typeof kgPendResolvedAdd==="function"){
+        var already={}; kgPendResolvedLoad().forEach(function(r){ if(r.key) already[r.key]=1; if(r.submissionId) already["sub|"+r.submissionId]=1; });
+        var fresh=resolvedFromRemote.filter(function(p){ return !already[kgPendKey(p)]; });
+        if(fresh.length) kgPendResolvedAdd(fresh.map(function(p){ return {p:p,reason:"他端末で反映確認済み（同期で解決）"}; }));
+      }
       var seen={}, merged=[];
       local.concat(remote).forEach(function(p){
         if(!p || !p.ts) return;
@@ -25204,10 +25245,19 @@ function kgPendPull(){
         if(seen[k]!=null){
           var cur=merged[seen[k]];
           /* 新しい状態（送信状態・再送回数・隠す操作）を優先する。
-             古い端末の未達状態で上書きされると再送・表示が巻き戻る */
+             古い端末の未達状態で上書きされると再送・表示が巻き戻る。
+             判定記録（lastJudge）は本体の新旧と別に新しい方を残す */
           var pAt=Math.max(p.updatedAt||0,p.listHiddenAt||0,p.lastResendAt||0);
           var cAt=Math.max(cur.updatedAt||0,cur.listHiddenAt||0,cur.lastResendAt||0);
-          if(pAt>cAt) merged[seen[k]]=p;
+          var base=(pAt>cAt)?p:cur, other=(pAt>cAt)?cur:p;
+          var out={}; Object.keys(base).forEach(function(kk){ out[kk]=base[kk]; });
+          var ljB=base.lastJudge||{}, ljO=other.lastJudge||{};
+          if((ljO.at||0)>(ljB.at||0)) out.lastJudge=other.lastJudge;
+          if((other.listHiddenAt||0)>(base.listHiddenAt||0)){ out.listHidden=other.listHidden; out.listHiddenAt=other.listHiddenAt; }
+          var rids={}; (base.resultIds||[]).concat(other.resultIds||[]).forEach(function(x){ if(x!=null&&String(x)) rids[String(x)]=1; });
+          if(Object.keys(rids).length) out.resultIds=Object.keys(rids);
+          out.resendCount=Math.max(base.resendCount||0,other.resendCount||0);
+          merged[seen[k]]=out;
           return;
         }
         seen[k]=merged.length; merged.push(p);
@@ -25224,6 +25274,7 @@ function kgPendPull(){
     }).catch(function(e){ kgPendSyncBusy=false; kgPendSyncNote(false,(e&&e.message)||"pendget 通信失敗"); if(kgPendPushQueued){ kgPendPushQueued=false; kgPendPush(loadPendings()); } });
 }
 window.kgSavePendings=savePendings; window.kgPendPushNow=function(){ kgPendPush(loadPendings()); };
+window.kgPendPullNow=function(){ kgPendPull(); };
 /* LP編集・詳細削除も送信前に反映待ちへ保持する（2026-12-21）:
    通常編集だけ送信箱があり、LP保存は応答不明・失敗で内容が消えた。
    同じ対象の古い修正は置き換え、再送用payloadをそのまま残す */
@@ -37712,7 +37763,7 @@ function closeProfSheet(){
    データは assets/street-programs.json（名簿の正本はメイン側の調査ファイル）。
    アーティスト行のタップは既存のアーティストページ解決（openDirDetail）に乗せる */
 var streetData=null, streetProgId="music-busker-in-umekita", streetLoading=null;
-var streetQuery="", streetFilter="all";
+var streetQuery="", streetFilter="all", streetShowPast=false;
 var streetRt=null, streetRtKey="";
 function openStreet(){
   var ov=document.getElementById("streetOverlay"); if(ov) ov.classList.add("open");
@@ -37893,11 +37944,33 @@ function streetSoonRows(cur){
   });
   return Object.keys(byId).map(function(k){ return byId[k]; }).sort(function(x,y){ return x.pe.date<y.pe.date?-1:x.pe.date>y.pe.date?1:0; });
 }
-function streetSoonHTML(cur){
-  var rows=streetSoonRows(cur);
-  if(!rows.length) return "";
-  var h='<h3 class="st-sec">このプログラムの直近の公演</h3>';
-  h+=rows.slice(0,8).map(function(r){
+/* 終了した公演（アーカイブ）: 名簿JSONの programEvents（過去分）と、
+   端末の最新ガイドデータでプログラム名に当たる終了イベントを合わせる。
+   専用ページでも終わった公演を見られるようにする（2026-12-28 Kota確認） */
+function streetPastRows(cur){
+  var today=todayStr(); var byId={};
+  (cur.artists||[]).forEach(function(a){
+    (a.programEvents||[]).forEach(function(pe){
+      if(pe.date && pe.date<today){
+        if(!byId[pe.id]) byId[pe.id]={pe:pe, names:[]};
+        if(byId[pe.id].names.indexOf(a.name)<0) byId[pe.id].names.push(a.name);
+      }
+    });
+  });
+  var kw = cur.id==="music-busker-in-umekita" ? "MUSIC BUSKER"
+    : cur.id==="kobe-machinaka-performance" ? "まちなかパフォーマンス"
+    : cur.id==="kyoto-mic-project" ? "KYOTO MIC" : "";
+  if(kw){
+    allEvents.forEach(function(ev){
+      if(!ev.date || ev.date>=today || byId[ev.id]) return;
+      var hay=String(ev.title||"")+" "+String(ev.organizerName||ev.organizer||"");
+      if(hay.indexOf(kw)>=0) byId[ev.id]={pe:{id:ev.id,date:ev.date,title:ev.title}, names:[]};
+    });
+  }
+  return Object.keys(byId).map(function(k){ return byId[k]; }).sort(function(x,y){ return x.pe.date<y.pe.date?1:x.pe.date>y.pe.date?-1:0; });
+}
+function streetEventRowsHTML(rows, limit){
+  return rows.slice(0,limit).map(function(r){
     var ev=allEvents.find(function(x){ return String(x.id)===String(r.pe.id); }) || null;
     var img=ev? (eventImageList(ev)[0]||"") : "";
     var inner='<span class="st-date">'+esc(fmtDate(r.pe.date))+'</span>'
@@ -37907,7 +37980,24 @@ function streetSoonHTML(cur){
       +'<span class="st-go">›</span>';
     return ev? '<button type="button" class="st-soon-row" data-street-ev="'+esc(String(r.pe.id))+'">'+inner+'</button>' : '<div class="st-soon-row plain">'+inner+'</div>';
   }).join("");
-  if(rows.length>8) h+='<p class="st-more">ほか '+(rows.length-8)+' 件の公演は、各アーティストのカードとページで見られます</p>';
+}
+function streetSoonHTML(cur){
+  var rows=streetSoonRows(cur);
+  var past=streetPastRows(cur);
+  var h="";
+  if(rows.length){
+    h+='<h3 class="st-sec">このプログラムの直近の公演</h3>';
+    h+=streetEventRowsHTML(rows,8);
+    if(rows.length>8) h+='<p class="st-more">ほか '+(rows.length-8)+' 件の公演は、各アーティストのカードとページで見られます</p>';
+  }
+  if(past.length){
+    h+='<h3 class="st-sec">終わった公演（アーカイブ） '+past.length+'件</h3>';
+    h+='<button type="button" class="street-fchip'+(streetShowPast?" on":"")+'" data-street-past="1" aria-pressed="'+streetShowPast+'">終了したイベントも表示'+(streetShowPast?"（ON）":"（OFF）")+'</button>';
+    if(streetShowPast){
+      h+=streetEventRowsHTML(past,30);
+      if(past.length>30) h+='<p class="st-more">ほか '+(past.length-30)+' 件の終わった公演は、各アーティストのページと検索（終了したイベントも表示）で見られます</p>';
+    }
+  }
   return h;
 }
 function streetCardHTML(a, r){
@@ -37996,7 +38086,8 @@ document.addEventListener("click", function(e){
   var sev2=e.target.closest("[data-season-ev]"); if(sev2){ var evid2=sev2.getAttribute("data-season-ev"); closeSeason(); var evy=seasonEvById(evid2); if(evy) openModal(evy); return; }
   if(e.target.closest("[data-season-to-xmas]")){ closeSeason(); view="christmas"; render(); window.scrollTo({top:0,behavior:"smooth"}); return; }
   if(e.target.closest("[data-close-street]")){ closeStreet(); return; }
-  var sp=e.target.closest("[data-street-prog]"); if(sp){ streetProgId=sp.getAttribute("data-street-prog"); streetQuery=""; streetFilter="all"; streetRt=null; renderStreet(); var sc=document.querySelector("#streetOverlay .page-scroll"); if(sc) sc.scrollTop=0; return; }
+  var sp=e.target.closest("[data-street-prog]"); if(sp){ streetProgId=sp.getAttribute("data-street-prog"); streetQuery=""; streetFilter="all"; streetShowPast=false; streetRt=null; renderStreet(); var sc=document.querySelector("#streetOverlay .page-scroll"); if(sc) sc.scrollTop=0; return; }
+  var spt=e.target.closest("[data-street-past]"); if(spt){ streetShowPast=!streetShowPast; renderStreet(); return; }
   var sf=e.target.closest("[data-street-filter]"); if(sf){ streetFilter=sf.getAttribute("data-street-filter"); document.querySelectorAll("[data-street-filter]").forEach(function(b){ b.classList.toggle("on", b===sf); }); var curF=streetCurrentProg(); var LF=document.getElementById("streetList"); if(LF && curF) LF.innerHTML=streetListHTML(curF); return; }
   var sev=e.target.closest("[data-street-ev]"); if(sev){ var evid=sev.getAttribute("data-street-ev"); closeStreet(); var evx=allEvents.find(function(x){ return String(x.id)===evid; }); if(evx) openModal(evx); return; }
   var sa=e.target.closest("[data-street-artist]"); if(sa){ var nm=sa.getAttribute("data-street-artist"); var rn=(typeof resolveArtistName==="function")? (resolveArtistName(nm)||nm) : nm; closeStreet(); openDirDetail("artist", rn); return; }
@@ -46273,8 +46364,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1309"></script>
-<script src="editor-config.js?v=1309"></script>
+<script src="account.js?v=1311"></script>
+<script src="editor-config.js?v=1311"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -46320,10 +46411,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1309"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1311"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1309"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1311"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
