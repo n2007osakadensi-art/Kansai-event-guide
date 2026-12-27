@@ -3593,7 +3593,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1307';
+  window.__kgShell='v1308';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -8976,7 +8976,7 @@ function dictWords(name){
     /* 辞書の正式名が接頭辞になる名前（例: 辞書「SO.ON project」→ 出演者「SO.ON project OSAKA」）も、
        空白区切りの接頭辞一致に限って同じ語集合を使う */
     Object.keys(dictByName).forEach(function(k){
-      if(k.length>=4 && name.length>k.length && name.indexOf(k)===0 && /[\s　]/.test(name.charAt(k.length))){
+      if(k.length>=4 && name.length>k.length && name.indexOf(k)===0 && /[\s　：:／\/（(【・\-—]/.test(name.charAt(k.length))){
         dictByName[k].forEach(function(w){ if(ws.indexOf(w)<0) ws.push(w); });
       }
     });
@@ -9461,6 +9461,7 @@ function searchHayOwn(ev){
   tagsOf(ev).forEach(function(t){ parts.push(t.tag); });
   var tdw=hayDictWords(ev.title); if(tdw.length) parts.push(tdw.join(" "));
   var vdw=hayDictWords(ev.venue); if(vdw.length) parts.push(vdw.join(" "));
+  var odw=hayDictWords(ev.organizerName); if(odw.length) parts.push(odw.join(" "));
   venueVariants(ev.venue).forEach(function(vv){ if(vv!==ev.venue) parts.push(vv); });
   var vp=venueProfileFor(ev.venue);
   if(vp){
@@ -9591,7 +9592,7 @@ function resolveQueryName(raw){
   return hits[0];
 }
 function resolveQueryNameCached(raw){
-  var key=String(raw||"")+"|"+allEvents.length+"|"+detailsState;
+  var key=String(raw||"")+"|"+allEvents.length+"|"+detailsState+"|"+dictDataVer+"|"+profGen;
   if(qresCache.key===key) return qresCache.res;
   var r=resolveQueryName(raw);
   qresCache={key:key, res:r};
@@ -26587,7 +26588,8 @@ function collectSuggestItems(text){
       return {name:v, nameNorm:normSearch(v), forms:forms};
     });
     var titlesIdx=Object.keys(tMap).map(function(t){
-      return {title:t, norm:normSearch(t), stat:tMap[t]};
+      var forms=[normSearch(t)]; dictWords(t).forEach(function(w){ forms.push(normSearch(w)); });
+      return {title:t, norm:forms.join(" "), stat:tMap[t]};
     });
     collectSuggestItems._idx={artists:artistsIdx, venues:venuesIdx, titles:titlesIdx};
     collectSuggestItems._idxSrc=allEvents; collectSuggestItems._idxLen=allEvents.length; collectSuggestItems._idxProf=_sugProf; collectSuggestItems._idxDict=_sugDict;
@@ -26782,8 +26784,9 @@ function kgScheduleSearchRender(force){
   var interval=force? 0 : Math.min(900, Math.max(90, Math.round(kgSearchRenderMs*1.5)));
   var wait=Math.max(0, interval-(Date.now()-kgSearchLastRender));
   clearTimeout(searchRenderTimer);
+  var runDone=false;
   var run=function(){
-    if(seq!==kgSearchSeq) return;
+    if(runDone || seq!==kgSearchSeq) return; runDone=true;
     if(searchComposing){ searchRenderTimer=setTimeout(run, 120); return; }
     var t0=Date.now();
     render();
@@ -26825,6 +26828,7 @@ els.searchInput.addEventListener("compositionstart", function(){
   kgSearchSeq++; clearTimeout(searchRenderTimer);
 });
 els.searchInput.addEventListener("compositionupdate", function(){ searchComposing=true; });
+els.searchInput.addEventListener("blur", function(){ if(searchComposing){ searchComposing=false; onSearchInput(); } });
 els.searchInput.addEventListener("compositionend", function(){
   searchComposing=false;
   kgLastCommitted={value:els.searchInput.value, at:Date.now()};
@@ -46202,8 +46206,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1307"></script>
-<script src="editor-config.js?v=1307"></script>
+<script src="account.js?v=1308"></script>
+<script src="editor-config.js?v=1308"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -46249,10 +46253,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1307"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1308"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1307"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1308"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
