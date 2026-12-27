@@ -133,9 +133,10 @@
     '<button type="button" data-ke-find="fany" style="min-height:36px;padding:4px 11px;font-size:12.5px;border-radius:999px;border:1px solid var(--line,#bbb);background:var(--surface,#fff);cursor:pointer">FANYチケット</button>' +
     '<button type="button" data-ke-find="google" style="min-height:36px;padding:4px 11px;font-size:12.5px;border-radius:999px;border:1px solid var(--line,#bbb);background:var(--surface,#fff);cursor:pointer">Google横断</button>' +
     '</div></div></details>' +
-    field('URLから取り込む（X・Bluesky・チケットサイト・公式ページ／複数URL一括可）', '<textarea id="ke-url-in" rows="2" placeholder="https://x.com/.../status/... や LivePocket・TIGET・e+・ぴあ・ローチケ・公式サイトURL（改行で複数まとめて貼付OK）" style="min-height:54px"></textarea>') +
+    field('URLから取り込む（X・Bluesky・チケットサイト・公式ページ／複数URL一括可）', '<textarea id="ke-url-in" rows="2" inputmode="url" placeholder="https://x.com/.../status/... や LivePocket・TIGET・e+・ぴあ・ローチケ・公式サイトURL（改行で複数まとめて貼付OK）" style="min-height:54px"></textarea>') +
     '<p class="mini" style="margin:2px 0 6px">対応：X（投稿本文・フライヤー複数画像・短縮URL展開・投稿内チケットURLの連鎖取得）／Bluesky／YouTube／Mastodon／LivePocket・TIGET・e+・ぴあ・ローチケ・ZAIKO・teket・Peatix・各種公式詳細（JSON-LD・OGP・OPEN/START・料金・会場DB照合・タイムテーブル自動抽出）</p>' +
     '<p style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><button id="ke-url-btn" type="button">URLを取り込む</button> <button id="ke-url-clip-btn" type="button">クリップボードから貼って取り込む</button> <span id="ke-url-status" class="mini"></span></p>' +
+    '<p id="ke-imgfetch-wrap" style="margin:4px 0 0"></p>' +
     field('画像から取り込む（フライヤー画像を文字起こし）', '<input id="ke-ocr-file" type="file" accept="image/*">') +
     '<p><button id="ke-ocr-btn" type="button">画像を読み取る</button> <span id="ke-ocr-status" class="mini"></span></p>' +
     '<p><button id="ke-tmpl-open" type="button">テンプレート・前回開催から呼び出す</button></p>' +
@@ -150,14 +151,14 @@
     '<p class="mini" style="margin:0 0 8px">かんたん更新はチャットに投げる感覚で、項目フォームはいつも通り、Wikiソースは詳しく細かく直す人と外部AI向けです。どれで直しても下の項目フォームへ適用され、保存は通常の確認・下書き・反映待ちを通ります。</p>' +
     '<p style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px"><button id="ke-mode-quick" type="button">かんたん更新</button><button id="ke-mode-form" type="button">項目フォーム</button><button id="ke-mode-wiki" type="button">Wikiソース</button></p>' +
     '<div id="ke-quick-panel">' +
-    field('自然文・URL・告知文を投げる', '<textarea id="ke-quick-text" rows="4" placeholder="例：撮影は1,000円でパス返却／Quixotiecも出演／https://x.com/..."></textarea>') +
+    field('自然文・URL・告知文を投げる', '<textarea id="ke-quick-text" rows="4" placeholder="例：撮影は1,000円でパス返却／Quixotiecも出演／出演メンバーは1部: 山田、佐藤／2部: 鈴木／https://x.com/..."></textarea>') +
     '<p><button id="ke-quick-propose" type="button">差分案を作る</button></p>' +
     '<div id="ke-quick-diff" style="display:none;border:1px solid var(--line,#ccc);border-radius:10px;padding:10px;margin-top:6px"></div>' +
     '<p id="ke-quick-actions" style="display:none"><button id="ke-quick-apply" type="button">フォームへ適用</button> <button id="ke-quick-cancel" type="button">やめる</button></p>' +
     '</div>' +
     '<div id="ke-wiki-panel" style="display:none">' +
     '<p class="mini" style="margin:0 0 6px">{{イベント|名称=...|開催日=...|会場=[[venue:...]]}}、== 見出し ==、{{枠|14:00|14:15|内容}}、[[artist:名前]]、{{撮影条件|...}}、{{出典|URL|表示名}}、MediaWiki表 {| class="wikitable" ... |}、脚注 &lt;ref&gt;...&lt;/ref&gt; が使えます。項目にある内容は説明文へ再掲しないでください。</p>' +
-    '<p style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px"><button id="ke-wiki-refresh" type="button">項目フォームから生成</button><button id="ke-wiki-insert-section" type="button">節を入れる</button><button id="ke-wiki-insert-link" type="button">内部リンク</button><button id="ke-wiki-insert-cite" type="button">出典</button><button id="ke-wiki-insert-unconfirmed" type="button">要再確認</button><button id="ke-wiki-insert-tt" type="button">タイムテーブル枠</button><button type="button" data-ke-wiki-snip="table">Wiki表</button><button type="button" data-ke-wiki-snip="ref">脚注(&lt;ref&gt;)</button><button type="button" data-ke-wiki-snip="box">情報枠</button><button type="button" data-ke-wiki-snip="fold">折りたたみ</button><button type="button" data-ke-wiki-snip="setlist">セットリスト</button><button type="button" data-ke-wiki-snip="see">関連参照</button></p>' +
+    '<p style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px"><button id="ke-wiki-refresh" type="button">項目フォームから生成</button><button id="ke-wiki-insert-section" type="button">節を入れる</button><button id="ke-wiki-insert-link" type="button">内部リンク</button><button id="ke-wiki-insert-cite" type="button">出典</button><button id="ke-wiki-insert-unconfirmed" type="button">要再確認</button><button id="ke-wiki-insert-tt" type="button">タイムテーブル枠</button><button type="button" data-ke-wiki-snip="table">Wiki表</button><button type="button" data-ke-wiki-snip="ref">脚注(&lt;ref&gt;)</button><button type="button" data-ke-wiki-snip="box">情報枠</button><button type="button" data-ke-wiki-snip="fold">折りたたみ</button><button type="button" data-ke-wiki-snip="setlist">セットリスト</button><button type="button" data-ke-wiki-snip="see">関連参照</button><button id="ke-wiki-insert-photo" type="button">撮影条件</button><button id="ke-wiki-insert-merch" type="button">物販</button><button id="ke-wiki-insert-perk" type="button">特典会</button></p>' +
     '<div class="kg-wiki-import" id="ke-import-box"><h4>ファイルから読み込む（外部AI作成ファイル）</h4>' +
     '<p class="mini" style="margin:0 0 6px">.wiki／.md／.txt／.json（上限1MB・50件）。複数レコードは選んだ1件だけを、既存内容を消さない保持マージでフォームへ適用します。自動保存・自動送信はしません。</p>' +
     field('ファイルを選ぶ', '<input id="ke-import-file" type="file" accept=".wiki,.md,.txt,.json,text/plain,application/json">') +
@@ -231,9 +232,9 @@
     '<p class="mini" id="ke-perf-none-note" style="display:none">出演者なし確定中は、出演者を入力できません。ステージやゲストがある場合は、このチェックを外す（解除）と入力できるようになります。</p>' +
     '<p><button id="ke-split" type="button">一括分割（改行・、・／・｜などで区切る）</button></p>' +
     '<div id="ke-perf-preview" class="mini"></div>' +
-    field('出演メンバー（グループの一部だけ出る場合のみ。「、」区切り。詳細では所属グループ名が自動で付きます）', '<input id="ke-appearing" type="text">') +
-    field('欠席メンバー（告知で欠席が分かっている場合のみ。「、」区切り。詳細では所属グループ名が自動で付きます）', '<input id="ke-absent" type="text">') +
-    field('出演キャンセル（グループ・アーティストの出演辞退。「、」区切り。出演者欄からは外してここへ）', '<input id="ke-cancelled" type="text">') +
+    field('出演メンバー（グループの一部だけ出る場合のみ。「、」区切り。詳細では所属グループ名が自動で付きます。「1部: 名前／2部: 名前」のように部ごとの書き方も使えます）', '<input id="ke-appearing" type="text" placeholder="例: 1部: 山田、佐藤／2部: 鈴木">') +
+    field('欠席メンバー（告知で欠席が分かっている場合のみ。「、」区切り。詳細では所属グループ名が自動で付きます。「1部: 名前／2部: 名前」のように部ごとの書き方も使えます）', '<input id="ke-absent" type="text" placeholder="例: 1部: 山田／2部: 鈴木">') +
+    field('出演キャンセル（グループ・アーティストの出演辞退。「、」区切り。出演者欄からは外してここへ。「1部: 名前／2部: 名前」のように部ごとの書き方も使えます）', '<input id="ke-cancelled" type="text" placeholder="例: 2部: 田中">') +
     sec('6 カテゴリ') +
     field('カテゴリ（複数選択可。主は選び直さず「主へ」で変更できます）', '<div id="ke-cat-chips" class="ke-chips"></div><input id="ke-category" type="hidden">') +
     '<p class="mini">追加カテゴリも上のチップで選べます（最初に選んだものが主カテゴリ、残りが追加カテゴリになります）。</p><textarea id="ke-categories" style="display:none"></textarea><div id="ke-cats-chips" style="display:none"></div>' +
@@ -1663,6 +1664,9 @@
   $('ke-wiki-insert-cite').addEventListener('click', function () { keWikiInsert('{{出典|https://|公式告知}}'); });
   $('ke-wiki-insert-unconfirmed').addEventListener('click', function () { keWikiInsert('{{要再確認|未確認の内容}}'); });
   $('ke-wiki-insert-tt').addEventListener('click', function () { keWikiInsert('\n{{枠|14:00|14:15|内容}}'); });
+  $('ke-wiki-insert-photo').addEventListener('click', function () { keWikiInsert('{{撮影条件|内容をここに}}'); });
+  $('ke-wiki-insert-merch').addEventListener('click', function () { keWikiInsert('{{物販|内容をここに}}'); });
+  $('ke-wiki-insert-perk').addEventListener('click', function () { keWikiInsert('{{特典会|内容をここに}}'); });
   $('ke-wiki-check').addEventListener('click', function () {
     if (typeof kgWikiParseSource !== 'function') return;
     var parsed = kgWikiParseSource($('ke-wiki-src').value);
@@ -4985,6 +4989,61 @@ function normalizeTimeLabel(s) {
      他のAIへの指示文コピー、下書きの定期保存 */
   var TEXT_IMPORT_AI_TEMPLATE = 'イベント情報を調べたら、次の形式で出力してください。分かる項目だけで構いません。分からない項目は推測で埋めず、行ごと省略してください。\n\nタイトル：（公演名のみ。日付・曜日はタイトルに含めないでください — 日付は下の日付欄にだけ書いてください。チケットサイトの「12/29(火)〇〇」のような日付始まりの表記も、タイトルは「〇〇」の部分だけにしてください）\n日付：YYYY年M月D日（複数日にわたる場合は「開始日 〜 終了日」）\n時間：開場 0:00／開演 0:00（分からなければ開催時間帯のまま）\n会場：\n料金：\n出演者：（カンマ区切りで、公式に発表されている全員）\nチケット：（販売ページのURL）\n公式サイト：（URL）\nX：（URL または @アカウント）\nInstagram：（URL または @アカウント）\n主催：\nカテゴリ：（出演者の公表ジャンルが分かる場合のみ。例：アイドル、ダンスボーカル、バンド。分からなければ省略）\n備考：（雨天時の扱い・注意事項など）\n\n※料金・時刻・出演者は、公式サイトや公式SNSに実際に書かれている内容だけを書いてください。';
   var TT_AI_TEMPLATE = 'タイムテーブル（フライヤー画像やSNS投稿の文字起こし）を、次の形式で出力してください。書かれている内容だけを書いてください。分からない部分は推測で埋めないでください。\n\n- 1行に1枠、「開始時刻 - 終了時刻 内容」の形で書いてください（例：18:20 - 18:40 てんぽぷりも）。\n- 終了時刻が書かれていない枠は、開始時刻だけを書いてください（例：19:25 Break the Limit）。\n- 開場・開演・終演なども、そのまま1行で書いてください（例：18:00 開場）。\n- 並行特典会などの注記は、行の末尾に括弧で入れてください（例：18:20 - 18:40 てんぽぷりも（※並行特典会 18:45 - 19:45））。\n- 複数ステージの場合は、ステージごとに「# ステージ名」の行を入れて区切ってください（例：# BLUE STAGE）。\n- 物販（グッズ販売）の時間割がある場合は、「# 物販」の行を入れて、物販の行だけをその下に書いてください。\n- 時刻は24時間表記（18:20 のように）で書いてください。';
+  /* ---------- 2026-12-27: URL分析の根本見直し ----------
+     (1) 本文ノイズの行を落とす（メニュー・利用規約・©等の定型文）
+     (2) SNS投稿URLを特別扱い（アカウント候補・投稿文・リンク先を候補化）
+     (3) 候補の出典（JSON-LD／本文／SNS／OCR）をチップで表示 */
+  var NOISE_DROP = [
+    /menu|メニュー|MENU/i, /ログイン|会員情報|新規登録|アカウント作成/i,
+    /利用規約|プライバシー(ポリシー|ポリシー)|特定商取引法|お問い合わせ|販売事業者|運営会社/i,
+    /copyright|©|all rights reserved|無断転載/i, /^\s*(top|home|トップ(ページ)?)\s*[»＞>]?\s*$/i,
+    /ページの先頭|このページ(の先頭|について)/i, /cookie|クッキー/i, /検索|キーワードを入力|カート|買い物かご|購入手続き/i,
+    /このサイト(について|の使い方)|サイトマップ|RSS/i, /SNS\s*(で|を)?(シェア|フォロー)|シェアする|ツイート/i,
+    /loading|読み込み中|javascript/i, /外部サイト(へ|に)?(遷移|移動)|遠隔地へのリンク/i,
+    /お気に入りに追加|この記事を評価|PR\s*$|広告/i
+  ];
+  function kgTextNoise(text){
+    var lines = String(text || '').split(/\n+/);
+    var out = [];
+    for (var i = 0; i < lines.length; i++) {
+      var l = lines[i].replace(/[ \t　]+/g, ' ').trim();
+      if (!l || l.length > 300) continue;
+      var dl = false;
+      for (var j = 0; j < NOISE_DROP.length; j++) { if (NOISE_DROP[j].test(l)) { dl = true; break; } }
+      if (!dl) out.push(l);
+    }
+    return out.join('\n');
+  }
+  function kgIsTicketUrl(u){
+    return /tiget|livepocket|eplus|ticketdive|pia\.jp|l-tike|zaiko|confetti|peatix|passmarket|ticketboard|fany|cnplayguide|emtg|bitfan\.|fanmily|stageplus|gettiis|teket|ticketpay|eventernote|rakuten[-.](co|ticket)|チケット/i.test(u);
+  }
+  /* SNS投稿URLの判定。投稿 vs 公式アカウントを区別する */
+  function kgSnsOf(u){
+    u = String(u || '');
+    var m;
+    if ((m = u.match(/^https?:\/\/(www\.)?(x\.com|twitter\.com)\/([A-Za-z0-9_]{1,20})(\/|$)/i))) {
+      if (/^(home|search|explore|i|intent|share|hashtag)$/i.test(m[3])) return { kind: 'x-search' };
+      return { kind: 'x', handle: m[3], account: 'https://x.com/' + m[3] };
+    }
+    if ((m = u.match(/^https?:\/\/(www\.)?instagram\.com\/([A-Za-z0-9_.]{1,40})(\/|$)/i))) {
+      if (/^(p|reel|reels|stories|explore|accounts)$/i.test(m[2])) return { kind: 'ig-post' };
+      return { kind: 'ig', handle: m[2], account: 'https://www.instagram.com/' + m[2] + '/' };
+    }
+    if ((m = u.match(/^https?:\/\/(www\.)?tiktok\.com\/@([A-Za-z0-9_.]{2,30})/i))) return { kind: 'tiktok', handle: '@' + m[2], account: 'https://www.tiktok.com/@' + m[2] };
+    if ((m = u.match(/^https?:\/\/(www\.)?(youtube\.com\/(channel\/|c\/|@)|youtu\.be)/i))) return { kind: 'yt' };
+    if (/facebook\.com/i.test(u)) return { kind: 'fb' };
+    return null;
+  }
+  function kgSnsPostOf(u){
+    u = String(u || '');
+    if (/(x\.com|twitter\.com)\/[A-Za-z0-9_]{1,20}\/status(es)?\//i.test(u)) return 'x';
+    if (/instagram\.com\/(p|reel|reels)\//i.test(u)) return 'ig';
+    if (/tiktok\.com\/@[^\/]+\/video\//i.test(u)) return 'tiktok';
+    return null;
+  }
+  function tagCand(c, tag){ if (c) c.tag = tag; return c; }
+  function have2(cands, key){ return cands.some(function (c) { return c.key === key; }); }
+
   /* ---------- 取り込み解析（ラベル＋パターン。推測では埋めない） ---------- */
   var IMPORT_LABELS = [
     ['title', /^(タイトル|イベント名|公演名)[:：]\s*(.+)$/],
@@ -5003,8 +5062,8 @@ function normalizeTimeLabel(s) {
     ['notes', /^(備考|注意事項)[:：]\s*(.+)$/]
   ];
   function currentOf(id) { var el = $(id); return el ? String(el.value || '').trim() : ''; }
-  function mkCand(key, label, value, extra, currentId) {
-    return { key: key, label: label, value: value, extra: extra || {}, current: currentId ? currentOf(currentId) : '' };
+  function mkCand(key, label, value, extra, currentId, tag) {
+    return { key: key, label: label, value: value, extra: extra || {}, current: currentId ? currentOf(currentId) : '', tag: tag || '' };
   }
   /* チケットサイト名ラベル＆403ホットリンク防止フィルタ（v1286） */
   var KE_TICKET_PLATFORMS = [
@@ -5295,7 +5354,8 @@ function normalizeTimeLabel(s) {
     box.innerHTML = '<p style="font-weight:700;margin:10px 0 4px">取り込み候補' + (note ? '（' + escT(note) + '）' : '') + '</p>' + pendingCands.map(function (c, i) {
       var cur = c.current ? '<br><span class="mini">現在の値: ' + escT(c.current.length > 60 ? c.current.slice(0, 60) + '…' : c.current) + '</span>' : '';
       var defaultOn = (c.key !== 'desc' || !c.current);
-      return '<label class="chk" style="align-items:flex-start"><input type="checkbox" class="ke-cand-chk" data-ci="' + i + '"' + (defaultOn ? ' checked' : '') + '><span><b>' + escT(c.label) + '</b>: ' + escT(c.value.length > 160 ? c.value.slice(0, 160) + '…' : c.value) + cur + '</span></label>';
+      var tagChip = c.tag ? '<span class="ke-cand-tag">' + escT(c.tag) + '</span>' : '';
+      return '<label class="chk" style="align-items:flex-start"><input type="checkbox" class="ke-cand-chk" data-ci="' + i + '"' + (defaultOn ? ' checked' : '') + '><span>' + tagChip + '<b>' + escT(c.label) + '</b>: ' + escT(String(c.value).length > 160 ? String(c.value).slice(0, 160) + '…' : c.value) + cur + '</span></label>';
     }).join('') + '<p><button id="ke-cands-apply" type="button">選んだ項目を反映する</button></p>';
     box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     $('ke-cands-apply').addEventListener('click', function () {
@@ -5621,7 +5681,7 @@ function normalizeTimeLabel(s) {
     }
     var st2 = page.structured || {};
     var cleanTitle = keCleanImportedTitle(st2.title || page.title || '');
-    if (cleanTitle) addCand(mkCand('title', 'タイトル', cleanTitle, {}, 'ke-title'));
+    if (cleanTitle) addCand(mkCand('title', 'タイトル', cleanTitle, {}, 'ke-title', st2.title ? 'JSON-LD' : 'og:title'));
     var allImgs = [];
     if (Array.isArray(page.images)) page.images.forEach(function (im) { if (keIsUsableImportImage(im) && allImgs.indexOf(im) < 0) allImgs.push(im); });
     if (st2.image && keIsUsableImportImage(st2.image) && allImgs.indexOf(st2.image) < 0) allImgs.unshift(st2.image);
@@ -5630,22 +5690,58 @@ function normalizeTimeLabel(s) {
       addCand({ key: 'images', label: '画像（' + allImgs.length + '枚まとめて追加）', value: allImgs.join('\n'), extra: { urls: allImgs }, current: currentOf('ke-images') });
       have['image'] = 1;
     } else if (allImgs.length === 1) {
-      addCand(mkCand('image', '画像', allImgs[0], {}, 'ke-images'));
+      addCand(mkCand('image', '画像', allImgs[0], {}, 'ke-images', 'og:image'));
     }
-    if (st2.date) addCand(mkCand('date', '日付', st2.date + (st2.dateEnd ? ' 〜 ' + st2.dateEnd : ''), { date: st2.date, dateEnd: st2.dateEnd || '' }, 'ke-date'));
-    if (st2.timeLabel) addCand(mkCand('time', '時間', st2.timeLabel, { label: st2.timeLabel, start: st2.start || '', end: st2.end || '' }, 'ke-time'));
+    if (st2.date) addCand(mkCand('date', '日付', st2.date + (st2.dateEnd ? ' 〜 ' + st2.dateEnd : ''), { date: st2.date, dateEnd: st2.dateEnd || '' }, 'ke-date', 'JSON-LD'));
+    if (st2.timeLabel) addCand(mkCand('time', '時間', st2.timeLabel, { label: st2.timeLabel, start: st2.start || '', end: st2.end || '' }, 'ke-time', 'JSON-LD'));
     if (st2.venue) {
       var rv = (typeof resolveVenueKey === 'function' && resolveVenueKey(st2.venue)) || st2.venue;
-      addCand(mkCand('venue', '会場', rv, {}, 'ke-venue'));
+      addCand(mkCand('venue', '会場', rv, {}, 'ke-venue', 'JSON-LD'));
     }
-    if (st2.price) addCand(mkCand('price', '料金', st2.price, {}, 'ke-price'));
-    if (st2.performers) addCand(mkCand('performers', '出演者', st2.performers, {}, 'ke-performers'));
-    if (st2.organizer) addCand(mkCand('organizerName', '主催者名', st2.organizer, {}, 'ke-organizer'));
+    if (st2.price) addCand(mkCand('price', '料金', st2.price, {}, 'ke-price', 'JSON-LD'));
+    if (st2.performers) addCand(mkCand('performers', '出演者', st2.performers, {}, 'ke-performers', 'JSON-LD'));
+    if (st2.organizer) addCand(mkCand('organizerName', '主催者名', st2.organizer, {}, 'ke-organizer', 'JSON-LD'));
     if (page.linkX) addCand(mkCand('linkX', 'X（公式アカウント）', page.linkX, {}, 'ke-linkx'));
-    parseImportText(page.text || '').forEach(function (c) {
+    /* SNS投稿/アカウント（v1293 URL分析強化）: アカウント候補・投稿文・投稿日を候補化。投稿URLそのものは公式欄へ入れない */
+    var sns = page.sns || null;
+    var snsAcct = (typeof kgSnsOf === 'function') ? kgSnsOf(url) : null;
+    if (snsAcct && snsAcct.account) {
+      if (snsAcct.kind === 'x') addCand(mkCand('linkX', 'X（アカウント）', snsAcct.account, {}, 'ke-linkx', 'SNS'));
+      else if (snsAcct.kind === 'ig') addCand(mkCand('linkInstagram', 'Instagram（アカウント）', snsAcct.account, {}, 'ke-linkig', 'SNS'));
+      else if (snsAcct.kind === 'tiktok') addCand(mkCand('linkWeb', '公式サイト候補（TikTok）', snsAcct.account, {}, 'ke-linkweb', 'SNS'));
+    }
+    if (sns && sns.authorUrl) {
+      if (/(x\.com|twitter\.com)/i.test(sns.authorUrl)) addCand(mkCand('linkX', 'X（投稿者アカウント）', sns.authorUrl, {}, 'ke-linkx', 'SNS投稿'));
+      else if (/instagram\.com/i.test(sns.authorUrl)) addCand(mkCand('linkInstagram', 'Instagram（投稿者アカウント）', sns.authorUrl, {}, 'ke-linkig', 'SNS投稿'));
+    }
+    var snsBody = (sns && sns.text) ? String(sns.text).trim() : '';
+    if (snsBody) addCand(mkCand('desc', '投稿文（SNS）', snsBody, {}, 'ke-desc', 'SNS投稿'));
+    /* 本文は定型ノイズ行を落としてから解析（落ちすぎる場合は原文） */
+    var rawText = String(page.text || '');
+    var cleanText = (typeof kgTextNoise === 'function') ? kgTextNoise(rawText) : rawText;
+    if (cleanText.length < 200 && rawText.length > cleanText.length) cleanText = rawText;
+    parseImportText(cleanText).forEach(function (c) {
       if (c.key === 'extraTickets' && have['extraTickets']) return;
+      if (!c.tag) tagCand(c, '本文');
       addCand(c);
     });
+    /* リンク先URL（GAS抽出 href・本文中URL）からチケット/公式サイト候補 */
+    var extraLinks = ((sns && sns.links) ? sns.links.slice() : []).concat(page.links || []).concat((rawText.match(/https?:\/\/[^\s\u3000\u3001\u3002\uff09\u3011)]+/g) || []));
+    var ticketSeen = {}, webCand = '';
+    extraLinks.forEach(function (u) {
+      u = String(u || '').replace(/[、。,，.)）\]】〉>]+$/, '');
+      if (/^https?:\/\//.test(u) && u !== url && !/^https?:\/\/(t\.co|x\.com|twitter\.com|instagram\.com|fb\.com|facebook\.com)\//i.test(u)) {
+        if ((typeof kgIsTicketUrl === 'function' && kgIsTicketUrl(u)) || keIsTicketUrl(u)) {
+          if (!have['linkTicket'] && !ticketSeen[u]) { ticketSeen[u] = 1; addCand(mkCand('linkTicket', 'チケットURL（リンク先）', u, {}, 'ke-ticket', 'リンク先')); }
+        } else if (!webCand && !have['linkWeb']) webCand = u;
+      }
+    });
+    if (webCand) addCand(mkCand('linkWeb', '公式サイト（リンク先）', webCand, {}, 'ke-linkweb', 'リンク先'));
+    /* 投稿文の日付っぽい行も補完 */
+    if (snsBody && !have['date']) {
+      var d2 = snsBody.match(/(20\d{2})[年\/-](\d{1,2})[月\/-](\d{1,2})日?/) || snsBody.match(/(\d{1,2})月(\d{1,2})日/);
+      if (d2) { var pd = parseImportText(snsBody).filter(function (c) { return c.key === 'date'; })[0]; if (pd) { tagCand(pd, 'SNS投稿'); addCand(pd); } }
+    }
     /* SNS投稿に明示タイトルが無い場合のみ1行目ヒントを候補末尾に添える */
     if (!have['title'] && page.titleHint) addCand(mkCand('title', 'タイトル候補（投稿1行目）', keCleanImportedTitle(page.titleHint), {}, 'ke-title'));
     if (keIsTicketUrl(url)) {
@@ -5663,7 +5759,7 @@ function normalizeTimeLabel(s) {
         else addCand(mkCand('linkWeb', '公式サイト', url, {}, 'ke-linkweb'));
       } catch (_u2) {}
     }
-    if (page.description && !have['desc']) addCand(mkCand('desc', '説明文', page.description, {}, 'ke-desc'));
+    if (page.description && !have['desc']) addCand(mkCand('desc', '説明文', page.description, {}, 'ke-desc', 'og:description'));
     return cands;
   }
   var findBtnsBox = $('ke-find-btns');
@@ -5809,10 +5905,60 @@ function normalizeTimeLabel(s) {
       mergedOrder.forEach(function (k) { if (mergedByKey[k]) finalCands.push(mergedByKey[k]); });
       if (st) st.textContent = '✓ ' + sourcesOk + '件のソースから ' + finalCands.length + ' 項目を抽出しました' + (chainedUrls.length ? '（投稿内リンク ' + chainedUrls.length + '件も連鎖解析）' : '') + (igNote ? ' ※Instagram画像は直リンク403防止のため除外しています（保存して画像添付をご利用ください）' : '');
       showCandidates(finalCands, sourcesOk + '件のURL解析');
+      if (typeof renderImageFetchButton === 'function') renderImageFetchButton(mergedImgs.length ? mergedImgs[0] : '');
     } catch (e) {
       if (st) st.textContent = '読み取れませんでした。非公開ページまたはサーバー側の読み込み（pagefetch）未対応サイトの可能性があります。本文をコピーして「かんたん更新」へ貼り付けることもできます。';
     }
   });
+  /* ---------- 取り込み済み画像の文字起こし（2026-12-27） ----------
+     og:image が見つかったら「画像を文字起こし」を出す。GAS pagefetch v2 の
+     imagefetch でサーバー側から画像をbase64でもらい、Tesseractへ渡す。
+     GAS未更新の端末では直接取得を試み、駄目なら手順を案内する */
+  function renderImageFetchButton(imgUrl) {
+    var wrap = $('ke-imgfetch-wrap'); if (!wrap) return;
+    wrap.innerHTML = '';
+    if (!imgUrl || !/^https:\/\//.test(imgUrl)) return;
+    var host = ''; try { host = new URL(imgUrl).hostname; } catch (e) { host = imgUrl; }
+    wrap.innerHTML = '<button id="ke-imgfetch-btn" type="button">画像を文字起こしして候補に追加（' + escT(host) + '）</button> <span id="ke-imgfetch-status" class="mini"></span>';
+    $('ke-imgfetch-btn').addEventListener('click', async function () {
+      var st2 = $('ke-imgfetch-status');
+      if (st2) st2.textContent = '画像を読み取り中…（初回は辞書の読み込みで時間がかかります）';
+      try {
+        var imgFile = null;
+        var j = null;
+        if (window.kgAcctCall) {
+          try {
+            var pfTok = '';
+            try { if (localStorage.getItem('kg_admin_mode_v1') === '1' && typeof window.kgCurrentIdToken === 'function') pfTok = (await window.kgCurrentIdToken()) || ''; } catch (eTok) {}
+            var body = { op: 'imagefetch', url: imgUrl }; if (pfTok) body.idToken = pfTok;
+            j = await window.kgAcctCall(body);
+          } catch (e0) { j = null; }
+        }
+        if (j && j.ok && j.base64) {
+          var bin = atob(j.base64);
+          var arr = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+          imgFile = new File([arr], 'flyer.' + ((j.mimeType || 'image/jpeg').split('/')[1] || 'jpg'), { type: j.mimeType || 'image/jpeg' });
+        }
+        await loadTesseract();
+        var worker = await window.Tesseract.createWorker('jpn+eng');
+        var text = '';
+        if (imgFile) { var res = await worker.recognize(imgFile); text = (res && res.data && res.data.text) || ''; }
+        else { var res2 = await worker.recognize(imgUrl); text = (res2 && res2.data && res2.data.text) || ''; }
+        await worker.terminate();
+        if (!text.trim()) { if (st2) st2.textContent = '文字を拾えませんでした。画像の保存→「画像から取り込む」をお試しください。'; return; }
+        var ocrCands = parseImportText(kgTextNoise(text));
+        ocrCands.forEach(function (c) { tagCand(c, '画像OCR'); });
+        if (!ocrCands.length) ocrCands = [{ key: 'desc', label: '説明文（画像の文字起こし）', value: text.trim().slice(0, 1500), extra: {}, current: '', tag: '画像OCR' }];
+        if (st2) st2.textContent = '';
+        var merged = (pendingCands || []).concat(ocrCands);
+        showCandidates(merged, '画像OCRの追加分あり');
+      } catch (e) {
+        if (st2) st2.textContent = '画像の取得に失敗しました。GASの貼り替え（pagefetch v2＋imagefetch）後に再度お試しください。難しい場合は画像を保存→「画像から取り込む」へ。';
+      }
+    });
+  }
+
   /* ---------- 画像OCR ---------- */
   var tesseractPromise = null;
   function loadTesseract() {

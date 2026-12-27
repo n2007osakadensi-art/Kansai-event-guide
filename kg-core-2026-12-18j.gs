@@ -4791,7 +4791,7 @@ function kgAccountSyncPost_(e) {
         try { var ess2 = SpreadsheetApp.openById(extId); return { id: extId, ok: true, name: ess2.getName(), intakeTab: !!ess2.getSheetByName('外部AI入力') }; }
         catch (e2) { return { id: extId, ok: false, error: String(e2 && e2.message || e2) }; }
       });
-      return json_({ ok: true, version: 'kg-core 2026-12-18i', sheet: diagSs ? diagSs.getName() : null,
+      return json_({ ok: true, version: 'kg-core 2026-12-27', sheet: diagSs ? diagSs.getName() : null,
         draftTab: !!(diagSs && diagSs.getSheetByName('下書き準備')),
         monthlyTabsEnabled: kgMonthlyTabsEnabled_(), monthly: diagMonthly,
         triggers: ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); }) });
@@ -4919,6 +4919,25 @@ function kgAccountSyncPost_(e) {
       var pfPage = extractPage_(pfHtml, pfUrl);
       pfPage.ok = true;
       return json_(pfPage);
+    }
+    if (op === 'imagefetch') {
+      // 画像をサーバー側で読んで base64 を返す（2026-12-27、URL取り込みの文字起こし用）。
+      // 管理者のIDトークンが必須。画像でない・大きすぎる場合は拒否。
+      var ifTok = String(req.idToken || req.token || '');
+      if (!ifTok) throw new Error('admin idToken required');
+      var guI = verifyGoogleUser_(ifTok);
+      var isAdminI = !!(guI && guI.email) && sha256hex_(String(guI.email).trim().toLowerCase()) === ADMIN_EMAIL_HASH;
+      if (!isAdminI) throw new Error('admin required');
+      var ifUrl = String(req.url || '');
+      if (!/^https:\/\/[^\s]+$/i.test(ifUrl)) throw new Error('https url required');
+      var ifResp = UrlFetchApp.fetch(ifUrl, { muteHttpExceptions: true, followRedirects: true, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; KansaiEventGuide/1.0)' } });
+      if (ifResp.getResponseCode() !== 200) throw new Error('fetch failed: ' + ifResp.getResponseCode());
+      var ifMime = String(ifResp.getHeaders()['Content-Type'] || ifResp.getHeaders()['content-type'] || '');
+      if (ifMime.indexOf('image/') !== 0) throw new Error('not an image: ' + ifMime);
+      var ifBlob = ifResp.getBlob();
+      var ifBytes = ifBlob.getBytes();
+      if (ifBytes.length > 5 * 1024 * 1024) throw new Error('image too large: ' + ifBytes.length);
+      return json_({ ok: true, mimeType: ifMime.split(';')[0].trim(), base64: Utilities.base64Encode(ifBlob.getBytes()) });
     }
     if (op === 'storepub' || op === 'storeunpub' || op === 'storefollow') {
       var tokenS = String(req.token || '');
@@ -5422,6 +5441,22 @@ function extractPage_(html, baseUrl) {
     .replace(/<br[^>]*>/gi, '\n')
     .replace(/<[^>]+>/g, ' ');
   var text = dec(body).replace(/[ \t　]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
+  // 定型ノイズ（メニュー・利用規約・フッター等）の行を落とす。2026-12-27
+  var NOISE = [
+    /menu|メニュー|MENU/i, /ログイン|会員登録|新規登録|会員情報/i, /利用規約|プライバシーポリシー|特定商取引法|お問い合わせ|販売事業者/i,
+    /copyright|©|無断転載|all rights reserved/i, /^(top|home|トップ)$/i, /cookie|クッキー/i,
+    /検索|カート|buy|購入手続き|お買い物かご/i, /このサイトについて|サイトマップ|RSS/i,
+    /シェアする|ツイート|SNSでシェア|フォローする/i, /外部サイト(へ|に)?(遷移|移動)/i, /loading|読み込み中/i
+  ];
+  var kept = [];
+  text.split('\n').forEach(function (rawLine) {
+    var l = rawLine.replace(/[ \t　]+/g, ' ').trim();
+    if (!l) return;
+    if (l.length > 300) { kept.push(l); return; }
+    for (var ni = 0; ni < NOISE.length; ni++) { if (NOISE[ni].test(l)) return; }
+    kept.push(l);
+  });
+  text = kept.join('\n');
   if (text.length > 20000) text = text.slice(0, 20000);
   /* 構造化データ（JSON-LD Event）とラベル行から項目を抜く（2026-12-10）。
      主要チケットサイト（LivePocket/TIGET/e+/ぴあ/ローチケ/TicketDive/ZAIKO/
@@ -5516,7 +5551,79 @@ function extractPage_(html, baseUrl) {
   if (!st.performers) st.performers = labelVal(['出演', '出演者', 'CAST', '出演アーティスト']);
   if (!st.organizer) st.organizer = labelVal(['主催', '主催者', 'ORGANIZER']);
   Object.keys(st).forEach(function (k) { if (!st[k]) delete st[k]; });
-  return { title: title, image: image, description: description, text: text, structured: st };
+  // <a href> の外部リンクを列挙（絶対URL化、javascript:/mailto:/tel: と画像類は除外、50件まで）
+  var links = [];
+  try {
+    var origin2 = (String(baseUrl).match(/^https?:\/\/[^\/]+/i) || [])[0] || '';
+    var hrefRe = /<a\b[^>]*\bhref\s*=\s*("([^"]*)"|'([^']*)')/gi, hrefM;
+    var seenLink = {};
+    while ((hrefM = hrefRe.exec(html)) !== null && links.length < 80) {
+      var href = dec(hrefM[2] || hrefM[3] || '').trim();
+      if (!href) continue;
+      if (!/^https?:\/\//i.test(href)) {
+        if (href.charAt(0) === '/') href = origin2 + href;
+        else continue;
+      }
+      if (href === baseUrl) continue;
+      if (/\.(css|js|png|jpe?g|gif|svg|webp|ico|woff2?|ttf|eot|mp4|webm)(\?|#|$)/i.test(href)) continue;
+      if (seenLink[href]) continue;
+      seenLink[href] = 1;
+      links.push(href);
+      if (links.length >= 50) break;
+    }
+  } catch (eLink) { links = []; }
+  // SNS投稿URLなら oEmbed で投稿文・投稿者・サムネを取る（失敗時は sns なし）
+  var sns = kgSnsOembed_(baseUrl);
+  var out = { title: title, image: image, description: description, text: text, structured: st, links: links };
+  if (sns) {
+    out.sns = sns;
+    if (!out.image && sns.image) out.image = sns.image;
+    if (!out.description && sns.text) out.description = String(sns.text).slice(0, 300);
+  }
+  return out;
+}
+
+// SNS投稿の oEmbed 読み取り（2026-12-27）。
+// 投稿URLのとき、投稿文・投稿者・サムネイル画像を公式 oEmbed から取る。
+// 取れなければ null（pagefetch 全体は失敗させない）。
+function kgSnsOembed_(pageUrl) {
+  var u = String(pageUrl || '');
+  var target = '';
+  if (/(x\.com|twitter\.com)\/[A-Za-z0-9_]{1,20}\/status(es)?\//i.test(u)) {
+    target = 'https://publish.twitter.com/oembed?url=' + encodeURIComponent(u) + '&omit_script=true&dnt=true';
+  } else if (/instagram\.com\/(p|reel|reels)\//i.test(u)) {
+    target = 'https://api.instagram.com/oembed?url=' + encodeURIComponent(u);
+  } else if (/tiktok\.com\/@[^\/]+\/video\//i.test(u)) {
+    target = 'https://www.tiktok.com/oembed?url=' + encodeURIComponent(u);
+  } else if (/(youtube\.com\/watch|youtu\.be\/|youtube\.com\/shorts\/)/i.test(u)) {
+    target = 'https://www.youtube.com/oembed?url=' + encodeURIComponent(u) + '&format=json';
+  } else {
+    return null;
+  }
+  try {
+    var resp = UrlFetchApp.fetch(target, { muteHttpExceptions: true, followRedirects: true, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; KansaiEventGuide/1.0)' } });
+    if (resp.getResponseCode() !== 200) return null;
+    var j = JSON.parse(resp.getContentText());
+    var text = '', author = String(j.author_name || '').trim(), authorUrl = String(j.author_url || ''), image = String(j.thumbnail_url || '').trim();
+    if (j.html) {
+      // 投稿HTMLから本文テキストを抽出（blockquote内が投稿文）
+      var plain = String(j.html).replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<[^>]+>/g, '\n');
+      plain = plain.replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&#39;|&apos;/gi, "'").replace(/&quot;/gi, '"');
+      var lines = plain.split('\n').map(function (l) { return l.replace(/[ \t　]+/g, ' ').trim(); }).filter(function (l) { return l && !/^https?:\/\//.test(l); });
+      text = lines.join('\n').trim().slice(0, 2000);
+    }
+    if (!text && j.title) text = String(j.title).trim();
+    // 投稿に埋め込まれたリンク（text内のURL）を収集
+    var bodyLinks = [];
+    var bodyAbs = (text.match(/https?:\/\/[^\s<>"'　]+/g) || []);
+    bodyAbs.concat(j.html && (String(j.html).match(/https?:\/\/[^\s<>"'　]+/g) || [])).forEach(function (x) {
+      var c = String(x || '').replace(/[、。,，.)）\]】〉>]+$/, '').split('#')[0];
+      if (!c || /t\.co\//.test(c)) { bodyLinks.push(c); return; }
+      if (bodyLinks.indexOf(c) === -1) bodyLinks.push(c);
+    });
+    var kind = /(x\.com|twitter\.com)/i.test(u) ? 'x' : /instagram\.com/i.test(u) ? 'ig' : /tiktok\.com/i.test(u) ? 'tiktok' : 'yt';
+    return { kind: kind, author: author, authorUrl: authorUrl, text: text, image: image, links: bodyLinks.slice(0, 20) };
+  } catch (e) { return null; }
 }
 
 // ===== 反映待ち復旧（2026-12-11）: 透かし方式で取りこぼし、IDトークン期限切れで

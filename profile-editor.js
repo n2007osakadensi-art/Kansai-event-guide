@@ -329,6 +329,24 @@
     }
     box.innerHTML = h; box.style.display = '';
     $('kp-import-actions').style.display = (rec && rec.ok && rec.kind === cur.kind) ? '' : 'none';
+    kpBatchRender();
+  }
+  function kpBatchRender() {
+    var batch = $('kp-batch'), list = $('kp-batch-list'), note = $('kp-batch-note'), result = $('kp-batch-result');
+    if (!batch || !list) return;
+    var recs = (kpImportResult && kpImportResult.records) || [];
+    var elig = [];
+    recs.forEach(function (r, i) { if (r && r.ok && r.kind === cur.kind) elig.push({ r: r, i: i }); });
+    if (elig.length < 2) { batch.style.display = 'none'; return; }
+    batch.style.display = '';
+    list.innerHTML = elig.map(function (x) {
+      return '<label style="display:flex;gap:8px;align-items:baseline;font-size:13px;padding:4px 2px;border-bottom:1px dashed var(--border,#ddd)">'
+        + '<input type="checkbox" data-kp-batch="' + x.i + '" checked>'
+        + '<span style="overflow-wrap:anywhere">' + esc(x.r.name || '（名称なし）') + '</span></label>';
+    }).join('');
+    var skipped = recs.length - elig.length;
+    if (note) note.textContent = '対象 ' + elig.length + '件' + (skipped ? '／対象外 ' + skipped + '件（別種別またはエラー）' : '') + '。欠けている項目は既存の値を保持して送信します。';
+    if (result) result.style.display = 'none';
   }
   function kpImportParse(text, filename) {
     if (typeof kgWikiParseImport !== 'function') return;
@@ -400,6 +418,15 @@
       + '<select id="kp-import-select" aria-label="読み込むレコード" style="display:none"></select></p>'
       + '<div id="kp-import-result" class="kg-wiki-import-result" style="display:none"></div>'
       + '<p id="kp-import-actions" style="display:none"><button type="button" id="kp-import-apply">選んだレコードをフォームへ適用</button> <button type="button" id="kp-import-cancel">やめる</button></p>'
+      + '<div id="kp-batch" style="display:none;margin:10px 0 0;border:1px solid var(--border,#bbb);border-radius:10px;padding:10px 12px">'
+      +   '<p style="font-weight:700;margin:0 0 6px">まとめて送信（受付へ）</p>'
+      +   '<p class="kp-note" style="margin:0 0 8px">ファイル内のレコードをまとめて受付へ送信します。欠けている項目は既存の値を保持するマージで送ります（空欄で上書きしません）。種別が合わない・エラーのあるレコードは選べません。送信前に確認が出ます。反映は受付の確認後で、自動送信ではありません。</p>'
+      +   '<label style="display:flex;gap:6px;align-items:center;font-size:13px;font-weight:700"><input type="checkbox" id="kp-batch-all" checked> すべて選択</label>'
+      +   '<div id="kp-batch-list" style="max-height:200px;overflow:auto;margin:6px 0;border:1px dashed var(--border,#ccc);border-radius:8px;padding:4px 10px"></div>'
+      +   '<p class="kp-note" id="kp-batch-note" style="margin:0 0 8px"></p>'
+      +   '<button type="button" id="kp-batch-send" style="min-height:44px;padding:0 16px;border-radius:10px;border:0;background:var(--accent,#b8860b);color:#fff;font-weight:800;font-size:14px;cursor:pointer">選択したレコードをまとめて送信</button>'
+      +   '<div id="kp-batch-result" class="kg-wiki-import-result" style="display:none;margin-top:8px"></div>'
+      + '</div>'
       + '<label for="kp-wiki-src">Wiki原文（現在のプロフィールから生成）</label>'
       + '<textarea id="kp-wiki-src" rows="12" spellcheck="false">' + esc(src) + '</textarea>'
       + '<p class="kg-wiki-import-actions"><button type="button" id="kp-wiki-refresh">フォームから再生成</button>'
@@ -886,6 +913,12 @@
       if (srow) { srow.remove(); renumberScheds(); }
       return;
     }
+    if (e.target && e.target.id === 'kp-batch-send') { kpBatchSend(); return; }
+    if (e.target && e.target.id === 'kp-batch-all') {
+      var on = e.target.checked;
+      Array.prototype.slice.call(ov.querySelectorAll('input[data-kp-batch]')).forEach(function (cb) { cb.checked = on; });
+      return;
+    }
     if (e.target && e.target.id === 'kp-madd') {
       var box = $('kp-members'); if (!box) return;
       box.insertAdjacentHTML('beforeend', memberRow({}, memSeq++));
@@ -939,6 +972,119 @@
       fi.value = '';
     });
   });
+  /* ファイル一括送信: フォームを1件ずつ開く代わりに、ファイル内の対象レコードを
+     既存値保持マージで受付へ順次送信する（2026-12-27）。フォーム経路と同じ
+     keep-merge（kgWikiMergeFields/Members/Schedules）を使い、空欄では上書きしない */
+  function kpBatchBuildPayload(rec) {
+    var name = rec.name || '';
+    if (!name) return null;
+    var bridge = window.KGEditorBridge || {};
+    var data = cur.kind === 'artist' ? (bridge.getArtistProfile ? bridge.getArtistProfile(name) : null)
+      : cur.kind === 'organizer' ? (bridge.getOrganizerProfile ? bridge.getOrganizerProfile(name) : null)
+      : (bridge.getVenueProfile ? bridge.getVenueProfile(name) : null);
+    data = data || {};
+    var current = (typeof kgWikiProfileData === 'function') ? kgWikiProfileData(cur.kind, name, data) : {};
+    var merged = (typeof kgWikiMergeFields === 'function')
+      ? kgWikiMergeFields(current, rec.fields || {}, ['aliases', 'abbreviations', 'fanNames'])
+      : Object.assign({}, current, rec.fields || {});
+    var noteKey = cur.kind === 'venue' ? 'summary' : 'profileText';
+    if (rec.note && typeof kgWikiMergeNote === 'function') merged[noteKey] = kgWikiMergeNote(merged[noteKey] || '', rec.note);
+    var srcText = merged.source || '';
+    (rec.evidence || []).forEach(function (u) {
+      srcText = (typeof kgWikiMergeNote === 'function') ? kgWikiMergeNote(srcText, u) : (srcText ? srcText + '\n' + u : String(u));
+    });
+    var guideId = String(merged.guideId || '').replace(/^@+/, '').replace(/[^A-Za-z0-9_.]/g, '');
+    var submitter = (function () { try { if (localStorage.getItem('kg_admin_mode_v1') === '1') return 'admin'; var s = JSON.parse(localStorage.getItem('kg_member_session_v2') || 'null'); if (s && s.acct) return 'member:' + String(s.acct).slice(0, 12); } catch (e) {} return 'guest'; })();
+    var payload;
+    if (cur.kind === 'artist') {
+      var curMembers = current.members || [];
+      var mbs = (rec.members && rec.members.length && typeof kgWikiMergeMembers === 'function') ? kgWikiMergeMembers(curMembers, rec.members) : curMembers;
+      var members = mbs.map(function (mb) { return { name: mb.n || '', role: mb.r || '', x: mb.x || '', instagram: mb.i || '', group: mb.g || '' }; }).filter(function (o) { return o.name; });
+      var membersText = members.map(function (mb) { return [mb.name, mb.role, mb.x, mb.instagram, mb.group].join('｜'); }).join('\n');
+      var scCur = current.schedules || [];
+      var scRows = (rec.schedules && rec.schedules.length && typeof kgWikiMergeSchedules === 'function') ? kgWikiMergeSchedules(scCur, rec.schedules) : scCur;
+      var scText = scRows.map(function (s) { return [s.d, s.t, s.p].join('｜'); }).join('\n');
+      payload = {
+        kind: 'artistProfile', targetName: name, guideId: guideId,
+        category: merged.category || '', linkWeb: merged.linkWeb || '', linkX: merged.linkX || '',
+        linkInstagram: merged.linkInstagram || '', linkTikTok: merged.linkTikTok || '',
+        profileText: merged.profileText || '',
+        aliases: merged.aliases || [], reading: merged.reading || '',
+        abbreviations: merged.abbreviations || [], fanNames: merged.fanNames || [],
+        members: members, membersText: membersText, source: srcText, notes: merged.notes || '',
+        schedules: scRows, schedulesText: scText
+      };
+      if (rec.fields && rec.fields.image) payload.avatarImage = { mode: 'url', url: rec.fields.image };
+    } else if (cur.kind === 'organizer') {
+      var scCurO = current.schedules || [];
+      var scRowsO = (rec.schedules && rec.schedules.length && typeof kgWikiMergeSchedules === 'function') ? kgWikiMergeSchedules(scCurO, rec.schedules) : scCurO;
+      payload = {
+        kind: 'organizerProfile', targetName: name, guideId: guideId,
+        linkWeb: merged.linkWeb || '', linkX: merged.linkX || '', linkInstagram: merged.linkInstagram || '',
+        profileText: merged.profileText || '', aliases: merged.aliases || [],
+        source: srcText, notes: merged.notes || '',
+        schedules: scRowsO, schedulesText: scRowsO.map(function (s) { return [s.d, s.t, s.p].join('｜'); }).join('\n')
+      };
+    } else {
+      payload = {
+        kind: 'venueProfile', targetName: name, guideId: guideId,
+        address: merged.address || '', genre: merged.genre || '', type: merged.type || '',
+        linkWeb: merged.linkWeb || '', linkX: merged.linkX || '', linkInstagram: merged.linkInstagram || '',
+        access: merged.access || '', capacity: merged.capacity || '', hours: merged.hours || '',
+        summary: merged.summary || '', aliases: merged.aliases || [],
+        source: srcText, notes: merged.notes || ''
+      };
+      if (rec.fields && rec.fields.image) payload.headerImage = { mode: 'url', url: rec.fields.image };
+    }
+    payload.submitter = submitter;
+    payload._subject = '【プロフィール修正】' + (cur.kind === 'artist' ? 'アーティスト' : (cur.kind === 'organizer' ? '主催者' : '会場')) + '：' + name + '（ファイル一括）';
+    payload._template = 'table';
+    payload._captcha = 'false';
+    return payload;
+  }
+  async function kpBatchSend() {
+    if (!kpLoggedIn()) { var st0 = $('kp-status'); if (st0) st0.textContent = 'ログインが必要です。ログインしてから送信してください。'; return; }
+    var note = $('kp-batch-note'), result = $('kp-batch-result'), sendBtn = $('kp-batch-send');
+    var boxes = Array.prototype.slice.call(ov.querySelectorAll('input[data-kp-batch]:checked'));
+    if (!boxes.length) { if (note) note.textContent = '送信するレコードを選んでください。'; return; }
+    var recs = boxes.map(function (b) { return (kpImportResult.records || [])[Number(b.getAttribute('data-kp-batch'))]; })
+      .filter(function (r) { return r && r.ok && r.kind === cur.kind; });
+    var names = recs.map(function (r) { return r.name || '（名称なし）'; });
+    if (!window.confirm(recs.length + '件を受付へ送信します。欠けている項目は既存の値を保持します。\n'
+      + names.slice(0, 12).join('、') + (names.length > 12 ? ' ほか' + (names.length - 12) + '件' : '') + '\n送信しますか？')) return;
+    if (sendBtn) sendBtn.disabled = true;
+    kpSending = true;
+    kpDirty = true;
+    var okN = 0, failN = 0, failed = [];
+    for (var i = 0; i < recs.length; i++) {
+      var rec = recs[i];
+      if (note) note.textContent = (i + 1) + '/' + recs.length + ' 件目「' + (rec.name || '') + '」を送信中…（成功 ' + okN + '・失敗 ' + failN + '）';
+      try {
+        var payload = kpBatchBuildPayload(rec);
+        if (!payload) { failN++; failed.push((rec.name || '?') + '：送信内容を組み立てできませんでした'); continue; }
+        if (payload.guideId && window.KGProfileEditorData && KGProfileEditorData.guideIdTaken) {
+          var takenBy = KGProfileEditorData.guideIdTaken(payload.guideId, cur.kind, rec.name);
+          if (takenBy) { failN++; failed.push((rec.name || '?') + '：ガイドIDは既に使われています（' + takenBy + '）'); continue; }
+        }
+        var okSend = await kgSendPayload(payload);
+        if (okSend) {
+          okN++;
+          try {
+            var lg = [];
+            try { lg = JSON.parse(localStorage.getItem('kg_trial_submissions_v1') || '[]'); if (!Array.isArray(lg)) lg = []; } catch (_) {}
+            lg.push({ kind: payload.kind, name: rec.name, ts: Date.now() });
+            localStorage.setItem('kg_trial_submissions_v1', JSON.stringify(lg.slice(-50)));
+          } catch (_) {}
+        } else { failN++; failed.push((rec.name || '?') + '：送信を受け付けませんでした'); }
+      } catch (e) { failN++; failed.push((rec.name || '?') + '：送信できませんでした'); }
+    }
+    kpSending = false;
+    if (sendBtn) sendBtn.disabled = false;
+    var sum = 'まとめて送信が終わりました：成功 ' + okN + '件／失敗 ' + failN + '件。';
+    if (failed.length) sum += '\n失敗：' + failed.join('\n　');
+    if (note) note.textContent = sum;
+    if (result) { result.style.display = ''; result.innerHTML = '<p class="kp-note" style="white-space:pre-wrap;margin:0">' + esc(sum) + '</p>'; }
+  }
   function close() { if (!kpGuardClose()) return; kpDirty = false; ov.classList.remove('open'); }
   /* 送信の実経路（editor-config.js の共通経路）。削除・保存で共用する。
      以前は保存ハンドラ内のローカル関数しか無く、削除が未定義関数で落ちていた */
