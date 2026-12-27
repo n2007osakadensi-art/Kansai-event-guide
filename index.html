@@ -3570,7 +3570,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1295';
+  window.__kgShell='v1296';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -28064,7 +28064,7 @@ function kgStageSeed(r){
   if(!src.length) return;
   kgStageData={1:[],2:[],3:[]};
   src.forEach(function(ev){ if(ev&&ev.id!=null) kgStageData[kgStageOf(ev,r)].push(ev); });
-  try{ kgStageState.archiveAt=+localStorage.getItem("kg_archive_at_v1")||window.__kgDataAt||0; }catch(e){}
+  try{ kgStageState.archiveAt=+localStorage.getItem("kg_archive_at_v1")||0; }catch(e){}
 }
 function kgStageUnion(){
   var byId={}, order=[];
@@ -28107,55 +28107,52 @@ function kgFetchDetailsForIds(ids,ok,fail){
 }
 function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
   var r=kgStageRanges();
+  /* 部分取得で lastSheetEvents が上書きされても全件判定の基準が縮まないよう、
+     開始時点の既知件数を固定する（2026-12-27 1,307件停止の対策） */
+  var baseCount=0;
+  try{ baseCount=Math.max((typeof lastSheetEvents!=="undefined"&&lastSheetEvents)?lastSheetEvents.length:0,(typeof allEvents!=="undefined"&&allEvents)?allEvents.length:0); }catch(e){}
   kgStageSeed(r);
   kgStageState={done:{},failed:{},complete:false,archiveAt:kgStageState.archiveAt||0};
-  var archiveFresh=!!(kgStageData[3]&&kgStageData[3].length&&kgStageState.archiveAt&&(Date.now()-kgStageState.archiveAt)<24*60*60*1000&&!window.__kgForceArchive);
+  /* アーカイブ控えは実績のある規模のときだけ24時間省略を認める。
+     部分控えを新鮮と誤判定して全件取得を止めない */
+  var archiveFresh=!!(kgStageData[3]&&kgStageData[3].length>=1000&&kgStageState.archiveAt&&(Date.now()-kgStageState.archiveAt)<24*60*60*1000&&!window.__kgForceArchive);
   window.__kgForceArchive=false;
   function applyUnion(){
-    var union=kgStageUnion();
-    if(!union.length) return false;
-    detailsState=kgStageState.complete?"merged":"pending";
-    return applyDataSafe(union);
+    try{
+      var union=kgStageUnion();
+      if(!union.length) return false;
+      detailsState=kgStageState.complete?"merged":"pending";
+      return applyDataSafe(union);
+    }catch(e){ return false; }
   }
   function stageDone(st){
     kgStageState.done[st]=true; delete kgStageState.failed[st];
     kgStageState.complete=!!(kgStageState.done[1]&&kgStageState.done[2]&&kgStageState.done[3]);
     if(stale()) return;
     clearTimers();
-    if(applyUnion()){
+    if(applyUnion() && kgStageState.complete){
       kgLoadRetryN=0;
-      if(kgStageState.complete) evCachePut(kgStageUnion(),false);
+      evCachePut(kgStageUnion(),false);
     }
     kgDataStatus(kgStageState.complete?"":"（"+kgStageStatusText()+"）");
   }
-  function stageFail(st,err){
-    kgStageState.failed[st]=true;
-    if(stale()) return;
-    applyUnion();
-    kgDataStatus("（"+kgStageStatusText()+"）");
-    if(st===1 && !(kgStageData[1]&&kgStageData[1].length) && !(typeof allEvents!=="undefined"&&allEvents.length)){
-      fallbackFull(err,"events"); return;
-    }
-    kgScheduleLoadRetry(true);
-    kgLoadDone();
-  }
-  function fetchStage(st,next){
+  function fetchStage(st,ok,fail){
     kgFetchTq("events_lite",kgStageQuery(st,r),function(lite){
       if(stale()) return;
       var ids=(lite||[]).map(function(ev){ return ev.id; });
       var finishStage=function(det){
         if(stale()) return;
-        kgStageData[st]=mergeDetails(lite||[],det||[]);
-        if(st===3){
-          kgStageState.archiveAt=Date.now();
-          try{ localStorage.setItem("kg_archive_at_v1",String(kgStageState.archiveAt)); }catch(e){}
-        }
-        stageDone(st);
-        if(next) next();
-        else kgLoadDone();
+        try{
+          kgStageData[st]=mergeDetails(lite||[],det||[]);
+          if(st===3){
+            kgStageState.archiveAt=Date.now();
+            try{ localStorage.setItem("kg_archive_at_v1",String(kgStageState.archiveAt)); }catch(e){}
+          }
+          stageDone(st);
+        }catch(e){ /* 表示側の例外で後続段階を止めない */ }
+        ok();
       };
       if(st===3 && !(kgStageData[3]&&kgStageData[3].length)){
-        /* 控えの無い初回アーカイブ詳細はID指定の大量取得を避け全件で取る */
         loadSheetRace("events_details",finishStage,function(){ finishStage([]); });
       }else{
         var known={};
@@ -28163,20 +28160,65 @@ function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
         var needIds=ids.filter(function(id){ return st!==3 || !known[String(id)]; });
         kgFetchDetailsForIds(needIds,finishStage,function(){ finishStage([]); });
       }
-    },function(err){ stageFail(st,err); });
+    },function(err){ fail(err); });
   }
-  fetchStage(1,function(){
-    fetchStage(2,function(){
-      if(archiveFresh){
-        kgStageState.done[3]=true;
-        kgStageState.complete=!!(kgStageState.done[1]&&kgStageState.done[2]);
-        if(!stale()){ applyUnion(); kgDataStatus(""); if(kgStageState.complete) evCachePut(kgStageUnion(),false); }
-        kgLoadDone();
-      }else{
-        fetchStage(3,null);
-      }
+  /* 全段階保証（2026-12-27緊急修正）: 段階が失敗・停滞しても次段階へ進み、
+     全段階を試し終えて欠けがあれば従来の全件取得へ必ず落とす。
+     「取得済み○件」のまま止まる経路を残さない */
+  var attempts={};
+  function finishAll(){
+    if(stale()) return;
+    var unionLen=0;
+    try{ unionLen=kgStageUnion().length; }catch(e){}
+    var plausible=!baseCount || unionLen>=Math.floor(baseCount*0.6);
+    if(kgStageState.complete && plausible){
+      kgDataStatus("");
+      kgLoadDone();
+      return;
+    }
+    kgDataStatus("（全件取得へ切り替え中）");
+    fallbackFull(new Error("段階取得が完了しなかったため全件で再取得します"),"events");
+  }
+  function proceed(st){
+    if(stale()) return;
+    if(st<3) runStage(st+1);
+    else finishAll();
+  }
+  function attemptFail(st,err){
+    kgStageState.failed[st]=true;
+    if(stale()) return;
+    applyUnion();
+    kgDataStatus("（"+kgStageStatusText()+"）");
+    if(attempts[st]<2){
+      setTimeout(function(){ if(!stale()) runStage(st); },(typeof window!=="undefined"&&window.__kgStageRetryMs!=null)?window.__kgStageRetryMs:3000);
+      return;
+    }
+    proceed(st);
+  }
+  function runStage(st){
+    if(stale()) return;
+    if(st===3 && archiveFresh){
+      kgStageState.done[3]=true;
+      kgStageState.complete=!!(kgStageState.done[1]&&kgStageState.done[2]);
+      applyUnion();
+      finishAll();
+      return;
+    }
+    attempts[st]=(attempts[st]||0)+1;
+    var called=false;
+    var watchdog=setTimeout(function(){
+      if(called) return; called=true;
+      attemptFail(st,new Error("段階取得が停滞したため再試行します"));
+    },120000);
+    fetchStage(st,function(){
+      if(called) return; called=true; clearTimeout(watchdog);
+      proceed(st);
+    },function(err){
+      if(called) return; called=true; clearTimeout(watchdog);
+      attemptFail(st,err);
     });
-  });
+  }
+  runStage(1);
 }
 var kgLoadGen=0;
 function startNetworkLoadInner(background){
@@ -45919,8 +45961,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1295"></script>
-<script src="editor-config.js?v=1295"></script>
+<script src="account.js?v=1296"></script>
+<script src="editor-config.js?v=1296"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -45966,10 +46008,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1295"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1296"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1295"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1296"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
