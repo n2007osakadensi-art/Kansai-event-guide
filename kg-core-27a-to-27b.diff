@@ -1,0 +1,173 @@
+--- /home/hatch/workspace/your_files/kg-core-2026-12-27a.gs	2026-12-27 15:05:14.474180687 +0900
++++ /home/hatch/workspace/your_files/kg-core-2026-12-27b.gs	2026-12-27 15:35:15.272455023 +0900
+@@ -1,3 +1,4 @@
++// version: kg-core 2026-12-27b（intakeKick range行数エラー対策: 候補走査・候補取得・索引構築・結果書き込みの各段を try/catch で隔離し、1タブ/1行の失敗で取り込み全体を止めない。失敗は Logger と戻り値 errors[] に段名つきで残す。getRange の行数・列数は使用前に1以上へ丸める。27aの内容を含む）
+ // version: kg-core 2026-12-27a（統合版: 本番20gを土台に、Arena 25a系譜の新規分だけを移植。
+ //   移植: imagefetch op（管理者IDトークン必須・画像base64返却、20gのkgPublicHttpUrl_で私設・メタデータ宛も遮断）/
+ //   kgSnsOembed_（X/Instagram/TikTok/YouTube oEmbed）/ extractPage_強化（定型ノイズ行除去・外部リンク列挙・sns付与）。
+@@ -824,6 +825,7 @@
+         break;
+       }
+       var count = Math.min(chunkRows, segEnd - rowNum + 1, maxRows - result.counts.scannedRows);
++      if (!(count >= 1)) { result.truncated = true; result.truncatedReason = 'row-cap'; result.nextRow = rowNum; stopped = true; break; }
+       var byName = {};
+       groups.forEach(function (group) {
+         var values = sheet.getRange(rowNum, group.start + 1, count, group.names.length).getValues();
+@@ -901,7 +903,7 @@
+     while (i < list.length) {
+       var j = i;
+       while (j + 1 < list.length && list[j + 1].rowNum === list[j].rowNum + 1) j++;
+-      var rows = list[i].intake.getRange(list[i].rowNum, 1, j - i + 1, list[i].width).getValues();
++      var rows = list[i].intake.getRange(list[i].rowNum, 1, Math.max(1, j - i + 1), Math.max(1, list[i].width || 1)).getValues();
+       for (var k = i; k <= j; k++) list[k].row = rows[k - i];
+       i = j + 1;
+     }
+@@ -1078,6 +1080,7 @@
+     var freshCandidates = [], holdQueue = [], healCandidates = [];
+     var scanCounts = { fresh: 0, hold: 0, heal: 0, blankFormulaRows: 0, scannedRows: 0 };
+     var scanTruncated = false, firstTruncatedKey = '', lockLost = false;
++    var intakeErrors = []; // 27b: 段ごとの失敗を隔離して全体を止めない
+     var scanSegmentStartMs = runStartMs;
+     var yieldScanLock_ = function () {
+       if (Date.now() - scanSegmentStartMs < KG_CONFIG.INTAKE_SCAN_LOCK_SEGMENT_MS) return true;
+@@ -1099,8 +1102,10 @@
+         break;
+       }
+       var intake = entry.sheet;
++      var scan;
++      try {
+       var inHead = headerIndex(intake);
+-      var scan = kgScanIntakeEntry_(entry, {
++      scan = kgScanIntakeEntry_(entry, {
+         inHead: inHead, width: intake.getLastColumn(), lastRow: intake.getLastRow(),
+         startRow: cursors[entryKey] || 2,
+         maxRows: Math.min(KG_CONFIG.INTAKE_SCAN_MAX_ROWS_PER_TAB,
+@@ -1111,6 +1116,11 @@
+         healCap: KG_CONFIG.MAX_HEAL_PER_RUN - healCandidates.length,
+         yieldFn: yieldScanLock_
+       });
++      } catch (eScan) {
++        intakeErrors.push('scan:' + entryKey + ': ' + eScan.message);
++        Logger.log('kgPromoteIntake scan失敗（このタブだけ飛ばす） ' + entryKey + ': ' + eScan.message);
++        continue;
++      }
+       freshCandidates = freshCandidates.concat(scan.fresh);
+       holdQueue = holdQueue.concat(scan.hold);
+       healCandidates = healCandidates.concat(scan.heal);
+@@ -1152,7 +1162,8 @@
+ 
+     var healed = 0;
+     if (healCandidates.length) {
+-      kgFetchIntakeCandidateRows_(healCandidates);
++      try { kgFetchIntakeCandidateRows_(healCandidates); }
++      catch (eHealF) { intakeErrors.push('healFetch: ' + eHealF.message); healCandidates = []; }
+       healCandidates.forEach(function (cand) {
+         if (cand.row && kgHealBlankStatus_(cand.intake, cand.rowNum, cand.row, cand.inHead)) healed++;
+       });
+@@ -1179,8 +1190,18 @@
+         scanTruncated: scanTruncated };
+     }
+ 
+-    var venueMap = buildVenueMap(venuesSheet, liteSheet);
+-    var intakeIndex = kgBuildIntakeIndex_(ss, eventsSheet, imagesSheet);
++    var venueMap, intakeIndex;
++    try {
++      venueMap = buildVenueMap(venuesSheet, liteSheet);
++      intakeIndex = kgBuildIntakeIndex_(ss, eventsSheet, imagesSheet);
++    } catch (eIdx) {
++      intakeErrors.push('index: ' + eIdx.message);
++      Logger.log('kgPromoteIntake 索引構築失敗: ' + eIdx.message);
++      if (lockHeld) { lock.releaseLock(); lockHeld = false; }
++      return { ok: false, error: 'index: ' + eIdx.message, errors: intakeErrors, processed: 0,
++        remainingFresh: freshCandidates.length, scannedRows: scanCounts.scannedRows,
++        blankFormulaRows: scanCounts.blankFormulaRows, scanTruncated: scanTruncated };
++    }
+     var ctx = {
+       eventsSheet: eventsSheet, liteSheet: liteSheet, detailsSheet: detailsSheet,
+       imagesSheet: imagesSheet, venueMap: venueMap, byIdRow: intakeIndex.byIdRow,
+@@ -1190,7 +1211,8 @@
+       tombList: intakeIndex.tombList, noteImageOwner: intakeIndex.noteImageOwner,
+       nextId: function () { return kgAllocEventId_(ss); }
+     };
+-    kgFetchIntakeCandidateRows_(freshCandidates);
++    try { kgFetchIntakeCandidateRows_(freshCandidates); }
++    catch (eFetch) { intakeErrors.push('freshFetch: ' + eFetch.message); Logger.log('kgPromoteIntake 候補取得失敗: ' + eFetch.message); }
+     var processed = 0, processedFresh = 0;
+     var segmentStartMs = Date.now(), segmentRows = 0;
+     var yieldLock_ = function () {
+@@ -1230,7 +1252,9 @@
+       try {
+         handleIntakeRow_(ss, cand.intake, cand.rowNum, cand.row, cand.inHead, ctx);
+       } catch (e) {
+-        setIntakeResult_(cand.intake, cand.rowNum, cand.inHead, '保留', '自動処理でエラー: ' + e.message);
++        intakeErrors.push('row:' + kgIntakeEntryKey_(cand.entry) + ':' + cand.rowNum + ': ' + e.message);
++        try { setIntakeResult_(cand.intake, cand.rowNum, cand.inHead, '保留', '自動処理でエラー: ' + e.message); }
++        catch (eSet) { intakeErrors.push('setResult:' + cand.rowNum + ': ' + eSet.message); }
+       }
+       return true;
+     };
+@@ -1246,7 +1270,8 @@
+       var selectedHolds = [];
+       var holdTryCount = Math.min(KG_CONFIG.MAX_HOLD_RETRIES_PER_RUN, holdQueue.length);
+       for (var hi = 0; hi < holdTryCount; hi++) selectedHolds.push(holdQueue[(offset + hi) % holdQueue.length]);
+-      kgFetchIntakeCandidateRows_(selectedHolds);
++      try { kgFetchIntakeCandidateRows_(selectedHolds); }
++      catch (eHoldF) { intakeErrors.push('holdFetch: ' + eHoldF.message); }
+       var tried = 0;
+       while (!lockLost && tried < selectedHolds.length &&
+           processed < KG_CONFIG.MAX_ROWS_PER_RUN && Date.now() < intakeDeadlineMs) {
+@@ -1266,7 +1291,7 @@
+     return { ok: !lockLost, busy: lockLost, code: lockLost ? 'kg-busy' : '',
+       retryable: lockLost, processed: processed, remainingFresh: remainingFresh,
+       scannedRows: scanCounts.scannedRows, blankFormulaRows: scanCounts.blankFormulaRows,
+-      scanTruncated: scanTruncated };
++      scanTruncated: scanTruncated, errors: intakeErrors };
+   } finally {
+     if (lockHeld) lock.releaseLock();
+   }
+@@ -3687,7 +3712,7 @@
+ 
+ // ===== 小物 =====
+ function headerIndex(sheet) {
+-  var head = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
++  var head = sheet.getRange(1, 1, 1, Math.max(1, sheet.getLastColumn() || 1)).getValues()[0];
+   var idx = {};
+   for (var i = 0; i < head.length; i++) idx[String(head[i]).trim()] = i;
+   return idx;
+@@ -4121,7 +4146,8 @@
+ function setIntakeResult_(intake, rowNum, inHead, status, memo) {
+   // メモ→状況の順に書き、片方の失敗でもう片方を失わない（2026-12-15b）。
+   // 状況が書けなかった行は次回 kgHealBlankStatus_ が補記する
+-  if (inHead['処理メモ'] != null) intake.getRange(rowNum, inHead['処理メモ'] + 1).setValue(memo);
++  try { if (inHead['処理メモ'] != null) intake.getRange(rowNum, inHead['処理メモ'] + 1).setValue(memo); }
++  catch (eM) { Logger.log('setIntakeResult_ 処理メモを書けない row=' + rowNum + ': ' + eM.message); }
+   try { intake.getRange(rowNum, inHead['処理状況'] + 1).setValue(status); }
+   catch (e) { Logger.log('setIntakeResult_ 処理状況を書けない row=' + rowNum + ': ' + e.message); }
+ }
+@@ -7016,7 +7042,7 @@
+ }
+ 
+ function doGet() {
+-  return kgGatewayJson_({ ok: true, service: 'editor-gateway', role: 'submit+image-upload+fetch', version: 'kg-core 2026-12-27a' });
++  return kgGatewayJson_({ ok: true, service: 'editor-gateway', role: 'submit+image-upload+fetch', version: 'kg-core 2026-12-27b' });
+ }
+ 
+ 
+@@ -7073,7 +7099,7 @@
+         });
+       } catch (eDg) {}
+       var diagProps = PropertiesService.getScriptProperties();
+-      return json_({ ok: true, version: 'kg-core 2026-12-27a', sheet: diagSs ? diagSs.getName() : null,
++      return json_({ ok: true, version: 'kg-core 2026-12-27b', sheet: diagSs ? diagSs.getName() : null,
+         intake: diagIntake,
+         lastIntakeStartMs: Number(diagProps.getProperty('kgLastIntakeStartMs')) || 0,
+         lastIntakeEndMs: Number(diagProps.getProperty('kgLastIntakeEndMs')) || 0,
+@@ -7088,7 +7114,7 @@
+       // 5分トリガーは取りこぼし用の保険に降格し、提出→掲載を待たせない。
+       var kickAt = Date.now();
+       var kickRes = kgPromoteIntakeRun_(true, 5000);
+-      return json_({ ok: !!(kickRes && kickRes.ok), busy: !!(kickRes && kickRes.busy), code: (kickRes && kickRes.code) || '', retryable: !!(kickRes && kickRes.retryable), processed: (kickRes && kickRes.processed) || 0, remainingFresh: (kickRes && kickRes.remainingFresh) || 0, scannedRows: (kickRes && kickRes.scannedRows) || 0, blankFormulaRows: (kickRes && kickRes.blankFormulaRows) || 0, scanTruncated: !!(kickRes && kickRes.scanTruncated), version: 'kg-core 2026-12-27a', ms: Date.now() - kickAt });
++      return json_({ ok: !!(kickRes && kickRes.ok), busy: !!(kickRes && kickRes.busy), code: (kickRes && kickRes.code) || '', retryable: !!(kickRes && kickRes.retryable), processed: (kickRes && kickRes.processed) || 0, remainingFresh: (kickRes && kickRes.remainingFresh) || 0, scannedRows: (kickRes && kickRes.scannedRows) || 0, blankFormulaRows: (kickRes && kickRes.blankFormulaRows) || 0, scanTruncated: !!(kickRes && kickRes.scanTruncated), errors: (kickRes && kickRes.errors) || [], error: (kickRes && kickRes.error) || '', version: 'kg-core 2026-12-27b', ms: Date.now() - kickAt });
+     }
+     if (op === 'nowget') {
+       /* 低遅延受信: 版数が変わるまで最大15秒だけ待つロングポーリング。
