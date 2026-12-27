@@ -29,16 +29,21 @@
   #installBtn.show{display:inline-block}
   main{flex:1;min-height:0}
   iframe{display:block;width:100%;height:100%;border:0;background:#f6f6f4}
+  header.hidden{display:none}
+  #headerShow{display:none;position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:10;border:1px solid rgba(255,255,255,.65);background:#b92b37;color:#fff;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;min-height:38px;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+  #headerShow.show{display:block}
   @media (prefers-color-scheme:dark){html,body{background:#171717;color:#f2f2f2}#installBar{background:#222;border-color:#333}}
 </style>
 </head>
 <body>
-<header>
+<header id="tlPwaHeader">
   <b>タイムライン</b>
   <button type="button" id="tabTimeline" aria-pressed="true">タイムライン</button>
   <button type="button" id="tabTop" aria-pressed="false">ガイドトップへ戻る</button>
   <button type="button" id="installToggle" aria-expanded="false">インストール</button>
+  <button type="button" id="headerHide" aria-label="ヘッダーを隠す">✕ 隠す</button>
 </header>
+<button type="button" id="headerShow">タイムラインPWA</button>
 <div id="installBar" role="region" aria-label="インストール案内">
   <p style="margin:0 0 8px">このページは、関西イベントガイド本体とは別のPWAとしてホーム画面に追加できます。追加後はこのタイムラインが起動時のトップになります。</p>
   <button type="button" id="installBtn">インストールする</button>
@@ -64,6 +69,18 @@
   tabTimeline.addEventListener("click",function(){show("timeline");});
   tabTop.addEventListener("click",function(){show("top");});
 
+  /* ヘッダーは隠せる（2026-12-28 Kota指摘: 表示されると消えなかった）。
+     ストア内の枠（?embed=1）では最初から隠し、小さいボタンだけ残す */
+  var header=document.getElementById("tlPwaHeader");
+  var headerShow=document.getElementById("headerShow");
+  function setHeader(show){
+    header.classList.toggle("hidden", !show);
+    headerShow.classList.toggle("show", !show);
+    if(!show){ var b=document.getElementById("installBar"); b.classList.remove("show"); document.getElementById("installToggle").setAttribute("aria-expanded","false"); }
+  }
+  document.getElementById("headerHide").addEventListener("click",function(){ setHeader(false); });
+  headerShow.addEventListener("click",function(){ setHeader(true); });
+  if(/[?&]embed=1/.test(location.search||"")) setHeader(false);
   var bar=document.getElementById("installBar");
   var toggle=document.getElementById("installToggle");
   toggle.addEventListener("click",function(){
@@ -74,8 +91,9 @@
   var isIOS=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
   var standalone=window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
   if(isIOS&&!standalone){
+    /* 案内は自動で開かない（ヘッダーと一緒に残り続けたため）。
+       「インストール」ボタンで開く */
     document.getElementById("iosGuide").style.display="block";
-    bar.classList.add("show"); toggle.setAttribute("aria-expanded","true");
   }
   /* Android / Chrome: 対象ページ側で beforeinstallprompt を捕捉して
      インストールボタンを出す。ストア側では出せない。 */
@@ -84,7 +102,6 @@
   window.addEventListener("beforeinstallprompt",function(e){
     e.preventDefault(); deferred=e;
     btn.classList.add("show");
-    bar.classList.add("show"); toggle.setAttribute("aria-expanded","true");
   });
   btn.addEventListener("click",function(){
     if(!deferred) return;
@@ -94,6 +111,7 @@
   window.addEventListener("appinstalled",function(){
     deferred=null; btn.classList.remove("show");
     bar.classList.remove("show"); toggle.setAttribute("aria-expanded","false");
+    setHeader(false);
   });
   if(!isIOS&&!standalone){
     setTimeout(function(){
