@@ -373,6 +373,7 @@
   .store-pwa-actions button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
   .store-pwa-url{font-size:12px;color:var(--muted);word-break:break-all;margin:6px 0}
   .store-pwa-frame{width:100%;height:70vh;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+  .store-pwa-framebar{position:sticky;top:0;z-index:5;background:var(--surface);padding:6px 0}
   .cal-mgr.cal-mgr-in-store{position:relative;max-height:70vh;overflow:auto;margin:0 0 16px;box-shadow:0 8px 24px rgba(0,0,0,.18);background:var(--surface);color:var(--ink)}
   @media (max-width:640px){.store-kinds{grid-template-columns:minmax(0,1fr)}}
   .special-grid{display:flex;flex-direction:column;gap:10px}
@@ -3590,7 +3591,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1304';
+  window.__kgShell='v1305';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -13686,8 +13687,8 @@ async function renderStoreView(){
     if(pfr){
       var fb=document.getElementById("storePwaFrameBox");
       if(fb && !fb.querySelector("iframe")){
-        fb.innerHTML='<div class="store-pwa-actions"><button type="button" data-pwa-frame-close="1">専用ページを閉じる</button></div>'
-          +'<iframe class="store-pwa-frame" title="タイムライン専用ページ" src="special/timeline.html"></iframe>';
+        fb.innerHTML='<div class="store-pwa-actions store-pwa-framebar"><button type="button" data-pwa-frame-close="1">専用ページを閉じる</button></div>'
+          +'<iframe class="store-pwa-frame" title="タイムライン専用ページ" src="special/timeline.html?embed=1"></iframe>';
       }
       return;
     }
@@ -27505,6 +27506,9 @@ function applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite){
   els.loadingState.hidden=true; els.errorState.hidden=true; els.controls.hidden=false; els.listMain.classList.remove("hidden");
   syncEndedUI();
   render();
+  /* 先行表示したタイムライン（kgpanel=timeline）へデータ到着で中身を入れる。
+     既に中身が出ているときは位置を戻さない */
+  try{ if(typeof tlState!=="undefined" && tlState.open && !tlState.items.length && typeof tlRefreshIfOpen==="function") tlRefreshIfOpen(); }catch(e){}
   try{
     if(typeof currentEv!=="undefined" && currentEv && els.overlay && els.overlay.classList.contains("open")){
       var freshEv=allEvents.find(function(x){ return String(x.id)===String(currentEv.id); });
@@ -33592,14 +33596,22 @@ if(/[?&]kgpanel=(artist|venue|timeline|mytt|list)/.test(location.search||"")){
   var kgPanelViewTries=0;
   var kgPanelViewTimer=setInterval(function(){
     kgPanelViewTries++;
-    if(kgPanelViewTries>40){ clearInterval(kgPanelViewTimer); return; }
+    if(kgPanelViewTries>100){ clearInterval(kgPanelViewTimer); return; }
+    /* タイムラインPWA（2026-12-28 Kota指摘）: データ取得完了までガイド
+       一覧が見え、数秒〜数十秒後に切り替わっていた。タイムライン画面を
+       先に開き（中身は読み込み中表示）、データ到着で中身を差し替える */
+    if(_pk==="timeline"){
+      if(typeof tlState!=="undefined" && tlState.open){ clearInterval(kgPanelViewTimer); return; }
+      if(typeof openTimeline==="function") openTimeline();
+      return;
+    }
     if(typeof allEvents==="undefined"||!allEvents.length) return;
     clearInterval(kgPanelViewTimer);
-    if(_pk==="timeline"){ var tb=document.querySelector('[data-view="timeline"],[data-bnav="timeline"]'); if(tb) tb.click(); }
+    if(false){}
     else if(_pk==="mytt"){ if(typeof openMytt==="function") openMytt(); }
     else if(_pk==="list"){ view="list"; render(); }
     else { view=_pk==="artist"?"artists":"venues"; render(); }
-  },500);
+  },100);
 }
 if(/[?&]kgpanel=settings/.test(location.search||"")){
   var kgPanelSetTries=0;
@@ -35996,6 +36008,7 @@ function tlGate(){
   return null;
 }
 function tlStateBlock(kind){
+  if(kind==="dataloading" || (kind==="empty" && typeof allEvents!=="undefined" && !allEvents.length)) return '<div class="tl-state"><h3>タイムラインを読み込み中です</h3><p>イベントデータが届くと、ここにそのまま表示されます。</p></div>';
   if(kind==="loading") return '<div class="tl-state"><h3>出演者情報を読み込み中です</h3><p>読み込みが終わると、フォロー中のイベントがここに表示されます。そのまま少しお待ちください。</p></div>';
   if(kind==="failed") return '<div class="tl-state"><h3>出演者情報を読み込めませんでした</h3><p>通信の状態を確認してください。自動でもう一度取得しています。フォローや推しの登録自体は消えていません。</p></div>';
   if(tlScopePreset==="follow"){
@@ -36813,7 +36826,8 @@ function openTimeline(){
   }
 }
 function kgTlOpenPage(){
-  if(!allEvents.length){ toast("データの読み込みが終わってから開始できます"); kgTlErrorBar("データの読み込みが終わってから、タイムラインを開けます。"); return; }
+  var kgTlPanelBoot=/[?&]kgpanel=timeline/.test(location.search||"");
+  if(!allEvents.length && !kgTlPanelBoot){ toast("データの読み込みが終わってから開始できます"); kgTlErrorBar("データの読み込みが終わってから、タイムラインを開けます。"); return; }
   tlState.suspended=false; tlState.baseView=view;
   /* スコープは開くたび「すべて」から始める（v66）。カレンダーから
      「タイムラインで見る」で来たときだけ、そのタブを引き継ぐ（v249） */
@@ -36823,7 +36837,7 @@ function kgTlOpenPage(){
   tlState.items=buildTimelineItems();
   /* タブ（マイカレンダー）指定で開くときは0件でも開く（v250）。空のタブを
      見て切り替えられるようにするためで、通常の開き方は従来どおり */
-  if(!tlState.items.length && !tlCalId){ toast("表示できるイベントがありません"); return; }
+  if(!tlState.items.length && !tlCalId && !kgTlPanelBoot){ toast("表示できるイベントがありません"); return; }
   refreshTlLogin();
   var ov=tlEl("tlOverlay"); if(!ov){ kgTlErrorBar("タイムラインの画面が見つかりませんでした。"); return; }
   var tcp=tlEl("tlCalPanel"); if(tcp) tcp.classList.add("hidden");
@@ -46170,8 +46184,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1304"></script>
-<script src="editor-config.js?v=1304"></script>
+<script src="account.js?v=1305"></script>
+<script src="editor-config.js?v=1305"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -46217,10 +46231,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1304"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1305"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1304"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1305"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
