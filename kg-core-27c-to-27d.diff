@@ -1,0 +1,504 @@
+--- /home/hatch/workspace/your_files/kg-core-2026-12-27c.gs	2026-12-27 16:07:30.173530117 +0900
++++ /home/hatch/workspace/your_files/kg-core-2026-12-27d.gs	2026-12-27 17:04:05.340019134 +0900
+@@ -1,4 +1,4 @@
+-// version: kg-core 2026-12-27c（旧coreファイル同居対策: プロジェクト内の旧版KG_CONFIGが上書きされ走査系キーがundefined→NaNになり、候補走査が0行でtruncatedになっていた。取り込み系設定はkgIntakeCfg27c_の固定値を使いKG_CONFIGに依存しない。27bの内容を含む）
++// version: kg-core 2026-12-27d（走査回転に本体タブを含め、リンク分類・マージ経路と列定義・修正マーカーを一意名へ退避。旧coreファイル同居対策: プロジェクト内の旧版KG_CONFIGが上書きされ走査系キーがundefined→NaNになり、候補走査が0行でtruncatedになっていた。取り込み系設定はkgIntakeCfg27c_の固定値を使いKG_CONFIGに依存しない。27bの内容を含む）
+ // version: kg-core 2026-12-27b（intakeKick range行数エラー対策: 候補走査・候補取得・索引構築・結果書き込みの各段を try/catch で隔離し、1タブ/1行の失敗で取り込み全体を止めない。失敗は Logger と戻り値 errors[] に段名つきで残す。getRange の行数・列数は使用前に1以上へ丸める。27aの内容を含む）
+ // version: kg-core 2026-12-27a（統合版: 本番20gを土台に、Arena 25a系譜の新規分だけを移植。
+ //   移植: imagefetch op（管理者IDトークン必須・画像base64返却、20gのkgPublicHttpUrl_で私設・メタデータ宛も遮断）/
+@@ -329,11 +329,11 @@
+ var INTAKE_COLS = ['処理状況','対象イベントID','イベント名','開催日','終了日','時刻ラベル','会場','会場補足','カテゴリ','料金','出演者','詳細・タイムテーブル','チケットリンク','公式リンク','画像URL','指摘・提案内容','根拠URL','記入者','記入日時','処理メモ','出演メンバー','欠席メンバー','主催者','公式X','公式Instagram','イベント詳細ページ','備考','視聴オプション','主催公式サイト','主催X','主催Instagram','出演キャンセル'];
+ 
+ // events タブの列順（28列）
+-var EVENTS_COLS = ['id','title','date','dateEnd','timeLabel','startMin','endMin','venue','area','prefecture','category','categories','price','performers','description','linkWeb','linkTicket','linkX','linkInstagram','organizerName','imageUrl','venueSpaceNote','isFree','priceClass','views','impressions','performersNone','relatedEventIds'];
++var EVENTS_COLS_27D = ['id','title','date','dateEnd','timeLabel','startMin','endMin','venue','area','prefecture','category','categories','price','performers','description','linkWeb','linkTicket','linkX','linkInstagram','organizerName','imageUrl','venueSpaceNote','isFree','priceClass','views','impressions','performersNone','relatedEventIds'];
+ // events_lite タブの列順（21列）
+-var LITE_COLS = ['id','title','date','dateEnd','timeLabel','startMin','endMin','venue','area','prefecture','category','categories','price','imageUrl','venueSpaceNote','isFree','priceClass','views','impressions','performersNone','relatedEventIds'];
++var LITE_COLS_27D = ['id','title','date','dateEnd','timeLabel','startMin','endMin','venue','area','prefecture','category','categories','price','imageUrl','venueSpaceNote','isFree','priceClass','views','impressions','performersNone','relatedEventIds'];
+ // events_details タブの列順（13列）
+-var DETAILS_COLS = ['id','performers','description','linkWeb','linkTicket','linkX','linkInstagram','organizerName','notes','venues','ticketLinks','viewingOptions','linkEventPage','appearingMembers','absentMembers','cancelledPerformers'];
++var DETAILS_COLS_27D = ['id','performers','description','linkWeb','linkTicket','linkX','linkInstagram','organizerName','notes','venues','ticketLinks','viewingOptions','linkEventPage','appearingMembers','absentMembers','cancelledPerformers'];
+ 
+ // ===== 設置 =====
+ // 対象は公開シート固定（2026-12-06）: どのプロジェクトに貼っても公開シートを処理する
+@@ -658,7 +658,7 @@
+ 
+ function kgRepairTabGroup_(ss, suffix, knownIds) {
+   var bases = ['events', 'events_lite', 'events_details'];
+-  var colsMap = { events: EVENTS_COLS, events_lite: LITE_COLS, events_details: DETAILS_COLS };
++  var colsMap = { events: EVENTS_COLS_27D, events_lite: LITE_COLS_27D, events_details: DETAILS_COLS_27D };
+   var tabs = {}, allIds = {};
+   bases.forEach(function (b) {
+     var sh = ss.getSheetByName(b + suffix);
+@@ -767,15 +767,17 @@
+   monthly.sort(function (a, b) { return String(a.sheetName).localeCompare(String(b.sheetName)); });
+   external.sort(function (a, b) { return String(a.label || a.sheetName).localeCompare(String(b.label || b.sheetName)); });
+   var rest = monthly.concat(external);
++  var all = main.concat(rest);
+   if (nextEntryKey) {
+-    for (var i = 0; i < rest.length; i++) {
+-      if (kgIntakeEntryKey_(rest[i]) === nextEntryKey) {
+-        rest = rest.slice(i).concat(rest.slice(0, i));
+-        break;
++    for (var i = 0; i < all.length; i++) {
++      if (kgIntakeEntryKey_(all[i]) === nextEntryKey) {
++        // 27d: 本体タブも回転に含める。本体4800行超の走査で時間枠を使い切り、
++        // 月別後半タブへ届かない滞留を防ぐ。未完タブから次回開始する。
++        return all.slice(i).concat(all.slice(0, i));
+       }
+     }
+   }
+-  return main.concat(rest);
++  return all;
+ }
+ function kgIntakeCellText_(value) {
+   if (value == null) return '';
+@@ -1928,7 +1930,7 @@
+ // 参照したSNS投稿URLを「公式サイト」へ入れない。X/Instagramの投稿URLは
+ // アカウントURLへ直して公式SNS欄へ、チケット販売URLはチケット欄へ回す。
+ // 根拠URLは出典であり公式リンクではないため、ここでは使わない。
+-function kgSnsAccountUrl_(url) {
++function kgSnsAccountUrl27d_(url) {
+   var u = String(url || '').trim();
+   var m = u.match(/^https?:\/\/(?:www\.)?(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})(?:[/?#]|$)/i);
+   if (m && !/^(home|search|explore|i|intent|share)$/i.test(m[1])) return { kind: 'x', url: 'https://x.com/' + m[1] };
+@@ -1937,28 +1939,28 @@
+   if (/^https?:\/\/(?:www\.)?(?:x\.com|twitter\.com|instagram\.com|tiktok\.com|youtube\.com|youtu\.be|facebook\.com)\//i.test(u)) return { kind: 'sns-post', url: '' };
+   return null;
+ }
+-function kgTicketUrl_(u) {
++function kgTicketUrl27d_(u) {
+   return /tiget\.net|livepocket\.jp|ticketdive\.com|eplus\.jp|l-tike\.com|t\.pia\.jp|zaiko\.io|peatix\.com|teket\.jp|ticketpay\.jp|passmarket\.yahoo\.co\.jp|cnplayguide\.com|ticket\.rakuten\.co\.jp|rakuten-ticket\.jp|confetti-web\.com|ticket\.co\.jp|ticket\.fany\.lol|yoshimoto\.funity\.jp|online-ticket\.yoshimoto\.co\.jp/i.test(String(u || ''));
+ }
+-function kgClassifyLinks_(v) {
++function kgClassifyLinks27d_(v) {
+   var out = { linkWeb: '', linkX: '', linkInstagram: '', linkEventPage: v('イベント詳細ページ'), extraTicket: '', snsNotes: [] };
+   [v('公式X'), v('公式リンク')].forEach(function (u) {
+     if (!u) return;
+-    var sns = kgSnsAccountUrl_(u);
++    var sns = kgSnsAccountUrl27d_(u);
+     if (sns && sns.kind === 'x' && !out.linkX) out.linkX = sns.url;
+     else if (sns && sns.kind === 'instagram' && !out.linkInstagram) out.linkInstagram = sns.url;
+     else if (sns && sns.kind === 'sns-post') out.snsNotes.push(u);
+-    else if (kgTicketUrl_(u)) { if (!out.extraTicket) out.extraTicket = u; }
++    else if (kgTicketUrl27d_(u)) { if (!out.extraTicket) out.extraTicket = u; }
+     else if (!out.linkWeb) out.linkWeb = u;
+   });
+-  var ig = kgSnsAccountUrl_(v('公式Instagram'));
++  var ig = kgSnsAccountUrl27d_(v('公式Instagram'));
+   if (ig && ig.kind === 'instagram') out.linkInstagram = ig.url;
+   else if (v('公式Instagram') && /^@?[A-Za-z0-9_.]+$/.test(v('公式Instagram'))) out.linkInstagram = 'https://www.instagram.com/' + v('公式Instagram').replace(/^@/, '') + '/';
+   if (v('公式X') && /^@?[A-Za-z0-9_]+$/.test(v('公式X'))) out.linkX = 'https://x.com/' + v('公式X').replace(/^@/, '');
+   if (out.linkWeb && /ameblo\.jp\//.test(out.linkWeb) && !out.linkEventPage) { out.linkEventPage = out.linkWeb; out.linkWeb = ''; }
+-  var epSns = kgSnsAccountUrl_(out.linkEventPage);
++  var epSns = kgSnsAccountUrl27d_(out.linkEventPage);
+   if (epSns) { if (epSns.kind === 'x' && !out.linkX) out.linkX = epSns.url; if (epSns.kind === 'instagram' && !out.linkInstagram) out.linkInstagram = epSns.url; out.linkEventPage = ''; }
+-  else if (kgTicketUrl_(out.linkEventPage)) {
++  else if (kgTicketUrl27d_(out.linkEventPage)) {
+     // チケットページがイベント詳細ページ欄へ入っている項目ずれ（2026-12-16 Kota指摘）
+     if (!out.extraTicket) out.extraTicket = out.linkEventPage;
+     out.linkEventPage = '';
+@@ -1968,15 +1970,15 @@
+ // チケットリンク欄へ公式サイト・SNSアカウントが入っている項目ずれを寄せる。
+ // 販売ページと判定できないURLはチケット欄に残さず、SNSは公式SNS欄、
+ // それ以外はイベント詳細ページ欄（空欄の時だけ）へ回す
+-function kgSplitTicketUrls_(urls, links) {
++function kgSplitTicketUrls27d_(urls, links) {
+   var out = [];
+   (urls || []).forEach(function (u) {
+     if (!u) return;
+-    var sns = kgSnsAccountUrl_(u);
++    var sns = kgSnsAccountUrl27d_(u);
+     if (sns && sns.kind === 'x') { if (!links.linkX) links.linkX = sns.url; return; }
+     if (sns && sns.kind === 'instagram') { if (!links.linkInstagram) links.linkInstagram = sns.url; return; }
+     if (sns && sns.kind === 'sns-post') { links.snsNotes.push(u); return; }
+-    if (kgTicketUrl_(u) || /\/(ticket|tickets|reserve|reservation|booking|yoyaku)(\/|\?|#|$)/i.test(u)) { out.push(u); return; }
++    if (kgTicketUrl27d_(u) || /\/(ticket|tickets|reserve|reservation|booking|yoyaku)(\/|\?|#|$)/i.test(u)) { out.push(u); return; }
+     if (!links.linkEventPage) links.linkEventPage = u;
+     else if (!links.linkWeb) links.linkWeb = u;
+   });
+@@ -2203,13 +2205,13 @@
+   if (!v('主催者')) defects.push('主催者未記載');
+   if (!String(v('記入者') || '').trim()) defects.push('記入者空欄（帰属不明。次回から記入者・記入日時を必須）');
+   if (!String(v('記入日時') || '').trim()) defects.push('記入日時空欄（滞留・新旧判定不能）');
+-  if (/arena/i.test(String(v('記入者') || '')) && kgTicketUrl_(v('公式リンク')) && !String(v('チケットリンク') || '').trim())
++  if (/arena/i.test(String(v('記入者') || '')) && kgTicketUrl27d_(v('公式リンク')) && !String(v('チケットリンク') || '').trim())
+     defects.push('arena旧形式（チケットURLが公式欄・チケット専用列空。保存時に寄せ直し済み。最新指示で専用列へ分解）');
+-  if (kgTicketUrl_(v('公式リンク')) || kgTicketUrl_(v('イベント詳細ページ')))
++  if (kgTicketUrl27d_(v('公式リンク')) || kgTicketUrl27d_(v('イベント詳細ページ')))
+     defects.push('リンク項目ずれ（チケットURLが公式/詳細ページ欄。保存時にチケット欄へ寄せ直し済み）');
+   if (/(x\.com|twitter\.com)\/[^/]+\/status\/|instagram\.com\/(p|reel)\//.test(String(v('公式リンク') || '') + ' ' + String(v('イベント詳細ページ') || '') + ' ' + String(v('チケットリンク') || '')))
+     defects.push('リンク項目ずれ（SNS投稿URLが公式/詳細/チケット欄。根拠URLへ移しアカウントURLを公式SNS列へ）');
+-  var links = kgClassifyLinks_(v);
++  var links = kgClassifyLinks27d_(v);
+   if (!links.linkWeb && !links.linkX && !links.linkInstagram && !links.linkEventPage) defects.push('公式サイト・公式SNS未記載');
+   else {
+     var miss = [];
+@@ -2326,20 +2328,20 @@
+ // 原則: 根拠URL＋三点照合（または重複統合の束ね）を通った明示修正は必ず適用し、
+ // 適用できなかった項目は処理状況・処理メモに「一部未適用」として残す。
+ // 根拠の無い上書き・クリアは保留。クリアは消すだけ、置き換えは提出値だけを使う。
+-var KG_FIX_MARKER_RE_ = /\[上書き\]|\[画像クリア\]|\[画像付け直し\]|\[画像差し替え\]|\[リンククリア(?::[^\]]*)?\]|\[欠席クリア\]|\[会場補足クリア\]|\[説明クリア\]|\[備考クリア\]|\[統合:\d+<-\d+\]/;
+-var KG_TITLE_MARKER_RE_ = /^\s*(?:\[上書き\]|\[画像クリア\]|\[画像付け直し\]|\[画像差し替え\]|\[リンククリア(?::[^\]]*)?\]|\[欠席クリア\]|\[会場補足クリア\]|\[説明クリア\]|\[備考クリア\]|\[TT日程縮小許可\]|\[説明縮小許可\]|\[対象確認:[^\]]*\]|\[統合:\d+<-\d+\])\s*/;
++var KG_FIX_MARKER_RE_27D_ = /\[上書き\]|\[画像クリア\]|\[画像付け直し\]|\[画像差し替え\]|\[リンククリア(?::[^\]]*)?\]|\[欠席クリア\]|\[会場補足クリア\]|\[説明クリア\]|\[備考クリア\]|\[統合:\d+<-\d+\]/;
++var KG_TITLE_MARKER_RE_27D_ = /^\s*(?:\[上書き\]|\[画像クリア\]|\[画像付け直し\]|\[画像差し替え\]|\[リンククリア(?::[^\]]*)?\]|\[欠席クリア\]|\[会場補足クリア\]|\[説明クリア\]|\[備考クリア\]|\[TT日程縮小許可\]|\[説明縮小許可\]|\[対象確認:[^\]]*\]|\[統合:\d+<-\d+\])\s*/;
+ // タイトル先頭へ混入した修正マーカーを除去する（2026-12-18p。実例 id13338〜13345）
+-function kgStripTitleMarkers_(s) {
++function kgStripTitleMarkers27d_(s) {
+   var t = String(s || '');
+   var prev;
+-  do { prev = t; t = t.replace(KG_TITLE_MARKER_RE_, ''); } while (t !== prev);
++  do { prev = t; t = t.replace(KG_TITLE_MARKER_RE_27D_, ''); } while (t !== prev);
+   return t.trim();
+ }
+ // 指摘・提案内容＋イベント名から修正マーカーを解釈する
+-function kgFixMarkers_(text) {
++function kgFixMarkers27d_(text) {
+   var t = String(text || '');
+   var m = {
+-    any: KG_FIX_MARKER_RE_.test(t),
++    any: KG_FIX_MARKER_RE_27D_.test(t),
+     overwrite: /\[上書き\]/.test(t),
+     clearImage: /\[画像クリア\]/.test(t),
+     reattachImage: /\[画像付け直し\]/.test(t),
+@@ -2702,7 +2704,7 @@
+   // 2. チケット固有URLを異タイトル公演が共有
+   var tickGroups = groupBy(function (ev) {
+     return ev.ticketUrls.filter(function (u) {
+-      return kgTicketUrl_(u) && /^https?:\/\/[^\/]+\/.+/.test(u); // ドメイン直下の汎用URLは除く
++      return kgTicketUrl27d_(u) && /^https?:\/\/[^\/]+\/.+/.test(u); // ドメイン直下の汎用URLは除く
+     });
+   });
+   Object.keys(tickGroups).forEach(function (url) {
+@@ -2731,16 +2733,16 @@
+     [['linkWeb', '公式リンク'], ['linkEventPage', 'イベント詳細ページ']].forEach(function (pair) {
+       var u = ev[pair[0]];
+       if (!u) return;
+-      if (kgTicketUrl_(u)) issues.push({ ev: ev, issue: 'リンク項目ずれ疑い: ' + pair[1] + '欄にチケットURL ' + u });
++      if (kgTicketUrl27d_(u)) issues.push({ ev: ev, issue: 'リンク項目ずれ疑い: ' + pair[1] + '欄にチケットURL ' + u });
+       else {
+-        var sns = kgSnsAccountUrl_(u);
++        var sns = kgSnsAccountUrl27d_(u);
+         if (sns && sns.kind === 'sns-post') issues.push({ ev: ev, issue: 'リンク項目ずれ疑い: ' + pair[1] + '欄にSNS投稿URL ' + u });
+       }
+     });
+     [['linkX', '公式X', 'x'], ['linkInstagram', '公式Instagram', 'instagram']].forEach(function (pair) {
+       var u = ev[pair[0]];
+       if (!u) return;
+-      var sns = kgSnsAccountUrl_(u);
++      var sns = kgSnsAccountUrl27d_(u);
+       if (!sns || sns.kind !== pair[2]) issues.push({ ev: ev, issue: 'リンク項目ずれ疑い: ' + pair[1] + '欄がアカウントURLでない ' + u });
+     });
+   });
+@@ -2781,9 +2783,9 @@
+ 
+ function handleIntakeRow_(ss, intake, rowNum, row, inHead, ctx) {
+ function v(name) { return String(row[inHead[name]] || '').trim();}
+-var title = kgStripTitleMarkers_(v('イベント名')), date = normalizeDate_(v('開催日')), venue = v('会場');
++var title = kgStripTitleMarkers27d_(v('イベント名')), date = normalizeDate_(v('開催日')), venue = v('会場');
+ var noteText = v('指摘・提案内容');
+-var fixM = kgFixMarkers_(noteText + ' ' + v('イベント名'));
++var fixM = kgFixMarkers27d_(noteText + ' ' + v('イベント名'));
+ var targetId = parseInt(v('対象イベントID'), 10);
+ 
+ // 必須チェック
+@@ -2921,8 +2923,8 @@
+   }
+   // [画像クリア]＋画像URLは原子的に置き換える（クリア→再提出の2段にしない）
+   var pubUrls = srcUrls.slice();
+-  var report = fillExisting_(ss, ctx, effId, row, inHead, pubUrls, allowOverwrite, clearImage, fixM);
+-  if (v('主催者') && (v('主催公式サイト') || v('主催X') || v('主催Instagram'))) { try { kgProfileUpsert_(ss, 'organizer', v('主催者'), { linkWeb: v('主催公式サイト'), linkX: (kgSnsAccountUrl_(v('主催X')) || {}).url || v('主催X'), linkInstagram: (kgSnsAccountUrl_(v('主催Instagram')) || {}).url || v('主催Instagram') }); } catch (e) {} }
++  var report = fillExisting27d_(ss, ctx, effId, row, inHead, pubUrls, allowOverwrite, clearImage, fixM);
++  if (v('主催者') && (v('主催公式サイト') || v('主催X') || v('主催Instagram'))) { try { kgProfileUpsert_(ss, 'organizer', v('主催者'), { linkWeb: v('主催公式サイト'), linkX: (kgSnsAccountUrl27d_(v('主催X')) || {}).url || v('主催X'), linkInstagram: (kgSnsAccountUrl27d_(v('主催Instagram')) || {}).url || v('主催Instagram') }); } catch (e) {} }
+   if (ctx.noteImageOwner) pubUrls.forEach(function (u) { ctx.noteImageOwner(u, effId); });
+   if (ctx.byIdInfo && route === 'target') ctx.byIdInfo[effId] = { title: title, date: date, venue: venue, dateEnd: normalizeDate_(v('終了日')) };
+   var modeLabel = allowOverwrite ? '変更上書き' : '補完';
+@@ -2985,7 +2987,7 @@
+ // 新規登録では画像URLか「画像なし」の明記が必須。補完・変更は対象外:
+ // 画像未指定の補完を画像欄の不足だけで丸ごと保留にすると、料金・時刻等の
+ // 修正が一切反映されなくなる（2026-12-08 修正。補完側の画像は未指定なら
+-// fillExisting_ が既存のまま触らない）
++// fillExisting27d_ が既存のまま触らない）
+ /* 画像が無くても掲載する（2026-12-11 Kota方針）: 画像不足で保留にすると
+    調べた意味が無くなり、掲載漏れになる。画像は後追いの補完で付ける */
+ var swappedImages = srcUrls.filter(function (u) { var all = ctx.imageOwnerAll && (ctx.imageOwnerAll[u] || ctx.imageOwnerAll[kgCanonImageUrl_(u)]); return all ? !all[String(targetId || '')] : (ctx.imageOwners && ctx.imageOwners[kgCanonImageUrl_(u)] && String(ctx.imageOwners[kgCanonImageUrl_(u)]) !== String(targetId || '')); });
+@@ -3056,8 +3058,8 @@
+ var times = parseTimes_(timeLabelN);
+ var priceN = v('料金');
+ var priceInfo = parsePrice_(priceN);
+-var linksN = kgClassifyLinks_(v);
+-var tickUrls = kgSplitTicketUrls_(splitUrls(v('チケットリンク')), linksN);
++var linksN = kgClassifyLinks27d_(v);
++var tickUrls = kgSplitTicketUrls27d_(splitUrls(v('チケットリンク')), linksN);
+ if (linksN.extraTicket && tickUrls.indexOf(linksN.extraTicket) < 0) tickUrls.push(linksN.extraTicket);
+ var defectsN = kgDetailDefects_(v, vp);
+ var ttFixN = kgTtWrongColumn_(v('詳細・タイムテーブル'), v('備考'));
+@@ -3075,10 +3077,10 @@
+ appearingMembers: v('出演メンバー'), absentMembers: v('欠席メンバー'), cancelledPerformers: v('出演キャンセル')
+ };
+ var destSheets = kgDestSheetsForDate_(ss, date) || ctx;
+-appendRowByHeader_(destSheets.eventsSheet, EVENTS_COLS, ev);
+-appendRowByHeader_(destSheets.liteSheet, LITE_COLS, ev);
+-appendRowByHeader_(destSheets.detailsSheet, DETAILS_COLS, ev);
+-if (v('主催者') && (v('主催公式サイト') || v('主催X') || v('主催Instagram'))) { try { kgProfileUpsert_(ss, 'organizer', v('主催者'), { linkWeb: v('主催公式サイト'), linkX: (kgSnsAccountUrl_(v('主催X')) || {}).url || v('主催X'), linkInstagram: (kgSnsAccountUrl_(v('主催Instagram')) || {}).url || v('主催Instagram') }); } catch (e) {} }
++appendRowByHeader_(destSheets.eventsSheet, EVENTS_COLS_27D, ev);
++appendRowByHeader_(destSheets.liteSheet, LITE_COLS_27D, ev);
++appendRowByHeader_(destSheets.detailsSheet, DETAILS_COLS_27D, ev);
++if (v('主催者') && (v('主催公式サイト') || v('主催X') || v('主催Instagram'))) { try { kgProfileUpsert_(ss, 'organizer', v('主催者'), { linkWeb: v('主催公式サイト'), linkX: (kgSnsAccountUrl27d_(v('主催X')) || {}).url || v('主催X'), linkInstagram: (kgSnsAccountUrl27d_(v('主催Instagram')) || {}).url || v('主催Instagram') }); } catch (e) {} }
+ if (pub.urls.length) {
+ kgAppendRow_(ctx.imagesSheet, [String(newId), String(pub.urls.length), JSON.stringify(pub.urls)]);
+ } else {
+@@ -3252,9 +3254,9 @@
+ // - 適用後に読み戻して検証し、届いていない項目は report.unapplied へ。
+ //   詳細行が無ければ作る。3タブの食い違いは上書きせず report.notes へ残す
+ // 戻り値: { applied:[], kept:[], unapplied:[], notes:[] }（項目名の配列）
+-function fillExisting_(ss, ctx, id, row, inHead, pubUrls, allowOverwrite, clearImage, fixM) {
++function fillExisting27d_(ss, ctx, id, row, inHead, pubUrls, allowOverwrite, clearImage, fixM) {
+   function v(name) { return String(row[inHead[name]] || '').trim(); }
+-  if (!fixM) fixM = kgFixMarkers_(v('指摘・提案内容') + ' ' + v('イベント名'));
++  if (!fixM) fixM = kgFixMarkers27d_(v('指摘・提案内容') + ' ' + v('イベント名'));
+   var report = { applied: [], kept: [], unapplied: [], notes: [] };
+   var LABELS = { title: 'タイトル', date: '開催日', dateEnd: '終了日', timeLabel: '時刻ラベル',
+     venue: '会場', venueSpaceNote: '会場補足', category: 'カテゴリ', categories: 'カテゴリ',
+@@ -3267,13 +3269,13 @@
+   var labelOf = function (k) { return LABELS[k] || k; };
+   var timeLabelN = kgNormalizeTimeLabel_(v('時刻ラベル'));
+   var times = parseTimes_(timeLabelN);
+-  var linksF = kgClassifyLinks_(v);
+-  var tickUrls = kgSplitTicketUrls_(splitUrls(v('チケットリンク')), linksF);
++  var linksF = kgClassifyLinks27d_(v);
++  var tickUrls = kgSplitTicketUrls27d_(splitUrls(v('チケットリンク')), linksF);
+   if (linksF.extraTicket && tickUrls.indexOf(linksF.extraTicket) < 0) tickUrls.push(linksF.extraTicket);
+   var ttFixF = kgTtWrongColumn_(v('詳細・タイムテーブル'), v('備考'));
+   var perfNormF = kgNormalizePerformers_(v('出演者'), kgNormalizeCatFields_(kgNormalizeTtLabels_(ttFixF.desc, v('出演者'))));
+   var fills = {
+-    title: kgStripTitleMarkers_(v('イベント名')), date: normalizeDate_(v('開催日')), dateEnd: normalizeDate_(v('終了日')), timeLabel: timeLabelN,
++    title: kgStripTitleMarkers27d_(v('イベント名')), date: normalizeDate_(v('開催日')), dateEnd: normalizeDate_(v('終了日')), timeLabel: timeLabelN,
+     startMin: times.start, endMin: times.end, venue: v('会場'), venueSpaceNote: kgCleanVenueSpaceNote_(v('会場補足')),
+     category: kgNormalizeCategory_(v('カテゴリ')), categories: kgNormalizeCategory_(v('カテゴリ')), price: v('料金'),
+     performers: perfNormF.performers, description: perfNormF.description,
+@@ -3328,9 +3330,9 @@
+   }
+   var locSheets = kgSheetsForId_(ss, ctx, id) || ctx;
+   var sheets = [
+-    { sheet: locSheets.eventsSheet, cols: EVENTS_COLS, name: 'events' },
+-    { sheet: locSheets.liteSheet, cols: LITE_COLS, name: 'events_lite' },
+-    { sheet: locSheets.detailsSheet, cols: DETAILS_COLS, name: 'events_details' }
++    { sheet: locSheets.eventsSheet, cols: EVENTS_COLS_27D, name: 'events' },
++    { sheet: locSheets.liteSheet, cols: LITE_COLS_27D, name: 'events_lite' },
++    { sheet: locSheets.detailsSheet, cols: DETAILS_COLS_27D, name: 'events_details' }
+   ];
+   // 同一性変更ガード（2026-12-20a、id12485型）: 上書きでタイトル同一性が
+   // 変わるのに画像未指定だと、旧公演の画像・リンクが keep-if-empty で
+@@ -3463,7 +3465,7 @@
+         var key = cols[c];
+         if (!(key in fills)) continue;
+         var cur = String(data[r][head[key]] || '').trim();
+-        if (allowOverwrite && key === 'linkWeb' && fills[key] === '' && kgSnsAccountUrl_(cur)) {
++        if (allowOverwrite && key === 'linkWeb' && fills[key] === '' && kgSnsAccountUrl27d_(cur)) {
+           sh.getRange(r + 1, head[key] + 1).setValue(''); clearedKeys[key] = true; continue;
+         }
+         if (clearFields[key]) {
+@@ -3553,7 +3555,7 @@
+   // 詳細行が無ければ作る（タイムテーブル・リンクが表示で消える事故の防止）
+   if (!detailsFound && eventsRowObj) {
+     var detObj = { id: String(id) };
+-    DETAILS_COLS.forEach(function (k) {
++    DETAILS_COLS_27D.forEach(function (k) {
+       if (k === 'id') return;
+       if (clearFields[k]) detObj[k] = '';
+       else if (fills[k] !== '' && fills[k] != null && (allowOverwrite || !eventsRowObj[k])) detObj[k] = fills[k];
+@@ -3562,7 +3564,7 @@
+     if (clearTicketLinks) detObj.ticketLinks = '';
+     else if (tickUrls.length) detObj.ticketLinks = ticketLinksCell_(tickUrls);
+     try {
+-      appendRowByHeader_(locSheets.detailsSheet, DETAILS_COLS, detObj);
++      appendRowByHeader_(locSheets.detailsSheet, DETAILS_COLS_27D, detObj);
+       report.notes.push('events_details行が無かったため作成');
+     } catch (e) { report.unapplied.push('events_details行の作成'); }
+   }
+@@ -3981,7 +3983,7 @@
+ // タイトル類似判定（対象ID三点照合用 2026-12-15c）: 空白除去で一致、
+ // または短い方が6字以上で包含関係にある場合に類似とみなす
+ function kgNormTitle_(s) {
+-  return kgStripTitleMarkers_(s).replace(/[\s　]/g, '').toLowerCase();
++  return kgStripTitleMarkers27d_(s).replace(/[\s　]/g, '').toLowerCase();
+ }
+ function kgTitleSimilar_(a, b) {
+   var x = kgNormTitle_(a), y = kgNormTitle_(b);
+@@ -4035,7 +4037,7 @@
+ function kgDupNorm_(s) {
+   var t = String(s || '');
+   try { t = t.normalize('NFKC'); } catch (e) {}
+-  t = kgStripTitleMarkers_(t).replace(/[\s　]*【\d+月[^】]*パス対象】\s*$/, '');
++  t = kgStripTitleMarkers27d_(t).replace(/[\s　]*【\d+月[^】]*パス対象】\s*$/, '');
+   // 2026-12-20 音琴あい生誕祭: 【中止】X / X(開催延期公演) /
+   // 【中止】12月19日(土)X are one performance for tombstone/dup matching.
+   t = t.replace(/^【(?:開催)?(?:中止|延期)】\s*/, '')
+@@ -4401,7 +4403,7 @@
+     }
+   }
+ 
+-  if (fields.title) fields.title = kgStripTitleMarkers_(fields.title);
++  if (fields.title) fields.title = kgStripTitleMarkers27d_(fields.title);
+   if (fields.timeLabel && typeof kgNormalizeTimeLabel_ === 'function') {
+     fields.timeLabel = kgNormalizeTimeLabel_(fields.timeLabel);
+   }
+@@ -4511,8 +4513,8 @@
+     if (pub.urls.length && fields.imagesTouched) upd.imageUrl = pub.urls[0]; // 画像欄に触れていない保存で1枚目を書き換えない
+     if (!pub.urls.length && fields.imagesTouched) { upd.imageUrl = ''; clearKeys.imageUrl = 1; } // 全クリアを明示適用（無言で旧画像を残さない）
+     var sheets = [
+-      { sheet: eventsSheet, cols: EVENTS_COLS }, { sheet: liteSheet, cols: LITE_COLS },
+-      { sheet: detailsSheet, cols: DETAILS_COLS }
++      { sheet: eventsSheet, cols: EVENTS_COLS_27D }, { sheet: liteSheet, cols: LITE_COLS_27D },
++      { sheet: detailsSheet, cols: DETAILS_COLS_27D }
+     ];
+     var curMainImage = '';
+     for (var s = 0; s < sheets.length; s++) {
+@@ -4578,7 +4580,7 @@
+        修正時に対象の詳細行が無ければ作る */
+     var dHead3 = headerIndex(detailsSheet), dData3 = detailsSheet.getDataRange().getValues(), dFound3 = false;
+     for (var dr3 = 1; dr3 < dData3.length; dr3++) { if (parseInt(dData3[dr3][dHead3['id']], 10) === id) { dFound3 = true; break; } }
+-    if (!dFound3) appendRowByHeader_(detailsSheet, DETAILS_COLS, Object.assign({ id: String(id) }, upd));
++    if (!dFound3) appendRowByHeader_(detailsSheet, DETAILS_COLS_27D, Object.assign({ id: String(id) }, upd));
+     // エリア・府県が導出できず空欄のままなら詳細不備としてキューへ（2026-12-19）
+     var finalAreaEd = upd.area || String(data[rowIdx][evHead['area']] || '').trim();
+     var finalPrefEd = upd.prefecture || String(data[rowIdx][evHead['prefecture']] || '').trim();
+@@ -4638,9 +4640,9 @@
+     appearingMembers: fields.appearingMembers || '', absentMembers: fields.absentMembers || '', cancelledPerformers: fields.cancelledPerformers || ''
+   };
+   var destEd = kgDestSheetsForDate_(ss, fields.date) || { eventsSheet: eventsSheet, liteSheet: liteSheet, detailsSheet: detailsSheet };
+-  appendRowByHeader_(destEd.eventsSheet, EVENTS_COLS, ev);
+-  appendRowByHeader_(destEd.liteSheet, LITE_COLS, ev);
+-  appendRowByHeader_(destEd.detailsSheet, DETAILS_COLS, ev);
++  appendRowByHeader_(destEd.eventsSheet, EVENTS_COLS_27D, ev);
++  appendRowByHeader_(destEd.liteSheet, LITE_COLS_27D, ev);
++  appendRowByHeader_(destEd.detailsSheet, DETAILS_COLS_27D, ev);
+   if (pub2.urls.length && imagesSheet) {
+     kgAppendRow_(imagesSheet, [String(newId), String(pub2.urls.length), JSON.stringify(pub2.urls)]);
+   } else if (imagesSheet) {
+@@ -4748,7 +4750,7 @@
+   // 項目計画: 空欄継承、両方あって違う項目は競合（解決指定があれば適用）
+   var skip = { id: 1, views: 1, impressions: 1, startMin: 1, endMin: 1, imageUrl: 1 };
+   var fields = [];
+-  EVENTS_COLS.concat(DETAILS_COLS).forEach(function (k) {
++  EVENTS_COLS_27D.concat(DETAILS_COLS_27D).forEach(function (k) {
+     if (!skip[k] && fields.indexOf(k) < 0) fields.push(k);
+   });
+   var apply = {}, inherited = [], resolved = [], conflicts = [];
+@@ -4807,9 +4809,9 @@
+     if (tm.end) apply.endMin = tm.end;
+   }
+   var writeTargets = [
+-    { found: S.ev, cols: EVENTS_COLS },
+-    { found: S.lite, cols: LITE_COLS },
+-    { found: S.det, cols: DETAILS_COLS }
++    { found: S.ev, cols: EVENTS_COLS_27D },
++    { found: S.lite, cols: LITE_COLS_27D },
++    { found: S.det, cols: DETAILS_COLS_27D }
+   ];
+   writeTargets.forEach(function (wt) {
+     if (!wt.found) return;
+@@ -4818,14 +4820,14 @@
+       wt.found.sheet.getRange(wt.found.rowNum, wt.found.head[k] + 1).setValue(apply[k]);
+     });
+   });
+-  if (!S.det && Object.keys(apply).some(function (k) { return DETAILS_COLS.indexOf(k) >= 0; })) {
++  if (!S.det && Object.keys(apply).some(function (k) { return DETAILS_COLS_27D.indexOf(k) >= 0; })) {
+     var detObj = { id: String(survivorId) };
+-    DETAILS_COLS.forEach(function (k) {
++    DETAILS_COLS_27D.forEach(function (k) {
+       if (k === 'id') return;
+       detObj[k] = apply[k] != null ? apply[k] : (S.eff[k] != null ? S.eff[k] : '');
+     });
+     var detSheet = ss.getSheetByName('events_details' + (S.ev.tab.suffix || '')) || ss.getSheetByName('events_details');
+-    if (detSheet) appendRowByHeader_(detSheet, DETAILS_COLS, detObj);
++    if (detSheet) appendRowByHeader_(detSheet, DETAILS_COLS_27D, detObj);
+   }
+   if (finalImages) {
+     var imgSheet = S.img ? S.img.sheet : ss.getSheetByName('events_images');
+@@ -5325,7 +5327,7 @@
+   for (var r = 1; r < eData.length; r++) {
+     if (parseInt(eData[r][eHead['id']], 10) !== id) continue;
+     ev = {};
+-    EVENTS_COLS.forEach(function (k) { if (eHead[k] != null) ev[k] = eData[r][eHead[k]]; });
++    EVENTS_COLS_27D.forEach(function (k) { if (eHead[k] != null) ev[k] = eData[r][eHead[k]]; });
+     break;
+   }
+   if (!ev) return null;
+@@ -5334,7 +5336,7 @@
+   var dData = dsh.getDataRange().getValues();
+   for (var r2 = 1; r2 < dData.length; r2++) {
+     if (parseInt(dData[r2][dHead['id']], 10) !== id) continue;
+-    DETAILS_COLS.forEach(function (k) {
++    DETAILS_COLS_27D.forEach(function (k) {
+       if (k === 'id' || dHead[k] == null) return;
+       var v = dData[r2][dHead[k]];
+       if (v !== '' && v != null) ev[k] = v; // 詳細側が正（空なら events 側を残す）
+@@ -5358,9 +5360,9 @@
+ // コピー1件を作成（events / events_lite / events_details / events_images）
+ function kgAppendEventCopy_(ss, evObj, imageUrls) {
+   var destCopy = kgDestSheetsForDate_(ss, evObj.date);
+-  appendRowByHeader_(destCopy.eventsSheet, EVENTS_COLS, evObj);
+-  appendRowByHeader_(destCopy.liteSheet, LITE_COLS, evObj);
+-  appendRowByHeader_(destCopy.detailsSheet, DETAILS_COLS, evObj);
++  appendRowByHeader_(destCopy.eventsSheet, EVENTS_COLS_27D, evObj);
++  appendRowByHeader_(destCopy.liteSheet, LITE_COLS_27D, evObj);
++  appendRowByHeader_(destCopy.detailsSheet, DETAILS_COLS_27D, evObj);
+   if (imageUrls && imageUrls.length) {
+     kgAppendRow_(ss.getSheetByName('events_images'), [String(evObj.id), String(imageUrls.length), JSON.stringify(imageUrls)]);
+   }
+@@ -5478,7 +5480,7 @@
+           var sh = ss.getSheetByName(name);
+           var head = headerIndex(sh);
+           var data = sh.getDataRange().getValues();
+-          var cols = name === 'events' ? EVENTS_COLS : (name === 'events_lite' ? LITE_COLS : DETAILS_COLS);
++          var cols = name === 'events' ? EVENTS_COLS_27D : (name === 'events_lite' ? LITE_COLS_27D : DETAILS_COLS_27D);
+           for (var r = 1; r < data.length; r++) {
+             if (parseInt(data[r][head['id']], 10) !== srcId) continue;
+             cols.forEach(function (k) {
+@@ -6336,7 +6338,7 @@
+     }
+   };
+   // 編集フォーム保存でもリンク項目ずれを寄せる（2026-12-16 Kota指摘）
+-  var lk = kgClassifyLinks_(function (name) {
++  var lk = kgClassifyLinks27d_(function (name) {
+     if (name === '公式リンク') return fields.linkWeb;
+     if (name === '公式X') return fields.linkX;
+     if (name === '公式Instagram') return fields.linkInstagram;
+@@ -6345,7 +6347,7 @@
+   });
+   fields.linkWeb = lk.linkWeb; fields.linkX = lk.linkX;
+   fields.linkInstagram = lk.linkInstagram; fields.linkEventPage = lk.linkEventPage;
+-  var tick = kgSplitTicketUrls_([fields.linkTicket].concat((fields.ticketLinks || []).map(function (t) {
++  var tick = kgSplitTicketUrls27d_([fields.linkTicket].concat((fields.ticketLinks || []).map(function (t) {
+     return typeof t === 'string' ? t : (t && (t.url || t.href)) || '';
+   })).filter(Boolean), lk);
+   if (lk.extraTicket && tick.indexOf(lk.extraTicket) < 0) tick.push(lk.extraTicket);
+@@ -7081,7 +7083,7 @@
+ }
+ 
+ function doGet() {
+-  return kgGatewayJson_({ ok: true, service: 'editor-gateway', role: 'submit+image-upload+fetch', version: 'kg-core 2026-12-27c' });
++  return kgGatewayJson_({ ok: true, service: 'editor-gateway', role: 'submit+image-upload+fetch', version: 'kg-core 2026-12-27d' });
+ }
+ 
+ 
+@@ -7138,7 +7140,7 @@
+         });
+       } catch (eDg) {}
+       var diagProps = PropertiesService.getScriptProperties();
+-      return json_({ ok: true, version: 'kg-core 2026-12-27c', sheet: diagSs ? diagSs.getName() : null,
++      return json_({ ok: true, version: 'kg-core 2026-12-27d', sheet: diagSs ? diagSs.getName() : null,
+         intake: diagIntake,
+         lastIntakeStartMs: Number(diagProps.getProperty('kgLastIntakeStartMs')) || 0,
+         lastIntakeEndMs: Number(diagProps.getProperty('kgLastIntakeEndMs')) || 0,
+@@ -7153,7 +7155,7 @@
+       // 5分トリガーは取りこぼし用の保険に降格し、提出→掲載を待たせない。
+       var kickAt = Date.now();
+       var kickRes = kgPromoteIntakeRun27c_(true, 5000);
+-      return json_({ ok: !!(kickRes && kickRes.ok), busy: !!(kickRes && kickRes.busy), code: (kickRes && kickRes.code) || '', retryable: !!(kickRes && kickRes.retryable), processed: (kickRes && kickRes.processed) || 0, remainingFresh: (kickRes && kickRes.remainingFresh) || 0, scannedRows: (kickRes && kickRes.scannedRows) || 0, blankFormulaRows: (kickRes && kickRes.blankFormulaRows) || 0, scanTruncated: !!(kickRes && kickRes.scanTruncated), errors: (kickRes && kickRes.errors) || [], error: (kickRes && kickRes.error) || '', version: 'kg-core 2026-12-27c', ms: Date.now() - kickAt });
++      return json_({ ok: !!(kickRes && kickRes.ok), busy: !!(kickRes && kickRes.busy), code: (kickRes && kickRes.code) || '', retryable: !!(kickRes && kickRes.retryable), processed: (kickRes && kickRes.processed) || 0, remainingFresh: (kickRes && kickRes.remainingFresh) || 0, scannedRows: (kickRes && kickRes.scannedRows) || 0, blankFormulaRows: (kickRes && kickRes.blankFormulaRows) || 0, scanTruncated: !!(kickRes && kickRes.scanTruncated), errors: (kickRes && kickRes.errors) || [], error: (kickRes && kickRes.error) || '', version: 'kg-core 2026-12-27d', ms: Date.now() - kickAt });
+     }
+     if (op === 'nowget') {
+       /* 低遅延受信: 版数が変わるまで最大15秒だけ待つロングポーリング。
