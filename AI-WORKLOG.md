@@ -31,6 +31,7 @@ AI-HANDOVER.md §6.0 と `guide-docs/external-ai-submission.md` に従う。
 
 | 日付 | 担当 | レーン | 対象 | 土台 | 結果 |
 |---|---|---|---|---|---|
+| 2026-12-28 | Muse | 実装 | ストア内完結（PWAインストール案内をストア内パネル化・公開一覧タブにPWA追加・公開一覧→作る/公開するの2部構成・マイタブ管理をストア内で開く） | v1302 | v1304公開。test 2177 passed/既知1、stability既存17。iOS/Android実機インストール・ストア実機表示未検証 |
 | 2026-12-27 | Muse | 実装 | ストア画面ブラッシュアップ（3種入口・種類フィルター・パッケージ手順） | v1296 | 実装完了・未公開。test 2158 passed/既知1 failed、smoke既知FAILのみ、stability既存17件。PWA一覧枠は実物待ちで見送り。実機未検証 |
 | 2026-12-27 | Muse | GAS | 旧ファイル退役・リンク修正実反映確認 | 27d・デプロイ157 / v1295 | プロジェクト55→12件（core27d・aux・issuance・aggregate・profile-image・dict・audit・related・QualityGate・CategoryGuard・CellUsageCheck・SiteDiag）、デプロイ158、トリガー10件。id11880・id10859のリンク修正が実際に反映され、旧ファイル後勝ち上書きが原因と実証。27e一意名化は不要の可能性が高い。残存12件の同名上書き可能性は未確認 |
 | 2026-12-27 | Muse | ドキュメント | チャット切り替え引き継ぎ（読む順序・劣化兆候・記録の型・所在集約） | v1295 / 27d | AGENTS.md・AI-HANDOVER.md §10・本ファイル更新。未公開 |
