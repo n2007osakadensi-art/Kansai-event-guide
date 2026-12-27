@@ -34,6 +34,22 @@ Arena AI・Muse・Gemini・その他GitHubが触れるAIエージェントが、
 - **2026-12-21 構文エラー公開**: sed置換が括弧を1つ壊し本体スクリプトが
   全滅。stability gate の FAIL行を読まずに公開したのが原因。
   以後、構文解析ゲートと「FAIL全行確認」が必須。
+- **2026-12-27夜 巻き戻りループ**: シート/GASが新しいのに reverse-sync が
+  Space へ部分反映（画像失敗許容）→ `commit()` が収束検証なしに
+  `sheetChanged` を消し再ベースライン（`canon_from_space` の
+  `imageUrl=""` 固定でハッシュは収束しない）→ forward sync が薄い
+  Space 行でシートを再生成し画像・情報が巻き戻った。二重ID採番
+  （Space 12681-12692 vs GAS使用済み）ではシート原本が 14105-14116 へ
+  振り直され、id14090 へアミュゼフェスタの画像/Instagram が交差、
+  id5290・id12673 が痩せ、events_images は10枚切捨てで集合が欠けた。
+  対策（2026-12-28、同期スクリプト側・アプリ/GAS変更なし）:
+  commit/rebaseline/analyse に収束検証（未収束は sheetChanged 保持＋
+  unreconciled 記録）、衝突時はシートID優先で built行を書かず振り直し廃止
+  （要裁定として記録）、events_images の保護ID保持・10枚上限撤廃・
+  孤児判定は全イベントタブ、loss guard に保護IDの非空置換拒否。
+  詳細記録: `hidden_files/rollback-20261228/result.md`（Muse作業ツリー側）。
+  12681-12692 と 14105-14116 の正ID裁定、id12673/id13824 統合、
+  base-version（編集開始時ハッシュ＋GAS競合判定＋再送停止）は未了。
 
 結論: **どのAIも「自分の手元が最新」と思い込まないこと**。
 確認 → 差分 → 検証 → 1回公開、の順序を全員が守れば同時更新は成立する。
