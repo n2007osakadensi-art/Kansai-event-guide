@@ -17,10 +17,10 @@ permissions:
 jobs:
   preflight:
     name: Inspect ${{ inputs.target }} runner
-    runs-on: [self-hosted, linux, ${{ inputs.target }}]
-    timeout-minutes: 5
+    runs-on: [self-hosted, linux, "${{ inputs.target }}"]
+    timeout-minutes: 8
     steps:
-      - name: Report host and toolchain
+      - name: Report host, toolchain and network
         shell: bash
         run: |
           set +e
@@ -30,7 +30,7 @@ jobs:
           echo "=== ARCH ==="
           uname -m
           echo "=== RUNTIMES ==="
-          for cmd in git node npm npx python3 pip3 uv docker docker-compose chromium chromium-browser google-chrome; do
+          for cmd in git node npm npx python3 pip3 uv docker docker-compose chromium chromium-browser google-chrome google-chrome-stable curl jq sha256sum; do
             if command -v "$cmd" >/dev/null 2>&1; then
               printf '%s: ' "$cmd"
               "$cmd" --version 2>&1 | head -n 1
@@ -38,6 +38,19 @@ jobs:
               echo "$cmd: NOT FOUND"
             fi
           done
+          echo "=== NETWORK DNS ==="
+          for host in registry.npmjs.org pkg.lightpanda.io github.com; do
+            if getent hosts "$host" >/dev/null 2>&1; then
+              echo "$host: DNS OK"
+            else
+              echo "$host: DNS FAILED"
+            fi
+          done
+          echo "=== PACKAGE REGISTRY ==="
+          if command -v npm >/dev/null 2>&1; then
+            npm ping --fetch-retries=0 --fetch-timeout=10000 2>&1
+            echo "npm_ping_exit=$?"
+          fi
           echo "=== DISK ==="
           df -h . 2>/dev/null || true
           echo "=== USER ==="
