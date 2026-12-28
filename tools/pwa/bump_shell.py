@@ -48,6 +48,8 @@ SHELL_INPUTS = [
     'icons/icon.svg',
     'icons/icon-192.svg',
     'icons/icon-512.svg',
+    'special/timeline.html',  # タイムラインPWA専用ページ（2026-12-28 右下ボタン修正で版数対象化）
+    'special/curated.html',   # 特集PWA専用ページ
 ]
 
 RE_KGSHELL = re.compile(r"window\.__kgShell='[^']*';")
