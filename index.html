@@ -3717,7 +3717,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1331';
+  window.__kgShell='v1332';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -29000,7 +29000,7 @@ function shardFastPath(done){
   }, function(){ fin(); });
 }
 function kgDataStatus(t){ var el=document.getElementById("kgDataStatus"); if(el) el.textContent=t||""; }
-var kgLoadBusy=false, kgLoadQueued=false, kgLoadBusySince=0;
+var kgLoadBusy=false, kgLoadQueued=false, kgLoadBusySince=0, kgLoadBeatAt=0;
 function kgLoadDone(){
   kgLoadBusy=false; kgLoadBusySince=0;
   if(kgLoadQueued){ kgLoadQueued=false; setTimeout(function(){ startNetworkLoad(true); },300); }
@@ -29012,7 +29012,7 @@ function startNetworkLoad(background){
      取得間隔そのものは変えないので反映速度は落ちない */
   /* 取得が例外等で完了通知を出せず止まると、裏取得が永遠に待ち行列へ
      積まれて最新が来なくなる。3分を超えた取得は世代を進めて置き換える */
-  if(background && kgLoadBusy && kgLoadBusySince && Date.now()-kgLoadBusySince<180000){ kgLoadQueued=true; return; }
+  if(background && kgLoadBusy && kgLoadBusySince && (Date.now()-kgLoadBusySince<180000 || Date.now()-kgLoadBeatAt<90000)){ kgLoadQueued=true; return; }
   kgDataStatus("（最新データ取得中…）");
   if(!background && shardModeOn() && !window.__shardFastTried){
     window.__shardFastTried=1;
@@ -29130,26 +29130,41 @@ function kgFetchTq(sheetName,tq,ok,fail){
     }
   })();
 }
-function kgFetchDetailsForIds(ids,ok,fail){
-  var out=[], i=0, B=600;
-  (function next(){
-    if(i>=ids.length){ ok(out); return; }
-    var batch=ids.slice(i,i+B); i+=B;
-    var clean=[], plain=true;
-    for(var bi=0;bi<batch.length;bi++){
-      var sid=String(batch[bi]==null?"":batch[bi]);
-      if(!sid) continue;
-      if(!/^[0-9A-Za-z_-]+$/.test(sid)) plain=false;
-      clean.push(sid);
+function kgFetchDetailsForIds(ids,ok,fail,beat){
+  /* 2026-12-29 2,684件停止: アーカイブ詳細は未知IDが1万件規模になると
+     600件ずつ直列で19往復し、段階の120秒監視に殺されて最初から
+     やり直す循環に入っていた。4並行で取り、塊が届くたびに進捗を
+     通知して監視タイマーを延ばす（進んでいる取得を殺さない） */
+  var batches=[], B=600;
+  for(var i=0;i<ids.length;i+=B) batches.push(ids.slice(i,i+B));
+  if(!batches.length){ ok([]); return; }
+  var results=new Array(batches.length), nextIdx=0, active=0, doneN=0, settled=false;
+  function launch(){
+    while(!settled && active<4 && nextIdx<batches.length){
+      (function(bi){
+        active++;
+        var batch=batches[bi], clean=[], plain=true;
+        for(var j=0;j<batch.length;j++){
+          var sid=String(batch[j]==null?"":batch[j]);
+          if(!sid) continue;
+          if(!/^[0-9A-Za-z_-]+$/.test(sid)) plain=false;
+          clean.push(sid);
+        }
+        if(!clean.length){ results[bi]=[]; active--; doneN++; if(beat)beat(); launch(); return; }
+        var tq=plain
+          ? ("select * where A matches '^("+clean.join("|")+")$'")
+          : ("select * where "+clean.map(function(id){ return "A = '"+id.replace(/'/g,"")+"'"; }).join(" or "));
+        kgFetchTq("events_details",tq,function(evs){
+          if(settled) return;
+          results[bi]=evs||[]; active--; doneN++;
+          if(beat) beat();
+          if(doneN>=batches.length){ settled=true; var out=[]; results.forEach(function(r){ out=out.concat(r||[]); }); ok(out); return; }
+          launch();
+        },function(e){ if(settled) return; settled=true; fail(e); });
+      })(nextIdx++);
     }
-    if(!clean.length){ next(); return; }
-    /* v1326耐負荷対策: A matches '^(id1|id2|...)$' で600件ずつ一括照会し、
-       events_details のgvizリクエスト数を約6割削減（URL長約3.9KBで安全圏） */
-    var tq=plain
-      ? ("select * where A matches '^("+clean.join("|")+")$'")
-      : ("select * where "+clean.map(function(id){ return "A = '"+id.replace(/'/g,"")+"'"; }).join(" or "));
-    kgFetchTq("events_details",tq,function(evs){ out=out.concat(evs||[]); next(); },fail);
-  })();
+  }
+  launch();
 }
 function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
   var r=kgStageRanges();
@@ -29179,15 +29194,24 @@ function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
     clearTimers();
     if(applyUnion() && kgStageState.complete){
       kgLoadRetryN=0;
-      evCachePut(kgStageUnion(),false);
+      /* 詳細取得が落ちた完了を控えへ保存しない（詳細欠けの固定化防止）。
+         表示は続け、finishAll 側で裏の再取得を予約する */
+      if(!window.__kgDetFetchFailed) evCachePut(kgStageUnion(),false);
     }
     kgDataStatus(kgStageState.complete?"":"（"+kgStageStatusText()+"）");
   }
-  function fetchStage(st,ok,fail){
+  function fetchStage(st,ok,fail,beat){
     kgFetchTq("events_lite",kgStageQuery(st,r),function(lite){
+      if(beat) beat();
       if(stale()) return;
       var ids=(lite||[]).map(function(ev){ return ev.id; });
       var oldStage=(kgStageData[st]||[]).slice();
+      if(st===3 && lite && lite.length){
+        /* アーカイブ一覧が届いた時点で件数を全件へ進める（2026-12-29
+           2,684件停止）。詳細の取得完了まで表示を部分件数に留めない。
+           完了・控え保存は詳細結合後（stageDone）まで行わない */
+        try{ kgStageData[3]=mergeDetails(lite,oldStage); applyUnion(); }catch(e){}
+      }
       var finishStage=function(det){
         if(stale()) return;
         try{
@@ -29211,15 +29235,25 @@ function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
         }catch(e){ /* 表示側の例外で後続段階を止めない */ }
         ok();
       };
-      if(st===3 && (!(kgStageData[3]&&kgStageData[3].length) || window.__kgArchiveFullDetails)){
+      var knownArchiveN=0;
+      if(st===3){ var _knownSet={}; oldStage.forEach(function(ev){ if(ev&&ev.id!=null) _knownSet[String(ev.id)]=1; });
+        (lite||[]).forEach(function(ev){ if(ev&&_knownSet[String(ev.id)]) knownArchiveN++; }); }
+      if(st===3 && (!(kgStageData[3]&&kgStageData[3].length) || window.__kgArchiveFullDetails
+          || ((lite||[]).length-knownArchiveN)>3000)){
+        /* 控えが開催予定のみ（slim）等の端末では未知のアーカイブ詳細が
+           1万件規模になり、ID指定の往復が終わらない。未知が3,000件を
+           超えたら events_details 全件の範囲分割取得（2,500行ずつ）に
+           切り替える（2026-12-29 2,684件停止） */
         /* 久しぶりに開いた端末・手動再読み込みでは、アーカイブ詳細も
            全件取り直す。説明文だけの修正が控えに固定されたまま
            端末を変えた時だけ差し戻しに見える経路を断つ（2026-12-28） */
         window.__kgArchiveFullDetails=false;
-        loadSheetRace("events_details",finishStage,function(){ finishStage([]); });
+        loadSheetRace("events_details",function(det){ if(beat)beat(); finishStage(det); },function(){ finishStage([]); });
       }else{
         var known={};
-        (kgStageData[st]||[]).forEach(function(ev){ known[String(ev.id)]=ev; });
+        /* lite先行表示で kgStageData[3] は新しい一覧に差し替わっている。
+           既知判定は取得前の控え（oldStage）で行う */
+        oldStage.forEach(function(ev){ if(ev&&ev.id!=null) known[String(ev.id)]=ev; });
         /* アーカイブ詳細（v1313）: 従来は既知IDの詳細を二度と取り直さず、
            説明文・タイムテーブル・出演者の修正が端末控えに固定された。
            一覧行（lite）が変わったIDは詳細も取り直す。説明文だけの修正は
@@ -29258,7 +29292,7 @@ function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
              控えの詳細で続け、裏で取り直す（詳細欠けの固定化防止） */
           try{ window.__kgDetFetchFailed=true; }catch(e){}
           finishStage([]);
-        });
+        },beat);
       }
     },function(err){ fail(err); });
   }
@@ -29311,18 +29345,26 @@ function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
       return;
     }
     attempts[st]=(attempts[st]||0)+1;
-    var called=false;
-    var watchdog=setTimeout(function(){
-      if(called) return; called=true;
-      attemptFail(st,new Error("段階取得が停滞したため再試行します"));
-    },120000);
+    var called=false, watchdog=null;
+    /* 停滞監視は「開始から120秒」ではなく「進捗が無いまま120秒」。
+       アーカイブ詳細のように正しく進んでいても120秒を超える段階を
+       殺して最初からやり直させる循環が、部分件数停止の主因だった
+       （2026-12-29 2,684件停止）。塊が届くたびに beat で延ばす */
+    function armWatchdog(){
+      if(watchdog) clearTimeout(watchdog);
+      watchdog=setTimeout(function(){
+        if(called) return; called=true;
+        attemptFail(st,new Error("段階取得が停滞したため再試行します"));
+      },120000);
+    }
+    armWatchdog();
     fetchStage(st,function(){
       if(called) return; called=true; clearTimeout(watchdog);
       proceed(st);
     },function(err){
       if(called) return; called=true; clearTimeout(watchdog);
       attemptFail(st,err);
-    });
+    },function(){ kgLoadBeatAt=Date.now(); if(!called) armWatchdog(); });
   }
   runStage(1);
 }
@@ -48029,8 +48071,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1331"></script>
-<script src="editor-config.js?v=1331"></script>
+<script src="account.js?v=1332"></script>
+<script src="editor-config.js?v=1332"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -48076,10 +48118,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1331"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1332"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1331"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1332"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
