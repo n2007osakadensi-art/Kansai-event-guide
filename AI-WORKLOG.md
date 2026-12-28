@@ -24,6 +24,7 @@ AI-HANDOVER.md §6.0 と `guide-docs/external-ai-submission.md` に従う。
 
 | 日付 | 担当 | レーン | 対象 | 土台 | 状態 |
 |---|---|---|---|---|---|
+| 2026-12-28 | Muse | 実装 | 検索「もっと見る」で開いた分が裏の再描画で閉じる不具合（条件同一時は開いた件数保持・分割埋め・スクロール復元） | v1315 | v1316公開手続き中。実機未検証 |
 | 2026-12-28 | Muse | 基盤・可搬性 | 長期差し違え/差し戻し対策と移行可能性（tools/portable_snapshot.py export/verify/compare、guide-docs/portability-and-long-term-integrity.md、実輸出45タブ13,416件・墓標ID現存16件検出） | v1315 | アプリ変更なし・版数据え置き。合成テストで縮小/墓標なし消失/項目消失/ID同一性変化を検出。実機対象外 |
 | 2026-12-28 | Muse | 実装 | 手動更新とAI作業の同時進行対策（修正保存は変更項目だけ送信 keStripUnchanged・AI提出は変更列だけのルール明記） | v1314 | v1315公開手続き中。test 2209 passed/既知1、functional smoke manifest-stale+既知、stability既存。実機未検証 |
 | 2026-12-28 | Muse | 実装 | 画像・詳細修正の端末間ずれ対策（events_images→imageUrl同期・アーカイブ控え24時間→60分・一覧行変化IDの詳細再取得・詳細オープン時個別再取得常時化）id11061シート画像は正しいAWARDフライヤーで差し戻しなし | v1312 | v1313公開手続き中。test 2200 passed/既知1、functional smoke manifest-stale+既知、stability既存17。実機未検証 |
