@@ -905,7 +905,7 @@
      Google=主軸はシートの g:{uidハッシュ} 行、保険は users/{uid}/userdata/main。
      取り込みは原則「統合」（和集合）で、端末のデータを勝手に消さない。
      反映は localStorage へ書いて1回だけ再読込 */
-  var UD_KEYS={want:'kg_trial_want_events_v1',interest:'kg_trial_interest_events_v1',lists:'kg_trial_lists_v1',follows:'kg_trial_follows_v1',prefs:'kg_trial_prefs_v1',prefsMeta:'kg_prefs_meta_v1',profiles:'kg_filter_profiles_v1',learned:'kg_trial_learn_v1',showEnded:'kg_trial_show_ended',plans:'kg_trial_plans_v1',plan:'kg_trial_plan_v1',cals:'kg_trial_calendars_v1',calsDeleted:'kg_trial_calendars_deleted_v1',words:'kg_trial_saved_words_v1',heat:'kg_trial_heat_v1',memos:'kg_trial_memos_v1',siglog:'kg_trial_siglog_v1',ssettings:'kg_search_settings_v1',aliases:'kg_my_aliases_v1',snippets:'kg_snippets_v1',mytt:'kg_mytt_v1',myttpins:'kg_mytt_pins_v1',ttf:'kg_ttf_v1',views:'kg_viewcnt_v1',logs:'kg_eventlog_v1',chklist:'kg_chklist_v1',chkimports:'kg_chklist_imports_v1',chkdeleted:'kg_chklist_deleted_v1',intakeq:'kg_intake_queue_v1'};
+  var UD_KEYS={want:'kg_trial_want_events_v1',interest:'kg_trial_interest_events_v1',lists:'kg_trial_lists_v1',follows:'kg_trial_follows_v1',prefs:'kg_trial_prefs_v1',prefsMeta:'kg_prefs_meta_v1',profiles:'kg_filter_profiles_v1',learned:'kg_trial_learn_v1',showEnded:'kg_trial_show_ended',plans:'kg_trial_plans_v1',plan:'kg_trial_plan_v1',cals:'kg_trial_calendars_v1',calsDeleted:'kg_trial_calendars_deleted_v1',words:'kg_trial_saved_words_v1',heat:'kg_trial_heat_v1',memos:'kg_trial_memos_v1',siglog:'kg_trial_siglog_v1',ssettings:'kg_search_settings_v1',aliases:'kg_my_aliases_v1',snippets:'kg_snippets_v1',mytt:'kg_mytt_v1',myttpins:'kg_mytt_pins_v1',ttf:'kg_ttf_v1',views:'kg_viewcnt_v1',logs:'kg_eventlog_v1',chklist:'kg_chklist_v1',chkimports:'kg_chklist_imports_v1',chkdeleted:'kg_chklist_deleted_v1',intakeq:'kg_intake_queue_v1',chkhist:'kg_check_note_history_v1'};
 
   /* 端末ローカル設定のクラウド控え（v588、Kota指摘「ログアウトするとドックなどの設定が戻る」）:
      ドック・上部タブ・画像デザイン・マイTTの表示状態など、従来は同期対象外だった
@@ -1030,6 +1030,7 @@
       chkimports:udArr(udParse(UD_KEYS.chkimports,[])),
       chkdeleted:udArr(udParse(UD_KEYS.chkdeleted,[])),
       intakeq:udParse(UD_KEYS.intakeq,{}),
+      chkhist:udArr(udParse(UD_KEYS.chkhist,[])),
       localcfg:localcfgRead()
     };
     /* v1103: 読み取りのたびに前回との差分で解除・再追加を検知し、
@@ -1355,6 +1356,11 @@
       iq[k]=udClone(au>=bu? a : b);
     });
     out.intakeq=iq;
+    /* チェック管理メモ履歴（v1324）: 種別・名前・時刻・本文で和集合（消さない） */
+    var chSeen={}, chHist=[];
+    [local.chkhist, cloud.chkhist].forEach(function(arr){ (arr||[]).forEach(function(e){ if(!e || !e.kind || !e.name || typeof e.note!=='string' || !e.note) return; var key=e.kind+"|"+e.name+"|"+(Number(e.at)||0)+"|"+e.note; if(chSeen[key]) return; chSeen[key]=1; chHist.push({kind:String(e.kind),name:String(e.name),note:e.note,at:Number(e.at)||0}); }); });
+    chHist.sort(function(a,b){ return a.at-b.at; });
+    out.chkhist=chHist.slice(-500);
     out.localcfg=udMergeLocalcfg(local.localcfg, cloud.localcfg);
     return out;
   }
@@ -1393,6 +1399,7 @@
       if(Array.isArray(d.chkimports)) safeSet(UD_KEYS.chkimports, JSON.stringify(d.chkimports));
       if(Array.isArray(d.chkdeleted)) safeSet(UD_KEYS.chkdeleted, JSON.stringify(d.chkdeleted));
       if(d.intakeq && typeof d.intakeq==='object') safeSet(UD_KEYS.intakeq, JSON.stringify(d.intakeq));
+      if(Array.isArray(d.chkhist)) safeSet(UD_KEYS.chkhist, JSON.stringify(d.chkhist));
       if(d.localcfg) localcfgWrite(d.localcfg);
       if(d.del && typeof d.del==='object') delSave(delMergeMaps(delLoad(), d.del));
       /* 統合結果を削除検知の基準にする（クラウドから来た項目を
