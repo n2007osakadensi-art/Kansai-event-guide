@@ -3641,7 +3641,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1323';
+  window.__kgShell='v1324';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -16047,7 +16047,7 @@ function renderDetailInner(){
   }
   /* 従来の表示(見出し情報+カレンダー+イベント一覧)はそのまま「イベント一覧」タブへ。
      概要拡充(Wikiっぽい情報)は「情報」タブへ。既定はイベント一覧。 */
-  var eventsBody='<div id="dirChk"></div>';
+  var eventsBody='';
   if(kind==="artist") eventsBody+=artistCalHTML(evs);
   eventsBody+='<h3 style="margin:18px 0 10px;font-size:16px">開催予定・開催中（'+shownUpcoming.length+'件）</h3>'
     + (shownUpcoming.length? '<div class="grid">'+shownUpcoming.map(cardHTML).join("")+'</div>' : detailEmptyHTML(kind));
@@ -16072,7 +16072,7 @@ function renderDetailInner(){
     }
   }
   var _tab=(detailDbTab==="info")?"info":"events";
-  var body=head
+  var body=head+'<div id="dirChk"></div>'
     +'<div class="kg-db-tabs" role="tablist" aria-label="'+esc(name)+'の表示切替">'
     +'<button type="button" class="kg-db-tab" role="tab" id="kgDbTabEvents" aria-controls="kgDbPanelEvents" aria-selected="'+(_tab==="events")+'" tabindex="'+(_tab==="events"?"0":"-1")+'" data-db-tab="events">イベント一覧</button>'
     +'<button type="button" class="kg-db-tab" role="tab" id="kgDbTabInfo" aria-controls="kgDbPanelInfo" aria-selected="'+(_tab==="info")+'" tabindex="'+(_tab==="info"?"0":"-1")+'" data-db-tab="info">情報・Wiki</button>'
@@ -30535,16 +30535,36 @@ function renderAnalytics(){
   }; });
 }
 /* ---- チェック管理（非公開）: チェック台帳タブと連動 ---- */
-var chkRows=null, chkLoading=false, chkQuery="";
+var chkRows=null, chkLoading=false, chkQuery="", chkLoadedAt=0;
+/* メモ履歴（v1324）: 台帳の現在メモに加え、保存履歴をアカウント同期対象キーへ残す */
+var CHK_HIST_KEY="kg_check_note_history_v1";
+function chkHistLoad(){ try{ var a=JSON.parse(localStorage.getItem(CHK_HIST_KEY)||"[]"); return Array.isArray(a)? a:[]; }catch(e){ return []; } }
+function chkHistSave(a){ try{ localStorage.setItem(CHK_HIST_KEY, JSON.stringify(a.slice(-500))); }catch(e){} if(window.kgUdPushSoon) window.kgUdPushSoon(); }
+function chkHistRecord(kind,name,note,at){
+  note=String(note||""); if(!note.trim()) return;
+  var a=chkHistLoad();
+  var dup=a.some(function(e){ return e && e.kind===kind && e.name===name && e.note===note && (at? Number(e.at)===at : !Number(e.at)); });
+  if(dup) return;
+  a.push({kind:kind,name:name,note:note,at:at||0}); chkHistSave(a);
+}
+function chkHistHTML(kind,name){
+  var a=chkHistLoad().filter(function(e){ return e && e.kind===kind && e.name===name; });
+  if(!a.length) return "";
+  a.sort(function(x,y){ return (Number(y.at)||0)-(Number(x.at)||0); });
+  return '<div style="margin-top:6px;font-size:12px;color:var(--muted)"><strong>メモ履歴</strong>'+a.slice(0,5).map(function(e){ var d=Number(e.at)? new Date(Number(e.at)) : null; var when=d? (d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)+" "+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)) : "台帳の現在メモ"; return '<div style="margin-top:3px;white-space:pre-wrap">'+pdEsc(when)+" "+pdEsc(e.note)+"</div>"; }).join("")+"</div>";
+}
+function chkMatch(q, texts){ if(!q) return true; var nq=""; try{ nq=normSearch(q); }catch(e){ nq=String(q).toLowerCase(); } if(!nq) return true; return texts.some(function(t){ if(!t) return false; try{ return normSearch(t).indexOf(nq)>=0; }catch(e){ return String(t).indexOf(q)>=0; } }); }
+function chkLedgerStale(){ return !chkRows || (Date.now()-chkLoadedAt>60000); }
+var chkLoadWaiters=[];
 function loadCheckLedger(force, done){
-  if(chkLoading) return;
+  if(chkLoading){ if(done) chkLoadWaiters.push(done); return; }
   if(chkRows && !force){ if(done) done(); return; }
   chkLoading=true;
   var cbName="__kgChkCb"+(++loadSeq);
   var settled=false;
   var script=document.createElement("script");
   var timer=setTimeout(function(){ finish(); }, 30000);
-  function finish(){ if(settled) return; settled=true; chkLoading=false; clearTimeout(timer); try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); if(done) done(); }
+  function finish(){ if(settled) return; settled=true; chkLoading=false; clearTimeout(timer); try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); if(done) done(); var ws=chkLoadWaiters; chkLoadWaiters=[]; ws.forEach(function(w){ try{ w(); }catch(e){} }); }
   window[cbName]=function(resp){
     try{
       var rows=(resp && resp.table && resp.table.rows)||[];
@@ -30556,7 +30576,8 @@ function loadCheckLedger(force, done){
         if(!kind||!name||kind==="種別") return;
         out.push({ kind:kind, name:name, aliases:cv(2), last:cv(3), source:cv(4), note:cv(5), routes:cv(6) });
       });
-      chkRows=out;
+      chkRows=out; chkLoadedAt=Date.now();
+      out.forEach(function(r){ if(r.note) chkHistRecord(r.kind, r.name, r.note, 0); });
     }catch(e){}
     finish();
   };
@@ -30577,7 +30598,7 @@ function chkFind(kind, name){
   }
   return null;
 }
-function openCheckAdmin(){ if(!kgAdminOn()) return; admOpenSheet("chkSheet"); renderCheckAdmin(); loadCheckLedger(false, renderCheckAdmin); }
+function openCheckAdmin(){ if(!kgAdminOn()) return; admOpenSheet("chkSheet"); renderCheckAdmin(); loadCheckLedger(chkLedgerStale(), renderCheckAdmin); }
 var chkNoteKey="";
 var chkTab="ledger", chkKindFilter="すべて", chkLimit=50, chkRoutesKey="", chkArtistQ="", chkArtistLimit=50;
 var CHK_KINDS=["アーティスト","会場","主催者","シリーズ","その他"];
@@ -30621,10 +30642,10 @@ async function chkSaveRoutes(kind, name, routes){
 var mcNoteKey="";
 async function chkSaveNote(kind, name, note, last, source){
   var ok=await tagSendPayload({ kind:"checkNote", targetKind:kind, name:name, note:note, last:last||"", source:source||"", submitter:"admin", _subject:name });
-  if(ok && chkRows){ var hit=false; chkRows.forEach(function(r){ if(r.kind===kind && r.name===name){ r.note=note; hit=true; } }); if(!hit) chkRows.push({ kind:kind, name:name, aliases:"", last:last||"", source:source||"", note:note }); }
+  if(ok){ chkHistRecord(kind, name, note, Date.now()); if(chkRows){ var hit=false; chkRows.forEach(function(r){ if(r.kind===kind && r.name===name){ r.note=note; hit=true; } }); if(!hit) chkRows.push({ kind:kind, name:name, aliases:"", last:last||"", source:source||"", note:note }); } }
   return ok;
 }
-function renderCheckAdmin(){
+function renderCheckAdminInner(){
   var p=document.getElementById("chkPanel"); if(!p) return;
   var h='<div class="chg-head"><h3>チェック管理（非公開）</h3><button type="button" class="dc-x" data-adm-close="chkSheet" aria-label="閉じる">×</button></div>';
   h+='<div style="display:flex;gap:6px;margin:6px 0 10px;flex-wrap:wrap"><button type="button" class="mini-btn'+(chkTab==="ledger"?" on":"")+'" data-chktab="ledger">チェック対象台帳</button><button type="button" class="mini-btn'+(chkTab==="artists"?" on":"")+'" data-chktab="artists">アーティスト別チェック</button><button type="button" class="mini-btn'+(chkTab==="avail"?" on":"")+'" data-chktab="avail">空き状況</button></div>';
@@ -30677,14 +30698,14 @@ function renderCheckAdmin(){
     } else if(!chkRows){
       h+='<p style="font-size:13.5px;color:var(--muted)">台帳を読み込み中…</p>';
     } else {
-      var names=Object.keys(artistProfiles).filter(function(n){ return !chkArtistQ || n.indexOf(chkArtistQ)>=0; }).sort();
+      var names=Object.keys(artistProfiles).filter(function(n){ return chkMatch(chkArtistQ, [n, (typeof readingByName!=="undefined"? readingByName[n]:"")].concat((typeof dictWords==="function")? dictWords(n):[])); }).sort();
       if(!names.length) h+='<p style="font-size:13.5px;color:var(--muted)">見つかりませんでした。</p>';
       names.slice(0, chkArtistLimit).forEach(function(n){
         var r=chkFind("アーティスト", n);
         h+='<div style="background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0 0 6px"><div style="display:flex;gap:8px;align-items:center"><span style="flex:1;min-width:0"><strong style="font-size:14px">'+pdEsc(n)+'</strong> <span style="font-size:12px;color:var(--muted)">'+(r? (r.last? "最終確認 "+pdEsc(r.last)+(r.source? "（"+pdEsc(r.source)+"）":""): "台帳に登録済み・未確認"): "台帳に未登録")+'</span></span>';
         if(r && r.last) h+='<button type="button" class="mini-btn" data-achk-clear="'+pdEsc(n)+'">確認を取り消す</button>';
         h+='<button type="button" class="mini-btn" data-achk-mark="'+pdEsc(n)+'">'+(r? "今日確認済みにする": "台帳に追加して確認")+'</button></div>';
-        h+='<div style="margin-top:6px"><textarea data-achk-ta="'+pdEsc(n)+'" rows="2" style="width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:8px 10px;font:inherit" placeholder="チェック概要（確認の方針・経路の癖・結果の要約）">'+pdEsc(r&&r.note||"")+'</textarea><div style="margin-top:4px"><button type="button" class="mini-btn" data-achk-save="'+pdEsc(n)+'">概要を保存</button></div></div></div>';
+        h+='<div style="margin-top:6px"><textarea data-achk-ta="'+pdEsc(n)+'" rows="2" style="width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:8px 10px;font:inherit" placeholder="チェック概要（確認の方針・経路の癖・結果の要約）">'+pdEsc(r&&r.note||"")+'</textarea><div style="margin-top:4px"><button type="button" class="mini-btn" data-achk-save="'+pdEsc(n)+'">概要を保存</button></div>'+chkHistHTML("アーティスト", n)+'</div></div>';
       });
       if(names.length>chkArtistLimit) h+='<div style="text-align:center;margin:10px 0"><button type="button" class="mini-btn" id="chkAMore">もっと見る（'+Math.min(chkArtistLimit, names.length)+'/'+names.length+'件）</button></div>';
     }
@@ -30693,7 +30714,13 @@ function renderCheckAdmin(){
     var aq=document.getElementById("chkAq");
     function applyAQ(){ chkArtistQ=aq? aq.value.trim(): ""; chkArtistLimit=50; renderCheckAdmin(); }
     var asb=document.getElementById("chkASearch"); if(asb) asb.onclick=applyAQ;
-    if(aq) aq.addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); applyAQ(); } });
+    if(aq){
+      var aqComp=false, aqTimer=null;
+      aq.addEventListener("compositionstart", function(){ aqComp=true; clearTimeout(aqTimer); });
+      aq.addEventListener("compositionend", function(){ aqComp=false; clearTimeout(aqTimer); aqTimer=setTimeout(applyAQ, 80); });
+      aq.addEventListener("input", function(e){ if(aqComp || (e && e.isComposing)) return; clearTimeout(aqTimer); aqTimer=setTimeout(applyAQ, 150); });
+      aq.addEventListener("keydown", function(e){ if(e.key==="Enter"){ if(aqComp || e.isComposing || e.keyCode===229) return; e.preventDefault(); applyAQ(); } });
+    }
     var am=document.getElementById("chkAMore"); if(am) am.onclick=function(){ chkArtistLimit+=50; renderCheckAdmin(); };
     p.querySelectorAll("[data-achk-mark]").forEach(function(b){ b.onclick=async function(){
       var n=b.getAttribute("data-achk-mark"); var r=chkFind("アーティスト", n);
@@ -30724,7 +30751,7 @@ function renderCheckAdmin(){
   else {
     var counts={}; chkRows.forEach(function(r){ counts[r.kind]=(counts[r.kind]||0)+1; });
     h+='<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">'+["すべて"].concat(CHK_KINDS).map(function(k){ var c= k==="すべて"? chkRows.length: (counts[k]||0); return '<button type="button" class="df-chip'+(chkKindFilter===k?" on":"")+'" data-chk-kind="'+k+'">'+k+'（'+c+'）</button>'; }).join("")+'</div>';
-    var list=chkRows.filter(function(r){ return (chkKindFilter==="すべて" || r.kind===chkKindFilter) && (!chkQuery || r.name.indexOf(chkQuery)>=0 || (r.aliases||"").indexOf(chkQuery)>=0); });
+    var list=chkRows.filter(function(r){ return (chkKindFilter==="すべて" || r.kind===chkKindFilter) && chkMatch(chkQuery, [r.name, r.aliases, r.kind, r.note, (typeof readingByName!=="undefined"? readingByName[r.name]:"")].concat((typeof dictWords==="function")? dictWords(r.name):[])); });
     if(!list.length) h+='<p style="font-size:13.5px;color:var(--muted)">台帳に表示する対象がありません。</p>';
     h+='<div class="chk-grid">';
     list.slice(0, chkLimit).forEach(function(r){
@@ -30744,7 +30771,7 @@ function renderCheckAdmin(){
       if(chkNoteKey===r.kind+"\t"+r.name){
         h+='<div style="margin-top:6px"><textarea data-chk-note-ta="1" rows="3" style="width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:8px 10px;font:inherit" placeholder="チェック概要（確認の方針・経路の癖・結果の要約）">'+pdEsc(r.note||"")+'</textarea><div style="display:flex;gap:6px;margin-top:4px"><button type="button" class="mini-btn" data-chk-note-save="'+pdEsc(r.kind)+'" data-chk-name="'+pdEsc(r.name)+'">メモを保存</button><button type="button" class="mini-btn" data-chk-note-cancel="1">やめる</button></div></div>';
       } else {
-        h+='<div style="margin-top:5px;display:flex;gap:8px;align-items:flex-start"><span style="flex:1;font-size:12.5px;color:var(--muted);white-space:pre-wrap">'+(r.note? "チェック概要: "+pdEsc(r.note): "")+'</span><button type="button" class="mini-btn" data-chk-note-open="'+pdEsc(r.kind)+'" data-chk-name="'+pdEsc(r.name)+'">'+(r.note? "メモを編集": "メモを書く")+'</button></div>';
+        h+='<div style="margin-top:5px;display:flex;gap:8px;align-items:flex-start"><span style="flex:1;font-size:12.5px;color:var(--muted);white-space:pre-wrap">'+(r.note? "チェック概要: "+pdEsc(r.note): "")+'</span><button type="button" class="mini-btn" data-chk-note-open="'+pdEsc(r.kind)+'" data-chk-name="'+pdEsc(r.name)+'">'+(r.note? "メモを編集": "メモを書く")+'</button></div>'+chkHistHTML(r.kind, r.name);
       }
       h+='</div>';
     });
@@ -30754,9 +30781,15 @@ function renderCheckAdmin(){
   p.innerHTML=h;
   wireChkCommon(p);
   var q=document.getElementById("chkQ");
-  function applyQ(){ chkQuery=q? q.value.trim(): ""; chkLimit=50; renderCheckAdmin(); var nq=document.getElementById("chkQ"); if(nq){ nq.focus(); nq.setSelectionRange(nq.value.length, nq.value.length); } }
+  function applyQ(){ chkQuery=q? q.value.trim(): ""; chkLimit=50; renderCheckAdmin(); }
   var sb=document.getElementById("chkSearch"); if(sb) sb.onclick=applyQ;
-  if(q) q.addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); applyQ(); } });
+  if(q){
+    var qComp=false, qTimer=null;
+    q.addEventListener("compositionstart", function(){ qComp=true; clearTimeout(qTimer); });
+    q.addEventListener("compositionend", function(){ qComp=false; clearTimeout(qTimer); qTimer=setTimeout(applyQ, 80); });
+    q.addEventListener("input", function(e){ if(qComp || (e && e.isComposing)) return; clearTimeout(qTimer); qTimer=setTimeout(applyQ, 150); });
+    q.addEventListener("keydown", function(e){ if(e.key==="Enter"){ if(qComp || e.isComposing || e.keyCode===229) return; e.preventDefault(); applyQ(); } });
+  }
   var rl=document.getElementById("chkReload"); if(rl) rl.onclick=function(){ loadCheckLedger(true, renderCheckAdmin); };
   var more=document.getElementById("chkMore"); if(more) more.onclick=function(){ chkLimit+=50; renderCheckAdmin(); };
   p.querySelectorAll("[data-chk-kind]").forEach(function(b){ b.onclick=function(){ chkKindFilter=b.getAttribute("data-chk-kind"); chkLimit=50; renderCheckAdmin(); }; });
@@ -30801,6 +30834,26 @@ function renderCheckAdmin(){
     toast(ok? "メモを保存しました（送信済み）": "送信できませんでした");
     if(ok){ chkNoteKey=""; renderCheckAdmin(); }
   }; });
+}
+/* 再描画で検索入力欄を作り直すと、iOSの変換確定と重なって同じ語が繰り返し
+   入力される。フォーカス中の検索欄は要素ごと保持し、値・選択・スクロールを残す */
+function renderCheckAdmin(){
+  var p=document.getElementById("chkPanel");
+  var ae=document.activeElement;
+  var keep=(ae && (ae.id==="chkQ" || ae.id==="chkAq"))? ae : null;
+  var selS=null, selE=null;
+  if(keep){ try{ selS=keep.selectionStart; selE=keep.selectionEnd; }catch(e){} }
+  var sc=p? p.scrollTop : 0;
+  renderCheckAdminInner();
+  if(keep){
+    var nq=document.getElementById(keep.id);
+    if(nq && nq!==keep){
+      nq.replaceWith(keep);
+      keep.focus();
+      try{ if(selS!=null) keep.setSelectionRange(selS, selE); }catch(e){}
+    }
+  }
+  if(p && sc) p.scrollTop=sc;
 }
 function wireChkCommon(p){
   p.querySelectorAll("[data-chktab]").forEach(function(b){ b.onclick=function(){ chkTab=b.getAttribute("data-chktab"); renderCheckAdmin(); }; });
@@ -30883,6 +30936,7 @@ function fillChkBlock(box, kind, name){
     if(chkRows) h+='<button type="button" class="mini-btn" data-b-note-open="1">'+(r&&r.note? "メモを編集": "メモを書く")+'</button>';
     h+='</div>';
     if(r && r.note && !blkNoteOpen) h+='<p style="font-size:12.5px;color:var(--muted);white-space:pre-wrap;line-height:1.6;margin:8px 0 0">チェック概要: '+pdEsc(r.note)+'</p>';
+    if(!blkNoteOpen) h+=chkHistHTML(kindLabel, namePart);
     if(blkNoteOpen) h+='<div style="margin-top:8px"><textarea data-b-note-ta="1" rows="3" style="width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:8px 10px;font:inherit" placeholder="チェック概要（確認の方針・経路の癖・結果の要約）">'+pdEsc(r&&r.note||"")+'</textarea><div style="display:flex;gap:6px;margin-top:4px"><button type="button" class="mini-btn" data-b-note-save="1">メモを保存</button><button type="button" class="mini-btn" data-b-note-cancel="1">やめる</button></div></div>';
     var ups=(window.allEvents||[]).filter(function(ev){
       if(isEnded(ev)) return false;
@@ -30921,7 +30975,7 @@ function fillChkBlock(box, kind, name){
       if(ev) openModal(ev);
     }; });
   }
-  if(chkRows) render();
+  if(chkRows){ render(); if(chkLedgerStale()) loadCheckLedger(true, render); }
   else { box.innerHTML='<div style="margin-top:16px;font-size:12.5px;color:var(--muted)">チェック管理を読み込み中…</div>'; loadCheckLedger(false, render); }
 }
 function fillDirCheck(kind, name){ fillChkBlock(document.getElementById("dirChk"), kind, name); }
@@ -47058,8 +47112,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1323"></script>
-<script src="editor-config.js?v=1323"></script>
+<script src="account.js?v=1324"></script>
+<script src="editor-config.js?v=1324"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -47105,10 +47159,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1323"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1324"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1323"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1324"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
