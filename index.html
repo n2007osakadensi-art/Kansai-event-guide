@@ -2824,6 +2824,21 @@
      小さなピル、標準／ストリートはセグメント切り替え。
      文字色と地色はコントラスト4.5以上（テストで検証） */
   .dir-filters{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:2px 14px;margin:0 0 14px;box-shadow:var(--shadow)}
+  /* DB絞り込みメニューはデフォルトで閉じる（v1322、Kota指示 2026-12-28）:
+     開いたままスマホで邪魔にならないよう、見出し1行だけを出し、
+     選択中の条件は見出しに添えて分かるようにする。開いた中身は
+     スマホではチップを横スライド（スワイプ）で送れる1行並びにする */
+  .dir-filters-head{display:flex;align-items:center;gap:8px;width:100%;border:0;background:transparent;color:var(--ink);font:inherit;font-size:14px;font-weight:800;text-align:left;padding:10px 0;min-height:44px;cursor:pointer}
+  .dir-filters-head .dfh-sum{flex:1;min-width:0;font-size:12.5px;font-weight:700;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dir-filters-head .dfh-chev{flex:none;color:var(--muted);font-size:13px;font-weight:800}
+  .dir-filters-body[hidden]{display:none}
+  @media (max-width:699px){
+    .dir-fgroup{flex-direction:column;gap:4px}
+    .dir-flabel{width:auto;padding-top:2px}
+    .dir-fgroup .fopts{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px;max-width:100%}
+    .dir-fgroup .fopts::-webkit-scrollbar{display:none}
+    .dir-filters .fopt{flex:none}
+  }
   .dir-fgroup{display:flex;gap:10px;align-items:flex-start;padding:10px 0}
   .dir-fgroup+.dir-fgroup{border-top:1px dashed var(--line)}
   .dir-flabel{flex:none;width:48px;padding-top:9px;font-size:11.5px;font-weight:800;letter-spacing:.08em;color:var(--muted)}
@@ -3615,7 +3630,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1321';
+  window.__kgShell='v1322';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -15510,6 +15525,18 @@ function kgDirCountHTML(n){ return '<span class="dir-chip-n">'+n+'</span>'; }
 function kgDirGroupHTML(label, chipsHTML){
   return '<div class="dir-fgroup"><span class="dir-flabel">'+esc(label)+'</span><div class="fopts">'+chipsHTML+'</div></div>';
 }
+/* DB絞り込みメニューの開閉（v1322、Kota指示 2026-12-28）:
+   デフォルトは閉じた状態。アーティスト／会場の切り替えで閉じ直す。
+   利用者が開いた間だけ開き、選択中の条件は見出しに添える */
+var kgDirFiltersOpen=false, kgDirFiltersView="";
+function kgDirFiltersHTML(innerHTML, summary){
+  var open=kgDirFiltersOpen===true;
+  return '<button type="button" class="dir-filters-head" data-dirfilterstoggle aria-expanded="'+open+'">'
+    +'<span>絞り込み・表示</span>'
+    +(summary?'<span class="dfh-sum">'+esc(summary)+'</span>':'<span class="dfh-sum"></span>')
+    +'<span class="dfh-chev" aria-hidden="true">'+(open?'閉じる ▴':'開く ▾')+'</span></button>'
+    +'<div class="dir-filters-body"'+(open?'':' hidden')+'>'+innerHTML+'</div>';
+}
 function kgDirViewRowHTML(groupLabel, withStreet, extraChipHTML){
   return kgDirGroupHTML("表示", (extraChipHTML||"")
     + '<button type="button" class="fopt" data-dirgroup aria-pressed="'+kgDirGroupOn()+'">'+esc(groupLabel)+'見出し</button>'
@@ -15599,6 +15626,7 @@ function renderDir(){
   try{ renderDirInner(); }catch(e){ kgRenderError('dir', e); }
 }
 function renderDirInner(){
+  if(kgDirFiltersView!==view){ kgDirFiltersView=view; kgDirFiltersOpen=false; }
   var isArtists = view==="artists";
   els.dirSearch.placeholder = isArtists ? "アーティスト名・読み仮名で検索" : "会場名・住所・エリア・ジャンルで検索";
   var streetEnt=document.getElementById("streetEntry"); if(streetEnt) streetEnt.classList.toggle("hidden", !isArtists);
@@ -15641,7 +15669,11 @@ function renderDirInner(){
         return '<button type="button" class="fopt" data-dirinit="'+esc(k)+'" aria-pressed="'+(dirArtistInitial===k)+'">'+esc(k)+(k!=="すべて"?kgDirCountHTML(initCount[k]):'')+'</button>';
       }).join(""));
     } else if(dirArtistInitial!=="すべて"){ dirArtistInitial="すべて"; }
-    els.dirFilters.innerHTML=catRow+sortRow+indexRow+kgDirViewRowHTML("カテゴリ");
+    var sumA=[];
+    if(dirCatFilter!=="すべて") sumA.push(dirCatFilter);
+    if(dirArtistSort!=="count") sumA.push(dirArtistSort==="gojuon"?"五十音順":"アルファベット順");
+    if(dirArtistInitial!=="すべて") sumA.push("頭文字 "+dirArtistInitial);
+    els.dirFilters.innerHTML=kgDirFiltersHTML(catRow+sortRow+indexRow+kgDirViewRowHTML("カテゴリ"), sumA.join(" ・ "));
     var shownA=shownCat.filter(function(it){
       if(dirArtistSort!=="count" && dirArtistInitial!=="すべて"){
         var kk = dirArtistSort==="gojuon" ? (gojuonRowOf(it.name)||"その他") : (abcInitOf(it.name)||"その他");
@@ -15733,7 +15765,12 @@ function renderDirInner(){
   }
   fHTML+=kgDirViewRowHTML("地域・エリア", true,
     '<button type="button" class="fopt" data-direvents aria-pressed="'+dirEventsOnly+'">イベント掲載のある会場のみ</button>');
-  els.dirFilters.innerHTML=fHTML;
+  var sumV=[];
+  if(dirPrefFilter!=="すべて") sumV.push(dirPrefFilter);
+  if(dirAreaFilter!=="すべて") sumV.push(dirAreaFilter);
+  if(dirTypeFilter!=="すべて") sumV.push(dirTypeFilter);
+  if(dirEventsOnly) sumV.push("イベント掲載のある会場のみ");
+  els.dirFilters.innerHTML=kgDirFiltersHTML(fHTML, sumV.join(" ・ "));
   els.dirVenueNote.textContent=""; els.dirVenueNote.classList.add("hidden");
   var shown=items.filter(function(it){
     if(dirPrefFilter!=="すべて" && it._prefTab!==dirPrefFilter) return false;
@@ -35586,6 +35623,7 @@ els.dirSearch.addEventListener("input", function(e){
   kgDirSearchTimer=setTimeout(renderDir, 80);
 });
 els.dirFilters.addEventListener("click", function(e){
+  if(e.target.closest("[data-dirfilterstoggle]")){ kgDirFiltersOpen=!kgDirFiltersOpen; renderDir(); return; }
   var c=e.target.closest("[data-dircat]"); if(c){ dirCatFilter=c.getAttribute("data-dircat"); renderDir(); return; }
   var ds=e.target.closest("[data-dirsort]"); if(ds){ dirArtistSort=ds.getAttribute("data-dirsort"); dirArtistInitial="すべて"; renderDir(); return; }
   var di=e.target.closest("[data-dirinit]"); if(di){ dirArtistInitial=di.getAttribute("data-dirinit"); renderDir(); return; }
@@ -46896,8 +46934,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1321"></script>
-<script src="editor-config.js?v=1321"></script>
+<script src="account.js?v=1322"></script>
+<script src="editor-config.js?v=1322"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -46943,10 +46981,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1321"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1322"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1321"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1322"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
