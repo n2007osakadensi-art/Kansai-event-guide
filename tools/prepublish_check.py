@@ -81,7 +81,7 @@ def main():
         ("kgStageLoad 本体", bool(stage)),
         ("段階失敗でも次段階へ進む proceed", "function proceed(st)" in stage and "runStage(st+1)" in stage),
         ("段階ごとの再試行（最大2回）", "attempts[st]<2" in stage),
-        ("停滞監視タイマー120秒", "},120000);" in stage and "段階取得が停滞" in stage),
+        ("停滞監視タイマー120秒（進捗なし）", "},120000);" in stage and "段階取得が停滞" in stage and "armWatchdog" in stage),
         ("欠けたら全件取得へフォールバック", "fallbackFull(new Error" in stage and "全件取得へ切り替え中" in stage),
         ("全件判定の基準件数を開始時点で固定", "var baseCount=0;" in stage and "baseCount*0.6" in stage),
         ("アーカイブ省略は控え1,000件以上のみ", "kgStageData[3].length>=1000" in stage),
