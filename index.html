@@ -2291,6 +2291,7 @@
   .filter-row{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
   .filter-btn{border:1.5px solid var(--ink);background:var(--surface);color:var(--ink);border-radius:10px;padding:0 16px;font-weight:800;font-size:14px;min-height:42px}
   .filter-btn .fbadge{background:var(--accent);color:#fff;border-radius:999px;font-size:12px;padding:1px 8px;margin-left:6px}
+  .filter-btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#fff)}
   .ended-toggle{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:700;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:8px 14px;min-height:42px;cursor:pointer}
   .ended-toggle input{width:18px;height:18px;accent-color:var(--accent)}
   .sort-sel{margin-left:auto;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:9px 10px;font-size:13.5px;font-weight:600;min-height:42px}
@@ -3614,7 +3615,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1319';
+  window.__kgShell='v1320';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -4035,6 +4036,7 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
     <div class="filter-row">
       <button class="filter-btn" id="openFilterBtn" type="button" aria-expanded="false">絞り込む<span class="fbadge hidden" id="filterBadge">0</span></button>
       <button class="filter-btn" id="openKodBtn" type="button" aria-expanded="false">こだわり条件<span class="fbadge hidden" id="kodBadge">0</span></button>
+      <button class="filter-btn hidden" id="kodQuickBtn" type="button" aria-pressed="false"></button>
       <label class="ended-toggle"><input type="checkbox" id="showEndedChk"> 終了したイベントも表示</label>
       <select class="sort-sel" id="sortSel" aria-label="並び替え">
         <option value="dateAsc">日付順（近い順）</option>
@@ -34153,6 +34155,7 @@ var SETTINGS_INDEX=[
 {t:"好きなジャンル", s:"好み", kw:"ジャンル カテゴリ 好み", j:["pf","好きなジャンル"]},
 {t:"気になるアーティスト", s:"好み", kw:"アーティスト 推し 好み", j:["pf","気になるアーティスト"]},
 {t:"よく行くエリア", s:"好み", kw:"エリア 地域 好み", j:["pf","よく行くエリア"]},
+{t:"よく使うこだわり条件", s:"設定 › 絞り込み", kw:"こだわり 条件 絞り込み よく使う クイック 無料 配信 撮影", j:["set","よく使うこだわり条件"]},
 {t:"こだわり", s:"好み", kw:"こだわり 条件 好み", j:["pf","こだわり"]},
 {t:"表示の設定", s:"好み", kw:"表示 一覧 形式 期間 トップ帯 最初のページ 好み", j:["pf","表示の設定"]},
 {t:"マイタイムテーブル（好み）", s:"好み", kw:"マイTT マイタイムテーブル 好み", j:["pf","マイタイムテーブル"]},
@@ -34257,6 +34260,13 @@ function renderSettings(){
   h+='<div class="set-sub" style="padding:8px 2px 2px">検索バー横のプルダウンの対象</div>';
   [["category","カテゴリ","カテゴリを選んで、その中で検索します"],["discover","まだ見ぬ出会い","未登録の出演者・未フォローの会場・無料・今週末・近場・気分など、新しい候補への入口を選んで検索します"],["performer","出演者","出演者を選んで、その中で検索します（件数の多い順に200件）"],["venue","会場","会場を選んで、その中で検索します（件数の多い順に200件）"],["organizer","主催者","主催者を選んで、その中で検索します（件数の多い順に200件）"],["date","日付・期間","今日・今週末・月などを選んで、その中で検索します"],["area","エリア","エリアを選んで、その中で検索します"],["prefecture","都道府県","都道府県を選んで、その中で検索します"],["off","表示しない","プルダウンを出さず、今まで通りの検索バーに戻します"]].forEach(function(o){
     h+='<button type="button" class="set-row" data-set-searchscope="'+o[0]+'"><span>検索対象：'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+(kgSearchScopeAxis()===o[0]?'<span class="set-state on">選択中</span>':"")+'</button>';
+  });
+  h+='<div class="set-sec">絞り込み</div>';
+  h+='<div class="set-sub" style="padding:8px 2px 2px">よく使うこだわり条件（1つだけ）</div>';
+  h+='<div style="font-size:12.5px;color:var(--muted);line-height:1.6;margin:0 2px 8px">選ぶと、一覧の絞り込み行にその条件のボタンが出て、タップでオン・オフできます。「なし」が今まで通りの表示です。</div>';
+  h+='<button type="button" class="set-row" data-set-kodquick=""><span>なし（今のまま）<span class="set-sub">絞り込み行にボタンを出しません</span></span>'+(!prefs.kodQuick?'<span class="set-state on">選択中</span>':"")+'</button>';
+  KG_KODAWARI.forEach(function(d){
+    h+='<button type="button" class="set-row" data-set-kodquick="'+d.k+'"><span>'+esc(d.label)+'</span>'+(prefs.kodQuick===d.k?'<span class="set-state on">選択中</span>':"")+'</button>';
   });
   h+=kgLpSettingsHTML(togRow);
   h+='<div class="set-sec">表示</div>';
@@ -34616,6 +34626,8 @@ function settingsAction(act){
     if(psv2){ if(kgPresetSave(Number(psv2.getAttribute("data-preset-save")))) renderSettings(); return; }
     var prn2=e.target.closest("[data-preset-rename]");
     if(prn2){ if(kgPresetRename(Number(prn2.getAttribute("data-preset-rename")))) renderSettings(); return; }
+    var kqv=e.target.closest("[data-set-kodquick]");
+    if(kqv){ var kqk=kqv.getAttribute("data-set-kodquick"); prefs.kodQuick=KG_KODAWARI_LABELS[kqk]? kqk : ""; savePrefs(); renderSettings(); if(typeof kgKodBadge==="function") kgKodBadge(); return; }
     var ssc=e.target.closest("[data-set-searchscope]");
     if(ssc){ searchSettings.scopeAxis=ssc.getAttribute("data-set-searchscope"); searchScopeValue=""; _kgScopeOptSig=""; saveSearchSettings(); renderSettings(); render(); return; }
     var svw2=e.target.closest("[data-set-startview]");
@@ -35127,8 +35139,19 @@ function kgKodCount(){
     +(periodPreset!=="all"?1:0)+(maxPrice!=null?1:0);
 }
 function kgKodBadge(){
-  var b=document.getElementById("kodBadge"); if(!b) return;
-  var n=kgKodCount(); b.textContent=n; b.classList.toggle("hidden", n===0);
+  var b=document.getElementById("kodBadge");
+  if(b){ var n=kgKodCount(); b.textContent=n; b.classList.toggle("hidden", n===0); }
+  /* よく使うこだわり条件（設定で1つ選ぶ。未設定＝ボタンなしで今のまま） */
+  var qb=document.getElementById("kodQuickBtn"); if(!qb) return;
+  var qk=(typeof prefs!=="undefined" && prefs)? prefs.kodQuick : "";
+  if(qk && KG_KODAWARI_LABELS[qk]){
+    qb.textContent=KG_KODAWARI_LABELS[qk];
+    qb.setAttribute("aria-pressed", selKodawari.has(qk)?"true":"false");
+    qb.classList.remove("hidden");
+  }else{
+    qb.classList.add("hidden");
+    qb.setAttribute("aria-pressed","false");
+  }
 }
 function kgKodSyncUI(){
   kgKodBadge();
@@ -35242,6 +35265,13 @@ function renderKodOpts(){
   if(sc) sc.scrollTop=st;
 }
 if(openKodBtn) openKodBtn.addEventListener("click", function(){ setKodOpen(!kodIsOpen()); });
+var kodQuickBtn=document.getElementById("kodQuickBtn");
+if(kodQuickBtn) kodQuickBtn.addEventListener("click", function(){
+  var qk=(typeof prefs!=="undefined" && prefs)? prefs.kodQuick : "";
+  if(!qk || !KG_KODAWARI_LABELS[qk]) return;
+  if(selKodawari.has(qk)) selKodawari.delete(qk); else selKodawari.add(qk);
+  render();
+});
 (function(){
   var panel=document.getElementById("kodPanel"); if(!panel) return;
   var closeBtn=document.getElementById("kodCloseBtn");
@@ -46857,8 +46887,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1319"></script>
-<script src="editor-config.js?v=1319"></script>
+<script src="account.js?v=1320"></script>
+<script src="editor-config.js?v=1320"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -46904,10 +46934,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1319"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1320"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1319"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1320"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
