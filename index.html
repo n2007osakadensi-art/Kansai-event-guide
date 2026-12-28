@@ -2641,6 +2641,17 @@
   .cal-nav h2{margin:0;font-size:18px}
   .cal-nav button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 13px;font-weight:700;font-size:13.5px;min-height:38px;white-space:nowrap;cursor:pointer;font-family:inherit}
   .cal-nav button:disabled{opacity:.4}
+  /* 日程で検索（各所カレンダー共通、Kota指示 2026-12-28）: 日付を指定してその日へ飛ぶ */
+  .kg-date-search{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+  .kg-date-search label{font-size:12.5px;font-weight:800;color:var(--muted);white-space:nowrap}
+  .kg-date-search input[type="date"]{flex:1 1 150px;min-width:0;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:6px 9px;font-size:15px;font-family:inherit;box-sizing:border-box}
+  .kg-date-search button{flex:0 0 auto;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 13px;min-height:40px;font-weight:800;font-size:13px;white-space:nowrap;cursor:pointer;font-family:inherit}
+  .kg-date-search .kg-ds-go{background:var(--accent);border-color:var(--accent);color:#fff}
+  .kg-date-search .kg-ds-msg{flex:1 1 100%;font-size:12.5px;color:var(--muted)}
+  #tlCalPanel .kg-date-search label{color:#b8b4aa}
+  #tlCalPanel .kg-date-search input[type="date"]{background:#1b1d21;color:#f4f2ec;border-color:#3a3d42;color-scheme:dark}
+  #tlCalPanel .kg-date-search button{background:#1b1d21;color:#f4f2ec;border-color:#3a3d42}
+  #tlCalPanel .kg-date-search .kg-ds-go{background:var(--accent);border-color:var(--accent);color:#fff}
   .cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;touch-action:pan-y}
   .cal-dow{text-align:center;font-size:12px;font-weight:800;color:var(--muted);padding:4px 0}
   .cal-day{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;min-height:64px;padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px}
@@ -3630,7 +3641,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1322';
+  window.__kgShell='v1323';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -4223,6 +4234,7 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
       <h2 id="calTitle"></h2>
       <button type="button" id="calNext">次へ ›</button>
     </div>
+    <div class="kg-date-search"><label for="calDateSearch">日程で検索</label><input type="date" id="calDateSearch" aria-label="検索する日程"><button type="button" class="kg-ds-go" id="calDateGo">その日へ</button><button type="button" id="calDateToday">今日</button></div>
     <button type="button" class="cal-ctl-bar" id="calCtlToggle" aria-expanded="false"><span id="calCtlSummary">表示：全イベント・月間・日曜始まり</span><span class="cal-ctl-caret">▾ 開く</span></button>
     <div class="cal-custom-row">
       <span class="cal-custom-label">マイカレンダー</span>
@@ -5124,6 +5136,7 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
       <button type="button" id="tlCalNext">次の月 ›</button>
       <button type="button" id="tlCalClose">✕ 閉じる</button>
     </div>
+    <div class="kg-date-search"><label for="tlCalDateSearch">日程で検索</label><input type="date" id="tlCalDateSearch" aria-label="検索する日程"><button type="button" class="kg-ds-go" id="tlCalDateGo">その日へ</button><button type="button" id="tlCalDateToday">今日</button></div>
     <p class="tl-cal-note" id="tlCalNote"></p>
     <div class="cal-grid" id="tlCalGrid"></div>
     <div id="tlCalDayList"></div>
@@ -7291,12 +7304,13 @@ function perfCalSection(ev){
     if(mm>12){ mm=1; yy++; }
     cur=yy+"-"+String(mm).padStart(2,"0");
   }
-  var html='<h3 style="margin:20px 0 8px;font-size:15px">公演カレンダー</h3><div class="pcal-legend">◯ 公演あり／× 休演日／枠が色付いているのが今日。公演のある日を押すと、その日の公演と出演者が出ます。</div>';
+  var html='<h3 style="margin:20px 0 8px;font-size:15px">公演カレンダー</h3><div class="pcal-legend">◯ 公演あり／× 休演日／枠が色付いているのが今日。公演のある日を押すと、その日の公演と出演者が出ます。</div>'
+    + kgDateSearchHTML('data-perf-date-search', sel, lo, hi);
   months.forEach(function(mk){
     var y=+mk.slice(0,4), m=+mk.slice(5,7);
     var dim=new Date(y, m, 0).getDate();
     var firstDow=new Date(y, m-1, 1).getDay();
-    html+='<div class="pcal-mtitle">'+y+'年'+m+'月</div><div class="pcal-grid"><div class="pcal-wd sun">日</div><div class="pcal-wd">月</div><div class="pcal-wd">火</div><div class="pcal-wd">水</div><div class="pcal-wd">木</div><div class="pcal-wd">金</div><div class="pcal-wd sat">土</div>';
+    html+='<div class="pcal-mtitle" data-pcal-month="'+mk+'">'+y+'年'+m+'月</div><div class="pcal-grid"><div class="pcal-wd sun">日</div><div class="pcal-wd">月</div><div class="pcal-wd">火</div><div class="pcal-wd">水</div><div class="pcal-wd">木</div><div class="pcal-wd">金</div><div class="pcal-wd sat">土</div>';
     for(var i=0;i<firstDow;i++) html+='<div class="pcal-d empty"></div>';
     for(var d=1; d<=dim; d++){
       var ds=mk+"-"+String(d).padStart(2,"0");
@@ -7325,15 +7339,43 @@ function perfNextText(ev){
   return "";
 }
 document.addEventListener("click", function(e){
-  var b=e.target && e.target.closest ? e.target.closest("[data-perf-day]") : null;
+  if(!e.target || !e.target.closest) return;
+  var goB=e.target.closest("[data-kg-ds-go],[data-kg-ds-today]");
+  var perfWrap=goB && goB.closest(".kg-date-search");
+  var perfInp=perfWrap? perfWrap.querySelector("[data-perf-date-search]") : null;
+  if(perfInp){
+    var ds=goB.hasAttribute("data-kg-ds-today")? todayStr() : kgValidDateStr(perfInp.value);
+    if(!ds){ toast("日程を選んでください"); return; }
+    perfInp.value=ds;
+    var cell=document.querySelector('[data-perf-day="'+ds+'"]');
+    var msg=perfWrap.querySelector("[data-kg-ds-msg]");
+    if(cell){
+      if(msg){ msg.hidden=true; msg.textContent=""; }
+      cell.click(); cell.scrollIntoView({block:"center"});
+    } else {
+      var dd0=document.getElementById("perfDayDetail");
+      if(dd0) dd0.innerHTML='<div class="pcal-dd"><div class="pcal-dd-title">'+esc(fmtDate(ds))+'</div><div class="pcal-show"><span>この日は公演がありません（休演日、または公演期間外です）。</span></div></div>';
+      document.querySelectorAll(".pcal-d.sel").forEach(function(c){ c.classList.remove("sel"); });
+      var mt=document.querySelector('[data-pcal-month="'+ds.slice(0,7)+'"]');
+      if(mt) mt.scrollIntoView({block:"start"});
+      else if(msg){ msg.hidden=false; msg.textContent=fmtDate(ds)+"は公演カレンダーの表示範囲外です。"; }
+    }
+    return;
+  }
+  var b=e.target.closest("[data-perf-day]");
   if(!b) return;
   var ov=document.getElementById("overlay");
-  if(!ov || !ov.contains(b) || !currentEv) return;
+  var inOv=ov && ov.contains(b);
+  var inLp=!!(b.closest && b.closest(".lp-page"));
+  if(!inOv && !inLp) return;
+  if(!currentEv && !inLp) return;
   var dd=document.getElementById("perfDayDetail");
-  if(dd) dd.innerHTML=perfDayDetailHTML(currentEv, b.getAttribute("data-perf-day"));
-  var cells=ov.querySelectorAll(".pcal-d.sel");
+  if(dd && currentEv) dd.innerHTML=perfDayDetailHTML(currentEv, b.getAttribute("data-perf-day"));
+  var scope=inOv? ov : b.closest(".lp-page");
+  var cells=scope.querySelectorAll(".pcal-d.sel");
   for(var i=0;i<cells.length;i++) cells[i].classList.remove("sel");
   b.classList.add("sel");
+  var pinp=scope.querySelector("[data-perf-date-search]"); if(pinp) pinp.value=b.getAttribute("data-perf-day");
 });
 function timeToMin(t){
   var m=String(t||"").match(/(\d{1,2})[:：](\d{2})/);
@@ -14061,6 +14103,19 @@ function kgFillChunked(container, items, htmlFn, opts){
   }
   step();
 }
+/* 日程で検索（各所カレンダー共通、Kota指示 2026-12-28） */
+function kgValidDateStr(ds){
+  var m=String(ds||"").match(/^(\d{4})-(\d{2})-(\d{2})$/); if(!m) return "";
+  var d=new Date(+m[1],+m[2]-1,+m[3]);
+  return (d.getFullYear()===+m[1] && d.getMonth()===+m[2]-1 && d.getDate()===+m[3]) ? ds : "";
+}
+function kgDateSearchHTML(attrs, value, min, max){
+  return '<div class="kg-date-search"><label>日程で検索</label>'
+    + '<input type="date" '+attrs+' value="'+esc(value||"")+'"'+(min?' min="'+esc(min)+'"':"")+(max?' max="'+esc(max)+'"':"")+' aria-label="検索する日程">'
+    + '<button type="button" class="kg-ds-go" data-kg-ds-go>その日へ</button>'
+    + '<button type="button" data-kg-ds-today>今日</button>'
+    + '<span class="kg-ds-msg" data-kg-ds-msg hidden></span></div>';
+}
 function renderCalendar(){
   if(!calSel) calSel=todayStr();
   var mode=calModeNow(), ws=calWsNow();
@@ -14090,6 +14145,7 @@ function renderCalendar(){
     prevLabel=(mode==="week"?"← 前の週":"← 前の2週間"); nextLabel=(mode==="week"?"次の週 →":"次の2週間 →");
   }
   els.calTitle.textContent=titleText;
+  var calDsInp=document.getElementById("calDateSearch"); if(calDsInp && document.activeElement!==calDsInp) calDsInp.value=calSel||"";
   var pv=document.getElementById("calPrev"), nx=document.getElementById("calNext");
   if(pv&&nx){ var md=calModeNow(); pv.textContent = md==="month" ? "‹ 前の月" : (md==="2week" ? "‹ 前の2週間" : "‹ 前の週"); nx.textContent = md==="month" ? "次の月 ›" : (md==="2week" ? "次の2週間 ›" : "次の週 ›"); }
   var pvB=document.getElementById("calPrev"), nxB=document.getElementById("calNext");
@@ -15872,9 +15928,13 @@ function artistCalHTML(evs){
     if(list) cells+='<button type="button" class="cal-cell has'+(ds<today?" past":"")+(ds===today?" today":"")+(detailCal.day===ds?" sel":"")+'" data-cal-day="'+ds+'">'+d+'<span class="cal-n">'+list.length+'件</span></button>';
     else cells+='<span class="cal-cell'+(ds===today?" today":"")+'">'+d+'</span>';
   }
-  var h='<div class="cal-wrap"><div class="cal-head"><button type="button" class="cal-mnav" data-cal-nav="-1" aria-label="前の月">‹</button><b>'+y+'年'+mo+'月</b><button type="button" class="cal-mnav" data-cal-nav="1" aria-label="次の月">›</button></div>'
+  var h='<div class="cal-wrap">'+kgDateSearchHTML('data-detail-cal-date', detailCal.day||(detailCal.ym+"-01"))
+    +'<div class="cal-head"><button type="button" class="cal-mnav" data-cal-nav="-1" aria-label="前の月">‹</button><b>'+y+'年'+mo+'月</b><button type="button" class="cal-mnav" data-cal-nav="1" aria-label="次の月">›</button></div>'
     +'<div class="cal-grid cal-dow"><span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span></div>'
     +'<div class="cal-grid">'+cells+'</div>';
+  if(detailCal.day && !byDay[detailCal.day]){
+    h+='<h4 style="margin:12px 0 8px">'+esc(fmtDate(detailCal.day))+'の出演（0件）</h4><p style="font-size:13px;color:var(--muted);margin:0">この日の出演は掲載されていません。</p>';
+  }
   if(detailCal.day && byDay[detailCal.day]){
     var dl=byDay[detailCal.day].slice().sort(function(a,b){ var as=kgStartMinOn(a,detailCal.day), bs=kgStartMinOn(b,detailCal.day); return (as==null?99999:as)-(bs==null?99999:bs); });
     var dl2=(typeof kgPartTransformList==="function")? kgPartTransformList(dl) : dl;
@@ -16039,6 +16099,20 @@ function renderDetailInner(){
   if(tbb) tbb.addEventListener("click", function(){ tlResume(); });
   els.detailBody.querySelectorAll("[data-cal-nav]").forEach(function(b){ b.addEventListener("click", function(){ var dt=new Date(detailCal.ym+"-01T00:00:00"); dt.setMonth(dt.getMonth()+Number(b.getAttribute("data-cal-nav"))); detailCal.ym=dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0"); detailCal.day=null; renderDetail(); }); });
   els.detailBody.querySelectorAll("[data-cal-day]").forEach(function(b){ b.addEventListener("click", function(){ detailCal.day=b.getAttribute("data-cal-day"); renderDetail(); }); });
+  (function(){
+    var inp=els.detailBody.querySelector("[data-detail-cal-date]"); if(!inp) return;
+    var wrap=inp.closest(".kg-date-search");
+    var goDate=function(ds){
+      ds=kgValidDateStr(ds); if(!ds){ toast("日程を選んでください"); return; }
+      detailCal.ym=ds.slice(0,7); detailCal.day=ds; renderDetail();
+      var cw=els.detailBody.querySelector(".cal-wrap"); if(cw) cw.scrollIntoView({block:"start"});
+    };
+    var go=wrap? wrap.querySelector("[data-kg-ds-go]") : null;
+    var td=wrap? wrap.querySelector("[data-kg-ds-today]") : null;
+    if(go) go.addEventListener("click", function(){ goDate(inp.value); });
+    inp.addEventListener("change", function(){ if(inp.value) goDate(inp.value); });
+    if(td) td.addEventListener("click", function(){ goDate(todayStr()); });
+  })();
   var nxb=els.detailBody.querySelector("[data-next-ev]");
   if(nxb) nxb.addEventListener("click", function(){ var t=allEvents.find(function(x){ return String(x.id)===nxb.getAttribute("data-next-ev"); }); if(t) openModal(t); });
   var peb=document.getElementById("detailProfEditBtn");
@@ -19601,6 +19675,7 @@ function wireDaySwitch(ev){
     }catch(e){}
     kgDayWrap.querySelectorAll("[data-cal-date]").forEach(function(b){ b.classList.toggle("sel", !!(selDayEv && b.getAttribute("data-cal-date")===selDayEv.date)); });
     var sel=kgDayWrap.querySelector("#kgDaySel"); if(sel) sel.value=key;
+    var dsInp=kgDayWrap.querySelector("[data-day-date-search]"); if(dsInp && selDayEv && selDayEv.date) dsInp.value=selDayEv.date;
     var sc=kgDayWrap.querySelector(".kg-day-slide");
     if(sc && !fromSlide){ var on=sc.querySelector(".kg-day-card.on"); if(on && sc.clientWidth>0){ slideProgUntil=Date.now()+700; sc.scrollTo({left:Math.max(0,on.offsetLeft-(sc.clientWidth-on.offsetWidth)/2), behavior:"smooth"}); } }
     var tb=kgDayWrap.querySelector(".kg-day-tabs");
@@ -19610,6 +19685,30 @@ function wireDaySwitch(ev){
   };
   var kgDaySel=kgDayWrap.querySelector("#kgDaySel");
   if(kgDaySel) kgDaySel.addEventListener("change", function(){ applyDay(kgDaySel.value); });
+  (function(){
+    var inp=kgDayWrap.querySelector("[data-day-date-search]"); if(!inp) return;
+    var wrap=inp.closest(".kg-date-search");
+    var goDate=function(ds){
+      ds=kgValidDateStr(ds); if(!ds){ toast("日程を選んでください"); return; }
+      inp.value=ds;
+      var hit=null;
+      dayEventsOf(ev).forEach(function(d2){ if(!hit && d2.date===ds) hit=d2; });
+      var msg=wrap? wrap.querySelector("[data-kg-ds-msg]") : null;
+      if(hit){
+        if(msg){ msg.hidden=true; msg.textContent=""; }
+        applyDay(dayKeyOf(hit));
+        var body=kgDayWrap.querySelector("#kgDayBody"); if(body) body.scrollIntoView({block:"start"});
+      } else if(msg){
+        msg.hidden=false;
+        msg.textContent=fmtDate(ds)+"の公演はありません。公演のある日を選んでください。";
+      }
+    };
+    var go=wrap? wrap.querySelector("[data-kg-ds-go]") : null;
+    var td=wrap? wrap.querySelector("[data-kg-ds-today]") : null;
+    if(go) go.addEventListener("click", function(){ goDate(inp.value); });
+    inp.addEventListener("change", function(){ if(inp.value) goDate(inp.value); });
+    if(td) td.addEventListener("click", function(){ goDate(todayStr()); });
+  })();
   kgDayWrap.querySelectorAll("[data-daykey]").forEach(function(b){ b.addEventListener("click", function(){
     applyDay(b.getAttribute("data-daykey"));
     var ml=kgDayWrap.querySelector("[data-daymenu-list]"); if(ml) ml.hidden=true;
@@ -19849,7 +19948,9 @@ function daySwitchHTML(ev, lp){
       : (days.every(function(d2){ return d2._selected && !d2._dayTime; })
       ? '<p style="font-size:12.5px;color:var(--muted);margin:0 0 8px">設定で指定した公演です。日ごとの内訳データが無いため、各日に公演全体の内容を表示します。左右スワイプでも日付を切り替えられます。</p>'
       : '<p style="font-size:12.5px;color:var(--muted);margin:0 0 8px">まとめ（全日程）では全ての日の出演者・詳細・タイムテーブルを日付ごとに表示します。日付を選ぶと、その日だけを表示します。左右スワイプでも日付を切り替えられます。切替方法は設定→表示とマイタイムテーブルの設定と共通です。</p>'))
-    + '<div id="kgDaySwitchWrap">'+(isNmb? kgNmbCalHTML(ev, days, cur) : "")+ctl
+    + '<div id="kgDaySwitchWrap">'
+    + kgDateSearchHTML('data-day-date-search', (dayEntryByKey(ev, cur)||{}).date||ev.date||"", days[0].date, days[days.length-1].date)
+    + (isNmb? kgNmbCalHTML(ev, days, cur) : "")+ctl
     + '<div id="kgDayBody">'+dayBodyHTML(dayEntryByKey(ev, cur), ev, "", lp)+'</div></div></div>';
 }
 document.addEventListener("click", function(e){
@@ -35564,6 +35665,19 @@ if(els.calScopeFollow) els.calScopeFollow.addEventListener("click", function(){ 
   });
 })();
 document.getElementById("calPrev").addEventListener("click", function(){ calMove(-1); });
+/* 日程で検索（メインカレンダー）: 指定日を選択してその月／週へ移り、日別一覧を出す */
+function calGoDate(ds){
+  ds=kgValidDateStr(ds); if(!ds){ toast("日程を選んでください"); return; }
+  calSel=ds; calAnchor=ds; calCursor={y:+ds.slice(0,4), m:+ds.slice(5,7)-1};
+  renderCalendar();
+  var dl=document.getElementById("calDayList"); if(dl) dl.scrollIntoView({block:"start"});
+}
+(function(){
+  var inp=document.getElementById("calDateSearch"), go=document.getElementById("calDateGo"), td=document.getElementById("calDateToday");
+  if(go&&inp) go.addEventListener("click", function(){ calGoDate(inp.value); });
+  if(inp) inp.addEventListener("change", function(){ if(inp.value) calGoDate(inp.value); });
+  if(td) td.addEventListener("click", function(){ calGoDate(todayStr()); });
+})();
 document.getElementById("calNext").addEventListener("click", function(){ calMove(1); });
 document.querySelectorAll("[data-cal-mode]").forEach(function(b){ b.addEventListener("click", function(){ prefs.calMode=b.getAttribute("data-cal-mode"); savePrefs(); renderCalendar(); }); });
 var calWsBtn=document.getElementById("calWeekStart"); if(calWsBtn) calWsBtn.addEventListener("click", function(){ prefs.weekStart=calWsNow()?0:1; savePrefs(); renderCalendar(); });
@@ -37603,6 +37717,7 @@ function tlCalRender(){
   if(!tlCalAnchor) tlCalAnchor=todayStr().slice(0,8)+"01";
   var parts=tlCalAnchor.split("-"); var ay=+parts[0], am=+parts[1]-1;
   title.textContent=ay+"年"+(am+1)+"月";
+  var tlDsInp=tlEl("tlCalDateSearch"); if(tlDsInp && document.activeElement!==tlDsInp) tlDsInp.value=tlCalSel||"";
   var bk=tlCalBuckets();
   if(note){
     var scopeTxt="タイムラインに表示中のイベント";
@@ -46409,6 +46524,15 @@ function refreshTlLogin(){
   if(tlCalPrevB) tlCalPrevB.addEventListener("click", function(){ tlCalMove(-1); });
   var tlCalNextB=tlEl("tlCalNext");
   if(tlCalNextB) tlCalNextB.addEventListener("click", function(){ tlCalMove(1); });
+  var tlCalGoDate=function(ds){
+    ds=kgValidDateStr(ds); if(!ds){ toast("日程を選んでください"); return; }
+    tlCalSel=ds; tlCalAnchor=ds.slice(0,8)+"01"; tlCalRender();
+    var lst=tlEl("tlCalDayList"); if(lst) lst.scrollIntoView({block:"start"});
+  };
+  var tlDsInp2=tlEl("tlCalDateSearch"), tlDsGo=tlEl("tlCalDateGo"), tlDsToday=tlEl("tlCalDateToday");
+  if(tlDsGo&&tlDsInp2) tlDsGo.addEventListener("click", function(){ tlCalGoDate(tlDsInp2.value); });
+  if(tlDsInp2) tlDsInp2.addEventListener("change", function(){ if(tlDsInp2.value) tlCalGoDate(tlDsInp2.value); });
+  if(tlDsToday) tlDsToday.addEventListener("click", function(){ tlCalGoDate(todayStr()); });
   var tlCalGridEl=tlEl("tlCalGrid");
   if(tlCalGridEl) tlCalGridEl.addEventListener("click", function(e){
     var b=e.target.closest("[data-tlcal-day]"); if(!b) return;
@@ -46934,8 +47058,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1322"></script>
-<script src="editor-config.js?v=1322"></script>
+<script src="account.js?v=1323"></script>
+<script src="editor-config.js?v=1323"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -46981,10 +47105,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1322"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1323"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1322"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1323"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
