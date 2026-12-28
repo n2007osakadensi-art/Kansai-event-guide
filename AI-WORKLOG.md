@@ -24,6 +24,7 @@ AI-HANDOVER.md §6.0 と `guide-docs/external-ai-submission.md` に従う。
 
 | 日付 | 担当 | レーン | 対象 | 土台 | 状態 |
 |---|---|---|---|---|---|
+| 2026-12-28 | Muse | 実装 | こだわり条件パネル追加（既存絞り込みは残し、エリア/ジャンル/開催日/予算/こだわり16条件/並び替えをチェックボックス＋件数で選ぶ別入口。状態は既存と共有、selKodawari新設）＋未公開v1317同梱 | v1317 | v1318公開手続き中。test 2215 passed/既知1。実機未検証 |
 | 2026-12-28 | Muse | 実装 | 検索「もっと見る」で開いた分が裏の再描画で閉じる不具合（条件同一時は開いた件数保持・分割埋め・スクロール復元） | v1315 | v1316公開手続き中。実機未検証 |
 | 2026-12-28 | Muse | 基盤・可搬性 | 長期差し違え/差し戻し対策と移行可能性（tools/portable_snapshot.py export/verify/compare、guide-docs/portability-and-long-term-integrity.md、実輸出45タブ13,416件・墓標ID現存16件検出） | v1315 | アプリ変更なし・版数据え置き。合成テストで縮小/墓標なし消失/項目消失/ID同一性変化を検出。実機対象外 |
 | 2026-12-28 | Muse | 実装 | 手動更新とAI作業の同時進行対策（修正保存は変更項目だけ送信 keStripUnchanged・AI提出は変更列だけのルール明記） | v1314 | v1315公開手続き中。test 2209 passed/既知1、functional smoke manifest-stale+既知、stability既存。実機未検証 |

@@ -530,6 +530,7 @@
       }
       var sns = kpExtractSnsLinks(urlPool);
       res.instagram = sns.instagram;
+      if (u.banner_url || u.profile_banner_url) res.banner = u.banner_url || u.profile_banner_url;
       res.tiktok = sns.tiktok;
       res.description = desc.replace(/https?:\/\/t\.co\/[A-Za-z0-9]+/g, '').trim();
     }
@@ -607,6 +608,7 @@
     var sb3 = $('kp-send'); if (sb3) sb3.textContent = ownProf ? '保存する' : '送信する';
     var h = '<p style="margin:6px 0 0;font-size:15px;font-weight:700">' + esc(name) + '</p>' + kpAutofillBoxHTML(kind) + kpWikiBoxHTML(kind, name, data);
     if (kind === 'artist') {
+      h += imgWidgetHTML('header', 'ヘッダー画像', p.hi || '', false, false);
       h += imgWidgetHTML('avatar', 'アイコン画像', p.av || '', true, true);
       h += '<label for="kp-f-cat">カテゴリ</label><select id="kp-f-cat"><option value="">（未設定）</option>' + ['アイドル','メンズアイドル','メンズ地下アイドル','ユニドル','音楽','バンド','ガールズバンド','ダンス','ダンスボーカル','食フェス','バル','マルシェ','ハンドメイド','学祭','文化祭','お笑い','地域まつり','舞台・その他','スポーツ','イルミネーション','展示・展覧会','体験・ワークショップ','コスプレ','DJ','アニクラ','歌い手','踊り手','ファッションショー','撮影会'].map(function (c) { return '<option value="' + c + '"' + (c === (p.c || data.cat || '') ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select>';
       h += field('読み（カタカナ）', 'kp-f-rd', data.reading || '');
@@ -736,6 +738,14 @@
                   if (uIn) uIn.value = xInfo.avatar;
                   imgSetState(imgWidgetId, { mode: 'url', url: xInfo.avatar });
                   kpDirty = true; filled.push('アイコン画像');
+                }
+              }
+              if (cur.kind === 'artist' && xInfo.banner) {
+                var hbox = ov.querySelector('[data-imgbox="header"]');
+                var hPrev = hbox && hbox.querySelector('[data-imgprev]') && hbox.querySelector('[data-imgprev]').style.display !== 'none';
+                if (hbox && (overwrite || !hPrev)) {
+                  var huIn = hbox.querySelector('[data-imgurl]'); if (huIn) huIn.value = xInfo.banner;
+                  imgSetState('header', { mode: 'url', url: xInfo.banner }); kpDirty = true; filled.push('ヘッダー画像');
                 }
               }
               setIf('kp-f-src', xInfo.xUrl, '出典');
@@ -1149,6 +1159,8 @@
       };
       var avIns = imgInstruction('avatar');
       if (avIns) payload.avatarImage = avIns;
+      var ahdIns = imgInstruction('header');
+      if (ahdIns) payload.headerImage = ahdIns;
     } else if (cur.kind === 'organizer') {
       payload = {
         kind: 'organizerProfile', targetName: cur.name, guideId: kpGuideId(),
