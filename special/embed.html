@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>関西イベントガイド 埋め込み</title>
+<meta name="description" content="関西イベントガイドの公演情報を、ブログやサイトに無料で埋め込めます。出演者・会場・主催者・カテゴリ別の今後の公演一覧を自動で表示します。">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;background:#fff;color:#1c1c1e;font-size:14px;line-height:1.5}
+body.dark{background:#16181d;color:#f2f2f5}
+a{color:inherit;text-decoration:none}
+.kg-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:2px solid #e8590c}
+.kg-head .kg-logo{font-weight:800;color:#e8590c;font-size:15px;white-space:nowrap}
+.kg-head .kg-sub{font-size:12px;opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kg-list{list-style:none;margin:0;padding:0}
+.kg-item{display:flex;gap:10px;padding:10px 12px;border-bottom:1px solid rgba(128,128,128,.25);align-items:flex-start}
+.kg-item:hover{background:rgba(232,89,12,.06)}
+.kg-thumb{width:56px;height:56px;object-fit:cover;border-radius:8px;flex:none;background:rgba(128,128,128,.15)}
+.kg-noimg{width:56px;height:56px;border-radius:8px;flex:none;background:rgba(232,89,12,.12);color:#e8590c;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px}
+.kg-date{font-size:12px;font-weight:700;color:#e8590c}
+.kg-title{font-weight:700;font-size:14px}
+.kg-meta{font-size:12px;opacity:.8}
+.kg-foot{padding:8px 12px;font-size:11px;opacity:.75;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.kg-foot a{text-decoration:underline}
+.kg-msg{padding:18px 12px;font-size:13px}
+.kg-gen{max-width:680px;margin:0 auto;padding:20px 16px 40px}
+.kg-gen h1{font-size:20px;margin:0 0 8px}
+.kg-gen label{display:block;font-weight:700;margin:16px 0 6px;font-size:13px}
+.kg-gen select,.kg-gen input{width:100%;padding:10px;border:1px solid rgba(128,128,128,.5);border-radius:8px;font-size:15px;background:transparent;color:inherit}
+.kg-gen textarea{width:100%;min-height:84px;padding:10px;border:1px solid rgba(128,128,128,.5);border-radius:8px;font-size:12px;background:transparent;color:inherit}
+.kg-gen button{margin-top:10px;padding:10px 18px;border:0;border-radius:8px;background:#e8590c;color:#fff;font-weight:700;font-size:14px;cursor:pointer}
+.kg-gen iframe{width:100%;height:480px;border:1px solid rgba(128,128,128,.4);border-radius:10px;margin-top:12px}
+.kg-note{font-size:12px;opacity:.8}
+</style>
+</head>
+<body>
+<div id="kgRoot"><div class="kg-msg">読み込み中…</div></div>
+<script>
+(function(){
+"use strict";
+var ORIGIN="https://n2007osakadensi-art.github.io/Kansai-event-guide/";
+var SHEET="https://docs.google.com/spreadsheets/d/1oUuy1PvoQgNa5f1HoXqMHgLUfdPW_ctVNxyHih0cNbw/gviz/tq";
+var params=new URLSearchParams(location.search);
+var root=document.getElementById("kgRoot");
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function todayStr(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function tqEsc(s){return String(s).replace(/\\/g,"\\\\").replace(/'/g,"\\'");}
+function fetchSheet(sheet,tq){
+  var url=SHEET+"?tqx=out:json&sheet="+encodeURIComponent(sheet)+"&headers=1&tq="+encodeURIComponent(tq);
+  return fetch(url).then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.text();}).then(function(t){
+    var s=t.indexOf("{"),e=t.lastIndexOf("}");
+    var json=JSON.parse(t.slice(s,e+1));
+    if(json.status==="error"||!json.table)throw new Error("sheet error");
+    var labels=(json.table.cols||[]).map(function(c){return (c&&c.label)||"";});
+    return (json.table.rows||[]).map(function(row){
+      var o={};(row.c||[]).forEach(function(cell,i){o[labels[i]]=cell&&cell.v!=null?String(cell.v):"";});return o;
+    });
+  });
+}
+var LITE_COLS="A,B,C,D,E,H,I,J,K,M,N";
+function upcomingWhere(){var t=todayStr();return "(C >= '"+t+"' or D >= '"+t+"')";}
+function dateLabel(ev){
+  function f(d){var m=String(d||"").match(/^(\d{4})-(\d{2})-(\d{2})/);if(!m)return d||"";
+    var dow="日月火水木金土"[new Date(+m[1],+m[2]-1,+m[3]).getDay()];
+    return (+m[2])+"/"+(+m[3])+"（"+dow+"）";}
+  var s=f(ev.date);
+  if(ev.dateEnd&&ev.dateEnd!==ev.date)s+="〜"+f(ev.dateEnd);
+  return s;
+}
+function renderList(title,rows){
+  var h='<div class="kg-head"><a class="kg-logo" href="'+ORIGIN+'" target="_blank" rel="noopener">関西イベントガイド</a><span class="kg-sub">'+esc(title)+'</span></div>';
+  if(!rows.length)h+='<div class="kg-msg">今後の公演はまだ掲載されていません。<a href="'+ORIGIN+'" target="_blank" rel="noopener" style="text-decoration:underline">関西イベントガイド</a>で他の公演を探せます。</div>';
+  else{
+    h+='<ul class="kg-list">'+rows.map(function(ev){
+      var img=ev.imageUrl?'<img class="kg-thumb" src="'+esc(ev.imageUrl)+'" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML=\'<span class=&quot;kg-noimg&quot;>♪</span>\'">':'<span class="kg-noimg">♪</span>';
+      var meta=[ev.venue,ev.timeLabel,ev.price].filter(Boolean).join(" ・ ");
+      return '<li><a class="kg-item" href="'+ORIGIN+'#/event/'+encodeURIComponent(ev.id)+'" target="_blank" rel="noopener">'+img+
+        '<span><span class="kg-date">'+esc(dateLabel(ev))+'</span><br><span class="kg-title">'+esc(ev.title)+'</span>'+
+        (meta?'<br><span class="kg-meta">'+esc(meta)+'</span>':"")+'</span></a></li>';
+    }).join("")+"</ul>";
+  }
+  h+='<div class="kg-foot"><span>出典：<a href="'+ORIGIN+'" target="_blank" rel="noopener">関西イベントガイド</a>（最新情報はリンク先でご確認ください）</span>'+
+     '<a href="'+ORIGIN+'special/embed.html" target="_blank" rel="noopener">自分のサイトにも貼る（無料）</a></div>';
+  root.innerHTML=h;
+  try{parent.postMessage({kgEmbedHeight:document.body.scrollHeight},"*");}catch(e){}
+}
+function fail(){
+  root.innerHTML='<div class="kg-head"><a class="kg-logo" href="'+ORIGIN+'" target="_blank" rel="noopener">関西イベントガイド</a></div>'+
+    '<div class="kg-msg">公演情報を読み込めませんでした。<a href="'+ORIGIN+'" target="_blank" rel="noopener" style="text-decoration:underline">関西イベントガイド</a>で直接ご確認ください。</div>';
+}
+function generator(){
+  document.title="関西イベントガイド 埋め込みコード作成（無料）";
+  root.innerHTML='<div class="kg-gen">'+
+    '<h1>公演情報を自分のサイト・ブログに貼る（無料）</h1>'+
+    '<p>関西イベントガイドの今後の公演一覧を、あなたのサイトやブログにそのまま表示できます。SNSのアカウントが無くても、制限を気にせず情報を届けられます。貼ったあとは自動で最新に更新されます。</p>'+
+    '<p class="kg-note">利用条件：出典表示（自動で入ります）を消さないこと。公演情報の正確さは保証しません。最新情報・チケットはリンク先の公式情報をご確認ください。商用サイトでも無料で使えます。</p>'+
+    '<label for="gType">表示するもの</label><select id="gType">'+
+    '<option value="artist">出演者の今後の公演</option><option value="venue">会場の今後の公演</option>'+
+    '<option value="organizer">主催者の今後の公演</option><option value="cat">カテゴリの今後の公演</option>'+
+    '<option value="pref">府県の今後の公演</option><option value="q">キーワードを含む公演</option></select>'+
+    '<label for="gName">名前・キーワード（例：出演者名、会場名、アイドル、大阪府）</label><input id="gName" type="text" placeholder="例：なんばHatch">'+
+    '<label for="gN">表示件数</label><select id="gN"><option>5</option><option selected>10</option><option>20</option><option>30</option></select>'+
+    '<label for="gTheme">見た目</label><select id="gTheme"><option value="">明るい</option><option value="dark">暗い</option></select>'+
+    '<label for="gCode">貼り付けコード（HTML）</label><textarea id="gCode" readonly></textarea>'+
+    '<button type="button" id="gCopy">コードをコピー</button> <span id="gDone" class="kg-note"></span>'+
+    '<label>プレビュー</label><iframe id="gPrev" title="埋め込みプレビュー" loading="lazy"></iframe>'+
+    '<p class="kg-note"><a href="'+ORIGIN+'" style="text-decoration:underline">関西イベントガイドへ戻る</a></p></div>';
+  var type=document.getElementById("gType"),name=document.getElementById("gName"),
+      n=document.getElementById("gN"),theme=document.getElementById("gTheme"),
+      code=document.getElementById("gCode"),prev=document.getElementById("gPrev");
+  function update(){
+    var q=new URLSearchParams();
+    if(name.value.trim())q.set(type.value,name.value.trim());
+    q.set("n",n.value);if(theme.value)q.set("theme",theme.value);
+    var src=ORIGIN+"special/embed.html?"+q.toString();
+    code.value='<iframe src="'+src+'" width="100%" height="480" style="border:0" loading="lazy" title="関西イベントガイド 公演情報"></iframe>';
+    prev.src=src;
+  }
+  [type,n,theme].forEach(function(el){el.addEventListener("change",update);});
+  name.addEventListener("input",update);
+  document.getElementById("gCopy").addEventListener("click",function(){
+    code.select();
+    function done(){document.getElementById("gDone").textContent="コピーしました";}
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(code.value).then(done,function(){document.execCommand("copy");done();});
+    else{document.execCommand("copy");done();}
+  });
+  update();
+}
+var theme=params.get("theme");
+if(theme==="dark"||(theme==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches))document.body.classList.add("dark");
+var n=Math.min(30,Math.max(1,parseInt(params.get("n"),10)||10));
+var eventId=params.get("event"),artist=params.get("artist"),venue=params.get("venue"),
+    organizer=params.get("organizer"),cat=params.get("cat"),pref=params.get("pref"),q=params.get("q");
+if(eventId&&/^\d+$/.test(eventId)){
+  fetchSheet("events_lite","select "+LITE_COLS+" where A = '"+eventId+"'")
+    .then(function(rows){renderList("公演情報",rows);}).catch(fail);
+}else if(artist||organizer){
+  var col=artist?"B":"H",name=artist||organizer;
+  fetchSheet("events_details","select A where "+col+" contains '"+tqEsc(name)+"' limit 300")
+    .then(function(rows){
+      var ids=rows.map(function(r){return r.id;}).filter(function(id){return /^\d+$/.test(id);});
+      if(!ids.length)return [];
+      var inList=ids.map(function(id){return "'"+id+"'";}).join(",");
+      return fetchSheet("events_lite","select "+LITE_COLS+" where A in ("+inList+") and "+upcomingWhere()+" order by C limit "+n);
+    }).then(function(rows){renderList(name+" の今後の公演",rows);}).catch(fail);
+}else if(venue||cat||pref||q){
+  var col2=venue?"H":cat?"L":pref?"J":"B",name2=venue||cat||pref||q;
+  fetchSheet("events_lite","select "+LITE_COLS+" where "+col2+" contains '"+tqEsc(name2)+"' and "+upcomingWhere()+" order by C limit "+n)
+    .then(function(rows){renderList(name2+" の今後の公演",rows);}).catch(fail);
+}else{
+  generator();
+}
+})();
+</script>
+</body>
+</html>

@@ -3034,3 +3034,9 @@ v282検証で発覚: 範囲切替ハンドラ側に残っていた汎用の空�
 - 検証: `bump_shell.py` で `v1325 → v1326` 採番、`prepublish_check.py` 実行（構文OK、全件読み込み完了検証14項目OK、可搬性検証6項目OK、`test_v592`: 2240 passed / 既知FAIL 1・新規FAIL 0、`functional_smoke`: 新規FAIL 0、`stability_gate`: `fetch:24`・`setInterval:34` 含む全カウント維持・新規FAIL 0）。390pxスマホ実機・PWA実描画は未検証、GitHub公開反映および任意GAS `28b.gs` 更新はKota操作待ち。
 
 
+
+## v1328 (2026-12-29 Muse) 二次使用・埋め込み導線（SNS制限に頼らない拡散）
+- Kota指示（2026-12-29 00:11 JST）: SNS制限を回避した新しい仕組みとして、開発者・管理者・閲覧ユーザーに負担なく無料で多くの人に情報を届け、二次使用して広めてもらえる形にする。
+- `special/embed.html` 新設: `?event=ID`／`?artist=`／`?venue=`／`?organizer=`／`?cat=`／`?pref=`／`?q=` で今後の公演一覧を出典表示つきで表示し、シート現在値を自動反映（貼り直し不要）。`n`（件数）・`theme=dark/auto` 対応。パラメータ無しで開くと無料の埋め込みコード作成ページ（種類・名前・件数・見た目→コード生成＋プレビュー、利用条件明記：出典表示を消さない・正確さ非保証・商用可）。
+- 本体導線: イベント詳細の共有メニューに「ブログ・サイトに貼る（埋め込み）」、プロフィールシート（出演者・会場・主催者）に「埋め込みコード」ボタンを追加し、iframeコードをコピーできる（`kgEmbedCode`/`kgCopyEmbed`）。
+- 検証: test_v592 2246 passed／既知FAIL1件（昼間実行時。深夜0時台はttNow系11件が現在時刻境界で落ちる既存問題で、本変更とは無関係）、prepublish全FAIL行確認（functional smoke manifest-stale＋既知分、stability gate既存18件、新規FAILなし）。Kota実機・第三者サイトでの埋め込み表示は未検証。
