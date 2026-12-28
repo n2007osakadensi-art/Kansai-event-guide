@@ -3593,7 +3593,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1313';
+  window.__kgShell='v1314';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -14970,7 +14970,7 @@ function applyEventImages(map, fromSheet){
 var lastImgRefresh=0;
 function refreshEventImages(){
   var now=Date.now();
-  if(now-lastImgRefresh<5*60*1000) return;
+  if(lastImgRefresh && now-lastImgRefresh>=0 && now-lastImgRefresh<5*60*1000) return;
   lastImgRefresh=now;
   try{
     loadSheetRace("events_images", function(rows){
@@ -15024,8 +15024,8 @@ function kgTryReconnectRefresh(minAgeMin){
      端末ごとにずれて見えた。復帰時は2分、開きっぱなしでも10分で取り直す。
      取得時刻（__kgDataAt）は成功時だけ更新し、試行時刻は別に持つ
      （失敗を成功扱いにして次の取り直しを止めない） */
-  if(Date.now()-(window.__kgDataAt||0) >= (minAgeMin||2)*60000
-     && Date.now()-(window.__kgDataTryAt||0) >= 60*1000){
+  if(kgAgeMs(window.__kgDataAt) >= (minAgeMin||2)*60000
+     && kgAgeMs(window.__kgDataTryAt) >= 60*1000){
     window.__kgDataTryAt=Date.now();
     startNetworkLoad(true);
   }
@@ -19849,7 +19849,7 @@ function kgDayCacheReset(x){
 function kgRefreshEventDetail(ev){
   if(!ev || ev.id==null) return;
   var id=String(ev.id); if(!/^\d+$/.test(id)) return;
-  var now=Date.now(); if(kgDetailRefreshAt[id] && now-kgDetailRefreshAt[id]<60000) return;
+  var now=Date.now(); if(kgDetailRefreshAt[id] && now-kgDetailRefreshAt[id]>=0 && now-kgDetailRefreshAt[id]<60000) return;
   try{ if(typeof loadPendings==="function" && loadPendings().some(function(p){ return p && String(p.targetId||"")===id; })) return; }catch(e){}
   if(typeof kgFetchTq!=="function") return;
   kgDetailRefreshAt[id]=now;
@@ -20129,6 +20129,23 @@ function kgPendEditDiffs(base, f){
   }
   return diff;
 }
+/* 反映待ち競合判定（2026-12-28）: 編集開始時点の土台（baseEv）と比べ、
+   シート側も送信内容も同じ項目を別々に変えていたら競合。古い端末・
+   別ブラウザに残った反映待ちが、他AI・他端末の新しい修正を仮表示で
+   隠したり自動再送で上書きしたりする経路を止める */
+function kgPendConflict(p, sheetEv){
+  if(!p || !p.baseEv || !sheetEv) return [];
+  try{
+    var norm=function(a){ return a.map(function(x){ return String(x).replace(/（.*$/,""); }); };
+    var f=pendEvOf(p);
+    var sheetDiff=norm(kgPendEditDiffs(p.baseEv, sheetEv));
+    var submitDiff=norm(kgPendEditDiffs(p.baseEv, f));
+    var remainDiff=norm(kgPendEditDiffs(sheetEv, f));
+    return sheetDiff.filter(function(x){
+      return submitDiff.indexOf(x)>=0 && remainDiff.indexOf(x)>=0;
+    });
+  }catch(e){ return []; }
+}
 function kgPendJudge(p, srcOpt){
   var src=srcOpt || ((typeof lastSheetEvents!=="undefined" && lastSheetEvents) || []);
   var kindLabel=(p.kind==="edit"?"変更":p.kind==="delete"?"削除":p.kind==="nextEvent"?"次回登録":p.kind==="duplicateDates"?"日程複製":p.kind==="splitDays"?"日別分割":"新規");
@@ -20183,6 +20200,12 @@ function kgPendJudge(p, srcOpt){
       var bd=descInfo(base.description), pd=descInfo(f.description);
       ttCovered=bd.rows>0 && bd.rows>=pd.rows && bd.named>=pd.named && pendNormText(base.title)===pendNormText(f.title);
     }
+    var conflict=diff.length? kgPendConflict(p, base) : [];
+    if(conflict.length)
+      return fin("unreflected","conflict","未反映（競合・要確認）",
+        "送信後にシート側でも同じ項目（"+conflict.join("・")+"）が変更されています。古い送信内容で上書きしないため、仮表示と自動再送を止めています",
+        "シート側の現在の内容を確認し、必要な分だけ編集し直してください",
+        {diff:diff,conflict:conflict,survivorId:survivorId,migrate:migrate});
     if(!diff.length || pendingEditReflected(base,f) || ttCovered ||
        ((Date.now()-(p.ts||0))>30*60*1000 && (typeof window!=="undefined" && (window.__kgDataAt||0)>(p.ts||0)) && pendPartialReflected(base,f)))
       return fin("done","done","反映済み","タイトル・日付・会場・時刻・料金・出演者・リンク・主催・カテゴリ・詳細・画像はシートと一致しています","この項目は自動で一覧から外れます",{remove:true,resolvedReason:"主要項目がシートと一致（反映済み）",survivorId:survivorId,migrate:migrate});
@@ -20443,6 +20466,8 @@ function kgPendingRender(body){
     var ts=Number(b.getAttribute("data-pend-resend"));
     var entry=loadPendings().find(function(x){ return (x.ts||0)===ts; });
     if(!entry || !kgPendPayloadOf(entry) || !window.KGSendPayload) return;
+    var _j=null; try{ _j=kgPendJudge(entry); }catch(e){}
+    if(_j && _j.conflict && !window.confirm("シート側でも同じ項目（"+_j.conflict.join("・")+"）が変更されています。再送すると新しい修正を上書きする可能性があります。再送しますか？")) return;
     b.disabled=true; b.textContent="再送中…";
     var res=await window.KGSendPayload(JSON.parse(JSON.stringify(kgPendPayloadOf(entry))));
     if(res && res.ok){ kgPendStoreResultIds(ts,res); b.textContent="再送済み"; try{ startNetworkLoad(true); }catch(e){} setTimeout(function(){ kgPendingRender(body); },4000); }
@@ -20672,6 +20697,10 @@ async function kgPendAutoResend(){
   var target=allPend.find(function(p){
     if(!p || !kgPendPayloadOf(p)) return false;
     if(window.KGPendingReflected && KGPendingReflected(p)) return false;
+    /* 競合・48時間超の古い送信は自動再送しない（端末を変えた時に
+       古い反映待ちが新しい修正を巻き戻す経路の防止） */
+    try{ if(kgPendJudge(p).conflict) return false; }catch(e){}
+    if(Date.now()-(p.ts||0)>48*60*60*1000) return false;
     if(typeof pendTargetMissing==="function" && pendTargetMissing(p)) return false;
     /* 同じ公演への新しい修正がある古い修正は再送しない（別端末から
        復活した古い反映待ちが新しい内容を巻き戻す事故の防止） */
@@ -20717,6 +20746,8 @@ async function kgPendAutoResend(){
       target=all2.find(function(p){
         if(!p || !kgPendPayloadOf(p)) return false;
         if(window.KGPendingReflected && KGPendingReflected(p)) return false;
+        try{ if(kgPendJudge(p).conflict) return false; }catch(e){}
+        if(Date.now()-(p.ts||0)>48*60*60*1000) return false;
         if(typeof pendTargetMissing==="function" && pendTargetMissing(p)) return false;
         if(p.kind==="edit" && p.targetId && all2.some(function(q){ return q!==p && q.kind==="edit" && String(q.targetId)===String(p.targetId) && (q.ts||0)>(p.ts||0); })) return false;
         var busyErr2=/ロックのタイムアウト|混雑のため未適用|kg-busy/.test(String(p.lastResendError||""));
@@ -25824,7 +25855,7 @@ function mergePendingEvents(sheetEvents){
           p.updatedAt=now; pruned=true; /* 移行分を保存し直す */
         }
       }
-      if(base){
+      if(base && !j.conflict){
         if(!out) out=sheetEvents.slice();
         for(var k=0;k<out.length;k++){ if(String(out[k].id)===String(base.id)){ out[k]=pendingOverlayObject(base, p); break; } }
       }
@@ -28169,6 +28200,15 @@ function resyncLocalState(){
   prefs=loadPrefs(); prefsBase=prefsClone(prefs); learn=loadLearn();
   try{ showEnded=localStorage.getItem("kg_trial_show_ended")==="1"; }catch(e){}
 }
+/* 鮮度判定（2026-12-28 キャッシュ総合対策）: 端末時計が進んでいる・
+   時刻がずれた端末では、保存時刻が未来になり「まだ新しい」と判定して
+   再取得が止まり、古い表示が固定された。未来の時刻は古いものとして扱う */
+function kgAgeMs(ts){
+  var t=+ts||0; if(!t) return Infinity;
+  var age=Date.now()-t;
+  return age<-5*60*1000 ? Infinity : Math.max(0,age);
+}
+window.kgAgeMs=kgAgeMs;
 function load(force){
   els.loadingState.hidden=false; els.errorState.hidden=true; els.controls.hidden=true;
   els.listMain.classList.add("hidden"); els.planView.classList.remove("show");
@@ -28196,7 +28236,7 @@ function load(force){
       try{ applyData(cached.events, cached.savedAt, cached.slim, cached.lite); }
       catch(e){ evCacheDelete(); startNetworkLoad(false); return; }
       window.__kgDataAt=cached.savedAt||0; kgNetBarRender();
-      var ageMin=(Date.now()-(cached.savedAt||0))/60000;
+      var ageMin=kgAgeMs(cached.savedAt)/60000;
       var conn=navigator.connection||{};
       var et=conn.effectiveType||"";
       var dataSaver=!!conn.saveData || et==="slow-2g" || et==="2g";
@@ -28212,7 +28252,8 @@ function load(force){
          表示し続け、開きっぱなし（10分）・復帰（2分）の端末と見え方が
          ずれた。保存データ即表示はそのまま、裏の再取得は2分で始める */
       var hasPend=false; try{ hasPend=loadPendings().length>0; }catch(e){}
-      if(force){ window.__kgForceArchive=true; startNetworkLoad(true); }
+      if(force){ window.__kgForceArchive=true; window.__kgArchiveFullDetails=true; startNetworkLoad(true); }
+      else if(ageMin>=24*60){ window.__kgArchiveFullDetails=true; }
       else if(cached.lite || hasPend || (ageMin>=2 && !dataSaver)){
         window.kgIdle(function(){ startNetworkLoad(true); },700,{key:"data-refresh",priority:20,maxWait:1800});
       }
@@ -28440,9 +28481,17 @@ function kgStageUnion(){
            （部分取得で画像が見れなくなる経路を作らない） */
         var old=byId[k], fresh=ev, out={};
         for(var f in fresh) out[f]=fresh[f];
-        if(!out.imageUrl && old.imageUrl) out.imageUrl=old.imageUrl;
-        if((!out._urls||!out._urls.length) && old._urls && old._urls.length) out._urls=old._urls;
-        byId[k]=mergeDetails([out],[old])[0];
+        /* 空欄はシート側の現在値（削除・クリア含む）。旧控えで埋め戻すと
+           消した画像・出演者・説明文・リンクが端末ごとに復活する
+           （2026-12-28）。項目自体が無い場合だけ旧値で補う */
+        ["imageUrl","_urls","performers","description","linkWeb","linkTicket","linkX","linkInstagram","linkEventPage","organizerName","notes","appearingMembers","absentMembers","cancelledPerformers","venuesList","ticketLinks","viewingOptions"].forEach(function(fk){
+          if(out[fk]==null && old[fk]!=null) out[fk]=old[fk];
+        });
+        out._perfEntries=kgPerfEntries(out.performers||"");
+        out._perfList=out._perfEntries.map(function(e){ return e.name; });
+        out._perfSrc=String(out.performers||"");
+        kgSearchDerivedReset(out);
+        byId[k]=out;
       }
     });
   });
@@ -28484,7 +28533,7 @@ function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
   /* アーカイブ控えは実績のある規模のときだけ60分省略を認める（v1313:
      24時間では当日の画像・詳細修正が翌日まで端末ごとにずれて見えた）。
      部分控えを新鮮と誤判定して全件取得を止めない */
-  var archiveFresh=!!(kgStageData[3]&&kgStageData[3].length>=1000&&kgStageState.archiveAt&&(Date.now()-kgStageState.archiveAt)<60*60*1000&&!window.__kgForceArchive);
+  var archiveFresh=!!(kgStageData[3]&&kgStageData[3].length>=1000&&kgAgeMs(kgStageState.archiveAt)<60*60*1000&&!window.__kgForceArchive);
   window.__kgForceArchive=false;
   function applyUnion(){
     try{
@@ -28509,10 +28558,22 @@ function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
     kgFetchTq("events_lite",kgStageQuery(st,r),function(lite){
       if(stale()) return;
       var ids=(lite||[]).map(function(ev){ return ev.id; });
+      var oldStage=(kgStageData[st]||[]).slice();
       var finishStage=function(det){
         if(stale()) return;
         try{
-          kgStageData[st]=mergeDetails(lite||[],det||[]);
+          /* 詳細行を取得していない公演は、既知の詳細を保持する。
+             アーカイブは変更分＋輪番分だけ詳細を取り直すため、
+             ここで補わないと未取得分の出演者・説明文が空に潰れて
+             控えへ保存される（2026-12-28）。取得した詳細行が空欄の
+             公演は旧値を混ぜないので、削除・クリアはそのまま反映される */
+          var detAll=(det||[]).slice(), detSeen={}, liteSeen={};
+          detAll.forEach(function(d){ if(d&&d.id!=null) detSeen[String(d.id)]=1; });
+          (lite||[]).forEach(function(ev){ if(ev&&ev.id!=null) liteSeen[String(ev.id)]=1; });
+          oldStage.forEach(function(old){
+            if(old&&old.id!=null&&liteSeen[String(old.id)]&&!detSeen[String(old.id)]) detAll.push(old);
+          });
+          kgStageData[st]=mergeDetails(lite||[],detAll);
           if(st===3){
             kgStageState.archiveAt=Date.now();
             try{ localStorage.setItem("kg_archive_at_v1",String(kgStageState.archiveAt)); }catch(e){}
@@ -28521,7 +28582,11 @@ function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
         }catch(e){ /* 表示側の例外で後続段階を止めない */ }
         ok();
       };
-      if(st===3 && !(kgStageData[3]&&kgStageData[3].length)){
+      if(st===3 && (!(kgStageData[3]&&kgStageData[3].length) || window.__kgArchiveFullDetails)){
+        /* 久しぶりに開いた端末・手動再読み込みでは、アーカイブ詳細も
+           全件取り直す。説明文だけの修正が控えに固定されたまま
+           端末を変えた時だけ差し戻しに見える経路を断つ（2026-12-28） */
+        window.__kgArchiveFullDetails=false;
         loadSheetRace("events_details",finishStage,function(){ finishStage([]); });
       }else{
         var known={};
@@ -28540,6 +28605,25 @@ function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
             return a!==b;
           });
         }).map(function(ev){ return ev.id; });
+        if(st===3){
+          /* アーカイブ詳細の輪番再確認（2026-12-28）: 一覧行が変わらない
+             説明文・出演者だけの修正は、従来は詳細を開くまで永遠に
+             控えへ反映されなかった。アーカイブ取得のたびに未変更分から
+             2,000件ずつ輪番で詳細を取り直し、時間をかけて全件が
+             シート現在値へそろう形にする */
+          try{
+            var needSet={}; needIds.forEach(function(x){ needSet[String(x)]=1; });
+            var rest=(lite||[]).filter(function(ev){ return !needSet[String(ev.id)]; }).map(function(ev){ return ev.id; });
+            if(rest.length){
+              var cur=+localStorage.getItem("kg_archive_det_cursor_v1")||0;
+              if(cur<0||cur>=rest.length) cur=0;
+              var slice=rest.slice(cur,cur+2000);
+              if(slice.length<2000) slice=slice.concat(rest.slice(0,2000-slice.length));
+              localStorage.setItem("kg_archive_det_cursor_v1",String((cur+2000)%rest.length));
+              needIds=needIds.concat(slice);
+            }
+          }catch(e){}
+        }
         kgFetchDetailsForIds(needIds,finishStage,function(){
           /* 詳細だけ落ちた段階を完全取得として保存し切らない。表示は
              控えの詳細で続け、裏で取り直す（詳細欠けの固定化防止） */
@@ -29104,8 +29188,13 @@ function kgProvEvent(p){
     notes:"", views:0, impressions:0, relatedIds:[], venuesList:[]
   };
 }
+var intakeProvAt=0;
 function kgWithProvisionals(list){
   if(!intakeProvRows || !intakeProvRows.length) return list;
+  /* 仮表示の鮮度（2026-12-28）: 取得に失敗し続けると、処理済み・保留に
+     なった提出の仮表示が古いまま重なり続けた。成功取得から60分を
+     超えた仮表示は重ねない（正式データ側はそのまま表示される） */
+  if(typeof kgAgeMs==="function" && kgAgeMs(intakeProvAt)>60*60*1000) return list;
   var out=list.slice(), changed=false;
   var byId={};
   out.forEach(function(ev){ byId[String(ev.id)]=ev; });
@@ -29200,7 +29289,7 @@ function loadProvisionalIntake(){
           appearingMembers:cs(20), absentMembers:cs(21), cancelledPerformers:cs(36)
         });
       });
-      intakeProvRows=out;
+      intakeProvRows=out; intakeProvAt=Date.now();
       kgProvApply();
     }catch(e){}
     finish();
@@ -46338,6 +46427,25 @@ window.KGEditorBridge = {
       document.head.appendChild(script);
     });
   },
+  /* 編集送信前の競合確認用: その公演だけシート現在値を取り直す */
+  fetchEventFresh: function(id){
+    return new Promise(function(resolve){
+      var done=false;
+      var timer=setTimeout(function(){ if(!done){ done=true; resolve(null); } }, 10000);
+      function fin(v){ if(!done){ done=true; clearTimeout(timer); resolve(v); } }
+      try{
+        var liteRows=null, detRows=null, settled=0;
+        function step(){
+          if(++settled<2) return;
+          if(!liteRows || !liteRows.length){ fin(null); return; }
+          try{ fin(mergeDetails(liteRows, detRows||[])[0]||null); }catch(e){ fin(null); }
+        }
+        kgFetchTq("events_lite","select * where A = '"+String(id).replace(/'/g,"")+"'",function(r){ liteRows=r||[]; step(); },function(){ liteRows=[]; step(); });
+        kgFetchTq("events_details","select * where A = '"+String(id).replace(/'/g,"")+"'",function(r){ detRows=r||[]; step(); },function(){ detRows=[]; step(); });
+      }catch(e){ fin(null); }
+    });
+  },
+  dataAgeMin: function(){ return (typeof kgAgeMs==="function") ? kgAgeMs(window.__kgDataAt)/60000 : Infinity; },
   detailsReady: function(){ return detailsState==="merged"; },
   detailsFailed: function(){ return detailsState==="failed"; },
   getById: function(id){
@@ -46417,8 +46525,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1313"></script>
-<script src="editor-config.js?v=1313"></script>
+<script src="account.js?v=1314"></script>
+<script src="editor-config.js?v=1314"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -46464,10 +46572,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1313"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1314"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1313"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1314"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
