@@ -66,6 +66,32 @@ ChatGPTの不得意な大量巡回・動的ページ閲覧・継続監視・SNS�
 
 「GitHubに設定を書いた」「パッケージを取得した」だけではインストール完了としない。実際に起動し、接続し、テストに成功したものだけを稼働済みとする。
 
+## 2026-12-28 実行検証の追記
+
+### 現在の実測状態
+
+- Muse/Arenaの実行ホスト：この会話からシェル接続できず、実態未確認。
+- ChatGPT会話用コンテナ：Linux x86_64、Node.js v22.16.0、Python 3.13.5、Chromiumあり。Dockerなし。
+- npm registry：`registry.npmjs.org` のDNS解決で `EAI_AGAIN`。Chrome DevTools MCPは取得失敗、未導入。
+- Lightpanda配布元：`pkg.lightpanda.io` のDNS解決で失敗。Lightpandaは未導入。
+- このコンテナにGoogle Chrome Stableがあるとは確認できていない。ChromiumだけではChrome DevTools MCPの公式サポート条件を満たしたと判定しない。
+- GitHub Actionsの対象コミットにworkflow_dispatch実行履歴なし。Muse/Arenaラベルのself-hosted runnerが登録済みかも未確認。
+- よって、現時点の実導入・稼働確認は **0/11**。1・2件目はネットワーク取得段階で停止。
+
+### 失敗を再発させない導入手順
+
+1. まずGitHub Actionsの対象runnerでネットワーク・Node・Google Chrome Stable・Docker等を確認する。
+2. 1・2件目は専用の `AI tools install first two` workflowで、runner上にユーザー権限で導入し、CLI起動・ページ取得を確認する。
+3. workflowが成功しても、MCPホスト設定は別工程。Muse/Arenaが実際に読む設定ファイルへ登録し、MCP initialize/tools/listまで確認して初めて利用可能とする。
+4. Muse/Arena runnerが未登録なら、GitHubのSettings → Actions → Runnersから対象ホストにrunnerを登録する必要がある。チャットからホストへ勝手に接続・登録はできない。
+5. GitHub Actions runnerは常時稼働のMCPホストではない。対象ホストに導入するworkflowは、そのホスト上で実行される場合に限り永続インストールとなる。
+
+### 重要な要件補正
+
+- Chrome DevTools MCPの公式要件はNode.js LTSとGoogle Chrome Stable。単にChromiumが存在するだけでは合格にしない。
+- Lightpanda単体バイナリの導入は公式installerで可能。LightpandaのNodeクライアント連携を選ぶ場合は、公式Quickstart記載のNode.js 22.23.4以上が別途必要。
+- Lightpanda MCPホスト設定では、MCPホストがPATHを引き継がない場合があるため、`command -v lightpanda`で得た絶対パスを指定する。
+
 ## 参照した公式導入資料
 
 - Chrome DevTools MCP README / client configuration
