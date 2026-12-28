@@ -3040,3 +3040,18 @@ v282検証で発覚: 範囲切替ハンドラ側に残っていた汎用の空�
 - `special/embed.html` 新設: `?event=ID`／`?artist=`／`?venue=`／`?organizer=`／`?cat=`／`?pref=`／`?q=` で今後の公演一覧を出典表示つきで表示し、シート現在値を自動反映（貼り直し不要）。`n`（件数）・`theme=dark/auto` 対応。パラメータ無しで開くと無料の埋め込みコード作成ページ（種類・名前・件数・見た目→コード生成＋プレビュー、利用条件明記：出典表示を消さない・正確さ非保証・商用可）。
 - 本体導線: イベント詳細の共有メニューに「ブログ・サイトに貼る（埋め込み）」、プロフィールシート（出演者・会場・主催者）に「埋め込みコード」ボタンを追加し、iframeコードをコピーできる（`kgEmbedCode`/`kgCopyEmbed`）。
 - 検証: test_v592 2246 passed／既知FAIL1件（昼間実行時。深夜0時台はttNow系11件が現在時刻境界で落ちる既存問題で、本変更とは無関係）、prepublish全FAIL行確認（functional smoke manifest-stale＋既知分、stability gate既存18件、新規FAILなし）。Kota実機・第三者サイトでの埋め込み表示は未検証。
+## ミニPWA（minisite.py）を公開headへ再適用（2026-12-29 Arena AI、Muse成果物を正とする）
+- 背景: 引き継ぎ書（2026-12-29 01:50 JST）により、公開 head / 実装は Muse 側 v1332 が最新であること、
+  Arena の土台が古い場合は公開 head を取り込むことが指定された。実測: 公開サイト `__kgShell` = **v1332**、
+  `origin/main` = **99d1e7f3**（v1332＋event 14174 画像フォールバック）、Arena のローカルは v1295→minisite
+  コミットまで16件先行・92件遅行していた。
+- 対応: ローカルの16コミットは内容上 Muse の再実装（掲載キュー、特集ページ、URL分析強化、dbWikiStyle、
+  v1329 チケットリンク、DB Wiki強化など）に取り込まれていることを `git cherry` と符号比較で確認し、
+  破棄ではなく `backup/arena-local-20261229` に退避したうえで `main = origin/main` へリセット。
+  そのうえで **Arena 独自分**（tools/pwa/minisite.py・docs/minisite-pwa-guide.md・NMB48握手会パイロットの
+  webmanifest/アイコン/head注入）を再適用した（Muse の curated.html/timeline.html と棲み分け: jaw自動生成の
+  テーマ/イベント/特集PWA雛形）。index.html・pwa-worker.js 等の土台ファイルには触れていない。
+- 検証: webmanifest JSON parse OK、アイコンPNG 200、回帰（static＋ブラウザ）ALL PASS。pushはしない。
+- 備考: ストアPWAタブ（beforeinstallprompt・special/timeline.html・special/curated.html の独立PWA）は
+  Muse 側で既に公開済み。Arena の minisite.py はその先の「テーマ/イベント別 PWA 自動雛形」として位置づけ直す。
+- 2026-12-29 v1335: Arena v1332→v1334パッケージ（土台head 99d1e7f3）を取り込み、チケット風QR画像をkgThumbUrl経路へ直してbump_shellでv1335化。GAS受け皿（kg-beacon/kg-mart）は任意導入で本番無改修、埋め込みビーコンは既定空で無効。実機未検証。

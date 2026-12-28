@@ -41,6 +41,19 @@ a{color:inherit;text-decoration:none}
 "use strict";
 var ORIGIN="https://n2007osakadensi-art.github.io/Kansai-event-guide/";
 var SHEET="https://docs.google.com/spreadsheets/d/1oUuy1PvoQgNa5f1HoXqMHgLUfdPW_ctVNxyHih0cNbw/gviz/tq";
+/* 2026-12-29 Arena AI: 埋め込みビーコン（D計測0点）。デフォルト空＝完全に無効。
+   apps-script/kg-beacon.gs を別プロジェクトへデプロイして URL を設定した時だけ
+   1x1 ビーコンを送る。IP/UA/PII/クエリ文字列は送らない（モード名のみ）。 */
+var EMBED_BEACON_URL="";
+function fireBeacon(kind,mode){
+  if(!EMBED_BEACON_URL)return;
+  try{
+    var ref="";
+    try{ref=document.referrer?new URL(document.referrer).hostname:"";}catch(_){}
+    var img=new Image();
+    img.src=EMBED_BEACON_URL+"?v=1&k="+encodeURIComponent(kind)+"&d="+encodeURIComponent(ref)+"&p="+encodeURIComponent(mode||"");
+  }catch(_){}
+}
 var params=new URLSearchParams(location.search);
 var root=document.getElementById("kgRoot");
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -84,6 +97,7 @@ function renderList(title,rows){
      '<a href="'+ORIGIN+'special/embed.html" target="_blank" rel="noopener">自分のサイトにも貼る（無料）</a></div>';
   root.innerHTML=h;
   try{parent.postMessage({kgEmbedHeight:document.body.scrollHeight},"*");}catch(e){}
+  fireBeacon("embed_view",mode);
 }
 function fail(){
   root.innerHTML='<div class="kg-head"><a class="kg-logo" href="'+ORIGIN+'" target="_blank" rel="noopener">関西イベントガイド</a></div>'+
@@ -127,6 +141,7 @@ function generator(){
   });
   update();
 }
+var mode=params.get("event")?"event":params.get("artist")?"artist":params.get("organizer")?"organizer":params.get("venue")?"venue":params.get("cat")?"cat":params.get("pref")?"pref":params.get("q")?"q":"";
 var theme=params.get("theme");
 if(theme==="dark"||(theme==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches))document.body.classList.add("dark");
 var n=Math.min(30,Math.max(1,parseInt(params.get("n"),10)||10));
