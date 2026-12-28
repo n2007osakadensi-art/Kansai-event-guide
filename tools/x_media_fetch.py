@@ -17,7 +17,7 @@ import urllib.request
 from pathlib import Path
 
 API_BASE = "https://api.fxtwitter.com/2/status/"
-POST_ID_RE = re.compile(r"(?:x|twitter)\\.com/[^/?#]+/status/(\\d+)", re.IGNORECASE)
+POST_ID_RE = re.compile(r"(?:x|twitter)\.com/[^/?#]+/status/(\d+)", re.IGNORECASE)
 MAX_IMAGE_BYTES = 25 * 1024 * 1024
 USER_AGENT = "KansaiEventGuide-XMediaFetcher/1.0"
 
@@ -141,7 +141,7 @@ def main(argv: list[str] | None = None) -> int:
         }
         output_dir = Path(args.out)
         (output_dir / "metadata.json").write_text(
-            json.dumps(metadata, ensure_ascii=False, indent=2) + "\\n",
+            json.dumps(metadata, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
         print(json.dumps(metadata, ensure_ascii=False, indent=2))
