@@ -98,6 +98,27 @@ def main():
         if not okv:
             problems.append("全件読み込み完了検証 NG: " + label + "（部分取得で止まる経路が復活している可能性。公開禁止）")
 
+    # 3.6 可搬性・長期整合性（2026-12-28）: 輸出道具と移行手順が消えたら公開禁止
+    print("\n=== 可搬性・長期整合性 ===")
+    for rel in ["tools/portable_snapshot.py",
+                "guide-docs/portability-and-long-term-integrity.md"]:
+        okv = os.path.exists(os.path.join(ROOT, rel))
+        print(("OK: " if okv else "NG: ") + rel)
+        if not okv:
+            problems.append("可搬性ファイル欠落: " + rel)
+    if os.path.exists(os.path.join(ROOT, "tools/portable_snapshot.py")):
+        src = open(os.path.join(ROOT, "tools/portable_snapshot.py"),
+                   encoding="utf-8").read()
+        for label, needle in [
+                ("個人タブ除外の明記", "PRIVATE_TABS"),
+                ("墓標なし消失の検出", "without tombstone"),
+                ("項目消失の検出", "field loss"),
+                ("ID同一性変化の検出", "identity changed")]:
+            okv = needle in src
+            print(("OK: " if okv else "NG: ") + label)
+            if not okv:
+                problems.append("portable_snapshot 検出欠落: " + label)
+
     # 4. test_v592 (JST)
     if not QUICK:
         rc, out = run("test_v592 (JST)", ["node", "test_v592.js"], {"TZ": "Asia/Tokyo"})
