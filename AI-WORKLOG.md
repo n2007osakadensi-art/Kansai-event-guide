@@ -24,6 +24,7 @@ AI-HANDOVER.md §6.0 と `guide-docs/external-ai-submission.md` に従う。
 
 | 日付 | 担当 | レーン | 対象 | 土台 | 状態 |
 |---|---|---|---|---|---|
+| 2026-12-28 | Muse | 実装 | 手動更新とAI作業の同時進行対策（修正保存は変更項目だけ送信 keStripUnchanged・AI提出は変更列だけのルール明記） | v1314 | v1315公開手続き中。test 2209 passed/既知1、functional smoke manifest-stale+既知、stability既存。実機未検証 |
 | 2026-12-28 | Muse | 実装 | 画像・詳細修正の端末間ずれ対策（events_images→imageUrl同期・アーカイブ控え24時間→60分・一覧行変化IDの詳細再取得・詳細オープン時個別再取得常時化）id11061シート画像は正しいAWARDフライヤーで差し戻しなし | v1312 | v1313公開手続き中。test 2200 passed/既知1、functional smoke manifest-stale+既知、stability既存17。実機未検証 |
 | 2026-12-28 | Muse | 実装 | キャッシュ・差し戻し総合対策（未来時刻で再取得が止まる経路、アーカイブ詳細の部分取得で詳細が消える経路、空欄復活、仮掲載の無期限重ね、反映待ち競合の仮表示・自動再送、編集送信前の競合確認） | v1313 | v1314公開手続き中。test 2208 passed/既知1、functional smoke manifest-stale+既知、stability既存17。実機未検証 |
 | 2026-12-28 | Muse | 実装 | PWAヘッダーstandalone非表示・ストアから専用ページ直接インストール導線復旧・特集ページPWA設定（special/curated.html） | v1305 | v1306公開・v1307で特集ごとの専用manifest明確化。test 2184 passed/既知1、stability既存17。実機未検証 |

@@ -2171,6 +2171,13 @@ function normalizeTimeLabel(s) {
         linkWeb: ev.linkWeb || '', linkTicket: ev.linkTicket || '', linkX: ev.linkX || '',
         linkInstagram: ev.linkInstagram || '', linkEventPage: ev.linkEventPage || '',
         organizerName: ev.organizerName || '', notes: ev.notes || '',
+        organizerWeb: ev.organizerWeb || '', organizerX: ev.organizerX || '', organizerInstagram: ev.organizerInstagram || '',
+        subCategories: (ev.subCategories || []).slice(), collabCafe: !!ev.collabCafe,
+        sourceType: ev.sourceType || '', photoNote: ev.photoNote || '',
+        viewingOptions: (ev.viewingOptions || []).slice(),
+        relatedEventIds: (ev.relatedIds || []).map(String),
+        venues: (ev.venuesList || []).filter(function (v) { return v !== (ev.venue || ''); }),
+        ticketLinks: (ev.ticketLinks || []).map(function (u) { var up = String(u); var li = up.indexOf('|'); return (li > 0 && /^https?:\/\//i.test(up.slice(li + 1))) ? up.slice(li + 1).trim() : up; }).filter(function (u) { return u && u !== (ev.linkTicket || ''); }),
         imageUrl: ev.imageUrl || '',
         imageUrls: (ev.imageUrls && ev.imageUrls.length) ? ev.imageUrls.slice() : (ev.imageUrl ? [ev.imageUrl] : [])
       };
@@ -2298,6 +2305,29 @@ function normalizeTimeLabel(s) {
         notes: payload.notes || '', photoNote: payload.photoNote || '',
         organizerName: payload.organizerName || '', organizerWeb: payload.organizerWeb || '', organizerX: payload.organizerX || '', organizerInstagram: payload.organizerInstagram || '', isFree: !!payload.isFree, priceClass: payload.priceClass || ''
       };
+      /* 変更項目だけ送信（2026-12-28）: 送らなかった項目は読み込み時の
+         土台で補い、反映待ちの仮表示・判定が欠けた姿にならないようにする */
+      if (payload._changedOnly && keLoadedBase && String(loadedEventId) === String(payload.targetId || '')) {
+        var bf = keLoadedBase;
+        if (!ev.title) ev.title = bf.title || '';
+        if (!ev.date) ev.date = bf.date || '';
+        if (!ev.dateEnd) ev.dateEnd = bf.dateEnd || '';
+        if (!ev.timeLabel) { ev.timeLabel = bf.timeLabel || ''; ev.startMin = bf.startMin; ev.endMin = bf.endMin; }
+        if (!ev.venue) ev.venue = bf.venue || '';
+        if (!ev.venueSpaceNote) ev.venueSpaceNote = bf.venueSpaceNote || '';
+        if (!ev.area) ev.area = bf.area || '';
+        if (!ev.prefecture) ev.prefecture = bf.prefecture || '';
+        if (!ev.category) { ev.category = bf.category || ''; ev.categories = bf.categories || ''; }
+        if (!ev.price) ev.price = bf.price || '';
+        if (!('performers' in payload)) { ev.performers = bf.performers || ''; ev.performersNone = !!bf.performersNone; }
+        if (!ev.organizerName) ev.organizerName = bf.organizerName || '';
+        if (!ev.notes) ev.notes = bf.notes || '';
+        ['linkWeb','linkTicket','linkX','linkInstagram','linkEventPage','appearingMembers','absentMembers','cancelledPerformers'].forEach(function (k) { if (!ev[k]) ev[k] = bf[k] || ''; });
+        if (!ev.imageUrls.length && !payload.imagesTouched) { ev.imageUrls = (bf.imageUrls || []).slice(); ev.imageUrl = bf.imageUrl || ''; ev.imageCount = ev.imageUrls.length; }
+        if (!ev.ticketLinks.length) ev.ticketLinks = (bf.ticketLinks || []).slice();
+        if (!ev.viewingOptions.length) ev.viewingOptions = (bf.viewingOptions || []).slice();
+        if (!ev.relatedEventIds.length) ev.relatedEventIds = (bf.relatedEventIds || []).slice();
+      }
       var storedPayload = {};
       Object.keys(payload).forEach(function (k) { if (k !== 'idToken' && k !== 'attachedImages' && k !== '_attachedDataUrls') storedPayload[k] = payload[k]; });
       /* 添付画像も再送できるよう保持する（従来は捨てていたため、未達時の
@@ -2560,6 +2590,79 @@ function normalizeTimeLabel(s) {
     }
     return payload;
   }
+
+  /* 変更項目だけ送信（2026-12-28 Kota指示: 他ユーザーはAI作業中と知らずに
+     手動更新する。手動もAIも同時に進んでよい形にする）:
+     修正保存では、読み込み時の土台（keLoadedBase）と比べて本人が変えた
+     項目だけを送る。触っていない項目はペイロードから外すので、読み込み後に
+     他AI・他ユーザーがシートを更新していても、古い値で上書き・差し戻し・
+     画像差し違えが起きない。空欄への消去は「変えた項目」として残るため
+     従来どおり消去が効く。自動再送も同じ変更項目だけを送る。
+     新規登録・土台が無い修正は従来どおり全項目を送る */
+  function keStripUnchanged(payload) {
+    try {
+      if (!payload || payload.kind !== 'edit' || !keLoadedBase) return payload;
+      if (String(loadedEventId) !== String(payload.targetId || '')) return payload;
+      var base = keLoadedBase;
+      var norm = function (x) { return String(x == null ? '' : x).trim(); };
+      var setKey = function (arr) {
+        return (arr || []).map(function (x) { return norm(x); }).filter(Boolean).sort().join('\u0001');
+      };
+      var splitSet = function (x) { return String(x || '').split(/[、,，\n\r]/); };
+      var changed = [];
+      var drop = function (keys, label) { keys.forEach(function (k) { delete payload[k]; }); if (label) changed.push(label); };
+      var scalar = function (key, label, baseVal) {
+        if (norm(payload[key]) === norm(baseVal == null ? base[key] : baseVal)) drop([key]);
+        else changed.push(label);
+      };
+      scalar('title', 'タイトル');
+      scalar('date', '日付');
+      scalar('dateEnd', '終了日');
+      if (norm(normalizeTimeLabel(payload.timeLabel || '')) === norm(normalizeTimeLabel(base.timeLabel || ''))
+          && (payload.startMin == null ? null : payload.startMin) === (base.startMin == null ? null : base.startMin)
+          && (payload.endMin == null ? null : payload.endMin) === (base.endMin == null ? null : base.endMin)) {
+        drop(['timeLabel', 'startMin', 'endMin']);
+      } else changed.push('時刻');
+      var venueBase = resolveVenueKey(base.venue || '') || norm(base.venue);
+      if (norm(payload.venue) === venueBase || norm(payload.venue) === norm(base.venue)) {
+        drop(['venue', 'area', 'prefecture']);
+      } else changed.push('会場');
+      scalar('venueSpaceNote', '会場補足');
+      if (setKey([payload.category].concat(payload.categories || [])) === setKey(splitSet(base.categories))) {
+        drop(['category', 'categories']);
+      } else changed.push('カテゴリ');
+      if (setKey(payload.subCategories) === setKey(base.subCategories)) drop(['subCategories']);
+      else changed.push('サブカテゴリ');
+      if (norm(payload.price) === norm(base.price)) drop(['price', 'priceClass', 'isFree']);
+      else changed.push('料金');
+      if (setKey(payload.performers) === setKey(splitSet(base.performers))
+          && !!payload.performersNone === !!base.performersNone) {
+        drop(['performers', 'performersNone']);
+      } else changed.push('出演者');
+      if (payload.descriptionUnchanged) drop(['description', 'timetableRows', 'timetableStages']);
+      else changed.push('詳細文・タイムテーブル');
+      ['organizerName', 'organizerWeb', 'organizerX', 'organizerInstagram',
+       'linkWeb', 'linkTicket', 'linkX', 'linkInstagram', 'linkEventPage',
+       'appearingMembers', 'absentMembers', 'cancelledPerformers', 'notes', 'photoNote', 'sourceType'
+      ].forEach(function (k) { scalar(k, k); });
+      if (setKey(payload.ticketLinks) === setKey(base.ticketLinks)) drop(['ticketLinks']);
+      else changed.push('チケットリンク一覧');
+      if (setKey(payload.venues) === setKey(base.venues)) drop(['venues']);
+      else changed.push('追加会場');
+      if (setKey(payload.viewingOptions) === setKey(base.viewingOptions)) drop(['viewingOptions']);
+      else changed.push('視聴オプション');
+      if (setKey((payload.relatedEventIds || []).map(String)) === setKey(base.relatedEventIds)) drop(['relatedEventIds']);
+      else changed.push('関連イベント');
+      if (!!payload.collabCafe === !!base.collabCafe) drop(['collabCafe']);
+      else changed.push('コラボカフェ');
+      if (!payload.imagesTouched && !(payload.attachedImages && payload.attachedImages.length)) {
+        drop(['importImageUrls']);
+      } else changed.push('画像');
+      payload._changedOnly = true;
+      payload.changedFields = changed;
+      return payload;
+    } catch (_) { return payload; }
+  }
   var keSending = false;
   var KE_SEND_LABELS = { 'ke-send': '保存する', 'ke-send-cont': '保存して続けて登録', 'ke-confirm-send': 'この内容で保存する', 'ke-send-next': '保存して次へ', 'ke-send-nextinc': '保存して次の未完了へ' };
   function keSetSending(on) {
@@ -2747,6 +2850,7 @@ function normalizeTimeLabel(s) {
     var attachShrunk = fit.shrunk || 0;
     var payload = buildEventPayload(fit.in);
     payload._attachedDataUrls = fit.in.map(function (im) { return (im.small && im.small.dataUrl) || im.dataUrl || ''; }).filter(Boolean);
+    keStripUnchanged(payload);
     payload.submissionId = keSubmissionId(payload);
     try { payload.draftId = keDraftId(); } catch (_) {}
     if (payload.kind === 'edit' && loadedEventId !== '' && unloadedSnapshot) {
