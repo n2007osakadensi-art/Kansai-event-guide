@@ -3055,3 +3055,4 @@ v282検証で発覚: 範囲切替ハンドラ側に残っていた汎用の空�
 - 備考: ストアPWAタブ（beforeinstallprompt・special/timeline.html・special/curated.html の独立PWA）は
   Muse 側で既に公開済み。Arena の minisite.py はその先の「テーマ/イベント別 PWA 自動雛形」として位置づけ直す。
 - 2026-12-29 v1335: Arena v1332→v1334パッケージ（土台head 99d1e7f3）を取り込み、チケット風QR画像をkgThumbUrl経路へ直してbump_shellでv1335化。GAS受け皿（kg-beacon/kg-mart）は任意導入で本番無改修、埋め込みビーコンは既定空で無効。実機未検証。
+- 2026-12-29 v1336: QRデザイン候補追加（大QR／半券／ウォレット／紙チケット＋QRのみ）。QR画面と設定›表示›イベントQRのデザインで選択でき、prefs.qrDesign／kg_qr_design_v1に保存。参照元サイト名は製品UIに出さず、入場券・半券として使えない旨を各デザインに維持。実機未検証。
