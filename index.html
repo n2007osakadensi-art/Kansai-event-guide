@@ -3717,7 +3717,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1338';
+  window.__kgShell='v1339';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -13467,8 +13467,24 @@ function kgPickRender(q){
           fetch('./pwa-worker.js?check='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
             var m=t.match(/CACHE_PREFIX\+'(v\d+)'/);
             if(!m) return;
-            if(m[1]===window.__kgShell){ window.__kgUpdateReady=null; return; }
+            if(m[1]===window.__kgShell){ window.__kgUpdateReady=null; var _ub0=document.getElementById('kgUpdateBanner'); if(_ub0) _ub0.remove(); return; }
             window.__kgUpdateReady=m[1];
+            /* 新版通知は2.2秒で消えるトーストだけでは押せず「更新できない」に
+               なる（2026-12-29 Kota指摘 v1338）。自動再読み込みはせず（v1124）、
+               押せる更新バナーを残す。タップで設定の「最新版に更新」と同じ
+               kgForceUpdate を実行する。✕でその版だけ閉じられる */
+            try{
+              if(window.__kgUpdateDismissed!==m[1] && !document.getElementById('kgUpdateBanner')){
+                var _ub=document.createElement('div'); _ub.id='kgUpdateBanner';
+                _ub.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);z-index:300;display:flex;gap:8px;align-items:center;background:#1a1d21;color:#fff;border-radius:14px;padding:10px 12px;box-shadow:0 8px 28px rgba(0,0,0,.35);font-size:13px;line-height:1.45';
+                _ub.innerHTML='<span style="flex:1">新しい版（'+m[1]+'）があります。設定の「最新版に更新」で切り替わります</span>'
+                  +'<button type="button" id="kgUpdateBannerGo" style="min-height:44px;padding:0 16px;border:0;border-radius:999px;background:#fff;color:#1a1d21;font-weight:800;white-space:nowrap">更新する</button>'
+                  +'<button type="button" id="kgUpdateBannerClose" aria-label="閉じる" style="min-width:44px;min-height:44px;border:0;border-radius:999px;background:transparent;color:#fff;font-size:18px">✕</button>';
+                document.body.appendChild(_ub);
+                document.getElementById('kgUpdateBannerGo').onclick=function(){ _ub.remove(); if(typeof kgForceUpdate==='function') kgForceUpdate(); };
+                document.getElementById('kgUpdateBannerClose').onclick=function(){ window.__kgUpdateDismissed=m[1]; _ub.remove(); };
+              }
+            }catch(e){}
             if(window.__kgVerToasted!==m[1]){
               window.__kgVerToasted=m[1];
               try{ toast('新しい版（'+m[1]+'）があります。開き直すか、設定の「最新版に更新」で切り替わります（イベント情報は自動で最新になります）'); }catch(e){}
@@ -48456,8 +48472,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1338"></script>
-<script src="editor-config.js?v=1338"></script>
+<script src="account.js?v=1339"></script>
+<script src="editor-config.js?v=1339"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -48503,10 +48519,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1338"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1339"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1338"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1339"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
