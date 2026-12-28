@@ -503,7 +503,7 @@
   .tl-prof{border:1px solid rgba(244,242,236,.45);color:#f4f2ec;border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer;background:rgba(255,255,255,.10)}
   .tl-backbar{display:inline-block;border:1.5px solid var(--accent);color:var(--accent);background:var(--surface);border-radius:999px;padding:8px 16px;font-weight:800;font-size:14px;min-height:42px;cursor:pointer;font-family:inherit;margin-bottom:12px}
   /* プロフィールシート: タイムラインの中で開くSNS風プロフィール（v90） */
-  .overlay.prof-above{z-index:160}
+  .overlay.prof-above{z-index:181}
   .psheet{position:fixed;inset:0;z-index:150;display:none;pointer-events:none;background:rgba(10,10,12,.55)}
   .psheet.open{display:block;pointer-events:auto}
   .psheet-panel{position:absolute;left:0;right:0;bottom:0;top:5%;max-width:100vw;box-sizing:border-box;background:var(--surface);color:var(--ink);border-radius:20px 20px 0 0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;max-height:95vh;max-height:95dvh}
@@ -3614,7 +3614,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1318';
+  window.__kgShell='v1319';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -21002,7 +21002,32 @@ function kgOpenModalFallback(ev, err){
   var cb=document.getElementById("modalClose");
   if(cb) cb.addEventListener("click", closeModal);
 }
+/* 詳細を必ず最前面で開く（2026-12-28 Kota報告: アーティストDB=profSheet
+   z180 の裏で詳細 z165/prof-above z160 が開き、閉じないと確認できなかった。
+   シート類は z150〜185 に散らばっているため、開いているシートの最大
+   z-index より上へ詳細を置く。同じ詳細の再描画では上げ直さない
+   （詳細の上に開いたプロフィールシートを埋めないため） */
+function kgOpenSheetMaxZ(){
+  var max=0, els2=document.querySelectorAll(".psheet.open,.page-overlay.open,.tl-overlay.open,.sg-overlay.open,.sv-overlay.open,.ob-overlay.open,.notice-overlay,.filter-panel,.search-set-panel,.kg-pick,#intakeSheet,#kgChkOv");
+  for(var i=0;i<els2.length;i++){
+    var el=els2[i]; if(el===els.overlay) continue;
+    var cs; try{ cs=getComputedStyle(el); }catch(e){ continue; }
+    if(cs.display==="none"||cs.visibility==="hidden") continue;
+    var z=parseInt(cs.zIndex,10); if(z>max) max=z;
+  }
+  return max;
+}
+function kgBringDetailFront(ev){
+  try{
+    if(els.overlay.classList.contains("open") && currentEv && ev && String(currentEv.id)===String(ev.id)) return;
+    var base=els.overlay.classList.contains("prof-above")?181:(els.overlay.classList.contains("tl-above")?130:165);
+    var z=Math.max(base, kgOpenSheetMaxZ()+1);
+    if(z>198) z=198;
+    els.overlay.style.zIndex=String(z);
+  }catch(e){}
+}
 function openModal(ev){
+  kgBringDetailFront(ev);
   try{ kgRefreshEventDetail(ev); }catch(e){}
   try{ kgOpenModalMain(ev); }
   catch(e){
@@ -21013,7 +21038,9 @@ function openModal(ev){
 }
 function kgOpenModalMain(ev){ var __perfDetailT=(window.performance&&performance.now)?performance.now():0; window.__kgModalEv=ev; if(window.__kgFabMenuClose) window.__kgFabMenuClose();
   /* KG-EVENTPAGE: 既定がイベントページのときはLPで開く（明示のモーダル指定・子窓・パネル内は除く） */
-  if(ev && !ev._forceModal && !ev._keepInPage && !window.__kgInWin && typeof kgLpShouldPage==="function" && kgLpShouldPage(ev) && !(typeof kgPanelModeOn==="function" && kgPanelModeOn())){
+  /* シート（アーティストDB等）が開いている間はLPを通常画面側に描くと
+     シートの裏に隠れて「開いていない」ように見えるため、モーダルで開く */
+  if(ev && !ev._forceModal && !ev._keepInPage && !window.__kgInWin && typeof kgLpShouldPage==="function" && kgLpShouldPage(ev) && !(typeof kgPanelModeOn==="function" && kgPanelModeOn()) && !(typeof kgOpenSheetMaxZ==="function" && kgOpenSheetMaxZ()>0)){
     try{ openEventPage(ev); if(view==="eventpage") return; }
     catch(e){ try{ console.error("event page failed, falling back to modal", e); }catch(e2){}
       if(view==="eventpage") view=(typeof kgLpReturnView!=="undefined"&&kgLpReturnView&&kgLpReturnView!=="eventpage")?kgLpReturnView:"home";
@@ -21812,6 +21839,7 @@ function closeModal(){
   els.overlay.classList.remove("kg-panel");
   document.body.classList.remove("kg-split");
   els.overlay.classList.remove("prof-above");
+  els.overlay.style.zIndex="";
   currentEv=null;
   /* プロフィールシートやタイムラインの上に重ねていた場合は、その側のスクロールロックを保つ */
   if(typeof tlState!=="undefined" && tlState.open) tlSchedule();
@@ -46829,8 +46857,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1318"></script>
-<script src="editor-config.js?v=1318"></script>
+<script src="account.js?v=1319"></script>
+<script src="editor-config.js?v=1319"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -46876,10 +46904,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1318"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1319"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1318"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1319"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
