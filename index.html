@@ -3717,7 +3717,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1327';
+  window.__kgShell='v1328';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -21529,6 +21529,7 @@ function kgOpenModalMain(ev){ var __perfDetailT=(window.performance&&performance
     + '<span class="kg-share-wrap"><button class="mini-btn" type="button" id="modalShare" aria-haspopup="menu" aria-expanded="false">共有</button>'
     + '<span class="kg-share-menu" id="modalShareMenu" role="menu" hidden>'
     + '<button type="button" role="menuitem" id="modalShareDo">共有する</button>'
+    + (/^\d+$/.test(String(ev.id))? '<button type="button" role="menuitem" id="modalEmbed">ブログ・サイトに貼る（埋め込み）</button>' : '')
     + ((!prefs.gcalOff && typeof kgGcalUrl==="function" && kgGcalUrl(ev))? '<a role="menuitem" id="modalGcal" href="'+esc(kgGcalUrl(ev))+'" target="_blank" rel="noopener">Googleカレンダーに追加</a>' : "")
     + '</span></span>'
     + '<button class="mini-btn" type="button" id="modalQr">QRコード</button>'
@@ -21597,7 +21598,8 @@ function kgOpenModalMain(ev){ var __perfDetailT=(window.performance&&performance
   }
   kgShareBtn.addEventListener("click", function(e){
     var hasGcal=!!document.getElementById("modalGcal");
-    if(!hasGcal || !kgShareMenu){ kgDoShare(); return; }
+    var hasEmbed=!!document.getElementById("modalEmbed");
+    if((!hasGcal && !hasEmbed) || !kgShareMenu){ kgDoShare(); return; }
     e.stopPropagation();
     var open=kgShareMenu.hidden;
     kgShareMenu.hidden=!open;
@@ -21608,6 +21610,12 @@ function kgOpenModalMain(ev){ var __perfDetailT=(window.performance&&performance
     if(kgShareMenu) kgShareMenu.hidden=true;
     kgShareBtn.setAttribute("aria-expanded","false");
     kgDoShare();
+  });
+  var kgEmbedBtn=document.getElementById("modalEmbed");
+  if(kgEmbedBtn) kgEmbedBtn.addEventListener("click", function(){
+    if(kgShareMenu) kgShareMenu.hidden=true;
+    kgShareBtn.setAttribute("aria-expanded","false");
+    kgCopyEmbed("event", String(ev.id));
   });
   var kgGcalLink=document.getElementById("modalGcal");
   if(kgGcalLink) kgGcalLink.addEventListener("click", function(){
@@ -39662,6 +39670,16 @@ function kgShareText(text){
   if(navigator.share){ try{ var pr=navigator.share({text:text}); if(pr && pr.catch) pr.catch(function(err){ if(!err || err.name!=="AbortError") kgCopyText(text, "共有文をコピーしました"); }); return; }catch(e){} }
   kgCopyText(text, "共有文をコピーしました");
 }
+/* 二次使用・埋め込み（2026-12-29 Kota指示）: SNS制限に頼らず、誰でも無料で
+   自分のサイト・ブログに公演情報を貼って広められる導線。埋め込み先は
+   special/embed.html（出典表示つき・自動更新）。コード作成ページも同所 */
+function kgEmbedCode(paramKey, paramVal){
+  var src=KG_ORIGIN+"special/embed.html?"+paramKey+"="+encodeURIComponent(paramVal);
+  return '<iframe src="'+src+'" width="100%" height="480" style="border:0" loading="lazy" title="関西イベントガイド 公演情報"></iframe>';
+}
+function kgCopyEmbed(paramKey, paramVal){
+  kgCopyText(kgEmbedCode(paramKey, paramVal), "埋め込みコードをコピーしました（ブログ・サイトに貼れます）");
+}
 /* 画像の共有・保存（v480）: ファイル共有が使えない環境では保存に落とすが、
    その保存も端末によっては無反応になるため、必ず案内のトーストを出す */
 function kgSaveImageBlob(b, fname){
@@ -46860,7 +46878,7 @@ function renderProfSheet(){
     + (bio? '<p class="ps-bio">'+esc(bio)+'</p>' : "")
     + profStatsHTML(kind, evs, upcoming)
     + '<div class="prof-actions"><button class="modal-fav prof-act-main'+(followed?" on":"")+'" type="button" id="psFollowBtn"'+((kind==="artist"&&!followed)?' style="background:var(--oshi);border-color:var(--oshi)"':"")+'>'+followLabel+'</button></div>'
-    + '<div class="prof-actions prof-actions-sub"><button class="modal-fav" type="button" id="psShareBtn">共有する</button><button class="modal-fav" type="button" id="psQrBtn">QRコード</button>'
+    + '<div class="prof-actions prof-actions-sub"><button class="modal-fav" type="button" id="psShareBtn">共有する</button><button class="modal-fav" type="button" id="psQrBtn">QRコード</button><button class="modal-fav" type="button" id="psEmbedBtn">埋め込みコード</button>'
     + (kind==="artist" ? '<button class="modal-fav" type="button" id="psDayBtn">その日の回しスケジュール</button>' : "")+'</div>'
     + '<p class="prof-note">'+(kind==="artist" ? "推し登録がフォローです。公演がタイムラインの「フォロー中」に流れます。" : "フォローすると、タイムラインの「フォロー中」に流れます。")+'</p>'
     + '</div>'
@@ -46925,6 +46943,7 @@ function renderProfSheet(){
   var fb=document.getElementById("psFollowBtn"); if(fb) fb.addEventListener("click", psToggleFollow);
   var shb=document.getElementById("psShareBtn"); if(shb) shb.addEventListener("click", function(){ kgShareProfile(kind, name); });
   var qrb=document.getElementById("psQrBtn"); if(qrb) qrb.addEventListener("click", function(){ kgShowQr(name, kgProfileUrl(kind, name)); });
+  var emb=document.getElementById("psEmbedBtn"); if(emb) emb.addEventListener("click", function(){ kgCopyEmbed(kind, name); });
   var pdb=document.getElementById("psDayBtn"); if(pdb) pdb.addEventListener("click", function(){ openAds(name, todayStr()); });
   panel.querySelectorAll("[data-ps-tab]").forEach(function(b){ b.addEventListener("click", function(){ profSheetState.tab=b.getAttribute("data-ps-tab"); renderProfSheet(); }); });
   panel.querySelectorAll("[data-ps-ev]").forEach(function(b){ b.addEventListener("click", function(){ var ev=profSheetState.all[Number(b.getAttribute("data-ps-ev"))]; if(ev){ els.overlay.classList.add("prof-above"); openModal(ev); } }); });
@@ -47882,8 +47901,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1327"></script>
-<script src="editor-config.js?v=1327"></script>
+<script src="account.js?v=1328"></script>
+<script src="editor-config.js?v=1328"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -47929,10 +47948,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1327"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1328"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1327"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1328"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
