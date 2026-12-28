@@ -3717,7 +3717,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1325';
+  window.__kgShell='v1327';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -10240,8 +10240,11 @@ function kgViewCount(id){
     try{ window.dispatchEvent(new CustomEvent("kg:favorites-change",{detail:{key:LS_VIEWCNT}})); }catch(e){}
   }catch(e){}
 }
-var adminStatsByEvent={};
-function loadAdminStats(){
+var adminStatsByEvent={}, adminStatsStarted=false;
+function loadAdminStats(onDone){
+  if(adminStatsStarted) return;
+  try{ if(localStorage.getItem("kg_admin_mode_v1")!=="1") return; }catch(e){ return; }
+  adminStatsStarted=true;
   try{
     var cbName="__kgAdminStatsCb"+Date.now();
     window[cbName]=function(data){
@@ -10253,21 +10256,24 @@ function loadAdminStats(){
           var id=cv(0); if(!id || id==="eventId") return;
           adminStatsByEvent[id]={views:Number(cv(1))||0, viewers:Number(cv(2))||0, ttf:Number(cv(3))||0, want:Number(cv(4))||0, fav:Number(cv(5))||0};
         });
+        if(typeof onDone==="function") onDone();
       }catch(e){}
       try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; }
     };
     var sc=document.createElement("script");
     sc.src=sheetJsonpBase("集計管理")+"&callback="+cbName;
-    sc.onerror=function(){ try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; } };
+    sc.onerror=function(){ adminStatsStarted=false; try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; } };
     document.head.appendChild(sc);
-  }catch(e){}
+  }catch(e){ adminStatsStarted=false; }
 }
 function adminStatsLineHTML(ev){
+  if(!adminStatsStarted) loadAdminStats();
   var a=adminStatsByEvent[String(ev.id)];
   if(!a) return "";
   return '<div style="margin-top:12px;font-size:13px;line-height:1.7"><strong>利用状況（管理者のみ）</strong><br>閲覧 '+a.views+'回（'+a.viewers+'人）・TTフォロー '+a.ttf+'人・行きたい/気になる '+a.want+'人・お気に入り '+a.fav+'人</div>';
 }
 function adminStatsListHTML(){
+  if(!adminStatsStarted) loadAdminStats();
   var byId={}; allEvents.forEach(function(e2){ byId[String(e2.id)]=e2; });
   var arr=Object.keys(adminStatsByEvent).map(function(id){ var ev=byId[id]; if(!ev) return null; return {ev:ev, a:adminStatsByEvent[id]}; }).filter(Boolean);
   arr.sort(function(x, y){ return (y.a.views-x.a.views) || (y.a.ttf-x.a.ttf) || (y.a.want-x.a.want); });
@@ -12394,8 +12400,19 @@ function kgPickRender(q){
     }catch(e){}
     return "https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec";
   };
+  window.kgNowIsWorkerEndpoint=function(){
+    return /\.workers\.dev$/.test(window.kgNowGasUrl());
+  };
   window.kgNowIsFastEndpoint=function(){
     return /\.workers\.dev$/.test(window.kgNowGasUrl()) || !!window.__kgNowFast;
+  };
+  window.kgNowEventLiveEligible=function(ev){
+    if(!ev) return false;
+    try{
+      var t=todayStr(), y=addDays(t,-1), tm=addDays(t,1);
+      var d=String(ev.date||""), de=String(ev.dateEnd||"")||d;
+      return !!(d && d<=tm && de>=y);
+    }catch(e){ return true; }
   };
   window.kgNowSave=function(list, opts){
     opts=opts||{};
@@ -13156,6 +13173,10 @@ function kgPickRender(q){
     /* LP（イベントページ）詳細も現在の出番の受信面。overlayだけを見ると
        LPで開いたユーザーへ押し・巻きが届かなかった */
     var _nowSurfaceOpen=((_ovOpen && window.__kgModalEv) || document.getElementById("ttNowLine") || _myttOpen || _ttfmOpen || _admOpen);
+    var _curModalEvId=(_ovOpen && window.__kgModalEv && window.__kgModalEv.id!=null)?String(window.__kgModalEv.id):"";
+    if(_curModalEvId && window.__kgNowLastModalEvId!==_curModalEvId){ window.__kgNowLastModalEvId=_curModalEvId; window.__kgNowPollNextAt=0; }
+    else if(!_curModalEvId) window.__kgNowLastModalEvId="";
+    var _liveNowTarget=!!(document.getElementById("ttNowLine") || _myttOpen || _ttfmOpen || _admOpen || (_ovOpen && window.__kgModalEv && (!window.kgNowEventLiveEligible || window.kgNowEventLiveEligible(window.__kgModalEv))));
     if(!document.hidden && _nowSurfaceOpen && window.kgTtCfgFetch){
       if(_ovOpen && window.__kgModalEv) window.kgTtCfgFetch([String(window.__kgModalEv.id)]);
       else window.kgTtCfgFetch(null);
@@ -13170,10 +13191,17 @@ function kgPickRender(q){
       window.__kgNowPollCtl=_ctl;
       var _tm=_ctl?setTimeout(function(){ _ctl.abort(); },window.__kgNowFast?20000:25000):null; /* 旧GAS nowget実測7〜10秒。8秒abortでは受信が成立しない */
       /* 19h以降は版数が変わるまで待つロングポーリング。押下でキャッシュが
-         更新された瞬間に返るので、受信間隔分の待ちが無い */
+         更新された瞬間に返るので、受信間隔分の待ちが無い。
+         v1326耐負荷対策: GAS本体への wait 付きロングポーリングは1人あたり
+         15秒連続スリープでGAS日次90分枠・同時30実行枠を枯渇させるため、
+         wait:25000 は Cloudflare Workers エンドポイント時のみ使い、
+         GASへは since のみ（CacheService即応答・スリープ0ms）で送る */
+      var _workerPoll=!!(window.kgNowIsWorkerEndpoint&&window.kgNowIsWorkerEndpoint());
       var _fastPoll=window.kgNowIsFastEndpoint&&window.kgNowIsFastEndpoint();
       var _pollBody=_fastPoll
-        ? {op:"nowget",since:(window.__kgNowVersion==null?null:window.__kgNowVersion),wait:25000}
+        ? (_workerPoll
+            ? {op:"nowget",since:(window.__kgNowVersion==null?null:window.__kgNowVersion),wait:25000}
+            : {op:"nowget",since:(window.__kgNowVersion==null?null:window.__kgNowVersion)})
         : {op:"nowget"};
       fetch(window.kgNowGasUrl(),{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(_pollBody),signal:_ctl?_ctl.signal:undefined})
         .then(function(r){ if(_tm)clearTimeout(_tm); return r.json(); })
@@ -13182,6 +13210,7 @@ function kgPickRender(q){
           if(j && j.fast){ window.__kgNowFast=true; if(j.version!=null) window.__kgNowVersion=j.version; }
           /* 次回は応答完了から数える。高速経路は即時再接続、旧経路は1.5秒空ける */
           window.__kgNowPollNextAt=Date.now()+(window.__kgNowFast?50:500);
+          if(!_workerPoll) window.__kgNowPollNextAt=Date.now()+(_liveNowTarget?4000:60000);
           if(j && j.unchanged) return;
           /* 旧経路だけ押下直後の巻き戻しを防ぐ。高速経路は版数＋未送信キー優先
              マージで守るため、同時更新を取りこぼさないよう捨てない */
@@ -13224,7 +13253,7 @@ function kgPickRender(q){
             if(nowDirty && Date.now()-(window.__kgNowSentAt||0)>10000) window.kgNowSave(window.kgNowList(), _pend||{});
           }
         }).catch(function(){ if(_tm)clearTimeout(_tm); window.__kgNowPollBusy=false; window.__kgNowPollCtl=null;
-          window.__kgNowPollNextAt=Date.now()+(window.__kgNowFast?500:1000); });
+          window.__kgNowPollNextAt=Date.now()+(_workerPoll?500:(5000+Math.floor(Math.random()*2000))); });
     }
     /* 自動の現在の出番は詳細を開いたままでも時刻で切り替える。
        overlay判定に閉じると、パネル/LP等で上部表示と行バッジだけ古いまま
@@ -15256,6 +15285,30 @@ function applyEventImages(map, fromSheet){
   }
 }
 /* \u524d\u9762\u5fa9\u5e30\u6642\u306e\u753b\u50cf\u30fb\u304a\u77e5\u3089\u305b\u518d\u53d6\u5f97\uff08v194\uff09: \u30a2\u30d7\u30ea\u3092\u958b\u3044\u305f\u307e\u307e\u306b\u3057\u3066\u3044\u308b\u3068\u3001\u8d77\u52d5\u6642\u306b\u8aad\u307f\u8fbc\u3093\u3060\u753b\u50cf\u306e\u307e\u307e\u56fa\u5b9a\u3055\u308c\u3001\u30b7\u30fc\u30c8\u5074\u3067\u753b\u50cf\u304c\u5897\u3048\u3066\u3082\u7aef\u672b\u306b\u5c4a\u304b\u306a\u304b\u3063\u305f\u3002\u753b\u50cf\u30bf\u30d6\u306f\u5c0f\u3055\u3044\u306e\u3067\u3001\u524d\u9762\u306b\u623b\u308b\u305f\u3073\uff085\u5206\u3042\u3051\u3066\uff09\u53d6\u308a\u76f4\u3059\u3002\u304a\u77e5\u3089\u305b\u3082\u540c\u3058\u304f\u53d6\u308a\u76f4\u3059\u3002 */
+/* 補助シート（venues 2.48MB・検索辞書 875KB・organizers 298KB・artists 169KB等）の
+   端末内Cache API保持（v1326耐負荷対策）: 5分おき・再読み込みごとの全量gviz再取得で
+   Googleスプレッドシートの429制限を踏むのを防ぐ。自分の保存後5分間（__kgAuxForceUntil）や
+   手動再読み込み時はキャッシュを使わず即座に最新シートから取り直す */
+var KG_SHEET_AUX_CACHE="kg-sheet-aux-v1";
+function kgAuxCacheGet(key, maxAgeMs, done){
+  try{
+    if((window.__kgAuxForceUntil && Date.now()<window.__kgAuxForceUntil) || typeof caches==="undefined" || !caches || typeof caches.open!=="function"){ done(null); return; }
+    var u="https://kg-aux.local/"+encodeURIComponent(key);
+    caches.open(KG_SHEET_AUX_CACHE).then(function(c){ return c.match(u); }).then(function(r){ return r?r.json():null; }).then(function(j){
+      if(j && j.at && (Date.now()-j.at)>=0 && (Date.now()-j.at)<maxAgeMs && j.data!==undefined){ done(j.data); return; }
+      done(null);
+    }).catch(function(){ done(null); });
+  }catch(e){ done(null); }
+}
+function kgAuxCachePut(key, data){
+  try{
+    if(typeof caches==="undefined" || !caches || typeof caches.open!=="function" || typeof Response==="undefined") return;
+    var u="https://kg-aux.local/"+encodeURIComponent(key);
+    caches.open(KG_SHEET_AUX_CACHE).then(function(c){
+      return c.put(u, new Response(JSON.stringify({at:Date.now(), data:data}), {headers:{"Content-Type":"application/json"}}));
+    }).catch(function(){});
+  }catch(e){}
+}
 var lastImgRefresh=0;
 function refreshEventImages(){
   var now=Date.now();
@@ -15264,7 +15317,7 @@ function refreshEventImages(){
   try{
     loadSheetRace("events_images", function(rows){
       var map=kgSheetImageMap(rows);
-      if(Object.keys(map).length) applyEventImages(map, true);
+      if(Object.keys(map).length){ kgAuxCachePut("evimg:v1", map); applyEventImages(map, true); }
     }, function(){ lastImgRefresh=0; });
   }catch(e){}
   /* v1195: 補助データ7系統を同時に開始しない。取得間隔と対象は
@@ -15300,6 +15353,7 @@ function kgNetBarRender(){
 window.__kgOwnSaveTimers=[];
 window.kgAfterOwnSave=function(){
   window.__kgDataAt=0;
+  window.__kgAuxForceUntil=Date.now()+5*60*1000;
   window.__kgOwnSaveTimers.forEach(function(t){ clearTimeout(t); });
   lastImgRefresh=0;
   window.__kgOwnSaveTimers=[45000, 120000, 240000].map(function(ms){
@@ -15343,19 +15397,27 @@ function loadEventImages(){
   var sheetDone=new Promise(function(resolve){
     /* 空で返ったら取り直す（v152）: 同時多発の読み込み競合で空振りすると、
        その回は二度と画像が届かなかったため、最大3回まで自動リトライする */
-    var tries=0;
-    function attempt(){
-      tries++;
-      try{
-        loadSheetRace("events_images", function(rows){
-          var map=kgSheetImageMap(rows);
-          if(!Object.keys(map).length && tries<3){ setTimeout(attempt, 6000); return; }
-          applyEventImages(map, true);
-          resolve();
-        }, function(){ if(tries<3) setTimeout(attempt, 6000); else resolve(); });
-      }catch(e){ if(tries<3) setTimeout(attempt, 6000); else resolve(); }
-    }
-    attempt();
+    kgAuxCacheGet("evimg:v1", 4*60*1000, function(cachedMap){
+      if(cachedMap && typeof cachedMap==="object" && Object.keys(cachedMap).length){
+        applyEventImages(cachedMap, true);
+        resolve();
+        return;
+      }
+      var tries=0;
+      function attempt(){
+        tries++;
+        try{
+          loadSheetRace("events_images", function(rows){
+            var map=kgSheetImageMap(rows);
+            if(!Object.keys(map).length && tries<3){ setTimeout(attempt, 6000); return; }
+            if(Object.keys(map).length) kgAuxCachePut("evimg:v1", map);
+            applyEventImages(map, true);
+            resolve();
+          }, function(){ if(tries<3) setTimeout(attempt, 6000); else resolve(); });
+        }catch(e){ if(tries<3) setTimeout(attempt, 6000); else resolve(); }
+      }
+      attempt();
+    });
   });
   var fbDone=new Promise(function(resolve){
     try{
@@ -21211,7 +21273,7 @@ function kgPendWatch(){
 window.addEventListener("kg:pending-change", function(){ window.kgIdle(kgPendWatch,300,{key:"pending-watch",priority:24}); window.kgIdle(function(){ kgPendPrune(); kgDraftSweepStale(); },9000,{key:"pending-prune",priority:23}); });
 window.kgIdle(kgPendWatch,3000,{key:"pending-watch",priority:24});
 /* 起動時・復帰時・オンライン復帰時に古い反映待ちをシートで再確認する */
-function kgPendRecheck(){ if(document.hidden || !navigator.onLine) return; try{ if(window.kgPendPullNow) window.kgPendPullNow(); }catch(e){} if(!loadPendings().length) return; try{ startNetworkLoad(true); }catch(e){} window.kgIdle(function(){ kgPendAutoResend(); kgPendWatch(); },4000,{key:"pending-resend",priority:24}); window.kgIdle(function(){ kgPendPrune(); kgDraftSweepStale(); },12000,{key:"pending-prune",priority:23}); }
+function kgPendRecheck(){ if(document.hidden || !navigator.onLine) return; try{ if((typeof kgPendAutoPollNeeded!=="function" || kgPendAutoPollNeeded()) && window.kgPendPullNow) window.kgPendPullNow(); }catch(e){} if(!loadPendings().length) return; try{ startNetworkLoad(true); }catch(e){} window.kgIdle(function(){ kgPendAutoResend(); kgPendWatch(); },4000,{key:"pending-resend",priority:24}); window.kgIdle(function(){ kgPendPrune(); kgDraftSweepStale(); },12000,{key:"pending-prune",priority:23}); }
 document.addEventListener("visibilitychange", function(){ if(!document.hidden) window.kgIdle(kgPendRecheck,900,{key:"pending-recheck",priority:22}); });
 window.addEventListener("online", function(){ window.kgIdle(kgPendRecheck,500,{key:"pending-recheck",priority:22}); });
 window.addEventListener("pageshow", function(){ window.kgIdle(kgPendRecheck,900,{key:"pending-recheck",priority:22}); });
@@ -25672,6 +25734,19 @@ function kgPendIsAdmin(){ try{ return localStorage.getItem('kg_admin_mode_v1')==
 function kgPendSyncEligible(){
   try{ return kgPendIsAdmin() || !!localStorage.getItem('kg_member_session_v2') || !!localStorage.getItem('kg_account_selected_user_v1'); }catch(e){ return false; }
 }
+/* v1326耐負荷対策: 反映待ち画面を開く時・送信時（kgPendPullNow / kgPendPush）は
+   全ログイン端末で同期を保ちつつ、何の未反映編集も持たない一般ログイン閲覧者が
+   60秒ごとに GAS pendget を叩き続ける背景ポーリングだけを止める */
+function kgPendAutoPollNeeded(){
+  if(!kgPendSyncEligible()) return false;
+  try{
+    var pSheet=document.getElementById("pendSheet");
+    if(pSheet && pSheet.classList.contains("open")) return true;
+    if(kgPendPushQueued || loadPendings().length>0) return true;
+    if(kgPendIsAdmin()) return (Date.now()-kgPendPulledOkAt)>=180000;
+  }catch(e){}
+  return false;
+}
 var kgPendPulledOkAt=0;
 /* GAS 20h: pendset/pendget は管理者認証必須。管理者IDトークンを付ける
    （旧GASでは無視される）。取得できない時は付けずに従来どおり送る */
@@ -25853,7 +25928,7 @@ function kgSaveEditPending(payload, sendState, sendError){
 }
 window.kgSaveEditPending=kgSaveEditPending;
 
-if(!window.__kgIsPanel){ window.kgIdle(kgPendPull,3000,{key:"pending-pull",priority:26}); setInterval(function(){ if(!document.hidden) window.kgIdle(kgPendPull,0,{key:"pending-pull",priority:26}); }, 60000); }
+if(!window.__kgIsPanel){ window.kgIdle(function(){ if(kgPendAutoPollNeeded()) kgPendPull(); },3000,{key:"pending-pull",priority:26}); setInterval(function(){ if(!document.hidden && kgPendAutoPollNeeded()) window.kgIdle(kgPendPull,0,{key:"pending-pull",priority:26}); }, 60000); }
 function kgPendingBadgeLabel(ev){
   if(ev._pendingState==="failed") return "未達・仮表示";
   if(ev._pendingState==="sending") return (Date.now()-(ev._pendingTs||0)>120000)? "未達の可能性・仮表示" : "送信中・仮表示";
@@ -28703,7 +28778,7 @@ function load(force){
          表示し続け、開きっぱなし（10分）・復帰（2分）の端末と見え方が
          ずれた。保存データ即表示はそのまま、裏の再取得は2分で始める */
       var hasPend=false; try{ hasPend=loadPendings().length>0; }catch(e){}
-      if(force){ window.__kgForceArchive=true; window.__kgArchiveFullDetails=true; startNetworkLoad(true); }
+      if(force){ window.__kgForceArchive=true; window.__kgArchiveFullDetails=true; window.__kgAuxForceUntil=Date.now()+30000; startNetworkLoad(true); }
       else if(ageMin>=24*60){ window.__kgArchiveFullDetails=true; }
       else if(cached.lite || hasPend || (ageMin>=2 && !dataSaver)){
         window.kgIdle(function(){ startNetworkLoad(true); },700,{key:"data-refresh",priority:20,maxWait:1800});
@@ -28954,22 +29029,35 @@ function kgFetchTq(sheetName,tq,ok,fail){
   (function go(){
     attempt++;
     /* 同じURLの即時再送は、シート書き直し中・Google側の絞りでは同じ
-       失敗を繰り返すだけ。間隔を空け、取得ごとにURLを変えて取り直す */
+       失敗を繰り返すだけ。間隔を空け、取得ごとにURLを変えて取り直す。
+       v1326: 多端末同時再試行の衝突（429連鎖）を避けるためジッターを加える */
     kgFetchText(url+"&_="+Date.now()+"-"+attempt,40000,function(text){
       try{ ok(parseGviz(text)); }catch(e){ retry(e); }
     },function(e){ retry(e); });
     function retry(e){
       if(attempt>=3){ fail(e); return; }
-      setTimeout(go, (typeof window!=="undefined"&&window.__kgTqRetryMs!=null)?window.__kgTqRetryMs:(attempt===1?1500:4000));
+      setTimeout(go, (typeof window!=="undefined"&&window.__kgTqRetryMs!=null)?window.__kgTqRetryMs:((attempt===1?1500:4000)+Math.floor(Math.random()*1200)));
     }
   })();
 }
 function kgFetchDetailsForIds(ids,ok,fail){
-  var out=[], i=0, B=250;
+  var out=[], i=0, B=600;
   (function next(){
     if(i>=ids.length){ ok(out); return; }
     var batch=ids.slice(i,i+B); i+=B;
-    var tq="select * where "+batch.map(function(id){ return "A = '"+String(id).replace(/'/g,"")+"'"; }).join(" or ");
+    var clean=[], plain=true;
+    for(var bi=0;bi<batch.length;bi++){
+      var sid=String(batch[bi]==null?"":batch[bi]);
+      if(!sid) continue;
+      if(!/^[0-9A-Za-z_-]+$/.test(sid)) plain=false;
+      clean.push(sid);
+    }
+    if(!clean.length){ next(); return; }
+    /* v1326耐負荷対策: A matches '^(id1|id2|...)$' で600件ずつ一括照会し、
+       events_details のgvizリクエスト数を約6割削減（URL長約3.9KBで安全圏） */
+    var tq=plain
+      ? ("select * where A matches '^("+clean.join("|")+")$'")
+      : ("select * where "+clean.map(function(id){ return "A = '"+id.replace(/'/g,"")+"'"; }).join(" or "));
     kgFetchTq("events_details",tq,function(evs){ out=out.concat(evs||[]); next(); },fail);
   })();
 }
@@ -29297,61 +29385,77 @@ function startNetworkLoadInner(background){
    （Kota指示：調査クローラー管理などでの検索の特殊な設定はスマホ公開版にも反映）。
    列は A=正式名 / B=種別 / C=検索ワード（、区切り）。失敗しても同梱辞書で動く */
 var sheetDictLoaded=false, sheetDictAttempts=0;
+function applySheetDictEntries_(entries){
+  var added=0, kindChanged=false;
+  (entries||[]).forEach(function(it){
+    if(!it) return;
+    var canon=it[0]||"", kind=it[1]||"", cell=it[2]||"";
+    if(kind && dictKindByName[canon]!==kind){ dictKindByName[canon]=kind; kindChanged=true; }
+    if(!canon || !cell) return;
+    var words=String(cell).split(/[、,]/).map(function(w){ return w.trim(); }).filter(Boolean);
+    if(!words.length) return;
+    var cur=dictByName[canon]||(dictByName[canon]=[]);
+    words.forEach(function(w){ if(cur.indexOf(w)<0){ cur.push(w); added++; } });
+  });
+  if(added || kindChanged){ dictDataVer++; artistResolveCache=null; perfIndex=null; }
+  if(added){
+    dictWords.memo={};
+    buildDictRevMap();
+    artistCatCache={};
+    kgHayReset();
+    kgScheduleAuxRender({list:true});
+  }
+}
 function loadSheetDict(){
   if(sheetDictLoaded) return;
   sheetDictLoaded=true;
-  sheetDictAttempts++;
-  var cbName="__kgDictCb"+(++loadSeq);
-  var settled=false, gotResp=false;
-  var script=document.createElement("script");
-  var timer=setTimeout(function(){ finish(); }, 30000);
-  function finish(){
-    if(settled) return; settled=true;
-    clearTimeout(timer);
-    try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; }
-    if(script.parentNode) script.parentNode.removeChild(script);
-    /* v288: 辞書が取れなかったら諦めずに再試行する。シート辞書は同梱スナップ
-       ショットより新しい語（読み・略称の追加分）を運ぶ正本なので、1回の失敗で
-       そのセッションずっと古い辞書のままになる事故を防ぐ（2026-11-29 の
-       「オルチュ」候補不発の原因）。間隔は 20秒→45秒、最大3回まで */
-    if(!gotResp && sheetDictAttempts<3){
-      sheetDictLoaded=false;
-      var delay=sheetDictAttempts===1?20000:45000;
-      setTimeout(function(){ loadSheetDict(); }, delay);
+  kgAuxCacheGet("dict:v1", 30*60*1000, function(cachedEntries){
+    if(Array.isArray(cachedEntries) && cachedEntries.length){
+      try{ applySheetDictEntries_(cachedEntries); }catch(e){}
+      return;
     }
-  }
-  window[cbName]=function(resp){
-    gotResp=true;
-    try{
-      var rows=(resp && resp.table && resp.table.rows)||[];
-      var added=0, kindChanged=false;
-      rows.forEach(function(r, ri){
-        if(ri===0 || !r || !r.c) return;
-        var canon=(r.c[0] && r.c[0].v!=null)? String(r.c[0].v).trim() : "";
-        var kind=(r.c[1] && r.c[1].v!=null)? String(r.c[1].v).trim() : "";
-        if(kind && dictKindByName[canon]!==kind){ dictKindByName[canon]=kind; kindChanged=true; }
-        var cell=(r.c[2] && r.c[2].v!=null)? String(r.c[2].v) : "";
-        if(!canon || !cell) return;
-        var words=cell.split(/[、,]/).map(function(w){ return w.trim(); }).filter(Boolean);
-        if(!words.length) return;
-        var cur=dictByName[canon]||(dictByName[canon]=[]);
-        words.forEach(function(w){ if(cur.indexOf(w)<0){ cur.push(w); added++; } });
-      });
-      if(added || kindChanged){ dictDataVer++; artistResolveCache=null; perfIndex=null; }
-      if(added){
-        dictWords.memo={};
-        buildDictRevMap();
-        artistCatCache={};
-        kgHayReset();
-        kgScheduleAuxRender({list:true});
+    sheetDictAttempts++;
+    var cbName="__kgDictCb"+(++loadSeq);
+    var settled=false, gotResp=false;
+    var script=document.createElement("script");
+    var timer=setTimeout(function(){ finish(); }, 30000);
+    function finish(){
+      if(settled) return; settled=true;
+      clearTimeout(timer);
+      try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; }
+      if(script.parentNode) script.parentNode.removeChild(script);
+      /* v288: 辞書が取れなかったら諦めずに再試行する。シート辞書は同梱スナップ
+         ショットより新しい語（読み・略称の追加分）を運ぶ正本なので、1回の失敗で
+         そのセッションずっと古い辞書のままになる事故を防ぐ（2026-11-29 の
+         「オルチュ」候補不発の原因）。間隔は 20秒→45秒、最大3回まで */
+      if(!gotResp && sheetDictAttempts<3){
+        sheetDictLoaded=false;
+        var delay=sheetDictAttempts===1?20000:45000;
+        setTimeout(function(){ loadSheetDict(); }, delay);
       }
-    }catch(e){}
-    finish();
-  };
-  script.onerror=function(){ finish(); };
-  script.async=true;
-  script.src=sheetJsonpBase("検索辞書")+cbName+"&_="+Date.now();
-  document.head.appendChild(script);
+    }
+    window[cbName]=function(resp){
+      gotResp=true;
+      try{
+        var rows=(resp && resp.table && resp.table.rows)||[];
+        var entries=[];
+        rows.forEach(function(r, ri){
+          if(ri===0 || !r || !r.c) return;
+          var canon=(r.c[0] && r.c[0].v!=null)? String(r.c[0].v).trim() : "";
+          var kind=(r.c[1] && r.c[1].v!=null)? String(r.c[1].v).trim() : "";
+          var cell=(r.c[2] && r.c[2].v!=null)? String(r.c[2].v) : "";
+          if(canon && (kind || cell)) entries.push([canon, kind, cell]);
+        });
+        if(entries.length) kgAuxCachePut("dict:v1", entries);
+        applySheetDictEntries_(entries);
+      }catch(e){}
+      finish();
+    };
+    script.onerror=function(){ finish(); };
+    script.async=true;
+    script.src=sheetJsonpBase("検索辞書")+cbName+"&_="+Date.now();
+    document.head.appendChild(script);
+  });
 }
 /* お知らせ配信（v108）: シート「お知らせ」タブを読み取り専用で読み、全ユーザーへ表示する。
    書き込めるのはシートの編集権限を持つ管理者（と管理者の指示で書く Muse）だけ。
@@ -29732,8 +29836,10 @@ function loadProvisionalIntake(){
         var date=spDateStr(cv(3));
         if(!targetId && !date) return;
         function splitUrls(s){ return String(s||"").split(/[\n、,]+/).map(function(x){ return x.trim(); }).filter(function(x){ return /^https?:\/\//.test(x); }); }
+        var pKeySrc=date+"|"+title+"|"+cs(6)+"|"+cs(5)+"|"+cs(18), pHash=0;
+        for(var pi=0;pi<pKeySrc.length;pi++) pHash=((pHash<<5)-pHash+pKeySrc.charCodeAt(pi))|0;
         out.push({
-          row:ri+1, targetId:targetId, title:title, date:date, dateEnd:spDateStr(cv(4)),
+          row:(pHash>>>0)||ri+1, targetId:targetId, title:title, date:date, dateEnd:spDateStr(cv(4)),
           timeLabel:cs(5), venue:cs(6), venueSpaceNote:cs(7), category:cs(8),
           price:cs(9), performers:cs(10), description:cs(11),
           ticketUrls:splitUrls(cv(12)), linkWeb:cs(13), imageUrls:splitUrls(cv(14)),
@@ -29747,7 +29853,9 @@ function loadProvisionalIntake(){
   };
   script.onerror=function(){ finish(); };
   script.async=true;
-  script.src=sheetJsonpBase("外部AI入力")+cbName+"&_="+Date.now();
+  /* v1326耐負荷対策: 外部AI入力全行（約6.7MB）を毎回全端末へ配信していた負荷を解消。
+     gviz側の tq で未処理行（A列空欄かつイベント名あり）だけに絞って取得（約1.9KB） */
+  script.src=sheetJsonpBase("外部AI入力")+cbName+"&tq="+encodeURIComponent("select * where (A is null or A = '') and C is not null")+"&_="+Date.now();
   document.head.appendChild(script);
 }
 function loadTags(){
@@ -29969,10 +30077,13 @@ window.kgTtCfgFetch=function(eventIds,force){
   window.__kgTtCfgFetchAt=window.__kgTtCfgFetchAt||{};
   if(window.__kgTtCfgBusy&&window.__kgTtCfgBusy[key]) return Promise.resolve(false); /* v1234: 見えない時間調整の受信は60秒絞りをやめ、表示中は4秒間隔・同時1本まで */
   var _ttFast=window.kgNowIsFastEndpoint&&window.kgNowIsFastEndpoint();
-  if(!force && !_ttFast && Date.now()-(window.__kgTtCfgFetchAt[key]||0)<4000) return Promise.resolve(false);
+  var _ttWorker=!!(window.kgNowIsWorkerEndpoint&&window.kgNowIsWorkerEndpoint());
+  var _ttNonLive=!!(ids && ids.length===1 && window.__kgModalEv && String(window.__kgModalEv.id)===ids[0] && window.kgNowEventLiveEligible && !window.kgNowEventLiveEligible(window.__kgModalEv));
+  var _ttMinMs=_ttNonLive?60000:8000;
+  if(!force && !_ttWorker && Date.now()-(window.__kgTtCfgFetchAt[key]||0)<_ttMinMs) return Promise.resolve(false);
   window.__kgTtCfgFetchAt[key]=Date.now();
   window.__kgTtCfgBusy=window.__kgTtCfgBusy||{}; window.__kgTtCfgBusy[key]=1;
-  var _ttBody=_ttFast?{op:"ttctlget",eventIds:ids||undefined,since:(window.__kgTtVersion==null?null:window.__kgTtVersion),wait:25000}:(ids?{op:"ttctlget",eventIds:ids}:{op:"ttctlget"});
+  var _ttBody=(_ttFast&&_ttWorker)?{op:"ttctlget",eventIds:ids||undefined,since:(window.__kgTtVersion==null?null:window.__kgTtVersion),wait:25000}:(ids?{op:"ttctlget",eventIds:ids}:{op:"ttctlget"});
   return fetch(window.kgNowGasUrl(),{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(_ttBody)})
     .then(function(r){return r.json();}).then(function(j){
       if(window.__kgTtCfgBusy) delete window.__kgTtCfgBusy[key];
@@ -31287,7 +31398,7 @@ function ciLoadList(){
   };
   script.onerror=function(){ finish(); };
   script.async=true;
-  script.src=sheetJsonpBase("外部AI入力")+cbName+"&_="+Date.now();
+  script.src=sheetJsonpBase("外部AI入力")+cbName+"&tq="+encodeURIComponent("select * where R = 'スマホ一括取り込み'")+"&_="+Date.now();
   document.head.appendChild(script);
 }
 /* ---- お知らせ管理 ---- */
@@ -31569,23 +31680,27 @@ loadProfileImages();
    マージ方針はデータを失わない側: シートの非空値が勝ち、シートに無い項目（アイコン等）は同梱を保持。 */
 var sheetProfilesLoaded=false;
 function fetchSheetRows(tab, cb){
-  var cbName="__kgProfCb"+(++loadSeq);
-  var settled=false;
-  var script=document.createElement("script");
-  var timer=setTimeout(function(){ finish(); }, 30000);
-  function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); cb(null); }
-  window[cbName]=function(resp){
-    if(settled) return; settled=true; clearTimeout(timer);
-    try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; }
-    if(script.parentNode) script.parentNode.removeChild(script);
-    var rows=[];
-    try{ ((resp && resp.table && resp.table.rows)||[]).forEach(function(r){ var row=[]; ((r && r.c)||[]).forEach(function(c){ row.push(c && c.v!=null ? String(c.v) : ""); }); rows.push(row); }); }catch(e){}
-    cb(rows);
-  };
-  script.onerror=function(){ finish(); };
-  script.async=true;
-  script.src=sheetJsonpBase(tab)+cbName+"&_="+Date.now();
-  document.head.appendChild(script);
+  kgAuxCacheGet("prof:"+tab, 30*60*1000, function(cachedRows){
+    if(Array.isArray(cachedRows) && cachedRows.length){ cb(cachedRows); return; }
+    var cbName="__kgProfCb"+(++loadSeq);
+    var settled=false;
+    var script=document.createElement("script");
+    var timer=setTimeout(function(){ finish(); }, 30000);
+    function finish(){ if(settled) return; settled=true; clearTimeout(timer); try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); cb(null); }
+    window[cbName]=function(resp){
+      if(settled) return; settled=true; clearTimeout(timer);
+      try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; }
+      if(script.parentNode) script.parentNode.removeChild(script);
+      var rows=[];
+      try{ ((resp && resp.table && resp.table.rows)||[]).forEach(function(r){ var row=[]; ((r && r.c)||[]).forEach(function(c){ row.push(c && c.v!=null ? String(c.v) : ""); }); rows.push(row); }); }catch(e){}
+      if(rows.length) kgAuxCachePut("prof:"+tab, rows);
+      cb(rows);
+    };
+    script.onerror=function(){ finish(); };
+    script.async=true;
+    script.src=sheetJsonpBase(tab)+cbName+"&_="+Date.now();
+    document.head.appendChild(script);
+  });
 }
 function mergeProfileObj(base, over){
   var out={}; for(var k in base) out[k]=base[k];
@@ -47361,6 +47476,7 @@ function refreshTlLogin(){
   function tlDoRefresh(){
     if(tlPtrBusy) return; tlPtrBusy=true;
     tlPtrShow("更新中…", 10);
+    window.__kgAuxForceUntil=Date.now()+30000;
     try{ eventImagesLoaded=false; eventImagesLoading=null; }catch(e){}
     try{ sheetProfilesLoaded=false; }catch(e){}
     try{ load(true); }catch(e){}
@@ -47766,8 +47882,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1325"></script>
-<script src="editor-config.js?v=1325"></script>
+<script src="account.js?v=1327"></script>
+<script src="editor-config.js?v=1327"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -47813,10 +47929,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1325"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1327"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1325"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1327"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
