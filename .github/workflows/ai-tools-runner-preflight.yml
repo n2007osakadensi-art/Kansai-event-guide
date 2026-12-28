@@ -1,0 +1,45 @@
+name: AI tools runner preflight
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Which connected environment to inspect"
+        required: true
+        type: choice
+        options:
+          - muse
+          - arena
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    name: Inspect ${{ inputs.target }} runner
+    runs-on: [self-hosted, linux, ${{ inputs.target }}]
+    timeout-minutes: 5
+    steps:
+      - name: Report host and toolchain
+        shell: bash
+        run: |
+          set +e
+          echo "=== HOST ==="
+          uname -a
+          cat /etc/os-release 2>/dev/null || true
+          echo "=== ARCH ==="
+          uname -m
+          echo "=== RUNTIMES ==="
+          for cmd in git node npm npx python3 pip3 uv docker docker-compose chromium chromium-browser google-chrome; do
+            if command -v "$cmd" >/dev/null 2>&1; then
+              printf '%s: ' "$cmd"
+              "$cmd" --version 2>&1 | head -n 1
+            else
+              echo "$cmd: NOT FOUND"
+            fi
+          done
+          echo "=== DISK ==="
+          df -h . 2>/dev/null || true
+          echo "=== USER ==="
+          id
+          echo "=== END ==="
