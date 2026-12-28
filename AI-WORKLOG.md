@@ -24,6 +24,7 @@ AI-HANDOVER.md §6.0 と `guide-docs/external-ai-submission.md` に従う。
 
 | 日付 | 担当 | レーン | 対象 | 土台 | 状態 |
 |---|---|---|---|---|---|
+| 2026-12-28 | Muse | 実装 | 画像・詳細修正の端末間ずれ対策（events_images→imageUrl同期・アーカイブ控え24時間→60分・一覧行変化IDの詳細再取得・詳細オープン時個別再取得常時化）id11061シート画像は正しいAWARDフライヤーで差し戻しなし | v1312 | v1313公開手続き中。test 2200 passed/既知1、functional smoke manifest-stale+既知、stability既存17。実機未検証 |
 | 2026-12-28 | Muse | 実装 | PWAヘッダーstandalone非表示・ストアから専用ページ直接インストール導線復旧・特集ページPWA設定（special/curated.html） | v1305 | v1306公開・v1307で特集ごとの専用manifest明確化。test 2184 passed/既知1、stability既存17。実機未検証 |
 | 2026-12-28 | Muse | 実装 | タイムラインPWA起動遅延・ヘッダー残留修正（special/timeline.html・kgpanel=timeline先行表示・ストア枠） | v1304 | v1305公開手続き中。test 2179 passed/既知1、stability既存17。実機未検証 |
 | 2026-12-28 | Muse | 同期ガード・復旧 | 巻き戻りループ対策（reverse_sync収束検証・衝突シート優先・events_images保護/上限撤廃・loss guard保護置換拒否）＋id14090/5290/12673復旧 | v1302 / GAS 27d | 同期スクリプト側のみ、アプリ/GAS変更なし。合成テスト新規ALL PASS・既存7件ALL PASS（test_sync_timeoutは既存失敗）。復旧3件は外部AI提出00:26処理＋読み戻し済み。12681-12692/14105-14116正ID裁定・id12673/13824統合・base-versionは未了。実機未検証 |
