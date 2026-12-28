@@ -1524,7 +1524,7 @@
     keTimeLabelAutoFill(norm);
   });
   /* ---------- タイムテーブルの変更検知（未編集なら元の説明文を保持） ---------- */
-  var ttTouched = false, noteTouched = false, loadedEventId = '', dupArmKey = '', pastArmKey = '', keTbaKnown = true, keClosedKnown = true;
+  var ttTouched = false, noteTouched = false, loadedEventId = '', keLoadedBase = null, dupArmKey = '', pastArmKey = '', keTbaKnown = true, keClosedKnown = true;
   /* 終了時刻欄へタイムテーブルから自動入力した値（v1106）。欄の値がこれと
      同じ間だけ自動更新してよい。手入力・既存値・表示文由来の値は上書きしない */
   var keEndAutoValue = '';
@@ -2151,6 +2151,30 @@ function normalizeTimeLabel(s) {
     $('ke-next-title').value = ev.title || ''; $('ke-next-venue').value = ev.venue || '';
     $('ke-next-date').value = ''; $('ke-next-dateend').value = ''; $('ke-next-image').value = ''; $('ke-next-inherit').checked = false;
     loadedEventId = String(ev.id); ttTouched = false; noteTouched = false;
+    /* 編集開始時点の土台（競合判定用）。送信後にシート側でも同じ項目が
+       変わっていたら、古い送信で上書きしないための基準 */
+    keLoadedBase = (function(){
+      var pf = ev.performers;
+      if (Array.isArray(pf)) pf = pf.join('、');
+      var cats = ev.categories;
+      if (Array.isArray(cats)) cats = [ev.category || ''].concat(cats).filter(Boolean).join('、');
+      return {
+        title: ev.title || '', date: ev.date || '', dateEnd: ev.dateEnd || '',
+        timeLabel: ev.timeLabel || '', startMin: ev.startMin, endMin: ev.endMin,
+        venue: ev.venue || '', venueSpaceNote: ev.venueSpaceNote || ev.sheetVs || '',
+        area: ev.area || '', prefecture: ev.prefecture || '',
+        category: ev.category || '', categories: cats || '',
+        price: ev.price || '', performers: pf || '', performersNone: !!ev.performersNone,
+        description: ev.description || '',
+        appearingMembers: ev.appearingMembers || '', absentMembers: ev.absentMembers || '',
+        cancelledPerformers: ev.cancelledPerformers || '',
+        linkWeb: ev.linkWeb || '', linkTicket: ev.linkTicket || '', linkX: ev.linkX || '',
+        linkInstagram: ev.linkInstagram || '', linkEventPage: ev.linkEventPage || '',
+        organizerName: ev.organizerName || '', notes: ev.notes || '',
+        imageUrl: ev.imageUrl || '',
+        imageUrls: (ev.imageUrls && ev.imageUrls.length) ? ev.imageUrls.slice() : (ev.imageUrl ? [ev.imageUrl] : [])
+      };
+    })();
     var perfs = ev.performers;
     if (typeof perfs === 'string') perfs = perfs ? perfs.split(/[、,]/).map(function (s) { return s.trim(); }).filter(Boolean) : [];
     setLines('ke-performers', perfs || []);
@@ -2303,6 +2327,8 @@ function normalizeTimeLabel(s) {
         entryExtra.sendUncertain = !!window.__kgLastSend.uncertain;
       }
       if (!entryExtra.resultIds && prevEntry && prevEntry.resultIds) entryExtra.resultIds = prevEntry.resultIds;
+      if (prevEntry && prevEntry.baseEv) entryExtra.baseEv = prevEntry.baseEv;
+      else if (payload.kind === 'edit' && keLoadedBase && String(loadedEventId) === String(payload.targetId || '')) entryExtra.baseEv = keLoadedBase;
       if (prevEntry) { entryExtra.resendCount = prevEntry.resendCount || 0; entryExtra.lastResendAt = prevEntry.lastResendAt || 0; if (prevEntry.listHidden) { entryExtra.listHidden = true; entryExtra.listHiddenAt = prevEntry.listHiddenAt || 0; } }
       /* 同一送信・同一公演の反映待ちは1件に統合（連打・再送で多重表示しない） */
       if (payload.submissionId) list = list.filter(function (p) { return !(p.payload && p.payload.submissionId === payload.submissionId); });
@@ -2641,6 +2667,27 @@ function normalizeTimeLabel(s) {
       if (hitsVenue.length) warns.push('同じ日付・同じ会場の既存イベントがあります: ' + hitsVenue.slice(0, 5).map(function (c) { return '「' + c.title + '」(' + (c.venue || '会場未定') + '/ID ' + c.id + ')'; }).join('、') + '。別の公演であれば別件として登録できます。');
     }
     if (venueKeys.length && $('ke-venue').value.trim() && venueKeys.indexOf($('ke-venue').value.trim()) < 0) warns.push('会場が会場DBの正式キーと一致しません（表記ゆれの可能性があります）。');
+    /* 送信前の競合確認（2026-12-28）: 読み込み後に他AI・他端末が
+       シートを更新していたら、古いフォーム内容で上書きする前に知らせる */
+    if ($('ke-kind').value === 'edit' && keLoadedBase && loadedEventId
+        && window.KGEditorBridge && window.KGEditorBridge.fetchEventFresh) {
+      try {
+        var freshEv = await window.KGEditorBridge.fetchEventFresh(loadedEventId);
+        if (freshEv) {
+          var normC = function (x) { return String(x == null ? '' : x).replace(/[\s　]/g, ''); };
+          var normT = function (x) { return normC(x).replace(/OPEN|START|CLOSE|END|開場|開演|終演/gi, '').replace(/：/g, ':'); };
+          var changedFields = [];
+          [['title','タイトル'],['date','日付'],['venue','会場'],['price','料金'],
+           ['performers','出演者'],['description','詳細文'],['organizerName','主催者'],
+           ['linkWeb','公式リンク'],['linkTicket','チケットリンク'],['linkX','公式X'],
+           ['linkInstagram','公式Instagram'],['imageUrl','画像']].forEach(function (pair) {
+            if (normC(freshEv[pair[0]]) !== normC(keLoadedBase[pair[0]])) changedFields.push(pair[1]);
+          });
+          if (normT(freshEv.timeLabel) !== normT(keLoadedBase.timeLabel)) changedFields.push('時刻');
+          if (changedFields.length) warns.push('読み込み後にシート側で変更されています（' + changedFields.join('・') + '）。このまま保存すると、その新しい変更を上書きする可能性があります。内容を確認してから保存してください。');
+        }
+      } catch (_) {}
+    }
     var sig = [$('ke-kind').value, $('ke-target').value.trim(), title, date, $('ke-venue').value.trim()].join('|');
     if (confirmSig !== sig) {
       confirmSig = sig; pendingContinue = continueAfter; pendingSendMode = keSendModeWanted || (continueAfter ? 'continue' : 'send'); keSendModeWanted = '';
