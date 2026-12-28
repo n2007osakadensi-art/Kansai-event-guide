@@ -67,14 +67,16 @@
   window.kgUnsentParts=unsentParts;
   function syncPanelRender(){ var p=$('kg-sync-panel'); if(!p) return; p.hidden=!(member||user); syncAutoRender(); var el=$('kg-sync-last'); if(el){ var t=0; try{ t=Number(localStorage.getItem('kg_last_sync_v1')||0);  syncCloudRender(); }catch(e){} el.textContent = t? ('最終同期：'+fmtSyncTime(t)) : '最終同期：まだ同期されていません'; } var ee=$('kg-sync-err'); if(ee){ var le=null; try{ le=JSON.parse(localStorage.getItem('kg_last_cloud_err_v1')||'null'); }catch(_){} if(le && /一時停止中/.test(le.m||'') && !(typeof cloudBlocked==='function' && cloudBlocked())){ le=null; try{ localStorage.removeItem('kg_last_cloud_err_v1'); }catch(_){} } var up=unsentParts(); ee.textContent = ((le && le.m)? ('直近の同期エラー：'+le.m+'（'+fmtSyncTime(le.t)+'）') : '') + (up.length? ((le&&le.m)?' ／ ':'')+'未送信：'+up.join('・')+'（端末に保持中、復帰後に自動送信）' : ''); } }
   var syncCloudBusy=false;
-  async function syncCloudRender(){
+  async function syncCloudRender(forceFetch){
     var el=$('kg-sync-cloud'); if(!el) return;
     if(!(member&&memberReady) && !(user&&initialized)){ el.textContent=''; return; }
+    var dlgOpen=!!(dialog && (dialog.open || (dialog.hasAttribute && dialog.hasAttribute('open'))));
+    if(!dlgOpen && !forceFetch) return;
     if(syncCloudBusy) return; syncCloudBusy=true;
     try{
       var parts2=[], ud=null, upd=null;
       if(member&&memberReady){
-        try{ docCacheDrop('m:'+member.acct); }catch(_){}
+        if(forceFetch){ try{ docCacheDrop('m:'+member.acct); }catch(_){} }
         var d=await memberDoc(member.acct);
         if(d){ parts2.push('お気に入り '+((d.events||[]).length)+'件'); parts2.push('推し '+((d.artists||[]).length)+'件'); ud=d.userdata||null; upd=d.udUpdatedAt||d.updatedAt||null; }
       } else {
@@ -97,7 +99,7 @@
     finally{ syncCloudBusy=false; }
   }
   function inAppBrowser(){ var ua=navigator.userAgent||''; if(/Twitter|Line\/|Instagram|FBAN|FBAV|FB_IAB|; wv\)/.test(ua)) return true; if(/(iPhone|iPad|iPod)/.test(ua) && !/Safari/.test(ua)) return true; return false; }
-  function showModal() { syncPanelRender(); refreshBindBlock(); var wv=$('kg-webview-warn'); if(wv){ wv.hidden=!inAppBrowser(); var op=$('kg-webview-open'); if(op){ if(/Android/.test(navigator.userAgent||'')){ op.hidden=false; op.href='intent://'+location.host+location.pathname+'#Intent;scheme=https;end'; } else { op.hidden=true; } } } if(retryMemberBoot && !member){ try{ retryMemberBoot(); }catch(_){} } if (!dialog.open) { if (dialog.showModal) dialog.showModal(); else dialog.setAttribute('open',''); } }
+  function showModal() { if (!dialog.open) { if (dialog.showModal) dialog.showModal(); else dialog.setAttribute('open',''); } syncPanelRender(); refreshBindBlock(); var wv=$('kg-webview-warn'); if(wv){ wv.hidden=!inAppBrowser(); var op=$('kg-webview-open'); if(op){ if(/Android/.test(navigator.userAgent||'')){ op.hidden=false; op.href='intent://'+location.host+location.pathname+'#Intent;scheme=https;end'; } else { op.hidden=true; } } } if(retryMemberBoot && !member){ try{ retryMemberBoot(); }catch(_){} } }
   $('kg-account-open').onclick = showModal;
   $('kg-webview-copy').onclick=function(){ var u=location.href; if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(u).then(function(){ text('URLをコピーしました。通常のブラウザに貼って開いてください。'); }, function(){ text('コピーできませんでした。アドレスバーのURLをコピーしてください。'); }); } };
   $('kg-account-close').onclick = function () { if (dialog.close) dialog.close(); else dialog.removeAttribute('open'); };
@@ -360,9 +362,10 @@
     if(!SYNC_URL){ var e0=new Error('同期の接続先が未設定です'); e0.code='kg-no-endpoint'; throw e0; }
     // 入口側が混んでいる（ロック待ち）・一時的に遅い場合は、間隔をあけて
     // 最大3回まで試す。恒常的な失敗は最後のエラーをそのまま投げる。
+    // v1326: 多端末同時ロック競合時の再衝突を避けるためランダムジッターを付与
     var waits=[0, 3000, 8000, 15000], lastErr=null; // v1162: ロック混雑は未適用なので間隔をあけて再試行
     for(var ai=0; ai<waits.length; ai++){
-      if(waits[ai]) await new Promise(function(r){ setTimeout(r, waits[ai]); });
+      if(waits[ai]) await new Promise(function(r){ setTimeout(r, waits[ai] + Math.floor(Math.random()*1500)); });
       try {
         var p=(async function(){
           var res=await fetch(SYNC_URL, {method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify(body)});
@@ -402,7 +405,7 @@
      入口は全リクエスト直列＋ロックで1回が重いため、30秒以内の再読は
      通信せず、書き込みはキャッシュへも反映して整合を保つ */
   var docCache={};
-  function docCacheGet(key){ var c=docCache[key]; return (c && (Date.now()-c.at)<30000) ? c.value : undefined; }
+  function docCacheGet(key){ var c=docCache[key]; return (c && (Date.now()-c.at)<120000) ? c.value : undefined; }
   function docCachePut(key, v){ docCache[key]={value:v, at:Date.now()}; }
   function docCacheMerge(key, fields){ var c=docCache[key]; if(c && c.value && typeof c.value==='object'){ Object.keys(fields).forEach(function(k){ c.value[k]=fields[k]; }); c.at=Date.now(); } }
   function docCacheDrop(key){ delete docCache[key]; }

@@ -3,7 +3,7 @@
 別チャット・別AI（Muse／Arena等）でもここを読めば最新版と経緯が分かるよう維持する。
 作業のたびに「変更履歴」へ追記すること。秘密鍵・パスワードは記録しない。
 
-最終更新: 2026-12-28（Arena AI、v1325 こだわり検索全面刷新・Muse並行運用更新。詳細は変更履歴が正）
+最終更新: 2026-12-28（Arena AI、v1326 無料枠耐負荷・スケーラビリティ強化。詳細は変更履歴が正）
 正本の文書: 掲載ルール `docs/event-listing-rules.md`／ワークフロー（書き込み→反映→表示、画像を含む）`docs/workflow.md`／サイト設計の定義 `docs/site-design-rules.md`／引き継ぎ入口 `HANDOVER.md`
 
 ## サイトの目的と設計方針
@@ -3015,4 +3015,22 @@ v282検証で発覚: 範囲切替ハンドラ側に残っていた汎用の空�
   - **7小分類・37項目のこだわり条件（`KG_KODAWARI`）＋高速交差件数（`kgKodBits` / `kgKodCrossCounts`）**: 既存16キーを完全保持した上で、料金・割引（7）／チケット・入場（5）／特典会・体験・グルメ（5）／撮影・座席・観覧（4）／公演規模・形式（5）／会場・ロケーション（4）／時間帯・会期・配信・公式情報（7）の計37項目へ拡充。すべて掲載情報の明記のみで判定し、「当日券なし」「配信なし」「再入場不可」「座席なし」等の否定表現は除外。32bit×2ビットマスクにより都道府県・エリア・ジャンル・各こだわり条件の現在条件との動的交差件数を即時算出し、0件項目を薄表示化。
 - ドキュメント・引き継ぎ同期: `AGENTS.md`・`AI-HANDOVER.md`・`AI-WORKLOG.md`・`guide-docs/functional-smoke-manifest.json` および Arena AI向け自己完結指示ファイル `外部AI指示_ArenaAI_20261228d.md`（v1317〜v1325反映）を更新。
 - 検証: `bump_shell.py` で `v1324 → v1325` 採番、`prepublish_check.py` 実行（構文OK、全件読み込み完了検証14項目OK、可搬性検証6項目OK、`test_v592`: 2233 passed / 既知FAIL 1、`functional_smoke --no-run`: PASS、`stability_gate`: `addEventListener` 628→627・`renderCalls` 259→256・`innerHTML` 334維持・新規FAIL 0）。390pxスマホ実機・PWA実描画は未検証、GitHub公開反映はKota操作待ち。
+
+## v1326 (2026-12-28 Arena AI) 無料枠でのスケーラビリティ・耐障害性強化（機能・全掲載データ完全維持）
+- 依頼（Kota、2026-12-28）: 無料で行ける範囲（GitHub Pages / Googleスプレッドシート gviz / GAS / Firebase Spark無料枠 / Service Worker / Cache API・IndexedDB）で、機能やイベント情報を一切損なわずアクセス増・多アカウント利用への耐性を強化する。
+- 作業前4点実測（2026-12-28確認）: 公開URL `__kgShell='v1325'`・`main` HEAD `0094c853` 一致、本番シート `events` 数値ID行 13,253件・数値最大ID 14161・`外部AI入力` 本体3,855件（未処理0件・保留5件）・最新S列 `2026-12-28 11:25 JST`、本番GAS `kgDiag` `kg-core 2026-12-27d` 応答確認。また Cloud Firestore は `403 ACCESS_DENIED`（未有効化）のため `account-config.js` の `syncEndpoint`（GAS）主軸を維持、jsDelivr CDNは50MB超制限で `venues.json` / `data/` が403となるため不採用とし、`raw.githubusercontent.com`（全対象200・CORS許可を実測確認）を自動退避先に採用。
+- Googleスプレッドシート gviz 負荷・通信量削減（`index.html`）:
+  - **`loadProvisionalIntake` / `ciLoadList` のサーバー側 `tq` 絞り込み**: 全端末が起動・復帰ごとに `外部AI入力` 全量（約6.70MB）を受信していたボトルネックを、`select * where (A is null or A = '') and C is not null` 指定により約1.9KB（**-99.97%**）へ削減。一括取り込み履歴も `R = 'スマホ一括取り込み'` に限定（管理者の「承認待ち」行番号操作用読込は無変更）。
+  - **`kgFetchDetailsForIds` 600件正規表現一括照会＋ジッター**: `events_details` の分割照会を従来250件 `A = '...' or ...` から、標準ID時は600件 `select * where A matches '^(id1|...|id600)$'`（URL長約3.9KB・実測200 OK）へ拡大しリクエスト数を約58%削減（特殊文字ID混在時は従来の `or` 式へ自動フォールバック）。`kgFetchTq` 再試行待機にランダムジッターを付与。
+  - **補助マスタの端末内 Cache API 保持（`kgAuxCacheGet` / `kgAuxCachePut`）**: `venues`（2.48MB）・`検索辞書`（875KB）・`organizers`（298KB）・`artists`（169KB）・`readings`（37KB）を30分、`events_images`（357KB）を4分端末内Cache APIに保持。自分の編集保存後5分間（`kgAfterOwnSave` → `window.__kgAuxForceUntil`）および手動強制更新・引っ張って更新（`tlDoRefresh`）時はキャッシュを即時バイパスして最新シートから取得。
+  - **`集計管理` タブの管理者限定読込**: 一般閲覧時には表示されない `loadAdminStats` を `kg_admin_mode_v1==="1"` 時のみ取得＋管理表示描画時の遅延読込に変更。
+- GAS 同時実行枠（30枠）・日次クォータ保護（`index.html` / `account.js` / 任意適用 `kg-core-2026-12-28b.gs`・`account-sync/Code.gs`）:
+  - **`nowget` の15秒GASスリープ抑止＆周期最適化**: 接続先がGAS（`script.google.com`）の場合は `wait:25000` を送らず即時 `CacheService` 応答させ（1リクエスト占有15秒→約0.3秒）、当日・進行中公演・管理/マイTT表示中は4秒周期、当日外の詳細モーダルは初回即時＋60秒周期（別イベントを開いた瞬間は即時リセット）に制御。将来 Cloudflare Worker（`*.workers.dev`）へ切り替えた場合は自動で高速ロングポーリングが有効化される構造を維持。`ttctlget` も8秒/60秒の最小間隔制御を追加。
+  - **`kgPendAutoPollNeeded` による待機閲覧者の背景 `pendget` 停止**: 未反映編集が0件の一般ログイン閲覧者による60秒周期・前面復帰ごとの自動 `pendget` を停止（`#pendSheet` を開いた時・編集送信時は従来どおり即時同期、管理者は未反映0件時180秒周期）。
+  - **`account.js` 同期通信の最適化**: アカウント画面が閉じている間の裏 `syncCloudRender` による `docCacheDrop`＋`kvGet` 再取得を廃止、`docCacheGet` TTLを30秒→120秒へ延長（書き込み時は即時キャッシュ更新維持）、ロック混雑時の再試行待機にランダムジッターを追加。
+  - **任意適用GAS `kg-core-2026-12-28b.gs`（28a土台）＆ `account-sync/Code.gs`**: `CacheService.getScriptCache()` による `kv` 値キャッシュ（90KB以下・6時間・`setVal_`/`del` 連動更新）で `pendget`/`storeget`/`kvGet` ヒット時の `SpreadsheetApp` 呼び出しをゼロ化、`findRow_` 行番号キャッシュで大アカウント時のO(N)全行走査を解消、`verifyGoogleUser_` にSHA-256鍵＋JWT `exp` 連動の最大5分キャッシュを導入し `UrlFetchApp`（無料枠2万回/日上限）消費を大幅削減。Webアプリ（v1326）単体でも現行本番GAS `27d` のまま即動作する後方互換設計。
+- PWA Service Worker 配信耐性強化（`pwa-worker.js`）:
+  - `assets/*.json` の裏再検証に15分クールダウン（`assetsRevalAt`）を追加し、GitHub Pagesの `429`/`5xx`・通信失敗時は `/assets/*.json`・`/data/*.json`・同一オリジン `/images/*` を `raw.githubusercontent.com` へ自動フェイルオーバー（`DATA_SHARD_CACHE` バックアップ併用）。`IMG_CACHE` 保持上限を500→800件に拡大。
+- 検証: `bump_shell.py` で `v1325 → v1326` 採番、`prepublish_check.py` 実行（構文OK、全件読み込み完了検証14項目OK、可搬性検証6項目OK、`test_v592`: 2240 passed / 既知FAIL 1・新規FAIL 0、`functional_smoke`: 新規FAIL 0、`stability_gate`: `fetch:24`・`setInterval:34` 含む全カウント維持・新規FAIL 0）。390pxスマホ実機・PWA実描画は未検証、GitHub公開反映および任意GAS `28b.gs` 更新はKota操作待ち。
+
 

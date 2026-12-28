@@ -33,9 +33,8 @@ function doPost(e) {
     // 自分のタブだけを公開・取り消しできる個別操作（storepub/storeunpub）と、
     // フォロー登録（storefollow）を追加した。通常の鍵チェックとは別系統で処理する
     if (op === 'storeget') {
-      var sh0 = sheet_();
-      var sv = getVal_(sh0, findRow_(sh0, STORE_KEY));
-      var fv0 = getVal_(sh0, findRow_(sh0, STORE_FOLLOWS_KEY));
+      var sv = kvReadCached_(STORE_KEY);
+      var fv0 = kvReadCached_(STORE_FOLLOWS_KEY);
       var fcounts = {};
       if (fv0 && typeof fv0 === 'object') {
         Object.keys(fv0).forEach(function(k) { if (fv0[k] && fv0[k].length) fcounts[k] = fv0[k].length; });
@@ -122,9 +121,8 @@ function doPost(e) {
     // 鍵チェック（g: はトークン検証＝外部通信を含む）はロックの外で先に行う
     checkKey_(req, key);
     if (op === 'get') {
-      // 読み取りはロックなし（書き込みと競合しても行単位の読みで足りる）
-      var sh = sheet_();
-      var v = getVal_(sh, findRow_(sh, key));
+      // 読み取りはロックなし・CacheService優先（ヒット時はSpreadsheetAppゼロ回）
+      var v = kvReadCached_(key);
       return json_({ ok: true, found: v !== null, value: v });
     }
     var lock = LockService.getScriptLock();
@@ -179,12 +177,65 @@ function sheet_() {
   return sh;
 }
 
+var KV_CACHE_MAX_LEN = 90000;
+var KV_CACHE_TTL_SEC = 21600;
+function kvCacheKey_(prefix, key) {
+  return prefix + sha256hex_(String(key || '')).slice(0, 32);
+}
+function kvRowGen_() {
+  try { return CacheService.getScriptCache().get('kg_kvr_gen') || '0'; } catch (e) { return '0'; }
+}
+function kvRowGenBump_() {
+  try { CacheService.getScriptCache().put('kg_kvr_gen', String(Date.now()), KV_CACHE_TTL_SEC); } catch (e) {}
+}
+function kvValCacheGet_(key) {
+  try {
+    var raw = CacheService.getScriptCache().get(kvCacheKey_('kg_kv_v1:', key));
+    if (raw === null || raw === undefined) return undefined;
+    if (raw === '__NULL__') return null;
+    return JSON.parse(raw);
+  } catch (e) { return undefined; }
+}
+function kvValCachePutStr_(key, jsonStr) {
+  try {
+    var ck = kvCacheKey_('kg_kv_v1:', key);
+    var sc = CacheService.getScriptCache();
+    if (jsonStr === null) { sc.put(ck, '__NULL__', 600); return; }
+    if (jsonStr.length <= KV_CACHE_MAX_LEN) sc.put(ck, jsonStr, KV_CACHE_TTL_SEC);
+    else sc.remove(ck);
+  } catch (e) {}
+}
+function kvValCacheDrop_(key) {
+  try { CacheService.getScriptCache().remove(kvCacheKey_('kg_kv_v1:', key)); } catch (e) {}
+}
+function kvReadCached_(key) {
+  var hit = kvValCacheGet_(key);
+  if (hit !== undefined) return hit;
+  var sh = sheet_();
+  var row = findRow_(sh, key);
+  var v = getVal_(sh, row);
+  try { kvValCachePutStr_(key, v === null ? null : JSON.stringify(v)); } catch (e) {}
+  return v;
+}
+
 function findRow_(sh, key) {
   var last = sh.getLastRow();
   if (last < 2) return -1;
+  var gen = kvRowGen_();
+  var rck = kvCacheKey_('kg_kvr_' + gen + ':', key);
+  try {
+    var rCached = Number(CacheService.getScriptCache().get(rck) || 0);
+    if (rCached >= 2 && rCached <= last) {
+      if (sh.getRange(rCached, 1).getValue() === key) return rCached;
+    }
+  } catch (eR) {}
   var keys = sh.getRange(2, 1, last - 1, 1).getValues();
   for (var i = 0; i < keys.length; i++) {
-    if (keys[i][0] === key) return i + 2;
+    if (keys[i][0] === key) {
+      var foundRow = i + 2;
+      try { CacheService.getScriptCache().put(rck, String(foundRow), KV_CACHE_TTL_SEC); } catch (eP) {}
+      return foundRow;
+    }
   }
   return -1;
 }
@@ -224,6 +275,7 @@ function setVal_(sh, row, key, obj) {
     var arr = [key, pieces[0], ts];
     for (var j = 1; j < pieces.length; j++) arr.push(pieces[j]);
     sh.appendRow(arr);
+    try { CacheService.getScriptCache().put(kvCacheKey_('kg_kvr_' + kvRowGen_() + ':', key), String(sh.getLastRow()), KV_CACHE_TTL_SEC); } catch (eA) {}
   } else {
     // 行全体を書き直し、縮んだ場合の残骸セルも空で消す
     var width = Math.max(sh.getMaxColumns(), needCols);
@@ -233,6 +285,7 @@ function setVal_(sh, row, key, obj) {
     for (var m = 1; m < pieces.length; m++) out[m + 2] = pieces[m];
     sh.getRange(row, 1, 1, width).setValues([out]);
   }
+  kvValCachePutStr_(key, s);
 }
 
 function sha256hex_(text) {
@@ -253,8 +306,34 @@ function verifyGoogleToken_(token) {
   return u ? u.uid : null;
 }
 
+// JWTのexpクレームから安全なキャッシュ秒数（最大300秒・失効15秒前まで）を算出
+function jwtCacheTtlSec_(token) {
+  try {
+    var parts = String(token || '').split('.');
+    if (parts.length >= 2) {
+      var dec = Utilities.newBlob(Utilities.base64DecodeWebSafe(parts[1])).getDataAsString('UTF-8');
+      var pl = JSON.parse(dec);
+      if (pl && pl.exp) {
+        var rem = Math.floor(Number(pl.exp) - (Date.now() / 1000) - 15);
+        if (rem <= 0) return 0;
+        return Math.min(300, rem);
+      }
+    }
+  } catch (e) {}
+  return 240;
+}
+
 // トークンを検証し、uid とメールアドレスを返す（storeset の管理者照合用）
 function verifyGoogleUser_(token) {
+  var tokKey = kvCacheKey_('kg_idtok_v1:', token);
+  try {
+    var cachedTok = CacheService.getScriptCache().get(tokKey);
+    if (cachedTok) {
+      var parsedTok = JSON.parse(cachedTok);
+      if (parsedTok && parsedTok.uid) return parsedTok;
+    }
+  } catch (eC) {}
+  var verified = null;
   try {
     var resp = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_API_KEY, {
       method: 'post',
@@ -264,16 +343,25 @@ function verifyGoogleUser_(token) {
     });
     if (resp.getResponseCode() === 200) {
       var body = JSON.parse(resp.getContentText());
-      if (body.users && body.users.length && body.users[0].localId) return { uid: String(body.users[0].localId), email: String(body.users[0].email || '') };
+      if (body.users && body.users.length && body.users[0].localId) verified = { uid: String(body.users[0].localId), email: String(body.users[0].email || '') };
     }
   } catch (e) { /* 予備経路へ */ }
-  try {
-    var r2 = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(token), { muteHttpExceptions: true });
-    if (r2.getResponseCode() === 200) {
-      var claims = JSON.parse(r2.getContentText());
-      if (claims.aud === PROJECT_ID && claims.sub) return { uid: String(claims.sub), email: String(claims.email || '') };
+  if (!verified) {
+    try {
+      var r2 = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(token), { muteHttpExceptions: true });
+      if (r2.getResponseCode() === 200) {
+        var claims = JSON.parse(r2.getContentText());
+        if (claims.aud === PROJECT_ID && claims.sub) verified = { uid: String(claims.sub), email: String(claims.email || '') };
+      }
+    } catch (e2) { /* 検証失敗として扱う */ }
+  }
+  if (verified) {
+    var ttl = jwtCacheTtlSec_(token);
+    if (ttl > 0) {
+      try { CacheService.getScriptCache().put(tokKey, JSON.stringify(verified), ttl); } catch (eP) {}
     }
-  } catch (e2) { /* 検証失敗として扱う */ }
+    return verified;
+  }
   return null;
 }
 
@@ -307,7 +395,11 @@ function handleWrite_(req, key) {
     return { ok: true };
   }
   if (op === 'del') {
-    if (row > 0) sh.deleteRow(row);
+    if (row > 0) {
+      sh.deleteRow(row);
+      kvRowGenBump_();
+    }
+    kvValCacheDrop_(key);
     return { ok: true };
   }
   if (op === 'favops') {

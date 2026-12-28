@@ -6,7 +6,7 @@
 詳細は AI-HANDOVER.md、運用の正本は `OPERATIONS.md`、掲載ルールは
 `guide-docs/external-ai-submission.md` ほか guide-docs/ 配下。
 
-最終更新: 2026-12-28（v1325作成時点・公開版 v1324 / GAS kg-core 2026-12-27d・デプロイ158・12ファイル）
+最終更新: 2026-12-28（v1326作成時点・公開版 v1325 `0094c853` / GAS本番 kg-core 2026-12-27d・デプロイ158・12ファイル、控え最新 28b）
 
 ## 読む順序（新しいチャット・新しいAIはここから）
 

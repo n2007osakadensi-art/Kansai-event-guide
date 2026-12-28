@@ -10,7 +10,7 @@
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v1325';
+var CACHE_NAME=CACHE_PREFIX+'v1327';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
@@ -40,14 +40,27 @@ var SHELL_FILES=[
    sheet-sources.json だけは月別ソースの有効/無効が掲載範囲に直結する
    ため対象外とし、従来どおりネットワーク優先で取る */
 var ASSETS_CACHE='kg-event-guide-assets-v1';
+var DATA_SHARD_CACHE='kg-event-guide-shards-v1';
+var RAW_GH_BASE='https://raw.githubusercontent.com/n2007osakadensi-art/Kansai-event-guide/main/';
+var assetsRevalAt={};
 function isAssetsJson(url){
   return url.origin===self.location.origin&&
     url.pathname.indexOf('/assets/')>=0&&
     url.pathname.endsWith('.json')&&
     !url.pathname.endsWith('/sheet-sources.json');
 }
+function isDataShardJson(url){
+  return url.origin===self.location.origin&&
+    url.pathname.indexOf('/data/')>=0&&
+    url.pathname.endsWith('.json');
+}
 var SCOPE_URL=new URL(self.registration.scope);
 function absolute(path){return new URL(path,SCOPE_URL).href;}
+function rawMirroredUrl(url){
+  var sp=SCOPE_URL.pathname||'/';
+  var rel=url.pathname.indexOf(sp)===0?url.pathname.slice(sp.length):url.pathname.replace(/^\/+/,'');
+  return RAW_GH_BASE+rel;
+}
 function isAppApi(url){return url.origin===self.location.origin&&url.pathname.indexOf('/api/')===0;}
 function isShellRequest(request,url){
   return request.mode==='navigate'||
@@ -148,8 +161,8 @@ function trimImgCache(cache){
   imgTrimLast=now;
   imgTrimBusy=true;
   cache.keys().then(function(keys){
-    if(keys.length>500){
-      var extra=keys.slice(0,keys.length-450);
+    if(keys.length>800){
+      var extra=keys.slice(0,keys.length-720);
       return Promise.all(extra.map(function(k){return cache.delete(k);}));
     }
   }).catch(function(){}).then(function(){ imgTrimBusy=false; });
@@ -252,6 +265,9 @@ self.addEventListener('fetch',function(event){
       }
       try{
         var resp=await fetch(request);
+        if(isSameOriginEventImage&&(!resp||(resp.status===429||resp.status>=500))){
+          try{ var rAltImg=await fetch(rawMirroredUrl(url),{mode:'cors'}); if(isCacheableImage(rAltImg)) resp=rAltImg; }catch(ignoreAlt){}
+        }
         if(!isSameOriginEventImage) imgHostNote(url.hostname, isCacheableImage(resp)||(resp.status!==403&&resp.status!==404));
         /* v1237 安定性: opaque応答はエラー頁の可能性があるため保存しない。
            保存すると壊れた画像がキャッシュに残り続け、読み込み不良が
@@ -266,6 +282,16 @@ self.addEventListener('fetch',function(event){
         }
         return resp;
       }catch(e){
+        if(isSameOriginEventImage){
+          try{
+            var rAltImg2=await fetch(rawMirroredUrl(url),{mode:'cors'});
+            if(isCacheableImage(rAltImg2)){
+              var imgClone2=rAltImg2.clone();
+              event.waitUntil((async function(){ try{ await cache.put(cacheKey,imgClone2); trimImgCache(cache); }catch(ignore){} })());
+              return rAltImg2;
+            }
+          }catch(ignoreAlt2){}
+        }
         return new Response('',{status:503,statusText:'Offline'});
       }
     })());
@@ -277,16 +303,67 @@ self.addEventListener('fetch',function(event){
       var cache=await caches.open(ASSETS_CACHE);
       var hit=await cache.match(key);
       if(!hit) hit=await caches.match(key,{ignoreSearch:true});
-      var reval=(async function(){
+      /* v1326耐負荷対策: 保存済みがある場合の裏再検証は15分クールダウンを設け、
+         GitHub Pagesの429/5xxや通信障害時はraw.githubusercontent.comへ自動退避する */
+      var skipReval=!!(hit && assetsRevalAt[key] && (Date.now()-assetsRevalAt[key]<15*60*1000));
+      var reval=skipReval?Promise.resolve(null):(async function(){
+        assetsRevalAt[key]=Date.now();
         try{
           var r=await fetch(new Request(key,{cache:'no-cache',credentials:'same-origin'}));
-          if(r&&r.ok&&r.type==='basic'){ try{ await cache.put(key,r.clone()); }catch(ignore){} }
+          if(!r||(!r.ok&&(r.status===429||r.status>=500))){
+            try{ var rAlt=await fetch(rawMirroredUrl(url),{mode:'cors',cache:'no-cache'}); if(rAlt&&rAlt.ok) r=rAlt; }catch(ignoreAlt){}
+          }
+          if(r&&r.ok&&(r.type==='basic'||r.type==='cors')){ try{ await cache.put(key,r.clone()); }catch(ignore){} }
           return r;
-        }catch(e){ return null; }
+        }catch(e){
+          try{
+            var rAlt2=await fetch(rawMirroredUrl(url),{mode:'cors',cache:'no-cache'});
+            if(rAlt2&&rAlt2.ok&&(rAlt2.type==='basic'||rAlt2.type==='cors')){ try{ await cache.put(key,rAlt2.clone()); }catch(ignore){} return rAlt2; }
+          }catch(ignoreAlt2){}
+          return null;
+        }
       })();
       if(hit){ event.waitUntil(reval); return hit; }
       var resp=await reval;
       return resp||new Response('',{status:503,statusText:'Offline'});
+    })());
+    return;
+  }
+  if(isDataShardJson(url)){
+    event.respondWith((async function(){
+      var shardKey=url.origin+url.pathname;
+      try{
+        var sr=await fetch(request);
+        if(sr&&sr.ok){
+          var srClone=sr.clone();
+          event.waitUntil((async function(){ try{ var sc=await caches.open(DATA_SHARD_CACHE); await sc.put(shardKey,srClone); }catch(ignore){} })());
+          return sr;
+        }
+        if(sr&&(sr.status===429||sr.status>=500)){
+          try{
+            var srAlt=await fetch(rawMirroredUrl(url),{mode:'cors',cache:'no-cache'});
+            if(srAlt&&srAlt.ok){
+              var srAltClone=srAlt.clone();
+              event.waitUntil((async function(){ try{ var sc2=await caches.open(DATA_SHARD_CACHE); await sc2.put(shardKey,srAltClone); }catch(ignore){} })());
+              return srAlt;
+            }
+          }catch(ignoreSrAlt){}
+          var scHit=await caches.open(DATA_SHARD_CACHE).then(function(c){return c.match(shardKey);});
+          if(scHit) return scHit;
+        }
+        return sr;
+      }catch(e){
+        try{
+          var srAlt2=await fetch(rawMirroredUrl(url),{mode:'cors',cache:'no-cache'});
+          if(srAlt2&&srAlt2.ok){
+            var srAltClone2=srAlt2.clone();
+            event.waitUntil((async function(){ try{ var sc3=await caches.open(DATA_SHARD_CACHE); await sc3.put(shardKey,srAltClone2); }catch(ignore){} })());
+            return srAlt2;
+          }
+        }catch(ignoreSrAlt2){}
+        var scHit2=await caches.open(DATA_SHARD_CACHE).then(function(c){return c.match(shardKey);}).catch(function(){return null;});
+        return scHit2||new Response('',{status:503,statusText:'Offline'});
+      }
     })());
     return;
   }
