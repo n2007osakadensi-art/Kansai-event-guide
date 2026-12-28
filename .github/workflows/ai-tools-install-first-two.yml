@@ -1,0 +1,100 @@
+name: AI tools install first two
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Install on the selected connected AI environment"
+        required: true
+        type: choice
+        options:
+          - muse
+          - arena
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: Install Chrome DevTools MCP and Lightpanda on ${{ inputs.target }}
+    runs-on: [self-hosted, linux, "${{ inputs.target }}"]
+    timeout-minutes: 20
+    env:
+      LIGHTPANDA_DISABLE_TELEMETRY: "true"
+      CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS: "1"
+      CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS: "1"
+    steps:
+      - name: Verify prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v node >/dev/null
+          command -v npm >/dev/null
+          command -v curl >/dev/null
+          command -v jq >/dev/null
+          command -v sha256sum >/dev/null
+          node -e 'const major=Number(process.versions.node.split(".")[0]); if (major < 20) process.exit(1); console.log("Node", process.version)'
+          if command -v google-chrome >/dev/null; then
+            google-chrome --version
+          elif command -v google-chrome-stable >/dev/null; then
+            google-chrome-stable --version
+          else
+            echo "::error::Google Chrome Stable is required. Chromium alone is not the official supported browser."
+            exit 1
+          fi
+          npm ping --fetch-retries=0 --fetch-timeout=15000
+          curl -fsSI --max-time 15 https://pkg.lightpanda.io/install.sh >/dev/null
+
+      - name: Install Chrome DevTools MCP without root
+        shell: bash
+        run: |
+          set -euo pipefail
+          NPM_PREFIX="$HOME/.local/npm"
+          mkdir -p "$NPM_PREFIX"
+          npm config set prefix "$NPM_PREFIX"
+          echo "$NPM_PREFIX/bin" >> "$GITHUB_PATH"
+          export PATH="$NPM_PREFIX/bin:$PATH"
+          npm install --global chrome-devtools-mcp@latest
+          chrome-devtools --help >/dev/null
+          echo "Chrome DevTools MCP package: $(npm list --global chrome-devtools-mcp --depth=0)"
+
+      - name: Smoke-test Chrome DevTools MCP
+        shell: bash
+        run: |
+          set -euo pipefail
+          NPM_PREFIX="$HOME/.local/npm"
+          export PATH="$NPM_PREFIX/bin:$PATH"
+          chrome-devtools start --headless --isolated --no-usage-statistics --no-performance-crux
+          trap 'chrome-devtools stop >/dev/null 2>&1 || true' EXIT
+          chrome-devtools status
+          chrome-devtools list_pages
+
+      - name: Install Lightpanda
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL https://pkg.lightpanda.io/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          test -x "$HOME/.local/bin/lightpanda"
+          lightpanda version
+
+      - name: Smoke-test Lightpanda page fetch
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/bin:$PATH"
+          timeout 60s lightpanda fetch https://example.com
+
+      - name: Write installation summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## AI tools install: first two"
+            echo "- Target: ${{ inputs.target }}"
+            echo "- Chrome DevTools MCP: see install and smoke-test steps above"
+            echo "- Lightpanda: see install and page-fetch smoke-test steps above"
+            echo "- This workflow installs on the selected self-hosted runner only."
+            echo "- MCP host configuration is intentionally not overwritten; it must be registered and tested separately."
+          } >> "$GITHUB_STEP_SUMMARY"
