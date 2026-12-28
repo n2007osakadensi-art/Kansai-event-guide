@@ -3593,7 +3593,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1315';
+  window.__kgShell='v1316';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -16105,6 +16105,43 @@ function renderOshiBar(){
 
 /* ---------- 一覧の分割表示（スマホで数千件を一度に描画しない） ---------- */
 var PAGE_SIZE=48, gridShown=0, currentList=[];
+/* 「もっと見る」で開いた件数の保持（2026-12-28 Kota報告）:
+   補助データ到着・段階読み込み・定期再取得・検索欄のblur等で
+   render() が裏で走るたび renderGrid が gridShown を48件へ戻し、
+   開いた分が一瞬で閉じて見えていた。検索・絞り込み条件が同じ間の
+   再描画では開いた件数（kgGridWanted）を保持し、条件が変わった
+   ときだけ48件へ戻す。データ側の増減（新着・段階到着）では戻さない */
+var kgGridWanted=PAGE_SIZE, kgGridCondSig=null;
+function kgGridCondSignature(){
+  try{
+    var setSig=function(set){ return Array.from(set||[]).sort().join("\u0001"); };
+    return [view, query, exactTarget? exactTarget.kind+":"+exactTarget.value : "",
+      (typeof tagFilter!=="undefined"? tagFilter : ""), activeCat, searchScopeValue,
+      periodPreset, dateFrom, dateTo, sortMode, showEnded, hideLong,
+      imgOnly, ticketOnly, ongoingOnly, cancelOnly, webOnly, xOnly, igOnly,
+      descOnly, favOnly, wantOnly, intOnly, oshiOnly, noExtras, maxPrice,
+      oshiFocus||"", xmasSub,
+      (typeof listPreset!=="undefined"? listPreset||"" : ""),
+      (typeof activeListId!=="undefined"? activeListId||"" : ""),
+      (typeof genreKey!=="undefined"? genreKey : ""),
+      (typeof genreMonth!=="undefined"? genreMonth : ""),
+      (typeof themeKey!=="undefined"? themeKey : ""),
+      kgListStyle(),
+      (typeof prefs!=="undefined" && prefs? (prefs.periodStyle||"")+"|"+(prefs.partStyle||"") : ""),
+      window.__kgTimeFrom==null? "" : window.__kgTimeFrom,
+      window.__kgTimeTo==null? "" : window.__kgTimeTo,
+      JSON.stringify(window.__kgFilters||{}),
+      setSig(selPrefs), setSig(selAreas), setSig(selVenues), setSig(selPerfs),
+      setSig(selPrices), setSig(selThemes), setSig(selDows), setSig(selTimeBands),
+      setSig(selDurations), setSig(selOrganizers), setSig(selCats), setSig(selVenueGenres)
+    ].join("\u0002");
+  }catch(e){ return null; }
+}
+/* 保持再描画の分割埋め中に利用者が自分でスクロールしたら、
+   スクロール位置の復元はしない（引っ張り戻し防止） */
+["wheel","touchstart"].forEach(function(t){
+  window.addEventListener(t, function(){ if(kgGridPending) kgGridPending.userMoved=true; }, {passive:true});
+});
 /* ---------- 今夜の入口・エリア別表示（v1101） ----------
    今日／明日／週末のクイック入口、件数付きカレンダー帯・エリアチップ、
    エリア別グルーピング、最寄り駅徒歩分、まもなくバッジ。
@@ -16561,7 +16598,11 @@ function renderGrid(){
     updateMore();
     return;
   }
-  gridShown=Math.min(PAGE_SIZE, currentList.length);
+  var _kgSig=kgGridCondSignature();
+  var _kgKeep=(_kgSig!==null && _kgSig===kgGridCondSig && kgGridWanted>PAGE_SIZE);
+  if(!_kgKeep) kgGridWanted=PAGE_SIZE;
+  kgGridCondSig=_kgSig;
+  gridShown=Math.min(Math.max(PAGE_SIZE, kgGridWanted), currentList.length);
   /* 軽量化 v1116: カード48件（画像つき）を一度に描くとタブ切替・検索の
      たびに固まる。先頭24件だけ即時描画し、残りはアイドル時に足す。
      表示件数（gridShown）・順序・「もっと見る」の扱いは従来通りで、
@@ -16574,14 +16615,29 @@ function renderGrid(){
   updateMore();
   kgGridPending=null;
   if(firstN<gridShown){
-    var pend={list:currentList, from:firstN, to:gridShown, rows:rowsMode, token:++kgGridSeq};
+    /* 保持再描画では一覧の高さが一時的に縮んでスクロール位置が
+       上へ飛ぶため、埋め終わったら元の位置へ戻す（自分で
+       スクロールした場合は戻さない）。埋めは48件ずつ分割し、
+       開いた件数が多いときも一度に固まらないようにする */
+    var pend={list:currentList, from:firstN, to:gridShown, rows:rowsMode, token:++kgGridSeq,
+      sy:_kgKeep? (window.scrollY||0) : 0, userMoved:false};
     kgGridPending=pend;
     var fillRest=function(){
       if(kgGridPending!==pend) return;
-      kgGridPending=null;
-      if(currentList!==pend.list) return;
-      els.grid.insertAdjacentHTML("beforeend", pend.rows? gridChunkRowsHTML(pend.from, pend.to) : gridChunkHTML(pend.from, pend.to));
+      if(currentList!==pend.list){ kgGridPending=null; return; }
+      var nxt=Math.min(pend.from+PAGE_SIZE, pend.to);
+      els.grid.insertAdjacentHTML("beforeend", pend.rows? gridChunkRowsHTML(pend.from, nxt) : gridChunkHTML(pend.from, nxt));
       if(!pend.rows) wireCardImages(els.grid);
+      pend.from=nxt;
+      if(pend.from<pend.to){
+        if(window.requestIdleCallback) requestIdleCallback(fillRest, {timeout:250});
+        else setTimeout(fillRest, 30);
+        return;
+      }
+      kgGridPending=null;
+      if(pend.sy>0 && !pend.userMoved && (window.scrollY||0)<pend.sy){
+        window.scrollTo(0, pend.sy);
+      }
     };
     if(window.requestIdleCallback) requestIdleCallback(fillRest, {timeout:250});
     else setTimeout(fillRest, 30);
@@ -35254,6 +35310,7 @@ els.moreBtn.addEventListener("click", function(){
   var start=gridShown;
   gridShown=Math.min(gridShown+PAGE_SIZE, currentList.length);
   if(gridShown<=start) return;
+  kgGridWanted=gridShown; /* 裏の再描画で閉じないよう開いた件数を覚える */
   if(kgListStyle()==="rows"){ els.grid.insertAdjacentHTML("beforeend", gridChunkRowsHTML(start, gridShown)); updateMore(); return; }
   els.grid.insertAdjacentHTML("beforeend", gridChunkHTML(start, gridShown));
   wireCardImages(els.grid);
@@ -46525,8 +46582,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1315"></script>
-<script src="editor-config.js?v=1315"></script>
+<script src="account.js?v=1316"></script>
+<script src="editor-config.js?v=1316"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -46572,10 +46629,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1315"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1316"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1315"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1316"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
