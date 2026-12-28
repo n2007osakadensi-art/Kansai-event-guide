@@ -5244,7 +5244,16 @@ function normalizeTimeLabel(s) {
     }
     return '';
   }
-  function keIsTicketUrl(u) {
+  /* 一覧・検索・アーティスト/会場ページ・トップはその公演の販売ページではない
+     （2026-12-29 チケット差し違え対策）。候補抽出・連鎖取得で共通判定。 */
+  function keTicketLinkIssue(u) {
+    u = String(u || '').trim();
+    if (!/^https?:\/\//i.test(u)) return 'URL形式ではありません';
+    if (/tiget\.net\/events(\?|\/?$)|livepocket\.jp\/(event\/search|p\/)|ticketdive\.com\/(artist|venue)\/|eplus\.jp\/sf\/(venue|word|play|genre|area)|ticket\.fany\.lol\/?$|ticket\.fany\.lol\/(search|ngk|morinomiya|manzaigekijyo)|ticket\.bleague\.jp\/?$|ticket-v\.jp\/teams|jleague-ticket\.jp\/we\/club/i.test(u))
+      return '一覧・検索・アーティスト/会場ページ・トップのURLです（その公演の販売ページではありません）';
+    return '';
+  }
+  function keIsTicketUrl(u) { if (keTicketLinkIssue(u)) return false;
     return !!keTicketPlatformLabel(u) || /ticketboard|fanmily|stageplus/i.test(String(u || ''));
   }
   function keFormatTicketEntry(u) {
@@ -5882,7 +5891,7 @@ function normalizeTimeLabel(s) {
     extraLinks.forEach(function (u) {
       u = String(u || '').replace(/[、。,，.)）\]】〉>]+$/, '');
       if (/^https?:\/\//.test(u) && u !== url && !/^https?:\/\/(t\.co|x\.com|twitter\.com|instagram\.com|fb\.com|facebook\.com)\//i.test(u)) {
-        if ((typeof kgIsTicketUrl === 'function' && kgIsTicketUrl(u)) || keIsTicketUrl(u)) {
+        if (((typeof kgIsTicketUrl === 'function' && kgIsTicketUrl(u)) || keIsTicketUrl(u)) && !keTicketLinkIssue(u)) {
           if (!have['linkTicket'] && !ticketSeen[u]) { ticketSeen[u] = 1; addCand(mkCand('linkTicket', 'チケットURL（リンク先）', u, {}, 'ke-ticket', 'リンク先')); }
         } else if (!webCand && !have['linkWeb']) webCand = u;
       }
