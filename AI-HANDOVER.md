@@ -4,7 +4,7 @@ Arena AI・Muse・Gemini・その他GitHubが触れるAIエージェントが、
 同じリポジトリを同時に更新しても壊れないための手順書。
 入口は `AGENTS.md`。ここは詳細版。
 
-最終更新: 2026-12-27（公開 v1296 / GAS kg-core 2026-12-27d・デプロイ158・12ファイル 時点）
+最終更新: 2026-12-28（v1325作成時点・公開版 v1324 / GAS kg-core 2026-12-27d・デプロイ158・12ファイル）
 運営者: Kota。スマホ対応版が正、スペース版はバックアップ。
 
 ---
@@ -215,9 +215,9 @@ GitHub Actions 案: `.github/workflows/prepublish-check.yml` を用意した。
   全般を担当できる。下の得意分野マトリクスは固定分担ではなく、向きと
   実績の参考。総合担当同士でも、同じファイル・同じキューは同時に触らない。
   Arena AI へ渡す入口指示文は自己完結ファイル
-  `外部AI指示_ArenaAI_20261227c.md`（2026-12-27作成、同日夜改訂。
-  Kotaへファイルで渡す形）。
-  冒頭に版数ブロック（指示ファイル版・対象サイト版数v1301・GAS版27d
+  `外部AI指示_ArenaAI_20261228d.md`（2026-12-28改訂。v1325までの変更を反映。
+  GPTは一旦断念、Gemini用指示を20261228cで新設し接続確認前は読み取り・報告のみ）。
+  冒頭に版数ブロック（指示ファイル版20261228d・対象サイト版数v1325・GAS版27d
   deploy158・リポジトリ名・公開URL・シートID）を持ち、読み順
   （AGENTS.md→AI-HANDOVER.md→AI-WORKLOG.md→公開版数・head確認）、絶対禁止9件の
   要点、GitHub操作の具体手順（head確認2回・ブランチ可否・アップロードのみの
@@ -348,11 +348,16 @@ GitHub Actions 案: `.github/workflows/prepublish-check.yml` を用意した。
 | 複数タイムテーブル管理 | index.html `kgOpenTtCtl` / `renderTtControl` / `kgTtAssignLoad`、localStorage `kg_ttctl_assign_v1` / `kg_tt_slot_cfg_v1` | ランチャー項目 ttctl から管理画面内（admSheet）で開く。担当ステージ・会場のみ操作、検索して担当反映したものだけ表示・管理。詳細は変えず尺・調整は現在の出番表示だけに効く |
 | タイムテーブル貼り付け | editor.js `ttParsePasteText` / `ttMarkVenueHeadings` / `ttParseImportText` | 会場見出しをステージとして拾う。前半/後半小見出しは落とす。帯の中身は stages[].rows が正 |
 | チェックリスト | index.html チェックリスト節、`chkUiLoad` 等 | 日付タブ帯スライド、CSV書き出し/インポート |
-| 検索・サジェスト | index.html 検索節、`collectSuggestItems` / `applySuggestPick` | 入力文字列そのままが原則。辞書は内部マッチと候補提示のみ。サジェストは内部スクロール＋フォーカス維持（v1274） |
+| チェック管理（非公開） | index.html チェック管理節、localStorage `kg_check_note_history_v1`、`UD_KEYS chkhist` | IME変換ガード付きライブ検索・かな/読み照合、メモ履歴アカウント同期、台帳60秒再取得、DB詳細タブ外表示（v1324） |
+| こだわり検索（別入口＆クイック帯） | index.html `#kodPanel` / `#kodQuickBar` / `KG_KODAWARI`（7小分類37項目・`kgKodBits`）/ `kgKodCrossCounts` / `window.__kgMinPrice` | 既存 `#filterPanel` は維持したまま、PC左ナビ2カラム／SPセクションタブ＋下部固定バーで提供。都道府県→主要街（`KG_KOD_HUBS`）→市区町村（街名ヒント検索対応）階層、ジャンル5大分類＋会場タイプ、直近14日ピル＋30分刻み開始時刻、予算下限〜上限（`window.__kgMinPrice`〜`maxPrice`）、利用シーン10種、動的交差件数。設定 `prefs.kodQuick`（1ボタン）・`prefs.kodBarOff`（クイック帯表示切替）対応。参照元サイト名は出さない（v1318/v1320/v1325） |
+| 各所カレンダー日程検索 | index.html 日程検索行（メイン・タイムライン・アーティストDB・公演・日程切替） | 日付入力＋「その日へ」＋「今日」で指定日へ移動・選択、公演0件時は明示（v1323） |
+| 検索・サジェスト・同梱辞書 | index.html 検索節、`collectSuggestItems` / `applySuggestPick`、`assets/dict.json`（`tools/build_dict.py`） | 入力文字列そのままが原則。「もっと見る」展開件数は条件同一時の裏再描画で保持（v1316）。同梱辞書で起動404を防止（v1308） |
+| 独立PWA・ストア内完結 | `special/timeline.html` / `special/curated.html`、ストア `#/store` | タイムライン独立PWAと特集ごとのPWA化（tags `pwa:on`）。ストアは5タブ構成で案内・導入をストア内完結（v1302〜v1312） |
 | ログイン・同期 | account.js | 会員コード＋管理者Google。パネル/ポップアップはログイン引き継ぎ。同期失敗を無言にしない |
-| 編集フォーム | editor.js | 新規登録・修正。項目追加（メイン共通・LPカテゴリ別）入口あり |
-| プロフィール編集 | profile-editor.js | アーティスト/会場/主催者 |
-| Service Worker | pwa-worker.js | CACHE_PREFIX + 版数。navigationはキャッシュ優先＋新版検出で復旧（v1262） |
+| 編集フォーム・同時進行保護 | editor.js、`keStripUnchanged` | 新規登録・修正。変更項目のみ送信し他者・AI同時更新の上書きを防止（v1315）。送信前に現在値再確認・競合警告（v1314） |
+| 長期整合性・可搬性輸出 | `tools/portable_snapshot.py`、`guide-docs/portability-and-long-term-integrity.md` | 読み取り専用で45タブを生JSON＋正規化 `events.jsonl.gz`＋manifest出力、`verify`/`compare` で縮小・墓標なし消失・項目消失・ID変化を検出 |
+| プロフィール編集 | profile-editor.js | アーティスト/会場/主催者（スマホ幅699px以下の対象カードはDB詳細 `openDirDetail` へ統一、DB絞り込みはデフォルト折りたたみ v1321/v1322） |
+| Service Worker | pwa-worker.js、`tools/pwa/bump_shell.py` | CACHE_PREFIX + 版数。`bump_shell.py` でサブJS 4本・専用PWA・`shell.lock`・`test_v592.js` を一括更新 |
 | URL分析・画像文字起こし | editor.js URL分析節、GAS imagefetch/oEmbed | GAS 27a以降が必要。og:image取得は管理者トークン必須 |
 
 ### 7.1 ランチャー現行仕様（現在力を入れて更新中、2026-12-27 Kota）

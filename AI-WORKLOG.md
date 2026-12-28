@@ -24,6 +24,7 @@ AI-HANDOVER.md §6.0 と `guide-docs/external-ai-submission.md` に従う。
 
 | 日付 | 担当 | レーン | 対象 | 土台 | 状態 |
 |---|---|---|---|---|---|
+| 2026-12-28 | Arena AI | 実装・ドキュメント | こだわり検索全面刷新（index.html #kodPanel・#kodQuickBar・KG_KODAWARI 37項目7小分類・PC左ナビ2カラム/SPセクションタブ＆固定決定バー・都道府県→主要街16種→市区町村階層・大分類ジャンル表・日時30分刻み・予算下限〜上限 __kgMinPrice 配線・動的交差件数）＋Muse並行運用更新（test_v592.js・functional-smoke-manifest.json・AGENTS.md・AI-HANDOVER.md・OPERATIONS.md・外部AI指示_ArenaAI_20261228d.md） | v1324 (e7d45354) / GAS 27d | v1325採番・検証完了（KotaのGitHub反映待ち）。test 2233 passed/既知1、smoke --no-run PASS（manifest v1325同期済）、stability既存20（新規FAIL 0、addEventListener 628→627・renderCalls 259→256・innerHTML 334維持）。390pxスマホ・PWA実機表示は未検証 |
 | 2026-12-28 | Muse | 実装 | チェック管理（非公開）不具合修正（検索欄保持でIME繰り返し防止・変換ガード付きライブ検索・正規化/読み照合、メモ履歴のアカウント同期 chkhist、台帳60秒再取得、DB詳細チェック管理をタブ外へ） | v1323 | v1324公開手続き中。test 2229 passed/既知1、smoke manifest-stale+既知、stability既存18。実機未検証 |
 | 2026-12-28 | Muse | 実装 | 各所カレンダーに日程で検索（メイン・タイムライン内・アーティストDB・公演・日程切替/NMB。日付指定でその日へ移動・選択、公演/出演が無い日は明示、今日ボタン付き） | v1322 | v1323公開手続き中。test 2225 passed/既知1。実機未検証 |
 | 2026-12-28 | Muse | 実装 | アーティスト・会場DBの絞り込みメニューをデフォルトで閉じる（見出し1行に折りたたみ、選択中条件を見出しに表示、アーティスト／会場切替で閉じ直し、スマホはチップ横スワイプ1行） | v1321 | v1322公開手続き中。test 2222 passed/既知1、smoke manifest-stale+既知、stability既存18。実機未検証 |
