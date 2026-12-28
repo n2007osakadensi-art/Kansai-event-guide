@@ -3593,7 +3593,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1312';
+  window.__kgShell='v1313';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -14855,6 +14855,21 @@ function kgSheetImageMap(rows){
   });
   return map;
 }
+/* 画像一覧（events_images）が届いたらメイン画像 imageUrl も先頭へそろえる
+   （v1313、Kota 2026-12-28 MUSIC BUSKER画像が戻って見えた件）。
+   一覧・カードは imageUrl を直接表示するため、アーカイブ控えの旧
+   imageUrl が残ると詳細ギャラリーだけ新しく一覧は旧画像のままになる。
+   不変条件 events.imageUrl = events_images[0] を表示側でも維持する */
+function kgSyncSheetMainImage(id,url){
+  if(!url) return false;
+  var changed=false, lists=[];
+  try{ if(typeof allEvents!=="undefined"&&allEvents) lists.push(allEvents); }catch(e){}
+  try{ if(typeof lastSheetEvents!=="undefined"&&lastSheetEvents) lists.push(lastSheetEvents); }catch(e){}
+  try{ if(typeof kgStageData!=="undefined"&&kgStageData){ [1,2,3].forEach(function(st){ if(kgStageData[st]) lists.push(kgStageData[st]); }); } }catch(e){}
+  lists.forEach(function(list){ list.forEach(function(x){ if(x&&String(x.id)===String(id)&&x.imageUrl!==url){ x.imageUrl=url; changed=true; } }); });
+  try{ if(typeof currentEv!=="undefined"&&currentEv&&String(currentEv.id)===String(id)&&currentEv.imageUrl!==url){ currentEv.imageUrl=url; changed=true; } }catch(e){}
+  return changed;
+}
 function applyEventImages(map, fromSheet){
   if(!map || typeof map!=="object" || Array.isArray(map)) return;
   var changed=false;
@@ -14878,6 +14893,7 @@ function applyEventImages(map, fromSheet){
       eventImagesSheetIds[id]=1;
       if(!eventImages[id] || eventImages[id].join("\n")!==urls.join("\n")) changed=true;
       eventImages[id]=urls;
+      if(kgSyncSheetMainImage(id,urls[0])) changed=true;
     }else{
       /* 空配列行はそのIDについての直接の削除証拠（v1230） */
       eventImagesSheetEmpty[id]=1;
@@ -19822,37 +19838,59 @@ function kgDayCacheReset(x){
   x._perfShows=undefined; x._perfDays=undefined; x._dayEvs=undefined; x._dayEvsMode=undefined;
   x._dayTimesKey=undefined; x._dayTimes=undefined; x._daySelKey=undefined;
 }
+/* 詳細を開いた時の個別再取得（v1313で常時化）。
+   従来はタイムテーブル枠が無い時だけ説明文を取り直していたため、
+   アーカイブ控え（過去公演）や段階取得の合間にシートで修正された
+   画像・時刻・料金・出演者・説明文が、端末・ブラウザごとに古いまま
+   残って「差し戻された」ように見えた。詳細を開くたび（同一IDは60秒
+   スロットル）その公演の events_lite＋events_details をシートから
+   取り直し、差分があれば表示・一覧・控えへ反映する。
+   自分の反映待ちがある公演は上書きしない（反映待ち表示を守る） */
 function kgRefreshEventDetail(ev){
   if(!ev || ev.id==null) return;
   var id=String(ev.id); if(!/^\d+$/.test(id)) return;
   var now=Date.now(); if(kgDetailRefreshAt[id] && now-kgDetailRefreshAt[id]<60000) return;
+  try{ if(typeof loadPendings==="function" && loadPendings().some(function(p){ return p && String(p.targetId||"")===id; })) return; }catch(e){}
+  if(typeof kgFetchTq!=="function") return;
   kgDetailRefreshAt[id]=now;
-  var cbName="__kgDetailCb"+(++loadSeq);
-  var script=document.createElement("script");
-  var timer=setTimeout(function(){ finish(null); },20000);
-  function finish(val){ clearTimeout(timer); try{ window[cbName]=function(){}; }catch(e){ window[cbName]=undefined; } if(script.parentNode) script.parentNode.removeChild(script); if(val) apply(val); }
-  function apply(resp){
+  var liteRows=null, detRows=null, settled=0;
+  function done(){
+    if(++settled<2) return;
     try{
-      var rows=((resp&&resp.table)||{}).rows||[];
-      if(!rows.length) return;
-      var c=rows[0].c||[];
-      var performers=c[0]&&c[0].v!=null?String(c[0].v):"";
-      var description=c[1]&&c[1].v!=null?String(c[1].v):"";
-      if(!description || description===ev.description) return;
-      var d=parseDesc(description);
-      if(!d || !(d.rows && d.rows.length)) return;
-      ev.description=description;
-      if(performers) ev.performers=performers;
-      kgDayCacheReset(ev);
-      [allEvents,lastSheetEvents].forEach(function(list){ if(!list) return; list.forEach(function(x){ if(String(x.id)===id){ x.description=description; if(performers) x.performers=performers; kgDayCacheReset(x); } }); });
-      if(currentEv && String(currentEv.id)===id && els.overlay && els.overlay.classList.contains("open")) openModal(ev);
+      if(!liteRows || !liteRows.length) return;
+      var fresh=(typeof mergeDetails==="function")?mergeDetails(liteRows,detRows||[])[0]:liteRows[0];
+      if(!fresh) return;
+      var fields=["title","date","dateEnd","timeLabel","startMin","endMin","venue","area","prefecture","category","categories","price","imageUrl","sheetVs","isFree","priceClass","performersNone","relatedIds"];
+      if(detRows && detRows.length) fields=fields.concat(["performers","description","linkWeb","linkTicket","linkX","linkInstagram","linkEventPage","organizerName","notes","appearingMembers","absentMembers","cancelledPerformers","venuesList","ticketLinks","viewingOptions"]);
+      function norm(v){ return v==null?"":(typeof v==="object"?JSON.stringify(v):String(v)); }
+      var targets=[ev];
+      try{ if(typeof allEvents!=="undefined"&&allEvents) allEvents.forEach(function(x){ if(String(x.id)===id&&targets.indexOf(x)<0) targets.push(x); }); }catch(e){}
+      try{ if(typeof lastSheetEvents!=="undefined"&&lastSheetEvents) lastSheetEvents.forEach(function(x){ if(String(x.id)===id&&targets.indexOf(x)<0) targets.push(x); }); }catch(e){}
+      try{ if(typeof kgStageData!=="undefined"&&kgStageData) [1,2,3].forEach(function(st){ (kgStageData[st]||[]).forEach(function(x){ if(String(x.id)===id&&targets.indexOf(x)<0) targets.push(x); }); }); }catch(e){}
+      var changed=false;
+      targets.forEach(function(x){
+        fields.forEach(function(k){
+          if(norm(x[k])!==norm(fresh[k])){ x[k]=fresh[k]; changed=true; }
+        });
+        if(changed){
+          try{ x._perfEntries=kgPerfEntries(x.performers||""); x._perfList=x._perfEntries.map(function(e2){ return e2.name; }); x._perfSrc=String(x.performers||""); }catch(e){}
+          try{ kgSearchDerivedReset(x); }catch(e){}
+          try{ kgDayCacheReset(x); }catch(e){}
+        }
+      });
+      if(!changed) return;
+      try{ if(typeof kgStageState!=="undefined"&&kgStageState.complete&&typeof evCachePut==="function"&&typeof kgStageUnion==="function") evCachePut(kgStageUnion(),false); }catch(e){}
+      if(typeof currentEv!=="undefined" && currentEv && String(currentEv.id)===id && typeof els!=="undefined" && els.overlay && els.overlay.classList.contains("open")){ openModal(ev); return; }
+      try{
+        if(typeof view!=="undefined" && view==="eventpage" && typeof kgLpEvId!=="undefined" && String(kgLpEvId)===id && typeof renderEventPage==="function"){
+          var sy=window.scrollY||0; renderEventPage(); window.scrollTo(0,sy); return;
+        }
+      }catch(e){}
+      try{ if(typeof render==="function") render(); }catch(e){}
     }catch(e){}
   }
-  window[cbName]=function(resp){ finish(resp); };
-  script.onerror=function(){ finish(null); };
-  script.async=true;
-  script.src=SHEET_BASE+"?sheet=events_details&headers=1&tq="+encodeURIComponent("select B, C where A = '"+id+"'")+"&tqx=out%3Ajson%3BresponseHandler%3A"+cbName+"&_="+now;
-  document.head.appendChild(script);
+  kgFetchTq("events_lite","select * where A = '"+id+"'",function(r){ liteRows=r||[]; done(); },function(){ liteRows=[]; done(); });
+  kgFetchTq("events_details","select * where A = '"+id+"'",function(r){ detRows=r||[]; done(); },function(){ detRows=[]; done(); });
 }
 function ttDetailHTML(ev, desc, myActs, myPicked, nowInfo){
 var stages=(desc.stages && desc.stages.length)? desc.stages: null;
@@ -20780,6 +20818,7 @@ function kgOpenModalFallback(ev, err){
   if(cb) cb.addEventListener("click", closeModal);
 }
 function openModal(ev){
+  try{ kgRefreshEventDetail(ev); }catch(e){}
   try{ kgOpenModalMain(ev); }
   catch(e){
     /* LP描画の例外で view が eventpage に残ると閉じた後も壊れた画面になるため戻す */
@@ -28329,7 +28368,7 @@ function startNetworkLoad(background){
    直近（今日〜直近の土日祝を含む約2週間）→以降3ヶ月→アーカイブ
    （過去分＋3ヶ月超）の順に取得する。events_lite は gviz の tq 日付範囲
    クエリで段階ごとに取り、events_details は段階内のID指定で取る。
-   アーカイブは更新が少ないため、端末控えが24時間以内なら再取得せず
+   アーカイブは更新が少ないため、端末控えが60分以内なら再取得せず
    控えを使い続ける（手動再読み込み時は取得する）。
    対策: 全段階がそろうまで総件数を「掲載数」として確定表示しない。
    部分取得で控え（特にアーカイブと画像URL）を上書きしない。控えへの
@@ -28442,9 +28481,10 @@ function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
   try{ baseCount=Math.max((typeof lastSheetEvents!=="undefined"&&lastSheetEvents)?lastSheetEvents.length:0,(typeof allEvents!=="undefined"&&allEvents)?allEvents.length:0); }catch(e){}
   kgStageSeed(r);
   kgStageState={done:{},failed:{},complete:false,archiveAt:kgStageState.archiveAt||0};
-  /* アーカイブ控えは実績のある規模のときだけ24時間省略を認める。
+  /* アーカイブ控えは実績のある規模のときだけ60分省略を認める（v1313:
+     24時間では当日の画像・詳細修正が翌日まで端末ごとにずれて見えた）。
      部分控えを新鮮と誤判定して全件取得を止めない */
-  var archiveFresh=!!(kgStageData[3]&&kgStageData[3].length>=1000&&kgStageState.archiveAt&&(Date.now()-kgStageState.archiveAt)<24*60*60*1000&&!window.__kgForceArchive);
+  var archiveFresh=!!(kgStageData[3]&&kgStageData[3].length>=1000&&kgStageState.archiveAt&&(Date.now()-kgStageState.archiveAt)<60*60*1000&&!window.__kgForceArchive);
   window.__kgForceArchive=false;
   function applyUnion(){
     try{
@@ -28486,7 +28526,20 @@ function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
       }else{
         var known={};
         (kgStageData[st]||[]).forEach(function(ev){ known[String(ev.id)]=ev; });
-        var needIds=ids.filter(function(id){ return st!==3 || !known[String(id)]; });
+        /* アーカイブ詳細（v1313）: 従来は既知IDの詳細を二度と取り直さず、
+           説明文・タイムテーブル・出演者の修正が端末控えに固定された。
+           一覧行（lite）が変わったIDは詳細も取り直す。説明文だけの修正は
+           詳細を開いた時の個別再取得（kgRefreshEventDetail）で拾う */
+        var needIds=(lite||[]).filter(function(ev){
+          if(st!==3) return true;
+          var old=known[String(ev.id)]; if(!old) return true;
+          return ["title","date","dateEnd","timeLabel","startMin","endMin","venue","area","prefecture","category","categories","price","imageUrl","sheetVs"].some(function(k){
+            var a=ev[k], b=old[k];
+            a=Array.isArray(a)?a.join("／"):(a==null?"":String(a));
+            b=Array.isArray(b)?b.join("／"):(b==null?"":String(b));
+            return a!==b;
+          });
+        }).map(function(ev){ return ev.id; });
         kgFetchDetailsForIds(needIds,finishStage,function(){
           /* 詳細だけ落ちた段階を完全取得として保存し切らない。表示は
              控えの詳細で続け、裏で取り直す（詳細欠けの固定化防止） */
@@ -46364,8 +46417,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1312"></script>
-<script src="editor-config.js?v=1312"></script>
+<script src="account.js?v=1313"></script>
+<script src="editor-config.js?v=1313"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -46411,10 +46464,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1312"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1313"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1312"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1313"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
