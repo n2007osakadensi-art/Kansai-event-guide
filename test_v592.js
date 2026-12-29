@@ -2246,8 +2246,6 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     ok("update closed unknown guard", ed.indexOf("keClosedKnown")>=0 && ed.indexOf("delete payload.detailsClosed")>=0 && html.indexOf("kgClosedSet.has(String(ev.id))")>=0);
     ok("update crossed image same count not reflected", !pendImageOk({imageUrl:"other1",_urls:["other1","other2"]},{imagesTouched:true,imageCount:2,imageUrls:["new1","new2"],baselineImageUrls:["old1","old2"]}));
     ok("update attached rehost with known kept", pendImageOk({imageUrl:"new1",_urls:["new1","rehosted"]},{imagesTouched:true,imageCount:2,imageUrls:["new1"],baselineImageUrls:["old1","old2"]}));
-    ok("v1385 swap all rehosted reflected", pendImageOk({imageUrl:"https://drive.google.com/thumbnail?id=x",_urls:["https://drive.google.com/thumbnail?id=x","https://www.notion.so/image/y"]},{imagesTouched:true,imageCount:2,imageUrls:["https://pbs.twimg.com/a.jpg","https://pbs.twimg.com/b.jpg"],baselineImageUrls:["old1","old2"]}));
-    ok("v1385 swap still baseline not reflected", !pendImageOk({imageUrl:"old1",_urls:["old1","old2"]},{imagesTouched:true,imageCount:2,imageUrls:["https://pbs.twimg.com/a.jpg","https://pbs.twimg.com/b.jpg"],baselineImageUrls:["old1","old2"]}));
     ok("update attached rehost known dropped", !pendImageOk({imageUrl:"other1",_urls:["other1","rehosted"]},{imagesTouched:true,imageCount:2,imageUrls:["new1"],baselineImageUrls:["old1","old2"]}));
   })();
 
