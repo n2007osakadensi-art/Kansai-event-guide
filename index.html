@@ -3788,7 +3788,7 @@ document.addEventListener("DOMContentLoaded",__kgApplyPwaFace);}}catch(e){}</scr
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1378';
+  window.__kgShell='v1380';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -15819,7 +15819,7 @@ function kgTryReconnectRefresh(minAgeMin){
     startNetworkLoad(true);
   }
 }
-if(!window.__kgIsPanel) setInterval(function(){ if(document.hidden) return; window.kgIdle(function(){ kgTryReconnectRefresh(10); },0,{key:"data-refresh",priority:20}); window.kgIdle(refreshEventImages,1200,{key:"images-refresh",priority:40}); }, 60*1000);
+if(!window.__kgIsPanel) setInterval(function(){ if(document.hidden) return; window.kgIdle(function(){ kgTryReconnectRefresh(10); },0,{key:"data-refresh",priority:20}); window.kgIdle(refreshEventImages,1200,{key:"images-refresh",priority:40}); /* 仮表示がある間だけ3分ごとに未処理行を取り直し、正式処理済みの仮表示を残さない */ if(typeof intakeProvRows!=="undefined" && intakeProvRows && intakeProvRows.length && Date.now()-(window.__kgProvLoadedAt||0)>180000){ window.__kgProvLoadedAt=Date.now(); window.kgIdle(function(){ try{ provStarted=false; loadProvisionalIntake(); }catch(e){} },1000,{key:"provisional-refresh",priority:45}); } }, 60*1000);
 window.addEventListener("online", function(){ kgNetBarRender(); window.kgIdle(function(){ kgTryReconnectRefresh(); },400,{key:"data-refresh",priority:20}); });
 window.addEventListener("offline", function(){ kgNetBarRender(); });
 document.addEventListener("visibilitychange", function(){ if(!document.hidden){ kgNetBarRender(); window.kgIdle(function(){ kgTryReconnectRefresh(); },600,{key:"data-refresh",priority:20}); } });
@@ -21171,6 +21171,12 @@ function kgPendJudge(p, srcOpt){
     }
     return r;
   }
+  /* シート読み戻し確認済み（verifiedOnSheet）は反映済みとして即座に外す
+     （2026-12-29 Kota指摘）: 編集側は events_lite 直接読みで確認済みに
+     するのに、本体判定は段階取得データとの全項目差分で未反映のまま
+     残し、「保存確認済・仮表示」と反映待ち一覧が消えなかった。
+     確認済み印があるものは取得段階・表記差・未取得範囲に左右されない */
+  if(p.verifiedOnSheet) return fin("done","done","反映済み（シート確認済み）","シートへの保存を読み戻しで確認済みです","この項目は自動で一覧から外れます",{remove:true,resolvedReason:"シート読み戻しで反映確認済み"});
   if(!src || src.length<=100) return fin("unknown","checking","確認中","シートデータを読み込んでいます。読み込み後に自動で判定します","判定が終わるまでお待ちください");
   var resendN=p.resendCount||0;
   var canResend=!!kgPendPayloadOf(p);
@@ -26396,8 +26402,15 @@ function kgPendPull(){
       var seen={}, merged=[];
       local.concat(remote).forEach(function(p){
         if(!p || !p.ts) return;
+        /* 他端末でシート確認済みになった分は、墓標が届く前でも残さない */
+        if(p.verifiedOnSheet) return;
         var k=kgPendKey(p);
         if(delKeys[k]) return;
+        /* キー形式が端末で違う（submissionId有無）同一送信の復活防止:
+           ts＋種別＋対象＋タイトルでも同一とみなす */
+        var k2=p.ts+"|"+(p.kind||"")+"|"+(p.targetId||"")+"|"+((p.ev||{}).title||"");
+        if(seen[k]==null && seen[k2]!=null) k=k2;
+        if(delKeys[k2]) return;
         if(seen[k]!=null){
           var cur=merged[seen[k]];
           /* 新しい状態（送信状態・再送回数・隠す操作）を優先する。
@@ -26416,7 +26429,7 @@ function kgPendPull(){
           merged[seen[k]]=out;
           return;
         }
-        seen[k]=merged.length; merged.push(p);
+        seen[k]=merged.length; seen[k2]=merged.length; merged.push(p);
       });
       merged=merged.filter(function(p){ return !(p.kind==="edit" && p.targetId && merged.some(function(q){ return q!==p && q.kind==="edit" && String(q.targetId)===String(p.targetId) && (q.ts||0)>(p.ts||0); })); });
       merged.sort(function(a,b){ return a.ts-b.ts; });
@@ -30696,15 +30709,16 @@ function kgWithProvisionals(list){
          ["organizerX",p.organizerX],["organizerInstagram",p.organizerInstagram],
          ["notes",p.notes],["venueSpaceNote",p.venueSpaceNote],
          ["appearingMembers",p.appearingMembers],["absentMembers",p.absentMembers],
-         ["cancelledPerformers",p.cancelledPerformers]].forEach(function(pair){
-          if(pair[1]) ensureCp()[pair[0]]=pair[1];
+        ].forEach(function(pair){
+          /* 正式データと同一値の上書き提出は反映済み。仮表示にしない */
+          if(pair[1] && String(base[pair[0]]||"")!==String(pair[1])) ensureCp()[pair[0]]=pair[1];
         });
-        if(p.description) ensureCp().description=p.description;
-        if(p.performers){ ensureCp().performers=p.performers; cp._perfEntries=kgPerfEntries(p.performers); cp._perfList=cp._perfEntries.map(function(e){ return e.name; }); cp._perfSrc=String(p.performers||""); }
-        if(p.ticketUrls && p.ticketUrls.length){ ensureCp().linkTicket=p.ticketUrls[0]; cp.ticketLinks=p.ticketUrls.slice(); }
-        if(p.imageUrls && p.imageUrls.length){ ensureCp().imageUrl=p.imageUrls[0]; cp.sheetImageUrls=JSON.stringify(p.imageUrls); }
-        if(p.category){ ensureCp().category=p.category; cp.categories=p.category; }
-        if(p.viewingOptions && p.viewingOptions.length) ensureCp().viewingOptions=p.viewingOptions.slice();
+        if(p.description && pendDescKey(base.description)!==pendDescKey(p.description)) ensureCp().description=p.description;
+        if(p.performers && pendNormText(base.performers)!==pendNormText(p.performers)){ ensureCp().performers=p.performers; cp._perfEntries=kgPerfEntries(p.performers); cp._perfList=cp._perfEntries.map(function(e){ return e.name; }); cp._perfSrc=String(p.performers||""); }
+        if(p.ticketUrls && p.ticketUrls.length && pendUrlKey(base.linkTicket||"")!==pendUrlKey(p.ticketUrls[0])){ ensureCp().linkTicket=p.ticketUrls[0]; cp.ticketLinks=p.ticketUrls.slice(); }
+        if(p.imageUrls && p.imageUrls.length && String(base.imageUrl||"")!==String(p.imageUrls[0])){ ensureCp().imageUrl=p.imageUrls[0]; cp.sheetImageUrls=JSON.stringify(p.imageUrls); }
+        if(p.category && String(base.category||"")!==String(p.category)){ ensureCp().category=p.category; cp.categories=p.category; }
+        if(p.viewingOptions && p.viewingOptions.length && pendSetKey(base.viewingOptions)!==pendSetKey(p.viewingOptions)) ensureCp().viewingOptions=p.viewingOptions.slice();
       }
       /* タイムテーブル補完は既存詳細があっても重ねる（別レコードを作らない。
          2026-12-16 Kota指摘: 補完が多重に見える） */
@@ -30753,6 +30767,10 @@ function kgProvApply(){
 }
 function loadProvisionalIntake(){
   if(provStarted) return; provStarted=true;
+  /* 開きっぱなしでも仮表示を取り直す（2026-12-29）: 従来は前面復帰時の
+     5分ゲート経由だけだったため、正式処理済み提出の仮表示が画面に
+     残り続けた。仮表示がある間だけ3分ごとに未処理行を取り直す */
+  window.__kgProvLoadedAt=Date.now();
   /* 月別タブも仮表示する（2026-12-29）: 本体タブだけ読んでいたため、
      翌月以降の提出はGAS正式処理まで利用者に届かなかった。本体＋
      翌3か月分の月別タブを未処理行だけtqで取得して合算する */
@@ -49716,8 +49734,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1378"></script>
-<script src="editor-config.js?v=1378"></script>
+<script src="account.js?v=1380"></script>
+<script src="editor-config.js?v=1380"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -49763,10 +49781,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1378"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1380"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1378"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1380"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
