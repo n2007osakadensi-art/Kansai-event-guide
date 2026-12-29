@@ -3721,7 +3721,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1342';
+  window.__kgShell='v1343';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -21751,6 +21751,9 @@ function kgOpenModalMain(ev){ var __perfDetailT=(window.performance&&performance
     + '<span class="kg-share-wrap"><button class="mini-btn" type="button" id="modalShare" aria-haspopup="menu" aria-expanded="false">共有</button>'
     + '<span class="kg-share-menu" id="modalShareMenu" role="menu" hidden>'
     + '<button type="button" role="menuitem" id="modalShareDo">共有する</button>'
+    + '<button type="button" role="menuitem" id="modalShareX">Xに投稿（URL付き）</button>'
+    + '<button type="button" role="menuitem" id="modalShareThreads">Threadsに投稿（URL付き）</button>'
+    + '<button type="button" role="menuitem" id="modalShareIg">Instagram用画像を作る</button>'
     + (/^\d+$/.test(String(ev.id))? '<button type="button" role="menuitem" id="modalEmbed">ブログ・サイトに貼る（埋め込み）</button>' : '')
     + ((!prefs.gcalOff && typeof kgGcalUrl==="function" && kgGcalUrl(ev))? '<a role="menuitem" id="modalGcal" href="'+esc(kgGcalUrl(ev))+'" target="_blank" rel="noopener">Googleカレンダーに追加</a>' : "")
     + '</span></span>'
@@ -21803,7 +21806,7 @@ function kgOpenModalMain(ev){ var __perfDetailT=(window.performance&&performance
      追加を非表示にすると、従来どおり共有が直接動く */
   var kgShareMenu=document.getElementById("modalShareMenu");
   var kgShareBtn=document.getElementById("modalShare");
-  function kgDoShare(){
+  function kgShareBody(){
     var hasId=/^\d+$/.test(String(ev.id));
     var url=(typeof kgLpShouldPage==="function" && kgLpShouldPage(ev))? "https://n2007osakadensi-art.github.io/Kansai-event-guide/#/event/"+encodeURIComponent(ev.id) : "https://n2007osakadensi-art.github.io/Kansai-event-guide/?event="+encodeURIComponent(ev.id);
     /* SNS共有は本文に全部入れる（URLを別枠で渡すとSNS側が本文を落としてURLだけになるため）。
@@ -21813,15 +21816,12 @@ function kgOpenModalMain(ev){ var __perfDetailT=(window.performance&&performance
     if(ev.venue) lines.push(ev.venue);
     if(ev._perfList && ev._perfList.length) lines.push("出演："+ev._perfList.slice(0,4).join("、")+(ev._perfList.length>4?" ほか":""));
     if(hasId) lines.push(url);
-    var shareText=lines.join("\n");
-    if(navigator.share){ navigator.share({text:shareText}).catch(function(){}); }
-    else if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(shareText).then(function(){ toast("共有文をコピーしました"); }, function(){ toast("コピーできませんでした"); }); }
-    else { toast("このブラウザでは共有できません"); }
+    return lines.join("\n");
   }
+  function kgDoShare(){ kgShareText(kgShareBody()); }
+  function kgCloseShareMenu(){ if(kgShareMenu) kgShareMenu.hidden=true; kgShareBtn.setAttribute("aria-expanded","false"); }
   kgShareBtn.addEventListener("click", function(e){
-    var hasGcal=!!document.getElementById("modalGcal");
-    var hasEmbed=!!document.getElementById("modalEmbed");
-    if((!hasGcal && !hasEmbed) || !kgShareMenu){ kgDoShare(); return; }
+    if(!kgShareMenu){ kgDoShare(); return; }
     e.stopPropagation();
     var open=kgShareMenu.hidden;
     kgShareMenu.hidden=!open;
@@ -21832,6 +21832,16 @@ function kgOpenModalMain(ev){ var __perfDetailT=(window.performance&&performance
     if(kgShareMenu) kgShareMenu.hidden=true;
     kgShareBtn.setAttribute("aria-expanded","false");
     kgDoShare();
+  });
+  [["modalShareX","x"],["modalShareThreads","threads"]].forEach(function(pair){
+    var b=document.getElementById(pair[0]);
+    if(b) b.addEventListener("click", function(){ kgCloseShareMenu(); kgOpenSnsPost(pair[1], kgShareBody()); });
+  });
+  var kgIgBtn=document.getElementById("modalShareIg");
+  if(kgIgBtn) kgIgBtn.addEventListener("click", function(){
+    kgCloseShareMenu();
+    try{ kgIgApplySize(kgIgSizePref()); }catch(e){}
+    openImgShare("Instagram用画像", "event-"+String(ev.id)+".png", function(design){ return kgEventIgCanvas(ev, dispTitle, dispTimeLabel, design); }, function(){ return {plain:kgShareBody(), subject:"イベント"}; });
   });
   var kgEmbedBtn=document.getElementById("modalEmbed");
   if(kgEmbedBtn) kgEmbedBtn.addEventListener("click", function(){
@@ -35016,6 +35026,7 @@ var SETTINGS_INDEX=[
 {t:"よく行くエリア", s:"好み", kw:"エリア 地域 好み", j:["pf","よく行くエリア"]},
 {t:"よく使うこだわり条件", s:"設定 › 絞り込み", kw:"こだわり 条件 絞り込み よく使う クイック 無料 配信 撮影", j:["set","よく使うこだわり条件"]},
 {t:"イベントQRのデザイン", s:"設定 › 表示", kw:"QR QRコード チケット デザイン 大QR 半券 ウォレット 紙チケット 画像ポスター 海外フェス 航空券 搭乗券 共有 保存 ショートカット ホーム画面 ランチャー", j:["set","イベントQRのデザイン"]},
+{t:"SNS投稿・共有", s:"設定 › 表示", kw:"SNS 投稿 共有 X Threads Instagram インスタ 画像 サイズ 正方形 縦長 ストーリー 横長 URL", j:["set","SNS投稿・共有"]},
 {t:"こだわり", s:"好み", kw:"こだわり 条件 好み", j:["pf","こだわり"]},
 {t:"表示の設定", s:"好み", kw:"表示 一覧 形式 期間 トップ帯 最初のページ 好み", j:["pf","表示の設定"]},
 {t:"マイタイムテーブル（好み）", s:"好み", kw:"マイTT マイタイムテーブル 好み", j:["pf","マイタイムテーブル"]},
@@ -35142,6 +35153,12 @@ function renderSettings(){
   [["phone","大QR（スマホ提示）","大きなQRを先に見せ、下に公演名・会場・日時を出す形"],["stub","半券（詳細カード）","日付・時刻・会場・料金・出演と半券QRを分けた形"],["wallet","ウォレット（暗色パス）","暗いパス風に項目を並べ、中央にQRを出す形"],["paper","紙チケット（券面風）","紙の券面と半券を意識した形"],["poster","画像ポスター","イベント画像を券面いっぱいに使う形（画像がない公演は色面で表示）"],["festival","海外フェス風","大きな日付と鮮やかな帯を使うフェスチケット風"],["boarding","航空券風（搭乗券）","搭乗券のように日時・会場・QRを並べた形"],["simple","QRのみ","今までのQRだけの表示"]].forEach(function(o){
     var cur=(typeof kgQrDesignPref==="function")? kgQrDesignPref() : "phone";
     h+='<button type="button" class="set-row" data-set-qrdesign="'+o[0]+'"><span>'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+(cur===o[0]?'<span class="set-state on">選択中</span>':"")+'</button>';
+  });
+  h+='<div class="set-sub" style="padding:10px 2px 2px;font-weight:700">SNS投稿・共有</div>';
+  h+='<div style="font-size:12.5px;color:var(--muted);line-height:1.6;margin:0 2px 8px">イベント詳細の「共有」から、X／ThreadsへはURL入りの本文で投稿画面を開けます。Instagram用画像のサイズはここで選んだ形が既定になり、画像を作る画面でもその場で変えられます。</div>';
+  h+='<div class="set-sub" style="padding:4px 2px 2px">Instagram用画像のサイズ</div>';
+  KG_IG_SIZES.forEach(function(o){
+    h+='<button type="button" class="set-row" data-set-igsize="'+o[0]+'"><span>'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+(kgIgSizePref()===o[0]?'<span class="set-state on">選択中</span>':"")+'</button>';
   });
   h+='<div class="set-sub" style="padding:10px 2px 2px;font-weight:700">スマホのショートカットからQRを呼び出す</div>';
   h+='<div style="font-size:12.5px;color:var(--muted);line-height:1.6;margin:0 2px 8px">iPhoneは「ショートカット」アプリで「URLを開く」に下のURLを入れると、ホーム画面やウィジェットからQRを選ぶ画面をすぐ開けます。Androidはガイドをアプリとして入れた後、アイコン長押しの「イベントQRを出す」からも開けます。特定イベントのQR画面では「ショートカット用URL」で、そのイベント専用のURLをコピーできます。</div>';
@@ -35512,6 +35529,8 @@ function settingsAction(act){
     if(kbv){ prefs.kodBarOff=(kbv.getAttribute("data-set-kodbar")==="off"); savePrefs(); renderSettings(); if(typeof kgKodBadge==="function") kgKodBadge(); return; }
     var kqv=e.target.closest("[data-set-kodquick]");
     if(kqv){ var kqk=kqv.getAttribute("data-set-kodquick"); prefs.kodQuick=KG_KODAWARI_LABELS[kqk]? kqk : ""; savePrefs(); renderSettings(); if(typeof kgKodBadge==="function") kgKodBadge(); return; }
+    var igs=e.target.closest("[data-set-igsize]");
+    if(igs){ kgIgApplySize(igs.getAttribute("data-set-igsize")); renderSettings(); return; }
     var qrd=e.target.closest("[data-set-qrdesign]");
     if(qrd){ if(typeof kgQrApplyDesign==="function") kgQrApplyDesign(qrd.getAttribute("data-set-qrdesign")); renderSettings(); return; }
     var qsc=e.target.closest("[data-set-qrshortcut]");
@@ -40111,6 +40130,37 @@ function kgShareText(text){
   if(navigator.share){ try{ var pr=navigator.share({text:text}); if(pr && pr.catch) pr.catch(function(err){ if(!err || err.name!=="AbortError") kgCopyText(text, "共有文をコピーしました"); }); return; }catch(e){} }
   kgCopyText(text, "共有文をコピーしました");
 }
+/* SNS投稿（2026-12-29 Kota指示）: 共有機能と統合し、共有メニューから
+   X／ThreadsへはURL入りの本文で投稿画面を開く。InstagramはURL投稿が
+   できないため、既存の画像共有シートでサイズを選んで画像を作る形にする。
+   サイズの既定は設定›表示›SNS投稿・共有で選ぶ（画面にボタンは増やさない） */
+function kgSnsPostUrl(service, text){
+  var t=encodeURIComponent(text||"");
+  if(service==="x") return "https://x.com/intent/post?text="+t;
+  if(service==="threads") return "https://www.threads.net/intent/post?text="+t;
+  return "";
+}
+function kgOpenSnsPost(service, text){
+  var u=kgSnsPostUrl(service, text);
+  if(!u){ kgShareText(text); return; }
+  var w=null;
+  try{ w=window.open(u, "_blank", "noopener"); }catch(e){}
+  if(!w) kgCopyText(text, "投稿文をコピーしました（貼り付けて投稿できます）");
+}
+var KG_IG_SIZES=[["square","正方形 1:1（1080×1080）","Instagram投稿の基本"],["portrait","縦長 4:5（1080×1350）","フィードで大きく見える形"],["story","ストーリー 9:16（1080×1920）","ストーリー・リール向け"],["landscape","横長 1.91:1（1080×566）","横向きで載せたいとき"],["tate","縦長ポスター（高さ可変）","内容量に合わせて伸びる今までの形"]];
+function kgIgSizePref(){
+  try{ var v=localStorage.getItem("kg_ig_share_size_v1"); if(KG_IG_SIZES.some(function(o){ return o[0]===v; })) return v; }catch(e){}
+  try{ var cur=kgImgOpts().size; if(KG_IG_SIZES.some(function(o){ return o[0]===cur; })) return cur; }catch(e){}
+  return "portrait";
+}
+function kgIgApplySize(size){
+  if(!KG_IG_SIZES.some(function(o){ return o[0]===size; })) return;
+  try{ localStorage.setItem("kg_ig_share_size_v1", size); }catch(e){}
+  try{ kgImgSetOpt("size", size); }catch(e){}
+}
+function kgImgFixedH(size){
+  return size==="square"?1080:size==="portrait"?1350:size==="story"?1920:size==="landscape"?566:0;
+}
 /* 二次使用・埋め込み（2026-12-29 Kota指示）: SNS制限に頼らず、誰でも無料で
    自分のサイト・ブログに公演情報を貼って広められる導線。埋め込み先は
    special/embed.html（出典表示つき・自動更新）。コード作成ページも同所 */
@@ -40331,7 +40381,7 @@ function kgImgSettingsText(){
   L.push("季節: "+kgImgLab([["none","なし"],["spring","春"],["summer","夏"],["autumn","秋"],["winter","冬"],["xmas","クリスマス"],["newyear","お正月"],["halloween","ハロウィン"]], o.bgseason));
   L.push("フォント: "+kgImgLab([["gothic","ゴシック"],["mincho","明朝"],["round","丸ゴシック"],["hand","手描き"],["display","見出し"]], o.font));
   L.push("レイアウト: "+kgImgLab([["standard","標準"],["compact","コンパクト"]], o.layout));
-  L.push("サイズ: "+kgImgLab([["tate","縦長"],["square","正方形"],["story","ストーリー"]], o.size));
+  L.push("サイズ: "+kgImgLab([["tate","縦長ポスター"],["square","正方形 1:1"],["portrait","縦長 4:5"],["story","ストーリー 9:16"],["landscape","横長 1.91:1"]], o.size));
   L.push("表示する情報: 時刻"+(o.showTime!==false?"ON":"OFF")+" / 会場"+(o.showVenue!==false?"ON":"OFF")+" / 料金"+(o.showPrice!==false?"ON":"OFF"));
   L.push("SNSブロック: "+(o.snsShow?"ON":"OFF")+"（QR "+(o.snsQr?"ON":"OFF")+" / 名前・ID "+(o.snsId?"ON":"OFF")+" / アカウント "+kgImgLab([["group","グループ"],["member","メンバー"],["both","両方"]], o.snsWho)+" / 色分け "+kgImgLab([["link","目立たせ色と連動"],["artist","アーティスト色"],["mono","単色"]], o.snsColor)+"）");
   L.push("合わせた画像の位置: "+kgImgLab([["top","上部"],["footer","下部"],["none","合わせない"],["bg","背景"]], o.attachPos));
@@ -40353,7 +40403,7 @@ function kgImgSettingsPrompt(){
   var fontT={"gothic":"フォントは太めのゴシック体。","mincho":"フォントは明朝体で上品に。","round":"フォントは丸ゴシックで柔らかく。","hand":"フォントは手書き風で親しみやすく。","display":"フォントは見出し向けの太い装飾書体で力強く。"};
   var spcName=kgImgLab([["theme","アーティストのテーマカラー"],["pink","ピンク"],["red","赤"],["blue","青"],["green","緑"],["orange","オレンジ"],["purple","紫"],["black","黒"],["custom","カラーコード "+(kgImgNormCode(o.spCode)||o.spCode)]], o.spcolor);
   var items=["日付と曜日","公演名"]; if(o.showTime!==false) items.push("開場・開演時刻"); if(o.showVenue!==false) items.push("会場名"); if(o.showPrice!==false) items.push("料金");
-  var sizeT={"tate":"縦長の告知画像（幅1080px、内容量に応じて高さ可変）。","square":"正方形（1080×1080px）の告知画像。","story":"縦長ストーリーサイズ（1080×1920px）の告知画像。"};
+  var sizeT={"tate":"縦長の告知画像（幅1080px、内容量に応じて高さ可変）。","square":"正方形（1080×1080px）の告知画像。","portrait":"縦長4:5（1080×1350px）の告知画像。","story":"縦長ストーリーサイズ（1080×1920px）の告知画像。","landscape":"横長1.91:1（1080×566px）の告知画像。"};
   var L=[];
   L.push("アイドル／アーティストのライブスケジュール告知画像を作成してください。");
   L.push("アーティスト名は「（アーティスト名）」、対象期間は（期間）に置き換えてください。");
@@ -40389,7 +40439,7 @@ function kgImgSettingsHTML(kind, ctx){
   h+='<div class="sched-per"><span class="imgset-l">色コード</span><input type="text" class="imgset-head" data-imgopt-bgcode maxlength="7" value="'+esc(o.bgCode||"")+'" placeholder="背景 #RRGGBB"><input type="text" class="imgset-head" data-imgopt-spcode maxlength="7" value="'+esc(o.spCode||"")+'" placeholder="目立たせ #RRGGBB"></div>';
   h+='<div class="sched-per"><span class="imgset-l">フォント</span>'+chip("data-imgopt-font", "gothic", o.font, "ゴシック")+chip("data-imgopt-font", "mincho", o.font, "明朝")+chip("data-imgopt-font", "round", o.font, "丸ゴシック")+chip("data-imgopt-font", "hand", o.font, "手描き")+chip("data-imgopt-font", "display", o.font, "見出し")+'</div>';
   h+='<div class="sched-per"><span class="imgset-l">レイアウト</span>'+chip("data-imgopt-layout", "standard", o.layout, "標準")+chip("data-imgopt-layout", "compact", o.layout, "コンパクト")+'</div>';
-  h+='<div class="sched-per"><span class="imgset-l">サイズ</span>'+chip("data-imgopt-size", "tate", o.size, "縦長")+chip("data-imgopt-size", "square", o.size, "スクエア（投稿用）")+chip("data-imgopt-size", "story", o.size, "ストーリー")+'</div>';
+  h+='<div class="sched-per"><span class="imgset-l">サイズ</span>'+chip("data-imgopt-size", "square", o.size, "正方形 1:1")+chip("data-imgopt-size", "portrait", o.size, "縦長 4:5")+chip("data-imgopt-size", "story", o.size, "ストーリー 9:16")+chip("data-imgopt-size", "landscape", o.size, "横長 1.91:1")+chip("data-imgopt-size", "tate", o.size, "縦長ポスター")+'</div>';
   h+=sec("載せる内容");
   if(kind==="sched"){
     h+='<div class="sched-per"><span class="imgset-l">時刻</span>'+onoff("data-imgopt-time", o.showTime)+'</div>';
@@ -40567,8 +40617,8 @@ function schedImgMarkChips(){
 function kgRR(cx, x, y, w, h, r){ cx.beginPath(); cx.moveTo(x+r, y); cx.arcTo(x+w, y, x+w, y+h, r); cx.arcTo(x+w, y+h, x, y+h, r); cx.arcTo(x, y+h, x, y, r); cx.arcTo(x, y, x+w, y, r); cx.closePath(); }
 function IO0size(){ try{ return kgImgOpts().size||"tate"; }catch(e){ return "tate"; } }
 function kgImgFitCanvas(cv){
-  var o=kgImgOpts(); if(o.size!=="square" && o.size!=="story") return cv;
-  var TH= o.size==="square"? 1080:1920, W=1080;
+  var o=kgImgOpts(); var TH=kgImgFixedH(o.size); if(!TH) return cv;
+  var W=1080;
   if(cv.height===TH) return cv;
   var out=document.createElement("canvas"); out.width=W; out.height=TH;
   var c=out.getContext("2d");
@@ -40650,7 +40700,7 @@ async function renderSchedCalendarImage(name, range, evs){
   var days=[]; for(var d=new Date(start); d<=end; d.setDate(d.getDate()+1)) days.push(new Date(d));
   var weeks=days.length/7;
   var cellW=Math.floor((W-pad*2)/cols), cellH=(weeks<=1)? 168:118;
-  var fixedHC= IO.size==="square"? 1080 : IO.size==="story"? 1920 : 0;
+  var fixedHC= kgImgFixedH(IO.size);
   if(fixedHC) cellH=Math.max(64, Math.floor((fixedHC-300-130-216)/weeks));
   var headH=300, dowH=(IO.layout==="compact")? 100:130, footH=216;
   var H= fixedHC || (headH+dowH+weeks*cellH+footH);
@@ -41823,7 +41873,7 @@ async function renderSchedImage(){
   });
   var heroH=(IO.size==="square")? 340:440, footH=isBoard? 270:216;
   var cardTop=heroH-40, rowsTop=cardTop+30;
-  var fixedH= IO.size==="square"? 1080 : IO.size==="story"? 1920 : 0;
+  var fixedH= kgImgFixedH(IO.size);
   if(fixedH){
     var avail=fixedH-footH-14-rowsTop-26, acc=0, kept=[];
     for(var ri=0; ri<rows.length; ri++){ var rh=rows[ri].h; if(kept.length && acc+rh>avail-54) break; acc+=rh; kept.push(rows[ri]); }
@@ -41996,7 +42046,7 @@ async function renderSchedNoteImage(name, range, evs){
     if(subLines.length>3) subLines=subLines.slice(0, 3);
     return {subLines:subLines, h:PITCH*(1+Math.max(1, subLines.length))};
   });
-  var fixedH= IO.size==="square"? 1080 : IO.size==="story"? 1920 : 0;
+  var fixedH= kgImgFixedH(IO.size);
   if(fixedH){
     var avail=fixedH-footH-headH-20, kept=[], acc=0;
     for(var ri=0; ri<shown.length; ri++){ if(kept.length && acc+noteRows[ri].h>avail) break; acc+=noteRows[ri].h; kept.push(shown[ri]); }
@@ -42080,7 +42130,7 @@ async function renderSchedMonthlyImage(name, range, evs){
   if(days.length>42) days=days.filter(function(d){ return byDate[dsOf(d)]; });
   var headH=300, footH=190;
   var rowsPerCol=Math.ceil(days.length/2);
-  var fixedH= IO.size==="square"? 1080 : IO.size==="story"? 1920 : 0;
+  var fixedH= kgImgFixedH(IO.size);
   var rowH=68;
   if(fixedH) rowH=Math.max(42, Math.floor((fixedH-headH-footH)/Math.max(rowsPerCol, 1)));
   if(!fixedH){ cx.font=kgFF(400,21); var colW0=W/2-pad-14, maxInfoL=1; evs.forEach(function(ev){ var parts=[]; if(IO.showTime!==false){ var t0=kgImgTimeText(ev, name); if(t0) parts.push(t0); } if(IO.showVenue!==false){ var v0=stripVenueSuffix(ev.venue||""); if(v0) parts.push(v0); } if(IO.showPrice!==false && ev.price) parts.push(String(ev.price)); var n=0; parts.forEach(function(p){ n+=schedWrapLines(cx, p, colW0-118, 3).length; }); if(n>maxInfoL) maxInfoL=n; }); if(maxInfoL>1) rowH+=(maxInfoL-1)*22; }
@@ -42187,7 +42237,7 @@ async function renderSchedSimpleImage(name, range, evs){
   var entries=evs.map(entryLines);
   function colHeight(list){ return list.reduce(function(a, L){ return a + L.length*LP + LG; }, 0); }
   var headH=190, footH=170;
-  var fixedH= IO.size==="square"? 1080 : IO.size==="story"? 1920 : 0;
+  var fixedH= kgImgFixedH(IO.size);
   var left=[], right=[], droppedS=0;
   if(fixedH){
     var budgetS=fixedH-headH-footH;
@@ -42257,7 +42307,7 @@ async function renderSchedFrameImage(name, range, evs){
     if(subLines.length>3) subLines=subLines.slice(0, 3);
     return {subLines:subLines, h:104+(Math.max(1, subLines.length)-1)*36};
   });
-  var fixedH= IO.size==="square"? 1080 : IO.size==="story"? 1920 : 0;
+  var fixedH= kgImgFixedH(IO.size);
   if(fixedH){
     var avail=fixedH-footH-headH-10, kept=[], acc=0;
     for(var ri=0; ri<shown.length; ri++){ if(kept.length && acc+frameRows[ri].h>avail) break; acc+=frameRows[ri].h; kept.push(shown[ri]); }
@@ -42346,7 +42396,7 @@ async function renderSchedMangaImage(name, range, evs){
   var PITCH=54;
   var shown=evs.slice(0, 12), extra=evs.length-shown.length;
   var headLines=3, footLines=(schedImgState.oshi? 5:4);
-  var fixedH= IO.size==="square"? 1080 : IO.size==="story"? 1920 : 0;
+  var fixedH= kgImgFixedH(IO.size);
   var mangaSub=shown.map(function(ev){
     var timeText= kgImgTimeText(ev, name);
     var vn= IO.showVenue===false? "" : stripVenueSuffix(ev.venue||"");
@@ -42442,7 +42492,7 @@ async function renderSchedBoldImage(name, range, evs){
   });
   var shown=rows.slice(0, 14), extra=rows.length-shown.length;
   var headH=348, footH=190;
-  var fixedH= IO.size==="square"? 1080 : IO.size==="story"? 1920 : 0;
+  var fixedH= kgImgFixedH(IO.size);
   if(fixedH){
     var avail=fixedH-headH-footH-50, acc=0, kept=[];
     for(var ri=0; ri<shown.length; ri++){ if(kept.length && acc+shown[ri].h>avail) break; acc+=shown[ri].h; kept.push(shown[ri]); }
@@ -42543,7 +42593,7 @@ async function renderSchedGraffitiImage(name, range, evs){
   });
   var shown=rows.slice(0, 12), extra=rows.length-shown.length;
   var headH=330, footH=210;
-  var fixedH= IO.size==="square"? 1080 : IO.size==="story"? 1920 : 0;
+  var fixedH= kgImgFixedH(IO.size);
   if(fixedH){
     var avail=fixedH-headH-footH-40, acc=0, kept=[];
     for(var ri=0; ri<shown.length; ri++){ if(kept.length && acc+shown[ri].h>avail) break; acc+=shown[ri].h; kept.push(shown[ri]); }
@@ -42802,7 +42852,7 @@ async function renderSchedInfoImage(name, range, evs){
     return {ev:ev, tl:tl, timeLines:timeLinesI, vnLines:vnLinesI, pr:pr, slots:slots, olbLines:olbLinesI, special:kgImgSp(ev), h:h};
   });
   var shown=rows.slice(0, 14), extra=rows.length-shown.length;
-  var fixedH= IO.size==="square"? 1080 : IO.size==="story"? 1920 : 0;
+  var fixedH= kgImgFixedH(IO.size);
   var H=0;
   if(fixedH){
     H=fixedH;
@@ -43199,6 +43249,34 @@ function renderImgShare(){
     if(b && prev){ prev.src=URL.createObjectURL(b); prev.style.display=""; }
     if(status) status.textContent= imgShareState.fixed? "この画像は決まった様式で作られます。内容はジェネレーターで編集できます。" : "デザインは上のボタンで変えられます。";
   });
+}
+function kgEventIgCanvas(ev, title, timeLabel, design){
+  var IO=kgImgOpts();
+  var P=kgImgPalette(design, catColor(ev.category||""));
+  var BG=kgImgBgSpec(); if(BG){ P.ink=BG.ink; P.sub=BG.sub; P.line=BG.line; }
+  kgImgApplyBg(P, BG, design);
+  var W=1080, H=kgImgFixedH(IO.size)||1350, pad=72;
+  var cv=document.createElement("canvas"); cv.width=W; cv.height=H;
+  var cx=cv.getContext("2d"); kgImgFontify(cx);
+  kgImgPaintBg(cx, W, H, P, BG);
+  cx.fillStyle=P.bar; cx.fillRect(0,0,W,18);
+  var y=pad+30;
+  cx.fillStyle=P.sub; cx.font=kgFF(700,30);
+  cx.fillText("関西イベントガイド", pad, y); y+=64;
+  cx.fillStyle=P.ink; cx.font=kgFF(900, H<=600?52:72);
+  schedWrapLines(cx, title||ev.title||"", W-pad*2, H<=600?2:4).forEach(function(l){ cx.fillText(l, pad, y); y+=H<=600?62:86; });
+  y+=18;
+  cx.fillStyle=P.bar; cx.fillRect(pad,y,120,8); y+=64;
+  cx.fillStyle=P.ink; cx.font=kgFF(800,42);
+  var meta=[dateLabel(ev)+(timeLabel?" "+timeLabel:""), ev.venue||"", ev.price||""].filter(Boolean);
+  meta.forEach(function(m){ schedWrapLines(cx, m, W-pad*2, 2).forEach(function(l){ if(y<H-150){ cx.fillText(l, pad, y); y+=54; } }); });
+  if(ev._perfList && ev._perfList.length && y<H-190){
+    y+=16; cx.fillStyle=P.sub; cx.font=kgFF(700,32);
+    schedWrapLines(cx, "出演："+ev._perfList.slice(0,6).join("、")+(ev._perfList.length>6?" ほか":""), W-pad*2, 3).forEach(function(l){ if(y<H-130){ cx.fillText(l, pad, y); y+=44; } });
+  }
+  cx.fillStyle=P.sub; cx.font=kgFF(700,28);
+  cx.fillText("詳しくは関西イベントガイドで", pad, H-56);
+  return cv;
 }
 function planShareCanvas(design){
   var groups=groupSlots(buildPlanSlots()).slice(0, 14);
@@ -47606,7 +47684,7 @@ function kgAiDesignWishes(){
     "・文字: "+fontLbl+"で、文字は大きく読みやすく",
     "・レイアウト: "+(o.layout==="compact"? "コンパクトに詰めて、情報を多く入れてください" : "余白をしっかり取って、ゆったり見やすくしてください")];
   if(o.spcolor!=="theme") lines.push("・特別な公演を目立たせる色: "+({red:"赤", pink:"ピンク", orange:"オレンジ", blue:"青", green:"緑", purple:"紫", gold:"金", black:"黒"}[o.spcolor]||"赤"));
-  lines.push("・画像の形: "+(o.size==="square"? "Instagramの投稿用スクエア（1:1）" : o.size==="story"? "Instagramのストーリー用（9:16の縦長）" : "縦長のポスター形式"));
+  lines.push("・画像の形: "+(o.size==="square"? "Instagramの投稿用スクエア（1:1）" : o.size==="portrait"? "Instagramの投稿用縦長（4:5）" : o.size==="story"? "Instagramのストーリー用（9:16の縦長）" : o.size==="landscape"? "Instagramの投稿用横長（1.91:1）" : "縦長のポスター形式"));
   if(o.highlight==="all") lines.push("・すべての公演を目立たせ色で目立たせ、特別な公演（ワンマン・生誕祭・周年など）はさらに強く目立たせてください");
   if(o.highlight==="special") lines.push("・特別な公演（ワンマン・生誕祭・周年など）だけを目立たせ、それ以外は控えめにしてください");
   if(o.heading) lines.push("・見出しに「"+o.heading+"」と入れてください");
@@ -48695,8 +48773,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1342"></script>
-<script src="editor-config.js?v=1342"></script>
+<script src="account.js?v=1343"></script>
+<script src="editor-config.js?v=1343"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -48742,10 +48820,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1342"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1343"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1342"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1343"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
