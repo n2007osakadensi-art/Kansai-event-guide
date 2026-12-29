@@ -18,6 +18,11 @@
   function kgIsChildWin(){
     try{
       var q=location.search||'';
+      /* PWAシェル（軽量版/タイムライン/特集）の中の本体は子画面ではない
+         （2026-12-29 Kota指示）: 親シェルにはアカウント処理が無く、
+         子画面扱いだとログイン復元・同期が止まる。kgpwa印がある面は
+         本体としてログイン・同期を通常どおり行う */
+      if(/[?&]kgpwa=/.test(q)) return false;
       if(/[?&]kgpanel=/.test(q) && window.parent && window.parent!==window) return true;
       if(/[?&]kewin=1(&|$)/.test(q) && window.opener && !window.opener.closed) return true;
     }catch(_){}

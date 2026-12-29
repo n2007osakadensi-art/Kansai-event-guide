@@ -10,7 +10,7 @@
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v1365';
+var CACHE_NAME=CACHE_PREFIX+'v1366';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
@@ -24,7 +24,16 @@ var SHELL_FILES=[
   './pwa-worker.js',
   './icons/icon-192.svg',
   './icons/icon-512.svg',
-  './icons/icon.svg'
+  './icons/icon.svg',
+  /* 切り分けPWAのシェルも版と一緒に先取りする（2026-12-29）:
+     軽量版/タイムライン/特集がオフラインでも起動でき、版更新で
+     シェルも新しくなる。中身の本体は index.html が担う */
+  './special/lite.html',
+  './special/lite.webmanifest',
+  './special/timeline.html',
+  './special/timeline.webmanifest',
+  './special/curated.html',
+  './special/curated.webmanifest'
   /* 補助データJSON（artists/dict/readings/venue-supp/seasonal）と
      qrcode.js はインストール時に先取りしない（v1239 起動白画面対策）:
      更新インストールが起動直後の回線を奪い、白画面・データ取得を
