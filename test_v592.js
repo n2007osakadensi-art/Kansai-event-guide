@@ -1934,8 +1934,12 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     ok("timeline manifest png icons", tlMf.icons.some(function(i){return i.sizes==="192x192"&&i.type==="image/png";})
       && tlMf.scope==="../" && tlMf.start_url==="./timeline.html");
     ok("lite top not covered by start feed", html.indexOf('if(/[?&](kglite=1|kgpwa=lite)/.test(location.search||"")) return;')>=0);
-    ok("timeline staged refresh keeps place", html.indexOf("tlState._srcLen!==allEvents.length")>=0
-      && html.indexOf("tlFeedSt")>=0);
+    /* 2026-12-29 夜修正後: 位置保持の本体は統合ブロックと tlRefreshIfOpen にあり、
+       段階到着（件数差）は署名方式で再描画を絞りつつ、見ている公演の位置と
+       フィード位置は常に保持する */
+    ok("timeline staged refresh keeps place", html.indexOf("tlFeedSt")>=0
+      && html.indexOf("tlState._srcLen=")>=0
+      && html.indexOf("var tlSig=")>=0);
   })();
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
@@ -6233,7 +6237,10 @@ ok("v1274 scope label short", html.indexOf('"全カテゴリ"')>=0 && html.index
     ok("lite direct open, no intermediate page, days setting", lite.indexOf("kg_lite_days")>=0 && lite.indexOf("install")<0 && lite.indexOf("location.replace(target)")>=0);
     ok("main kglite scope filter and settings", html.indexOf("function kgLiteMode()")>=0 && html.indexOf("events=kgLiteFilter(events)")>=0 && html.indexOf("data-set-litedays")>=0 && html.indexOf("軽量版で読み込む期間")>=0 && html.indexOf('id="openKodBtn"')>=0 && html.indexOf('id="kgFab"')>=0);
     ok("pwa surface saveable as itself (manifest/name/icon swap in main)", html.indexOf('__kgPwa')>=0 && html.indexOf('"./special/"+__kgPwa+".webmanifest"')>=0 && html.indexOf("apple-mobile-web-app-title")>=0 && html.indexOf("開いた画面そのままでホーム画面に追加")>=0);
-    ok("lite top stays lite, components are main", html.indexOf("body.kg-lite .view-tabs")>=0 && html.indexOf('classList.add("kg-lite")')>=0 && html.indexOf('id="openKodBtn"')>=0);
+    /* 2026-12-29 夜 Kota訂正（引き継ぎ）: 軽量版トップは違うトップページにしない。
+       タブ帯・カテゴリチップ・ティッカー・フッター・#bnav（設定）などを出し、
+       違うのは読み込む期間だけ。隠すための body.kg-lite 規則は置かない */
+    ok("lite top is main top (no lite-only hiding), only scope differs", html.indexOf("body.kg-lite .view-tabs")<0 && html.indexOf("違うトップページにしない")>=0 && html.indexOf('classList.add("kg-lite")')>=0 && html.indexOf('id="openKodBtn"')>=0);
     ok("tq fetch uses column range and shorter stall", html.indexOf('kgSheetRange(sheetName):"")+"&tq="')>=0 && html.indexOf("},120000);")>=0);
     ok("all pwa shells carry kgpwa mark", lite.indexOf("kgpwa=lite")>=0
       && fs.readFileSync(path.join(__dirname,'special','timeline.html'),'utf8').indexOf("kgpwa=timeline")>=0
