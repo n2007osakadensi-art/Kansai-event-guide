@@ -3059,15 +3059,12 @@ document.addEventListener("DOMContentLoaded",__kgApplyPwaFace);}}catch(e){}</scr
   }
   .kg-fab-menu.open{display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
   body.kg-qr-open .kg-fab,body.kg-qr-open .kg-fab-menu{display:none!important;visibility:hidden!important;pointer-events:none!important}
-  /* 軽量版トップ（2026-12-29 Kota訂正）: トップは軽量版のまま。
-     本体と同一なのは詳細・絞り込み（こだわり条件）・ランチャー・設定だけ。
-     トップではタブ帯・カテゴリチップ・ティッカー・ドック等を出さず、
-     検索＋絞り込み＋一覧だけの軽い面にする */
-  body.kg-lite .view-tabs,body.kg-lite #catChips,body.kg-lite #homeTicker,body.kg-lite #homeWeek,
-  body.kg-lite #bnav,body.kg-lite #metaData,body.kg-lite .search-hint,body.kg-lite #controlsToggle,
-  body.kg-lite .site-footer,body.kg-lite #kgStageTopTabs{display:none!important}
-  body.kg-lite .site-title-btn::after{content:" 軽量版";color:var(--accent);font-size:.72em;font-weight:800}
-  body.kg-lite .wrap{max-width:640px}
+  /* 軽量版トップ（2026-12-29 夜 Kota訂正）: 違うトップページにしない。
+     トップは本体と同じ（タブ帯・カテゴリチップ・ティッカー・週表示・
+     #bnav＝設定／ランチャー導線・フッター・情報行なども出す）。
+     違うのは読み込む期間（kg_lite_days）だけ。
+     共有→ホーム追加でそのまま面の名前・アイコンで起動する
+     （manifest・名前・テーマ色はheadの__kgPwaFacesが切り替える） */
   .kg-qr-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:380px;margin:12px auto 0}
   .kg-qr-actions .modal-fav{margin:0;min-height:44px}
   @media(max-width:360px){.kg-qr-actions{grid-template-columns:1fr}}
@@ -3791,7 +3788,7 @@ document.addEventListener("DOMContentLoaded",__kgApplyPwaFace);}}catch(e){}</scr
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1382';
+  window.__kgShell='v1383';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -28949,11 +28946,8 @@ function applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite){
   syncEndedUI();
   render();
   /* 先行表示したタイムライン（kgpanel=timeline）へデータ到着で中身を入れる。
-     既に中身が出ているときは位置を戻さない */
-  /* 段階読み込みの到着でタイムラインの中身も更新する（従来は空の時だけ
-     更新し、直近分だけのまま止まっていた）。件数が変わった時だけ組み直し、
-     見ている位置は tlRefreshIfOpen が保つ */
-  try{ if(typeof tlState!=="undefined" && tlState.open && typeof tlRefreshIfOpen==="function" && (!tlState.items.length || tlState._srcLen!==allEvents.length)) tlRefreshIfOpen(); }catch(e){}
+     段階読み込みの到着でタイムラインの中身も更新する。
+     下の「データが差し替わったら」側で一元処理する（ここでは組み直さない） */
   try{
     if(typeof currentEv!=="undefined" && currentEv && els.overlay && els.overlay.classList.contains("open")){
       var freshEv=allEvents.find(function(x){ return String(x.id)===String(currentEv.id); });
@@ -28987,7 +28981,11 @@ function applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite){
   window.kgIdle(loadProfiles,900,{key:"profiles-load",priority:42});
   window.kgIdle(loadEventImages,1200,{key:"images-load",priority:44});
   /* データが差し替わったら、開いているタイムラインも新しいデータで
-     組み直す（v150。裏の自動更新や引っ張って更新の反映先） */
+     組み直す（v150。裏の自動更新や引っ張って更新の反映先）。
+     段階読み込み（直近→3ヶ月→アーカイブ）の到着ごとにここへ来るが、前回と
+     同じ中身なら実際の描き直しはしない。裏の自動更新のたびにスライドが
+     頭出しに戻っていたのを止める（2026-12-29 タイムラインPWAの読み込み問題）。
+     見ている公演の位置は常に保持する */
   try{
     if(typeof tlState!=="undefined" && tlState.open){
       /* 段階読み込みの到着ごとに組み直しても、見ている公演の位置を
@@ -28995,14 +28993,21 @@ function applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite){
          変わっても同じ公演を表示し続ける */
       var tlCurId=(tlState.items[tlState.idx]||{}).id;
       tlState.items=buildTimelineItems();
+      tlState._srcLen=(typeof allEvents!=="undefined")?allEvents.length:0;
       if(tlCurId!=null){ var tlNi=tlState.items.findIndex(function(x){ return String(x.id)===String(tlCurId); }); if(tlNi>=0) tlState.idx=tlNi; }
+      /* 中身が前回と同じかどうかの署名（IDと内容）。同じなら描き直しを
+         見送る。これが無いと、到着のたびに二重に組み直されて、見ている
+         位置や自動送りの残り時間まで毎回リセットされていた */
+      var tlSig=tlState.items.map(function(x){ return String(x.id)+":"+kgEvSig(x); }).join("|");
+      var tlSigSame=(typeof tlState._sig==="string" && tlSig===tlState._sig);
+      tlState._sig=tlSig;
       /* プロフィールを開いている間は、裏のタイムラインを描き直さない
          （スライドの再表示アニメーションが透けて画面の揺れに見えるため、v722）。
          中身（items）だけ差し替え、表示の更新は閉じた後の送りに任せる */
       var tlPsOpen=(typeof profSheetState!=="undefined" && profSheetState.open);
-      if(!tlPsOpen){
+      if(!tlPsOpen && !tlSigSame){
         if(prefs.tlMode==="feed"){ renderTlMe(); var tf=tlEl("tlFeed"); var tst=tf?tf.scrollTop:0; tlRenderFeed(); if(tf) tf.scrollTop=tst; }
-        else { if(tlState.idx>=tlState.items.length) tlState.idx=Math.max(0, tlState.items.length-1); tlShow(tlState.idx); }
+        else { if(tlState.idx>=tlState.items.length) tlState.idx=Math.max(0, tlState.items.length-1); if(typeof tlBuildTicker==="function") tlBuildTicker(); tlShow(tlState.idx); }
       }
       if(tlPsOpen){ try{ renderProfSheet(); }catch(e){} }
     }
@@ -39464,7 +39469,7 @@ function tlRefreshIfOpen(){
     /* フィード表示のスクロール位置を保つ（tlRenderFeed は先頭へ戻すため、
        段階読み込みの到着で見ていた場所が飛んでいた） */
     var tlFeedEl=tlEl("tlFeed"); var tlFeedSt=(tlFeedEl && prefs.tlMode==="feed")? tlFeedEl.scrollTop : 0;
-    renderTlScope(); var tlCurId2=(tlState.items[tlState.idx]||{}).id; tlState.items=buildTimelineItems(); tlState._srcLen=(typeof allEvents!=="undefined")?allEvents.length:0; tlState.idx=0; if(tlCurId2!=null){ var tlNi2=tlState.items.findIndex(function(x){ return String(x.id)===String(tlCurId2); }); if(tlNi2>=0) tlState.idx=tlNi2; } tlBuildTicker(); tlApplyMode();
+    renderTlScope(); var tlCurId2=(tlState.items[tlState.idx]||{}).id; tlState.items=buildTimelineItems(); tlState._srcLen=(typeof allEvents!=="undefined")?allEvents.length:0; try{ tlState._sig=tlState.items.map(function(x){ return String(x.id)+":"+kgEvSig(x); }).join("|"); }catch(e){} tlState.idx=0; if(tlCurId2!=null){ var tlNi2=tlState.items.findIndex(function(x){ return String(x.id)===String(tlCurId2); }); if(tlNi2>=0) tlState.idx=tlNi2; } tlBuildTicker(); tlApplyMode();
     if(tlFeedSt>0){ var tlFeedEl2=tlEl("tlFeed"); if(tlFeedEl2){ tlFeedEl2.scrollTop=tlFeedSt; requestAnimationFrame(function(){ if(tlFeedEl2.isConnected) tlFeedEl2.scrollTop=tlFeedSt; }); } }
     var tcp3=tlEl("tlCalPanel"); if(tcp3 && !tcp3.classList.contains("hidden")) tlCalRender();
   }
@@ -49762,8 +49767,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1382"></script>
-<script src="editor-config.js?v=1382"></script>
+<script src="account.js?v=1383"></script>
+<script src="editor-config.js?v=1383"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -49809,10 +49814,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1382"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1383"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1382"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1383"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
