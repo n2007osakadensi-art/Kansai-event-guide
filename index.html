@@ -11,13 +11,36 @@
 <script>/* PWA面（軽量版/タイムライン）は開いた画面そのままでホーム画面に追加できるよう、
    manifest・名前・アイコンをその面のものへ切り替える（2026-12-29 Kota:
    ストアから直接開いて保存するだけ。中間ページ・追加ボタンは挟まない） */
-try{var __kgPwa=(location.search.match(/[?&]kgpwa=(lite|timeline)/)||[])[1];
-if(__kgPwa){var __kgPwaName=__kgPwa==="lite"?"軽量版トップ":"タイムライン";
+try{/* PWA面レジストリ: 面を増やす時はここへ1行足すだけ（入口・manifest・
+   アイコンは tools/pwa/new_pwa_face.py が型どおり生成し、
+   tools/pwa/check_pwa_faces.py が公開前に整合を機械判定する）。
+   面ごとの違いは名前・色・本体へ渡すクエリだけに閉じ、詳細・絞り込み・
+   ランチャー・設定・ログイン同期は本体と同一経路を使う */
+var __kgPwaFaces={/*KG_PWA_FACES*/
+lite:{name:"軽量版トップ",theme:"#e8590c",icon:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAAJfUlEQVR42u2de1QU5xmHZ/Y+uwsLK8ao1cTIsbaYoiWeeKnWWDEVo209XkJJo0jSGEWMJFrbSIqmahXNgcRYg0jUqBSDEglQq+ClxUii1EQ0eKw2oFaJCri32Z3dufSPNEpmh2UWUWfx9/zF+Ri+2Zl5eL/3/ebbGbIx0UwAIIUKpwBADgA5AOQAkANADgA5AOQAkANADgA5AIAcAHIAyAEgB4AcAHIAyAEgB4AcAHIAADkA5ACQA0AOADkA5ACQA0AOADkA5AAAcgDIASAHgBwAcgDIASAHgBwAcgDIASAHAJADQA4AOQDkAJADQA4AOQDkAJADPHhoQltts7V7boOosTkz3neuGpcWkQNADgA5AOR4wE+5WvPI4yqzFQlpyBA+ZyM1Oume7U7weZjqYrpys+/cp4gc4DuQWoNhVKI1s6Lb6mp1VB/IAaQugKUH13IVcgAJPMeKCI6FHEBKjqq/IiGVhW7QmMg/fHyHnVgzDwS1vWPLq/T+3PtyvNzV874LNZBD6Th3ZriKV4tqTm30UP3g8bofjfOdOeIoyLiT/sOeW6WPmyhqdFcVoJQNAXj7dcJ+/Zuftf0GGxNSdbHxt2YjdIPHC/mv8PYbHRy8rb10sfESY8rRXYpOlqGFxCQEQxtGTG89T0XqKOPTczrcoSkhldToRI2+c9XctXrIEWKwV84x//qbqJGK/y2pN3bkFJsjqbGz/dtd5euVXmZDBUnoshyJa/yz2R3oyvj0y6TBJPav4RRzvEThJ4FsTDQr6NMYwzXf+2EQapssEYuKRI32/IXsxdNBlAzX6vmbjRJVz5uHtf3jvpOXOFua0gfzzmb5nauj+nTLOuEfcm5mTWNO7lO4HMpKSAXaHtQ6HcnbV+zF052y2IcuzbYs+EAUPMwz/mjfvCCIImVmlr8Zvgs1yjcDw0ogPJ+VsA214sxj7CxtvyEye9D/eIJ/+UoQhHPX8pA4A5AjQBzjHdt/7zfyqcKS1xEk2f4QqTeGzVrr3+49+4m39iDkCHm8Z44wNeWiRm30UGPC/PYHlN/8WR3VV6JICZGwATnax7HzdYLziS/8s5miXFWEYdSvqbHJ/u3uynzv2aOQo4vAXT1PH9jkV4RoLfO3kFSYdJLfJyY8JVuiq6+/khinUK0EhbpHP5UxQlbpa7JIHFKvAYSPkbkv9tIZgfUG3sb54Z/0TzwjGiPUDz0a/uJ629szxR+JCotYuIPUUeJeeM624QWBoUNIDmXNc3xDRHqB/oln7s2+bqTFcDcutruZ7gc/iVxaRpAqP2/edBWvuX02tfqIRUW6QWMkUo2Pspyhk21gWAkmM62roqVmu83TMqinvg0eao0lbZukGWz9F87dq0LuqCGHXJy7lrOXvvRvD0/J0cclEKTKMuc9fVyCREXM0LYNL/pntZCjC816+BjbhhcEr9vvFKot87dEpBcYRk6XSmhZ29vPs5frQvGQIUcQsA219r+8RAiCOHHTUZIxgyAIe9585uTfQ/R4Q2Cxj/sfO+wb21xLYX52mWly+u2NKzbb819pc/ph5AzLvLw7+TCeT4vVH0abp78hayQqzHQf2R66/wyIHEHj+ihLzqpgev97rr3rQvpIIUdHsG9KZeu/CBRgqvc4ti4O9cOEHMGj1ph+8Zqm76BAo/XD/TW9vw85HjAxekZbMytMU5YQKnUgOR6Nta74p3Fimv+8GeTomlDjUrqtPBr4ltvtEkarD0taEZlRru7eF3J0ZbT946yZFeGzs4NdY6wbOLLbmuPmaRmkwQw5utw4Yu1teTnXuvyQdsCTbW3D3bjkrtjsP//x/xCiN5p+tTgqu9Y4/iVCrcU8R2dCkmSgAV40qKtUgTYOmCiIOzZaTAmpxolpgaOFp3qPPS9NoG2emjLL3E2qsG7Sew6PCpu11jhhrnP3KqZ6T7u3ghVx5nFX1v+urLp7X+OEedSYmf5fKWiN4HE5tr7WeppLZe1lSX1fN3BE4J3ytmvuyny6Mp9X6sMXIIeEHNr+ccaE+YYnf9lujPFdqLG9m8I1XvAPTuZpS02TFrYfpTjWc7zEXZnvrasieA7DilITix6PGUZMNYyYpuk9sN2NeUeTs3CZ+9BWQuClfs05C5d5qovDU7K10UMDz5cYhk0xDJvCO5uZmnLmxMfeUwcFnweRQymRw1Xyli7mpzKrU4Jj6QObnEUrBNomJ1eixjxvTlwu/9lwAkM7ti5yH96GakUR6IdOkmmG91Rl05Lhjm2LZZlBEIQguA9tbUof4j74vsxn9/i++txztBDDShDc1buy9tx5Ea8WqsyRAa4xc3Kfa+9a378/E4cGKkzbbwipowidgdQaSJ2B1FHctfrW32bjnc32vDTX3nWmyemG0UmkVt/maNV8xZb9nCB79SvkuOvwTf+1586NSC+QThiPFblK3mprqY6mT0zk0jJxZXusyP+rjtz1BvvmBc7i1aaJadTYZInaWOBt65P5bx8QAjmUAnOilDm5Tz/k57eNudnorip0H8jlrl/sTBGbrzg+WOLau9YwOokalajpE3PrV3TZO96zn6BaUSLOgjf0sfECzzE15Z4j25lTFXevtuTtN+jSHLo0R/PI49SoRMPIGQTHOnevRCmrUNjLdS1rprL/qeGdLfdupw21joZax84MdWRPZX6fBXLcKkYq7lPWw3FNl5V5TnDjDUAO0CWHFWp0kvz3GVDjUqhxKbiuiBwAcgDIAZBzKJoA9z7kbqxSB9WJwHOKfaWGEm/Zq3tGq0wRsj69MSJySbGo0Z6Xxl6slbkvtv5U6xV7D+U3Bl791enQpTmOnUsROeTCXT0vc+5a+jmkl+t8508gCiLnAJADQA4AOQBK2RDk2uyH5W+sHTDM/31ynmNFtneSETkAIse9ghqdFD5n4533E+zbIQmCaFk5yXv6MGxA5ACQA0AOADkA5ACoViRhPt/fnBkfnNqd8XZIgiDYy19CBUXLwduvB/t9wLv6dkiAYQVADgA5AOQAkANADoBSVnFE/m6PLja+c/s0DJ9qGD61Y3/rPX2oZeVkRA6AYQVADgA5AOQAANWKY8frZKs30d93BLcdciiFEH1RNOSQ+8/G3/xa3BaCb41XJkp8BANAQgogB4AcAHIAyAEA5ACQA0AOADkA5ACQA0AOADkA5ACQA0AOACAHgBwAcgDIASAHgBwAcgDIASAHgBwAQA4AOQDkAJADQA4AOQDkAJADQA4AOQCAHAByAMgBIAe4R/wPrKsnheIRMGUAAAAASUVORK5CYII="},
+timeline:{name:"タイムライン",theme:"#b92b37",icon:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAAC00lEQVR42u3dyVXDMBRAUYfjbsieVJCeSQUUQEHsSTzIUqzh37fksCDWRZIz6fL9+TVJr/pwCQSH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+DQaM0N/k3335/nHz6uN6N1cpemvoLhJQtEouPYZIFI0D1HkowDv69eZ47DI314/mBr51WtjCNznFJ9YJF0YQPdypKReq1qzhwro/VvStj/m2SMtiHdHO/M2xMyOsOxNGBLDpZ+vjnwZAwyc6zPEJ7esKwIDsEhOARHpVuYnPsO29j+cKTemqbe+vIx5rLy7CD/uQo+DlwxL7xp8cLOAR8zIjv/3yK+n0Pd7DmOjTEZUTakqSNNxjl597k6wbFCBIugywoHcAgOwSE4BIcEh+AQHIJDcAgOwSE4BIfgkOAQHIJDcAgOwSE4BEe5fNC5kXziTc3jcN6KZaXMOmLdiTJzOG+lbAWnVV/7xEeTOIoM1f4LEW0xyicyd/HA8sfVNqXXDekmeeetVHnUzlvho5OZw3krlhXBITgER/0NlNvRKDhOO1Ij8jY287GHOFIjpo9hnyEtvoI8rjerUmpeeDNntIpj8pJ9qzKmRt4JdmC0PFsa5VbWkRr2HAWmECzi4lghgkXQZYUDOASH4BAcgkOCQ3AIDsEhOASH4BAcgkNwSHAIDsEhOASH4BAcgqNcPg7fSD7xpuZxOFLDslJmHbHuRMFxbKT5GH9ZqfJlX2DtbA71aLHoZuZYGar9R2o4b2XwDenmeOffnpDRE47TjtQgY5CZ4x1HapAx1LIiOASH4BAcdW5hbC1j4XDeChxl5g/nrVQp0AtvViUbUvPHKDPH5LwVOIqPlmkgyrLivBUzR4EpBIu4OFaIYAGH7DkEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcAgOwSHBITgEh97XH/LoN7wj9gJ8AAAAAElFTkSuQmCC"}
+/*KG_PWA_FACES_END*/};
+var __kgPwa=(location.search.match(/[?&]kgpwa=([a-z0-9-]+)/)||[])[1];
+if(__kgPwa&&__kgPwaFaces[__kgPwa]){var __kgPwaName=__kgPwaFaces[__kgPwa].name;
+var __kgApplyPwaFace=function(){
 var __kgMf=document.querySelector('link[rel="manifest"]');if(__kgMf)__kgMf.href="./special/"+__kgPwa+".webmanifest";
-var __kgIc=document.querySelector('link[rel="apple-touch-icon"]');if(__kgIc)__kgIc.href="./special/icons/"+__kgPwa+".svg";
-var __kgMt=document.createElement("meta");__kgMt.name="apple-mobile-web-app-title";__kgMt.content=__kgPwaName;document.head.appendChild(__kgMt);
-var __kgMc=document.createElement("meta");__kgMc.name="apple-mobile-web-app-capable";__kgMc.content="yes";document.head.appendChild(__kgMc);
-document.title=__kgPwaName+" | 関西イベントガイド";}}catch(e){}</script>
+/* apple-touch-icon の要素はこのスクリプトより後ろにあるため、無ければ作る。
+   iOSはSVGアイコンを読まないのでPNGを指す（2026-12-29 実測で切替が
+   効いていなかった。保存しても本体アイコン・画面サムネイルになる原因） */
+var __kgIc=document.querySelector('link[rel="apple-touch-icon"]');
+if(!__kgIc){__kgIc=document.createElement("link");__kgIc.rel="apple-touch-icon";document.head.appendChild(__kgIc);}
+__kgIc.href=__kgPwaFaces[__kgPwa].icon;
+var __kgMt=document.querySelector('meta[name="apple-mobile-web-app-title"]');
+if(!__kgMt){__kgMt=document.createElement("meta");__kgMt.name="apple-mobile-web-app-title";document.head.appendChild(__kgMt);}
+__kgMt.content=__kgPwaName;
+var __kgMc=document.querySelector('meta[name="apple-mobile-web-app-capable"]');
+if(!__kgMc){__kgMc=document.createElement("meta");__kgMc.name="apple-mobile-web-app-capable";document.head.appendChild(__kgMc);}
+__kgMc.content="yes";
+var __kgTh=document.querySelector('meta[name="theme-color"]');if(__kgTh)__kgTh.content=__kgPwaFaces[__kgPwa].theme;
+document.title=__kgPwaName+" | 関西イベントガイド";};
+__kgApplyPwaFace();
+/* 静的な <title> と apple-touch-icon はこの後で解析されるため、解析後に再適用する */
+document.addEventListener("DOMContentLoaded",__kgApplyPwaFace);}}catch(e){}</script>
 <!-- 軽量化 v1115: データ・画像の接続先へ先に接続し、初回表示を速くする -->
 <link rel="preconnect" href="https://docs.google.com">
 <link rel="preconnect" href="https://script.google.com">
@@ -3765,7 +3788,7 @@ document.title=__kgPwaName+" | 関西イベントガイド";}}catch(e){}</script
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1375';
+  window.__kgShell='v1378';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -28793,6 +28816,8 @@ function applyDataSafe(events){
 var startFeedDone=false;
 function maybeOpenStartFeed(){
   if(startFeedDone) return; startFeedDone=true;
+  /* 軽量版トップでは起動時フィードで覆わない（トップそのものが目的の面） */
+  if(/[?&](kglite=1|kgpwa=lite)/.test(location.search||"")) return;
   if(!prefs || prefs.startView!=="feed") return;
   if(!prefs.onboarded && !kgAdminOn() && !kgHasLocalSession()) return;
   setTimeout(function(){
@@ -28891,7 +28916,10 @@ function applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite){
   render();
   /* 先行表示したタイムライン（kgpanel=timeline）へデータ到着で中身を入れる。
      既に中身が出ているときは位置を戻さない */
-  try{ if(typeof tlState!=="undefined" && tlState.open && !tlState.items.length && typeof tlRefreshIfOpen==="function") tlRefreshIfOpen(); }catch(e){}
+  /* 段階読み込みの到着でタイムラインの中身も更新する（従来は空の時だけ
+     更新し、直近分だけのまま止まっていた）。件数が変わった時だけ組み直し、
+     見ている位置は tlRefreshIfOpen が保つ */
+  try{ if(typeof tlState!=="undefined" && tlState.open && typeof tlRefreshIfOpen==="function" && (!tlState.items.length || tlState._srcLen!==allEvents.length)) tlRefreshIfOpen(); }catch(e){}
   try{
     if(typeof currentEv!=="undefined" && currentEv && els.overlay && els.overlay.classList.contains("open")){
       var freshEv=allEvents.find(function(x){ return String(x.id)===String(currentEv.id); });
@@ -28914,7 +28942,7 @@ function applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite){
      回答／スキップが完了した端末（onboarded）では二度と自動表示しない。
      プロフィール取得（loadProfiles）より前に予約する：補助データ側の失敗で
      アンケートの自動表示まで道連れに落とさないため */
-  if(!prefs.onboarded && !obAutoShown && !kgAdminOn() && !kgHasLocalSession()){
+  if(!prefs.onboarded && !obAutoShown && !kgAdminOn() && !kgHasLocalSession() && !/[?&]kgpwa=/.test(location.search||"")){
     obAutoShown=true;
     setTimeout(function(){ if(!prefs.onboarded && !kgAdminOn() && !kgHasLocalSession()) obOpen(); }, 900);
   }
@@ -39393,7 +39421,14 @@ function calMgrRestoreHome(){
   else calMgrHome.parent.appendChild(mgr);
 }
 function tlRefreshIfOpen(){
-  if(typeof tlState!=="undefined" && tlState.open){ renderTlScope(); var tlCurId2=(tlState.items[tlState.idx]||{}).id; tlState.items=buildTimelineItems(); tlState.idx=0; if(tlCurId2!=null){ var tlNi2=tlState.items.findIndex(function(x){ return String(x.id)===String(tlCurId2); }); if(tlNi2>=0) tlState.idx=tlNi2; } tlBuildTicker(); tlApplyMode(); var tcp3=tlEl("tlCalPanel"); if(tcp3 && !tcp3.classList.contains("hidden")) tlCalRender(); }
+  if(typeof tlState!=="undefined" && tlState.open){
+    /* フィード表示のスクロール位置を保つ（tlRenderFeed は先頭へ戻すため、
+       段階読み込みの到着で見ていた場所が飛んでいた） */
+    var tlFeedEl=tlEl("tlFeed"); var tlFeedSt=(tlFeedEl && prefs.tlMode==="feed")? tlFeedEl.scrollTop : 0;
+    renderTlScope(); var tlCurId2=(tlState.items[tlState.idx]||{}).id; tlState.items=buildTimelineItems(); tlState._srcLen=(typeof allEvents!=="undefined")?allEvents.length:0; tlState.idx=0; if(tlCurId2!=null){ var tlNi2=tlState.items.findIndex(function(x){ return String(x.id)===String(tlCurId2); }); if(tlNi2>=0) tlState.idx=tlNi2; } tlBuildTicker(); tlApplyMode();
+    if(tlFeedSt>0){ var tlFeedEl2=tlEl("tlFeed"); if(tlFeedEl2){ tlFeedEl2.scrollTop=tlFeedSt; requestAnimationFrame(function(){ if(tlFeedEl2.isConnected) tlFeedEl2.scrollTop=tlFeedSt; }); } }
+    var tcp3=tlEl("tlCalPanel"); if(tcp3 && !tcp3.classList.contains("hidden")) tlCalRender();
+  }
 }
 function renderTlScope(){
   var el=tlEl("tlScope"); if(!el) return;
@@ -49681,8 +49716,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1375"></script>
-<script src="editor-config.js?v=1375"></script>
+<script src="account.js?v=1378"></script>
+<script src="editor-config.js?v=1378"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -49728,10 +49763,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1375"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1378"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1375"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1378"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
