@@ -5957,6 +5957,22 @@ ok("v1274 scope label short", html.indexOf('"全カテゴリ"')>=0 && html.index
   ok("v1331 overlay only changed fields",
     html.indexOf("仮表示で新しいシート値を隠さない")>=0
     && html.indexOf("kgPendEditDiffs(p.baseEv, pendEvOf(p))")>=0);
+  /* 2026-12-29 反映確認済み・仮表示が残る問題: 確認済みは即消去 */
+  var verP={kind:"edit",targetId:"123",ts:old,updatedAt:old,verifiedOnSheet:true,
+    ev:Object.assign({},base,{price:"9999円",description:"未一致の詳細"}),
+    payload:{submissionId:"s-verified",title:"公演",date:"2027-01-10",venue:"会場",price:"9999円"}};
+  var jVer=api.judge(verP,src);
+  ok("v1379 verifiedOnSheet done despite diffs",jVer.cat==="done"&&jVer.remove);
+  ok("v1379 verifiedOnSheet done before data load",api.judge(verP,[base]).remove);
+  ok("v1379 editor verified removes pending",
+    fs.readFileSync("editor.js","utf8").indexOf("確認済み＝反映済みとして即座に消し")>=0
+    && fs.readFileSync("editor.js","utf8").indexOf("p.verifiedOnSheet = true")<0);
+  ok("v1379 pull drops verified + secondary dedupe",
+    html.indexOf("他端末でシート確認済みになった分は、墓標が届く前でも残さない")>=0
+    && html.indexOf("キー形式が端末で違う")>=0);
+  ok("v1379 provisional identical overwrite not provisional",
+    html.indexOf("正式データと同一値の上書き提出は反映済み")>=0
+    && html.indexOf("開きっぱなしでも仮表示を取り直す")>=0);
 })();
 
 (function(){

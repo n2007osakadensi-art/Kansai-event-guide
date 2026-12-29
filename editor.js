@@ -3532,21 +3532,18 @@ function normalizeTimeLabel(s) {
       keSetSaveStage('verified');
       if (!keDirty) status('✓ 保存完了（シートへの反映を確認済みです）。');
     }
-    /* 別タブで詳細を開いた際にも「シート保存確認済み」と分かるよう印を付ける */
+    /* シート読み戻しで確認できた送信は反映待ちから外す（2026-12-29
+       Kota指摘）: 従来は verifiedOnSheet の印だけ付け、本体判定の
+       全項目差分で未反映扱いのまま「保存確認済・仮表示」と一覧に
+       残り続けた。確認済み＝反映済みとして即座に消し、墓標同期で
+       他端末・別ブラウザの一覧と仮表示も消えるようにする */
     if (sid) {
       try {
         var plist = JSON.parse(localStorage.getItem('kg_trial_pending_events_v1') || '[]');
-        var pChanged = false;
         if (Array.isArray(plist)) {
-          plist.forEach(function (p) {
-            if (p && p.payload && p.payload.submissionId === sid && !p.verifiedOnSheet) {
-              p.verifiedOnSheet = true;
-              p.updatedAt = Date.now();
-              pChanged = true;
-            }
-          });
-          if (pChanged) {
-            keWritePendings(plist);
+          var remain = plist.filter(function (p) { return !(p && p.payload && p.payload.submissionId === sid); });
+          if (remain.length !== plist.length) {
+            keWritePendings(remain);
             window.dispatchEvent(new CustomEvent('kg:pending-change'));
           }
         }
