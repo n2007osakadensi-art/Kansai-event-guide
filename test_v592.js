@@ -2246,6 +2246,8 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     ok("update closed unknown guard", ed.indexOf("keClosedKnown")>=0 && ed.indexOf("delete payload.detailsClosed")>=0 && html.indexOf("kgClosedSet.has(String(ev.id))")>=0);
     ok("update crossed image same count not reflected", !pendImageOk({imageUrl:"other1",_urls:["other1","other2"]},{imagesTouched:true,imageCount:2,imageUrls:["new1","new2"],baselineImageUrls:["old1","old2"]}));
     ok("update attached rehost with known kept", pendImageOk({imageUrl:"new1",_urls:["new1","rehosted"]},{imagesTouched:true,imageCount:2,imageUrls:["new1"],baselineImageUrls:["old1","old2"]}));
+    ok("v1385 swap all rehosted reflected", pendImageOk({imageUrl:"https://drive.google.com/thumbnail?id=x",_urls:["https://drive.google.com/thumbnail?id=x","https://www.notion.so/image/y"]},{imagesTouched:true,imageCount:2,imageUrls:["https://pbs.twimg.com/a.jpg","https://pbs.twimg.com/b.jpg"],baselineImageUrls:["old1","old2"]}));
+    ok("v1385 swap still baseline not reflected", !pendImageOk({imageUrl:"old1",_urls:["old1","old2"]},{imagesTouched:true,imageCount:2,imageUrls:["https://pbs.twimg.com/a.jpg","https://pbs.twimg.com/b.jpg"],baselineImageUrls:["old1","old2"]}));
     ok("update attached rehost known dropped", !pendImageOk({imageUrl:"other1",_urls:["other1","rehosted"]},{imagesTouched:true,imageCount:2,imageUrls:["new1"],baselineImageUrls:["old1","old2"]}));
   })();
 
@@ -6241,6 +6243,12 @@ ok("v1274 scope label short", html.indexOf('"全カテゴリ"')>=0 && html.index
        タブ帯・カテゴリチップ・ティッカー・フッター・#bnav（設定）などを出し、
        違うのは読み込む期間だけ。隠すための body.kg-lite 規則は置かない */
     ok("lite top is main top (no lite-only hiding), only scope differs", html.indexOf("body.kg-lite .view-tabs")<0 && html.indexOf("違うトップページにしない")>=0 && html.indexOf('classList.add("kg-lite")')>=0 && html.indexOf('id="openKodBtn"')>=0);
+    /* v120（kgUiRestore）も面判定が無く、前回 #/store を軽量版が書き戻して
+       起動のたびストアへ戻された（2026-12-29 Kota実機報告）。PWA面では復元しない */
+    (function(){
+      var i=html.indexOf("function kgUiRestore(){");
+      ok("pwa face gates kgUiRestore (no restore to store)", i>=0 && html.slice(i, i+400).indexOf("kgpwa=")>=0);
+    })();
     ok("tq fetch uses column range and shorter stall", html.indexOf('kgSheetRange(sheetName):"")+"&tq="')>=0 && html.indexOf("},120000);")>=0);
     ok("all pwa shells carry kgpwa mark", lite.indexOf("kgpwa=lite")>=0
       && fs.readFileSync(path.join(__dirname,'special','timeline.html'),'utf8').indexOf("kgpwa=timeline")>=0

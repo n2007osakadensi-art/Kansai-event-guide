@@ -2299,7 +2299,7 @@ function normalizeTimeLabel(s) {
         area: payload.area || '', prefecture: payload.prefecture || '',
         category: payload.category || '', categories: [payload.category || ''].concat(payload.categories || []).filter(function (c) { return !!c; }).join('、'), subCategories: (payload.subCategories || []).slice(), venues: (payload.venues || []).slice(),
         price: payload.price || '', performers: (payload.performers || []).join('、'), performersNone: !!payload.performersNone,
-        description: descText, appearingMembers: payload.appearingMembers || '', absentMembers: payload.absentMembers || '', cancelledPerformers: payload.cancelledPerformers || '', imageUrl: (payload.importImageUrls || [])[0] || '', imageUrls: (payload.importImageUrls || []).slice(), attachedCount: (payload.attachedImages || []).length, baselineImageUrls: (function(){ if(prevEntry && prevEntry.ev && Array.isArray(prevEntry.ev.baselineImageUrls)) return prevEntry.ev.baselineImageUrls; try{ var cur0=(payload.kind==='edit' && window.KGEditorBridge && window.KGEditorBridge.getById)?window.KGEditorBridge.getById(payload.targetId):null; return cur0&&Array.isArray(cur0.imageUrls)?cur0.imageUrls.slice():[]; }catch(_){ return []; } })(), attachedDataUrls: (function(){ if(Array.isArray(payload._attachedDataUrls)) return payload._attachedDataUrls.slice(); if(prevEntry && prevEntry.ev && Array.isArray(prevEntry.ev.attachedDataUrls)) return prevEntry.ev.attachedDataUrls.slice(); return []; })(), imageCount: (function(){ var seen={}; (payload.importImageUrls || []).forEach(function(u){ if(u) seen[u]=1; }); return Object.keys(seen).length + (payload.attachedImages || []).length; })(), imagesTouched: !!payload.imagesTouched,
+        description: descText, appearingMembers: payload.appearingMembers || '', absentMembers: payload.absentMembers || '', cancelledPerformers: payload.cancelledPerformers || '', imageUrl: (payload.importImageUrls || [])[0] || '', imageUrls: (payload.importImageUrls || []).slice(), attachedCount: (payload.attachedImages || []).length, baselineImageUrls: (function(){ if(prevEntry && prevEntry.ev && Array.isArray(prevEntry.ev.baselineImageUrls)) return prevEntry.ev.baselineImageUrls; try{ var cur0=(payload.kind==='edit' && window.KGEditorBridge && window.KGEditorBridge.getById)?window.KGEditorBridge.getById(payload.targetId):null; if(!cur0) return []; var bu0=(Array.isArray(cur0.imageUrls)&&cur0.imageUrls.length)?cur0.imageUrls.slice():(cur0.imageUrl?[cur0.imageUrl]:[]); return bu0; }catch(_){ return []; } })(), attachedDataUrls: (function(){ if(Array.isArray(payload._attachedDataUrls)) return payload._attachedDataUrls.slice(); if(prevEntry && prevEntry.ev && Array.isArray(prevEntry.ev.attachedDataUrls)) return prevEntry.ev.attachedDataUrls.slice(); return []; })(), imageCount: (function(){ var seen={}; (payload.importImageUrls || []).forEach(function(u){ if(u) seen[u]=1; }); return Object.keys(seen).length + (payload.attachedImages || []).length; })(), imagesTouched: !!payload.imagesTouched,
         linkWeb: payload.linkWeb || '', linkTicket: payload.linkTicket || '', linkX: payload.linkX || '', linkInstagram: payload.linkInstagram || '', linkEventPage: payload.linkEventPage || '',
         ticketLinks: (payload.ticketLinks || []).slice(), viewingOptions: (payload.viewingOptions || []).slice(), relatedEventIds: (payload.relatedEventIds || []).map(String),
         notes: payload.notes || '', photoNote: payload.photoNote || '',
@@ -3100,7 +3100,14 @@ function normalizeTimeLabel(s) {
         var wantCount = (typeof pev.imageCount === 'number') ? pev.imageCount : expUrls.length + (Array.isArray(pev.attachedImages) ? pev.attachedImages.length : (pev.attachedCount || 0));
         if (wantCount === 0) { if (r.imageUrl) return false; }
         else if (!r.imageUrl) return false;
-        else if (expUrls.length && expUrls[0] && r.imageUrl !== expUrls[0]) return false;
+        else if (expUrls.length && expUrls[0] && r.imageUrl !== expUrls[0]) {
+          /* GAS再ホストでURLが保全先へ変わる正常系を未反映にしない
+             （2026-12-30: テキスト反映済みでも画像URL不一致で確認が
+             終わらず仮表示・反映待ちが残った）。基準と同一のままなら
+             未適用、保全先URLへ変わっていれば反映済み */
+          var hostedRe2=/drive\.google\.com|googleusercontent\.com|cdn\.jsdelivr\.net|raw\.githubusercontent\.com|github\.io|notion/;
+          if (!(hostedRe2.test(r.imageUrl) && !hostedRe2.test(expUrls[0]) && r.imageUrl !== baseUrls[0])) return false;
+        }
         else if (!expUrls.length && baseUrls[0] && r.imageUrl === baseUrls[0]) return false;
       }
       return true;
