@@ -3755,7 +3755,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1357';
+  window.__kgShell='v1359';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -5284,6 +5284,10 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
       <button type="button" class="modal-fav" id="kgQrShareImage">QR画像を共有</button>
       <button type="button" class="modal-fav" id="kgQrCopy">URLをコピー</button>
       <button type="button" class="modal-fav" id="kgQrShortcutCopy">ショートカット用URL</button>
+    </div>
+    <div id="kgQrShareFallback" hidden style="margin-top:14px">
+      <p style="font-size:13px;margin:0 0 8px">下の画像を長押しすると、保存・共有できます。</p>
+      <img id="kgQrShareFallbackImg" alt="QRコード画像" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.hidden=true" style="width:min(260px,80vw);height:auto;border-radius:12px">
     </div>
   </div>
 </div></div>
@@ -40454,7 +40458,9 @@ function kgLoadQrLib(){
   if(kgQrLibP) return kgQrLibP;
   kgQrLibP=new Promise(function(res){
     var sc=document.createElement("script");
-    sc.src="assets/qrcode.js";
+    /* 相対パスだと切り分けPWA等の下位ページから開いた時に404になるため、
+       ガイド本体の場所から解決する */
+    sc.src=KG_ORIGIN+"assets/qrcode.js";
     sc.onload=function(){ res(!!window.qrcode); };
     sc.onerror=function(){ kgQrLibP=null; res(false); };
     document.head.appendChild(sc);
@@ -40524,27 +40530,33 @@ function kgSaveImageBlob(b, fname){
   setTimeout(function(){ try{ URL.revokeObjectURL(a.href); a.remove(); }catch(e){} }, 600);
   toast("保存を開始しました（できない場合は画像を長押しして保存）");
 }
-function kgShareImageBlob(b, fname){
-  if(!b){ toast("画像がまだできていません"); return; }
-  var f=null; try{ f=new File([b], fname, {type:"image/png"}); }catch(e){}
-  if(f && navigator.canShare && navigator.share){
-    var ok=false; try{ ok=navigator.canShare({files:[f]}); }catch(e){}
-    if(ok){
-      try{
-        var pr=navigator.share({files:[f]});
-        /* 共有が黙って失敗する経路を作らない（2026-12-29 QR共有不具合）:
-           利用者が閉じた場合（AbortError）以外は保存へ落として案内する */
-        if(pr && pr.catch) pr.catch(function(err){
-          if(err && err.name==="AbortError") return;
-          toast("共有できなかったため、画像の保存に切り替えます");
-          kgSaveImageBlob(b, fname);
-        });
-        return;
-      }catch(e){}
-    }
+function kgShareImageBlob(b, fname, prebuiltFile, onFail){
+  if(!b && !prebuiltFile){ toast("画像がまだできていません"); return; }
+  var f=prebuiltFile||null;
+  if(!f){ try{ f=new File([b], fname, {type:"image/png"}); }catch(e){} }
+  function fail(reason){
+    /* 共有が黙って失敗する経路を作らない（2026-12-29 QR共有不具合）。
+       理由（エラー名）を出し、呼び出し側の代替経路（長押し画像等）を
+       出した上で保存へ落とす。iPhoneでは a.download が効かないことが
+       あるため、保存だけに頼らない */
+    toast("共有できませんでした"+(reason?"（"+reason+"）":"")+"。画像の保存に切り替えます");
+    if(onFail){ try{ onFail(b||f); }catch(e){} }
+    kgSaveImageBlob(b||f, fname);
   }
-  toast("この環境では画像共有が使えないため、画像の保存に切り替えます");
-  kgSaveImageBlob(b, fname);
+  if(f && navigator.share){
+    /* canShare が false でも即あきらめない: 端末・ブラウザにより
+       canShare の判定と実際の共有可否が食い違うことがあるため、
+       押した瞬間にそのまま共有を試み、拒否されたら代替経路へ落とす */
+    try{
+      var pr=navigator.share({files:[f]});
+      if(pr && pr.catch) pr.catch(function(err){
+        if(err && err.name==="AbortError") return;
+        fail(err && err.name);
+      });
+      return;
+    }catch(e){ fail(e && e.name); return; }
+  }
+  fail("");
 }
 /* 保存・共有画像のデザイン（v480、Kota指示）: 標準／ダーク／カラーを全画像で共通化 */
 var KG_IMG_DESIGNS={standard:"標準", dark:"ダーク", color:"カラー", blackboard:"黒板", calendar:"カレンダー", neon:"ネオン", retro:"レトロ", pop:"ポップ", wa:"和風", minimal:"ミニマル", note:"ノート", monthly:"マンスリー", simple:"シンプル", frame:"フレーム", manga:"まんが風", bold:"ボールド", graffiti:"グラフィティ", vcal:"月間（縦）", info:"出演情報", ticket:"チケット", sns:"SNS風", flyer:"フライヤー"};
@@ -48240,7 +48252,7 @@ function kgQrImageFilename(){
    押してから非同期で作ると、iPhoneではタップの効力が切れて
    navigator.share が拒否され、無反応になっていた。画像共有シートと
    同じく、ボタンは出来上がった画像を同期で渡すだけにする */
-var kgQrImageBlob=null, kgQrImageKey="", kgQrImagePreparing=null;
+var kgQrImageBlob=null, kgQrImageFile=null, kgQrImageKey="", kgQrImagePreparing=null;
 function kgQrImageKeyNow(){
   return kgQrCurrentUrl+"|"+(kgQrTicketData?kgQrDesignPref():"simple")+"|"+kgQrCurrentTitle;
 }
@@ -48253,7 +48265,12 @@ function kgQrPrepareImage(){
       var cv=await kgQrImageCanvas();
       if(!cv) return null;
       var blob=kgQrCanvasToBlobSync(cv);
-      if(blob && kgQrImageKeyNow()===key){ kgQrImageBlob=blob; kgQrImageKey=key; }
+      if(blob && kgQrImageKeyNow()===key){
+        kgQrImageBlob=blob; kgQrImageKey=key;
+        /* 共有ボタンでは File 化すら挟まず、出来上がった File を
+           そのまま navigator.share へ渡す（タップの効力を切らさない） */
+        try{ kgQrImageFile=new File([blob], kgQrImageFilename(), {type:"image/png"}); }catch(e){ kgQrImageFile=null; }
+      }
       return blob;
     }catch(e){ return null; }
   })();
@@ -48261,10 +48278,21 @@ function kgQrPrepareImage(){
   promise.then(function(){ if(kgQrImagePreparing && kgQrImagePreparing.key===key) kgQrImagePreparing=null; });
   return promise;
 }
+function kgQrShowShareFallback(blob){
+  var box=document.getElementById("kgQrShareFallback"), img=document.getElementById("kgQrShareFallbackImg");
+  if(!box || !img || !blob) return;
+  try{
+    if(img.dataset.kgUrl) URL.revokeObjectURL(img.dataset.kgUrl);
+    img.dataset.kgUrl=URL.createObjectURL(blob);
+    img.src=img.dataset.kgUrl;
+    box.hidden=false;
+    box.scrollIntoView({block:"nearest"});
+  }catch(e){}
+}
 function kgQrSaveOrShareImage(share){
   var key=kgQrImageKeyNow();
   if(kgQrImageBlob && kgQrImageKey===key){
-    if(share) kgShareImageBlob(kgQrImageBlob,kgQrImageFilename());
+    if(share) kgShareImageBlob(kgQrImageBlob,kgQrImageFilename(),kgQrImageFile,kgQrShowShareFallback);
     else kgSaveImageBlob(kgQrImageBlob,kgQrImageFilename());
     return;
   }
@@ -48275,7 +48303,8 @@ function kgQrSaveOrShareImage(share){
     try{ var cv=kgQrImageCanvasDraw(null); if(cv) blob=kgQrCanvasToBlobSync(cv); }catch(e){}
     if(blob){
       kgQrImageBlob=blob; kgQrImageKey=key;
-      if(share) kgShareImageBlob(blob,kgQrImageFilename());
+      try{ kgQrImageFile=new File([blob], kgQrImageFilename(), {type:"image/png"}); }catch(e){ kgQrImageFile=null; }
+      if(share) kgShareImageBlob(blob,kgQrImageFilename(),kgQrImageFile,kgQrShowShareFallback);
       else kgSaveImageBlob(blob,kgQrImageFilename());
       /* ポスター画像入りで作り直せる場合は次回用に事前生成も進める */
       kgQrPrepareImage();
@@ -48309,7 +48338,8 @@ function kgShowQr(title, url, ticket){
   box.innerHTML='<p style="margin:0;color:#555">読み込み中…</p>';
   kgQrSetOpen(true);
   ov.classList.add("open");
-  kgQrImageBlob=null; kgQrImageKey="";
+  kgQrImageBlob=null; kgQrImageFile=null; kgQrImageKey="";
+  var _fb=document.getElementById("kgQrShareFallback"); if(_fb) _fb.hidden=true;
   kgQrPrepareImage();
   kgLoadQrLib().then(function(ok){
     if(!ov.classList.contains("open")) return;
@@ -48377,7 +48407,8 @@ function kgShareProfile(kind, name){
   var ov=document.getElementById("kgQrOverlay");
   if(!ov) return;
   ov.onclick=function(e){
-    var id=e.target&&e.target.id;
+    var _btn=e.target&&e.target.closest?e.target.closest("button"):null;
+    var id=_btn?_btn.id:(e.target&&e.target.id);
     if(e.target===ov || id==="kgQrClose"){ kgCloseQr(); return; }
     if(id==="kgQrCopy" && kgQrCurrentUrl){ kgCopyText(kgQrCurrentUrl, "URLをコピーしました"); return; }
     if(id==="kgQrSaveImage"){ kgQrSaveOrShareImage(false); return; }
@@ -49445,8 +49476,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1357"></script>
-<script src="editor-config.js?v=1357"></script>
+<script src="account.js?v=1359"></script>
+<script src="editor-config.js?v=1359"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -49492,10 +49523,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1357"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1359"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1357"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1359"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
