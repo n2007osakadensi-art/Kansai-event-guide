@@ -3754,7 +3754,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1346';
+  window.__kgShell='v1347';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -8942,7 +8942,7 @@ try{ var _ssv=JSON.parse(localStorage.getItem("kg_search_settings_v1")||"null");
 function saveSearchSettings(){ try{ localStorage.setItem("kg_search_settings_v1", JSON.stringify(searchSettings)); }catch(e){} }
 var myAliases={};
 try{ var _mav=JSON.parse(localStorage.getItem("kg_my_aliases_v1")||"{}"); if(_mav && typeof _mav==="object" && !Array.isArray(_mav)) myAliases=_mav; }catch(e){}
-function saveMyAliases(){ try{ localStorage.setItem("kg_my_aliases_v1", JSON.stringify(myAliases)); }catch(e){} dictWords.memo={}; kgHayReset(); if(typeof _kgEntIdx!=="undefined") _kgEntIdx.map=null; }
+function saveMyAliases(){ try{ localStorage.setItem("kg_my_aliases_v1", JSON.stringify(myAliases)); }catch(e){} dictWords.memo={}; kgHayReset(); if(typeof _kgEntIdx!=="undefined") _kgEntIdx.map=null; if(typeof collectSuggestItems!=="undefined") collectSuggestItems._idx=null; }
 /* 自分の読み・略称のファイル読み込み（v295）: 書き出したJSON、または「名前=読み」のテキストを読む。戻り値は新しく足せた件数 */
 function importAliasText(text){
   var pairs=[], t=String(text||"").trim();
@@ -9008,7 +9008,7 @@ function importHistoryText(text){
   histSave();
   return added;
 }
-function recentWords(){ return searchHistory.slice(0,5); }
+function recentWords(){ var fq={}; frequentWords().forEach(function(h){ fq[h.w]=1; }); return searchHistory.filter(function(h){ return !fq[h.w]; }).slice(0,5); }
 function clearSearchHistory(){ searchHistory=[]; try{ localStorage.removeItem("kg_search_history_v1"); }catch(e){} }
 var _kgOrMemo={k:null,v:null};
 function orTermsOf(raw){ var k=String(raw||""); if(_kgOrMemo.k===k) return _kgOrMemo.v; var t=k.trim().split(/[\s　]+/).filter(Boolean); var v=t.length>=2? t : null; _kgOrMemo={k:k,v:v}; return v; }
@@ -9910,6 +9910,38 @@ function perfHayParts(ev){
 }
 /* 出演者を除いた検索素材（タイトル・会場・主催・日付など、その公演自体の情報）。
    日にち別索引で「検索語が公演自体に当たっているか」の判定に使う */
+/* エリア同義語（v1347）: 街の通称・読み・駅前表記で、そのエリアの会場の
+   公演が当たるようにする。会場名・住所・エリア欄のいずれかに match の
+   語があれば words を検索素材へ足す。市区町村より細かい街（アメリカ村等）は
+   住所の町名で判定する */
+var KG_AREA_SYNONYMS=[
+ {name:"アメリカ村", words:["アメリカ村","アメ村","あめりかむら","あめむら"], match:["アメリカ村","西心斎橋"]},
+ {name:"心斎橋", words:["心斎橋","しんさいばし","心斎橋駅前"], match:["心斎橋","南船場"]},
+ {name:"なんば", words:["なんば","難波","ナンバ","なんば駅前","難波駅前","ミナミ"], match:["難波","なんば","湊町","道頓堀","千日前"]},
+ {name:"梅田", words:["梅田","うめだ","梅田駅前","キタ"], match:["梅田","茶屋町","大深町","鶴野町","芝田"]},
+ {name:"天王寺", words:["天王寺","てんのうじ","天王寺駅前"], match:["天王寺","悲田院町","茶臼山町"]},
+ {name:"あべの", words:["あべの","阿倍野","あべの駅前"], match:["阿倍野","あべの"]},
+ {name:"日本橋", words:["日本橋","にっぽんばし","オタロード"], match:["日本橋","恵美須東"]},
+ {name:"堀江", words:["堀江","ほりえ"], match:["南堀江","北堀江"]},
+ {name:"京橋", words:["京橋","きょうばし","京橋駅前"], match:["京橋","蒲生"]},
+ {name:"江坂", words:["江坂","えさか","江坂駅前"], match:["江坂"]},
+ {name:"三宮", words:["三宮","三ノ宮","さんのみや","三宮駅前"], match:["三宮","三ノ宮","琴ノ緒町","磯上通"]},
+ {name:"元町", words:["元町","もとまち","元町駅前"], match:["元町"]},
+ {name:"京都駅前", words:["京都駅前","京都駅"], match:["京都駅","東塩小路","西洞院通塩小路","烏丸通塩小路"]},
+ {name:"河原町", words:["河原町","かわらまち","河原町駅前"], match:["河原町"]},
+ {name:"烏丸", words:["烏丸","からすま","烏丸駅前"], match:["烏丸"]},
+ {name:"四条", words:["四条","しじょう","四条駅前"], match:["四条"]},
+ {name:"祇園", words:["祇園","ぎおん"], match:["祇園","花見小路"]},
+ {name:"出町柳", words:["出町柳","でまちやなぎ","出町柳駅前"], match:["出町柳","田中上柳町"]}
+];
+function kgAreaWordsFor(ev, vp){
+  var base=[ev.venue||"", ev.area||"", vp? (vp.n||""):"", vp? (vp.ad||""):""].join(" ");
+  var out=[];
+  KG_AREA_SYNONYMS.forEach(function(a){
+    for(var i=0;i<a.match.length;i++){ if(base.indexOf(a.match[i])>=0){ out.push(a.words.join(" ")); break; } }
+  });
+  return out;
+}
 function searchHayOwn(ev){
   if(ev._hayOwn) return ev._hayOwn;
   var parts=[ev.title, ev.venue, ev.vs, ev.category, ev.categories, ev.area, ev.prefecture, ev.organizerName, ev.date];
@@ -9925,7 +9957,8 @@ function searchHayOwn(ev){
   if(vp){
     if(vp.n) parts.push(vp.n);
     if(vp.al && vp.al.length) parts.push(vp.al.join(" "));
-    if(vp.ad){ parts.push(vp.ad); addressVariants(vp.ad).forEach(function(av){ if(av!==vp.ad) parts.push(av); }); }
+    if(vp.ad && searchSettings.addr){ parts.push(vp.ad); addressVariants(vp.ad).forEach(function(av){ if(av!==vp.ad) parts.push(av); }); }
+    kgAreaWordsFor(ev, vp).forEach(function(w){ parts.push(w); });
     if(vp.n){ var ndw=hayDictWords(vp.n); if(ndw.length) parts.push(ndw.join(" ")); venueVariants(vp.n).forEach(function(vv){ if(vv!==vp.n) parts.push(vv); }); }
   }
   var sfLv=shafuLevel(ev); if(sfLv>0) parts.push("社不 社不"+sfLv+" しゃふ しゃふ"+sfLv);
@@ -9982,7 +10015,8 @@ function searchHay(ev){
   if(vp){
     if(vp.n) parts.push(vp.n);
     if(vp.al && vp.al.length) parts.push(vp.al.join(" "));
-    if(vp.ad){ parts.push(vp.ad); addressVariants(vp.ad).forEach(function(av){ if(av!==vp.ad) parts.push(av); }); }
+    if(vp.ad && searchSettings.addr){ parts.push(vp.ad); addressVariants(vp.ad).forEach(function(av){ if(av!==vp.ad) parts.push(av); }); }
+    kgAreaWordsFor(ev, vp).forEach(function(w){ parts.push(w); });
     if(vp.n){ var ndw=hayDictWords(vp.n); if(ndw.length) parts.push(ndw.join(" ")); venueVariants(vp.n).forEach(function(vv){ if(vv!==vp.n) parts.push(vv); }); }
   }
   var sfLv=shafuLevel(ev); if(sfLv>0) parts.push("社不 社不"+sfLv+" しゃふ しゃふ"+sfLv);
@@ -27656,7 +27690,8 @@ function collectSuggestItems(text){
     collectSuggestItems._idxSrc=allEvents; collectSuggestItems._idxLen=allEvents.length; collectSuggestItems._idxProf=_sugProf; collectSuggestItems._idxDict=_sugDict;
   }
   var idx=collectSuggestItems._idx;
-  var artists=[], venues=[], events=[], seenA={};
+  var artists=[], venues=[], events=[], areas=[], seenA={};
+  if(typeof KG_AREA_SYNONYMS!=="undefined") KG_AREA_SYNONYMS.forEach(function(a){ if(a.words.some(function(w){ return normSearch(w).indexOf(text)>=0; })) pushTop(areas,{kind:"area", klabel:"エリア", color:"var(--gold)", label:a.name, value:a.name, sub:"このエリアの会場", score:score(a.name)}); });
   idx.artists.forEach(function(a){
     var hit=a.forms.some(function(f){ return f.indexOf(text)>=0; });
     if(hit){
@@ -27685,10 +27720,10 @@ function collectSuggestItems(text){
     pushTop(events,{kind:dupT?"eventTitle":"event", klabel:"イベント", color:"var(--accent)", label:t.title, value:t.title, sub:dupT? null : (t.stat.min||""), _t:t, score:score(t.title,t.norm)});
   });
   var byScore=function(a,b){ return (a.score-b.score)||((a._seq||0)-(b._seq||0)); };
-  var items=artists.slice(0,3).concat(venues.slice(0,3), events.slice(0,3));
+  var items=areas.slice(0,2).concat(artists.slice(0,3), venues.slice(0,3), events.slice(0,3));
   if(items.length<9){
     var used={}; items.forEach(function(it){ used[it.kind+"|"+it.value]=1; });
-    artists.concat(venues, events).sort(byScore).forEach(function(it){
+    areas.concat(artists, venues, events).sort(byScore).forEach(function(it){
       if(items.length>=9) return;
       if(!used[it.kind+"|"+it.value]){ used[it.kind+"|"+it.value]=1; items.push(it); }
     });
@@ -27761,6 +27796,15 @@ function applySuggestPick(kind, value){
     return;
   }
   pushSearchHistory(value);
+  if(kind==="area"){
+    els.searchInput.value=value; query=value; exactTarget=null;
+    els.clearSearch.style.display="block";
+    els.suggest.classList.remove("show");
+    els.searchInput.blur();
+    view="all";
+    render();
+    return;
+  }
   if(kind==="history"){
     els.searchInput.value=value; query=value; exactTarget=null;
     els.clearSearch.style.display="block";
@@ -48972,8 +49016,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1346"></script>
-<script src="editor-config.js?v=1346"></script>
+<script src="account.js?v=1347"></script>
+<script src="editor-config.js?v=1347"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -49019,10 +49063,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1346"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1347"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1346"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1347"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
