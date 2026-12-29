@@ -1922,6 +1922,20 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
       && html.indexOf("kgExtWords(name)")>=0);
     var lite=fs.readFileSync("special/lite.html","utf8");
     ok("lite shares extensions via main app", lite.indexOf("kglite=1")>=0 && lite.length<8000);
+    /* PWA面の保存前提（2026-12-29）: iOSはSVGアイコンを読まず、headの
+       切替スクリプト時点では apple-touch-icon 要素がまだ無い */
+    ok("pwa face icon png created", html.indexOf("__kgIc.href=__kgPwaFaces[__kgPwa].icon;")>=0
+      && html.indexOf('document.addEventListener("DOMContentLoaded",__kgApplyPwaFace)')>=0);
+    var liteMf=JSON.parse(fs.readFileSync("special/lite.webmanifest","utf8"));
+    var tlMf=JSON.parse(fs.readFileSync("special/timeline.webmanifest","utf8"));
+    ok("lite manifest png icons", liteMf.icons.some(function(i){return i.sizes==="192x192"&&i.type==="image/png";})
+      && liteMf.icons.some(function(i){return i.sizes==="512x512"&&i.type==="image/png";})
+      && liteMf.scope==="../" && liteMf.start_url==="./lite.html");
+    ok("timeline manifest png icons", tlMf.icons.some(function(i){return i.sizes==="192x192"&&i.type==="image/png";})
+      && tlMf.scope==="../" && tlMf.start_url==="./timeline.html");
+    ok("lite top not covered by start feed", html.indexOf('if(/[?&](kglite=1|kgpwa=lite)/.test(location.search||"")) return;')>=0);
+    ok("timeline staged refresh keeps place", html.indexOf("tlState._srcLen!==allEvents.length")>=0
+      && html.indexOf("tlFeedSt")>=0);
   })();
   /* version sync */
   var pwa=fs.readFileSync("pwa-worker.js","utf8");
@@ -6235,8 +6249,7 @@ ok("v1274 scope label short", html.indexOf('"全カテゴリ"')>=0 && html.index
     ok("timeline pwa icons are png data uris plus svg file",
       mf.icons[0].src.indexOf("data:image/png;base64,")===0
       && mf.icons[1].src.indexOf("data:image/png;base64,")===0
-      && fs.existsSync(path.join(__dirname,'special','icons','timeline.svg'))
-      && tl.indexOf('rel="apple-touch-icon" href="./icons/timeline.svg"')>=0);
+      && tl.indexOf('rel="apple-touch-icon" href="data:image/png;base64,')>=0);
     ok("timeline pwa page links own manifest and apple icon",
       tl.indexOf('rel="manifest" href="./timeline.webmanifest"')>=0
       && tl.indexOf('rel="apple-touch-icon"')>=0

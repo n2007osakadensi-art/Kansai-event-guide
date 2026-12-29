@@ -52,6 +52,7 @@ SHELL_INPUTS = [
     'special/curated.html',   # 特集PWA専用ページ
     'special/lite.html',      # 軽量版PWA専用ページ（scope事故の再発防止で版数対象化）
     'special/lite.webmanifest',
+    'special/timeline.webmanifest',
 ]
 
 RE_KGSHELL = re.compile(r"window\.__kgShell='[^']*';")

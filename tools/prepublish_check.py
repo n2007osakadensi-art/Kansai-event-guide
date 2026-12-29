@@ -54,6 +54,11 @@ def main():
             print(f"GAS控え {f}: {m.group(1) if m else '版数不明'}")
     print("注意: kg-core-2026-12-18j.gs は旧系譜（25a）。貼り付け厳禁。本番は27d・デプロイ158。")
 
+    # 1.5 切り分けPWA面の整合（scope・アイコン・入口・版数対象）
+    rc, _ = run("PWA faces check", ["python3", "tools/pwa/check_pwa_faces.py"])
+    if rc != 0:
+        problems.append("PWA面整合チェック失敗（型から外れた面がある。公開禁止）")
+
     # 2. bump_shell --check
     rc, _ = run("bump_shell --check", ["python3", "tools/pwa/bump_shell.py", "--check"])
     if rc != 0:
