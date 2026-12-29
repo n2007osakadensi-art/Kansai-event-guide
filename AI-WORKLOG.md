@@ -24,6 +24,8 @@ AI-HANDOVER.md §6.0 と `guide-docs/external-ai-submission.md` に従う。
 
 | 日付 | 担当 | レーン | 対象 | 土台 | 状態 |
 |---|---|---|---|---|---|
+| 2026-12-29 | Muse | 実装・発見性 | デザイン不変の最小差分: ?q=検索ディープリンク（外部/SNS/検索エンジンから検索済み一覧へ直接到達、JSON-LD SearchActionと対）＋OGP locale/Twitterメタ補完、プロフィール共有文に次回公演1行（index.htmlのみ、ボタン・画面追加なし） | v1380公開 | v1382公開手続き中。test 2281 passed/76 failed（v1380土台とFAIL集合同一・歴史的版数系）、smoke manifest-stale＋既知、stability既存19（renderCalls増加なし）。実機未検証 |
+| 2026-12-29 | Muse | ドキュメント | 対策指示へ仮表示・反映待ち改善（v1380 verifiedOnSheet即時除去・墓標同期）と項目別隔離・詳細画像不備なし掲載手順を反映し、外部AI指示・引き継ぎ・AGENTS/AI-HANDOVER/guide-docsの古い版数をv1380/GAS28cへ更新（シェル不触・公開なし） | v1380 / GAS 28c | 完了（文書のみ。v1380実機未検証は各文書に明記） |
 | 2026-12-29 | Muse | 実装 | 軽量版トップは軽量版のまま（詳細/絞り込み/ランチャー/設定は本体）＋イベント読み込み障害対策（tq範囲指定・停滞短縮） | v1368 | 公開手続き中。test 2346/既知1、smoke既知のみ、stability既存19。実機未検証 |
 | 2026-12-29 | Muse | 実装 | 全PWA（軽量版/タイムライン/特集）のイベント読み込み・バージョンアップ・ログイン/同期継続（kgpwa印で子画面扱い解除、更新時URL保持、シェル precache） | v1366 | 公開手続き中。test 2344/既知1、smoke既知のみ、stability既存19。実機未検証 |
 | 2026-12-29 | Muse | 実装 | 軽量版PWAを本体土台へ統一（詳細・絞り込み/こだわり・ランチャー・設定は本体そのまま、読み込む期間だけ軽量版設定。PCのみ本体へ戻るボタン） | v1365 | 公開手続き中。test 2340/既知1、smoke既知のみ、stability既存19。実機未検証 |
@@ -114,3 +116,7 @@ Museの劣化兆候（同じ修正の繰り返し、指示の取り違え、既�
 | 2026-12-29 | Muse | 実装 | 設定からの拡張ファイル読み込み（設定›拡張ファイル。辞書JSON/dict-additions形式/自分の読み書き出し/名前=読みテキストをプレビュー・差分・検証・確認つきで取り込み、自動保存なし・既存を消さず統合。拡張はオン/オフ・書き出し・削除でき、パッケージextensionsに含めてストア公開・共有可能。重さは読み込み方式・軽量版PWAと組み合わせ） | v1360公開 | v1362公開手続き中。実機未検証 |
 
 | 2026-12-29 | Muse | 実装 | 軽量版PWA未反映修正（本体SWがspecial/*.html遷移を保存済みindexで代用しstoreNavが軽量版応答でindexキャッシュを上書きしていた。special配下はネットワーク優先・自分のキャッシュのみ落ち先に分離、storeNavは本体シェル遷移のみ。段階保証テストのsandbox不足globalも補正） | v1362公開 | v1363公開手続き中。test 2337 passed/既知1、smoke manifest-stale+既知、stability既存19。実機未検証 |
+
+| 2026-12-29 | Muse | 実装 | ストアPWA導線を単純化（Kota: 共有から保存するだけ、ボタン不要）。軽量版・タイムラインともカード1枚の直接リンクのみ、インストール案内パネル・?install=1中間ページ・QR/コピー/枠ボタン・追加の開く/インストールボタンを廃止。special両ページは即時遷移のみ。開いた画面そのままで共有から保存できるよう本体headでkgpwa面のmanifest・名前・アイコンを切替。#/store引き継ぎなし・前回ページ復元なしでストア戻りを断つ | v1373公開 | v1375公開（small ce16e300／index 17c0e51c、公開URL3点一致・special両ページ実測）。test 2271 passed/76 failed（既存歴史的版数系）、smoke manifest-staleのみ、stability既存19。実機で共有から保存・起動は未検証 |
+
+| 2026-12-29 | Muse | 実装 | 軽量版・タイムラインPWA実証と共通型（head切替はapple-touch-icon要素が後方にあり無効＋SVGアイコンをiOSが読まない問題をPNG data URI化・解析後再適用で修正。軽量版トップを起動時フィード/アンケートで覆わない。タイムラインは段階到着で更新しフィード位置保持。面レジストリ__kgPwaFaces＋生成tools/pwa/new_pwa_face.py＋整合判定check_pwa_faces.pyをprepublishへ組み込み、型をdocs/pwa-split-template.mdへ確定） | v1375公開 | v1378公開手続き中（small fae9df3e／index 2c36f239）。test 2276 passed/76 failed（既存歴史的版数系、stage guaranteeは再実行で通過）、smoke manifest-staleのみ、stability既存19。実機で共有から保存・起動は未検証 |
