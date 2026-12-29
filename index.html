@@ -3032,6 +3032,15 @@
   }
   .kg-fab-menu.open{display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
   body.kg-qr-open .kg-fab,body.kg-qr-open .kg-fab-menu{display:none!important;visibility:hidden!important;pointer-events:none!important}
+  /* 軽量版トップ（2026-12-29 Kota訂正）: トップは軽量版のまま。
+     本体と同一なのは詳細・絞り込み（こだわり条件）・ランチャー・設定だけ。
+     トップではタブ帯・カテゴリチップ・ティッカー・ドック等を出さず、
+     検索＋絞り込み＋一覧だけの軽い面にする */
+  body.kg-lite .view-tabs,body.kg-lite #catChips,body.kg-lite #homeTicker,body.kg-lite #homeWeek,
+  body.kg-lite #bnav,body.kg-lite #metaData,body.kg-lite .search-hint,body.kg-lite #controlsToggle,
+  body.kg-lite .site-footer,body.kg-lite #kgStageTopTabs{display:none!important}
+  body.kg-lite .site-title-btn::after{content:" 軽量版";color:var(--accent);font-size:.72em;font-weight:800}
+  body.kg-lite .wrap{max-width:640px}
   .kg-qr-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:380px;margin:12px auto 0}
   .kg-qr-actions .modal-fav{margin:0;min-height:44px}
   @media(max-width:360px){.kg-qr-actions{grid-template-columns:1fr}}
@@ -3755,7 +3764,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1366';
+  window.__kgShell='v1368';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -4053,6 +4062,7 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
 </script>
 </head>
 <body>
+<script>if(/[?&]kglite=1(?:&|$)/.test(location.search||""))document.body.classList.add("kg-lite");</script>
 <header class="site">
   <div class="site-in">
     <h1><button type="button" id="siteTitleBtn" class="site-title-btn" aria-label="トップに戻る">関西イベントガイド<span class="trial">（シート＋Notion試作）</span></button></h1>
@@ -29903,19 +29913,19 @@ function kgStageUnion(){
   return order.map(function(k){ return byId[k]; });
 }
 function kgFetchTq(sheetName,tq,ok,fail){
-  var url=SHEET_BASE+"?tqx=out:json&sheet="+encodeURIComponent(sheetName)+"&headers=1&tq="+encodeURIComponent(tq);
+  var url=SHEET_BASE+"?tqx=out:json&sheet="+encodeURIComponent(sheetName)+"&headers=1"+(typeof kgSheetRange==="function"?kgSheetRange(sheetName):"")+"&tq="+encodeURIComponent(tq);
   var attempt=0;
   (function go(){
     attempt++;
     /* 同じURLの即時再送は、シート書き直し中・Google側の絞りでは同じ
        失敗を繰り返すだけ。間隔を空け、取得ごとにURLを変えて取り直す。
        v1326: 多端末同時再試行の衝突（429連鎖）を避けるためジッターを加える */
-    kgFetchText(url+"&_="+Date.now()+"-"+attempt,40000,function(text){
+    kgFetchText(url+"&_="+Date.now()+"-"+attempt,25000,function(text){
       try{ ok(parseGviz(text)); }catch(e){ retry(e); }
     },function(e){ retry(e); });
     function retry(e){
       if(attempt>=3){ fail(e); return; }
-      setTimeout(go, (typeof window!=="undefined"&&window.__kgTqRetryMs!=null)?window.__kgTqRetryMs:((attempt===1?1500:4000)+Math.floor(Math.random()*1200)));
+      setTimeout(go, (typeof window!=="undefined"&&window.__kgTqRetryMs!=null)?window.__kgTqRetryMs:((attempt===1?800:2500)+Math.floor(Math.random()*800)));
     }
   })();
 }
@@ -49734,8 +49744,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1366"></script>
-<script src="editor-config.js?v=1366"></script>
+<script src="account.js?v=1368"></script>
+<script src="editor-config.js?v=1368"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -49781,10 +49791,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1366"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1368"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1366"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1368"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
