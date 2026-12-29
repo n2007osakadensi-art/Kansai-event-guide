@@ -67,6 +67,7 @@ AI-HANDOVER.md §6.0 と `guide-docs/external-ai-submission.md` に従う。
 | 2026-12-27 | Muse | ドキュメント | AGENTS.md / AI-HANDOVER.md / prepublish_check | v1295 | 公開済み（68e9cf28）。得意分野・レーン・選定基準は本日追記 |
 | 2026-12-27 | Arena AI | 実装 | 掲載キュー・特集ページ・URL分析 | v1280分岐 | 三方向マージでv1293公開。土台版数の明記が次回からの必須事項 |
 | 2026-12-29 | Muse | 実装 | Arena v1332→v1334パッケージ取込（ログアウト同期・チケット風QR・埋め込みビーコン既定無効・minisite/NMB48 PWA・計測/静的化受け皿）＋QR画像サムネイル経路修正でv1335 | v1332 head 99d1e7f3 | 公開手続き中。実機未検証 |
+| 2026-12-29 | Muse | 実装・公開修復 | v1341公開途中（small filesのみ公開・index未push）で更新空回り。バナーはindex版数で裏取り、最新版なら強制更新空回り防止、設定行に公開中版数表示、tools/check_published_version.py新設（公開3点一致確認） | v1340公開/index未反映v1341 | v1342公開手続き中。test 2284 passed/既知1、smoke既知のみ、stability既存18＋fetch件数1（版数裏取り用・不一致時のみ）。実機未検証 |
 | 2026-12-29 | Arena AI | 実装 | チケット風QR（イベント詳細QRをチケットサイト風カード表示でも選べる形に・既存QRのみ表示は残置・イベントのみトグル表示・テーマ3色） | v1333→v1334（ローカルのみ・push未） | 詳細はdocs/arena-ticket-qr.md。回帰＋Playwright14項目＋スクショ確認。入場券ではない旨を明記。公開は未実施
 
 ## 切り替え引き継ぎ（チャット切り替え時にここへ書く）

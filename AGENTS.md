@@ -124,6 +124,12 @@ stability gate の順に実行し、FAIL行をすべて表示する。
 - 競合したら三方向マージ（共通祖先／公開版／自分の変更）。両方の変更を
   残すのが原則で、片方を捨てる場合は理由を記録する。
 - 公開後は公開URLが200で新版を返すことを複数回確認してから報告する。
+- **公開完了は3点一致まで**（2026-12-29 v1341事故）: small files
+  （pwa-worker.js / shell.lock）だけ先に公開され index.html の push が
+  承認待ち等で落ちると、端末は新版通知を出しても更新先が無く空回りする。
+  公開後は `python3 tools/check_published_version.py vXXXX` で公開URLの
+  index.html / pwa-worker.js / shell.lock が同じ版数であることを確認する。
+  一致しない間は「公開済み」と報告せず、index.html の push をやり直す。
 
 ## 担当の前提と並行レーン（詳細は AI-HANDOVER.md §6）
 
