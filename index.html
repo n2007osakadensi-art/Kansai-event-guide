@@ -3022,6 +3022,10 @@
     .kg-fab-menu button{padding:13px 12px;font-size:15px}
   }
   .kg-fab-menu.open{display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
+  body.kg-qr-open .kg-fab,body.kg-qr-open .kg-fab-menu{display:none!important;visibility:hidden!important;pointer-events:none!important}
+  .kg-qr-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:380px;margin:12px auto 0}
+  .kg-qr-actions .modal-fav{margin:0;min-height:44px}
+  @media(max-width:360px){.kg-qr-actions{grid-template-columns:1fr}}
   .kg-fab-menu button{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--ink);font-size:14px;font-weight:700;padding:11px 12px;border-radius:9px;cursor:pointer;font-family:inherit}
   .kg-fab-menu button[data-fab-act="nowstart"]{min-height:68px;white-space:normal;overflow-wrap:anywhere}
   .kg-pick{position:fixed;inset:0;background:rgba(10,10,12,.55);z-index:185;display:none;align-items:flex-end;justify-content:center}
@@ -3717,7 +3721,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1340';
+  window.__kgShell='v1342';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -5231,12 +5235,16 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
       <div id="kgQrBox" style="display:flex;justify-content:center;padding:12px;background:#fff;border-radius:12px;min-height:120px;align-items:center"></div>
       <p id="kgQrUrl" style="word-break:break-all;font-size:12px;color:var(--muted);margin:12px 0 6px"></p>
       <p style="font-size:13px;margin:6px 0 12px">このQRコードを読み取ると、このページが開きます。フライヤーやSNSへの掲載に使えます。</p>
-      <button type="button" class="modal-fav" id="kgQrCopy">URLをコピー</button>
     </div>
     <div id="kgQrPaneTicket" aria-label="チケット風QRコード" hidden>
       <div class="kg-ticket" id="kgTicketCard" data-tk-theme="orange" data-qr-design="phone"></div>
       <p style="font-size:13px;margin:10px 0 12px">読み取るとこのイベントの詳細ページが開きます。<br>入場券・半券としては使えません。</p>
-      <button type="button" class="modal-fav" id="kgTicketCopy">URLをコピー</button>
+    </div>
+    <div class="kg-qr-actions" aria-label="QRコードの保存と共有">
+      <button type="button" class="modal-fav" id="kgQrSaveImage">QR画像を保存</button>
+      <button type="button" class="modal-fav" id="kgQrShareImage">QR画像を共有</button>
+      <button type="button" class="modal-fav" id="kgQrCopy">URLをコピー</button>
+      <button type="button" class="modal-fav" id="kgQrShortcutCopy">ショートカット用URL</button>
     </div>
   </div>
 </div></div>
@@ -11651,6 +11659,7 @@ function closeAllSurfaces(except){
   var pk=document.getElementById("kgPick"); if(pk && except!=="kgPick") pk.classList.remove("open");
   try{ if(typeof filterIsOpen==="function" && filterIsOpen() && except!=="filter") setFilterOpen(false); }catch(e){}
   var menu=document.getElementById("kgFabMenu"); if(menu && except!=="kgFabMenu") menu.classList.remove("open");
+  if(except!=="kgQrOverlay") document.body.classList.remove("kg-qr-open");
   kgSyncScrollLock();
 }
 window.closeAllSurfaces=closeAllSurfaces;
@@ -11670,6 +11679,7 @@ var KG_FAB_ITEMS=[
   {id:"urgent", label:"緊急のお知らせ（中止・変更・欠席）", admin:true, defaultOn:true},
   {id:"ttctl", label:"タイムテーブル管理", admin:true, defaultOn:true},
   {id:"pending", label:"反映待ちを確認", admin:true, defaultOn:true},
+  {id:"eventqr", label:"イベントQRを出す", defaultOn:true},
   {id:"search", label:"検索する", defaultOn:true},
   {id:"history", label:"検索履歴から探す", defaultOn:true},
   {id:"store", label:"ストアを開く", defaultOn:true},
@@ -11686,7 +11696,7 @@ function kgFabItemsOn(){
     var on=(cfg[it.id]===undefined)? !!it.defaultOn : cfg[it.id];
     if(it.admin && !admin) return false;
     /* ログインしていないときは制限付き: 検索・履歴・ストアだけ（設定は出さない・12/11指示） */
-    if(!canUpdate && ["search","history","store"].indexOf(it.id)<0) return false;
+    if(!canUpdate && ["eventqr","search","history","store"].indexOf(it.id)<0) return false;
     return on;
   });
 }
@@ -11759,6 +11769,18 @@ function kgNowTargetEv(){
   return null;
 }
 window.kgNowTargetEv=kgNowTargetEv;
+function kgQrCurrentEvent(){
+  try{
+    var ov=document.getElementById("overlay");
+    if(window.__kgModalEv && ov && ov.classList.contains("open")) return window.__kgModalEv;
+    if(typeof view!=="undefined" && view==="eventpage" && typeof kgLpEvId!=="undefined" && kgLpEvId){
+      if(typeof kgLpEvById==="function"){ var lpEv=kgLpEvById(kgLpEvId); if(lpEv) return lpEv; }
+      if(typeof allEvents!=="undefined") return allEvents.find(function(x){return String(x.id)===String(kgLpEvId);})||null;
+    }
+  }catch(e){}
+  return null;
+}
+window.kgQrCurrentEvent=kgQrCurrentEvent;
 function kgQueueInboxCount(){ try{ var m=JSON.parse(localStorage.getItem("kg_intake_queue_v1")||"{}"); if(!m||typeof m!=="object") return 0; return Object.keys(m).filter(function(k){ var x=m[k]; return x && (x.status==="inbox"||x.status==="doing"); }).length; }catch(e){ return 0; } }
 function kgFabMenuRender(){
   var menu=document.getElementById("kgFabMenu"); if(!menu) return;
@@ -11788,7 +11810,9 @@ function kgFabMenuRender(){
       return '<button type="button" style="white-space:normal;overflow-wrap:anywhere" data-fab-act="nowstart">'+esc(window.kgNowOnTimeLabel&&_cand[0]?window.kgNowOnTimeLabel(_cand[0].slot):"押し・巻き（オンタイム／ずれ0）")+'</button>';
     }
     var qBadge=(it.id==="queue")?kgQueueInboxCount():0;
-    return '<button type="button" data-fab-act="'+it.id+'">'+it.label+(it.id==="pending"&&pendCount?'（'+pendCount+'件）':"")+(qBadge?'（'+qBadge+'件）':"")+'</button>';
+    var fabLabel=it.label;
+    if(it.id==="eventqr") fabLabel=kgQrCurrentEvent()? "イベントQRを出す（このイベント）" : "イベントQRを出す（選ぶ）";
+    return '<button type="button" data-fab-act="'+it.id+'">'+fabLabel+(it.id==="pending"&&pendCount?'（'+pendCount+'件）':"")+(qBadge?'（'+qBadge+'件）':"")+'</button>';
   }).join("") : '<p style="margin:4px 8px;font-size:13px;color:var(--muted)">項目がありません。設定で追加できます。</p>';
 }
 function kgCanUpdate(){
@@ -12422,8 +12446,8 @@ window.kgOpenChkList=function(){
 var kgPickMode="";
 function kgPickOpen(mode){
   kgPickMode=mode;
-  var t=document.getElementById("kgPickTitle"); if(t) t.textContent = mode==="sched"? "スケジュールを投稿・編集する相手" : "プロフィールを編集する相手";
-  var inp=document.getElementById("kgPickInput"); if(inp) inp.value="";
+  var t=document.getElementById("kgPickTitle"); if(t) t.textContent = mode==="eventqr"? "QRを出すイベントを選ぶ" : mode==="sched"? "スケジュールを投稿・編集する相手" : "プロフィールを編集する相手";
+  var inp=document.getElementById("kgPickInput"); if(inp){ inp.value=""; inp.placeholder=mode==="eventqr"? "イベント名・会場・出演者で探す" : "名前で探す"; }
   kgPickRender("");
   var pk=document.getElementById("kgPick"); if(pk) pk.classList.add("open");
   if(inp) setTimeout(function(){ try{ inp.focus(); }catch(e){} }, 60);
@@ -12431,6 +12455,36 @@ function kgPickOpen(mode){
 function kgPickRender(q){
   var list=document.getElementById("kgPickList"); if(!list) return;
   q=String(q||"").trim();
+  if(kgPickMode==="eventqr"){
+    var ql=q.toLowerCase(), today=(typeof todayStr==="function")?todayStr():"";
+    var evs=(typeof allEvents!=="undefined"?allEvents:[]).filter(function(ev){
+      if(!ev || !/^\d+$/.test(String(ev.id))) return false;
+      if(ql){
+        var hay=[ev.title,ev.venue,ev.performers,ev.date,ev.organizerName].join(" ").toLowerCase();
+        return hay.indexOf(ql)>=0;
+      }
+      return !(typeof isEnded==="function" && isEnded(ev));
+    });
+    evs.sort(function(a,b){
+      function score(ev){
+        var sc=0, id=String(ev.id);
+        if(ev.date===today) sc-=100;
+        try{ if(typeof planIds!=="undefined" && planIds.has(id)) sc-=60; }catch(e){}
+        try{ if(typeof favEvents!=="undefined" && favEvents.has(id)) sc-=40; }catch(e){}
+        try{ if(typeof heatOf==="function") sc-=heatOf(id)*8; }catch(e){}
+        return sc;
+      }
+      var ds=score(a)-score(b); if(ds) return ds;
+      if(String(a.date||"")!==String(b.date||"")) return String(a.date||"")<String(b.date||"")?-1:1;
+      return (a.startMin==null?9999:a.startMin)-(b.startMin==null?9999:b.startMin);
+    });
+    evs=evs.slice(0,60);
+    list.innerHTML=evs.length? evs.map(function(ev){
+      var meta=[(typeof fmtDate==="function"?fmtDate(ev.date):ev.date),ev.timeLabel||"",ev.venue||""].filter(Boolean).join(" ／ ");
+      return '<button type="button" data-pick-event="'+esc(String(ev.id))+'">'+esc(ev.title||"イベント")+'<span>'+esc(meta)+'</span></button>';
+    }).join("") : '<p style="color:var(--muted);font-size:13px;padding:8px">見つかりませんでした</p>';
+    return;
+  }
   var out=[];
   Object.keys(artistProfiles||{}).forEach(function(n){ if(!q || n.indexOf(q)>=0) out.push({kind:"artist", name:n}); });
   Object.keys(organizerProfiles||{}).forEach(function(n){ if(!q || n.indexOf(q)>=0) out.push({kind:"organizer", name:n}); });
@@ -13441,7 +13495,7 @@ function kgPickRender(q){
         window.__kgVerCheck=function(force){
           if(typeof kgInPanelFrame==="function" && kgInPanelFrame()) return;
           var _verAge=Date.now()-(window.__kgVerCheckedAt||0);
-          if(_verAge<60*1000) return;
+          if(_verAge<(force?10*1000:60*1000)) return;
           if(!force && _verAge<30*60*1000) return;
           window.__kgVerCheckedAt=Date.now();
           try{ if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations) navigator.serviceWorker.getRegistrations().then(function(rs){ rs.forEach(function(r){ r.update().catch(function(){}); }); }).catch(function(){}); }catch(e){}
@@ -13449,6 +13503,15 @@ function kgPickRender(q){
             var m=t.match(/CACHE_PREFIX\+'(v\d+)'/);
             if(!m) return;
             if(m[1]===window.__kgShell){ window.__kgUpdateReady=null; var _ub0=document.getElementById('kgUpdateBanner'); if(_ub0) _ub0.remove(); return; }
+            /* 公開途中対策（2026-12-29 v1341）: small files（pwa-worker/shell.lock）
+               だけ先に公開されindex.htmlが旧版のままだと、pwa-workerの版数だけでは
+               「新版あり」になるのに、更新しても旧indexへ戻る空回りになる。
+               バナーはindex.html本体の版数が実際に新しいことを確認してから出す。
+               indexが旧版の間はバナーを出さず、次回確認で再判定する */
+            fetch('./index.html?kgvercheck='+Date.now(),{cache:'no-store'}).then(function(r2){ return r2.text(); }).then(function(t2){
+            var m2=t2.match(/__kgShell='(v\d+)'/);
+            if(!m2||m2[1]===window.__kgShell){ window.__kgUpdateReady=null; return; }
+            m=m2;
             window.__kgUpdateReady=m[1];
             /* 新版通知は2.2秒で消えるトーストだけでは押せず「更新できない」に
                なる（2026-12-29 Kota指摘 v1338）。自動再読み込みはせず（v1124）、
@@ -13470,6 +13533,7 @@ function kgPickRender(q){
               window.__kgVerToasted=m[1];
               try{ toast('新しい版（'+m[1]+'）があります。開き直すか、設定の「最新版に更新」で切り替わります（イベント情報は自動で最新になります）'); }catch(e){}
             }
+            }).catch(function(){});
           }).catch(function(){});
         };
         document.addEventListener('visibilitychange', function(){ if(!document.hidden && window.__kgVerCheck) window.kgIdle(function(){ window.__kgVerCheck(true); },3000,{key:"version-check",priority:60}); });
@@ -13548,7 +13612,7 @@ function kgPickRender(q){
     }else{
       kgFabCloseMenu();
       /* 切り替え時は全画面を正規の閉じ方で閉じる（緊急は詳細を残す） */
-      if(act==="urgent") closeAllSurfaces("overlay");
+      if(act==="urgent" || act==="eventqr") closeAllSurfaces("overlay");
       else closeAllSurfaces("");
     }
     if(act==="event"){ var ob=document.getElementById("kg-editor-open"); if(ob) ob.click(); }
@@ -13649,6 +13713,7 @@ function kgPickRender(q){
         setTimeout(function(){ try{ si.focus(); si.dispatchEvent(new Event("focus")); }catch(e){} }, 60);
       }
     }
+    else if(act==="eventqr"){ if(window.kgOpenEventQrFromLauncher) window.kgOpenEventQrFromLauncher(); }
     else if(act==="settings"){ if(window.kgOpenSettings) window.kgOpenSettings(); }
   });
   var inp=document.getElementById("kgPickInput");
@@ -13656,6 +13721,13 @@ function kgPickRender(q){
   var pk=document.getElementById("kgPick");
   if(pk) pk.addEventListener("click", function(e){
     if(e.target===pk || e.target.closest("#kgPickClose")){ pk.classList.remove("open"); return; }
+    var eb=e.target.closest("[data-pick-event]");
+    if(eb){
+      pk.classList.remove("open");
+      var qev=(typeof allEvents!=="undefined"?allEvents:[]).find(function(x){return String(x.id)===eb.getAttribute("data-pick-event");});
+      if(qev && window.kgOpenEventQr) window.kgOpenEventQr(qev);
+      return;
+    }
     var b=e.target.closest("[data-pick-name]"); if(!b) return;
     var kind=b.getAttribute("data-pick-kind"), name=b.getAttribute("data-pick-name");
     pk.classList.remove("open");
@@ -22365,7 +22437,7 @@ els.modal.addEventListener("click", function(e){
     openAds(b.getAttribute("data-mawari-ads"), currentEv ? currentEv.date : todayStr());
   }
 });
-document.addEventListener("keydown", function(e){ if(lbOpen && e.key==="ArrowLeft"){ lbGo(-1); return; } if(lbOpen && e.key==="ArrowRight"){ lbGo(1); return; } if(!lbOpen && els.overlay.classList.contains("open") && window.__kgGalGo && (e.key==="ArrowLeft"||e.key==="ArrowRight") && !(e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName||""))){ window.__kgGalGo((window.__kgGalIdx?window.__kgGalIdx():0)+(e.key==="ArrowRight"?1:-1)); return; } if(e.key!=="Escape") return; if(lbOpen) closeLightbox(); else if(typeof kodIsOpen==="function" && kodIsOpen()) setKodOpen(false); else if(filterIsOpen()) setFilterOpen(false); else closeModal(); });
+document.addEventListener("keydown", function(e){ if(lbOpen && e.key==="ArrowLeft"){ lbGo(-1); return; } if(lbOpen && e.key==="ArrowRight"){ lbGo(1); return; } if(!lbOpen && els.overlay.classList.contains("open") && window.__kgGalGo && (e.key==="ArrowLeft"||e.key==="ArrowRight") && !(e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName||""))){ window.__kgGalGo((window.__kgGalIdx?window.__kgGalIdx():0)+(e.key==="ArrowRight"?1:-1)); return; } if(e.key!=="Escape") return; var _qrOv=document.getElementById("kgQrOverlay"); if(_qrOv && _qrOv.classList.contains("open") && typeof kgCloseQr==="function"){ kgCloseQr(); return; } if(lbOpen) closeLightbox(); else if(typeof kodIsOpen==="function" && kodIsOpen()) setKodOpen(false); else if(filterIsOpen()) setFilterOpen(false); else closeModal(); });
 
 /* ---------- image viewer (lightbox) ---------- */
 var lbBox=document.getElementById("lightbox"), lbImg=document.getElementById("lbImg"),
@@ -28349,7 +28421,29 @@ window.addEventListener("hashchange", function(){
 function tryDeepLink(){
   if(deepLinkDone) return;
   try{
-    var p=new URLSearchParams(location.search); var id=p.get("event");
+    var p=new URLSearchParams(location.search); var id=p.get("event"); var qrParam=p.get("kgqr");
+    if(qrParam){
+      if(qrParam==="pick"){
+        deepLinkDone=true;
+        var up=new URL(location.href); up.searchParams.delete("kgqr"); history.replaceState(null,"",up.href);
+        setTimeout(function(){ if(window.kgOpenEventQrPicker) window.kgOpenEventQrPicker(); }, 250);
+        return;
+      }
+      var qev=allEvents.find(function(x){ return String(x.id)===String(qrParam); });
+      if(!qev){
+        if(kgAppliedFromCache) return;
+        deepLinkDone=true;
+        var uq=new URL(location.href); uq.searchParams.delete("kgqr"); history.replaceState(null,"",uq.href);
+        setTimeout(function(){ if(window.kgOpenEventQrPicker) window.kgOpenEventQrPicker(); }, 250);
+        return;
+      }
+      deepLinkDone=true;
+      var u2=new URL(location.href); u2.searchParams.delete("kgqr"); history.replaceState(null,"",u2.href);
+      window.__kgDeepLinkOpened=true;
+      openModal(qev);
+      setTimeout(function(){ if(window.kgOpenEventQr) window.kgOpenEventQr(qev); }, 350);
+      return;
+    }
     if(!id){ deepLinkDone=true; kgOpenHashTarget(); return; }
     var ev=allEvents.find(function(x){ return String(x.id)===String(id); });
     if(!ev){
@@ -30857,9 +30951,9 @@ if(gb) gb.onclick=function(){
     .catch(function(){ el.innerHTML='<span style="color:#d32f2f">GAS接続：応答なし。GAS貼り替えが済んでいない可能性があります</span>'; });
 };
 var rb=p.querySelector("[data-debug-reload]"); if(rb) rb.onclick=renderDebugCheck;
-fetch('./pwa-worker.js?check='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
+fetch('./index.html?kgvercheck='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
   var el2=document.getElementById("dbgLatestVer"); if(!el2) return;
-  var m2=t.match(/CACHE_PREFIX\+'(v\d+)'/);
+  var m2=t.match(/__kgShell='(v\d+)'/);
   if(!m2){ el2.textContent="確認できませんでした"; return; }
   var same=(m2[1]===(window.__kgShell||""));
   el2.textContent=m2[1]+(same?"（この端末と一致）":"（この端末は旧版です）");
@@ -34921,7 +35015,7 @@ var SETTINGS_INDEX=[
 {t:"気になるアーティスト", s:"好み", kw:"アーティスト 推し 好み", j:["pf","気になるアーティスト"]},
 {t:"よく行くエリア", s:"好み", kw:"エリア 地域 好み", j:["pf","よく行くエリア"]},
 {t:"よく使うこだわり条件", s:"設定 › 絞り込み", kw:"こだわり 条件 絞り込み よく使う クイック 無料 配信 撮影", j:["set","よく使うこだわり条件"]},
-{t:"イベントQRのデザイン", s:"設定 › 表示", kw:"QR QRコード チケット デザイン 大QR 半券 ウォレット 紙チケット 画像ポスター 海外フェス 航空券 搭乗券 共有", j:["set","イベントQRのデザイン"]},
+{t:"イベントQRのデザイン", s:"設定 › 表示", kw:"QR QRコード チケット デザイン 大QR 半券 ウォレット 紙チケット 画像ポスター 海外フェス 航空券 搭乗券 共有 保存 ショートカット ホーム画面 ランチャー", j:["set","イベントQRのデザイン"]},
 {t:"こだわり", s:"好み", kw:"こだわり 条件 好み", j:["pf","こだわり"]},
 {t:"表示の設定", s:"好み", kw:"表示 一覧 形式 期間 トップ帯 最初のページ 好み", j:["pf","表示の設定"]},
 {t:"マイタイムテーブル（好み）", s:"好み", kw:"マイTT マイタイムテーブル 好み", j:["pf","マイタイムテーブル"]},
@@ -35049,6 +35143,10 @@ function renderSettings(){
     var cur=(typeof kgQrDesignPref==="function")? kgQrDesignPref() : "phone";
     h+='<button type="button" class="set-row" data-set-qrdesign="'+o[0]+'"><span>'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+(cur===o[0]?'<span class="set-state on">選択中</span>':"")+'</button>';
   });
+  h+='<div class="set-sub" style="padding:10px 2px 2px;font-weight:700">スマホのショートカットからQRを呼び出す</div>';
+  h+='<div style="font-size:12.5px;color:var(--muted);line-height:1.6;margin:0 2px 8px">iPhoneは「ショートカット」アプリで「URLを開く」に下のURLを入れると、ホーム画面やウィジェットからQRを選ぶ画面をすぐ開けます。Androidはガイドをアプリとして入れた後、アイコン長押しの「イベントQRを出す」からも開けます。特定イベントのQR画面では「ショートカット用URL」で、そのイベント専用のURLをコピーできます。</div>';
+  h+='<button type="button" class="set-row" data-set-qrshortcut="copy"><span>QRを選ぶ画面のショートカット用URLをコピー<span class="set-sub">iPhoneのショートカット「URLを開く」やホーム画面ブックマークに使えます</span></span></button>';
+  h+='<button type="button" class="set-row" data-set-qrshortcut="open"><span>QRを出すイベントを選ぶ画面を開く<span class="set-sub">ランチャーの「イベントQRを出す」と同じ画面です</span></span></button>';
   h+='<div class="set-sub" style="padding:10px 2px 2px;font-weight:700">昼夜・1部・2部のまとめ／分割</div>';
   [["asis","そのまま（従来どおり）","登録されている形のまま一覧に出します"],["merge","1件にまとめて表示","昼・夜／1部・2部で分かれている公演を1件にまとめ、詳細では部ごとに帯で区切ります"],["split","部ごとに分けて表示","1件の中に昼・夜／1部・2部が入っている公演を、部ごとのカードに分けて出します"]].forEach(function(o){
     h+='<button type="button" class="set-row" data-set-partstyle="'+o[0]+'"><span>昼・夜／1部・2部の表示：'+o[1]+'<span class="set-sub">'+o[2]+'（マイタイムテーブル・回しプランでも部ごとに扱えます）</span></span>'+(((prefs.partStyle||"asis")===o[0])?'<span class="set-state on">選択中</span>':"")+'</button>';
@@ -35181,7 +35279,7 @@ function renderSettings(){
   if(kgAdminOn()) h+=goRow("chglog", "更新履歴（管理者）", "外部AIやフォームなど、第三者の更新がいつ・誰で・何件あったかを確認できます");
   if(kgAdminOn()) h+=goRow("admintoken", "管理トークン（管理者）", "ゲートウェイ直接送信の本人確認の鍵を、この端末に設定します");
   if(kgAdminOn()) h+=goRow("defects", "イベント管理（管理者）", "全イベントを検索して編集できます。不備のある公演には印が付きます");
-  h+=goRow("forceupdate", "最新版に更新（表示が古いとき）", "公開されている最新版を確認し、古い画面のままなら強制的に切り替えます。現在 "+(window.__kgShell||"不明"));
+  h+=goRow("forceupdate", (window.__kgUpdateReady&&window.__kgUpdateReady!==window.__kgShell)?("最新版（"+window.__kgUpdateReady+"）に更新"):"最新版に更新（表示が古いとき）", "公開されている最新版を確認し、古い画面のままなら強制的に切り替えます。現在 "+(window.__kgShell||"不明")+((window.__kgUpdateReady&&window.__kgUpdateReady!==window.__kgShell)?"／公開中 "+window.__kgUpdateReady:""));
   h+='<div style="font-size:12.5px;color:var(--muted);line-height:1.6">バージョン '+(window.__kgShell||"")+'／イベント '+allEvents.length+'件／データ '+(window.__kgDataAt?kgFmtDataAt(window.__kgDataAt)+' 取得（'+Math.floor((Date.now()-window.__kgDataAt)/60000)+'分前）':'取得時刻不明')+'<br>'+esc(kgDiffText())+'</div>';
   h+='<div class="set-sec">案内</div>';
   h+=goRow("help", "使い方を開く", "機能ごとの説明と、サンプルアカウントの見本があります");
@@ -35204,6 +35302,13 @@ function kgForceUpdate(){
   }).then(function(t){
     var m=t.match(/__kgShell='(v\d+)'/);
     var latest=m?m[1]:'';
+    /* すでに最新版ならキャッシュ消去・再読み込みをしない（2026-12-29）。
+       公開途中でpwa-workerだけ新しくindexが旧版のとき、押すたびに
+       同じ版へ戻る空回りと、SW登録解除の繰り返しを防ぐ */
+    if(latest&&latest===window.__kgShell){
+      try{ toast("すでに最新版（"+latest+"）です"); }catch(e){}
+      return;
+    }
     var jobs=[];
     if(window.caches&&caches.keys) jobs.push(caches.keys().then(function(names){
       return Promise.all((names||[]).filter(function(n){return n.indexOf('kg-event-guide-shell-')===0;}).map(function(n){return caches.delete(n).catch(function(){});}));
@@ -35409,6 +35514,12 @@ function settingsAction(act){
     if(kqv){ var kqk=kqv.getAttribute("data-set-kodquick"); prefs.kodQuick=KG_KODAWARI_LABELS[kqk]? kqk : ""; savePrefs(); renderSettings(); if(typeof kgKodBadge==="function") kgKodBadge(); return; }
     var qrd=e.target.closest("[data-set-qrdesign]");
     if(qrd){ if(typeof kgQrApplyDesign==="function") kgQrApplyDesign(qrd.getAttribute("data-set-qrdesign")); renderSettings(); return; }
+    var qsc=e.target.closest("[data-set-qrshortcut]");
+    if(qsc){
+      if(qsc.getAttribute("data-set-qrshortcut")==="copy" && typeof kgQrShortcutUrl==="function") kgCopyText(kgQrShortcutUrl(), "ショートカット用URLをコピーしました");
+      else if(window.kgOpenEventQrPicker) window.kgOpenEventQrPicker();
+      return;
+    }
     var ssc=e.target.closest("[data-set-searchscope]");
     if(ssc){ searchSettings.scopeAxis=ssc.getAttribute("data-set-searchscope"); searchScopeValue=""; _kgScopeOptSig=""; saveSearchSettings(); renderSettings(); render(); return; }
     var svw2=e.target.closest("[data-set-startview]");
@@ -47104,7 +47215,7 @@ function closeRecap(){ var sh=document.getElementById("recapSheet"); if(sh) sh.c
   var sh=document.getElementById("recapSheet");
   if(sh) sh.addEventListener("click", function(e){ if(e.target===sh) closeRecap(); });
 })();
-var kgQrTicketData=null;
+var kgQrTicketData=null, kgQrCurrentTitle="";
 /* チケット風QR（2026-12-29 Arena AI）: ticket を渡すと「チケット風」表示を選べる。
    既存のQRのみ表示はそのまま残し、モードは localStorage に記憶する。 */
 function kgQrModePref(){
@@ -47290,9 +47401,150 @@ function kgTicketCardHTML(d){
   h+='</div></div>';
   return h;
 }
+
+function kgQrSetOpen(open){
+  document.body.classList.toggle("kg-qr-open", !!open);
+  if(open && window.__kgFabMenuClose) window.__kgFabMenuClose();
+}
+function kgCloseQr(){
+  var ov=document.getElementById("kgQrOverlay");
+  if(ov) ov.classList.remove("open");
+  kgQrSetOpen(false);
+  if(typeof kgSyncScrollLock==="function") kgSyncScrollLock();
+}
+window.kgCloseQr=kgCloseQr;
+function kgQrShortcutUrl(eventId){
+  return KG_ORIGIN+"?kgqr="+encodeURIComponent(eventId?String(eventId):"pick");
+}
+window.kgQrShortcutUrl=kgQrShortcutUrl;
+function kgOpenEventQr(ev){
+  if(!ev) return;
+  kgShowQr(ev.title||"イベント", KG_ORIGIN+"#/event/"+encodeURIComponent(ev.id), {ev:ev, title:ev.title||"イベント", timeLabel:ev.timeLabel||""});
+}
+window.kgOpenEventQr=kgOpenEventQr;
+function kgOpenEventQrPicker(){
+  if(typeof kgPickOpen==="function") kgPickOpen("eventqr");
+}
+window.kgOpenEventQrPicker=kgOpenEventQrPicker;
+function kgOpenEventQrFromLauncher(){
+  var ev=(typeof kgQrCurrentEvent==="function")?kgQrCurrentEvent():null;
+  if(ev) kgOpenEventQr(ev);
+  else kgOpenEventQrPicker();
+}
+window.kgOpenEventQrFromLauncher=kgOpenEventQrFromLauncher;
+function kgQrWrapText(cx,text,x,y,maxW,lineH,maxLines){
+  text=String(text||"").trim(); if(!text) return y;
+  var lines=[], line="";
+  Array.from(text).forEach(function(ch){
+    if(cx.measureText(line+ch).width>maxW && line){ lines.push(line); line=ch; }
+    else line+=ch;
+  });
+  if(line) lines.push(line);
+  lines=lines.slice(0,maxLines||3);
+  lines.forEach(function(ln,i){
+    var out=ln;
+    if(i===lines.length-1 && cx.measureText(out).width>maxW){
+      while(out.length>1 && cx.measureText(out+"…").width>maxW) out=out.slice(0,-1);
+      out+="…";
+    }
+    cx.fillText(out,x,y+i*lineH);
+  });
+  return y+lines.length*lineH;
+}
+function kgQrRoundRect(cx,x,y,w,h,r){
+  r=Math.min(r,w/2,h/2);
+  cx.beginPath();
+  cx.moveTo(x+r,y); cx.arcTo(x+w,y,x+w,y+h,r); cx.arcTo(x+w,y+h,x,y+h,r);
+  cx.arcTo(x,y+h,x,y,r); cx.arcTo(x,y,x+w,y,r); cx.closePath();
+}
+function kgQrLoadCanvasImage(url){
+  return new Promise(function(resolve){
+    if(!url){ resolve(null); return; }
+    var img=new Image(), done=false;
+    var timer=setTimeout(function(){ if(!done){ done=true; resolve(null); } },2500);
+    img.crossOrigin="anonymous";
+    img.onload=function(){ if(!done){ done=true; clearTimeout(timer); resolve(img); } };
+    img.onerror=function(){ if(!done){ done=true; clearTimeout(timer); resolve(null); } };
+    img.src=(typeof kgThumbUrl==="function")?kgThumbUrl(url,800):url;
+  });
+}
+async function kgQrImageCanvas(){
+  var ok=await kgLoadQrLib();
+  if(!ok || !kgQrCurrentUrl) return null;
+  var design=kgQrTicketData?kgQrDesignPref():"simple";
+  var ev=(kgQrTicketData&&kgQrTicketData.ev)||{};
+  var title=(kgQrTicketData&&kgQrTicketData.title)||kgQrCurrentTitle||ev.title||"QRコード";
+  var palettes={
+    simple:{bg:"#ffffff",ink:"#1a1d21",sub:"#5f666e",accent:"#c62828",band:"#fff1f2"},
+    phone:{bg:"#ffffff",ink:"#1a1d21",sub:"#5f666e",accent:"#e8590c",band:"#fdeede"},
+    stub:{bg:"#fdfcf8",ink:"#1d1d1b",sub:"#66615a",accent:"#e8590c",band:"#fdeede"},
+    wallet:{bg:"#171b22",ink:"#ffffff",sub:"#c7ccd4",accent:"#ffb020",band:"#242a34"},
+    paper:{bg:"#fff8e8",ink:"#2b2118",sub:"#7a6248",accent:"#b7791f",band:"#f3dfae"},
+    poster:{bg:"#17131f",ink:"#ffffff",sub:"#ddd6ea",accent:"#ff5c8a",band:"#2a2138"},
+    festival:{bg:"#151022",ink:"#ffffff",sub:"#d8cff2",accent:"#ffb020",band:"#2b1b4d"},
+    boarding:{bg:"#f7fbff",ink:"#10233f",sub:"#55708f",accent:"#1677c8",band:"#dceffc"}
+  };
+  var pal=palettes[design]||palettes.phone;
+  var W=1080,H=1350,cv=document.createElement("canvas"); cv.width=W; cv.height=H;
+  var cx=cv.getContext("2d");
+  cx.fillStyle=pal.bg; cx.fillRect(0,0,W,H);
+  var topH=design==="poster"?470:190;
+  cx.fillStyle=pal.band; cx.fillRect(0,0,W,topH);
+  if(design==="poster" && ev.imageUrl){
+    var img=await kgQrLoadCanvasImage(ev.imageUrl);
+    if(img){
+      var scale=Math.max(W/img.width,topH/img.height), dw=img.width*scale, dh=img.height*scale;
+      cx.save(); cx.beginPath(); cx.rect(0,0,W,topH); cx.clip();
+      cx.drawImage(img,(W-dw)/2,(topH-dh)/2,dw,dh);
+      var grad=cx.createLinearGradient(0,0,0,topH);
+      grad.addColorStop(0,"rgba(0,0,0,.08)"); grad.addColorStop(1,"rgba(0,0,0,.72)");
+      cx.fillStyle=grad; cx.fillRect(0,0,W,topH); cx.restore();
+    }
+  }
+  cx.textAlign="left"; cx.textBaseline="alphabetic";
+  cx.fillStyle=design==="poster"?"#ffffff":pal.accent;
+  cx.font="800 30px sans-serif";
+  cx.fillText("KANSAI EVENT GUIDE",64,72);
+  cx.font="700 24px sans-serif"; cx.fillStyle=design==="poster"?"#ffffff":pal.sub;
+  cx.fillText(kgQrTicketData?"EVENT DETAIL QR":"QR CODE",64,112);
+  var y=design==="poster"?topH+78:270;
+  cx.fillStyle=pal.ink; cx.font="800 54px sans-serif";
+  y=kgQrWrapText(cx,title,64,y,W-128,66,3)+18;
+  var meta=[];
+  if(ev.date) meta.push((typeof fmtDate==="function"?fmtDate(ev.date):ev.date)+(ev.dateEnd&&ev.dateEnd!==ev.date?" 〜 "+(typeof fmtDate==="function"?fmtDate(ev.dateEnd):ev.dateEnd):""));
+  if(kgQrTicketData&&kgQrTicketData.timeLabel) meta.push(kgQrTicketData.timeLabel);
+  else if(ev.timeLabel) meta.push(ev.timeLabel);
+  if(ev.venue) meta.push(ev.venue);
+  if(ev.price) meta.push(ev.price);
+  cx.font="600 32px sans-serif"; cx.fillStyle=pal.sub;
+  meta.slice(0,3).forEach(function(line){ y=kgQrWrapText(cx,line,64,y,W-128,42,2)+4; });
+  var qrSize=520, qrX=(W-qrSize)/2, qrY=Math.min(H-650,Math.max(y+28,design==="poster"?820:650));
+  cx.fillStyle="#ffffff"; kgQrRoundRect(cx,qrX-34,qrY-34,qrSize+68,qrSize+68,34); cx.fill();
+  if(!kgQrModules(cx,kgQrCurrentUrl,qrX,qrY,qrSize)) return null;
+  cx.textAlign="center"; cx.fillStyle=pal.sub; cx.font="600 25px sans-serif";
+  cx.fillText(kgQrTicketData?"読み取るとイベント詳細が開きます":"読み取るとこのページが開きます",W/2,H-72);
+  if(kgQrTicketData){ cx.font="700 24px sans-serif"; cx.fillText("入場券・半券としては使えません",W/2,H-34); }
+  return cv;
+}
+function kgQrImageFilename(){
+  var id=kgQrTicketData&&kgQrTicketData.ev?kgQrTicketData.ev.id:"";
+  return id?("event-qr-"+id+".png"):"kansai-event-guide-qr.png";
+}
+async function kgQrSaveOrShareImage(share){
+  try{
+    var cv=await kgQrImageCanvas();
+    if(!cv){ toast("QR画像を作れませんでした"); return; }
+    cv.toBlob(function(blob){
+      if(!blob){ toast("QR画像を作れませんでした"); return; }
+      if(share) kgShareImageBlob(blob,kgQrImageFilename());
+      else kgSaveImageBlob(blob,kgQrImageFilename());
+    },"image/png");
+  }catch(e){ toast("QR画像を作れませんでした"); }
+}
 function kgShowQr(title, url, ticket){
   var ov=document.getElementById("kgQrOverlay"); if(!ov) return;
   kgQrCurrentUrl=url;
+  kgQrCurrentTitle=title||"";
   kgQrTicketData=ticket||null;
   document.getElementById("kgQrTitle").textContent=title;
   document.getElementById("kgQrUrl").textContent=url;
@@ -47307,6 +47559,7 @@ function kgShowQr(title, url, ticket){
   }
   var box=document.getElementById("kgQrBox");
   box.innerHTML='<p style="margin:0;color:#555">読み込み中…</p>';
+  kgQrSetOpen(true);
   ov.classList.add("open");
   kgLoadQrLib().then(function(ok){
     if(!ov.classList.contains("open")) return;
@@ -47371,14 +47624,19 @@ function kgShareProfile(kind, name){
   kgShareText(name+"（"+label+"）の公演一覧｜関西イベントガイド\n"+kgProfileUrl(kind, name));
 }
 (function(){
-  var c=document.getElementById("kgQrClose");
-  if(c) c.addEventListener("click", function(){ var ov=document.getElementById("kgQrOverlay"); if(ov) ov.classList.remove("open"); });
-  var cp=document.getElementById("kgQrCopy");
-  if(cp) cp.addEventListener("click", function(){ if(kgQrCurrentUrl) kgCopyText(kgQrCurrentUrl, "URLをコピーしました"); });
-  var tcp=document.getElementById("kgTicketCopy");
-  if(tcp) tcp.addEventListener("click", function(){ if(kgQrCurrentUrl) kgCopyText(kgQrCurrentUrl, "URLをコピーしました"); });
   var ov=document.getElementById("kgQrOverlay");
-  if(ov) ov.addEventListener("click", function(e){ if(e.target===ov) ov.classList.remove("open"); });
+  if(!ov) return;
+  ov.onclick=function(e){
+    var id=e.target&&e.target.id;
+    if(e.target===ov || id==="kgQrClose"){ kgCloseQr(); return; }
+    if(id==="kgQrCopy" && kgQrCurrentUrl){ kgCopyText(kgQrCurrentUrl, "URLをコピーしました"); return; }
+    if(id==="kgQrSaveImage"){ kgQrSaveOrShareImage(false); return; }
+    if(id==="kgQrShareImage"){ kgQrSaveOrShareImage(true); return; }
+    if(id==="kgQrShortcutCopy"){
+      var evId=kgQrTicketData&&kgQrTicketData.ev?kgQrTicketData.ev.id:"";
+      kgCopyText(evId?kgQrShortcutUrl(evId):kgQrCurrentUrl, evId?"このイベントのショートカット用URLをコピーしました":"URLをコピーしました");
+    }
+  };
 })();
 function renderProfSheet(){
   var panel=document.getElementById("profSheetPanel"); if(!panel) return;
@@ -48437,8 +48695,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1340"></script>
-<script src="editor-config.js?v=1340"></script>
+<script src="account.js?v=1342"></script>
+<script src="editor-config.js?v=1342"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -48484,10 +48742,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1340"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1342"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1340"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1342"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
