@@ -6200,9 +6200,9 @@ ok("v1274 scope label short", html.indexOf('"全カテゴリ"')>=0 && html.index
     var mf=JSON.parse(fs.readFileSync(path.join(__dirname,'special','lite.webmanifest'),'utf8'));
     ok("lite pwa manifest start_url is itself", mf.start_url==="./lite.html"&&mf.id==="./lite.html"&&mf.display==="standalone"&&mf.scope==="../");
     ok("lite is main app with lite scope only", lite.indexOf('location.replace(target)')>=0 && lite.indexOf('"../index.html?kglite=1&kgpwa=lite"')>=0 && lite.indexOf("<iframe")<0 && lite.indexOf("sheet=events_details")<0 && lite.indexOf('id="fCat"')<0);
-    ok("lite pc back button and days setting", lite.indexOf('id="openBtn"')>=0 && lite.indexOf("kg_lite_days")>=0 && lite.indexOf('params.get("install")!=="1"')>=0);
+    ok("lite direct open, no intermediate page, days setting", lite.indexOf("kg_lite_days")>=0 && lite.indexOf("install")<0 && lite.indexOf("location.replace(target)")>=0);
     ok("main kglite scope filter and settings", html.indexOf("function kgLiteMode()")>=0 && html.indexOf("events=kgLiteFilter(events)")>=0 && html.indexOf("data-set-litedays")>=0 && html.indexOf("軽量版で読み込む期間")>=0 && html.indexOf('id="openKodBtn"')>=0 && html.indexOf('id="kgFab"')>=0);
-    ok("lite pwa install routes", lite.indexOf("beforeinstallprompt")>=0 && lite.indexOf("ホーム画面に追加")>=0);
+    ok("pwa surface saveable as itself (manifest/name/icon swap in main)", html.indexOf('__kgPwa')>=0 && html.indexOf('"./special/"+__kgPwa+".webmanifest"')>=0 && html.indexOf("apple-mobile-web-app-title")>=0 && html.indexOf("開いた画面そのままでホーム画面に追加")>=0);
     ok("lite top stays lite, components are main", html.indexOf("body.kg-lite .view-tabs")>=0 && html.indexOf('classList.add("kg-lite")')>=0 && html.indexOf('id="openKodBtn"')>=0);
     ok("tq fetch uses column range and shorter stall", html.indexOf('kgSheetRange(sheetName):"")+"&tq="')>=0 && html.indexOf("},120000);")>=0);
     ok("all pwa shells carry kgpwa mark", lite.indexOf("kgpwa=lite")>=0
@@ -6214,9 +6214,10 @@ ok("v1274 scope label short", html.indexOf('"全カテゴリ"')>=0 && html.index
       && fs.readFileSync(path.join(__dirname,'pwa-worker.js'),'utf8').indexOf("'./special/curated.webmanifest'")>=0);
     ok("store pwa count includes lite and timeline", html.indexOf("return 2+kgStoreCuratedPwas().length")>=0);
     ok("store lists lite pwa", html.indexOf('href="special/lite.html"')>=0 && html.indexOf("軽量版トップ（PWA）")>=0);
-    ok("pwa install page stays even in standalone guide", lite.indexOf('if(params.get("install")!=="1"){')>=0 && lite.indexOf('standalone||params.get("install")')<0
-      && fs.readFileSync(path.join(__dirname,'special','timeline.html'),'utf8').indexOf('if(params.get("install")!=="1"){')>=0);
-    ok("store separates pwa open and install", html.indexOf('href="special/lite.html?install=1">インストール')>=0 && html.indexOf('href="special/timeline.html">タイムラインを開く')>=0);
+    ok("no install intermediate page on either pwa shell", lite.indexOf("install")<0
+      && fs.readFileSync(path.join(__dirname,'special','timeline.html'),'utf8').indexOf("install")<0
+      && html.indexOf("install=1")<0);
+    ok("store pwa cards open directly, no extra buttons", html.indexOf('href="special/lite.html"><b>軽量版トップ（PWA）')>=0 && html.indexOf('href="special/timeline.html"><b>タイムライン（PWA）')>=0 && html.indexOf("data-store-pwa")<0 && html.indexOf("インストール手順")<0);
     ok("pwa surface does not restore store page", html.indexOf("軽量版・タイムラインPWA面では前回ページ復元をしない")>=0);
     var sw=fs.readFileSync(path.join(__dirname,'pwa-worker.js'),'utf8');
     ok("sw special pages bypass shell substitution", sw.indexOf("url.pathname.indexOf('/special/')>=0")>=0 && sw.indexOf("本体indexへは落とさない")>=0);
@@ -6244,32 +6245,26 @@ ok("v1274 scope label short", html.indexOf('"全カテゴリ"')>=0 && html.index
       tl.indexOf('"../index.html?kgpanel=timeline&kgpwa=timeline"')>=0
       && tl.indexOf('<iframe')<0
       && tl.indexOf('location.replace(target)')>=0);
-    ok("timeline pwa ios install guidance",
-      tl.indexOf('共有メニューから「ホーム画面に追加」')>=0
-      && tl.indexOf('install')>=0);
-    ok("timeline pwa android install prompt",
-      tl.indexOf('beforeinstallprompt')>=0 && tl.indexOf('deferred.prompt()')>=0);
-    ok("store pwa direct install link restored (same tab, no new tab)",
+    ok("timeline pwa no intermediate guidance page",
+      tl.indexOf('install')<0 && tl.indexOf('beforeinstallprompt')<0
+      && tl.indexOf('location.replace(target)')>=0);
+    ok("store pwa simple direct cards (2026-12-29 Kota)",
       html.indexOf('data-store-kind="pwa"')>=0
       && html.indexOf("kgStorePwaCardHTML")>=0
-      && html.indexOf('<a class="primary" href="special/timeline.html?install=1">専用ページを開いてインストール</a>')>=0
-      && html.indexOf('data-store-pwa="timeline"')>=0
-      && html.indexOf('id="storePwaPanel"')>=0);
-    ok("store pwa guide completes in store (qr/copy/frame)",
-      html.indexOf("kgStorePwaGuideHTML")>=0
-      && html.indexOf("data-pwa-qr")>=0
-      && html.indexOf("data-pwa-copy")>=0
-      && html.indexOf("この画面の中で試す")>=0
-      && html.indexOf('class="store-pwa-frame"')>=0);
-    ok("store pwa ios/android constraints stated in store",
-      html.indexOf("このストア画面のまま共有メニューから追加すると、ガイド本体が追加")>=0
-      && html.indexOf("Androidのインストールボタンは、専用ページ側でしか出せません")>=0
-      && html.indexOf("beforeinstallprompt は、そのPWAのmanifestを持つ")>=0);
+      && html.indexOf('href="special/timeline.html"><b>タイムライン（PWA）')>=0
+      && html.indexOf('href="special/lite.html"><b>軽量版トップ（PWA）')>=0
+      && html.indexOf('id="storePwaPanel"')<0);
+    ok("store pwa no guide panel qr copy frame",
+      html.indexOf("kgStorePwaGuideHTML")<0
+      && html.indexOf("data-pwa-qr")<0
+      && html.indexOf("data-pwa-copy")<0
+      && html.indexOf("この画面の中で試す")<0
+      && html.indexOf('special/timeline.html?embed=1')<0);
     ok("store entry cards do not jump to other tabs",
       html.indexOf("openCalMgrInStore")>=0
       && html.indexOf('id="storeMgrSlot"')>=0
       && html.indexOf('kgStoreKindFilter==="pwa"')>=0
-      && html.indexOf("別のタブへは飛びません")>=0);
+      && html.indexOf("共有からホーム画面に追加できます")>=0);
     ok("timeline pwa opens before data load (no delayed switch)",
       html.indexOf("タイムライン画面を")>=0
       && html.indexOf('if(_pk==="timeline"){')>=0
@@ -6279,11 +6274,10 @@ ok("v1274 scope label short", html.indexOf('"全カテゴリ"')>=0 && html.index
     ok("timeline pwa has no header iframe shell (2026-12-29 Kota)",
       tl.indexOf('id="headerHide"')<0
       && tl.indexOf('<iframe')<0
-      && html.indexOf("special/timeline.html?embed=1")>=0);
-    ok("timeline pwa standalone redirects to main timeline",
-      tl.indexOf('matchMedia("(display-mode: standalone)")')>=0
-      && tl.indexOf("navigator.standalone")>=0
-      && tl.indexOf("location.replace(target)")>=0);
+      && html.indexOf("special/timeline.html?embed=1")<0);
+    ok("timeline pwa always redirects to main timeline, store hash dropped",
+      tl.indexOf("location.replace(target)")>=0
+      && tl.indexOf('location.hash!=="#/store"')>=0);
     (function(){
       var cur=fs.readFileSync(path.join(__dirname,'special','curated.html'),'utf8');
       var cmf=JSON.parse(fs.readFileSync(path.join(__dirname,'special','curated.webmanifest'),'utf8'));
