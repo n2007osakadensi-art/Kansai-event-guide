@@ -31,6 +31,11 @@ a.ev,.ev{display:flex;cursor:pointer;gap:10px;padding:10px 14px;background:#fff;
 .install button{margin-top:8px;padding:10px 16px;border:0;border-radius:10px;background:#e8590c;color:#fff;font-weight:700;font-size:14px}
 footer{padding:16px 14px;font-size:12.5px;text-align:center}
 footer a{color:#e8590c;font-weight:700}
+.bar{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center}
+.bar select{padding:8px;border:1px solid #ccc;border-radius:10px;font-size:14px;background:#fff}
+.bar button{padding:8px 12px;border:1px solid #ccc;border-radius:10px;background:#fff;font-weight:700}
+#count{font-size:12.5px;font-weight:700}
+#setBox{margin-top:8px;padding:10px;background:#fff8f2;border:1px solid #e5e5e0;border-radius:10px;font-size:13.5px}
 .det{padding:12px 14px;background:#fff8f2;border-bottom:1px solid #e5e5e0;font-size:13.5px;white-space:pre-wrap;word-break:break-word}
 .det a{color:#e8590c;font-weight:700}
 </style>
@@ -42,6 +47,15 @@ footer a{color:#e8590c;font-weight:700}
 <div class="search">
 <input id="q" type="search" placeholder="公演名・会場で絞り込み" autocomplete="off">
 <a id="fullSearch" href="../index.html">全体を検索</a>
+</div>
+<div class="bar"><span id="count">読み込み中…</span>
+<select id="fCat" aria-label="カテゴリで絞り込み"><option value="">カテゴリ: すべて</option></select>
+<select id="fPref" aria-label="都道府県で絞り込み"><option value="">都道府県: すべて</option></select>
+<button type="button" id="setBtn">設定</button></div>
+<div id="setBox" hidden>
+<label>読み込む期間 <select id="setDays"><option value="7">7日</option><option value="14">14日</option><option value="30">30日</option><option value="92">3ヶ月</option></select></label>
+<button type="button" id="setApply">この範囲で読み直す</button>
+<div>カテゴリ・都道府県の絞り込みは上の選択で効きます。設定はこの端末に保存されます。</div>
 </div>
 </header>
 <main>
@@ -81,9 +95,13 @@ function extHit(ev,kw){
   });
 }
 function render(){
-  var kw=q.value.trim().toLowerCase(),h="",lastDay="";
+  var kw=q.value.trim().toLowerCase(),h="",lastDay="",shown=0;
+  var fc=document.getElementById("fCat").value,fp=document.getElementById("fPref").value;
   rows.forEach(function(ev){
+    if(fc && ev.category!==fc)return;
+    if(fp && ev.prefecture!==fp)return;
     if(kw && !extHit(ev,kw))return;
+    shown++;
     var day=String(ev.date||"").slice(0,10);
     if(day!==lastDay){h+='<div class="day">'+esc(dayLabel(day))+'</div>';lastDay=day;}
     var img=ev.imageUrl?'<img src="'+esc(ev.imageUrl)+'" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML=\'<span class=noimg>♪</span>\'">':'<span class="noimg">♪</span>';
@@ -91,6 +109,7 @@ function render(){
     h+='<div class="ev" data-id="'+esc(ev.id)+'" role="button" tabindex="0">'+img+
       '<span><span class="t">'+esc(ev.title)+'</span>'+(meta?'<br><span class="m">'+esc(meta)+'</span>':"")+'</span></div><div class="det" id="det-'+esc(ev.id)+'" hidden></div>';
   });
+  document.getElementById("count").textContent="掲載 "+rows.length.toLocaleString()+"件中 "+shown.toLocaleString()+"件表示（この範囲）";
   list.innerHTML=h||'<div class="msg">表示できる公演がありません。「全体を検索」から本体で探せます。</div>';
 }
 /* 詳細は軽量版の中で開く（2026-12-29: PWAから本体へ飛ばされるだけで
@@ -129,7 +148,7 @@ q.addEventListener("input",function(){
    持つ（本体の設定›読み込みと同じ形）。他地域版・専門PWAはこの範囲の
    指定を変えるだけで作れる。?days=14&cat=アイドル&pref=大阪府 */
 var params=new URLSearchParams(location.search);
-var days=Math.min(92,Math.max(1,parseInt(params.get("days")||"14",10)||14));
+var days=Math.min(92,Math.max(1,parseInt(params.get("days")||localStorage.getItem("kg_lite_days")||"14",10)||14));
 var cat=(params.get("cat")||"").replace(/'/g,""),pref=(params.get("pref")||"").replace(/'/g,"");
 var scopeText="直近"+days+"日分"+(cat?"・カテゴリ「"+cat+"」":"")+(pref?"・"+pref:"")+"だけを読み込む、超シンプルなトップです（全件ではありません）";
 document.getElementById("scopeLabel").textContent=scopeText;
@@ -139,7 +158,7 @@ var tq="select A,B,C,D,E,H,I,J,K,M,N where ((C >= '"+dstr(today)+"' and C <= '"+
   +(pref?" and J = '"+pref+"'":"")
   +" order by C limit 600";
 var cacheKey="kg_lite_"+dstr(today)+"_"+days+"_"+cat+"_"+pref;
-try{var c=JSON.parse(localStorage.getItem(cacheKey)||"null");if(c&&c.length){rows=c;render();}}catch(e){}
+try{var c=JSON.parse(localStorage.getItem(cacheKey)||"null");if(c&&c.length){rows=c;fillFilters();render();}}catch(e){}
 fetch(SHEET+"?tqx=out:json&sheet=events_lite&headers=1&tq="+encodeURIComponent(tq))
 .then(function(r){if(!r.ok)throw new Error(r.status);return r.text();})
 .then(function(t){
@@ -147,8 +166,27 @@ fetch(SHEET+"?tqx=out:json&sheet=events_lite&headers=1&tq="+encodeURIComponent(t
   var labels=(json.table.cols||[]).map(function(c){return (c&&c.label)||"";});
   rows=(json.table.rows||[]).map(function(row){var o={};(row.c||[]).forEach(function(cell,i){o[labels[i]]=cell&&cell.v!=null?String(cell.v):"";});return o;});
   try{localStorage.setItem(cacheKey,JSON.stringify(rows));}catch(e){}
-  render();
+  fillFilters();render();
 }).catch(function(){ if(!rows.length)list.innerHTML='<div class="msg">読み込めませんでした。<a href="../index.html">本体</a>でご確認ください。</div>'; });
+function fillFilters(){
+  [["fCat","category","カテゴリ: すべて"],["fPref","prefecture","都道府県: すべて"]].forEach(function(cfg){
+    var sel=document.getElementById(cfg[0]),cur=sel.value,vals={};
+    rows.forEach(function(ev){if(ev[cfg[1]])vals[ev[cfg[1]]]=1;});
+    sel.innerHTML='<option value="">'+cfg[2]+'</option>'+Object.keys(vals).sort().map(function(v){return '<option value="'+esc(v)+'">'+esc(v)+'</option>';}).join("");
+    sel.value=cur;
+  });
+}
+document.getElementById("fCat").addEventListener("change",render);
+document.getElementById("fPref").addEventListener("change",render);
+document.getElementById("setBtn").addEventListener("click",function(){
+  var b=document.getElementById("setBox"); b.hidden=!b.hidden;
+  document.getElementById("setDays").value=String(days);
+});
+document.getElementById("setApply").addEventListener("click",function(){
+  var d=document.getElementById("setDays").value;
+  try{localStorage.setItem("kg_lite_days",d);}catch(e){}
+  location.search="?days="+encodeURIComponent(d);
+});
 /* インストール: Androidはボタン、iOSは手順表示。standalone時は出さない。 */
 var standalone=window.matchMedia&&matchMedia("(display-mode: standalone)").matches||navigator.standalone;
 var box=document.getElementById("installBox"),deferred=null;

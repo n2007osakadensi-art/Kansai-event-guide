@@ -6202,6 +6202,7 @@ ok("v1274 scope label short", html.indexOf('"全カテゴリ"')>=0 && html.index
     ok("lite pwa manifest start_url is itself", mf.start_url==="./lite.html"&&mf.id==="./lite.html"&&mf.display==="standalone");
     ok("lite pwa loads only near-term lite cols", lite.indexOf("sheet=events_lite")>=0 && lite.indexOf("days*864e5")>=0 && lite.indexOf("params.get(\"cat\")")>=0 && lite.indexOf("全件ではありません")>=0 && lite.indexOf("limit 600")>=0);
     ok("lite pwa detail opens inside lite", lite.indexOf("sheet=events_details")>=0 && lite.indexOf("詳細は軽量版の中で開く")>=0 && lite.indexOf('id="fullSearch"')>=0);
+    ok("lite pwa count filter settings", lite.indexOf('id="count"')>=0 && lite.indexOf('id="fCat"')>=0 && lite.indexOf('id="fPref"')>=0 && lite.indexOf('id="setBtn"')>=0 && lite.indexOf("件表示（この範囲）")>=0);
     ok("lite pwa install routes", lite.indexOf("beforeinstallprompt")>=0 && lite.indexOf("ホーム画面に追加")>=0);
     ok("store lists lite pwa", html.indexOf('href="special/lite.html"')>=0 && html.indexOf("軽量版トップ（PWA）")>=0);
     var sw=fs.readFileSync(path.join(__dirname,'pwa-worker.js'),'utf8');
