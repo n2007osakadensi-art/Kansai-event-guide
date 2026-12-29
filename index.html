@@ -3755,7 +3755,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1360';
+  window.__kgShell='v1362';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -8953,6 +8953,154 @@ function saveSearchSettings(){ try{ localStorage.setItem("kg_search_settings_v1"
 var myAliases={};
 try{ var _mav=JSON.parse(localStorage.getItem("kg_my_aliases_v1")||"{}"); if(_mav && typeof _mav==="object" && !Array.isArray(_mav)) myAliases=_mav; }catch(e){}
 function saveMyAliases(){ try{ localStorage.setItem("kg_my_aliases_v1", JSON.stringify(myAliases)); }catch(e){} dictWords.memo={}; kgHayReset(); if(typeof _kgEntIdx!=="undefined") _kgEntIdx.map=null; if(typeof collectSuggestItems!=="undefined") collectSuggestItems._idx=null; }
+
+/* 拡張ファイル（v1361、Kota指示2026-12-29）: 設定から辞書等のファイルを
+   読み込む。取り込み前にプレビュー・差分・検証・確認を挟み、自動保存
+   しない。既存の辞書・自分の読みは消さず、拡張として足すだけ。
+   拡張はパッケージに含めてストア公開・共有でき、オン/オフで重さを抑える。
+   形式: {kgExtension:1,name,desc,dict:{正式名:[検索ワード]}} /
+   dict-additions形式 {_meta,正式名:[...]} / 自分の読み書き出し
+   {aliases:[{name,word}]} / 「名前=読み」テキスト */
+/* KG-EXT-BEGIN */
+var KG_EXT_MAX_BYTES=500000, KG_EXT_MAX_NAMES=2000, KG_EXT_MAX_WORDS=20;
+function kgExtCleanDict(d, issues){
+  var out={}, names=0;
+  if(!d || typeof d!=="object" || Array.isArray(d)) return out;
+  Object.keys(d).forEach(function(k){
+    if(k==="_meta") return;
+    var name=String(k||"").trim().slice(0,100);
+    if(!name){ issues.push("名前が空の項目を外しました"); return; }
+    if(names>=KG_EXT_MAX_NAMES){ issues.push("正式名が多すぎるため"+KG_EXT_MAX_NAMES+"件まで取り込みます"); return; }
+    var v=d[k], words=[];
+    (Array.isArray(v)? v : [v]).forEach(function(w){
+      var t=String(w==null?"":w).trim().slice(0,100);
+      if(t && t!==name && words.indexOf(t)<0 && words.length<KG_EXT_MAX_WORDS) words.push(t);
+    });
+    if(words.length){ out[name]=words; names++; }
+    else issues.push("「"+name+"」は検索ワードが無いため外しました");
+  });
+  return out;
+}
+function kgExtValidate(o){
+  var issues=[];
+  if(!o || typeof o!=="object" || Array.isArray(o)) return {ext:null, issues:["拡張ファイルの形式ではありません"]};
+  var dict=null;
+  if(o.dict) dict=kgExtCleanDict(o.dict, issues);
+  else if(Array.isArray(o.aliases)){
+    var d={}; o.aliases.forEach(function(x){ if(x && x.name && x.word){ (d[String(x.name).trim()]||(d[String(x.name).trim()]=[])).push(String(x.word).trim()); } });
+    dict=kgExtCleanDict(d, issues);
+  } else dict=kgExtCleanDict(o, issues);
+  var n=Object.keys(dict).length;
+  if(!n) return {ext:null, issues:issues.concat(["取り込める辞書項目がありません"])};
+  var words=0; Object.keys(dict).forEach(function(k){ words+=dict[k].length; });
+  return {ext:{kgExtension:1, name:String(o.name||"辞書拡張").trim().slice(0,60)||"辞書拡張",
+    desc:String(o.desc||"").slice(0,300), dict:dict, names:n, words:words}, issues:issues};
+}
+function kgExtParseText(text, fileName){
+  var t=String(text||"").trim();
+  if(!t) return {ext:null, issues:["中身が空です"]};
+  if(t.length>KG_EXT_MAX_BYTES) return {ext:null, issues:["大きすぎます（上限"+Math.round(KG_EXT_MAX_BYTES/1000)+"KB）"]};
+  var o=null;
+  try{ o=JSON.parse(t); }catch(e){}
+  if(o){
+    if(o.kgPackage===1 && Array.isArray(o.extensions) && o.extensions.length)
+      return kgExtValidate(o.extensions[0]);
+    var r=kgExtValidate(o);
+    if(r.ext && fileName && r.ext.name==="辞書拡張") r.ext.name=String(fileName).replace(/\.[^.]+$/,"").slice(0,60)||r.ext.name;
+    return r;
+  }
+  var d={};
+  t.split(/\r?\n/).forEach(function(line){
+    line=line.trim(); if(!line || line.charAt(0)==="#") return;
+    var m=line.split(/[=＝\t]/);
+    if(m.length>=2){ var n=m[0].trim(), w=m.slice(1).join("").trim(); if(n && w) (d[n]||(d[n]=[])).push(w); }
+  });
+  return kgExtValidate({name:fileName? String(fileName).replace(/\.[^.]+$/,""):"辞書拡張", dict:d});
+}
+/* 差分: 既存（共有辞書・自分の読み・有効な拡張）と比べて新しく増える分 */
+function kgExtDiff(ext, existing){
+  var addNames=0, addWords=0, dupWords=0, sample=[];
+  if(!ext) return {addNames:0, addWords:0, dupWords:0, sample:sample};
+  Object.keys(ext.dict).forEach(function(name){
+    var have={};
+    ((existing&&existing[name])||[]).forEach(function(w){ have[w]=1; });
+    var fresh=ext.dict[name].filter(function(w){ return !have[w]; });
+    dupWords+=ext.dict[name].length-fresh.length;
+    if(fresh.length){ addNames++; addWords+=fresh.length; if(sample.length<8) sample.push(name+"＝"+fresh.join("・")); }
+  });
+  return {addNames:addNames, addWords:addWords, dupWords:dupWords, sample:sample};
+}
+/* KG-EXT-END */
+var kgExtensions=[];
+try{ var _exv=JSON.parse(localStorage.getItem("kg_extensions_v1")||"[]"); if(Array.isArray(_exv)) kgExtensions=_exv.filter(function(x){ return x && x.dict; }); }catch(e){}
+function kgExtSave(){
+  try{ localStorage.setItem("kg_extensions_v1", JSON.stringify(kgExtensions)); }catch(e){}
+  dictWords.memo={}; kgHayReset();
+  if(typeof _kgEntIdx!=="undefined") _kgEntIdx.map=null;
+  if(typeof collectSuggestItems!=="undefined") collectSuggestItems._idx=null;
+}
+function kgExtWords(name){
+  var out=[];
+  kgExtensions.forEach(function(x){
+    if(x.enabled===false) return;
+    ((x.dict||{})[name]||[]).forEach(function(w){ if(out.indexOf(w)<0) out.push(w); });
+  });
+  return out;
+}
+function kgExtExistingMap(){
+  var map={};
+  var put=function(name, words){ (map[name]||(map[name]=[])); (words||[]).forEach(function(w){ if(map[name].indexOf(w)<0) map[name].push(w); }); };
+  if(typeof dictByName!=="undefined") Object.keys(dictByName).forEach(function(k){ put(k, dictByName[k]); });
+  Object.keys(myAliases).forEach(function(k){ put(k, myAliases[k]); });
+  kgExtensions.forEach(function(x){ if(x.enabled!==false) Object.keys(x.dict||{}).forEach(function(k){ put(k, x.dict[k]); }); });
+  return map;
+}
+var kgExtPending=null;
+function kgExtStage(result){
+  kgExtPending=result.ext? {ext:result.ext, issues:result.issues||[]} : null;
+  var box=document.getElementById("extPreview");
+  if(!box) return;
+  if(!result.ext){ box.innerHTML='<p style="font-size:13px;color:var(--muted)">取り込めませんでした。'+esc((result.issues||[]).join("／"))+'</p>'; return; }
+  var diff=kgExtDiff(result.ext, kgExtExistingMap());
+  box.innerHTML='<div style="border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0">'
+    +'<div style="font-weight:700">'+esc(result.ext.name)+'</div>'
+    +(result.ext.desc? '<div style="font-size:13px;color:var(--muted)">'+esc(result.ext.desc)+'</div>':"")
+    +'<div style="font-size:13px;margin-top:6px">正式名'+result.ext.names+'件・検索ワード'+result.ext.words+'語。うち新しく増えるのは'+diff.addNames+'件・'+diff.addWords+'語'+(diff.dupWords? "（既にある"+diff.dupWords+"語は重ねません）":"")+'。既存の辞書・自分の読みは消えません。</div>'
+    +(diff.sample.length? '<div style="font-size:12px;color:var(--muted);margin-top:4px">'+esc(diff.sample.join("／"))+'</div>':"")
+    +((result.issues||[]).length? '<div style="font-size:12px;color:var(--muted);margin-top:4px">検証で外したもの：'+esc(result.issues.join("／"))+'</div>':"")
+    +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'
+    +'<button type="button" class="preset-btn" data-ext-apply="1" style="font-weight:700">この拡張を取り込む</button>'
+    +'<button type="button" class="preset-btn" data-ext-cancel="1">やめる</button></div></div>';
+  box.scrollIntoView({block:"start"});
+}
+function kgExtApply(ext){
+  if(!ext) return false;
+  var clean=kgExtValidate(ext).ext; if(!clean) return false;
+  var exist=kgExtensions.filter(function(x){ return x.name===clean.name; })[0];
+  if(exist){ exist.desc=clean.desc; exist.dict=clean.dict; exist.enabled=true; exist.at=Date.now(); }
+  else kgExtensions.push({id:"ext"+Date.now().toString(36), name:clean.name, desc:clean.desc, dict:clean.dict, enabled:true, at:Date.now()});
+  kgExtSave();
+  return true;
+}
+function kgExtSettingsHTML(){
+  var rows=kgExtensions.map(function(x){
+    var n=Object.keys(x.dict||{}).length;
+    return '<div class="set-row" style="align-items:flex-start"><span>'+esc(x.name)+'<span class="set-sub">正式名'+n+'件'+(x.desc? "・"+esc(x.desc):"")+'</span></span>'
+      +'<span class="preset-btns">'
+      +'<button type="button" class="preset-btn" data-ext-toggle="'+esc(x.id)+'">'+(x.enabled===false?"オンにする":"オフにする")+'</button>'
+      +'<button type="button" class="preset-btn" data-ext-export="'+esc(x.id)+'">ファイル書き出し</button>'
+      +'<button type="button" class="preset-btn" data-ext-publish="'+esc(x.id)+'">ストアに公開</button>'
+      +'<button type="button" class="preset-btn" data-ext-delete="'+esc(x.id)+'">削除</button>'
+      +'</span></div>';
+  }).join("");
+  return '<div class="set-sec">拡張ファイル</div>'
+    +'<div style="font-size:12.5px;color:var(--muted);line-height:1.6;margin:0 2px 8px">辞書などの拡張ファイルをここから読み込めます。読み込む前に中身と差分（新しく増える分）を表示し、確認してから取り込みます。既存の辞書や自分の読みは消えません。取り込んだ拡張はパッケージに含めてストアで公開・共有できます。取り込んだ拡張は軽量版トップPWAの絞り込みでも使えます。重く感じる場合は拡張をオフにするか、上の読み込み方式・軽量版PWAと組み合わせてください。</div>'
+    +'<label style="display:block;font-size:13px;margin:0 2px 8px">拡張ファイル（.json／テキスト）<input type="file" id="extFile" accept=".json,.txt,application/json,text/plain" style="display:block;margin-top:6px"></label>'
+    +'<textarea id="extPaste" rows="3" placeholder="拡張JSON、または「名前=読み」を1行ずつ貼り付け" style="width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"></textarea>'
+    +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button type="button" class="preset-btn" data-ext-preview="1">貼り付けをプレビュー</button></div>'
+    +'<div id="extPreview"></div>'
+    +(rows || '<p style="font-size:12.5px;color:var(--muted);margin:8px 2px">取り込んだ拡張はまだありません。</p>');
+}
 /* 自分の読み・略称のファイル読み込み（v295）: 書き出したJSON、または「名前=読み」のテキストを読む。戻り値は新しく足せた件数 */
 function importAliasText(text){
   var pairs=[], t=String(text||"").trim();
@@ -9450,6 +9598,7 @@ function dictWords(name){
     });
   }
   (myAliases[name]||[]).forEach(function(w){ if(ws.indexOf(w)<0) ws.push(w); });
+  kgExtWords(name).forEach(function(w){ if(ws.indexOf(w)<0) ws.push(w); });
   memo[name]=ws;
   return ws;
 }
@@ -10045,7 +10194,7 @@ function searchHay(ev){
 }
 /* 検索の設定「辞書の読み・略称で探す」がOFFのときは共有辞書を hay に入れない
    （自分の読み・略称は常に入れる） */
-function hayDictWords(name){ if(searchSettings.dict) return dictWords(name); var a=myAliases[name]; return a? a.slice() : []; }
+function hayDictWords(name){ if(searchSettings.dict) return dictWords(name); var a=(myAliases[name]||[]).slice(); kgExtWords(name).forEach(function(w){ if(a.indexOf(w)<0) a.push(w); }); return a; }
 /* 名前解決と段分け（v281）: 打った言葉が登録済みの名前（アーティスト・会場・
    主催者）にちょうど当たるとき、その分野で一致したイベントを前に並べ、
    残りの部分一致は「その他の一致」として分ける。言葉そのものは変えず、
@@ -25665,7 +25814,7 @@ function kgPkgValidate(o){
   if(o.kgPackage!==1) issues.push("kgPackage が 1 ではありません（未知の形式として読める範囲だけ取り込みます）");
   var pkg={kgPackage:1, name:String(o.name||"パッケージ").trim().slice(0,60)||"パッケージ",
     desc:String(o.desc||"").slice(0,300), createdAt:(typeof o.createdAt==="number"&&o.createdAt>0)?o.createdAt:0};
-  var known={kgPackage:1,name:1,desc:1,createdAt:1,skin:1,prefs:1,tabs:1,lists:1,oshi:1,follows:1};
+  var known={kgPackage:1,name:1,desc:1,createdAt:1,skin:1,prefs:1,tabs:1,lists:1,oshi:1,follows:1,extensions:1};
   Object.keys(o).forEach(function(k){ if(!known[k]) issues.push("未知の項目「"+k+"」は取り込みません"); });
   if(o.skin && typeof o.skin==="object" && !Array.isArray(o.skin)){
     var sk={selected:String(o.skin.selected||"standard").slice(0,64),
@@ -25699,7 +25848,11 @@ function kgPkgValidate(o){
   if(o.follows && typeof o.follows==="object" && !Array.isArray(o.follows)){
     pkg.follows={venues:kgPkgStrArr(o.follows.venues,500), organizers:kgPkgStrArr(o.follows.organizers,500)};
   }
-  if(!pkg.skin && !pkg.prefs && !(pkg.tabs&&pkg.tabs.length) && !(pkg.lists&&pkg.lists.length)
+  if(Array.isArray(o.extensions)){
+    pkg.extensions=o.extensions.slice(0,20).map(function(x){ var r=kgExtValidate(x); (r.issues||[]).forEach(function(it){ issues.push("拡張: "+it); }); return r.ext; }).filter(Boolean);
+    if(!pkg.extensions.length) delete pkg.extensions;
+  }
+  if(!pkg.skin && !pkg.prefs && !(pkg.tabs&&pkg.tabs.length) && !(pkg.lists&&pkg.lists.length) && !(pkg.extensions&&pkg.extensions.length)
      && !(pkg.oshi&&pkg.oshi.length) && !(pkg.follows&&(pkg.follows.venues.length||pkg.follows.organizers.length))){
     return {pkg:null, issues:issues.concat(["取り込める中身がありません"])};
   }
@@ -25732,6 +25885,7 @@ function kgPkgBuild(name, desc, include, state){
   if(include.tabs) pkg.tabs=(state.tabs||[]).slice(0,50).map(function(t){ return kgPkgTabClean(t,false); }).filter(Boolean);
   if(include.lists) pkg.lists=(state.lists||[]).slice(0,50).map(function(t){ return kgPkgTabClean(t,true); }).filter(Boolean);
   if(include.oshi) pkg.oshi=kgPkgStrArr(state.oshi||[],500);
+  if(include.extensions) pkg.extensions=(state.extensions||[]).slice(0,20).map(function(x){ return kgExtValidate(x).ext; }).filter(Boolean);
   if(include.follows) pkg.follows={venues:kgPkgStrArr((state.follows||{}).venues,500),
     organizers:kgPkgStrArr((state.follows||{}).organizers,500)};
   return kgPkgValidate(pkg).pkg;
@@ -25752,13 +25906,14 @@ function kgPkgSummary(pkg){
   if(pkg.oshi&&pkg.oshi.length) bits.push("推し"+pkg.oshi.length+"件");
   if(pkg.follows&&(pkg.follows.venues.length||pkg.follows.organizers.length))
     bits.push("フォロー"+(pkg.follows.venues.length+pkg.follows.organizers.length)+"件");
+  if(pkg.extensions&&pkg.extensions.length) bits.push("拡張"+pkg.extensions.length+"件");
   return bits;
 }
 /* KG-PKG-END */
 var kgPkgPending=null;
 function kgPkgCurrentState(){
   return {prefs:prefs, customSkins:kgSkinCustomList(), tabs:myCalendars, lists:myLists,
-    oshi:Array.from(favPerfs), follows:follows};
+    oshi:Array.from(favPerfs), follows:follows, extensions:kgExtensions.filter(function(x){ return x.enabled!==false; })};
 }
 function kgPkgEncodeLink(pkg){
   var json=JSON.stringify(pkg);
@@ -25864,6 +26019,11 @@ function kgPkgApply(pkg, sel){
     saveFollows();
     done.push("フォロー");
   }
+  if(sel.extensions && pkg.extensions){
+    var addedExt=0;
+    pkg.extensions.forEach(function(x){ if(kgExtApply(x)) addedExt++; });
+    if(addedExt) done.push("拡張"+addedExt+"件");
+  }
   savePrefs(); kgApplyDisplay();
   if(window.kgApplyGridCols) kgApplyGridCols();
   kgSkinApplySelected();
@@ -25886,6 +26046,8 @@ function kgPkgPreviewHTML(pkg, issues){
   if(pkg.oshi&&pkg.oshi.length) row("oshi","推し"+pkg.oshi.length+"件（追加）",pkg.oshi.slice(0,10).join("、")+(pkg.oshi.length>10?" ほか":""));
   if(pkg.follows&&(pkg.follows.venues.length||pkg.follows.organizers.length))
     row("follows","フォロー（追加）","会場"+pkg.follows.venues.length+"件・主催者"+pkg.follows.organizers.length+"件");
+  if(pkg.extensions&&pkg.extensions.length)
+    row("extensions","拡張"+pkg.extensions.length+"件（追加）",pkg.extensions.map(function(x){ return x.name+"（正式名"+x.names+"件）"; }).join("、"));
   var h='<div style="border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0">'
     +'<div style="font-weight:700;font-size:15px">'+esc(pkg.name)+'</div>'
     +(pkg.desc? '<div style="font-size:13px;color:var(--muted);margin:4px 0">'+esc(pkg.desc)+'</div>':"")
@@ -25906,7 +26068,7 @@ function kgPkgBoxHTML(){
   try{ hasBackup=!!localStorage.getItem("kg_pkg_backup_v1"); }catch(e){}
   return '<div class="store-sec">'
     +'<h3>パッケージ（使い方一式）</h3>'
-    +'<p style="color:var(--muted);font-size:13px;margin:0 0 8px">スキン・設定・マイタブ／リスト・推し／フォロー情報を束ねて、共有・公開・取り込みができます。ログイン情報や個人データは含みません。</p>'
+    +'<p style="color:var(--muted);font-size:13px;margin:0 0 8px">スキン・設定・マイタブ／リスト・推し／フォロー・拡張ファイル（辞書など）を束ねて、共有・公開・取り込みができます。ログイン情報や個人データは含みません。</p>'
     +'<ol class="store-steps">'
     +'<li><b>作る</b>：「現在の状態から作る」で名前と説明を入れ、含める項目を選びます。</li>'
     +'<li><b>公開・共有</b>：「ストアに公開」（Googleログイン必須）、「共有リンクをコピー」、「ファイル書き出し」（.kgpkg.json）の3通りです。</li>'
@@ -25935,6 +26097,7 @@ function kgPkgCreateHTML(){
     +chk("lists","リスト（"+myLists.length+"件）",myLists.length>0)
     +chk("oshi","推し（"+favPerfs.size+"件）",favPerfs.size>0)
     +chk("follows","フォロー中の会場・主催者（"+(follows.venues.length+follows.organizers.length)+"件）",(follows.venues.length+follows.organizers.length)>0)
+    +chk("extensions","拡張ファイル（辞書など "+kgExtensions.filter(function(x){return x.enabled!==false;}).length+"件）",kgExtensions.some(function(x){return x.enabled!==false;}))
     +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'
     +'<button type="button" class="preset-btn" data-pkg-share="1">共有リンクをコピー</button>'
     +'<button type="button" class="preset-btn" data-pkg-file="1">ファイル書き出し</button>'
@@ -26017,7 +26180,7 @@ function kgPkgStage(result){
     }
     if(e.target.closest("[data-pkg-apply-all]")){
       if(!kgPkgPending) return;
-      var doneAll=kgPkgApply(kgPkgPending.pkg, {skin:true,prefs:true,tabs:true,lists:true,oshi:true,follows:true,replaceOshi:false});
+      var doneAll=kgPkgApply(kgPkgPending.pkg, {skin:true,prefs:true,tabs:true,lists:true,oshi:true,follows:true,extensions:true,replaceOshi:false});
       kgPkgPending=null;
       kgPkgRenderBox();
       toast(doneAll.length? ("この設定にしました："+doneAll.join("・")+"（適用前の状態に戻せます）") : "適用できる項目がありませんでした");
@@ -35392,6 +35555,7 @@ var SETTINGS_INDEX=[
 {t:"よく使うこだわり条件", s:"設定 › 絞り込み", kw:"こだわり 条件 絞り込み よく使う クイック 無料 配信 撮影", j:["set","よく使うこだわり条件"]},
 {t:"イベントQRのデザイン", s:"設定 › 表示", kw:"QR QRコード チケット デザイン 大QR 半券 ウォレット 紙チケット 画像ポスター 海外フェス 航空券 搭乗券 共有 保存 ショートカット ホーム画面 ランチャー", j:["set","イベントQRのデザイン"]},
 {t:"SNS投稿・共有", s:"設定 › 表示", kw:"SNS 投稿 共有 X Threads Instagram インスタ 画像 サイズ 正方形 縦長 ストーリー 横長 URL", j:["set","SNS投稿・共有"]},
+{t:"拡張ファイル", s:"設定 › 拡張ファイル", kw:"拡張 ファイル 読み込み 取り込み 辞書 パッケージ ストア 公開 共有 プレビュー 差分", j:["set","拡張ファイル"]},
 {t:"読み込み方式", s:"設定 › 読み込み", kw:"読み込み 方式 最新 直近 開催予定 アーカイブ カテゴリだけ 地域 都道府県 軽量 PWA 速い", j:["set","読み込み方式"]},
 {t:"こだわり", s:"好み", kw:"こだわり 条件 好み", j:["pf","こだわり"]},
 {t:"表示の設定", s:"好み", kw:"表示 一覧 形式 期間 トップ帯 最初のページ 好み", j:["pf","表示の設定"]},
@@ -35503,6 +35667,7 @@ function renderSettings(){
     h+='<button type="button" class="set-row" data-set-loadpref="'+c+'"><span>'+c+'だけ</span>'+(kgLoadPrefecturePref()===c?'<span class="set-state on">選択中</span>':"")+'</button>';
   });
   h+='<a class="set-row" style="text-decoration:none;color:inherit" href="special/lite.html'+(kgLoadCategoryPref()? "?cat="+encodeURIComponent(kgLoadCategoryPref()):"")+(kgLoadPrefecturePref()? (kgLoadCategoryPref()?"&":"?")+"pref="+encodeURIComponent(kgLoadPrefecturePref()):"")+'"><span>軽量版トップ（PWA）を開く<span class="set-sub">直近分だけを読み込む超シンプルなトップです。選んだカテゴリ・地域の範囲で開きます。ホーム画面に追加できます</span></span></a>';
+  h+=kgExtSettingsHTML();
   h+='<div class="set-sec">マイタイムテーブル</div>';
   h+=goRow("myttset", "マイタイムテーブルの細かな設定", "閉じたお知らせ・案内を戻す、表示のオン・オフ");
   h+=goRow("mytt", "マイタイムテーブルを開く", (function(){ var n=myttDatesWithPicks().length; return n?("作成済み "+n+"日分があります"):"まだ作成がありません"; })());
@@ -35787,6 +35952,11 @@ function settingsAction(act){
       renderSettings();
       return;
     }
+    if(e.target && e.target.id==="extFile" && e.target.files && e.target.files[0]){
+      var ef=e.target.files[0];
+      ef.text().then(function(t){ kgExtStage(kgExtParseText(t, ef.name)); });
+      return;
+    }
     if(e.target && e.target.id==="skinImportFile" && e.target.files && e.target.files[0]){
       var fr=new FileReader();
       fr.onload=function(){ kgSkinStageImport(String(fr.result||""), "file", e.target.files[0].name); };
@@ -35841,6 +36011,20 @@ function settingsAction(act){
     }
   });
   panel.addEventListener("click", function(e){
+    if(e.target.closest("[data-ext-preview]")){ var _et=document.getElementById("extPaste"); kgExtStage(kgExtParseText(_et? _et.value:"")); return; }
+    if(e.target.closest("[data-ext-apply]")){ if(kgExtPending && kgExtApply(kgExtPending.ext)){ toast("拡張「"+kgExtPending.ext.name+"」を取り込みました"); kgExtPending=null; renderSettings(); if(typeof render==="function") render(); } return; }
+    if(e.target.closest("[data-ext-cancel]")){ kgExtPending=null; var _eb=document.getElementById("extPreview"); if(_eb) _eb.innerHTML=""; return; }
+    var extTog=e.target.closest("[data-ext-toggle]");
+    if(extTog){ kgExtensions.forEach(function(x){ if(x.id===extTog.getAttribute("data-ext-toggle")) x.enabled=(x.enabled===false); }); kgExtSave(); renderSettings(); if(typeof render==="function") render(); return; }
+    var extDel=e.target.closest("[data-ext-delete]");
+    if(extDel){ var _dx=kgExtensions.filter(function(x){ return x.id===extDel.getAttribute("data-ext-delete"); })[0];
+      if(_dx && window.confirm("拡張「"+_dx.name+"」を削除しますか？")){ kgExtensions=kgExtensions.filter(function(x){ return x.id!==_dx.id; }); kgExtSave(); renderSettings(); if(typeof render==="function") render(); } return; }
+    var extExp=e.target.closest("[data-ext-export]");
+    if(extExp){ var _xx=kgExtensions.filter(function(x){ return x.id===extExp.getAttribute("data-ext-export"); })[0];
+      if(_xx && !kgSkinDownloadText(_xx.name+".kgext.json", JSON.stringify(kgExtValidate(_xx).ext,null,2), "application/json")) kgSkinCopyText(JSON.stringify(kgExtValidate(_xx).ext), "拡張JSONをコピーしました"); return; }
+    var extPub=e.target.closest("[data-ext-publish]");
+    if(extPub){ var _px=kgExtensions.filter(function(x){ return x.id===extPub.getAttribute("data-ext-publish"); })[0];
+      if(_px){ var _pkg=kgPkgBuild(_px.name, _px.desc||"", {extensions:true}, {extensions:[_px]}); if(_pkg) kgPkgPublish(_pkg); } return; }
     var sj=e.target.closest("[data-setjump]");
     if(sj){ setJumpTo(SETTINGS_INDEX[Number(sj.getAttribute("data-setjump"))]); return; }
     if(e.target.closest("[data-set-back]")){ closeSettings(); if(kgSetPrevView && kgSetPrevView!==view){ var bt=document.querySelector('.view-tab[data-view="'+kgSetPrevView+'"]'); if(bt) bt.click(); } return; }
@@ -49520,8 +49704,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1360"></script>
-<script src="editor-config.js?v=1360"></script>
+<script src="account.js?v=1362"></script>
+<script src="editor-config.js?v=1362"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -49567,10 +49751,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1360"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1362"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1360"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1362"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
