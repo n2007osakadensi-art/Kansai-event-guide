@@ -60,7 +60,7 @@ def main():
                         split.setdefault(f"{month}-{pref}-{cat}", []).append(ev)
     shards = split
     os.makedirs(a.out, exist_ok=True)
-    index = {"generatedAt": datetime.now(timezone.utc).isoformat(), "total": len(lite), "shards": []}
+    index = {"schemaVersion": 1, "generatedAt": datetime.now(timezone.utc).isoformat(), "total": len(lite), "shards": []}
     with tempfile.TemporaryDirectory(dir=a.out) as td:
         for month in sorted(shards):
             rows = sorted(shards[month], key=lambda e: (str(e.get("date")), str(e.get("id"))))
