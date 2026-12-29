@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>軽量版トップ | 関西イベントガイド</title>
+<meta name="description" content="関西イベントガイドの超シンプルな軽量版トップ。直近のイベントだけを快適に読み込みます。">
+<link rel="manifest" href="./lite.webmanifest">
+<meta name="theme-color" content="#e8590c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="軽量版トップ">
+<link rel="apple-touch-icon" href="./icons/lite.svg">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;background:#f6f6f4;color:#1c1c1e;font-size:15px;line-height:1.5}
+header{position:sticky;top:0;background:#fff;border-bottom:2px solid #e8590c;padding:10px 14px calc(10px + env(safe-area-inset-top,0px));z-index:2}
+h1{font-size:17px;margin:0;color:#e8590c}
+.sub{font-size:12px;opacity:.75}
+.search{display:flex;gap:8px;margin-top:8px}
+.search input{flex:1;min-width:0;padding:10px;border:1px solid #ccc;border-radius:10px;font-size:16px}
+.search a{display:flex;align-items:center;padding:0 12px;border-radius:10px;background:#e8590c;color:#fff;text-decoration:none;font-weight:700;font-size:13px;white-space:nowrap}
+main{max-width:640px;margin:0 auto;padding:6px 0 40px}
+.day{font-weight:800;padding:14px 14px 4px;font-size:14px}
+a.ev{display:flex;gap:10px;padding:10px 14px;background:#fff;border-bottom:1px solid #e5e5e0;color:inherit;text-decoration:none;align-items:flex-start}
+a.ev img{width:52px;height:52px;object-fit:cover;border-radius:8px;flex:none;background:#eee}
+.noimg{width:52px;height:52px;border-radius:8px;flex:none;background:rgba(232,89,12,.12);color:#e8590c;display:flex;align-items:center;justify-content:center;font-weight:800}
+.t{font-weight:700}
+.m{font-size:12.5px;opacity:.8}
+.msg{padding:20px 14px;font-size:13.5px}
+.install{margin:14px;padding:14px;background:#fff;border:1px solid #e5e5e0;border-radius:12px;font-size:13.5px}
+.install button{margin-top:8px;padding:10px 16px;border:0;border-radius:10px;background:#e8590c;color:#fff;font-weight:700;font-size:14px}
+footer{padding:16px 14px;font-size:12.5px;text-align:center}
+footer a{color:#e8590c;font-weight:700}
+</style>
+</head>
+<body>
+<header>
+<h1>関西イベントガイド 軽量版</h1>
+<div class="sub">直近14日分だけを読み込む、超シンプルなトップです</div>
+<div class="search">
+<input id="q" type="search" placeholder="公演名・会場で絞り込み" autocomplete="off">
+<a id="fullSearch" href="../index.html">全体を検索</a>
+</div>
+</header>
+<main>
+<div id="installBox"></div>
+<div id="list"><div class="msg">読み込み中…</div></div>
+<footer><a href="../index.html">関西イベントガイド本体を開く</a><br>詳細・チケット・最新情報は本体と公式情報をご確認ください。</footer>
+</main>
+<script>
+(function(){
+"use strict";
+var SHEET="https://docs.google.com/spreadsheets/d/1oUuy1PvoQgNa5f1HoXqMHgLUfdPW_ctVNxyHih0cNbw/gviz/tq";
+var list=document.getElementById("list"),q=document.getElementById("q"),rows=[];
+function esc(s){return String(s==null?"":s).replace(/[&<>\"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function dstr(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function dayLabel(s){var m=String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);if(!m)return s;
+  var dow="日月火水木金土"[new Date(+m[1],+m[2]-1,+m[3]).getDay()];
+  return (+m[2])+"/"+(+m[3])+"（"+dow+"）";}
+function render(){
+  var kw=q.value.trim().toLowerCase(),h="",lastDay="";
+  rows.forEach(function(ev){
+    if(kw && (ev.title+" "+ev.venue).toLowerCase().indexOf(kw)<0)return;
+    var day=String(ev.date||"").slice(0,10);
+    if(day!==lastDay){h+='<div class="day">'+esc(dayLabel(day))+'</div>';lastDay=day;}
+    var img=ev.imageUrl?'<img src="'+esc(ev.imageUrl)+'" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML=\'<span class=noimg>♪</span>\'">':'<span class="noimg">♪</span>';
+    var meta=[ev.venue,ev.timeLabel,ev.price].filter(Boolean).join(" ・ ");
+    h+='<a class="ev" href="../index.html#/event/'+encodeURIComponent(ev.id)+'">'+img+
+      '<span><span class="t">'+esc(ev.title)+'</span>'+(meta?'<br><span class="m">'+esc(meta)+'</span>':"")+'</span></a>';
+  });
+  list.innerHTML=h||'<div class="msg">表示できる公演がありません。「全体を検索」から本体で探せます。</div>';
+}
+q.addEventListener("input",function(){
+  render();
+  document.getElementById("fullSearch").href="../index.html"+(q.value.trim()?"?q="+encodeURIComponent(q.value.trim()):"");
+});
+/* 必要な分だけ: 今日から14日分の lite 列だけを取得する。全件は読まない。 */
+var today=new Date(),end=new Date(today.getTime()+14*864e5);
+var tq="select A,B,C,D,E,H,I,J,K,M,N where (C >= '"+dstr(today)+"' and C <= '"+dstr(end)+"') or (D >= '"+dstr(today)+"' and C <= '"+dstr(end)+"') order by C limit 600";
+var cacheKey="kg_lite_"+dstr(today);
+try{var c=JSON.parse(localStorage.getItem(cacheKey)||"null");if(c&&c.length){rows=c;render();}}catch(e){}
+fetch(SHEET+"?tqx=out:json&sheet=events_lite&headers=1&tq="+encodeURIComponent(tq))
+.then(function(r){if(!r.ok)throw new Error(r.status);return r.text();})
+.then(function(t){
+  var json=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1));
+  var labels=(json.table.cols||[]).map(function(c){return (c&&c.label)||"";});
+  rows=(json.table.rows||[]).map(function(row){var o={};(row.c||[]).forEach(function(cell,i){o[labels[i]]=cell&&cell.v!=null?String(cell.v):"";});return o;});
+  try{localStorage.setItem(cacheKey,JSON.stringify(rows));}catch(e){}
+  render();
+}).catch(function(){ if(!rows.length)list.innerHTML='<div class="msg">読み込めませんでした。<a href="../index.html">本体</a>でご確認ください。</div>'; });
+/* インストール: Androidはボタン、iOSは手順表示。standalone時は出さない。 */
+var standalone=window.matchMedia&&matchMedia("(display-mode: standalone)").matches||navigator.standalone;
+var box=document.getElementById("installBox"),deferred=null;
+if(!standalone){
+  if(/iPhone|iPad|iPod/.test(navigator.userAgent)){
+    box.innerHTML='<div class="install"><b>ホーム画面に追加できます</b><br>Safariの共有メニューから「ホーム画面に追加」を選ぶと、この軽量版トップがアプリのように起動します。</div>';
+  }
+  window.addEventListener("beforeinstallprompt",function(e){
+    e.preventDefault();deferred=e;
+    box.innerHTML='<div class="install"><b>軽量版トップをインストール</b><br>ホーム画面からすぐ開けます。<br><button type="button" id="instBtn">インストールする</button></div>';
+    document.getElementById("instBtn").addEventListener("click",function(){deferred.prompt();});
+  });
+}
+})();
+</script>
+</body>
+</html>
