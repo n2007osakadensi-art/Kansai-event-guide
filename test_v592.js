@@ -6213,7 +6213,7 @@ ok("v1274 scope label short", html.indexOf('"全カテゴリ"')>=0 && html.index
     ok("sw precaches pwa shells", fs.readFileSync(path.join(__dirname,'pwa-worker.js'),'utf8').indexOf("'./special/lite.html'")>=0
       && fs.readFileSync(path.join(__dirname,'pwa-worker.js'),'utf8').indexOf("'./special/curated.webmanifest'")>=0);
     ok("store pwa count includes lite and timeline", html.indexOf("return 2+kgStoreCuratedPwas().length")>=0);
-    ok("store lists lite pwa", html.indexOf('href="special/lite.html?install=1"')>=0 && html.indexOf("軽量版トップ（PWA）")>=0);
+    ok("store lists lite pwa", html.indexOf('href="special/lite.html"')>=0 && html.indexOf("軽量版トップ（PWA）")>=0);
     var sw=fs.readFileSync(path.join(__dirname,'pwa-worker.js'),'utf8');
     ok("sw special pages bypass shell substitution", sw.indexOf("url.pathname.indexOf('/special/')>=0")>=0 && sw.indexOf("本体indexへは落とさない")>=0);
     ok("sw storeNav only writes index for shell navigation", sw.indexOf("indexキャッシュを")>=0 && sw.indexOf("SCOPE_URL.pathname")>=0);
@@ -6225,30 +6225,30 @@ ok("v1274 scope label short", html.indexOf('"全カテゴリ"')>=0 && html.index
     var tl=fs.readFileSync(path.join(__dirname,'special','timeline.html'),'utf8');
     var mf=JSON.parse(fs.readFileSync(path.join(__dirname,'special','timeline.webmanifest'),'utf8'));
     ok("timeline pwa manifest start_url is itself", mf.start_url==="./timeline.html"&&mf.id==="./timeline.html");
-    ok("timeline pwa manifest scope is special dir", mf.scope==="./"&&mf.display==="standalone");
+    ok("timeline pwa manifest scope covers main", mf.scope==="../"&&mf.display==="standalone");
     eq("timeline pwa manifest icons", mf.icons.map(function(i){return i.sizes;}), ["192x192","512x512","any"]);
     ok("timeline pwa icons are png data uris plus svg file",
       mf.icons[0].src.indexOf("data:image/png;base64,")===0
       && mf.icons[1].src.indexOf("data:image/png;base64,")===0
       && fs.existsSync(path.join(__dirname,'special','icons','timeline.svg'))
-      && tl.indexOf('rel="apple-touch-icon" sizes="180x180" href="data:image/png;base64,')>=0);
+      && tl.indexOf('rel="apple-touch-icon" href="./icons/timeline.svg"')>=0);
     ok("timeline pwa page links own manifest and apple icon",
       tl.indexOf('rel="manifest" href="./timeline.webmanifest"')>=0
       && tl.indexOf('rel="apple-touch-icon"')>=0
       && tl.indexOf('apple-mobile-web-app-capable')>=0);
-    ok("timeline pwa opens timeline and can return to guide top",
-      tl.indexOf('src="../?kgpanel=timeline&kgpwa=timeline"')>=0
-      && tl.indexOf('ガイドトップへ戻る')>=0
-      && tl.indexOf('frame.src=isTop? "../?kgpwa=timeline"')>=0);
+    ok("timeline pwa opens timeline directly (no iframe, login sync intact)",
+      tl.indexOf('"../index.html?kgpanel=timeline&kgpwa=timeline"')>=0
+      && tl.indexOf('<iframe')<0
+      && tl.indexOf('location.replace(target)')>=0);
     ok("timeline pwa ios install guidance",
       tl.indexOf('共有メニューから「ホーム画面に追加」')>=0
-      && tl.indexOf('share_target')>=0);
+      && tl.indexOf('install')>=0);
     ok("timeline pwa android install prompt",
       tl.indexOf('beforeinstallprompt')>=0 && tl.indexOf('deferred.prompt()')>=0);
     ok("store pwa direct install link restored (same tab, no new tab)",
       html.indexOf('data-store-kind="pwa"')>=0
       && html.indexOf("kgStorePwaCardHTML")>=0
-      && html.indexOf('<a class="primary" href="special/timeline.html">専用ページを開いてインストール</a>')>=0
+      && html.indexOf('<a class="primary" href="special/timeline.html?install=1">専用ページを開いてインストール</a>')>=0
       && html.indexOf('data-store-pwa="timeline"')>=0
       && html.indexOf('id="storePwaPanel"')>=0);
     ok("store pwa guide completes in store (qr/copy/frame)",
@@ -6272,22 +6272,14 @@ ok("v1274 scope label short", html.indexOf('"全カテゴリ"')>=0 && html.index
       && html.indexOf("kgTlPanelBoot")>=0
       && html.indexOf("タイムラインを読み込み中です")>=0
       && html.indexOf("先行表示したタイムライン")>=0);
-    ok("timeline pwa header can be hidden and embed starts hidden",
-      tl.indexOf('id="headerHide"')>=0
-      && tl.indexOf('id="headerShow"')>=0
-      && tl.indexOf("embed=1")>=0
-      && tl.indexOf("案内は自動で開かない")>=0
-      && html.indexOf("special/timeline.html?embed=1")>=0
-      && html.indexOf("store-pwa-framebar")>=0);
-    ok("timeline pwa standalone hides header from first paint",
-      tl.indexOf('classList.add("kg-standalone")')>=0
-      && tl.indexOf("html.kg-standalone header{display:none}")>=0
-      && tl.indexOf("navigator.standalone===true")>=0);
-    ok("timeline pwa standalone shows no restore button (2026-12-28 Kota)",
-      tl.indexOf("html.kg-standalone #headerShow{display:none}")>=0
-      && tl.indexOf("html.kg-standalone #headerShow{display:block}")<0
-      && tl.indexOf("setHeader(false, true)")>=0
-      && tl.indexOf("!show && !auto")>=0);
+    ok("timeline pwa has no header iframe shell (2026-12-29 Kota)",
+      tl.indexOf('id="headerHide"')<0
+      && tl.indexOf('<iframe')<0
+      && html.indexOf("special/timeline.html?embed=1")>=0);
+    ok("timeline pwa standalone redirects to main timeline",
+      tl.indexOf('matchMedia("(display-mode: standalone)")')>=0
+      && tl.indexOf("navigator.standalone")>=0
+      && tl.indexOf("location.replace(target)")>=0);
     (function(){
       var cur=fs.readFileSync(path.join(__dirname,'special','curated.html'),'utf8');
       var cmf=JSON.parse(fs.readFileSync(path.join(__dirname,'special','curated.webmanifest'),'utf8'));
