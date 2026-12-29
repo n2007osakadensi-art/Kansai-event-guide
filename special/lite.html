@@ -13,71 +13,55 @@
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;background:#f6f6f4;color:#1c1c1e}
-#pcBar{display:none}
-#app{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;background:#f6f6f4}
-#install{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:5;background:#fff;border:1px solid #e5e5e0;border-radius:12px;padding:12px 14px;font-size:13.5px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+main{max-width:560px;margin:0 auto;padding:48px 20px;line-height:1.7}
+h1{font-size:22px;color:#e8590c}
+a.btn{display:inline-block;margin-top:16px;padding:12px 20px;border-radius:12px;background:#e8590c;color:#fff;text-decoration:none;font-weight:700}
+#install{margin-top:24px;background:#fff;border:1px solid #e5e5e0;border-radius:12px;padding:14px 16px;font-size:14px}
 #install button{margin-top:8px;padding:9px 14px;border:0;border-radius:10px;background:#e8590c;color:#fff;font-weight:700}
-#install .x{float:right;background:none;color:#666;margin:0;padding:2px 6px;font-size:16px}
-/* PCだけ: 本体へ戻るボタンと期間設定のバー（スマホは本体のランチャー/設定で完結） */
-@media (min-width:700px){
-  #pcBar{display:flex;align-items:center;gap:12px;position:fixed;top:0;left:0;right:0;height:48px;padding:0 14px;background:#fff;border-bottom:2px solid #e8590c;z-index:6}
-  #pcBar b{color:#e8590c}
-  #pcBar a{display:inline-flex;align-items:center;padding:7px 14px;border-radius:10px;background:#e8590c;color:#fff;text-decoration:none;font-weight:700;font-size:13.5px}
-  #pcBar a:hover{opacity:.88}
-  #pcBar select{padding:7px;border:1px solid #ccc;border-radius:10px;background:#fff}
-  #pcBar .sp{flex:1}
-  #app{top:48px;height:calc(100% - 48px)}
-}
 </style>
-</head>
-<body>
-<div id="pcBar">
-  <b>関西イベントガイド 軽量版</b>
-  <a id="backBtn" href="../index.html" target="_top">← 関西イベントガイドに戻る</a>
-  <span class="sp"></span>
-  <label>読み込む期間 <select id="daysSel" aria-label="軽量版で読み込む期間">
-    <option value="7">7日</option><option value="14">14日</option><option value="30">30日</option><option value="92">3ヶ月</option>
-  </select></label>
-</div>
-<iframe id="app" title="関西イベントガイド 軽量版" src="../index.html?kglite=1&kgpwa=lite"></iframe>
-<div id="install" hidden></div>
 <script>
 (function(){
 "use strict";
-/* 軽量版は別表示を作らない（2026-12-29 Kota指示）: 本体そのものを
-   kglite=1 で開き、詳細・絞り込み（こだわり条件含む）・ランチャー・設定は
-   本体と同一にする。違うのは読み込む期間（kg_lite_days）だけ。
-   他地域版・専門PWAも同じ形で、範囲指定だけ替えて横展開する。 */
+/* 軽量版トップ（2026-12-29）: iframeで本体を埋め込む形は、PWA起動や
+   Service Workerの遷移処理と干渉してトップへ行けない事故になった。
+   軽量版は本体そのものを kglite=1 で直接開く。詳細・絞り込み・
+   ランチャー・設定は本体と同一で、違うのは読み込む期間だけ。
+   インストール案内は ?install=1 の時だけこのページに留まる。 */
 var params=new URLSearchParams(location.search);
-var days=params.get("days");
-if([7,14,30,92].indexOf(parseInt(days,10))>=0){ try{ localStorage.setItem("kg_lite_days",String(parseInt(days,10))); }catch(e){} }
-var sel=document.getElementById("daysSel");
-try{ sel.value=String([7,14,30,92].indexOf(parseInt(localStorage.getItem("kg_lite_days")||"14",10))>=0? parseInt(localStorage.getItem("kg_lite_days"),10) : 14); }catch(e){ sel.value="14"; }
-sel.addEventListener("change",function(){
-  try{ localStorage.setItem("kg_lite_days",sel.value); }catch(e){}
-  document.getElementById("app").src="../index.html?kglite=1&kgpwa=lite";
-});
-/* 検索語・イベント指定で開かれたら本体側へ引き継ぐ */
+var days=parseInt(params.get("days"),10);
+if([7,14,30,92].indexOf(days)>=0){ try{ localStorage.setItem("kg_lite_days",String(days)); }catch(e){} }
 var extra=[];
-["q","event","kgqr"].forEach(function(k){ if(params.get(k)) extra.push(k+"="+encodeURIComponent(params.get(k))); });
-if(extra.length||location.hash){
-  document.getElementById("app").src="../index.html?kglite=1&kgpwa=lite"+(extra.length?"&"+extra.join("&"):"")+(location.hash||"");
-}
-/* インストール案内: standalone時は出さない */
+["q","event","kgqr","cat","pref"].forEach(function(k){ if(params.get(k)) extra.push(k+"="+encodeURIComponent(params.get(k))); });
+var target="../index.html?kglite=1&kgpwa=lite"+(extra.length?"&"+extra.join("&"):"")+(location.hash||"");
+window.__kgLiteTarget=target;
 var standalone=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone;
-var box=document.getElementById("install"),deferred=null;
-function show(html){ box.innerHTML='<button type="button" class="x" aria-label="閉じる">✕</button>'+html; box.hidden=false;
-  box.querySelector(".x").addEventListener("click",function(){ box.hidden=true; }); }
-if(!standalone){
-  if(/iPhone|iPad|iPod/.test(navigator.userAgent)){
-    show("<b>ホーム画面に追加できます</b><br>Safariの共有メニューから「ホーム画面に追加」を選ぶと、この軽量版がアプリのように起動します。");
-  }
-  window.addEventListener("beforeinstallprompt",function(e){
-    e.preventDefault();deferred=e;
-    show("<b>軽量版をインストール</b><br>ホーム画面からすぐ開けます。<br><button type=\"button\" id=\"instBtn\">インストールする</button>");
-    document.getElementById("instBtn").addEventListener("click",function(){ deferred.prompt(); box.hidden=true; });
-  });
+if(standalone||params.get("install")!=="1"){
+  location.replace(target);
 }
+})();
+</script>
+</head>
+<body>
+<main>
+<h1>関西イベントガイド 軽量版トップ</h1>
+<p>本体と同じ詳細・絞り込み・ランチャー・設定で、読み込む期間だけを絞ったトップです。</p>
+<a class="btn" id="openBtn" href="../index.html?kglite=1&amp;kgpwa=lite">軽量版を開く</a>
+<div id="install" hidden></div>
+</main>
+<script>
+(function(){
+"use strict";
+if(window.__kgLiteTarget) document.getElementById("openBtn").href=window.__kgLiteTarget;
+var box=document.getElementById("install"),deferred=null;
+function show(html){ box.innerHTML=html; box.hidden=false; }
+if(/iPhone|iPad|iPod/.test(navigator.userAgent)){
+  show("<b>ホーム画面に追加できます</b><br>Safariの共有メニューから「ホーム画面に追加」を選ぶと、この軽量版がアプリのように起動します。");
+}
+window.addEventListener("beforeinstallprompt",function(e){
+  e.preventDefault();deferred=e;
+  show("<b>軽量版をインストール</b><br>ホーム画面からすぐ開けます。<br><button type=\"button\" id=\"instBtn\">インストールする</button>");
+  document.getElementById("instBtn").addEventListener("click",function(){ deferred.prompt(); box.hidden=true; });
+});
 })();
 </script>
 </body>
