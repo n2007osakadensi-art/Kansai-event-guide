@@ -3754,7 +3754,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1347';
+  window.__kgShell='v1349';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -5114,6 +5114,11 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
 .kg-tk-theme [data-tk-theme="navy"]{background:linear-gradient(135deg,#1e3a5f,#0f2036)}
 .kg-tk-theme [data-tk-theme="violet"]{background:linear-gradient(135deg,#6d28d9,#4c1d95)}
 .kg-ticket{max-width:380px;margin:2px auto 4px;text-align:left;filter:drop-shadow(0 12px 26px rgba(0,0,0,.30))}
+/* QRカードの文字組み（2026-12-29）: 1列の文字数・改行が崩れないよう、
+   見出しは行長を均し、文節単位の改行を優先する */
+.kg-ticket-card{line-break:strict}
+.kg-tk-title,.kg-tk-phone-title,.kg-tk-wallet-title,.kg-tk-paper-title,.kg-tk-poster-title,.kg-tk-fest-title,.kg-tk-board-title{text-wrap:balance;word-break:auto-phrase;overflow-wrap:break-word;letter-spacing:.01em}
+.kg-tk-phone-venue,.kg-tk-wallet-grid .v,.kg-tk-paper-line,.kg-tk-poster-meta,.kg-tk-poster-side,.kg-tk-fest-meta,.kg-tk-fest-side,.kg-tk-board-grid .v,.kg-tk-board-side,.kg-tk-dl dd,.kg-tk-scan,.kg-tk-phone-foot,.kg-tk-wallet-note,.kg-tk-paper-foot{text-wrap:pretty;word-break:auto-phrase;overflow-wrap:break-word}
 .kg-ticket[data-tk-theme="orange"]{--tk-accent:#e8590c;--tk-accent2:#b34700;--tk-soft:#fdeede}
 .kg-ticket[data-tk-theme="navy"]{--tk-accent:#1e3a5f;--tk-accent2:#0f2036;--tk-soft:#e9eef5}
 .kg-ticket[data-tk-theme="violet"]{--tk-accent:#6d28d9;--tk-accent2:#4c1d95;--tk-soft:#f0e9fd}
@@ -5271,7 +5276,7 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
     </div>
     <div id="kgQrPaneTicket" aria-label="チケット風QRコード" hidden>
       <div class="kg-ticket" id="kgTicketCard" data-tk-theme="orange" data-qr-design="phone"></div>
-      <p style="font-size:13px;margin:10px 0 12px">読み取るとこのイベントの詳細ページが開きます。<br>入場券・半券としては使えません。</p>
+      <p style="font-size:13px;margin:10px 0 12px">読み取るとこのイベントの詳細ページが開きます。</p>
     </div>
     <div class="kg-qr-actions" aria-label="QRコードの保存と共有">
       <button type="button" class="modal-fav" id="kgQrSaveImage">QR画像を保存</button>
@@ -40263,7 +40268,19 @@ function kgShareImageBlob(b, fname){
   var f=null; try{ f=new File([b], fname, {type:"image/png"}); }catch(e){}
   if(f && navigator.canShare && navigator.share){
     var ok=false; try{ ok=navigator.canShare({files:[f]}); }catch(e){}
-    if(ok){ try{ var pr=navigator.share({files:[f]}); if(pr && pr.catch) pr.catch(function(){}); return; }catch(e){} }
+    if(ok){
+      try{
+        var pr=navigator.share({files:[f]});
+        /* 共有が黙って失敗する経路を作らない（2026-12-29 QR共有不具合）:
+           利用者が閉じた場合（AbortError）以外は保存へ落として案内する */
+        if(pr && pr.catch) pr.catch(function(err){
+          if(err && err.name==="AbortError") return;
+          toast("共有できなかったため、画像の保存に切り替えます");
+          kgSaveImageBlob(b, fname);
+        });
+        return;
+      }catch(e){}
+    }
   }
   kgSaveImageBlob(b, fname);
 }
@@ -47579,6 +47596,8 @@ function kgQrApplyDesign(design, rerender){
     kgTicketApplyTheme(kgTicketThemePref());
     kgQrPaintTicket();
   }
+  var _qrOv=document.getElementById("kgQrOverlay");
+  if(_qrOv && _qrOv.classList.contains("open") && typeof kgQrPrepareImage==="function") kgQrPrepareImage();
   return design;
 }
 function kgQrPaintTicket(){
@@ -47613,6 +47632,7 @@ function kgTicketCardHTML(d){
   var dateLine=esc((y?y+" ":"")+mdSlash+(wd?"（"+wd+"）":""));
   var timeLine=esc(times.open&&times.start? ("OPEN "+times.open+" / START "+times.start) : (times.start? ("START "+times.start) : (times.open? ("OPEN "+times.open) : (times.raw||""))));
   var img=ev.imageUrl? '<div class="kg-tk-imgwrap"><img class="kg-tk-img" src="'+esc(kgThumbUrl(ev.imageUrl,640))+'" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.style.display=&quot;none&quot;"></div>' : "";
+  var tStyle=function(base){ var n=Array.from(String(d.title||ev.title||"")).length; var f=n>52?0.66:n>38?0.76:n>26?0.87:1; return f<1?' style="font-size:'+Math.round(base*f)+'px;line-height:1.4"':""; };
   var qrBox=function(size){ return '<div class="kg-tk-qr" id="kgTicketQr" data-qr-size="'+size+'"><p style="margin:0;color:#555;font-size:12px">読み込み中…</p></div>'; };
   if(design==="phone"){
     var meta="";
@@ -47623,11 +47643,11 @@ function kgTicketCardHTML(d){
     return '<div class="kg-ticket-card"><div class="kg-tk-phone-top">'
       +'<div class="kg-tk-phone-kicker">EVENT DETAIL QR</div>'
       +'<div class="kg-tk-phone-qr">'+qrBox(232)+'</div>'
-      +'<div class="kg-tk-phone-title">'+title+'</div>'
+      +'<div class="kg-tk-phone-title"'+tStyle(18)+'>'+title+'</div>'
       +(venue?'<div class="kg-tk-phone-venue">'+venue+'</div>':"")
       +'<div class="kg-tk-phone-meta">'+meta+'</div>'
       +((price||perfTxt)?'<div style="font-size:12px;color:#555;line-height:1.55;margin-top:9px">'+esc([price,perfTxt].filter(Boolean).join(" ／ "))+'</div>':"")
-      +'</div><div class="kg-tk-phone-foot">読み取るとイベント詳細が開きます<span>入場券・半券としては使えません</span></div></div>';
+      +'</div><div class="kg-tk-phone-foot">読み取るとイベント詳細が開きます</div></div>';
   }
   if(design==="wallet"){
     var cells="";
@@ -47637,14 +47657,14 @@ function kgTicketCardHTML(d){
     if(price) cells+='<div><div class="k">PRICE</div><div class="v">'+esc(price)+'</div></div>';
     if(perfTxt) cells+='<div style="grid-column:1/-1"><div class="k">ARTIST</div><div class="v">'+esc(perfTxt)+'</div></div>';
     return '<div class="kg-ticket-card"><div class="kg-tk-wallet-head"><div class="kg-tk-brand"><span>関西イベントガイド</span><span>EVENT PASS</span></div>'
-      +'<div class="kg-tk-wallet-title">'+title+'</div>'+(cat?'<div class="kg-tk-cat">'+esc(cat)+'</div>':"")+'</div>'
+      +'<div class="kg-tk-wallet-title"'+tStyle(18)+'>'+title+'</div>'+(cat?'<div class="kg-tk-cat">'+esc(cat)+'</div>':"")+'</div>'
       +'<div class="kg-tk-wallet-grid">'+cells+'</div>'
       +'<div class="kg-tk-wallet-qr">'+qrBox(196)+'</div>'
-      +'<div class="kg-tk-wallet-note">No. '+esc(String(ev.id||""))+'<br>読み取るとイベント詳細が開きます。入場券・半券としては使えません。</div></div>';
+      +'<div class="kg-tk-wallet-note">No. '+esc(String(ev.id||""))+'<br>読み取るとイベント詳細が開きます。</div></div>';
   }
   if(design==="paper"){
     return '<div class="kg-ticket-card"><div class="kg-tk-paper-head"><div class="kg-tk-paper-brand">KANSAI EVENT GUIDE</div>'
-      +'<div class="kg-tk-paper-title">'+title+'</div>'+(cat?'<div style="font-size:11px;color:#8a6d35;margin-top:4px">'+esc(cat)+'</div>':"")+'</div>'
+      +'<div class="kg-tk-paper-title"'+tStyle(18)+'>'+title+'</div>'+(cat?'<div style="font-size:11px;color:#8a6d35;margin-top:4px">'+esc(cat)+'</div>':"")+'</div>'
       +'<div class="kg-tk-paper-body"><div class="kg-tk-paper-main"><div class="kg-tk-paper-date">'+esc(mdSlash)+(wd?' <span style="font-size:14px">（'+esc(wd)+'）</span>':"")+'</div>'
       +(y?'<div class="kg-tk-paper-line">'+esc(y)+'年</div>':"")
       +(timeLine?'<div class="kg-tk-paper-line">'+timeLine+'</div>':"")
@@ -47652,7 +47672,7 @@ function kgTicketCardHTML(d){
       +(price?'<div class="kg-tk-paper-line">料金：'+esc(price)+'</div>':"")
       +(perfTxt?'<div class="kg-tk-paper-line">出演：'+esc(perfTxt)+'</div>':"")
       +'</div><div class="kg-tk-paper-stub">'+qrBox(126)+'<div style="font-size:10px;font-weight:800;margin-top:6px">No. '+esc(String(ev.id||""))+'</div></div></div>'
-      +'<div class="kg-tk-paper-foot">読み取るとイベント詳細が開きます。入場券・半券としては使えません。</div></div>';
+      +'<div class="kg-tk-paper-foot">読み取るとイベント詳細が開きます。</div></div>';
   }
 
   if(design==="poster"){
@@ -47660,21 +47680,21 @@ function kgTicketCardHTML(d){
     var posterMeta=[dateLine,timeLine,venue].filter(Boolean).join(" ／ ");
     return '<div class="kg-ticket-card"><div class="kg-tk-poster-hero'+(ev.imageUrl?"":" kg-tk-poster-noimg")+'">'+heroImg+'<div class="kg-tk-poster-shade"></div>'
       +'<div class="kg-tk-poster-copy"><div class="kg-tk-poster-kicker">KANSAI EVENT GUIDE</div>'
-      +'<div class="kg-tk-poster-title">'+title+'</div>'
+      +'<div class="kg-tk-poster-title"'+tStyle(22)+'>'+title+'</div>'
       +(posterMeta?'<div class="kg-tk-poster-meta">'+posterMeta+'</div>':"")
       +'</div></div>'
       +'<div class="kg-tk-poster-body">'+qrBox(150)+'<div class="kg-tk-poster-side"><b>イベント詳細QR</b><br>'
       +esc([price,perfTxt].filter(Boolean).join(" ／ ")||"読み取るとイベント詳細が開きます。")
-      +'<br>No. '+esc(String(ev.id||""))+'<br><b>入場券・半券としては使えません</b></div></div></div>';
+      +'<br>No. '+esc(String(ev.id||""))+'</div></div></div>';
   }
   if(design==="festival"){
     var festMeta=[timeLine,venue,price?esc(price):"",perfTxt?esc(perfTxt):""].filter(Boolean).join("<br>");
     return '<div class="kg-ticket-card"><div class="kg-tk-fest-top"><div class="kg-tk-fest-band"><span>KANSAI EVENT GUIDE</span><span>EVENT DETAIL</span></div>'
-      +'<div class="kg-tk-fest-title">'+title+'</div>'
+      +'<div class="kg-tk-fest-title"'+tStyle(24)+'>'+title+'</div>'
       +'<div class="kg-tk-fest-date"><span class="d">'+esc(mdSlash)+'</span><span class="w">'+esc((y?y+" ":"")+(wd?wd+"曜日":""))+'</span></div></div>'
       +(festMeta?'<div class="kg-tk-fest-meta">'+festMeta+'</div>':"")
       +'<div class="kg-tk-fest-stripes" aria-hidden="true"></div>'
-      +'<div class="kg-tk-fest-qr">'+qrBox(142)+'<div class="kg-tk-fest-side"><b>SCAN FOR DETAILS</b><br>読み取るとイベント詳細が開きます。<br>No. '+esc(String(ev.id||""))+'<br><b>入場券・半券としては使えません</b></div></div></div>';
+      +'<div class="kg-tk-fest-qr">'+qrBox(142)+'<div class="kg-tk-fest-side"><b>SCAN FOR DETAILS</b><br>読み取るとイベント詳細が開きます。<br>No. '+esc(String(ev.id||""))+'</div></div></div>';
   }
   if(design==="boarding"){
     var boardCells="";
@@ -47686,10 +47706,10 @@ function kgTicketCardHTML(d){
     if(perfTxt) boardCells+='<div class="wide"><div class="k">ARTIST</div><div class="v">'+esc(perfTxt)+'</div></div>';
     return '<div class="kg-ticket-card"><div class="kg-tk-board-head"><span class="brand">KANSAI EVENT GUIDE</span><span class="kind">EVENT PASS</span></div>'
       +'<div class="kg-tk-board-route"><span class="kg-tk-board-code">'+esc(mdSlash)+'</span><span class="kg-tk-board-arrow" aria-hidden="true"></span><span class="kg-tk-board-code">'+esc(times.start||times.open||"QR")+'</span></div>'
-      +'<div class="kg-tk-board-title">'+title+'</div>'
+      +'<div class="kg-tk-board-title"'+tStyle(17)+'>'+title+'</div>'
       +'<div class="kg-tk-board-grid">'+boardCells+'</div>'
       +'<div class="kg-tk-board-perf" aria-hidden="true"></div>'
-      +'<div class="kg-tk-board-stub">'+qrBox(136)+'<div class="kg-tk-board-side"><b>イベント詳細QR</b><br>読み取るとイベント詳細が開きます。<br>No. '+esc(String(ev.id||""))+'<div class="kg-tk-barcode" aria-hidden="true"></div><br><b>入場券・半券としては使えません</b></div></div></div>';
+      +'<div class="kg-tk-board-stub">'+qrBox(136)+'<div class="kg-tk-board-side"><b>イベント詳細QR</b><br>読み取るとイベント詳細が開きます。<br>No. '+esc(String(ev.id||""))+'<div class="kg-tk-barcode" aria-hidden="true"></div></div></div></div>';
   }
   var timeCells="";
   if(times.open||times.start){
@@ -47706,7 +47726,7 @@ function kgTicketCardHTML(d){
   h+='<div class="kg-ticket-card">';
   h+='<div class="kg-tk-head"><div class="kg-tk-brand"><span>関西イベントガイド</span><span>EVENT DETAIL QR</span></div>';
   h+='<div class="kg-tk-row1"><div class="kg-tk-date">'+(y?'<div class="y">'+esc(y)+'</div>':"")+'<div class="d">'+esc(mdSlash)+'</div>'+(wd?'<div class="wd">'+esc(wd)+'曜日</div>':"")+'</div>';
-  h+='<div class="kg-tk-title">'+title+'</div>'+img+'</div>';
+  h+='<div class="kg-tk-title"'+tStyle(15)+'>'+title+'</div>'+img+'</div>';
   if(cat) h+='<div class="kg-tk-cat">'+esc(cat)+'</div>';
   h+='</div>';
   h+='<div class="kg-tk-body">';
@@ -47718,7 +47738,7 @@ function kgTicketCardHTML(d){
   h+='</dl></div>';
   h+='<div class="kg-tk-perf" aria-hidden="true"></div>';
   h+='<div class="kg-tk-stub">'+qrBox(148);
-  h+='<div class="kg-tk-rmeta"><div class="kg-tk-no">No. '+esc(String(ev.id||""))+'</div><div class="kg-tk-scan">このQRを読み取ると<br>イベント詳細が開きます<br><b>入場券・半券としては使えません</b></div><div class="kg-tk-barcode" aria-hidden="true"></div></div>';
+  h+='<div class="kg-tk-rmeta"><div class="kg-tk-no">No. '+esc(String(ev.id||""))+'</div><div class="kg-tk-scan">このQRを読み取ると<br>イベント詳細が開きます</div><div class="kg-tk-barcode" aria-hidden="true"></div></div>';
   h+='</div></div>';
   return h;
 }
@@ -47829,8 +47849,8 @@ async function kgQrImageCanvas(){
   cx.font="700 24px sans-serif"; cx.fillStyle=design==="poster"?"#ffffff":pal.sub;
   cx.fillText(kgQrTicketData?"EVENT DETAIL QR":"QR CODE",64,112);
   var y=design==="poster"?topH+78:270;
-  cx.fillStyle=pal.ink; cx.font="800 54px sans-serif";
-  y=kgQrWrapText(cx,title,64,y,W-128,66,3)+18;
+  cx.fillStyle=pal.ink; var _tfs=Array.from(title).length>52?38:Array.from(title).length>38?44:Array.from(title).length>26?48:54; cx.font="800 "+_tfs+"px sans-serif";
+  y=kgQrWrapText(cx,title,64,y,W-128,Math.round(_tfs*1.22),3)+18;
   var meta=[];
   if(ev.date) meta.push((typeof fmtDate==="function"?fmtDate(ev.date):ev.date)+(ev.dateEnd&&ev.dateEnd!==ev.date?" 〜 "+(typeof fmtDate==="function"?fmtDate(ev.dateEnd):ev.dateEnd):""));
   if(kgQrTicketData&&kgQrTicketData.timeLabel) meta.push(kgQrTicketData.timeLabel);
@@ -47843,24 +47863,51 @@ async function kgQrImageCanvas(){
   cx.fillStyle="#ffffff"; kgQrRoundRect(cx,qrX-34,qrY-34,qrSize+68,qrSize+68,34); cx.fill();
   if(!kgQrModules(cx,kgQrCurrentUrl,qrX,qrY,qrSize)) return null;
   cx.textAlign="center"; cx.fillStyle=pal.sub; cx.font="600 25px sans-serif";
-  cx.fillText(kgQrTicketData?"読み取るとイベント詳細が開きます":"読み取るとこのページが開きます",W/2,H-72);
-  if(kgQrTicketData){ cx.font="700 24px sans-serif"; cx.fillText("入場券・半券としては使えません",W/2,H-34); }
+  cx.fillText(kgQrTicketData?"読み取るとイベント詳細が開きます":"読み取るとこのページが開きます",W/2,H-52);
   return cv;
 }
 function kgQrImageFilename(){
   var id=kgQrTicketData&&kgQrTicketData.ev?kgQrTicketData.ev.id:"";
   return id?("event-qr-"+id+".png"):"kansai-event-guide-qr.png";
 }
-async function kgQrSaveOrShareImage(share){
-  try{
-    var cv=await kgQrImageCanvas();
-    if(!cv){ toast("QR画像を作れませんでした"); return; }
-    cv.toBlob(function(blob){
-      if(!blob){ toast("QR画像を作れませんでした"); return; }
-      if(share) kgShareImageBlob(blob,kgQrImageFilename());
-      else kgSaveImageBlob(blob,kgQrImageFilename());
-    },"image/png");
-  }catch(e){ toast("QR画像を作れませんでした"); }
+/* QR画像は画面を開いた時点で先に作っておく（2026-12-29 修正）:
+   押してから非同期で作ると、iPhoneではタップの効力が切れて
+   navigator.share が拒否され、無反応になっていた。画像共有シートと
+   同じく、ボタンは出来上がった画像を同期で渡すだけにする */
+var kgQrImageBlob=null, kgQrImageKey="", kgQrImagePreparing=null;
+function kgQrImageKeyNow(){
+  return kgQrCurrentUrl+"|"+(kgQrTicketData?kgQrDesignPref():"simple")+"|"+kgQrCurrentTitle;
+}
+function kgQrPrepareImage(){
+  var key=kgQrImageKeyNow();
+  if(kgQrImageBlob && kgQrImageKey===key) return Promise.resolve(kgQrImageBlob);
+  if(kgQrImagePreparing && kgQrImagePreparing.key===key) return kgQrImagePreparing.promise;
+  var promise=(async function(){
+    try{
+      var cv=await kgQrImageCanvas();
+      if(!cv) return null;
+      var blob=await new Promise(function(res){ cv.toBlob(res,"image/png"); });
+      if(blob && kgQrImageKeyNow()===key){ kgQrImageBlob=blob; kgQrImageKey=key; }
+      return blob;
+    }catch(e){ return null; }
+  })();
+  kgQrImagePreparing={key:key, promise:promise};
+  promise.then(function(){ if(kgQrImagePreparing && kgQrImagePreparing.key===key) kgQrImagePreparing=null; });
+  return promise;
+}
+function kgQrSaveOrShareImage(share){
+  var key=kgQrImageKeyNow();
+  if(kgQrImageBlob && kgQrImageKey===key){
+    if(share) kgShareImageBlob(kgQrImageBlob,kgQrImageFilename());
+    else kgSaveImageBlob(kgQrImageBlob,kgQrImageFilename());
+    return;
+  }
+  toast("QR画像を作っています");
+  kgQrPrepareImage().then(function(blob){
+    if(!blob){ toast("QR画像を作れませんでした"); return; }
+    if(share) toast("QR画像ができました。もう一度「QR画像を共有」を押してください");
+    else kgSaveImageBlob(blob,kgQrImageFilename());
+  });
 }
 function kgShowQr(title, url, ticket){
   var ov=document.getElementById("kgQrOverlay"); if(!ov) return;
@@ -47882,6 +47929,8 @@ function kgShowQr(title, url, ticket){
   box.innerHTML='<p style="margin:0;color:#555">読み込み中…</p>';
   kgQrSetOpen(true);
   ov.classList.add("open");
+  kgQrImageBlob=null; kgQrImageKey="";
+  kgQrPrepareImage();
   kgLoadQrLib().then(function(ok){
     if(!ov.classList.contains("open")) return;
     if(!ok){
@@ -49016,8 +49065,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1347"></script>
-<script src="editor-config.js?v=1347"></script>
+<script src="account.js?v=1349"></script>
+<script src="editor-config.js?v=1349"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -49063,10 +49112,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1347"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1349"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1347"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1349"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
