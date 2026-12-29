@@ -6214,6 +6214,10 @@ ok("v1274 scope label short", html.indexOf('"全カテゴリ"')>=0 && html.index
       && fs.readFileSync(path.join(__dirname,'pwa-worker.js'),'utf8').indexOf("'./special/curated.webmanifest'")>=0);
     ok("store pwa count includes lite and timeline", html.indexOf("return 2+kgStoreCuratedPwas().length")>=0);
     ok("store lists lite pwa", html.indexOf('href="special/lite.html"')>=0 && html.indexOf("軽量版トップ（PWA）")>=0);
+    ok("pwa install page stays even in standalone guide", lite.indexOf('if(params.get("install")!=="1"){')>=0 && lite.indexOf('standalone||params.get("install")')<0
+      && fs.readFileSync(path.join(__dirname,'special','timeline.html'),'utf8').indexOf('if(params.get("install")!=="1"){')>=0);
+    ok("store separates pwa open and install", html.indexOf('href="special/lite.html?install=1">インストール')>=0 && html.indexOf('href="special/timeline.html">タイムラインを開く')>=0);
+    ok("pwa surface does not restore store page", html.indexOf("軽量版・タイムラインPWA面では前回ページ復元をしない")>=0);
     var sw=fs.readFileSync(path.join(__dirname,'pwa-worker.js'),'utf8');
     ok("sw special pages bypass shell substitution", sw.indexOf("url.pathname.indexOf('/special/')>=0")>=0 && sw.indexOf("本体indexへは落とさない")>=0);
     ok("sw storeNav only writes index for shell navigation", sw.indexOf("indexキャッシュを")>=0 && sw.indexOf("SCOPE_URL.pathname")>=0);
