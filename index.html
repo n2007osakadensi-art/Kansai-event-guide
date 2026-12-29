@@ -3754,7 +3754,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1349';
+  window.__kgShell='v1350';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -47773,6 +47773,15 @@ function kgOpenEventQrFromLauncher(){
   else kgOpenEventQrPicker();
 }
 window.kgOpenEventQrFromLauncher=kgOpenEventQrFromLauncher;
+function kgQrCountLines(cx,text,maxW,maxLines){
+  text=String(text||"").trim(); if(!text) return 0;
+  var lines=1, line="";
+  Array.from(text).forEach(function(ch){
+    if(cx.measureText(line+ch).width>maxW && line){ lines++; line=ch; }
+    else line+=ch;
+  });
+  return Math.min(lines,maxLines||3);
+}
 function kgQrWrapText(cx,text,x,y,maxW,lineH,maxLines){
   text=String(text||"").trim(); if(!text) return y;
   var lines=[], line="";
@@ -47848,22 +47857,56 @@ async function kgQrImageCanvas(){
   cx.fillText("KANSAI EVENT GUIDE",64,72);
   cx.font="700 24px sans-serif"; cx.fillStyle=design==="poster"?"#ffffff":pal.sub;
   cx.fillText(kgQrTicketData?"EVENT DETAIL QR":"QR CODE",64,112);
-  var y=design==="poster"?topH+78:270;
-  cx.fillStyle=pal.ink; var _tfs=Array.from(title).length>52?38:Array.from(title).length>38?44:Array.from(title).length>26?48:54; cx.font="800 "+_tfs+"px sans-serif";
-  y=kgQrWrapText(cx,title,64,y,W-128,Math.round(_tfs*1.22),3)+18;
   var meta=[];
   if(ev.date) meta.push((typeof fmtDate==="function"?fmtDate(ev.date):ev.date)+(ev.dateEnd&&ev.dateEnd!==ev.date?" 〜 "+(typeof fmtDate==="function"?fmtDate(ev.dateEnd):ev.dateEnd):""));
   if(kgQrTicketData&&kgQrTicketData.timeLabel) meta.push(kgQrTicketData.timeLabel);
   else if(ev.timeLabel) meta.push(ev.timeLabel);
   if(ev.venue) meta.push(ev.venue);
   if(ev.price) meta.push(ev.price);
-  cx.font="600 32px sans-serif"; cx.fillStyle=pal.sub;
-  meta.slice(0,3).forEach(function(line){ y=kgQrWrapText(cx,line,64,y,W-128,42,2)+4; });
-  var qrSize=520, qrX=(W-qrSize)/2, qrY=Math.min(H-650,Math.max(y+28,design==="poster"?820:650));
-  cx.fillStyle="#ffffff"; kgQrRoundRect(cx,qrX-34,qrY-34,qrSize+68,qrSize+68,34); cx.fill();
+  /* 文字とQRの重なり防止（2026-12-29）: QR位置を固定上限で決めると、
+     長い公演名・日時・会場がQRの白枠へ食い込む。描く前に文字量を測り、
+     収まらない場合は文字とQRを段階的に小さくして、必ず文字の下へ置く */
+  var titleY=design==="poster"?topH+72:264;
+  var _tfs0=Array.from(title).length>52?38:Array.from(title).length>38?44:Array.from(title).length>26?48:54;
+  var lay=null;
+  for(var _try=0;_try<24 && !lay;_try++){
+    var _tfs=Math.max(30,_tfs0-Math.floor(_try/4)*4);
+    var _titleLines=_try>=16?2:3;
+    var _metaFs=_try>=8?28:32, _metaLineH=_try>=8?37:42;
+    var _metaMax=_try>=12?1:2, _metaCount=_try>=20?2:3;
+    var _qrSize=_try>=6?(_try>=14?420:470):520;
+    cx.font="800 "+_tfs+"px sans-serif";
+    var _tl=kgQrCountLines(cx,title,W-128,_titleLines);
+    var _textH=_tl*Math.round(_tfs*1.22)+16;
+    cx.font="600 "+_metaFs+"px sans-serif";
+    meta.slice(0,_metaCount).forEach(function(line){
+      _textH+=kgQrCountLines(cx,line,W-128,_metaMax)*_metaLineH+4;
+    });
+    var _boxTop=titleY+_textH+22, _boxBottom=_boxTop+_qrSize+68;
+    if(_boxBottom+64<=H){
+      lay={tfs:_tfs,titleLines:_titleLines,metaFs:_metaFs,metaLineH:_metaLineH,
+        metaMax:_metaMax,metaCount:_metaCount,qrSize:_qrSize,boxTop:_boxTop,boxBottom:_boxBottom};
+    }
+  }
+  if(!lay){ /* 最小構成でも必ず重ねない: 文字を2行＋メタ1行に絞りQRを下へ */
+    lay={tfs:30,titleLines:2,metaFs:26,metaLineH:34,metaMax:1,metaCount:2,
+      qrSize:400,boxTop:0,boxBottom:0};
+    cx.font="800 30px sans-serif";
+    var _fh=kgQrCountLines(cx,title,W-128,2)*37+16;
+    cx.font="600 26px sans-serif";
+    meta.slice(0,2).forEach(function(line){ _fh+=kgQrCountLines(cx,line,W-128,1)*34+4; });
+    lay.boxTop=titleY+_fh+22; lay.boxBottom=lay.boxTop+lay.qrSize+68;
+  }
+  var y=titleY;
+  cx.fillStyle=pal.ink; cx.font="800 "+lay.tfs+"px sans-serif";
+  y=kgQrWrapText(cx,title,64,y,W-128,Math.round(lay.tfs*1.22),lay.titleLines)+16;
+  cx.font="600 "+lay.metaFs+"px sans-serif"; cx.fillStyle=pal.sub;
+  meta.slice(0,lay.metaCount).forEach(function(line){ y=kgQrWrapText(cx,line,64,y,W-128,lay.metaLineH,lay.metaMax)+4; });
+  var qrSize=lay.qrSize, qrX=(W-qrSize)/2, qrY=lay.boxTop+34;
+  cx.fillStyle="#ffffff"; kgQrRoundRect(cx,qrX-34,lay.boxTop,qrSize+68,qrSize+68,34); cx.fill();
   if(!kgQrModules(cx,kgQrCurrentUrl,qrX,qrY,qrSize)) return null;
   cx.textAlign="center"; cx.fillStyle=pal.sub; cx.font="600 25px sans-serif";
-  cx.fillText(kgQrTicketData?"読み取るとイベント詳細が開きます":"読み取るとこのページが開きます",W/2,H-52);
+  cx.fillText(kgQrTicketData?"読み取るとイベント詳細が開きます":"読み取るとこのページが開きます",W/2,Math.min(H-36,lay.boxBottom+46));
   return cv;
 }
 function kgQrImageFilename(){
@@ -49065,8 +49108,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1349"></script>
-<script src="editor-config.js?v=1349"></script>
+<script src="account.js?v=1350"></script>
+<script src="editor-config.js?v=1350"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -49112,10 +49155,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1349"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1350"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1349"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1350"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
