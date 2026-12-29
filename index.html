@@ -3059,12 +3059,23 @@ document.addEventListener("DOMContentLoaded",__kgApplyPwaFace);}}catch(e){}</scr
   }
   .kg-fab-menu.open{display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
   body.kg-qr-open .kg-fab,body.kg-qr-open .kg-fab-menu{display:none!important;visibility:hidden!important;pointer-events:none!important}
-  /* 軽量版トップ（2026-12-29 夜 Kota訂正）: 違うトップページにしない。
-     トップは本体と同じ（タブ帯・カテゴリチップ・ティッカー・週表示・
-     #bnav＝設定／ランチャー導線・フッター・情報行なども出す）。
-     違うのは読み込む期間（kg_lite_days）だけ。
+  /* 軽量版トップ（2026-12-29 夜 Kota確定）: 軽量版専用のトップに戻す。
+     タブ帯・カテゴリチップ・ティッカー・週表示・情報行・フッターは出さない軽い面。
+     設定（#bnavの「設定」）とランチャー（右下FAB＝KG_FAB_ITEMSの「設定を開く」含む）は
+     必ず見えて開けること。「軽量版が使えない」不具合の経緯（v1368で#bnavを隠して
+     設定へ届かない）は繰り返さない。
+     イベント詳細は本体と同一（lite専用の差し込みは入れない）。
+     タイトル末尾に「 軽量版｜この先N日」の目印（data-kg-lite, 下の起動スクリプトが設定）。
+     読み込む期間は kg_lite_days（7/14/30/92日）。
      共有→ホーム追加でそのまま面の名前・アイコンで起動する
      （manifest・名前・テーマ色はheadの__kgPwaFacesが切り替える） */
+  body.kg-lite .view-tabs,body.kg-lite #catChips,body.kg-lite #homeTicker,body.kg-lite #homeWeek,
+  body.kg-lite #metaData,body.kg-lite .search-hint,body.kg-lite #controlsToggle,
+  body.kg-lite .site-footer,body.kg-lite #kgStageTopTabs{display:none!important}
+  body.kg-lite #bnav button{display:none!important}
+  body.kg-lite #bnav button[data-bnav="settings"],body.kg-lite #bnav button[data-bnav="help"]{display:flex!important}
+  body.kg-lite .site-title-btn::after{content:attr(data-kg-lite);color:var(--accent);font-size:.62em;font-weight:800;margin-left:8px;white-space:nowrap}
+  body.kg-lite .wrap{max-width:640px}
   .kg-qr-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:380px;margin:12px auto 0}
   .kg-qr-actions .modal-fav{margin:0;min-height:44px}
   @media(max-width:360px){.kg-qr-actions{grid-template-columns:1fr}}
@@ -3788,7 +3799,7 @@ document.addEventListener("DOMContentLoaded",__kgApplyPwaFace);}}catch(e){}</scr
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1384';
+  window.__kgShell='v1386';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -4086,7 +4097,7 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
 </script>
 </head>
 <body>
-<script>if(/[?&]kglite=1(?:&|$)/.test(location.search||""))document.body.classList.add("kg-lite");</script>
+<script>(function(){ if(!/[?&]kglite=1(?:&|$)/.test(location.search||"")) return; document.body.classList.add("kg-lite"); var setBadge=function(){ try{ var d=parseInt(localStorage.getItem("kg_lite_days")||"14",10); if([7,14,30,92].indexOf(d)<0) d=14; var b=document.getElementById("siteTitleBtn"); if(b) b.setAttribute("data-kg-lite","軽量版｜この先"+d+"日"); }catch(e){} }; if(document.readyState==="loading") document.addEventListener("DOMContentLoaded", setBadge); else setBadge(); })();</script>
 <header class="site">
   <div class="site-in">
     <h1><button type="button" id="siteTitleBtn" class="site-title-btn" aria-label="トップに戻る">関西イベントガイド<span class="trial">（シート＋Notion試作）</span></button></h1>
@@ -26481,7 +26492,7 @@ function kgSaveEditPending(payload, sendState, sendError){
       notes:payload.notes||"", photoNote:payload.photoNote||"",
       imageUrls:Array.isArray(payload.importImageUrls)?payload.importImageUrls.slice():[],
       imageUrl:(payload.importImageUrls||[])[0]||"", imageCount:(payload.importImageUrls||[]).length,
-      imagesTouched:!!payload.imagesTouched, baselineImageUrls:(prev&&prev.ev&&prev.ev.baselineImageUrls)||[]};
+      imagesTouched:!!payload.imagesTouched, baselineImageUrls:(function(){ if(prev&&prev.ev&&Array.isArray(prev.ev.baselineImageUrls)&&prev.ev.baselineImageUrls.length) return prev.ev.baselineImageUrls; try{ var curB=(payload.kind==="edit"&&typeof lastSheetEvents!=="undefined"&&lastSheetEvents)?lastSheetEvents.filter(function(x){return String(x.id)===String(payload.targetId);})[0]:null; if(curB){ var bu=[]; try{ bu=eventImageList(curB).slice(); }catch(_e){} if(!bu.length&&curB.imageUrl) bu=[curB.imageUrl]; return bu; } }catch(_e2){} return (prev&&prev.ev&&prev.ev.baselineImageUrls)||[]; })()};
     var stored={}; Object.keys(payload).forEach(function(k){ if(k!=="idToken") stored[k]=payload[k]; });
     list=list.filter(function(p){
       if(p.payload && p.payload.submissionId===payload.submissionId) return false;
@@ -26794,6 +26805,15 @@ function pendImageOk(sheetEv, f){
        新しく入った。基準と同一のまま・既知URL全滅の差し替えは未反映 */
     var someIn=exp.some(function(u){ return sheetUrls.indexOf(u)>=0; });
     if(f._verified || f._gateway) return true;
+    /* 全枚差し替え＋GAS再ホスト: 提出URLは全て外部、シート側は全て
+       保全先（Drive/Notion/jsDelivr/GitHub）で基準とも違う＝再ホスト済み。
+       従来は既知URLが1枚も残らないと未反映のまま滞留し、テキストだけ
+       反映されて画像が差し戻されたように見えた（2026-12-30 Kota確認）。
+       シート側が基準のまま／保全先でない別URLの場合は従来どおり未反映 */
+    var hostedRe=/drive\.google\.com|googleusercontent\.com|cdn\.jsdelivr\.net|raw\.githubusercontent\.com|github\.io|notion/;
+    if(base.length && sheetUrls.join("\n")!==base.join("\n")
+       && exp.every(function(u){ return !hostedRe.test(u); })
+       && sheetUrls.every(function(u){ return hostedRe.test(u); })) return true;
     if(someIn && sheetUrls.join("\n")!==base.join("\n")) return true;
     if(!base.length && sheetUrls.length===want) return true;
     return false;
@@ -49772,8 +49792,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1384"></script>
-<script src="editor-config.js?v=1384"></script>
+<script src="account.js?v=1386"></script>
+<script src="editor-config.js?v=1386"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -49819,10 +49839,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1384"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1386"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1384"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1386"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });

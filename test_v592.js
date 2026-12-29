@@ -2247,6 +2247,8 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     ok("update crossed image same count not reflected", !pendImageOk({imageUrl:"other1",_urls:["other1","other2"]},{imagesTouched:true,imageCount:2,imageUrls:["new1","new2"],baselineImageUrls:["old1","old2"]}));
     ok("update attached rehost with known kept", pendImageOk({imageUrl:"new1",_urls:["new1","rehosted"]},{imagesTouched:true,imageCount:2,imageUrls:["new1"],baselineImageUrls:["old1","old2"]}));
     ok("update attached rehost known dropped", !pendImageOk({imageUrl:"other1",_urls:["other1","rehosted"]},{imagesTouched:true,imageCount:2,imageUrls:["new1"],baselineImageUrls:["old1","old2"]}));
+    ok("v1385 swap all rehosted reflected", pendImageOk({imageUrl:"https://drive.google.com/thumbnail?id=x",_urls:["https://drive.google.com/thumbnail?id=x","https://www.notion.so/image/y"]},{imagesTouched:true,imageCount:2,imageUrls:["https://pbs.twimg.com/a.jpg","https://pbs.twimg.com/b.jpg"],baselineImageUrls:["old1","old2"]}));
+    ok("v1385 swap still baseline not reflected", !pendImageOk({imageUrl:"old1",_urls:["old1","old2"]},{imagesTouched:true,imageCount:2,imageUrls:["https://pbs.twimg.com/a.jpg","https://pbs.twimg.com/b.jpg"],baselineImageUrls:["old1","old2"]}));
   })();
 
 
@@ -6237,10 +6239,13 @@ ok("v1274 scope label short", html.indexOf('"全カテゴリ"')>=0 && html.index
     ok("lite direct open, no intermediate page, days setting", lite.indexOf("kg_lite_days")>=0 && lite.indexOf("install")<0 && lite.indexOf("location.replace(target)")>=0);
     ok("main kglite scope filter and settings", html.indexOf("function kgLiteMode()")>=0 && html.indexOf("events=kgLiteFilter(events)")>=0 && html.indexOf("data-set-litedays")>=0 && html.indexOf("軽量版で読み込む期間")>=0 && html.indexOf('id="openKodBtn"')>=0 && html.indexOf('id="kgFab"')>=0);
     ok("pwa surface saveable as itself (manifest/name/icon swap in main)", html.indexOf('__kgPwa')>=0 && html.indexOf('"./special/"+__kgPwa+".webmanifest"')>=0 && html.indexOf("apple-mobile-web-app-title")>=0 && html.indexOf("開いた画面そのままでホーム画面に追加")>=0);
-    /* 2026-12-29 夜 Kota訂正（引き継ぎ）: 軽量版トップは違うトップページにしない。
-       タブ帯・カテゴリチップ・ティッカー・フッター・#bnav（設定）などを出し、
-       違うのは読み込む期間だけ。隠すための body.kg-lite 規則は置かない */
-    ok("lite top is main top (no lite-only hiding), only scope differs", html.indexOf("body.kg-lite .view-tabs")<0 && html.indexOf("違うトップページにしない")>=0 && html.indexOf('classList.add("kg-lite")')>=0 && html.indexOf('id="openKodBtn"')>=0);
+    /* 2026-12-29 夜 Kota確定: 軽量版トップは軽量版専用の軽い面に戻す
+       （タブ帯・カテゴリチップ・ティッカー・週表示・情報行・フッターを出さない・#wrap 640px・
+        タイトル末尾に「 軽量版｜この先N日」の目印）。
+       ただし設定（#bnavの設定）とランチャーは必ず開けなければならない
+       （v1368事故の再発防止）。イベント詳細は本体と同一 */
+    ok("lite top hides heavy chrome but keeps settings reachable", html.indexOf("body.kg-lite .view-tabs")>=0 && html.indexOf('body.kg-lite #bnav button[data-bnav="settings"]')>=0 && html.indexOf("body.kg-lite #bnav button{display:none!important}")>=0 && html.indexOf('body.kg-lite #bnav{display:none')<0 && html.indexOf('classList.add("kg-lite")')>=0 && html.indexOf('id="kgFab"')>=0);
+    ok("lite top badge marker shows on title", html.indexOf("data-kg-lite")>=0 && html.indexOf("軽量版｜この先")>=0 && html.indexOf('content:attr(data-kg-lite)')>=0);
     /* v120（kgUiRestore）も面判定が無く、前回 #/store を軽量版が書き戻して
        起動のたびストアへ戻された（2026-12-29 Kota実機報告）。PWA面では復元しない */
     (function(){
