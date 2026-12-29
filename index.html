@@ -3755,7 +3755,7 @@
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1359';
+  window.__kgShell='v1360';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -9903,6 +9903,15 @@ function shafuLevel(ev){
   if(s<1080) return 2;
   return 1;
 }
+/* 検索素材の境界（2026-12-29 Kota指摘「ギアで関係ないイベントが出る」）:
+   素材を空白でつないで正規化すると空白が消え、フィールドや出演者名の
+   境界をまたいだ偽の一致が生まれる（例:「ミキ」＋「あべこうじ」で
+   「ギア（きあ）」に一致、実測でギア全65件中18件・さくら46件が境界のみ）。
+   素材は1つずつ正規化し、検索語に現れない区切りでつなぐ。検索の核
+   （部分一致・辞書・読み）は変えず、境界またぎだけを無くす */
+function kgHayJoin(parts){
+  return parts.filter(Boolean).map(function(x){ return normSearch(x); }).filter(Boolean).join("\u0001");
+}
 /* 出演者まわりの検索素材（名前・読み・別名・辞書・メンバー名）。
    searchHay と日にち別索引（segDatesForQuery）で共用する */
 function perfHayParts(ev){
@@ -9911,10 +9920,10 @@ function perfHayParts(ev){
     var p=e.name; out.push(p); if(e.display!==p) out.push(e.display); if(e.role) out.push(e.role);
     if(readingByName[p]) out.push(readingByName[p]);
     var ap=artistProfileFor(p);
-    if(ap && ap.al && ap.al.length) out.push(ap.al.join(" "));
-    var dw=hayDictWords(p); if(dw.length) out.push(dw.join(" "));
+    if(ap && ap.al && ap.al.length) ap.al.forEach(function(a){ out.push(a); });
+    hayDictWords(p).forEach(function(w){ out.push(w); });
     /* グループならメンバー名でも探せるようにする（検索の設定で切れる） */
-    if(searchSettings.members){ var mems=groupMembers(p); if(mems.length) out.push(mems.join(" ")); }
+    if(searchSettings.members){ groupMembers(p).forEach(function(m){ out.push(m); }); }
   });
   return out;
 }
@@ -9948,7 +9957,7 @@ function kgAreaWordsFor(ev, vp){
   var base=[ev.venue||"", ev.area||"", vp? (vp.n||""):"", vp? (vp.ad||""):""].join(" ");
   var out=[];
   KG_AREA_SYNONYMS.forEach(function(a){
-    for(var i=0;i<a.match.length;i++){ if(base.indexOf(a.match[i])>=0){ out.push(a.words.join(" ")); break; } }
+    for(var i=0;i<a.match.length;i++){ if(base.indexOf(a.match[i])>=0){ a.words.forEach(function(w){ out.push(w); }); break; } }
   });
   return out;
 }
@@ -9959,20 +9968,20 @@ function searchHayOwn(ev){
   if(ev.dateEnd){ parts.push(ev.dateEnd); dateHayVariants(ev.dateEnd).forEach(function(v){ parts.push(v); }); }
   if(searchSettings.desc && ev.description) parts.push(ev.description);
   tagsOf(ev).forEach(function(t){ parts.push(t.tag); });
-  var tdw=hayDictWords(ev.title); if(tdw.length) parts.push(tdw.join(" "));
-  var vdw=hayDictWords(ev.venue); if(vdw.length) parts.push(vdw.join(" "));
-  var odw=hayDictWords(ev.organizerName); if(odw.length) parts.push(odw.join(" "));
+  hayDictWords(ev.title).forEach(function(w){ parts.push(w); });
+  hayDictWords(ev.venue).forEach(function(w){ parts.push(w); });
+  hayDictWords(ev.organizerName).forEach(function(w){ parts.push(w); });
   venueVariants(ev.venue).forEach(function(vv){ if(vv!==ev.venue) parts.push(vv); });
   var vp=venueProfileFor(ev.venue);
   if(vp){
     if(vp.n) parts.push(vp.n);
-    if(vp.al && vp.al.length) parts.push(vp.al.join(" "));
+    if(vp.al && vp.al.length) vp.al.forEach(function(a){ parts.push(a); });
     if(vp.ad && searchSettings.addr){ parts.push(vp.ad); addressVariants(vp.ad).forEach(function(av){ if(av!==vp.ad) parts.push(av); }); }
     kgAreaWordsFor(ev, vp).forEach(function(w){ parts.push(w); });
-    if(vp.n){ var ndw=hayDictWords(vp.n); if(ndw.length) parts.push(ndw.join(" ")); venueVariants(vp.n).forEach(function(vv){ if(vv!==vp.n) parts.push(vv); }); }
+    if(vp.n){ hayDictWords(vp.n).forEach(function(w){ parts.push(w); }); venueVariants(vp.n).forEach(function(vv){ if(vv!==vp.n) parts.push(vv); }); }
   }
-  var sfLv=shafuLevel(ev); if(sfLv>0) parts.push("社不 社不"+sfLv+" しゃふ しゃふ"+sfLv);
-  ev._hayOwn=normSearch(parts.filter(Boolean).join(" "));
+  var sfLv=shafuLevel(ev); if(sfLv>0){ parts.push("社不"); parts.push("社不"+sfLv); parts.push("しゃふ"); parts.push("しゃふ"+sfLv); }
+  ev._hayOwn=kgHayJoin(parts);
   return ev._hayOwn;
 }
 /* 日にち別検索（v650、Kota発案）: 期間公演に日別公演が関連付いているとき、
@@ -9994,7 +10003,7 @@ function segDatesForQuery(ev){
   if(matches(searchHayOwn(ev))) return null;
   var dates=[], seen={};
   days.forEach(function(dv){
-    if(dv._segHay==null) dv._segHay=normSearch(dv._synthetic? (dv._texts.join(" ")+" "+(dv._perfList||[]).join(" ")) : perfHayParts(dv).join(" "));
+    if(dv._segHay==null) dv._segHay=kgHayJoin(dv._synthetic? dv._texts.concat(dv._perfList||[]) : perfHayParts(dv));
     if(matches(dv._segHay) && !seen[dv.date]){ seen[dv.date]=1; dates.push(dv.date); }
   });
   if(!dates.length) return null;
@@ -10004,7 +10013,8 @@ function segDatesForQuery(ev){
 }
 function searchHay(ev){
   if(ev._hay) return ev._hay;
-  var parts=[ev.title, ev.venue, ev.vs, ev.performers, ev.category, ev.categories, ev.area, ev.prefecture, ev.organizerName, ev.date];
+  var parts=[ev.title, ev.venue, ev.vs, ev.category, ev.categories, ev.area, ev.prefecture, ev.organizerName, ev.date];
+  splitPerfs(ev.performers||"").forEach(function(pn){ parts.push(pn); });
   dateHayVariants(ev.date).forEach(function(v){ parts.push(v); });
   if(ev.dateEnd){ parts.push(ev.dateEnd); dateHayVariants(ev.dateEnd).forEach(function(v){ parts.push(v); }); }
   /* 検索対象は イベント名・出演者・会場・主催（＋辞書・読み・メンバー名）に限る。
@@ -10014,23 +10024,23 @@ function searchHay(ev){
      これが無いと、その日にしか出ない出演者名では公演自体がヒットしない。
      segDatesForQuery が日を絞る側を担う。日付行オフ設定では含めない */
   if(ev.dateEnd && ev.dateEnd>ev.date && !(typeof prefs!=="undefined" && prefs && prefs.periodDateRows==="off")){
-    try{ dayEventsOf(ev).forEach(function(dv){ if(dv._synthetic && dv._texts && dv._texts.length) parts.push(dv._texts.join(" ")); }); }catch(e){}
+    try{ dayEventsOf(ev).forEach(function(dv){ if(dv._synthetic && dv._texts) dv._texts.forEach(function(tx){ parts.push(tx); }); }); }catch(e){}
   }
   if(searchSettings.desc && ev.description) parts.push(ev.description);
   tagsOf(ev).forEach(function(t){ parts.push(t.tag); });
-  var tdw=hayDictWords(ev.title); if(tdw.length) parts.push(tdw.join(" "));
-  var vdw=hayDictWords(ev.venue); if(vdw.length) parts.push(vdw.join(" "));
+  hayDictWords(ev.title).forEach(function(w){ parts.push(w); });
+  hayDictWords(ev.venue).forEach(function(w){ parts.push(w); });
   venueVariants(ev.venue).forEach(function(vv){ if(vv!==ev.venue) parts.push(vv); });
   var vp=venueProfileFor(ev.venue);
   if(vp){
     if(vp.n) parts.push(vp.n);
-    if(vp.al && vp.al.length) parts.push(vp.al.join(" "));
+    if(vp.al && vp.al.length) vp.al.forEach(function(a){ parts.push(a); });
     if(vp.ad && searchSettings.addr){ parts.push(vp.ad); addressVariants(vp.ad).forEach(function(av){ if(av!==vp.ad) parts.push(av); }); }
     kgAreaWordsFor(ev, vp).forEach(function(w){ parts.push(w); });
-    if(vp.n){ var ndw=hayDictWords(vp.n); if(ndw.length) parts.push(ndw.join(" ")); venueVariants(vp.n).forEach(function(vv){ if(vv!==vp.n) parts.push(vv); }); }
+    if(vp.n){ hayDictWords(vp.n).forEach(function(w){ parts.push(w); }); venueVariants(vp.n).forEach(function(vv){ if(vv!==vp.n) parts.push(vv); }); }
   }
-  var sfLv=shafuLevel(ev); if(sfLv>0) parts.push("社不 社不"+sfLv+" しゃふ しゃふ"+sfLv);
-  ev._hay=normSearch(parts.filter(Boolean).join(" "));
+  var sfLv=shafuLevel(ev); if(sfLv>0){ parts.push("社不"); parts.push("社不"+sfLv); parts.push("しゃふ"); parts.push("しゃふ"+sfLv); }
+  ev._hay=kgHayJoin(parts);
   return ev._hay;
 }
 /* 検索の設定「辞書の読み・略称で探す」がOFFのときは共有辞書を hay に入れない
@@ -10099,6 +10109,30 @@ function resolveQueryNameCached(raw){
   var r=resolveQueryName(raw);
   qresCache={key:key, res:r};
   return r;
+}
+/* 短い語（正規化2文字）の強い一致（2026-12-29）:「ギア」のように短い語は
+   名前の中の部分一致（オサキアユ・コザキアキ等）まで拾い、本来の公演と
+   混ざる。タイトルに含む／正式名・読み・辞書語の完全一致か先頭一致／
+   エリア・都道府県・カテゴリの完全一致を「強い一致」として前に出し、
+   残りは隠さず「その他の一致」に分ける。並びは各段の中では従来どおり */
+function kgShortQueryStrong(ev, q){
+  if(normSearch(ev.title).indexOf(q)>=0) return true;
+  var names=[ev.venue, ev.organizerName];
+  (ev._perfList||[]).forEach(function(p){ names.push(p); });
+  var vp=venueProfileFor(ev.venue);
+  if(vp){ if(vp.n) names.push(vp.n); (vp.al||[]).forEach(function(a){ names.push(a); }); }
+  for(var i=0;i<names.length;i++){
+    var nm=names[i]; if(!nm) continue;
+    var nn=normSearch(nm);
+    if(nn===q || nn.indexOf(q)===0) return true;
+    if(readingByName[nm] && normSearch(readingByName[nm]).indexOf(q)===0) return true;
+    var dw=hayDictWords(nm);
+    for(var j=0;j<dw.length;j++){ var wn=normSearch(dw[j]); if(wn===q || wn.indexOf(q)===0) return true; }
+  }
+  var tdw=hayDictWords(ev.title);
+  for(var k=0;k<tdw.length;k++){ var tn=normSearch(tdw[k]); if(tn===q || tn.indexOf(q)===0) return true; }
+  if(normSearch(ev.area)===q || normSearch(ev.prefecture)===q || normSearch(ev.category)===q) return true;
+  return false;
 }
 function searchTierOf(ev, res){
   if(res.kind==="artist") return ev._perfList.some(function(p){ return resolveArtistName(p)===res.name || normSearch(p)===normSearch(res.name); })? 0:1;
@@ -17692,6 +17726,16 @@ function renderInner(){
       var t0=[], t1=[];
       list.forEach(function(ev){ (searchTierOf(ev, qres)===0? t0:t1).push(ev); });
       if(t0.length && t1.length){ list=t0.concat(t1); searchTierInfo={kind:qres.kind, name:qres.name, field:qres.field, split:t0.length, total:list.length}; }
+    }
+    /* 短い語の強い一致を前に出す（名前解決の段分けが無いとき・日付順のときだけ。
+       選んだ並び替えや既存の絞り込みは変えない） */
+    if(!searchTierInfo && searchSettings.tier && sortMode==="dateAsc" && !/\s/.test(query.trim())){
+      var _sq=normSearch(query.trim());
+      if(_sq.length===2 && list.length>1){
+        var s0=[], s1=[];
+        list.forEach(function(ev){ (kgShortQueryStrong(ev, _sq)? s0:s1).push(ev); });
+        if(s0.length && s1.length){ list=s0.concat(s1); searchTierInfo={kind:"strong", name:query.trim(), field:"強い一致", split:s0.length, total:list.length}; }
+      }
     }
   }
   /* 検索の設定（v289）: OR内訳と類音展開。展開分は本体に混ぜず、後ろに分けて足す */
@@ -49476,8 +49520,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1359"></script>
-<script src="editor-config.js?v=1359"></script>
+<script src="account.js?v=1360"></script>
+<script src="editor-config.js?v=1360"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -49523,10 +49567,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1359"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1360"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1359"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1360"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
