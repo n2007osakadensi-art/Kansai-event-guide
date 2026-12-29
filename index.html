@@ -56,8 +56,11 @@ document.addEventListener("DOMContentLoaded",__kgApplyPwaFace);}}catch(e){}</scr
 <meta property="og:title" content="関西イベントガイド｜関西のライブ・イベント情報">
 <meta property="og:description" content="大阪・京都・兵庫・滋賀・奈良・和歌山のライブ・イベント情報を集めたガイド。アイドル、音楽、ダンス、舞台、食フェス、地域イベントなどを掲載。">
 <meta property="og:url" content="https://n2007osakadensi-art.github.io/Kansai-event-guide/">
+<meta property="og:locale" content="ja_JP">
 <meta name="twitter:card" content="summary">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"関西イベントガイド","url":"https://n2007osakadensi-art.github.io/Kansai-event-guide/","description":"関西6府県のライブ・イベント情報を公式の発表もとに掲載するガイド","inLanguage":"ja"}</script>
+<meta name="twitter:title" content="関西イベントガイド｜関西のライブ・イベント情報">
+<meta name="twitter:description" content="大阪・京都・兵庫・滋賀・奈良・和歌山のライブ・イベント情報を集めたガイド。日付・会場・出演者から探せます。">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"関西イベントガイド","url":"https://n2007osakadensi-art.github.io/Kansai-event-guide/","description":"関西6府県のライブ・イベント情報を公式の発表もとに掲載するガイド","inLanguage":"ja","potentialAction":{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://n2007osakadensi-art.github.io/Kansai-event-guide/?q={search_term_string}"},"query-input":"required name=search_term_string"}}</script>
 <!-- Leaflet・会場マップは詳細で地図を出す時だけ読み込む（v1062 軽量化 段階1） -->
 <style>
   :root{
@@ -3788,7 +3791,7 @@ document.addEventListener("DOMContentLoaded",__kgApplyPwaFace);}}catch(e){}</scr
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1380';
+  window.__kgShell='v1382';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -28798,6 +28801,23 @@ function tryDeepLink(){
       setTimeout(function(){ if(window.kgOpenEventQr) window.kgOpenEventQr(qev); }, 350);
       return;
     }
+    var qParam=p.get("q");
+    if(!id && qParam && qParam.trim() && !(location.hash && location.hash.length>1)){
+      /* 検索結果への直接リンク（2026-12-29 発見性強化）: ?q=なんば広場 の形で
+         外部サイト・SNS・検索エンジン（JSON-LD SearchAction）から検索済みの
+         一覧へ直接到達できる。画面・デザインは既存の検索そのまま。
+         パラメータは消費してURLを汚さない（再読み込みで検索が復活しない） */
+      deepLinkDone=true;
+      var uq2=new URL(location.href); uq2.searchParams.delete("q"); history.replaceState(null,"",uq2.href);
+      var qv=qParam.trim().slice(0,100);
+      window.__kgDeepLinkOpened=true;
+      if(els.searchInput) els.searchInput.value=qv;
+      query=qv; exactTarget=null;
+      if(els.clearSearch) els.clearSearch.style.display="block";
+      view="all";
+      kgScheduleSearchRender(true);
+      return;
+    }
     if(!id){ deepLinkDone=true; kgOpenHashTarget(); return; }
     var ev=allEvents.find(function(x){ return String(x.id)===String(id); });
     if(!ev){
@@ -28831,6 +28851,7 @@ function maybeOpenStartFeed(){
   if(startFeedDone) return; startFeedDone=true;
   /* 軽量版トップでは起動時フィードで覆わない（トップそのものが目的の面） */
   if(/[?&](kglite=1|kgpwa=lite)/.test(location.search||"")) return;
+  if(window.__kgDeepLinkOpened) return;
   if(!prefs || prefs.startView!=="feed") return;
   if(!prefs.onboarded && !kgAdminOn() && !kgHasLocalSession()) return;
   setTimeout(function(){
@@ -48659,7 +48680,14 @@ function kgAiTemplatePrompt(){
 }
 function kgShareProfile(kind, name){
   var label=kind==="artist"? "出演者" : kind==="venue"? "会場" : "主催者";
-  kgShareText(name+"（"+label+"）の公演一覧｜関西イベントガイド\n"+kgProfileUrl(kind, name));
+  var lines=[name+"（"+label+"）の公演一覧｜関西イベントガイド"];
+  try{
+    var up=psEventsOf(kind, name).filter(function(ev){ return !isEnded(ev); })
+      .sort(function(a,b){ if(a.date!==b.date) return a.date<b.date?-1:1; return (a.startMin==null?99999:a.startMin)-(b.startMin==null?99999:b.startMin); })[0];
+    if(up) lines.push("次回："+dateLabel(up)+(up.venue? " "+up.venue : ""));
+  }catch(e){}
+  lines.push(kgProfileUrl(kind, name));
+  kgShareText(lines.join("\n"));
 }
 (function(){
   var ov=document.getElementById("kgQrOverlay");
@@ -49734,8 +49762,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1380"></script>
-<script src="editor-config.js?v=1380"></script>
+<script src="account.js?v=1382"></script>
+<script src="editor-config.js?v=1382"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -49781,10 +49809,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1380"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1382"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1380"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1382"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
