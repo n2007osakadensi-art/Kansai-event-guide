@@ -36,7 +36,7 @@ footer a{color:#e8590c;font-weight:700}
 <body>
 <header>
 <h1>関西イベントガイド 軽量版</h1>
-<div class="sub">直近14日分だけを読み込む、超シンプルなトップです</div>
+<div class="sub" id="scopeLabel">直近14日分だけを読み込む、超シンプルなトップです</div>
 <div class="search">
 <input id="q" type="search" placeholder="公演名・会場で絞り込み" autocomplete="off">
 <a id="fullSearch" href="../index.html">全体を検索</a>
@@ -50,6 +50,8 @@ footer a{color:#e8590c;font-weight:700}
 <script>
 (function(){
 "use strict";
+/* PWA切り分けの土台（docs/pwa-split-template.md）: 他地域版・専門PWAは
+   このファイルを複製し、SHEET・取得条件・見出しを替える。本体機能は持ち込まない。 */
 var SHEET="https://docs.google.com/spreadsheets/d/1oUuy1PvoQgNa5f1HoXqMHgLUfdPW_ctVNxyHih0cNbw/gviz/tq";
 var list=document.getElementById("list"),q=document.getElementById("q"),rows=[];
 function esc(s){return String(s==null?"":s).replace(/[&<>\"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -74,10 +76,20 @@ q.addEventListener("input",function(){
   render();
   document.getElementById("fullSearch").href="../index.html"+(q.value.trim()?"?q="+encodeURIComponent(q.value.trim()):"");
 });
-/* 必要な分だけ: 今日から14日分の lite 列だけを取得する。全件は読まない。 */
-var today=new Date(),end=new Date(today.getTime()+14*864e5);
-var tq="select A,B,C,D,E,H,I,J,K,M,N where (C >= '"+dstr(today)+"' and C <= '"+dstr(end)+"') or (D >= '"+dstr(today)+"' and C <= '"+dstr(end)+"') order by C limit 600";
-var cacheKey="kg_lite_"+dstr(today);
+/* 必要な分だけ取得する。全件は読まない。範囲は期間×カテゴリ×都道府県で
+   持つ（本体の設定›読み込みと同じ形）。他地域版・専門PWAはこの範囲の
+   指定を変えるだけで作れる。?days=14&cat=アイドル&pref=大阪府 */
+var params=new URLSearchParams(location.search);
+var days=Math.min(92,Math.max(1,parseInt(params.get("days")||"14",10)||14));
+var cat=(params.get("cat")||"").replace(/'/g,""),pref=(params.get("pref")||"").replace(/'/g,"");
+var scopeText="直近"+days+"日分"+(cat?"・カテゴリ「"+cat+"」":"")+(pref?"・"+pref:"")+"だけを読み込む、超シンプルなトップです（全件ではありません）";
+document.getElementById("scopeLabel").textContent=scopeText;
+var today=new Date(),end=new Date(today.getTime()+days*864e5);
+var tq="select A,B,C,D,E,H,I,J,K,M,N where ((C >= '"+dstr(today)+"' and C <= '"+dstr(end)+"') or (D >= '"+dstr(today)+"' and C <= '"+dstr(end)+"'))"
+  +(cat?" and (K = '"+cat+"' or L contains '"+cat+"')":"")
+  +(pref?" and J = '"+pref+"'":"")
+  +" order by C limit 600";
+var cacheKey="kg_lite_"+dstr(today)+"_"+days+"_"+cat+"_"+pref;
 try{var c=JSON.parse(localStorage.getItem(cacheKey)||"null");if(c&&c.length){rows=c;render();}}catch(e){}
 fetch(SHEET+"?tqx=out:json&sheet=events_lite&headers=1&tq="+encodeURIComponent(tq))
 .then(function(r){if(!r.ok)throw new Error(r.status);return r.text();})
