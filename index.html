@@ -3799,7 +3799,7 @@ document.addEventListener("DOMContentLoaded",__kgApplyPwaFace);}}catch(e){}</scr
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1387';
+  window.__kgShell='v1394';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -4097,7 +4097,7 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
 </script>
 </head>
 <body>
-<script>(function(){ if(!/[?&]kglite=1(?:&|$)/.test(location.search||"")) return; document.body.classList.add("kg-lite"); var setBadge=function(){ try{ var d=parseInt(localStorage.getItem("kg_lite_days")||"14",10); if([7,14,30,92].indexOf(d)<0) d=14; var b=document.getElementById("siteTitleBtn"); if(b) b.setAttribute("data-kg-lite","軽量版｜この先"+d+"日"); }catch(e){} }; if(document.readyState==="loading") document.addEventListener("DOMContentLoaded", setBadge); else setBadge(); })();</script>
+<script>(function(){ if(!/[?&](kglite=1|kgpwa=lite)(?:&|$)/.test(location.search||"")) return; document.body.classList.add("kg-lite"); var setBadge=function(){ try{ var d=parseInt(localStorage.getItem("kg_lite_days")||"14",10); if([7,14,30,92].indexOf(d)<0) d=14; var b=document.getElementById("siteTitleBtn"); if(b) b.setAttribute("data-kg-lite","軽量版｜この先"+d+"日"); }catch(e){} }; if(document.readyState==="loading") document.addEventListener("DOMContentLoaded", setBadge); else setBadge(); })();</script>
 <header class="site">
   <div class="site-in">
     <h1><button type="button" id="siteTitleBtn" class="site-title-btn" aria-label="トップに戻る">関西イベントガイド<span class="trial">（シート＋Notion試作）</span></button></h1>
@@ -29034,6 +29034,8 @@ function applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite){
   }catch(e){}
   if(window.__kgBootMarkOk) window.__kgBootMarkOk();
   window.kgIdle(kgPhoneWinBootTry,1200,{key:"phone-window-boot",priority:55});
+  /* 軽量版: フォロー中の会場の期間外公演だけを裏で取り込む（2026-12-30） */
+  try{ window.kgIdle(kgLiteFollowSupplement,1800,{key:"lite-follow-supplement",priority:36}); }catch(e){}
   window.kgIdle(function(){ if(window.kgFabSync) window.kgFabSync(); },1300,{key:"fab-sync",priority:35});
 }
 function showError(err){
@@ -29417,7 +29419,21 @@ function evCachePutInner(events, lite){
    端末では、推し・お気に入り・アンケート回答・ログイン状態が毎回消えてしまう。
    対象キーは保存のたびに IndexedDB へ控えを取り、起動時に localStorage 側に
    無いものを控えから復元する（どんな端末でも安定して使えることへの対策） */
-var MIRROR_KEYS=["kg_trial_fav_events_v1","kg_trial_plan_v1","kg_trial_plans_v1","kg_trial_fav_performers_v1","kg_trial_lists_v1","kg_trial_prefs_v1","kg_trial_learn_v1","kg_trial_show_ended","kg_filter_profiles_v1","kg_member_session_v2","kg_member_selected_v2","kg_member_selected_v1","kg_member_code_v1","kg_account_selected_user_v1","kg_admin_mode_v1","kg_admin_hash_v1","kg_guest_mode_v1"];
+/* ローカル保存の二重化（IndexedDBミラー）: 端末の容量不足やブラウザの
+   自動消去で localStorage が消えても、自分のデータ（印・フォロー・メモ・
+   推し活ログなど）を控えから復元する。控えはJSONとして妥当な値だけ
+   書き戻す（壊れた保存で復元ループを起こさないため） */
+var MIRROR_KEYS=["kg_trial_fav_events_v1","kg_trial_plan_v1","kg_trial_plans_v1","kg_trial_fav_performers_v1","kg_trial_lists_v1","kg_trial_prefs_v1","kg_trial_learn_v1","kg_trial_show_ended","kg_filter_profiles_v1","kg_member_session_v2","kg_member_selected_v2","kg_member_selected_v1","kg_member_code_v1","kg_account_selected_user_v1","kg_admin_mode_v1","kg_admin_hash_v1","kg_guest_mode_v1",
+/* メモ・印・フォロー・推し活ログなどの個人データ（Kota 2026-12-30:
+   全てのメモ項目を保存の対象にする）。容量は各数KB〜数百KBの想定。
+   通信で再取得できるもの（イベント控え kg_slim_events_v1 等）は対象外 */
+"kg_trial_memos_v1","kg_trial_saved_words_v1","kg_trial_follows_v1","kg_trial_calendars_v1","kg_trial_calendars_deleted_v1","kg_trial_heat_v1","kg_trial_interest_events_v1","kg_trial_want_events_v1","kg_trial_siglog_v1","kg_eventlog_v1","kg_oshicalc_v1","kg_frames_v1","kg_ttf_v1","kg_plan_parts_v1","kg_plan_ver_v1",
+"kg_mytt_v1","kg_mytt_venuepins_v1","kg_mytt_evorder_v1","kg_mytt_uihide_v1","kg_mytt_ver_v1",
+"kg_lp_event_prefs_v1","kg_tl_likes_v1","kg_tl_past_v1","kg_tlme_menu_v1","kg_trial_my_tags_v1","kg_trial_pending_tags_v1","kg_trial_sort_mode","kg_trial_pending_events_v1","kg_trial_pending_deleted_v1","kg_trial_pending_resolved_v1","kg_trial_pending_sync_v1",
+"kg_search_history_v1","kg_search_settings_v1","kg_my_aliases_v1","kg_snippets_v1","kg_scratchpad_v1","kg_daycheck_v1","kg_rireki_v1","kg_sched_ver_v1","kg_stamp_ovr_v1","kg_stamp_pending_v1","kg_stamp_ui_open_v1","kg_prefs_presets_v1","kg_skins_v1","kg_ui_state_v1","kg_me_note_open_v1","kg_trial_meta_open_v1",
+/* チェック管理・掲載キュー・編集下書き・閲覧記録・プロフィール帳など（Kota 2026-12-30:
+   全てのメモ項目を対象）。ローカルでJSONでない生文字列キーは復元対象にしない */
+"kg_chklist_v1","kg_chklist_ui_v1","kg_chklist_import_v1","kg_chklist_imports_v1","kg_chklist_deleted_v1","kg_check_note_history_v1","kg_intake_queue_v1","kg_editor_draft_v1","kg_editor_drafts_v2","kg_viewcnt_v1","kg_mytt_pins_v1","kg_prefs_meta_v1","kg_profile_v1"];
 var MIRROR_PREFIXES=["kg_account_pending_v1_"];
 var MIRROR_IDB_KEY="local-mirror-v1";
 var mirrorRestoring=false, mirrorTimer=null;
@@ -29462,7 +29478,11 @@ function restoreLocalMirror(){
     try{
       Object.keys(snap).forEach(function(k){
         if(!mirrorKeyWanted(k)) return;
-        if(localStorage.getItem(k)==null && typeof snap[k]==="string") localStorage.setItem(k, snap[k]);
+        if(localStorage.getItem(k)!=null || typeof snap[k]!=="string") return;
+        /* JSONとして壊れた控えは復元しない（パース不能な値で毎回復元→
+           起動が壊れる循環を断つ） */
+        try{ JSON.parse(snap[k]); }catch(e){ return; }
+        localStorage.setItem(k, snap[k]);
       });
     }catch(e){}
     mirrorRestoring=false;
@@ -29470,6 +29490,16 @@ function restoreLocalMirror(){
 }
 function resyncLocalState(){
   favEvents=loadSet(LS_FAV); favPerfs=loadSet(LS_OSHI); loadPlans();
+  /* ミラー復元が後から終わったとき、メモリ上の個人データも読み直す
+     （復元前にパース済みの空状態が残らないように）。LS_* は各読み込み
+     部品と同じ形の検証をかけ直す（2026-12-30） */
+  try{ wantEvents=loadSet(LS_WANT); intEvents=loadSet(LS_INT); }catch(e){}
+  try{ var _hm=JSON.parse(localStorage.getItem(LS_HEAT)||"{}"); heatMap=(_hm && typeof _hm==="object" && !Array.isArray(_hm))? _hm : {}; }catch(e){}
+  try{ var _mm=JSON.parse(localStorage.getItem(LS_MEMOS)||"{}"); memos=(_mm && typeof _mm==="object" && !Array.isArray(_mm))? _mm : {}; }catch(e){}
+  try{ var _sg=JSON.parse(localStorage.getItem(LS_SIGLOG)||"[]"); siglog=Array.isArray(_sg)? _sg : []; }catch(e){}
+  try{ follows=loadFollows(); }catch(e){}
+  try{ var _sw=JSON.parse(localStorage.getItem(LS_WORDS)||"[]"); savedWords=(Array.isArray(_sw)? _sw.filter(function(x){ return x && x.w; }).map(function(x){ return {w:String(x.w), on:x.on!==false}; }) : []); kgSavedWordNormCache={key:null,norms:[]}; }catch(e){}
+  try{ var _mc=JSON.parse(localStorage.getItem(LS_MYCALS)||"[]"); myCalendars=(Array.isArray(_mc)? _mc.filter(function(c){ return c && c.id && c.name; }) : []); }catch(e){}
   myLists=loadMyLists();
   prefs=loadPrefs(); prefsBase=prefsClone(prefs); learn=loadLearn();
   try{ showEnded=localStorage.getItem("kg_trial_show_ended")==="1"; }catch(e){}
@@ -29821,8 +29851,12 @@ function kgStageOf(ev,r){
 var KG_LOAD_MODES=[["latest","常に最新（全件）","直近→3ヶ月→アーカイブの順に全件を読み込みます。今まで通りです"],["near","直近だけ先に","約2週間分だけを読み込みます。残りは再読み込みボタンで取得できます"],["upcoming","開催予定だけ","3ヶ月先までを読み込み、アーカイブ（終了分・3ヶ月超）は必要時に再読み込みで取得します"],["category","特定カテゴリだけ","選んだカテゴリの公演だけを読み込みます"]];
 /* 軽量版PWA（2026-12-29 Kota指示）: 別表示を作らず本体そのものを
    kglite=1 で開く。詳細・絞り込み（こだわり条件含む）・ランチャー・設定は
-   本体と同一で、違うのは読み込む期間（kg_lite_days）だけ。 */
-function kgLiteMode(){ try{ return /[?&]kglite=1(?:&|$)/.test(location.search||""); }catch(e){ return false; } }
+   本体と同一で、違うのは読み込む期間（kg_lite_days）だけ。
+   kgpwa=lite 単独（保存・インストール時のURLに kglite が付いていない
+   ホーム画面追加など）でも軽量版として扱う。これを外すと、
+   インストール直後だけ軽量に見えて、次回起動から通常のトップに
+   巻き戻って見える（Kota 2026-12-30「戻される感覚」） */
+function kgLiteMode(){ try{ return /[?&](kglite=1|kgpwa=lite)(?:&|$)/.test(location.search||""); }catch(e){ return false; } }
 function kgLiteDays(){ try{ var d=parseInt(localStorage.getItem("kg_lite_days")||"14",10); return [7,14,30,92].indexOf(d)>=0? d : 14; }catch(e){ return 14; } }
 function kgLiteFilter(events){
   if(!kgLiteMode() || !Array.isArray(events)) return events;
@@ -29832,6 +29866,74 @@ function kgLiteFilter(events){
     var d=String(ev.date).slice(0,10), e=String(ev.dateEnd||ev.date).slice(0,10);
     return d<=r.e1 && e>=r.today;
   });
+}
+/* 軽量版のフォロー欠落対策（2026-12-30 Kota報告）: 軽量版は読み込む期間の
+   外の公演を端末に持たないため、フォローした会場の来月以降の公演が
+   タイムラインの「フォロー中」から消え、機能が死んでいるように見えた。
+   フォローしている会場の公演だけは期間の外でも追加で取り込む
+   （別の公演は増やさない＝軽さの約束は守る。主催者・推し・保存ワードは
+   events_lite に列がないため対象外） */
+var kgLiteFollowDone=false;
+/* 軽量版で追加取得した会場フォローの期間外公演（2026-12-30）。
+   段階取得の控え（kgStageData）へは混ぜず、表示のときだけ重ねる。
+   こうしないと次回の段階再構築で期間外の公演が消え、
+   せっかく補完したフォロー中イベントがまた欠ける */
+var kgLiteSupp=[];
+function kgLiteFollowSupplement(){
+  try{
+    if(!kgLiteMode()) return;
+    if(kgLiteFollowDone) return;
+    var vs=null; try{ vs=(typeof follows!=="undefined"&&follows&&follows.venues)||[]; }catch(e){ vs=null; }
+    if(!vs) vs=[];
+    /* 引用符を含む会場名は絞り込みに使えない（gvizのエスケープ不能のため） */
+    var nv=[]; vs.forEach(function(v){ v=String(v||"").trim(); if(!v || /'/.test(v)) return; nv.push(v); });
+    if(!nv.length){ kgLiteFollowDone=true; return; }
+    kgLiteFollowDone=true;
+    if(typeof kgFetchTq!=="function" || typeof kgStageRanges!=="function" || typeof todayStr!=="function") return;
+    var r=kgStageRanges(typeof todayStr==="function"? todayStr() : undefined);
+    var ors=nv.map(function(v){ return "H = '"+v+"'"; }).join(" or ");
+    var today=todayStr();
+    /* 期間の外かつ3ヶ月先までの開催予定のみ。終了分は足さない */
+    var q="select * where ("+ors+") and C > '"+r.e1+"' and C <= '"+r.e2+"' and (D is null or D = '' or D >= '"+today+"') order by C asc limit 300";
+    kgFetchTq("events_lite", q, function(rows){
+      if(!rows || !rows.length) return;
+      try{
+        var known={};
+        (lastSheetEvents||allEvents||[]).forEach(function(ev){ if(ev&&ev.id!=null) known[String(ev.id)]=1; });
+        var extra=[];
+        rows.forEach(function(ev){ if(!ev||ev.id==null) return; var k=String(ev.id); if(known[k]) return; known[k]=1; extra.push(ev); });
+        if(!extra.length) return;
+        try{
+          var suppSeen={}; (kgLiteSupp||[]).forEach(function(ev){ if(ev&&ev.id!=null) suppSeen[String(ev.id)]=1; });
+          kgLiteSupp = (kgLiteSupp||[]).concat(extra.filter(function(ev){ var k=String(ev.id); if(suppSeen[k]) return false; suppSeen[k]=1; return true; }));
+        }catch(e3){ kgLiteSupp = extra; }
+        var merged=(lastSheetEvents||[]).concat(extra);
+        lastSheetEvents=merged; window.__kgLastSheetEvents=merged;
+        allEvents=kgWithProvisionals(mergePendingEvents(merged));
+        try{ allEvents.forEach(function(ev){ if(ev && ev.timeLabel) ev.timeLabel=kgDisplayTimeLabel_(ev.timeLabel); }); }catch(e){}
+        try{ applyPopularity(); }catch(e){}
+        try{ attachVenueSupp(); }catch(e){}
+        if(els.totalCount){ try{ var up=allEvents.filter(function(ev){ return !isEnded(ev); }).length; els.totalCount.innerHTML=kgStageCountHTML(allEvents.length, up); }catch(e){} }
+        render();
+        /* 開いているタイムライン（フォロー中）を新しい件数で組み直す */
+        try{
+          if(typeof tlState!=="undefined" && tlState.open){
+            var curId=(tlState.items[tlState.idx]||{}).id;
+            tlState.items=buildTimelineItems();
+            tlState._srcLen=allEvents.length;
+            if(curId!=null){ var ni=tlState.items.findIndex(function(x){ return String(x.id)===String(curId); }); if(ni>=0) tlState.idx=ni; }
+            tlState._sig=null;
+            if(typeof renderTlMe==="function") renderTlMe();
+            if(prefs.tlMode==="feed"){ var tf=tlEl("tlFeed"); var st=tf?tf.scrollTop:0; tlRenderFeed(); if(tf) tf.scrollTop=st; }
+            else if(typeof tlShow==="function"){
+              if(tlState.idx>=tlState.items.length) tlState.idx=Math.max(0,tlState.items.length-1);
+              tlShow(tlState.idx);
+            }
+          }
+        }catch(e){}
+      }catch(e){}
+    }, function(){ /* 取得失敗でも表示は軽量版のまま続行 */ });
+  }catch(e){ /* 追加取得は本体の表示を止めない */ }
 }
 function kgLoadModePref(){
   if(kgLiteMode()) return "near";
@@ -30010,7 +30112,20 @@ function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
     try{
       var union=kgStageUnion();
       if(!union.length) return false;
-      detailsState=kgStageState.complete?"merged":"pending";
+      /* 範囲を絞った方式では、選んだ範囲の段階と詳細がそろった時点で
+         詳細結合済み（merged）として扱う。全件の complete 判定だけにすると
+         軽量版・直近だけ方式の端末では永久に pending のままとなり、
+         タイムラインの関門が開かず「出演者情報を読み込み中です」から
+         進めなかった（2026-12-30） */
+      var scopeDone = scopedLoad && wantStages.every(function(st){ return !!kgStageState.done[st]; });
+      detailsState = (kgStageState.complete || scopeDone) ? "merged" : "pending";
+      try{
+        if(kgLiteSupp && kgLiteSupp.length){
+          var seen={}; union.forEach(function(ev){ if(ev&&ev.id!=null) seen[String(ev.id)]=1; });
+          var add=kgLiteSupp.filter(function(ev){ return ev&&ev.id!=null && !seen[String(ev.id)]; });
+          if(add.length) union=union.concat(add);
+        }
+      }catch(e2){}
       return applyDataSafe(union);
     }catch(e){ return false; }
   }
@@ -38768,6 +38883,12 @@ function tlStateBlock(kind){
   if(tlScopePreset==="follow"){
     var fc=favPerfs.size+follows.venues.length+follows.organizers.length+savedWords.length;
     if(!fc) return '<div class="tl-state"><h3>フォロー中のイベントはまだありません</h3><p>出演者・会場・主催者をフォローすると、その公演がここに流れてきます。</p></div>';
+    if(typeof kgLiteMode==="function" && kgLiteMode()){
+      /* 軽量版は読み込む期間の外の公演を端末に持たない。空に見えるのは
+         故障ではなく軽量版の仕様（2026-12-30 Kota報告「フォローが死んでいる」）。
+         次にとるべき手をその場で示す */
+      return '<div class="tl-state"><h3>フォロー中の公演はまだありません</h3><p>軽量版が読み込むのは「この先'+kgLiteDays()+'日」の公演のため、期間を超えるフォロー先の公演はここに流れません。会場のフォローは期間外の公演も裏で取り込みを試みますが、それでも出てこない場合は、設定 › 読み込み › 「軽量版で読み込む期間」を延ばすか、全件の表示では通常のトップページを開いてください。</p></div>';
+    }
     return '<div class="tl-state"><h3>フォロー中のイベントはまだありません</h3><p>フォローした相手の開催予定のイベントは、まだ掲載されていません。新しい公演が載ると、ここに流れてきます。</p></div>';
   }
   return '<div class="tl-state"><h3>この範囲のイベントはまだありません</h3><p>範囲を切り替えるか、印を付けたイベントが増えると、ここに表示されます。</p></div>';
@@ -49793,8 +49914,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1387"></script>
-<script src="editor-config.js?v=1387"></script>
+<script src="account.js?v=1394"></script>
+<script src="editor-config.js?v=1394"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -49840,13 +49961,13 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1387"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1394"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1387"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1394"); });
   };
   window.kgLoadDeviceTransfer=function(){
-    return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1063"); });
+    return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1390"); });
   };
   window.kgLoadMap=function(withLeaflet){
     var circuit=lazy("circuitMap","lazyMap",function(){ return loadScript("./assets/kg-circuit-map.js?v=1063"); });

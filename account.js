@@ -915,7 +915,7 @@
      Google=主軸はシートの g:{uidハッシュ} 行、保険は users/{uid}/userdata/main。
      取り込みは原則「統合」（和集合）で、端末のデータを勝手に消さない。
      反映は localStorage へ書いて1回だけ再読込 */
-  var UD_KEYS={want:'kg_trial_want_events_v1',interest:'kg_trial_interest_events_v1',lists:'kg_trial_lists_v1',follows:'kg_trial_follows_v1',prefs:'kg_trial_prefs_v1',prefsMeta:'kg_prefs_meta_v1',profiles:'kg_filter_profiles_v1',learned:'kg_trial_learn_v1',showEnded:'kg_trial_show_ended',plans:'kg_trial_plans_v1',plan:'kg_trial_plan_v1',cals:'kg_trial_calendars_v1',calsDeleted:'kg_trial_calendars_deleted_v1',words:'kg_trial_saved_words_v1',heat:'kg_trial_heat_v1',memos:'kg_trial_memos_v1',siglog:'kg_trial_siglog_v1',ssettings:'kg_search_settings_v1',aliases:'kg_my_aliases_v1',snippets:'kg_snippets_v1',mytt:'kg_mytt_v1',myttpins:'kg_mytt_pins_v1',ttf:'kg_ttf_v1',views:'kg_viewcnt_v1',logs:'kg_eventlog_v1',chklist:'kg_chklist_v1',chkimports:'kg_chklist_imports_v1',chkdeleted:'kg_chklist_deleted_v1',intakeq:'kg_intake_queue_v1',chkhist:'kg_check_note_history_v1'};
+  var UD_KEYS={want:'kg_trial_want_events_v1',interest:'kg_trial_interest_events_v1',lists:'kg_trial_lists_v1',follows:'kg_trial_follows_v1',prefs:'kg_trial_prefs_v1',prefsMeta:'kg_prefs_meta_v1',profiles:'kg_filter_profiles_v1',learned:'kg_trial_learn_v1',showEnded:'kg_trial_show_ended',plans:'kg_trial_plans_v1',plan:'kg_trial_plan_v1',cals:'kg_trial_calendars_v1',calsDeleted:'kg_trial_calendars_deleted_v1',words:'kg_trial_saved_words_v1',heat:'kg_trial_heat_v1',memos:'kg_trial_memos_v1',siglog:'kg_trial_siglog_v1',ssettings:'kg_search_settings_v1',aliases:'kg_my_aliases_v1',snippets:'kg_snippets_v1',mytt:'kg_mytt_v1',myttpins:'kg_mytt_pins_v1',ttf:'kg_ttf_v1',oshicalc:'kg_oshicalc_v1',frames:'kg_frames_v1',views:'kg_viewcnt_v1',logs:'kg_eventlog_v1',chklist:'kg_chklist_v1',chkimports:'kg_chklist_imports_v1',chkdeleted:'kg_chklist_deleted_v1',intakeq:'kg_intake_queue_v1',chkhist:'kg_check_note_history_v1'};
 
   /* 端末ローカル設定のクラウド控え（v588、Kota指摘「ログアウトするとドックなどの設定が戻る」）:
      ドック・上部タブ・画像デザイン・マイTTの表示状態など、従来は同期対象外だった
@@ -1034,6 +1034,8 @@
       mytt:udArr(udParse(UD_KEYS.mytt,[])),
       myttpins:udArr(udParse(UD_KEYS.myttpins,[])),
       ttf:udArr(udParse(UD_KEYS.ttf,[])),
+      oshicalc:udParse(UD_KEYS.oshicalc,{}),
+      frames:udArr(udParse(UD_KEYS.frames,[])),
       views:udParse(UD_KEYS.views,{}),
       logs:udParse(UD_KEYS.logs,{}),
       chklist:udArr(udParse(UD_KEYS.chklist,[])),
@@ -1260,6 +1262,27 @@
     [local.siglog, cloud.siglog].forEach(function(arr){ (arr||[]).forEach(function(e){ if(!e || !e.k) return; var key=e.k+"|"+e.id+"|"+e.at; if(slSeen[key]) return; slSeen[key]=1; sl.push({k:e.k, id:String(e.id), v:e.v, at:e.at||0}); }); });
     sl.sort(function(a,b){ return a.at-b.at; });
     out.siglog=sl.slice(-400);
+    /* 推し活電卓の単価（2026-12-30）: 項目ごとにクラウド側を優先して取る。
+       端末のみの項目は端末側を残す */
+    var ocL=(local.oshicalc && typeof local.oshicalc==='object')? local.oshicalc : {}, ocC=(cloud.oshicalc && typeof cloud.oshicalc==='object')? cloud.oshicalc : {}, ocOut={};
+    ['cheki','frame','trans','drink'].forEach(function(k){
+      var v=(k in ocC)? Number(ocC[k]) : ((k in ocL)? Number(ocL[k]) : NaN);
+      if(Number.isFinite(v) && v>=0 && v<1e9) ocOut[k]=Math.floor(v);
+    });
+    out.oshicalc=ocOut;
+    /* 撮影会の枠（2026-12-30 全てのメモ項目を同期対象に）: fid 単位で和集合。
+       同じ fid は後勝ち（クラウド側を優先）。上限1万件 */
+    var frSeen={}, frOut=[], frL=local.frames||[], frC=cloud.frames||[];
+    frL.concat(frC).forEach(function(f){
+      if(!f || typeof f!=='object') return;
+      var k=String(f.fid||''); if(!k) return;
+      if(frSeen[k]){
+        for(var i=0;i<frOut.length;i++){ if(String(frOut[i].fid)===k){ frOut[i]=f; break; } }
+        return;
+      }
+      frSeen[k]=1; frOut.push(f);
+    });
+    out.frames=frOut.slice(0,10000);
     /* 検索の設定（v289）: 端末側を優先し、無ければクラウド側 */
     out.ssettings=(local.ssettings && typeof local.ssettings==='object')? udClone(local.ssettings) : ((cloud.ssettings && typeof cloud.ssettings==='object')? udClone(cloud.ssettings) : null);
     /* 自分の読み・略称（v289）: 名前ごとに和集合（消さない） */
@@ -1403,6 +1426,8 @@
       if(Array.isArray(d.mytt)) safeSet(UD_KEYS.mytt, JSON.stringify(d.mytt));
       if(Array.isArray(d.myttpins)) safeSet(UD_KEYS.myttpins, JSON.stringify(d.myttpins));
       if(Array.isArray(d.ttf)) safeSet(UD_KEYS.ttf, JSON.stringify(d.ttf));
+      if(d.oshicalc && typeof d.oshicalc==='object' && !Array.isArray(d.oshicalc)) safeSet(UD_KEYS.oshicalc, JSON.stringify(d.oshicalc));
+      if(Array.isArray(d.frames)) safeSet(UD_KEYS.frames, JSON.stringify(d.frames));
       if(d.views && typeof d.views==='object') safeSet(UD_KEYS.views, JSON.stringify(d.views));
       if(d.logs && typeof d.logs==='object') safeSet(UD_KEYS.logs, JSON.stringify(d.logs));
       if(Array.isArray(d.chklist)) safeSet(UD_KEYS.chklist, JSON.stringify(d.chklist));

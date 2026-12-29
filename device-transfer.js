@@ -18,6 +18,20 @@
     follows:'kg_trial_follows_v1',
     performers:'kg_trial_fav_performers_v1',
     calendars:'kg_trial_calendars_v1',
+    memos:'kg_trial_memos_v1',
+    logs:'kg_eventlog_v1',
+    heat:'kg_trial_heat_v1',
+    siglog:'kg_trial_siglog_v1',
+    frames:'kg_frames_v1',
+    oshicalc:'kg_oshicalc_v1',
+    ttf:'kg_ttf_v1',
+    planParts:'kg_plan_parts_v1',
+    chklist:'kg_chklist_v1',
+    chkimports:'kg_chklist_imports_v1',
+    chkdeleted:'kg_chklist_deleted_v1',
+    intakeq:'kg_intake_queue_v1',
+    chkhist:'kg_check_note_history_v1',
+    viewcnt:'kg_viewcnt_v1',
     words:'kg_trial_saved_words_v1',
     profiles:'kg_filter_profiles_v1',
     preferences:'kg_trial_prefs_v1',
@@ -137,6 +151,170 @@
     });
     return out;
   }
+  function safeMemos(v){
+    if(v==null) return {};
+    if(typeof v!=='object'||Array.isArray(v)) throw new Error('メモの形式が正しくありません。');
+    var keys=Object.keys(v);
+    if(keys.length>5000) throw new Error('メモの件数が上限を超えています。');
+    var out=Object.create(null);
+    keys.forEach(function(k){
+      if(k==='__proto__'||k==='constructor'||k==='prototype'||k.length>300) return;
+      var m=v[k];
+      if(!m || typeof m!=='object' || typeof m.t!=='string') return;
+      out[k]={t:m.t.slice(0,2000), at:Number(m.at)||0};
+    });
+    return out;
+  }
+  function safeLogs(v){
+    if(v==null) return {};
+    if(typeof v!=='object'||Array.isArray(v)) throw new Error('推し活ログの形式が正しくありません。');
+    var keys=Object.keys(v);
+    if(keys.length>5000) throw new Error('推し活ログの件数が上限を超えています。');
+    var out=Object.create(null);
+    var strArr=function(a,cap){ if(!Array.isArray(a)) return []; return a.filter(function(x){ return typeof x==='string'&&x.length<=300; }).slice(0,cap); };
+    keys.forEach(function(k){
+      if(k==='__proto__'||k==='constructor'||k==='prototype'||k.length>300) return;
+      var o=v[k]; if(!o || typeof o!=='object') return;
+      var w=Math.floor(Number(o.w)||0); if(w<0)w=0; if(w>5)w=5;
+      var row={w:w, seen:strArr(o.seen,200), goods:strArr(o.goods,200), cheki:{}, u:Number(o.u)||0};
+      if(o.cheki && typeof o.cheki==='object' && !Array.isArray(o.cheki)){
+        Object.keys(o.cheki).forEach(function(n){
+          if(n==='__proto__'||n==='constructor'||n==='prototype'||n.length>100) return;
+          var c=Math.floor(Number(o.cheki[n])); if(!Number.isFinite(c)||c<=0) return;
+          row.cheki[n]=Math.min(999,c);
+        });
+      }
+      out[k]=row;
+    });
+    return out;
+  }
+  function safeHeat(v){
+    if(v==null) return {};
+    if(typeof v!=='object'||Array.isArray(v)) throw new Error('気持ちの度合いの形式が正しくありません。');
+    var keys=Object.keys(v);
+    if(keys.length>20000) throw new Error('気持ちの度合いが多すぎます。');
+    var out=Object.create(null);
+    keys.forEach(function(k){
+      if(k==='__proto__'||k==='constructor'||k==='prototype'||k.length>300) return;
+      var n=Math.floor(Number(v[k]));
+      if(!Number.isFinite(n)||n<1||n>5) return;
+      out[k]=n;
+    });
+    return out;
+  }
+  function safeCountMap(v){
+    if(v==null) return {};
+    if(typeof v!=='object'||Array.isArray(v)) throw new Error('閲覧記録の形式が正しくありません。');
+    var keys=Object.keys(v);
+    if(keys.length>20000) throw new Error('閲覧記録が多すぎます。');
+    var out=Object.create(null);
+    keys.forEach(function(k){
+      if(k==='__proto__'||k==='constructor'||k==='prototype'||k.length>300) return;
+      var n=Math.floor(Number(v[k]));
+      if(!Number.isFinite(n)||n<0) return;
+      out[k]=Math.min(n,1e9);
+    });
+    return out;
+  }
+  function safeChklist(v){
+    if(v==null) return [];
+    if(!Array.isArray(v)) throw new Error('チェックリストの形式が正しくありません。');
+    var str=function(s,cap){ return (s==null?'':String(s)).slice(0,cap); };
+    var out=[];
+    v.slice(0,20000).forEach(function(row){
+      if(!row||typeof row!=='object') return;
+      var title=str(row.title,300); if(!title) return;
+      var defects={};
+      if(row.defects && typeof row.defects==='object' && !Array.isArray(row.defects)){
+        Object.keys(row.defects).slice(0,20).forEach(function(k){
+          if(k==='__proto__'||k==='constructor'||k==='prototype'||k.length>60) return;
+          defects[k]=str(row.defects[k],2000);
+        });
+      }
+      out.push({date:str(row.date,10), time:str(row.time,5), title:title, venue:str(row.venue,300), cat:str(row.cat,60),
+                done:!!row.done, doneManual:!!row.doneManual, memo:str(row.memo,2000),
+                defects:defects, defectsManual:!!row.defectsManual, eventId:str(row.eventId,60)});
+    });
+    return out;
+  }
+  function safeChkimports(v){
+    if(v==null) return [];
+    if(!Array.isArray(v)) throw new Error('チェック取り込みの形式が正しくありません。');
+    var str=function(s,cap){ return (s==null?'':String(s)).slice(0,cap); };
+    var out=[];
+    v.slice(0,500).forEach(function(row){
+      if(!row||typeof row!=='object') return;
+      var rec={from:str(row.from,10), to:str(row.to,10)};
+      if(row.calId) rec.calId=str(row.calId,60);
+      else if(row.venue) rec.venue=str(row.venue,300);
+      else if(row.cat) rec.cat=str(row.cat,60);
+      out.push(rec);
+    });
+    return out;
+  }
+  function safeIntakeq(v){
+    if(v==null) return {};
+    if(typeof v!=='object'||Array.isArray(v)) throw new Error('掲載キューの形式が正しくありません。');
+    var keys=Object.keys(v);
+    if(keys.length>5000) throw new Error('掲載キューが多すぎます。');
+    var out=Object.create(null);
+    keys.forEach(function(k){
+      if(k==='__proto__'||k==='constructor'||k==='prototype'||k.length>60) return;
+      var it=v[k]; if(!it||typeof it!=='object') return;
+      var url=String(it.url||'').slice(0,1000), note=String(it.note||'').slice(0,2000);
+      if(!url && !note) return;
+      out[k]={id:String(it.id||k).slice(0,60), url:url, kind:String(it.kind||'').slice(0,30), note:note,
+              status:String(it.status||'inbox').slice(0,20),
+              createdAt:Number(it.createdAt)||0, updatedAt:Number(it.updatedAt)||0};
+    });
+    return out;
+  }
+  function safeChkhist(v){
+    if(v==null) return [];
+    if(!Array.isArray(v)) throw new Error('メモ履歴の形式が正しくありません。');
+    var out=[];
+    v.slice(-500).forEach(function(e){
+      if(!e||typeof e!=='object') return;
+      var kind=String(e.kind||'').slice(0,40), name=String(e.name||'').slice(0,300), note=typeof e.note==='string'?e.note.slice(0,2000):'';
+      if(!kind||!name||!note) return;
+      out.push({kind:kind, name:name, note:note, at:Number(e.at)||0});
+    });
+    return out;
+  }
+  function safeSiglog(v){
+    if(v==null) return [];
+    if(!Array.isArray(v)) throw new Error('シグナル履歴の形式が正しくありません。');
+    var out=[];
+    v.slice(-400).forEach(function(r){
+      if(!r||typeof r!=='object'||Array.isArray(r)) return;
+      var k=String(r.k||'').slice(0,40), id=String(r.id||'').slice(0,300), vv=Number(r.v)||0, at=Number(r.at)||0;
+      if(!k) return;
+      out.push({k:k, id:id, v:vv, at:at});
+    });
+    return out;
+  }
+  function safeFrames(v){
+    if(v==null) return [];
+    if(!Array.isArray(v)) throw new Error('撮影会の枠の形式が正しくありません。');
+    var out=[];
+    v.slice(0,10000).forEach(function(f){
+      if(!f||typeof f!=='object') return;
+      var fid=String(f.fid||'').slice(0,60); if(!fid) return;
+      out.push({fid:fid, evId:String(f.evId||'').slice(0,60), date:String(f.date||'').slice(0,10), title:String(f.title||'').slice(0,120), venue:String(f.venue||'').slice(0,120), model:String(f.model||'').slice(0,60), part:String(f.part||'').slice(0,60), memo:String(f.memo||'').slice(0,500)});
+    });
+    return out;
+  }
+  function safeOshicalc(v){
+    if(v==null) return {};
+    if(typeof v!=='object'||Array.isArray(v)) throw new Error('推し活電卓の形式が正しくありません。');
+    var out={};
+    ['cheki','frame','trans','drink'].forEach(function(k){
+      if(!(k in v)) return;
+      var n=Math.floor(Number(v[k]));
+      if(Number.isFinite(n)&&n>=0&&n<1e9) out[k]=n;
+    });
+    return out;
+  }
   function safeFollows(v){
     if(!v||typeof v!=='object'||Array.isArray(v)) return {venues:[],organizers:[]};
     return { venues:stringArray(v.venues||[],'フォロー中の会場',5000), organizers:stringArray(v.organizers||[],'フォロー中の主催',5000) };
@@ -160,6 +338,20 @@
       plan:stringArray(parseStored(KEYS.plan,[]),'回しプラン（単一）',50000),
       plans:safePlansObj(parseStored(KEYS.plans,null)),
       calendars:safeCals(parseStored(KEYS.calendars,[])),
+      memos:safeMemos(parseStored(KEYS.memos,{})),
+      logs:safeLogs(parseStored(KEYS.logs,{})),
+      heat:safeHeat(parseStored(KEYS.heat,{})),
+      siglog:safeSiglog(parseStored(KEYS.siglog,[])),
+      frames:safeFrames(parseStored(KEYS.frames,[])),
+      oshicalc:safeOshicalc(parseStored(KEYS.oshicalc,null)),
+      ttf:stringArray(parseStored(KEYS.ttf,[]),'タイムテーブルフォロー',50000),
+      planParts:stringArray(parseStored(KEYS.planParts,[]),'回しプランの取り込み',50000),
+      chklist:safeChklist(parseStored(KEYS.chklist,[])),
+      chkimports:safeChkimports(parseStored(KEYS.chkimports,[])),
+      chkdeleted:stringArray(parseStored(KEYS.chkdeleted,[]),'チェックの削除記録',2000),
+      intakeq:safeIntakeq(parseStored(KEYS.intakeq,{})),
+      chkhist:safeChkhist(parseStored(KEYS.chkhist,[])),
+      viewcnt:safeCountMap(parseStored(KEYS.viewcnt,{})),
       words:safeWords(parseStored(KEYS.words,[]))
     };
   }
@@ -186,6 +378,20 @@
       plan:Array.isArray(d.plan)?stringArray(d.plan,'回しプラン（単一）',50000):[],
       plans:(d.plans&&typeof d.plans==='object')?safePlansObj(d.plans):{patterns:[],active:null},
       calendars:Array.isArray(d.calendars)?safeCals(d.calendars):[],
+      memos:(d.memos&&typeof d.memos==='object'&&!Array.isArray(d.memos))?safeMemos(d.memos):{},
+      logs:(d.logs&&typeof d.logs==='object'&&!Array.isArray(d.logs))?safeLogs(d.logs):{},
+      heat:(d.heat&&typeof d.heat==='object'&&!Array.isArray(d.heat))?safeHeat(d.heat):{},
+      siglog:Array.isArray(d.siglog)?safeSiglog(d.siglog):[],
+      frames:Array.isArray(d.frames)?safeFrames(d.frames):[],
+      oshicalc:(d.oshicalc&&typeof d.oshicalc==='object'&&!Array.isArray(d.oshicalc))?safeOshicalc(d.oshicalc):{},
+      ttf:Array.isArray(d.ttf)?stringArray(d.ttf,'タイムテーブルフォロー',50000):[],
+      planParts:Array.isArray(d.planParts)?stringArray(d.planParts,'回しプランの取り込み',50000):[],
+      chklist:Array.isArray(d.chklist)?safeChklist(d.chklist):[],
+      chkimports:Array.isArray(d.chkimports)?safeChkimports(d.chkimports):[],
+      chkdeleted:Array.isArray(d.chkdeleted)?stringArray(d.chkdeleted,'チェックの削除記録',2000):[],
+      intakeq:(d.intakeq&&typeof d.intakeq==='object'&&!Array.isArray(d.intakeq))?safeIntakeq(d.intakeq):{},
+      chkhist:Array.isArray(d.chkhist)?safeChkhist(d.chkhist):[],
+      viewcnt:(d.viewcnt&&typeof d.viewcnt==='object'&&!Array.isArray(d.viewcnt))?safeCountMap(d.viewcnt):{},
       words:Array.isArray(d.words)?safeWords(d.words):[]
     };
   }
@@ -257,6 +463,91 @@
     });
     return out.slice(0,50);
   }
+  function mergeAtWin(a,b){
+    var out={};
+    [a||{},b||{}].forEach(function(src){ Object.keys(src).forEach(function(k){ if(k==='__proto__'||k==='constructor'||k==='prototype') return; var cur=out[k], nxt=src[k]; if(!cur){ out[k]=nxt; return; } if(Number(nxt.at||0)>=Number(cur.at||0)) out[k]=nxt; }); });
+    return out;
+  }
+  function mergeUWin(a,b){
+    var out={};
+    [a||{},b||{}].forEach(function(src){ Object.keys(src).forEach(function(k){ if(k==='__proto__'||k==='constructor'||k==='prototype') return; var cur=out[k], nxt=src[k]; if(!cur){ out[k]=nxt; return; } if(Number(nxt.u||0)>=Number(cur.u||0)) out[k]=nxt; }); });
+    return out;
+  }
+  function mergeHeat(a,b){
+    var out={};
+    [a||{},b||{}].forEach(function(src){ Object.keys(src).forEach(function(k){ if(k==='__proto__'||k==='constructor'||k==='prototype') return; var n=Math.floor(Number(src[k])); if(Number.isFinite(n)&&n>(Number(out[k])||0)) out[k]=n; }); });
+    return out;
+  }
+  function mergeSiglog(a,b){
+    var seen={}, res=[];
+    (a||[]).concat(b||[]).forEach(function(r){ if(!r) return; var k=(r.at||0)+'|'+r.k+'|'+r.id; if(seen[k]) return; seen[k]=1; res.push(r); });
+    res.sort(function(x,y){ return (x.at||0)-(y.at||0); });
+    return res.slice(-400);
+  }
+  function mergeFrames(a,b){
+    var out=(a||[]).map(deepClone);
+    (b||[]).forEach(function(f){
+      var i=out.findIndex(function(x){ return x.fid===f.fid; });
+      if(i>=0) out[i]=deepClone(f); else out.push(deepClone(f));
+    });
+    return out.slice(0,10000);
+  }
+  function mergeOshicalc(a,b){
+    a=a||{}; b=b||{};
+    var out={};
+    ['cheki','frame','trans','drink'].forEach(function(k){
+      var v=(k in b && Number.isFinite(Number(b[k])))? Number(b[k]) : Number(a[k]);
+      if(Number.isFinite(v)) out[k]=Math.floor(v);
+    });
+    return out;
+  }
+  function mergeChklist(a,b){
+    var byKey={};
+    [a||[],b||[]].forEach(function(arr){ arr.forEach(function(row){
+      if(!row||!row.title) return;
+      var key=[row.date||'',row.time||'',row.title,row.venue||''].join('|');
+      var ex=byKey[key];
+      if(!ex){ byKey[key]=deepClone(row); return; }
+      var isB=arr===b;
+      if(isB){ if(row.memo) ex.memo=row.memo; if(row.eventId) ex.eventId=row.eventId; if(row.cat && !ex.cat) ex.cat=row.cat; }
+      ex.done=!!(ex.done||row.done);
+      if(ex.doneManual||row.doneManual) ex.doneManual=true;
+      if(ex.defectsManual||row.defectsManual) ex.defectsManual=true;
+      if(row.defects && Object.keys(row.defects).length && (!ex.defectsManual || isB===false)) ex.defects=Object.assign(ex.defects||{}, row.defects);
+    }); });
+    return Object.keys(byKey).map(function(k){ return byKey[k]; });
+  }
+  function mergeChkimports(a,b){
+    var byKey={};
+    [a||[],b||[]].forEach(function(arr){ arr.forEach(function(row){
+      if(!row) return;
+      var key=row.calId? ('cal:'+row.calId) : row.venue? ('venue:'+row.venue) : row.cat? ('cat:'+row.cat) : JSON.stringify([row.from||'',row.to||'']);
+      byKey[key]=deepClone(row);
+    }); });
+    return Object.keys(byKey).map(function(k){ return byKey[k]; });
+  }
+  function mergeIntakeq(a,b){
+    a=a||{}; b=b||{};
+    var out={};
+    Object.keys(a).concat(Object.keys(b)).forEach(function(k){
+      var x=a[k], y=b[k];
+      if(x && !y){ out[k]=deepClone(x); return; }
+      if(y && !x){ out[k]=deepClone(y); return; }
+      out[k]=deepClone((Number(y.updatedAt)||0) >= (Number(x.updatedAt)||0) ? y : x);
+    });
+    return out;
+  }
+  function mergeChkhist(a,b){
+    var seen={}, res=[];
+    (a||[]).concat(b||[]).forEach(function(e){ if(!e) return; var k=e.kind+'|'+e.name+'|'+(e.at||0)+'|'+e.note; if(seen[k]) return; seen[k]=1; res.push(e); });
+    res.sort(function(x,y){ return (x.at||0)-(y.at||0); });
+    return res.slice(-500);
+  }
+  function mergeMaxNum(a,b){
+    var out={};
+    [a||{},b||{}].forEach(function(src){ Object.keys(src).forEach(function(k){ if(k==='__proto__'||k==='constructor'||k==='prototype') return; var n=Number(src[k]); if(Number.isFinite(n) && n>(Number(out[k])||0)) out[k]=n; }); });
+    return out;
+  }
   function mergeData(a,b){
     return {
       favorites:union(a.favorites,b.favorites),
@@ -272,6 +563,20 @@
       plan:union(a.plan||[],b.plan||[]),
       plans:mergePlansObj(a.plans||{patterns:[],active:null},b.plans||{patterns:[],active:null}),
       calendars:mergeCals(a.calendars,b.calendars),
+      memos:mergeAtWin(a.memos,b.memos),
+      logs:mergeUWin(a.logs,b.logs),
+      heat:mergeHeat(a.heat,b.heat),
+      siglog:mergeSiglog(a.siglog,b.siglog),
+      frames:mergeFrames(a.frames,b.frames),
+      oshicalc:mergeOshicalc(a.oshicalc,b.oshicalc),
+      ttf:union(a.ttf||[],b.ttf||[]),
+      planParts:union(a.planParts||[],b.planParts||[]),
+      chklist:mergeChklist(a.chklist,b.chklist),
+      chkimports:mergeChkimports(a.chkimports,b.chkimports),
+      chkdeleted:union(a.chkdeleted||[],b.chkdeleted||[]).slice(-2000),
+      intakeq:mergeIntakeq(a.intakeq,b.intakeq),
+      chkhist:mergeChkhist(a.chkhist,b.chkhist),
+      viewcnt:mergeMaxNum(a.viewcnt,b.viewcnt),
       words:mergeWords(a.words,b.words)
     };
   }
@@ -279,7 +584,7 @@
     return 'お気に入り '+d.favorites.length+'件・推し '+d.performers.length+'件・保存条件 '+d.filterProfiles.length+'件';
   }
   function countSummary(d){
-    return 'お気に入り '+d.favorites.length+'件、行きたい '+(d.want||[]).length+'件、気になる '+(d.interest||[]).length+'件、マイリスト '+(d.lists||[]).length+'件、推し '+d.performers.length+'件、フォロー 会場'+((d.follows||{}).venues||[]).length+'件・主催'+((d.follows||{}).organizers||[]).length+'件、保存した絞り込み '+d.filterProfiles.length+'件、好み設定 '+(d.preferences.onboarded?'あり':'なし');
+    return 'お気に入り '+d.favorites.length+'件、行きたい '+(d.want||[]).length+'件、気になる '+(d.interest||[]).length+'件、マイリスト '+(d.lists||[]).length+'件、推し '+d.performers.length+'件、フォロー 会場'+((d.follows||{}).venues||[]).length+'件・主催'+((d.follows||{}).organizers||[]).length+'件、保存した絞り込み '+d.filterProfiles.length+'件、好み設定 '+(d.preferences.onboarded?'あり':'なし')+'、メモ '+Object.keys(d.memos||{}).length+'件・推し活ログ '+Object.keys(d.logs||{}).length+'件・撮影会の枠 '+(d.frames||[]).length+'件・チェック '+(d.chklist||[]).length+'件・掲載キュー '+Object.keys(d.intakeq||{}).length+'件';
   }
   function writeData(d){
     var values={};
@@ -296,6 +601,20 @@
     values[KEYS.plan]=JSON.stringify(d.plan||[]);
     values[KEYS.plans]=JSON.stringify(d.plans||{patterns:[],active:null});
     values[KEYS.calendars]=JSON.stringify(d.calendars||[]);
+    values[KEYS.memos]=JSON.stringify(d.memos||{});
+    values[KEYS.logs]=JSON.stringify(d.logs||{});
+    values[KEYS.heat]=JSON.stringify(d.heat||{});
+    values[KEYS.siglog]=JSON.stringify(d.siglog||[]);
+    values[KEYS.frames]=JSON.stringify(d.frames||[]);
+    values[KEYS.oshicalc]=JSON.stringify(d.oshicalc||{});
+    values[KEYS.ttf]=JSON.stringify(d.ttf||[]);
+    values[KEYS.planParts]=JSON.stringify(d.planParts||[]);
+    values[KEYS.chklist]=JSON.stringify(d.chklist||[]);
+    values[KEYS.chkimports]=JSON.stringify(d.chkimports||[]);
+    values[KEYS.chkdeleted]=JSON.stringify(d.chkdeleted||[]);
+    values[KEYS.intakeq]=JSON.stringify(d.intakeq||{});
+    values[KEYS.chkhist]=JSON.stringify(d.chkhist||[]);
+    values[KEYS.viewcnt]=JSON.stringify(d.viewcnt||{});
     values[KEYS.words]=JSON.stringify(d.words||[]);
     var before={};
     Object.keys(values).forEach(function(k){before[k]=localStorage.getItem(k);});
