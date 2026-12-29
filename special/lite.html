@@ -21,8 +21,8 @@ h1{font-size:17px;margin:0;color:#e8590c}
 .search a{display:flex;align-items:center;padding:0 12px;border-radius:10px;background:#e8590c;color:#fff;text-decoration:none;font-weight:700;font-size:13px;white-space:nowrap}
 main{max-width:640px;margin:0 auto;padding:6px 0 40px}
 .day{font-weight:800;padding:14px 14px 4px;font-size:14px}
-a.ev{display:flex;gap:10px;padding:10px 14px;background:#fff;border-bottom:1px solid #e5e5e0;color:inherit;text-decoration:none;align-items:flex-start}
-a.ev img{width:52px;height:52px;object-fit:cover;border-radius:8px;flex:none;background:#eee}
+a.ev,.ev{display:flex;cursor:pointer;gap:10px;padding:10px 14px;background:#fff;border-bottom:1px solid #e5e5e0;color:inherit;text-decoration:none;align-items:flex-start}
+.ev img{width:52px;height:52px;object-fit:cover;border-radius:8px;flex:none;background:#eee}
 .noimg{width:52px;height:52px;border-radius:8px;flex:none;background:rgba(232,89,12,.12);color:#e8590c;display:flex;align-items:center;justify-content:center;font-weight:800}
 .t{font-weight:700}
 .m{font-size:12.5px;opacity:.8}
@@ -31,6 +31,8 @@ a.ev img{width:52px;height:52px;object-fit:cover;border-radius:8px;flex:none;bac
 .install button{margin-top:8px;padding:10px 16px;border:0;border-radius:10px;background:#e8590c;color:#fff;font-weight:700;font-size:14px}
 footer{padding:16px 14px;font-size:12.5px;text-align:center}
 footer a{color:#e8590c;font-weight:700}
+.det{padding:12px 14px;background:#fff8f2;border-bottom:1px solid #e5e5e0;font-size:13.5px;white-space:pre-wrap;word-break:break-word}
+.det a{color:#e8590c;font-weight:700}
 </style>
 </head>
 <body>
@@ -86,11 +88,39 @@ function render(){
     if(day!==lastDay){h+='<div class="day">'+esc(dayLabel(day))+'</div>';lastDay=day;}
     var img=ev.imageUrl?'<img src="'+esc(ev.imageUrl)+'" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML=\'<span class=noimg>♪</span>\'">':'<span class="noimg">♪</span>';
     var meta=[ev.venue,ev.timeLabel,ev.price].filter(Boolean).join(" ・ ");
-    h+='<a class="ev" href="../index.html#/event/'+encodeURIComponent(ev.id)+'">'+img+
-      '<span><span class="t">'+esc(ev.title)+'</span>'+(meta?'<br><span class="m">'+esc(meta)+'</span>':"")+'</span></a>';
+    h+='<div class="ev" data-id="'+esc(ev.id)+'" role="button" tabindex="0">'+img+
+      '<span><span class="t">'+esc(ev.title)+'</span>'+(meta?'<br><span class="m">'+esc(meta)+'</span>':"")+'</span></div><div class="det" id="det-'+esc(ev.id)+'" hidden></div>';
   });
   list.innerHTML=h||'<div class="msg">表示できる公演がありません。「全体を検索」から本体で探せます。</div>';
 }
+/* 詳細は軽量版の中で開く（2026-12-29: PWAから本体へ飛ばされるだけで
+   詳細が読み込まれなかった）。本体リンクは詳細内の補助導線に留める */
+list.addEventListener("click",function(e){
+  var card=e.target.closest?e.target.closest(".ev"):null; if(!card)return;
+  var id=card.getAttribute("data-id"),box=document.getElementById("det-"+id);
+  if(!box)return;
+  if(!box.hidden){box.hidden=true;return;}
+  box.hidden=false;
+  if(box.getAttribute("data-loaded"))return;
+  box.textContent="詳細を読み込み中…";
+  var ev=rows.filter(function(r){return String(r.id)===String(id);})[0]||{};
+  fetch(SHEET+"?tqx=out:json&sheet=events_details&headers=1&tq="+encodeURIComponent("select * where A = '"+String(id).replace(/'/g,"")+"'"))
+  .then(function(r){return r.text();}).then(function(t){
+    var j=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1));
+    var labels=(j.table.cols||[]).map(function(c){return (c&&c.label)||"";});
+    var row=(j.table.rows||[])[0],o={};
+    if(row)(row.c||[]).forEach(function(cell,i){o[labels[i]]=cell&&cell.v!=null?String(cell.v):"";});
+    var lines=[ev.title,ev.date+(ev.dateEnd&&ev.dateEnd!==ev.date?"〜"+ev.dateEnd:""),ev.timeLabel,ev.venue,ev.price,
+      o.performers?"出演: "+o.performers:"",o.organizerName?"主催: "+o.organizerName:"",
+      o.description||"",o.notes||""].filter(Boolean);
+    var links=[["チケット",o.linkTicket],["公式",o.linkWeb||o.linkEventPage],["X",o.linkX],["Instagram",o.linkInstagram]]
+      .filter(function(x){return x[1]&&/^https?:/.test(x[1]);})
+      .map(function(x){return '<a href="'+esc(x[1])+'" target="_blank" rel="noopener">'+x[0]+'</a>';}).join("　");
+    box.innerHTML=esc(lines.join("\n"))+(links?"\n"+links:"")+
+      '\n<a href="../index.html#/event/'+encodeURIComponent(id)+'">本体で開く</a>';
+    box.setAttribute("data-loaded","1");
+  }).catch(function(){box.textContent="詳細を読み込めませんでした。";});
+});
 q.addEventListener("input",function(){
   render();
   document.getElementById("fullSearch").href="../index.html"+(q.value.trim()?"?q="+encodeURIComponent(q.value.trim()):"");
