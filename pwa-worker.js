@@ -10,7 +10,7 @@
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v1362';
+var CACHE_NAME=CACHE_PREFIX+'v1363';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
@@ -367,6 +367,34 @@ self.addEventListener('fetch',function(event){
     })());
     return;
   }
+  /* 切り分けPWA（special/*.html）は本体シェルと混ぜない（2026-12-29
+     軽量版未反映事故）: 本体SWの遷移処理は保存済みindex.htmlで代用し、
+     storeNavが軽量版の応答でindexキャッシュを上書きしていたため、
+     軽量版を開いても本体が出る／修正が反映されない形だった。
+     special配下の画面とmanifestはネットワーク優先で取り、自分の
+     URLのキャッシュだけを落ち先にする。本体indexへは落とさない */
+  if(url.origin===self.location.origin&&url.pathname.indexOf('/special/')>=0&&
+     (request.mode==='navigate'||request.destination==='manifest')){
+    event.respondWith((async function(){
+      var cache=await caches.open(CACHE_NAME);
+      try{
+        var r=await fetch(new Request(request,{cache:'no-cache'}));
+        if(r&&r.ok&&r.type==='basic'){
+          var rc=r.clone();
+          event.waitUntil(cache.put(request,rc).catch(function(){}));
+          return r;
+        }
+        var hit=await cache.match(request,{ignoreSearch:true});
+        return hit||r;
+      }catch(e){
+        var hit2=await cache.match(request,{ignoreSearch:true});
+        if(hit2)return hit2;
+        if(request.mode==='navigate')return retryPage();
+        return new Response('',{status:503,statusText:'Offline'});
+      }
+    })());
+    return;
+  }
   if(url.origin!==self.location.origin||isAppApi(url)||!isShellRequest(request,url))return;
   var isNavigation=request.mode==='navigate';
   event.respondWith((async function(){
@@ -408,6 +436,9 @@ self.addEventListener('fetch',function(event){
        条件付き再検証（no-cache＝ETag確認）は従来どおり */
     function storeNav(cloneResp){
       return (async function(){
+        /* 本体シェル（index/ルート）以外の遷移応答でindexキャッシュを
+           上書きしない。切り分けページは上のspecial経路で処理済み */
+        if(!/(^|\/)index\.html$/.test(url.pathname)&&url.pathname!==SCOPE_URL.pathname)return;
         try{
           var navTxt=await cloneResp.clone().text();
           var navM=navTxt.match(/__kgShell='(v\d+)'/);
