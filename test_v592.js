@@ -6902,3 +6902,49 @@ if(false)(function(){ const html=fs.readFileSync(path.join(__dirname,'index.html
  ok('v1274 overlay desc rows guard', html.includes('descRows(ev.description)>=descRows(base.description)'));
  ok('v1274 editor waits details', ed.includes('詳細・タイムテーブルを読み込み中です'));
 })();
+
+/* タイムライン フォロー/マイタブ 読み込み中固定（2026-12-30 Kota報告）:
+   フィード表示は関門（詳細未着）の間、既に判定できた公演まで隠していた。
+   さらに段階到着の署名が中身だけだったため、詳細が揃っても中身が同じだと
+   再描画されず「読み込み中」のまま固定された。再現と回帰防止。 */
+(function(){
+  /* 実挙動: tlRenderFeed を切り出して、関門=loading でも items があれば
+     カード欄を出すこと、items が無ければ読み込み中表示のままであること */
+  var f1=html.indexOf("function tlRenderFeed(){");
+  var f2=html.indexOf("/* マイページ（v106）", f1);
+  ok("tlRenderFeed extract", f1>=0 && f2>f1);
+  function runFeed(gate, items){
+    var feed={scrollTop:5, innerHTML:"", firstChild:null,
+      removeChild:function(){}, insertBefore:function(){},
+      querySelector:function(){ return {insertAdjacentHTML:function(){}}; }};
+    var fn=new Function("tlEl","tlGate","tlState","tlStateBlock","kgFillChunked","tlFeedCardHTML","kgFixAspectBoxes",
+      html.slice(f1,f2)+"; return tlRenderFeed;");
+    var render=fn(function(id){ return id==="tlFeed"? feed : null; },
+      function(){ return gate; },
+      {items:items},
+      function(kind){ return "STATE:"+kind; },
+      function(){}, function(){ return "CARD"; }, function(){});
+    render();
+    return feed.innerHTML;
+  }
+  ok("feed shows items while gate loading", runFeed("loading",[{id:1}]).indexOf("data-kg-tl-cards")>=0);
+  ok("feed shows items while gate failed", runFeed("failed",[{id:1}]).indexOf("data-kg-tl-cards")>=0);
+  ok("feed empty+loading stays loading (no definite 0)", runFeed("loading",[]).indexOf("STATE:loading")>=0);
+  ok("feed empty+no gate is empty state", runFeed(null,[]).indexOf("STATE:empty")>=0);
+  /* 署名に関門状態が入ること（詳細到着で中身不変でも再描画される） */
+  ok("tl sig includes gate", html.indexOf("function tlItemsSig()")>=0
+    && /function tlItemsSig\(\)\{[^}]*tlGate\(\)/.test(html));
+  ok("applyData uses tlItemsSig", html.indexOf("var tlSig=tlItemsSig();")>=0);
+  ok("tlRefreshIfOpen uses tlItemsSig", html.indexOf("tlState._sig=tlItemsSig();")>=0);
+  /* 定義が後から同期復元されたら開いているタイムラインを組み直す */
+  var r1=html.indexOf("function resyncLocalState(){");
+  var r2=html.indexOf("/* 鮮度判定", r1);
+  var resyncBody=html.slice(r1,r2);
+  ok("resync refreshes open timeline", resyncBody.indexOf("tlRefreshIfOpen()")>=0);
+  ok("resync bumps mycal gen (cal scan cache)", resyncBody.indexOf("kgMyCalGen++")>=0);
+  /* 軽量版: 会場フォローが後から来ても補完取得が再実行される */
+  ok("lite supplement reruns on venue change", html.indexOf("kgLiteFollowKey")>=0);
+  /* カレンダー面マイタブ: 詳細未着の空を「ありません」と確定しない */
+  ok("calendar mytab pending not definite empty",
+    html.indexOf("このマイタブのイベントを読み込み中です")>=0);
+})();
