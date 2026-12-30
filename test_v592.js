@@ -6996,3 +6996,15 @@ if(false)(function(){ const html=fs.readFileSync(path.join(__dirname,'index.html
   ok("gas intake sanitizes", gs3.indexOf("kgSanitizeImageUrls_(splitUrls")>=0);
   ok("gas payload sanitizes", gs3.indexOf("kgSanitizeImageUrls_((payload.imageUrls")>=0);
 })();
+
+/* 2026-12-31 未達・仮表示が残る対策: 同期で確認済みを墓標つきで落とす、
+   データ未読込でも確認済みを整理、シート確認の表記差吸収 */
+(function(){
+  var fs4=require("fs");
+  var html4=fs4.readFileSync(__dirname+"/index.html","utf8");
+  var ed4=fs4.readFileSync(__dirname+"/editor.js","utf8");
+  ok("pend pull tombstones verified", html4.indexOf("verDel.push")>=0 && html4.indexOf("墓標なしで")>=0);
+  ok("pend prune verified before data load", html4.indexOf("src.length<=100 && !p.verifiedOnSheet")>=0);
+  ok("sheet reflect check normalizes venue", ed4.indexOf("vKey(r.venue) !== vKey(pev.venue)")>=0);
+  ok("sheet reflect check normalizes title", ed4.indexOf("nKey(r.title) !== nKey(pev.title)")>=0);
+})();
