@@ -3799,7 +3799,7 @@ document.addEventListener("DOMContentLoaded",__kgApplyPwaFace);}}catch(e){}</scr
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1397';
+  window.__kgShell='v1398';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -21398,7 +21398,9 @@ function kgPendPrune(){
   var allPend=loadPendings();
   if(!allPend.length) return 0;
   var src=lastSheetEvents||[];
-  if(src.length<=100) return 0;
+  /* データ未読込（src<=100）でもシート確認済み・期限切れ・置換済みは
+     整理する（2026-12-31）: 従来は早期returnで、確認済みが仮表示・
+     一覧に残り続ける端末があった。シート照合が要る判定だけ待つ */
   var now=Date.now(), remain=[], resolvedEntries=[], verdictChanged=false;
   allPend.forEach(function(p){
     if(!p || !p.ev || !p.ts || (now-p.ts)>PENDING_TTL_MS){
@@ -21408,6 +21410,7 @@ function kgPendPrune(){
     if(p.kind==="edit" && p.targetId && allPend.some(function(q){ return q!==p && q.kind==="edit" && String(q.targetId)===String(p.targetId) && (q.ts||0)>(p.ts||0); })){
       resolvedEntries.push({p:p,reason:"同じ公演への新しい修正に置き換えられました"}); return;
     }
+    if(src.length<=100 && !p.verifiedOnSheet){ remain.push(p); return; }
     var j=kgPendJudge(p, src);
     if(j.remove){ resolvedEntries.push({p:p,reason:j.resolvedReason||j.reason}); return; }
     /* 判定結果を項目へ刻んで同期する（2026-12-28）: 端末ごとに
@@ -26441,6 +26444,18 @@ function kgPendPull(){
         if(fresh.length) kgPendResolvedAdd(fresh.map(function(p){ return {p:p,reason:"他端末で反映確認済み（同期で解決）"}; }));
       }
       var seen={}, merged=[];
+      /* シート確認済みは墓標を付けて落とす（2026-12-31）: 墓標なしで
+         落とすと、未確認のまま保持する他端末が次回pushで復活させ、
+         端末間で消えては戻るを繰り返して仮表示が残り続けた */
+      var verDel=[];
+      local.concat(remote).forEach(function(p){
+        if(p && p.ts && p.verifiedOnSheet){
+          [kgPendKey(p), p.ts+"|"+(p.kind||"")+"|"+(p.targetId||"")+"|"+((p.ev||{}).title||"")].forEach(function(k){
+            if(k && !delKeys[k]){ delKeys[k]=1; verDel.push({k:k,at:Date.now()}); }
+          });
+        }
+      });
+      if(verDel.length) del=kgPendDeletedSave(del.concat(verDel));
       local.concat(remote).forEach(function(p){
         if(!p || !p.ts) return;
         /* 他端末でシート確認済みになった分は、墓標が届く前でも残さない */
@@ -49971,8 +49986,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1397"></script>
-<script src="editor-config.js?v=1397"></script>
+<script src="account.js?v=1398"></script>
+<script src="editor-config.js?v=1398"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -50018,10 +50033,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1397"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1398"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1397"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1398"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1390"); });

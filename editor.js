@@ -3100,8 +3100,13 @@ function normalizeTimeLabel(s) {
        修正が未適用でも反映済みと誤判定して下書きを消す）。表記差は吸収する */
     function tKey(x) { return String(x || '').normalize('NFKC').replace(/(開場|開演|終演|OPEN|START|CLOSE|END)/gi, '').replace(/[\s／/|｜・:：]/g, '').replace(/[～〜~]/g, '~'); }
     function pKey(x) { return String(x || '').normalize('NFKC').replace(/[,，\s円¥￥]/g, '').replace(/[～〜~]/g, '~'); }
+    /* 本体判定（kgPendJudge）と同じ表記差の吸収（2026-12-31）: 完全一致
+       だと会場の自治体名つきキー化・空白差でシート確認が永遠に終わらず、
+       反映済みでも仮表示・反映待ちが残った */
+    function nKey(x) { return String(x == null ? '' : x).normalize('NFKC').replace(/[\u3000\s]+/g, ' ').trim(); }
+    function vKey(x) { return nKey(x).replace(/[（(][^（）()]*[）)]\s*$/, '').replace(/\s+/g, ''); }
     function rowOk(r) {
-      if (r.title !== pev.title || r.date !== pev.date || (r.venue || '') !== (pev.venue || '')) return false;
+      if (nKey(r.title) !== nKey(pev.title) || r.date !== pev.date || vKey(r.venue) !== vKey(pev.venue)) return false;
       if (pev.timeLabel && r.timeLabel != null && tKey(r.timeLabel) !== tKey(pev.timeLabel)) return false;
       if (pev.price && r.price != null && pKey(r.price) !== pKey(pev.price)) return false;
       if (pev.imagesTouched) {
