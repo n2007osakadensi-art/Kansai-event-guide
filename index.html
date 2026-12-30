@@ -3799,7 +3799,7 @@ document.addEventListener("DOMContentLoaded",__kgApplyPwaFace);}}catch(e){}</scr
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1394';
+  window.__kgShell='v1395';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -14938,7 +14938,9 @@ function renderCalendar(){
     if(detailsState==="pending" || detailsState==="none"){ els.calDayList.innerHTML='<div class="state"><h2>フォロー中のイベントを読み込み中です</h2><p>出演者情報の取得が終わると自動で表示し直します。</p></div>'; }
     else els.calDayList.innerHTML='<div class="state"><h2>この期間のフォロー中のイベントはありません</h2><p>アーティストを推しに登録したり、会場・主催者をフォローすると、そのイベントがここに自動で集まります。</p></div>';
   } else if(custom && !Object.keys(myRangeIds).length){
-    els.calDayList.innerHTML='<div class="state"><h2>この期間の「'+esc(customCal.name)+'」のイベントはありません</h2><p>カレンダー管理で対象を増やすと、その対象のイベントがここに自動で集まります。</p></div>';
+    /* 詳細データ未着の間は「ありません」と確定しない（部分取得の原則） */
+    if(detailsState==="pending" || detailsState==="none"){ els.calDayList.innerHTML='<div class="state"><h2>このマイタブのイベントを読み込み中です</h2><p>出演者情報の取得が終わると自動で表示し直します。</p></div>'; }
+    else els.calDayList.innerHTML='<div class="state"><h2>この期間の「'+esc(customCal.name)+'」のイベントはありません</h2><p>カレンダー管理で対象を増やすと、その対象のイベントがここに自動で集まります。</p></div>';
   } else {
     els.calDayList.innerHTML="";
   }
@@ -29018,7 +29020,7 @@ function applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite){
       /* 中身が前回と同じかどうかの署名（IDと内容）。同じなら描き直しを
          見送る。これが無いと、到着のたびに二重に組み直されて、見ている
          位置や自動送りの残り時間まで毎回リセットされていた */
-      var tlSig=tlState.items.map(function(x){ return String(x.id)+":"+kgEvSig(x); }).join("|");
+      var tlSig=tlItemsSig();
       var tlSigSame=(typeof tlState._sig==="string" && tlSig===tlState._sig);
       tlState._sig=tlSig;
       /* プロフィールを開いている間は、裏のタイムラインを描き直さない
@@ -29500,9 +29502,17 @@ function resyncLocalState(){
   try{ follows=loadFollows(); }catch(e){}
   try{ var _sw=JSON.parse(localStorage.getItem(LS_WORDS)||"[]"); savedWords=(Array.isArray(_sw)? _sw.filter(function(x){ return x && x.w; }).map(function(x){ return {w:String(x.w), on:x.on!==false}; }) : []); kgSavedWordNormCache={key:null,norms:[]}; }catch(e){}
   try{ var _mc=JSON.parse(localStorage.getItem(LS_MYCALS)||"[]"); myCalendars=(Array.isArray(_mc)? _mc.filter(function(c){ return c && c.id && c.name; }) : []); }catch(e){}
+  /* 定義の差し替えはカレンダー走査キャッシュのキーにも効かせる（同じ件数で
+     中身だけ違う定義が同期で来ても古い集計を使わない） */
+  try{ kgMyCalGen++; }catch(e){}
   myLists=loadMyLists();
   prefs=loadPrefs(); prefsBase=prefsClone(prefs); learn=loadLearn();
   try{ showEnded=localStorage.getItem("kg_trial_show_ended")==="1"; }catch(e){}
+  /* フォロー/マイタブ定義がデータより後に同期・ミラー復元で来た場合、
+     開いているタイムラインをその定義で組み直す（2026-12-30）。
+     軽量版の会場フォロー補完も、定義が来てから取り直せるようにする */
+  try{ if(typeof tlRefreshIfOpen==="function") tlRefreshIfOpen(); }catch(e){}
+  try{ if(typeof kgLiteFollowSupplement==="function") kgLiteFollowSupplement(); }catch(e){}
 }
 /* 鮮度判定（2026-12-28 キャッシュ総合対策）: 端末時計が進んでいる・
    時刻がずれた端末では、保存時刻が未来になり「まだ新しい」と判定して
@@ -29874,6 +29884,7 @@ function kgLiteFilter(events){
    （別の公演は増やさない＝軽さの約束は守る。主催者・推し・保存ワードは
    events_lite に列がないため対象外） */
 var kgLiteFollowDone=false;
+var kgLiteFollowKey="";
 /* 軽量版で追加取得した会場フォローの期間外公演（2026-12-30）。
    段階取得の控え（kgStageData）へは混ぜず、表示のときだけ重ねる。
    こうしないと次回の段階再構築で期間外の公演が消え、
@@ -29882,13 +29893,19 @@ var kgLiteSupp=[];
 function kgLiteFollowSupplement(){
   try{
     if(!kgLiteMode()) return;
-    if(kgLiteFollowDone) return;
     var vs=null; try{ vs=(typeof follows!=="undefined"&&follows&&follows.venues)||[]; }catch(e){ vs=null; }
     if(!vs) vs=[];
+    /* マイタブで指定した会場も同じ補完の対象にする（期間外の公演が
+       マイタブだけ欠けるのを防ぐ） */
+    try{ (typeof myCalendars!=="undefined"? myCalendars:[]).forEach(function(c){ ((c&&c.venues)||[]).forEach(function(v){ if(vs.indexOf(v)<0) vs=vs.concat([v]); }); }); }catch(e){}
+    /* 会場の集合が変わったら取り直す。定義が同期で後から来た場合や、
+       後からフォローを足した場合に、初回の空判定で固定しない */
+    var vsKey=vs.slice().sort().join("\u0001");
+    if(kgLiteFollowDone && vsKey===kgLiteFollowKey) return;
     /* 引用符を含む会場名は絞り込みに使えない（gvizのエスケープ不能のため） */
     var nv=[]; vs.forEach(function(v){ v=String(v||"").trim(); if(!v || /'/.test(v)) return; nv.push(v); });
-    if(!nv.length){ kgLiteFollowDone=true; return; }
-    kgLiteFollowDone=true;
+    if(!nv.length){ return; }
+    kgLiteFollowDone=true; kgLiteFollowKey=vsKey;
     if(typeof kgFetchTq!=="function" || typeof kgStageRanges!=="function" || typeof todayStr!=="function") return;
     var r=kgStageRanges(typeof todayStr==="function"? todayStr() : undefined);
     var ors=nv.map(function(v){ return "H = '"+v+"'"; }).join(" or ");
@@ -38876,6 +38893,15 @@ function tlGate(){
   if(detailsState==="failed") return "failed";
   return null;
 }
+/* タイムライン中身の署名（2026-12-30）: 公演の中身だけでなく関門状態
+   （詳細データ未着/取得失敗/完了）と範囲も含める。中身だけの署名だと、
+   アーカイブ詳細が届いて関門が開いても今後の公演の中身が同じ場合に
+   再描画が見送られ、フィード表示が「読み込み中」のまま固定された
+   （Kota報告: フォロー/マイタブでイベントが読み込まれない） */
+function tlItemsSig(){
+  return (tlGate()||"")+"#"+(tlScopePreset||"")+"#"+(tlCalId||"")+"#"+(tlScopeArtist||"")+"#"+(tlScopeListId||"")+"#"+(tlQuery||"")
+    +"#"+tlState.items.map(function(x){ return String(x.id)+":"+kgEvSig(x); }).join("|");
+}
 function tlStateBlock(kind){
   if(kind==="dataloading" || (kind==="empty" && typeof allEvents!=="undefined" && !allEvents.length)) return '<div class="tl-state"><h3>タイムラインを読み込み中です</h3><p>イベントデータが届くと、ここにそのまま表示されます。</p></div>';
   if(kind==="loading") return '<div class="tl-state"><h3>出演者情報を読み込み中です</h3><p>読み込みが終わると、フォロー中のイベントがここに表示されます。そのまま少しお待ちください。</p></div>';
@@ -39277,7 +39303,10 @@ function tlRenderFeed(){
   if(keepMe) feed.removeChild(keepMe);
   feed.scrollTop=0;
   var gate=tlGate();
-  if(gate || !tlState.items.length){
+  /* 既に判定できた公演（会場フォロー・印・指定公演等）は、詳細データが
+     揃う前でもそのまま出す（スライド表示と同じ扱い。2026-12-30）。
+     関門の表示は、まだ1件も判定できていない間だけにする */
+  if(!tlState.items.length){
     feed.innerHTML=tlStateBlock(gate || "empty");
     if(keepMe) feed.insertBefore(keepMe, feed.firstChild);
     return;
@@ -39611,7 +39640,7 @@ function tlRefreshIfOpen(){
     /* フィード表示のスクロール位置を保つ（tlRenderFeed は先頭へ戻すため、
        段階読み込みの到着で見ていた場所が飛んでいた） */
     var tlFeedEl=tlEl("tlFeed"); var tlFeedSt=(tlFeedEl && prefs.tlMode==="feed")? tlFeedEl.scrollTop : 0;
-    renderTlScope(); var tlCurId2=(tlState.items[tlState.idx]||{}).id; tlState.items=buildTimelineItems(); tlState._srcLen=(typeof allEvents!=="undefined")?allEvents.length:0; try{ tlState._sig=tlState.items.map(function(x){ return String(x.id)+":"+kgEvSig(x); }).join("|"); }catch(e){} tlState.idx=0; if(tlCurId2!=null){ var tlNi2=tlState.items.findIndex(function(x){ return String(x.id)===String(tlCurId2); }); if(tlNi2>=0) tlState.idx=tlNi2; } tlBuildTicker(); tlApplyMode();
+    renderTlScope(); var tlCurId2=(tlState.items[tlState.idx]||{}).id; tlState.items=buildTimelineItems(); tlState._srcLen=(typeof allEvents!=="undefined")?allEvents.length:0; try{ tlState._sig=tlItemsSig(); }catch(e){} tlState.idx=0; if(tlCurId2!=null){ var tlNi2=tlState.items.findIndex(function(x){ return String(x.id)===String(tlCurId2); }); if(tlNi2>=0) tlState.idx=tlNi2; } tlBuildTicker(); tlApplyMode();
     if(tlFeedSt>0){ var tlFeedEl2=tlEl("tlFeed"); if(tlFeedEl2){ tlFeedEl2.scrollTop=tlFeedSt; requestAnimationFrame(function(){ if(tlFeedEl2.isConnected) tlFeedEl2.scrollTop=tlFeedSt; }); } }
     var tcp3=tlEl("tlCalPanel"); if(tcp3 && !tcp3.classList.contains("hidden")) tlCalRender();
   }
@@ -49914,8 +49943,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1394"></script>
-<script src="editor-config.js?v=1394"></script>
+<script src="account.js?v=1395"></script>
+<script src="editor-config.js?v=1395"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -49961,10 +49990,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1394"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1395"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1394"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1395"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1390"); });
