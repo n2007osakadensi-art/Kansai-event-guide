@@ -3799,7 +3799,7 @@ document.addEventListener("DOMContentLoaded",__kgApplyPwaFace);}}catch(e){}</scr
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1395';
+  window.__kgShell='v1396';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -11816,7 +11816,8 @@ function calKindsSig_(){
   try{
     s=ss(favEvents)+"#"+ss(wantEvents)+"#"+ss(intEvents)+"#"+ss(planIds)+"#"+ss(favPerfs)
       +"#"+(((typeof prefs!=="undefined" && prefs && prefs.artists)||[]).join(","))
-      +"#"+(typeof profGen!=="undefined"? profGen : 0);
+      +"#"+(typeof profGen!=="undefined"? profGen : 0)
+      +"#"+(typeof detailsState!=="undefined"? detailsState : "");
   }catch(e){}
   calKindsSigMemo={at:now, sig:s};
   return s;
@@ -14118,6 +14119,16 @@ function calMgrSchedRender(){
     return '<div class="cal-sched-mgr-row"><span>'+esc(s.date||"")+' '+esc(s.title||"（タイトル未定）")+(s.place? ' ＠ '+esc(s.place):"")+'</span><button type="button" data-sched-del="'+i+'">削除</button></div>';
   }).join("") : '<p style="font-size:12.5px;color:var(--muted);margin:2px 0">まだ予定はありません。</p>';
 }
+/* 候補検索の素材にプロフィールの別名も入れる（「ヨドバシ梅田」で
+   正式名「ヨドバシカメラ マルチメディア梅田」が当たるように） */
+function kgCalPoolHay_(kind, n){
+  var parts=[n];
+  try{
+    var p=kind==="venues"? venueProfileFor(n) : kind==="organizers"? organizerProfileFor(n) : artistProfileFor(n);
+    if(p){ if(p.n) parts.push(p.n); (p.al||[]).forEach(function(a){ parts.push(a); }); }
+  }catch(e){}
+  return calMgrNorm(parts.join(" "));
+}
 function calMgrPoolRender(kind){
   var boxId=kind==="artists"? "calMgrArtists" : kind==="venues"? "calMgrVenues" : "calMgrOrgs";
   var inpId=kind==="artists"? "calMgrArtistSearch" : kind==="venues"? "calMgrVenueSearch" : "calMgrOrgSearch";
@@ -14132,7 +14143,7 @@ function calMgrPoolRender(kind){
     : kind==="venues"? (follows.venues||[]).slice().sort() : (follows.organizers||[]).slice().sort();
   var head=[]; sel.forEach(function(n){ head.push(n); });
   var rest;
-  if(q){ rest=pool.filter(function(n){ return !sel.has(n) && calMgrNorm(n).indexOf(q)>=0; }).slice(0,40); }
+  if(q){ rest=pool.filter(function(n){ return !sel.has(n) && kgCalPoolHay_(kind, n).indexOf(q)>=0; }).slice(0,40); }
   else { rest=quick.filter(function(n){ return !sel.has(n); }); }
   var html=head.concat(rest).map(function(n){ return '<label><input type="checkbox" data-cal-pick="'+kind+'" value="'+esc(n)+'"'+(sel.has(n)?" checked":"")+'> '+esc(n)+'</label>'; }).join("");
   if(q && !rest.length) html+='<span style="font-size:12.5px;color:var(--muted)">（「'+esc(rawQ)+'」に合う候補がありません）</span>';
@@ -14157,11 +14168,26 @@ function calMgrEventRender(){
   if(!q && !sel.length) html='<span style="font-size:12.5px;color:var(--muted)">（まだありません。上の検索から追加できます）</span>';
   box.innerHTML=html;
 }
+/* 条件キーワードの照合素材: タイトル・会場・出演者に加え、会場と主催者の
+   正式名・別名、エリア・府県も入れる。別名「ヨドバシ梅田」は正式名
+   「ヨドバシカメラ マルチメディア梅田」の部分文字列ではないため、
+   別名を素材に入れないとタイトルに別名を含む公演だけが当たって
+   一部欠落する（2026-12-30 新春よしもとお笑いステージ） */
+function kgCalKwHay_(ev){
+  var parts=[ev.title||"", ev.venue||"", ev.performers||"", ev.organizerName||"", ev.area||"", ev.prefecture||""];
+  try{
+    var vp=venueProfileFor(ev.venue||"");
+    if(vp){ if(vp.n) parts.push(vp.n); (vp.al||[]).forEach(function(a){ parts.push(a); }); }
+    var op=ev.organizerName? organizerProfileFor(ev.organizerName) : null;
+    if(op){ if(op.n) parts.push(op.n); (op.al||[]).forEach(function(a){ parts.push(a); }); }
+  }catch(e){}
+  return normSearch(parts.join(" "));
+}
 function calCondHit(ev, c, prep){
   if(!ev || !c) return false;
   var any=false;
   if(c.cats && c.cats.length){ any=true; var ec=evCategories(ev); if(!c.cats.some(function(x){ return ec.indexOf(x)>=0; })) return false; }
-  if(c.kw){ any=true; var hay=normSearch((ev.title||"")+" "+(ev.venue||"")+" "+(ev.performers||"")); if(hay.indexOf(prep? prep.kwNorm : normSearch(c.kw))<0) return false; }
+  if(c.kw){ any=true; if(kgCalKwHay_(ev).indexOf(prep? prep.kwNorm : normSearch(c.kw))<0) return false; }
   if(c.free){ any=true; if(!isFreeEvent(ev)) return false; }
   if(c.multi){ any=true; if(!(ev.dateEnd && ev.dateEnd!==ev.date)) return false; }
   return any;
@@ -14677,7 +14703,7 @@ function calScanKey_(scope, customCal, rangeStart, rangeEnd, calSel){
     return "custom|"+(cc.id||"")+"|"+(typeof kgMyCalGen!=="undefined"?kgMyCalGen:0)
       +"|"+(cc.artists||[]).length+"/"+(cc.venues||[]).length+"/"+(cc.organizers||[]).length+"/"+(cc.events||[]).length
       +"|"+JSON.stringify(cc.conds||null)+"|"+[cc.fav,cc.want,cc.int,cc.plan,cc.oshiAll,cc.intAll].map(function(x){return x?1:0;}).join("")
-      +"|"+(typeof profGen!=="undefined"?profGen:0)+"|"+(typeof kgProfCountsText_==="function"?kgProfCountsText_():"0/0/0")+"|"+rangeStart+"|"+rangeEnd+"|"+(calSel||"");
+      +"|"+(typeof profGen!=="undefined"?profGen:0)+"|"+(typeof detailsState!=="undefined"?detailsState:"")+"|"+(typeof kgProfCountsText_==="function"?kgProfCountsText_():"0/0/0")+"|"+rangeStart+"|"+rangeEnd+"|"+(calSel||"");
   }
   if(scope==="mine" || scope==="mix" || scope==="follow"){
     return scope+"|"+calFilterSig_()+"|"+calMySig_()+"|"+rangeStart+"|"+rangeEnd+"|"+(calSel||"");
@@ -14802,7 +14828,9 @@ function renderCalendar(){
       if(!mine && !mix && isLongRun(ev)){ var pdS=perfDaysOf(ev); if(!(pdS.length>=3 && pdS.indexOf(calSel)>=0)) okDay=false; }
       if(okDay && (mine||follow||custom) && !kinds.length) okDay=false;
       if(okDay && !daySeen[idk]){
-        var tvk=(ev.title||"")+"|"+(ev.venue||"");
+        /* 同題・同会場でも時刻が違う別回（1部/2部・昼夜）は別公演として残す。
+           時刻まで同じ重複行だけを畳む（2026-12-30 新春よしもと1/1・1/3欠落） */
+        var tvk=(ev.title||"")+"|"+(ev.venue||"")+"|"+(ev.timeLabel||"")+"|"+(ev.startMin==null?"":ev.startMin);
         if(!daySeenTV[tvk]){ daySeen[idk]=1; daySeenTV[tvk]=1; dayEvents.push(ev); dayKindsOf[idk]=(kinds!==null)? kinds : (mix? myCalKinds(ev) : []); }
       }
     }
@@ -49943,8 +49971,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1395"></script>
-<script src="editor-config.js?v=1395"></script>
+<script src="account.js?v=1396"></script>
+<script src="editor-config.js?v=1396"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -49990,10 +50018,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1395"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1396"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1395"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1396"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1390"); });
