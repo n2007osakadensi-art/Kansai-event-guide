@@ -6948,3 +6948,33 @@ if(false)(function(){ const html=fs.readFileSync(path.join(__dirname,'index.html
   ok("calendar mytab pending not definite empty",
     html.indexOf("このマイタブのイベントを読み込み中です")>=0);
 })();
+
+/* 2026-12-30 マイタブ・カレンダー一部欠落（ヨドバシ梅田／新春よしもと）:
+   ①選択日一覧の重複除去が同題・同会場の別回を潰していた
+   ②条件キーワードが会場別名を照合素材に持たず一部だけ当たっていた
+   ③判定/走査キャッシュ署名に詳細到着状態が無かった */
+(function(){
+  var fs2=require("fs");
+  var html2=fs2.readFileSync(__dirname+"/index.html","utf8");
+  ok("cal day dedup key includes time",
+    html2.indexOf('var tvk=(ev.title||"")+"|"+(ev.venue||"")+"|"+(ev.timeLabel||"")')>=0);
+  ok("cal kinds sig includes detailsState",
+    /function calKindsSig_\(\)\{[\s\S]*?detailsState/.test(html2.slice(html2.indexOf("function calKindsSig_()"), html2.indexOf("function calKindsSig_()")+1200)));
+  ok("cal scan key custom includes detailsState",
+    html2.indexOf('+"|"+(typeof detailsState!=="undefined"?detailsState:"")+"|"+(typeof kgProfCountsText_')>=0);
+  ok("cal pool search uses alias hay", html2.indexOf("kgCalPoolHay_(kind, n)")>=0);
+  /* calCondHit 実挙動: 別名キーワードで正式名会場の公演が当たる */
+  var a=html2.indexOf("function kgCalKwHay_(ev){");
+  var b=html2.indexOf("/* 管理画面の対象件数プレビュー", a);
+  var src=html2.slice(a,b);
+  var fn=new Function("normSearch","venueProfileFor","organizerProfileFor","evCategories","isFreeEvent",
+    src+"; return calCondHit;");
+  var norm=function(s){ return String(s||"").toLowerCase().replace(/[\s　]/g,""); };
+  var vp=function(n){ return n==="ヨドバシカメラ マルチメディア梅田"
+    ? {n:"ヨドバシカメラ マルチメディア梅田", al:["ヨドバシ梅田","ヨドバシカメラ梅田"]} : null; };
+  var hit=fn(norm, vp, function(){return null;}, function(){return [];}, function(){return false;});
+  var ev={title:"新春 よしもとお笑いステージ", venue:"ヨドバシカメラ マルチメディア梅田", performers:"", organizerName:""};
+  ok("kw alias hits formal venue event", hit(ev,{kw:"ヨドバシ梅田"},{kwNorm:norm("ヨドバシ梅田")})===true);
+  ok("kw formal hits", hit(ev,{kw:"マルチメディア梅田"},{kwNorm:norm("マルチメディア梅田")})===true);
+  ok("kw unrelated misses", hit(ev,{kw:"なんば"},{kwNorm:norm("なんば")})===false);
+})();
