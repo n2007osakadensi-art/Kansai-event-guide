@@ -211,7 +211,13 @@
     var st = imgState[id];
     if (!st || st.mode === 'keep') return null;
     var out = { mode: st.mode };
-    if (st.mode === 'url') out.url = st.url;
+    if (st.mode === 'url') {
+      /* 特殊URL（data:/blob:/上限超）をそのまま保存しない。
+         data: は添付扱いにして保存側で公開URL化する */
+      if (/^data:image\//i.test(st.url || '')) { out = { mode: 'upload', dataUrl: st.url }; return out; }
+      if (/^blob:/i.test(st.url || '') || String(st.url || '').length > 4000) return null;
+      out.url = st.url;
+    }
     if (st.mode === 'upload') out.dataUrl = st.dataUrl;
     return out;
   }

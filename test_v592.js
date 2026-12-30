@@ -6978,3 +6978,21 @@ if(false)(function(){ const html=fs.readFileSync(path.join(__dirname,'index.html
   ok("kw formal hits", hit(ev,{kw:"マルチメディア梅田"},{kwNorm:norm("マルチメディア梅田")})===true);
   ok("kw unrelated misses", hit(ev,{kw:"なんば"},{kwNorm:norm("なんば")})===false);
 })();
+
+/* 2026-12-30 ローカルアップロード画像が特殊URLで保存され並び替え不能:
+   添付直後に公開URL化してURL欄へ入れ前へ/後へ可能に、添付自体も
+   並び替え可能に、特殊URLは保存前に外して添付へ移す、GASでも弾く */
+(function(){
+  var fs3=require("fs");
+  var ed3=fs3.readFileSync(__dirname+"/editor.js","utf8");
+  var pe3=fs3.readFileSync(__dirname+"/profile-editor.js","utf8");
+  var gs3=fs3.readFileSync(__dirname+"/kg-core-2026-12-28d.gs","utf8");
+  ok("staged images reorderable", ed3.indexOf("data-staged-up")>=0 && ed3.indexOf("data-staged-down")>=0);
+  ok("attach uploads immediately to public url", ed3.indexOf("添付した時点で公開URL化を試みる")>=0);
+  ok("special image urls extracted before save", ed3.indexOf("keExtractSpecialImageUrls")>=0);
+  ok("save-time upload url validated", ed3.indexOf("throw new Error('bad url')")>=0);
+  ok("profile special url not saved as-is", pe3.indexOf("特殊URL（data:/blob:/上限超）をそのまま保存しない")>=0);
+  ok("gas sanitizes image urls", gs3.indexOf("function kgSanitizeImageUrls_")>=0);
+  ok("gas intake sanitizes", gs3.indexOf("kgSanitizeImageUrls_(splitUrls")>=0);
+  ok("gas payload sanitizes", gs3.indexOf("kgSanitizeImageUrls_((payload.imageUrls")>=0);
+})();

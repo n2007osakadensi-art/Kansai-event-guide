@@ -2922,7 +2922,7 @@ if (fixM.mergeSurvivor && fixM.mergeDonor) {
 
 // 画像URLの解釈（「画像なし」の明記は画像URL欄・指摘欄のどちらでも有効）
 var noImage = /画像なし/.test(noteText) || /画像なし/.test(v('画像URL'));
-var srcUrls = splitUrls(v('画像URL'));
+var srcUrls = kgSanitizeImageUrls_(splitUrls(v('画像URL')), v('イベント名'));
 // 共用部品の画像（他公演のバナー・サイトのパネル・ロゴ等）は、その
 // 公演の画像ではないので受け付けない（2026-12-07、違う画像事故の対策。
 // LivePocket の top_banner は別公演の宣伝バナーだった）
@@ -6286,11 +6286,37 @@ function kgProfileSetJsonKeys_(ss, kind, name, kv) {
 // 画像の指示（url / upload(dataUrl) / clear）をプロフィール画像タブへ
 function kgApplyProfileImageIns_(ss, kind, name, memberName, ins, actor) {
   var url = '';
-  if (ins.mode === 'url') url = ins.url || '';
+  if (ins.mode === 'url') { var cleanIns = kgSanitizeImageUrls_([ins.url || ''], name); url = cleanIns.length ? cleanIns[0] : ''; if (!url && ins.url) return; }
   else if (ins.mode === 'upload') { var saved = kgSaveDataUrlImage_(ins.dataUrl); if (!saved) return; url = saved; }
   else if (ins.mode === 'clear') url = '';
   else return;
   kgPublishProfileImage_(ss, kind, name, '', url, memberName || '', actor || 'admin');
+}
+
+// 特殊URL（data:/blob:/上限超4000字）をシートへ書かない（2026-12-30 Kota報告:
+// ローカルアップロード画像が文字数オーバーのURLで保存され並び替え・保存が
+// 壊れる）。data: はドライブへ保存して短い公開URLへ差し替え、blob: と
+// 上限超は除外して更新履歴へ記録する（無言で落とさない）
+function kgSanitizeImageUrls_(urls, contextLabel) {
+  var out = [], dropped = 0, converted = 0;
+  (Array.isArray(urls) ? urls : []).forEach(function (u) {
+    u = String(u || '').trim();
+    if (!u) return;
+    if (/^data:image\//i.test(u)) {
+      var saved = kgSaveDataUrlImage_(u);
+      if (saved) { out.push(saved); converted++; } else dropped++;
+      return;
+    }
+    if (/^blob:/i.test(u) || u.length > 4000) { dropped++; return; }
+    out.push(u);
+  });
+  if (dropped || converted) {
+    try {
+      logChange_(kgPublicSs_(), '画像URL検証', 'system', '特殊URL処理', '', contextLabel || '',
+        'data:URL→公開URL変換' + converted + '件／復元不能・上限超で除外' + dropped + '件');
+    } catch (e) {}
+  }
+  return out;
 }
 
 // 添付画像（dataUrl）をドライブへ保存して表示用URLを返す
@@ -6431,7 +6457,7 @@ function kgFieldsFromPayload_(payload, attachedUrls) {
     linkX: payload.linkX || '', linkInstagram: payload.linkInstagram || '',
     linkEventPage: payload.linkEventPage || '',
     viewingOptions: payload.viewingOptions || [],
-    imageUrls: (payload.imageUrls || payload.importImageUrls || []).concat(attachedUrls),
+    imageUrls: kgSanitizeImageUrls_((payload.imageUrls || payload.importImageUrls || []).concat(attachedUrls), payload.title || ''),
     imagesTouched: !!payload.imagesTouched || attachedUrls.length > 0,
     relatedEventIds: payload.relatedEventIds || [],
     appearingMembers: Array.isArray(payload.appearingMembers) ? payload.appearingMembers.join('、') : (payload.appearingMembers || ''),

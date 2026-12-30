@@ -2227,6 +2227,11 @@ function normalizeTimeLabel(s) {
     $('ke-linkeventpage').value = ev.linkEventPage || '';
     setLines('ke-images', (ev.imageUrls && ev.imageUrls.length) ? ev.imageUrls : (ev.imageUrl ? [ev.imageUrl] : []));
     imagesTouched = false;
+    /* 特殊URL（data:/blob:/上限超）で保存された画像が混ざっていたら、
+       URL欄から外して添付画像へ移す（2026-12-30 Kota報告: 文字数
+       オーバーのURLで保存され並び替え・保存が壊れる）。data: は
+       保存時に公開URL化され、並び替えもできるようになる */
+    if (typeof keExtractSpecialImageUrls === 'function') keExtractSpecialImageUrls();
     $('ke-related').value = (ev.relatedIds || []).join(', ');
     renderRelChips();
     imgPreview();
@@ -2744,6 +2749,10 @@ function normalizeTimeLabel(s) {
     /* エリア・府県空欄の警告（2026-12-19）: 会場から導出を試みたうえで、
        空欄なら知らせるだけ（保存は止めない） */
     brushVenueInput();
+    /* 保存前検証: 特殊URL（data:/blob:/上限超）をURL欄に残したまま
+       保存しない。data: は添付へ移して公開URL化し、復元不能分は
+       外して知らせる（2026-12-30 Kota報告対策） */
+    if (typeof keExtractSpecialImageUrls === 'function') keExtractSpecialImageUrls();
     if (!$('ke-area').value.trim() || !$('ke-pref').value) {
       warns.push('エリア・府県が空欄です。会場から自動入力できませんでした。このまま保存できますが、地域の絞り込みに出ない場合があります。');
     }
@@ -2826,6 +2835,7 @@ function normalizeTimeLabel(s) {
           for (var attempt = 0; attempt < 3 && !doneUp; attempt++) {
             try {
               var upUrl = await uploadStagedImage(simg, attempt > 0 && !!simg.small);
+              if (upUrl && (/^(data:|blob:)/i.test(upUrl) || upUrl.length > 4000)) throw new Error('bad url');
               if (upUrl) {
                 var curImgs = lines('ke-images');
                 if (curImgs.indexOf(upUrl) < 0 && curImgs.length < 30) { curImgs.push(upUrl); setLines('ke-images', curImgs); saveDraftNow(); }
@@ -6161,15 +6171,52 @@ function normalizeTimeLabel(s) {
     var box = $('ke-img-staged'); if (!box) return;
     if (!stagedImages.length) { box.innerHTML = ''; return; }
     box.innerHTML = '<p class="mini" style="margin:8px 0 2px">添付画像（送信時に一緒に送られます）:</p>' + stagedImages.map(function (im, i) {
-      return '<figure style="display:inline-block;margin:0 8px 4px 0;width:96px;vertical-align:top"><img src="' + im.dataUrl + '" alt="" style="width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #bbb;display:block"><figcaption style="font-size:11px;color:#666;margin-top:3px;text-align:center">添付' + (i + 1) + ' <button type="button" data-staged-del="' + i + '" style="min-height:24px">削除</button></figcaption></figure>';
+      return '<figure style="display:inline-block;margin:0 8px 4px 0;width:96px;vertical-align:top"><img src="' + im.dataUrl + '" alt="" style="width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #bbb;display:block"><figcaption style="font-size:11px;color:#666;margin-top:3px;text-align:center">添付' + (i + 1) + ' <button type="button" data-staged-up="' + i + '" style="min-height:24px">前へ</button> <button type="button" data-staged-down="' + i + '" style="min-height:24px">後へ</button> <button type="button" data-staged-del="' + i + '" style="min-height:24px">削除</button></figcaption></figure>';
     }).join('');
   }
   var stagedBox = $('ke-img-staged');
   if (stagedBox) stagedBox.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-staged-del]'); if (!b) return;
-    stagedImages.splice(parseInt(b.getAttribute('data-staged-del'), 10), 1);
+    var bd = e.target.closest('[data-staged-del]');
+    var bu = e.target.closest('[data-staged-up]');
+    var bn = e.target.closest('[data-staged-down]');
+    if (bd) { stagedImages.splice(parseInt(bd.getAttribute('data-staged-del'), 10), 1); }
+    else if (bu) { var iu = parseInt(bu.getAttribute('data-staged-up'), 10); if (iu > 0) { var tu = stagedImages[iu - 1]; stagedImages[iu - 1] = stagedImages[iu]; stagedImages[iu] = tu; } }
+    else if (bn) { var idn = parseInt(bn.getAttribute('data-staged-down'), 10); if (idn >= 0 && idn < stagedImages.length - 1) { var tn = stagedImages[idn + 1]; stagedImages[idn + 1] = stagedImages[idn]; stagedImages[idn] = tn; } }
+    else return;
+    imagesTouched = true;
     renderStaged(); scheduleDraftSave();
   });
+  /* 特殊URL（data:/blob:/上限超4000字）の画像をURL欄から外す。
+     data: は添付画像へ移して保存時に公開URL化する。blob: と上限超は
+     復元できないため外して知らせる（無言で保存しない）。
+     戻り値: 外した復元不能URLの件数 */
+  function keExtractSpecialImageUrls() {
+    var urls = lines('ke-images');
+    if (!urls.length) return 0;
+    var keep = [], bad = 0, moved = 0;
+    urls.forEach(function (u) {
+      var m = /^data:(image\/[\w.+-]+);base64,(.+)$/.exec(u);
+      if (m) {
+        if (stagedImages.length < 30) {
+          stagedImages.push({ name: 'image.jpg', mime: m[1], b64: m[2], dataUrl: u, small: null });
+          moved++;
+        } else bad++;
+        return;
+      }
+      if (/^blob:/i.test(u) || u.length > 4000) { bad++; return; }
+      keep.push(u);
+    });
+    if (moved || bad) {
+      setLines('ke-images', keep);
+      imagesTouched = true;
+      renderStaged(); imgPreview(); scheduleDraftSave();
+      keImgStatus('特殊な形式の画像URL' + (moved + bad) + '件をURL欄から外しました。'
+        + (moved ? moved + '件は添付画像へ移し、保存時に公開URLへ変換します（並び替えできます）。' : '')
+        + (bad ? bad + '件は復元できない形式のため外しました。必要な画像はファイルから再添付してください。' : ''));
+    }
+    return bad;
+  }
+  window.keExtractSpecialImageUrls = keExtractSpecialImageUrls;
   /* 送信前1600px JPEG化（v1024）: ゲートウェイ成功時は原本、フォーム予備・
      失敗時は small を送る。HEIC/AVIF/SVG は端末で変換できなければ
      添付時に明示エラーにする（無言で落とさない） */
@@ -6224,7 +6271,32 @@ function normalizeTimeLabel(s) {
       }
       renderStaged();
       scheduleDraftSave();
-      keImgStatus('画像を添付しました（送信時に一緒に送られます）。');
+      /* 添付した時点で公開URL化を試みる（2026-12-30 Kota報告対策）。
+         短い公開URLになればURL欄へ入って前へ/後へで並び替えでき、
+         特殊URL（data:等）のまま保存されることがない。失敗したら
+         添付のまま残し、保存時に再試行する（無言で落とさない） */
+      var justStaged = stagedImages[stagedImages.length - 1];
+      if (cfg.uploadEndpoint && justStaged) {
+        keImgStatus('画像をアップロードしています…');
+        try {
+          var upUrl0 = await uploadStagedImage(justStaged, false);
+          if (upUrl0 && !/^(data:|blob:)/i.test(upUrl0) && upUrl0.length <= 4000) {
+            var pos0 = stagedImages.indexOf(justStaged);
+            if (pos0 >= 0) stagedImages.splice(pos0, 1);
+            var cur0 = lines('ke-images');
+            if (cur0.indexOf(upUrl0) < 0 && cur0.length < 30) { cur0.push(upUrl0); setLines('ke-images', cur0); }
+            imagesTouched = true;
+            renderStaged(); imgPreview(); scheduleDraftSave();
+            keImgStatus('画像をアップロードしました。画像欄の「前へ」「後へ」で並び替えできます。');
+            return;
+          }
+          throw new Error('bad url');
+        } catch (eUp) {
+          keImgStatus('画像を添付しました（アップロードは保存時に再試行します。添付画像の「前へ」「後へ」で並び替えできます）。');
+          return;
+        }
+      }
+      keImgStatus('画像を添付しました（送信時に一緒に送られます。添付画像の「前へ」「後へ」で並び替えできます）。');
     };
     return new Promise(function (resolve) {
       var origOnload = reader.onload;
