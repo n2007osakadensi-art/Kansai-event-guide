@@ -7008,3 +7008,106 @@ if(false)(function(){ const html=fs.readFileSync(path.join(__dirname,'index.html
   ok("sheet reflect check normalizes venue", ed4.indexOf("vKey(r.venue) !== vKey(pev.venue)")>=0);
   ok("sheet reflect check normalizes title", ed4.indexOf("nKey(r.title) !== nKey(pev.title)")>=0);
 })();
+
+/* 2026-12-31 アカウント同期エラー対策（Kota報告）:
+   一時失敗でエラー表示を吐かない、壊れた応答/端末データで上書きしない、
+   競合は統合して送り直す、巨大データは間引いて送る、GASは破損で止まる */
+(function(){
+  var fs5=require("fs");
+  var ac5=fs5.readFileSync(__dirname+"/account.js","utf8");
+  var gs5=fs5.readFileSync(__dirname+"/kg-core-2026-12-28d.gs","utf8");
+  ok("sync transient threshold before error display", ac5.indexOf("cloudFails>=3")>=0 && ac5.indexOf("function syncErrTransient")>=0);
+  ok("kv network and bad response retryable", ac5.indexOf("kg-network")>=0 && ac5.indexOf("kg-bad-response")>=0 && ac5.indexOf("AbortController")>=0);
+  ok("udmerge optimistic lock client", ac5.indexOf("op:'udmerge'")>=0 && ac5.indexOf("res.conflict")>=0 && ac5.indexOf("unknown op")>=0);
+  ok("member favorites merge before write", ac5.indexOf("書く前に最新の")>=0 && ac5.indexOf("udUnionFav_")>=0);
+  ok("corrupt local not pushed as empty", ac5.indexOf("udCorruptKeys")>=0 && ac5.indexOf("空として送らない")>=0);
+  ok("writefail blocks push", ac5.indexOf("kg_ud_writefail_v1")>=0);
+  ok("push retry backoff continues", ac5.indexOf("[12000,30000,60000,120000,300000][Math.min(rn,4)]")>=0);
+  ok("gas corrupt value throws", gs5.indexOf("corrupt value: bad json")>=0 && gs5.indexOf("corrupt value: chunk gap")>=0);
+  ok("gas udmerge conflict", gs5.indexOf("op === 'udmerge'")>=0 && gs5.indexOf("conflict: true")>=0);
+  ok("gas backup previous account doc", gs5.indexOf("function backupVal_")>=0 && gs5.indexOf("key + '#bak'")>=0);
+  /* 実挙動: エラー分類 */
+  var a1=ac5.indexOf("function syncErrTransient"); var b1=ac5.indexOf("function noteCloudFail", a1);
+  var f1=new Function(ac5.slice(a1,b1)+"; return {t:syncErrTransient, l:syncErrLabel};")();
+  ok("timeout is transient", f1.t({code:"kg-timeout",message:"x"})===true);
+  ok("corrupt is not transient", f1.t({code:"kg-corrupt",message:"x"})===false);
+  ok("invalid token is not transient", f1.t({code:"kg-sync",message:"invalid token"})===false);
+  ok("network label explains auto resend", /自動送信/.test(f1.l({code:"kg-network",message:"通信できません"})));
+  /* 実挙動: クラウド検証 */
+  var a2=ac5.indexOf("function udValidateCloud"); var b2=ac5.indexOf("function udWriteLocal", a2);
+  var f2=new Function(ac5.slice(a2,b2)+"; return udValidateCloud;")();
+  ok("validate cloud ok", f2({want:[],prefs:{},cals:[]})===true);
+  ok("validate cloud rejects wrong type", f2({want:"x"})===false);
+  ok("validate cloud rejects array", f2([])===false);
+  ok("validate cloud rejects prefs array", f2({prefs:[]})===false);
+  /* 実挙動: 巨大データ間引き（核心は残る） */
+  var a3=ac5.indexOf("function udShrinkForSync"); var b3=ac5.indexOf("var udBusy=false", a3);
+  var f3=new Function("udClone", ac5.slice(a3,b3)+"; return udShrinkForSync;")(function(x){return JSON.parse(JSON.stringify(x));});
+  var big={want:["1","2"], lists:[{id:"a"}], siglog:[], views:{}, heat:{}, chkhist:[]};
+  for(var i=0;i<3000;i++){ big.siglog.push({k:"x",id:String(i),at:i,pad:"xxxxxxxxxxxxxxxxxxxx"}); big.views["e"+i]=i; }
+  var shrunk=f3(big, 20000);
+  ok("shrink keeps core", shrunk.want.length===2 && shrunk.lists.length===1);
+  ok("shrink under limit", JSON.stringify(shrunk).length<=20000);
+  ok("shrink does not mutate original", big.siglog.length===3000);
+  /* 実挙動: GAS getVal_ 破損で例外・正常は読める */
+  var a4=gs5.indexOf("function getVal_(sh, row) {"); var b4=gs5.indexOf("function setVal_(sh, row, key, obj) {", a4);
+  var f4=new Function(gs5.slice(a4,b4)+"; return getVal_;")();
+  function mockSheet(cells){ return { getMaxColumns:function(){return cells.length;},
+    getRange:function(){ return { getValues:function(){ return [cells]; } }; } }; }
+  ok("gas getVal reads chunked", f4(mockSheet(["m:x",'{"a":',"2026",'1}']),2).a===1);
+  var threw=false; try{ f4(mockSheet(["m:x",'{"a":',"2026",""]),2); }catch(e){ threw=/corrupt/.test(e.message); }
+  ok("gas getVal truncated throws", threw);
+  threw=false; try{ f4(mockSheet(["m:x",'{"a":1}',"2026","","junk"]),2); }catch(e){ threw=/chunk gap/.test(e.message); }
+  ok("gas getVal chunk gap throws", threw);
+  ok("gas getVal missing is null", f4(mockSheet(["m:x","",""]),-1)===null);
+})();
+
+/* 2026-12-31 同期競合の実挙動: GAS udmerge は base 不一致で上書きせず
+   現在分を返し、破損文書への merge は例外で止まり、上書き前に前世代が残る */
+(function(){
+  var fs6=require("fs");
+  var gs6=fs6.readFileSync(__dirname+"/kg-core-2026-12-28d.gs","utf8");
+  var a=gs6.indexOf("function getVal_(sh, row) {");
+  var b=gs6.indexOf("// ---------- 利用データの匿名集計", a);
+  var src=gs6.slice(a,b);
+  function mockSheet(){
+    var rows=[["key","json","updatedAt"]];
+    return { rows:rows,
+      getMaxColumns:function(){ return Math.max.apply(null, rows.map(function(r){return r.length;})); },
+      getLastRow:function(){ return rows.length; },
+      insertColumnsAfter:function(at,n){ rows.forEach(function(r){ while(r.length<at+n) r.push(""); }); },
+      deleteRow:function(i){ rows.splice(i-1,1); },
+      getRange:function(row,col,nr,nc){ var self=this; return {
+        getValues:function(){ var out=[]; for(var i=0;i<nr;i++){ var r=[]; for(var j=0;j<nc;j++) r.push((rows[row-1+i]||[])[col-1+j]||""); out.push(r); } return out; },
+        getValue:function(){ return (rows[row-1]||[])[col-1]||""; },
+        setValues:function(vals){ vals.forEach(function(v,i){ rows[row-1+i]=v.slice(); }); }
+      }; }
+    };
+  }
+  var sh=mockSheet();
+  var factory=new Function("sheet_","findRow_","kvValCachePutStr_","kvValCacheDrop_","kvRowGenBump_","kgAppendRow_","CacheService","MAX_VALUE","CHUNK_LEN",
+    src+"; return {handleWrite:handleWrite_, getVal:getVal_};");
+  var api=factory(
+    function(){ return sh; },
+    function(sh2,key){ for(var i=1;i<sh2.rows.length;i++) if(sh2.rows[i][0]===key) return i+1; return -1; },
+    function(){}, function(){}, function(){},
+    function(sh2,arr){ sh2.rows.push(arr); },
+    {getScriptCache:function(){ return {get:function(){return null;},put:function(){},remove:function(){}}; }},
+    900000, 45000);
+  var key="m:"+"a".repeat(64);
+  var r1=api.handleWrite({op:"udmerge",key:key,value:{userdata:{want:["1"]},udUpdatedAt:1000,baseUpdatedAt:null}},key);
+  ok("gas udmerge first write", r1.ok===true && r1.udUpdatedAt===1000);
+  var r2=api.handleWrite({op:"udmerge",key:key,value:{userdata:{want:["2"]},udUpdatedAt:2000,baseUpdatedAt:999}},key);
+  ok("gas udmerge conflict returns current", r2.conflict===true && r2.userdata.want[0]==="1" && r2.udUpdatedAt===1000);
+  var r3=api.handleWrite({op:"udmerge",key:key,value:{userdata:{want:["1","2"]},udUpdatedAt:3000,baseUpdatedAt:1000}},key);
+  ok("gas udmerge merged write", r3.ok===true && r3.udUpdatedAt===3000);
+  var bakRow=sh.rows.findIndex(function(r){ return r[0]===key+"#bak"; });
+  ok("gas backup previous generation", bakRow>0 && /"want":\["1"\]/.test(sh.rows[bakRow][1]));
+  /* 破損文書への merge は例外で止まり、元の行は書き換わらない */
+  var rowIdx=sh.rows.findIndex(function(r){ return r[0]===key; });
+  sh.rows[rowIdx][1]='{"userdata":';
+  var before=sh.rows[rowIdx][1], threw=false;
+  try{ api.handleWrite({op:"merge",key:key,value:{events:["x"]}},key); }catch(e){ threw=/corrupt/.test(e.message); }
+  ok("gas merge on corrupt throws", threw);
+  ok("gas corrupt row untouched", sh.rows[rowIdx][1]===before);
+})();

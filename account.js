@@ -293,10 +293,33 @@
       if(typeof udPullMerge==='function') udPullMerge();
     }, wait);
   }
+  /* 同期エラーの表示（2026-12-31 Kota報告「たまに同期エラー吐き出します」）:
+     一時的な通信失敗は自動再送で回復するので、そのたびにエラー表示を
+     出さない。3回連続で失敗した時と、再送では直らない種類（破損・上限・
+     認証）の時だけ、理由つきで記録して表示する。未送信分は端末に保持され
+     パネルの「未送信」表示で分かる */
+  function syncErrTransient(err){
+    if(!err) return true;
+    var c=String(err.code||''), m=String(err.message||'');
+    if(c==='kg-corrupt'||c==='kg-too-large'||c==='kg-no-endpoint'||c==='kg-no-backend') return false;
+    if(/invalid token|token required|uid mismatch|bad key|value too large|ログイン情報が確認できません/.test(m)) return false;
+    return true;
+  }
+  function syncErrLabel(err){
+    var c=String((err&&err.code)||''), m=String((err&&err.message)||'');
+    if(c==='kg-corrupt'||/corrupt/.test(m)) return 'クラウド側データが壊れている疑いのため上書きを止めています（端末内データは保持）';
+    if(c==='kg-too-large'||/value too large/.test(m)) return '端末データが大きすぎて同期できません（端末内には保存済み）';
+    if(/invalid token|token required|uid mismatch|ログイン情報が確認できません/.test(m)) return 'ログイン情報を確認できません（再ログインで直ることがあります）';
+    if(c==='kg-network'||/Failed to fetch|NetworkError|Load failed/i.test(m)) return '通信できません（復帰後に自動送信）';
+    if(c==='kg-timeout'||/タイムアウト/.test(m)) return '同期がタイムアウトしました（自動で再送）';
+    if(c==='kg-busy'||/Lock|ロック|混雑/.test(m)) return '同期先が混雑しています（自動で再送）';
+    if(c==='kg-bad-response') return '同期先の応答を確認できません（自動で再送）';
+    return (m||c||'同期に失敗しました').slice(0,120);
+  }
   function noteCloudFail(err){
     if(err && err.code==='kg-cloud-down') return;
     cloudFails++;
-    if(err && (err.message||err.code)){ try{ localStorage.setItem('kg_last_cloud_err_v1', JSON.stringify({m:String(err.message||err.code).slice(0,120), t:Date.now()})); }catch(_){} }
+    if(err && (err.message||err.code) && (!syncErrTransient(err) || cloudFails>=3)){ try{ localStorage.setItem('kg_last_cloud_err_v1', JSON.stringify({m:syncErrLabel(err), t:Date.now()})); }catch(_){} syncPanelRender(); }
     if(cloudFails>=4 && !cloudBlocked()){ cloudDownUntil=Date.now()+2*60*1000; try{ sessionStorage.setItem('kg_cloud_down_until', String(cloudDownUntil)); }catch(e){} scheduleCloudRecover(); }
   }
   function noteCloudOk(){ cloudFails=0; try{ localStorage.removeItem('kg_last_cloud_err_v1'); }catch(_){} if(cloudDownUntil){ cloudDownUntil=0; try{ sessionStorage.removeItem('kg_cloud_down_until'); }catch(e){} } if(cloudRecoverTimer){ clearTimeout(cloudRecoverTimer); cloudRecoverTimer=null; } }
@@ -372,16 +395,23 @@
     for(var ai=0; ai<waits.length; ai++){
       if(waits[ai]) await new Promise(function(r){ setTimeout(r, waits[ai] + Math.floor(Math.random()*1500)); });
       try {
+        var ctl=(typeof AbortController!=='undefined')? new AbortController() : null;
         var p=(async function(){
-          var res=await fetch(SYNC_URL, {method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify(body)});
+          var res;
+          try{ res=await fetch(SYNC_URL, {method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify(body), signal:ctl? ctl.signal : undefined}); }
+          catch(fe){ if(fe && fe.name==='AbortError'){ var ae=new Error('同期がタイムアウトしました'); ae.code='kg-timeout'; throw ae; } var ne=new Error('通信できません'); ne.code='kg-network'; throw ne; }
           var j=null; try{ j=await res.json(); }catch(_){}
-          if(!j || !j.ok){ var e=new Error((j&&j.error)||('HTTP '+res.status)); e.code=(j&&j.code)||'kg-sync'; if(/Lock|ロックのタイムアウト|混雑のため未適用/.test(e.message)) e.code='kg-busy'; throw e; }
+          /* 応答がJSONでない（GASのHTMLエラーページ・部分応答等）は
+             「HTTP 200」等の分からない表示にせず、一時障害として再送する。
+             壊れた応答を成功・空データと誤認して上書きする経路を作らない */
+          if(!j || typeof j!=='object'){ var be=new Error('同期先の応答を確認できません'); be.code='kg-bad-response'; throw be; }
+          if(!j.ok){ var e=new Error(j.error||('HTTP '+res.status)); e.code=j.code||'kg-sync'; if(/Lock|ロックのタイムアウト|混雑のため未適用/.test(e.message)) e.code='kg-busy'; if(/corrupt/i.test(e.message)) e.code='kg-corrupt'; if(/value too large/.test(e.message)) e.code='kg-too-large'; throw e; }
           return j;
         })();
-        return await Promise.race([p, new Promise(function(_, rej){ setTimeout(function(){ var e=new Error('同期がタイムアウトしました'); e.code='kg-timeout'; rej(e); }, 30000); })]);
+        return await Promise.race([p, new Promise(function(_, rej){ setTimeout(function(){ if(ctl){ try{ ctl.abort(); }catch(_){} } var e=new Error('同期がタイムアウトしました'); e.code='kg-timeout'; rej(e); }, 30000); })]);
       } catch(e) {
         lastErr=e;
-        var retryable = e && (e.code==='kg-busy' || e.code==='kg-timeout' || /^HTTP 5/.test(e.message||''));
+        var retryable = e && (e.code==='kg-busy' || e.code==='kg-timeout' || e.code==='kg-network' || e.code==='kg-bad-response' || /^HTTP 5/.test(e.message||''));
         if(!retryable) throw e;
       }
     }
@@ -447,7 +477,16 @@
         }
       }
       return sameUser(uid,g) && !queueRead(uid).length;
-    } catch(e) { noteCloudFail(e); text('同期できていません。端末内には保存済みです。通信を確認して「クラウドから再読み込み」を押してください。'); return false; }
+    } catch(e) { noteCloudFail(e); text('同期できていません。端末内には保存済みです。通信を確認して「クラウドから再読み込み」を押してください。');
+      /* 2026-12-31: 推し・お気に入りの同期待ち行列も、失敗したら間隔を
+         空けて自動再送する（従来は次の変更・手動・復帰まで残った）。
+         行列は端末に保持され、成功するまで消えない */
+      if(queueRead(uid).length && user && user.id===uid && initialized && !syncSuspended()){
+        var frn=(flush.retryN||0); flush.retryN=frn+1;
+        if(flush.retryT) clearTimeout(flush.retryT);
+        flush.retryT=setTimeout(function(){ flush.retryT=null; if(user && user.id===uid && initialized) flush(uid,generation).then(function(ok){ if(ok){ flush.retryN=0; fsDrain(uid); } }); }, [12000,30000,60000,120000,300000][Math.min(frn,4)]);
+      }
+      return false; }
     finally { running=false; }
   }
   /* ログイン直後の初期化が一時的な失敗（通信の競合・トークンの取り直し・
@@ -520,7 +559,26 @@
     throw backendMissing();
   }
   var memberFavLastSig='';
-  async function memberPushFavorites(acct) { var local=bridge.read(); var sig=acct+'|'+JSON.stringify(local.event)+'|'+JSON.stringify(local.artist); if(sig===memberFavLastSig) return; var c=docCacheGet('m:'+acct); if(c && JSON.stringify(c.events||[])===JSON.stringify(local.event) && JSON.stringify(c.artists||[])===JSON.stringify(local.artist)) { memberFavLastSig=sig; markSynced(); return; } await memberWriteFields(acct, {events:local.event, artists:local.artist, updatedAt:Date.now()}); memberFavLastSig=sig; markSynced(); }
+  async function memberPushFavorites(acct) {
+    var local=bridge.read(); var sig=acct+'|'+JSON.stringify(local.event)+'|'+JSON.stringify(local.artist);
+    if(sig===memberFavLastSig) return;
+    /* 2026-12-31: 端末の配列で丸ごと上書きすると、他端末で追加された分を
+       この端末がまだ受け取っていない場合に消してしまう。書く前に最新の
+       クラウド分を読み、墓標を除いた和集合にしてから書く。読めない時は
+       上書きせず失敗として再送に回す（端末内は保持） */
+    docCacheDrop('m:'+acct);
+    var d=await memberDoc(acct);
+    var cloud={event:(d&&Array.isArray(d.events))? d.events.map(String) : [], artist:(d&&Array.isArray(d.artists))? d.artists.map(String) : []};
+    var merged=delFilterFav(delLoad(), {event:udUnionFav_(local.event, cloud.event), artist:udUnionFav_(local.artist, cloud.artist)});
+    if(JSON.stringify(merged.event)!==JSON.stringify(local.event.map(String)) || JSON.stringify(merged.artist)!==JSON.stringify(local.artist.map(String))){
+      bridge.replace(merged);
+      local=merged; sig=acct+'|'+JSON.stringify(local.event)+'|'+JSON.stringify(local.artist);
+    }
+    if(d && JSON.stringify(cloud.event)===JSON.stringify(merged.event) && JSON.stringify(cloud.artist)===JSON.stringify(merged.artist)) { memberFavLastSig=sig; markSynced(); return; }
+    await memberWriteFields(acct, {events:merged.event, artists:merged.artist, updatedAt:Date.now()});
+    memberFavLastSig=sig; markSynced();
+  }
+  function udUnionFav_(a,b){ var seen={}, out=[]; (a||[]).concat(b||[]).forEach(function(v){ var k=String(v); if(!seen[k]){ seen[k]=1; out.push(k); } }); return out; }
   async function memberSetMeta(acct, fields) { await memberWriteFields(acct, fields); }
   function idxCollection(prefix){ return prefix==='c:' ? 'codes' : 'recovery'; }
   async function idxGet(prefix, hash) {
@@ -591,7 +649,7 @@
   async function udGoogleGet(uid) {
     var sheetErr=null;
     if(syncReady()) {
-      try { var token=await idToken(); if(token) { var gk2=await googleKeyOf(uid); var v=docCacheGet(gk2); if(v===undefined){ v=await kvGet(gk2, token); docCachePut(gk2, v); } return v ? (v.userdata||null) : null; } }
+      try { var token=await idToken(); if(token) { var gk2=await googleKeyOf(uid); var v=docCacheGet(gk2); if(v===undefined){ v=await kvGet(gk2, token); docCachePut(gk2, v); } if(v) udNoteBase(gk2, v.udUpdatedAt); return v ? (v.userdata||null) : null; } }
       catch(e) { if(!client) throw e; sheetErr=e; }
     }
     if(client) { try { var snap=await fsTimeout(client.getDoc(client.doc(client.db,'users',uid,'userdata','main')), '読み込みがタイムアウトしました'); return snap.exists() ? ((snap.data()||{}).data||null) : null; } catch(e2) { throw sheetErr||e2; } }
@@ -778,7 +836,7 @@
         if(member){
           text('クラウドへ書き込んでいます…');
           await memberPushFavorites(member.acct);
-          var dataM=udReadLocal();
+          var dataM=udReadLocal(); if(Object.keys(udCorruptKeys).length){ text('端末内データの一部が壊れているため、クラウドへ書き込みませんでした（クラウド側は上書きしていません）。'); return; }
           await memberSetMeta(member.acct, {userdata:dataM, udUpdatedAt:Date.now()});
           try{ docCacheDrop('m:'+member.acct); }catch(_){}
           var d=await memberDoc(member.acct);
@@ -792,7 +850,7 @@
           text('クラウドへ書き込んでいます…');
           if(!await flushWait(uid,g)){ if(vEl) vEl.textContent='書き込み確認：お気に入りの送信が完了しませんでした。'; text('書き込みに失敗しました。端末内データは保持されています。'); return; }
           fsDrain(uid);
-          var dataG=udReadLocal();
+          var dataG=udReadLocal(); if(Object.keys(udCorruptKeys).length){ text('端末内データの一部が壊れているため、クラウドへ書き込みませんでした（クラウド側は上書きしていません）。'); return; }
           await udGoogleSet(uid, dataG);
           var token=await idToken(); var gk=await googleKeyOf(uid);
           docCacheDrop(gk);
@@ -907,7 +965,7 @@
     memberCookieWrite(v);
   }
   function renderMember(){ var has=!!member; $('kg-member-off').hidden=has; $('kg-member-on').hidden=!has; if(has) $('kg-code-display').textContent = member.code ? member.code : '（未設定）'; var rd=$('kg-role-display'); if(rd){ if(has && member.role && member.linkName){ rd.hidden=false; rd.textContent=roleLabel(member.role)+' '+member.linkName+' としてログイン中です。'; } else { rd.hidden=true; } } if(has) refreshBindBlock(); }
-  function scheduleMemberPush(){ if(kgIsChildWin())return; if(!member||!memberReady)return; if(syncSuspended())return; if(memberPushTimer)clearTimeout(memberPushTimer); memberPushTimer=setTimeout(function(){ if(!member||syncSuspended())return; memberPushFavorites(member.acct).then(function(){ scheduleMemberPush.retries=0; text('同期済み（会員コード）。'); }, function(e){ text('同期できませんでした（'+((e&&e.code)||'エラー')+'）。端末内には保存済みです。'); /* v1086: 失敗分を次の変更まで放置しない。間隔を空けて自動再送する */ var rn=scheduleMemberPush.retries||0; if(rn<8){ scheduleMemberPush.retries=rn+1; setTimeout(scheduleMemberPush, [12000,30000,60000,120000][Math.min(rn,3)]); } }); },700); }
+  function scheduleMemberPush(){ if(kgIsChildWin())return; if(!member||!memberReady)return; if(syncSuspended())return; if(memberPushTimer)clearTimeout(memberPushTimer); memberPushTimer=setTimeout(function(){ if(!member||syncSuspended())return; memberPushFavorites(member.acct).then(function(){ scheduleMemberPush.retries=0; text('同期済み（会員コード）。'); }, function(e){ text('同期できませんでした（'+((e&&e.code)||'エラー')+'）。端末内には保存済みです。'); /* v1086: 失敗分を次の変更まで放置しない。間隔を空けて自動再送する */ var rn=scheduleMemberPush.retries||0; scheduleMemberPush.retries=rn+1; setTimeout(scheduleMemberPush, [12000,30000,60000,120000,300000][Math.min(rn,4)]); }); },700); }
   /* ---------- その他の端末データの同期（v105で追加） ----------
      推し・お気に入り以外の端末データ（行きたい／気になる／マイリスト／
      フォロー／好み／保存した絞り込み／学習／終了表示）も端末をまたげるよう、
@@ -1009,8 +1067,13 @@
     try{ window.dispatchEvent(new CustomEvent('kg:localcfg')); }catch(e){}
   }
   function udArr(v){ return Array.isArray(v)? v : []; }
-  function udParse(k, fb){ try{ var v=localStorage.getItem(k); return v==null? fb : JSON.parse(v); }catch(e){ return fb; } }
+  /* 2026-12-31: 端末内JSONが壊れているキーを記録する。壊れた分を空として
+     そのまま送信すると、クラウド側の正常なデータを空で上書きしてしまう。
+     送信前に検知したら、まずクラウドから統合して直してから送る */
+  var udCorruptKeys={};
+  function udParse(k, fb){ try{ var v=localStorage.getItem(k); return v==null? fb : JSON.parse(v); }catch(e){ udCorruptKeys[k]=1; return fb; } }
   function udReadLocal(){
+    udCorruptKeys={};
     var _udOut = {
       want:udArr(udParse(UD_KEYS.want,[])),
       interest:udArr(udParse(UD_KEYS.interest,[])),
@@ -1397,51 +1460,155 @@
     out.localcfg=udMergeLocalcfg(local.localcfg, cloud.localcfg);
     return out;
   }
+  /* クラウド側 userdata の形検証（2026-12-31）: 壊れた・部分的な応答を
+     統合に通すと端末データを空や不正な形で上書きしかねない。想定と違う
+     型の項目があれば全体を破損として扱い、端末もクラウドも上書きしない */
+  function udValidateCloud(cloud){
+    if(!cloud || typeof cloud!=='object' || Array.isArray(cloud)) return false;
+    var arrKeys=['want','interest','lists','profiles','cals','words','siglog','snippets','mytt','myttpins','ttf','frames','chklist','chkimports','chkdeleted','chkhist'];
+    for(var i=0;i<arrKeys.length;i++){ var k=arrKeys[i]; if(k in cloud && cloud[k]!=null && !Array.isArray(cloud[k])) return false; }
+    var objKeys=['follows','prefs','prefsMeta','learned','calsDeleted','heat','memos','ssettings','aliases','oshicalc','views','logs','intakeq','localcfg','del'];
+    for(var j=0;j<objKeys.length;j++){ var k2=objKeys[j]; if(k2 in cloud && cloud[k2]!=null && (typeof cloud[k2]!=='object' || Array.isArray(cloud[k2]))) return false; }
+    if('plans' in cloud && cloud.plans!=null && (typeof cloud.plans!=='object' || Array.isArray(cloud.plans))) return false;
+    return true;
+  }
   function udWriteLocal(d){
+    var writeFailed=false;
+    function wset(k,v){ if(!safeSet(k,v)) writeFailed=true; }
     try{
-      safeSet(UD_KEYS.want, JSON.stringify(d.want||[]));
-      safeSet(UD_KEYS.interest, JSON.stringify(d.interest||[]));
-      safeSet(UD_KEYS.lists, JSON.stringify(d.lists||[]));
-      safeSet(UD_KEYS.follows, JSON.stringify(d.follows||{venues:[],organizers:[]}));
-      if(d.prefs) safeSet(UD_KEYS.prefs, JSON.stringify(d.prefs));
-      if(d.prefsMeta && typeof d.prefsMeta==='object') safeSet(UD_KEYS.prefsMeta, JSON.stringify(d.prefsMeta));
+      wset(UD_KEYS.want, JSON.stringify(d.want||[]));
+      wset(UD_KEYS.interest, JSON.stringify(d.interest||[]));
+      wset(UD_KEYS.lists, JSON.stringify(d.lists||[]));
+      wset(UD_KEYS.follows, JSON.stringify(d.follows||{venues:[],organizers:[]}));
+      if(d.prefs) wset(UD_KEYS.prefs, JSON.stringify(d.prefs));
+      if(d.prefsMeta && typeof d.prefsMeta==='object') wset(UD_KEYS.prefsMeta, JSON.stringify(d.prefsMeta));
       if(d.prefs && window.kgReloadPrefsFromStorage) window.kgReloadPrefsFromStorage();
-      safeSet(UD_KEYS.profiles, JSON.stringify(d.profiles||[]));
-      if(d.learned) safeSet(UD_KEYS.learned, JSON.stringify(d.learned));
-      safeSet(UD_KEYS.showEnded, d.showEnded? '1':'0');
+      wset(UD_KEYS.profiles, JSON.stringify(d.profiles||[]));
+      if(d.learned) wset(UD_KEYS.learned, JSON.stringify(d.learned));
+      wset(UD_KEYS.showEnded, d.showEnded? '1':'0');
       if(d.plans && Array.isArray(d.plans.patterns)){
-        safeSet(UD_KEYS.plans, JSON.stringify(d.plans));
+        wset(UD_KEYS.plans, JSON.stringify(d.plans));
         var ap=d.plans.patterns.find(function(p){ return String(p.id)===String(d.plans.active); }) || d.plans.patterns[0];
-        safeSet(UD_KEYS.plan, JSON.stringify(ap? (ap.ids||[]) : []));
+        wset(UD_KEYS.plan, JSON.stringify(ap? (ap.ids||[]) : []));
       }
-      if(Array.isArray(d.cals)) safeSet(UD_KEYS.cals, JSON.stringify(d.cals));
-      if(d.calsDeleted && typeof d.calsDeleted==='object') safeSet(UD_KEYS.calsDeleted, JSON.stringify(d.calsDeleted));
-      if(Array.isArray(d.words)) safeSet(UD_KEYS.words, JSON.stringify(d.words));
-      if(d.heat && typeof d.heat==='object') safeSet(UD_KEYS.heat, JSON.stringify(d.heat));
-      if(d.memos && typeof d.memos==='object') safeSet(UD_KEYS.memos, JSON.stringify(d.memos));
-      if(Array.isArray(d.siglog)) safeSet(UD_KEYS.siglog, JSON.stringify(d.siglog));
-      if(d.ssettings && typeof d.ssettings==='object') safeSet(UD_KEYS.ssettings, JSON.stringify(d.ssettings));
-      if(d.aliases && typeof d.aliases==='object') safeSet(UD_KEYS.aliases, JSON.stringify(d.aliases));
-      if(Array.isArray(d.snippets)) safeSet(UD_KEYS.snippets, JSON.stringify(d.snippets));
-      if(Array.isArray(d.mytt)) safeSet(UD_KEYS.mytt, JSON.stringify(d.mytt));
-      if(Array.isArray(d.myttpins)) safeSet(UD_KEYS.myttpins, JSON.stringify(d.myttpins));
-      if(Array.isArray(d.ttf)) safeSet(UD_KEYS.ttf, JSON.stringify(d.ttf));
-      if(d.oshicalc && typeof d.oshicalc==='object' && !Array.isArray(d.oshicalc)) safeSet(UD_KEYS.oshicalc, JSON.stringify(d.oshicalc));
-      if(Array.isArray(d.frames)) safeSet(UD_KEYS.frames, JSON.stringify(d.frames));
-      if(d.views && typeof d.views==='object') safeSet(UD_KEYS.views, JSON.stringify(d.views));
-      if(d.logs && typeof d.logs==='object') safeSet(UD_KEYS.logs, JSON.stringify(d.logs));
-      if(Array.isArray(d.chklist)) safeSet(UD_KEYS.chklist, JSON.stringify(d.chklist));
-      if(Array.isArray(d.chkimports)) safeSet(UD_KEYS.chkimports, JSON.stringify(d.chkimports));
-      if(Array.isArray(d.chkdeleted)) safeSet(UD_KEYS.chkdeleted, JSON.stringify(d.chkdeleted));
-      if(d.intakeq && typeof d.intakeq==='object') safeSet(UD_KEYS.intakeq, JSON.stringify(d.intakeq));
-      if(Array.isArray(d.chkhist)) safeSet(UD_KEYS.chkhist, JSON.stringify(d.chkhist));
+      if(Array.isArray(d.cals)) wset(UD_KEYS.cals, JSON.stringify(d.cals));
+      if(d.calsDeleted && typeof d.calsDeleted==='object') wset(UD_KEYS.calsDeleted, JSON.stringify(d.calsDeleted));
+      if(Array.isArray(d.words)) wset(UD_KEYS.words, JSON.stringify(d.words));
+      if(d.heat && typeof d.heat==='object') wset(UD_KEYS.heat, JSON.stringify(d.heat));
+      if(d.memos && typeof d.memos==='object') wset(UD_KEYS.memos, JSON.stringify(d.memos));
+      if(Array.isArray(d.siglog)) wset(UD_KEYS.siglog, JSON.stringify(d.siglog));
+      if(d.ssettings && typeof d.ssettings==='object') wset(UD_KEYS.ssettings, JSON.stringify(d.ssettings));
+      if(d.aliases && typeof d.aliases==='object') wset(UD_KEYS.aliases, JSON.stringify(d.aliases));
+      if(Array.isArray(d.snippets)) wset(UD_KEYS.snippets, JSON.stringify(d.snippets));
+      if(Array.isArray(d.mytt)) wset(UD_KEYS.mytt, JSON.stringify(d.mytt));
+      if(Array.isArray(d.myttpins)) wset(UD_KEYS.myttpins, JSON.stringify(d.myttpins));
+      if(Array.isArray(d.ttf)) wset(UD_KEYS.ttf, JSON.stringify(d.ttf));
+      if(d.oshicalc && typeof d.oshicalc==='object' && !Array.isArray(d.oshicalc)) wset(UD_KEYS.oshicalc, JSON.stringify(d.oshicalc));
+      if(Array.isArray(d.frames)) wset(UD_KEYS.frames, JSON.stringify(d.frames));
+      if(d.views && typeof d.views==='object') wset(UD_KEYS.views, JSON.stringify(d.views));
+      if(d.logs && typeof d.logs==='object') wset(UD_KEYS.logs, JSON.stringify(d.logs));
+      if(Array.isArray(d.chklist)) wset(UD_KEYS.chklist, JSON.stringify(d.chklist));
+      if(Array.isArray(d.chkimports)) wset(UD_KEYS.chkimports, JSON.stringify(d.chkimports));
+      if(Array.isArray(d.chkdeleted)) wset(UD_KEYS.chkdeleted, JSON.stringify(d.chkdeleted));
+      if(d.intakeq && typeof d.intakeq==='object') wset(UD_KEYS.intakeq, JSON.stringify(d.intakeq));
+      if(Array.isArray(d.chkhist)) wset(UD_KEYS.chkhist, JSON.stringify(d.chkhist));
       if(d.localcfg) localcfgWrite(d.localcfg);
       if(d.del && typeof d.del==='object') delSave(delMergeMaps(delLoad(), d.del));
       /* 統合結果を削除検知の基準にする（クラウドから来た項目を
          後で解除したときに墓標が付き、来たばかりの項目を
          再追加と誤認しない） */
       try{ delSnapSync(d, bridge? bridge.read() : null); }catch(e2){}
+    }catch(e){ writeFailed=true; }
+    /* 2026-12-31: 端末への書き込み失敗（容量不足等）を無言にしない。
+       一部だけ書けた状態で送信すると、欠けた分でクラウドを上書きする。
+       失敗の印を残し、送信側はこの印がある間は送らない */
+    try{
+      if(writeFailed) localStorage.setItem('kg_ud_writefail_v1','1');
+      else localStorage.removeItem('kg_ud_writefail_v1');
     }catch(e){}
+    return !writeFailed;
+  }
+
+  /* ===== userdata 送信の競合対策（2026-12-31） =====
+     従来は端末の userdata 全体でクラウドを上書きしていたため、他端末で
+     変更された分をこの端末がまだ受け取っていないと、その変更を消して
+     いた。送信時に「最後に確認したクラウドの更新時刻（base）」を添え、
+     GAS側で食い違えば現在のクラウド分を返してもらい、統合してから
+     送り直す（楽観ロック）。旧GAS（udmerge未対応）では従来経路へ退避 */
+  var udBaseAt=null, udBaseKey='', udMergeUnsupported=false;
+  function udNoteBase(key, at){ if(key && at){ udBaseKey=key; udBaseAt=Number(at)||null; } }
+  async function udWriteCloud(data){
+    var key=null, token=null, isMember=false;
+    if(member && memberReady){ key='m:'+member.acct; isMember=true; }
+    else if(user && initialized){ key=await googleKeyOf(user.id); token=await idToken(); if(!token) throw new Error('ログイン情報が確認できませんでした'); }
+    else throw new Error('ログインが完了していません');
+    if(udBaseKey!==key){ udBaseKey=key; udBaseAt=null; }
+    if(udMergeUnsupported || !syncReady()){
+      if(isMember) await memberSetMeta(member.acct, {userdata:data, udUpdatedAt:Date.now()});
+      else await udGoogleSet(user.id, data);
+      return data;
+    }
+    for(var attempt=0; attempt<3; attempt++){
+      var ts=Date.now();
+      var body={op:'udmerge', key:key, value:{userdata:data, udUpdatedAt:ts, baseUpdatedAt:udBaseAt}};
+      if(token) body['tok'+'en']=token;
+      var res;
+      try{ res=await kvCall(body); }
+      catch(e){
+        if(e && /unknown op/.test(e.message||'')){
+          udMergeUnsupported=true;
+          if(isMember) await memberSetMeta(member.acct, {userdata:data, udUpdatedAt:Date.now()});
+          else await udGoogleSet(user.id, data);
+          return data;
+        }
+        throw e;
+      }
+      if(res && res.conflict){
+        var cloudUd=res.userdata||null;
+        if(cloudUd && !udValidateCloud(cloudUd)){ var ce=new Error('cloud userdata corrupt'); ce.code='kg-corrupt'; throw ce; }
+        udBaseAt=Number(res.udUpdatedAt)||null;
+        if(cloudUd){
+          var merged=udMerge(data, cloudUd);
+          udWriteLocal(merged);
+          try{ applyFavTombstones(merged.del||{}); }catch(_){}
+          data=merged;
+        }
+        continue;
+      }
+      udBaseAt=ts;
+      docCacheMerge(key, {userdata:data, udUpdatedAt:ts});
+      /* 保険（Firestore）へも best-effort で書く（従来経路と同じ） */
+      if(client){
+        try{
+          if(isMember) await fsTimeout(client.setDoc(client.doc(client.db,'memberdata',member.acct), {userdata:data, udUpdatedAt:ts}, {merge:true}), '同期がタイムアウトしました');
+          else await fsTimeout(client.setDoc(client.doc(client.db,'users',user.id,'userdata','main'), {data:data, updatedAt:ts}), '同期がタイムアウトしました');
+        }catch(_){}
+      }
+      return data;
+    }
+    var xe=new Error('同期の競合が続いています'); xe.code='kg-busy'; throw xe;
+  }
+  /* 巨大データ対策（2026-12-31）: 上限超で恒常的に同期できない状態を
+     作らない。履歴・集計系から順に間引いて送る。間引いた分は端末内に
+     残り、統合は和集合・新しい方優先なので他端末の分も消えない。
+     核心（行きたい/リスト/マイタブ/設定/フォロー/メモ/下書き）は残す */
+  function udShrinkForSync(data, limit){
+    var out=udClone(data);
+    function size(){ try{ return JSON.stringify(out).length; }catch(e){ return 0; } }
+    if(size()<=limit) return out;
+    var steps=[
+      function(){ if(Array.isArray(out.siglog)) out.siglog=out.siglog.slice(-100); },
+      function(){ if(Array.isArray(out.chkhist)) out.chkhist=out.chkhist.slice(-100); },
+      function(){ out.views={}; },
+      function(){ out.heat={}; },
+      function(){ if(Array.isArray(out.frames)) out.frames=out.frames.slice(-2000); },
+      function(){ if(out.logs && typeof out.logs==='object'){ var ks=Object.keys(out.logs).sort(function(a,b){ return (Number(out.logs[b]&&out.logs[b].u)||0)-(Number(out.logs[a]&&out.logs[a].u)||0); }); var keep={}; ks.slice(0,2000).forEach(function(k){ keep[k]=out.logs[k]; }); out.logs=keep; } },
+      function(){ if(Array.isArray(out.chklist)) out.chklist=out.chklist.slice(-3000); },
+      function(){ out.siglog=[]; out.chkhist=[]; },
+      function(){ if(out.localcfg){ ['draft','drafts'].forEach(function(k){ if(out.localcfg[k] && out.localcfg[k].v && out.localcfg[k].v.length>100000) out.localcfg[k]={v:null, at:out.localcfg[k].at||0}; }); } }
+    ];
+    for(var i=0;i<steps.length && size()>limit;i++){ try{ steps[i](); }catch(e){} }
+    return out;
   }
   var udBusy=false, udLastSig='';
   async function udPushNow(force){
@@ -1455,21 +1622,45 @@
     var sig=udRawSig(); if(!sig) return false; if(!force && sig===udLastSig) return true;
     /* v1087: 未送信の印を端末に残す（再読み込み後も未送信と分かる・送り直す） */
     try{ localStorage.setItem('kg_ud_dirty_v1','1'); }catch(e){}
+    if(!(member && memberReady) && !(user && initialized)) return false;
+    /* 2026-12-31: 端末への書き込み失敗が残っている間は送らない。
+       一部だけ書けた状態の送信でクラウドの正常分を欠けさせない */
+    try{ if(localStorage.getItem('kg_ud_writefail_v1')==='1'){ noteCloudFail({code:'kg-corrupt', message:'端末への保存に失敗した分があるため送信を止めています'}); return false; } }catch(e){}
     var data=udReadLocal();
+    /* 2026-12-31: 端末内JSONが壊れている分は空として送らない。
+       まずクラウドから統合して直し、それでも壊れていれば送らない */
+    if(Object.keys(udCorruptKeys).length && !udPushNow.healing){
+      udPushNow.healing=true;
+      try{ await udPullMerge(); }catch(e){}
+      udPushNow.healing=false;
+      data=udReadLocal();
+      if(Object.keys(udCorruptKeys).length){
+        noteCloudFail({code:'kg-corrupt', message:'端末内データの一部が壊れているため送信を止めています（クラウド側は上書きしていません）'});
+        return false;
+      }
+    }
     /* 読み取り副作用（メタ・墓標スナップショット）後の署名を送信分とする */
     sig=udRawSig();
-    try{ if(JSON.stringify(data).length>900000){ try{ localStorage.setItem('kg_last_cloud_err_v1', JSON.stringify({m:'端末データが大きすぎて同期できません（端末内には保存済み）', t:Date.now()})); }catch(_){} syncPanelRender(); return false; } }catch(e){ return false; }
-    if(!(member && memberReady) && !(user && initialized)) return false;
+    /* 巨大データは履歴・集計系を間引いて送る（恒常失敗にしない） */
+    try{ data=udShrinkForSync(data, 800000); }catch(e){}
+    try{ if(JSON.stringify(data).length>900000){ var te=new Error('value too large'); te.code='kg-too-large'; noteCloudFail(te); syncPanelRender(); return false; } }catch(e){ return false; }
     udBusy=true;
     try{
       if(udPushNow.retryT){ clearTimeout(udPushNow.retryT); udPushNow.retryT=null; }
-      if(member && memberReady){ await memberSetMeta(member.acct, {userdata:data, udUpdatedAt:Date.now()}); udLastSig=sig; noteCloudOk(); markSynced(); memberPushFavorites(member.acct).catch(function(){}); }
-      else if(user && initialized){ await udGoogleSet(user.id, data); udLastSig=sig; noteCloudOk(); markSynced(); }
-      else return false;
-      if(udRawSig()===sig){ try{ localStorage.removeItem('kg_ud_dirty_v1'); }catch(e){} syncPanelRender(); }
+      await udWriteCloud(data);
+      udLastSig=sig; noteCloudOk(); markSynced(); udPushNow.retryN=0;
+      if(member && memberReady) memberPushFavorites(member.acct).catch(function(){});
+      /* 送信中に端末で変更があった分（競合統合で書き戻した分を含む）は
+         未送信として残し、続けて送る。成功扱いで消さない */
+      if(udRawSig()===sig){ try{ localStorage.removeItem('kg_ud_dirty_v1'); }catch(e){} }
+      else { try{ localStorage.setItem('kg_ud_dirty_v1','1'); }catch(e){} setTimeout(function(){ udPushNow(true); }, 1500); }
+      syncPanelRender();
       return true;
-    }catch(e){ noteCloudFail(e); /* 失敗しても端末内データは無事。12秒後に1回自動で再送し、それでも駄目なら次回の定期チェックで再送する */
-      if(!udPushNow.retryT){ udPushNow.retryT=setTimeout(function(){ udPushNow.retryT=null; udPushNow(true); }, 12000); }
+    }catch(e){ noteCloudFail(e);
+      /* 失敗しても端末内データは無事で未送信の印も残る。間隔を空けて
+         自動再送し続ける（上限間隔5分、成功するまで消さない） */
+      var rn=(udPushNow.retryN||0); udPushNow.retryN=rn+1;
+      if(!udPushNow.retryT){ udPushNow.retryT=setTimeout(function(){ udPushNow.retryT=null; udPushNow(true); }, [12000,30000,60000,120000,300000][Math.min(rn,4)]); }
       return false; }
     finally{ udBusy=false; }
   }
@@ -1523,10 +1714,13 @@
     if(cloudBlocked()) return;
     try{
       var cloud=null;
-      if(member && memberReady){ var d=await memberDoc(member.acct); cloud=d? d.userdata : null; }
+      if(member && memberReady){ var d=await memberDoc(member.acct); cloud=d? d.userdata : null; if(d) udNoteBase('m:'+member.acct, d.udUpdatedAt); }
       else if(user && initialized){ cloud=await udGoogleGet(user.id); }
       else return;
-      noteCloudOk(); markSynced();
+      /* 2026-12-31: 壊れた・部分的なクラウド応答は検証で止める。
+         端末データもクラウドも上書きせず、理由つきで知らせる */
+      if(cloud && !udValidateCloud(cloud)){ var ve=new Error('cloud userdata corrupt'); ve.code='kg-corrupt'; throw ve; }
+      noteCloudOk(); markSynced(); udPullMerge.retryN=0;
       udArmWatchers();
       if(!cloud){ udLastSig=''; await udPushNow(); return; }
       var local0=udReadLocal();
@@ -1544,8 +1738,7 @@
          書き込みは入口のロックを無駄に取り、詰まりを悪化させる */
       if(JSON.stringify(merged)!==JSON.stringify(cloud)){
         try{
-          if(member && memberReady) await memberSetMeta(member.acct, {userdata:merged, udUpdatedAt:Date.now()});
-          else if(user && initialized) await udGoogleSet(user.id, merged);
+          await udWriteCloud(udShrinkForSync(merged, 800000));
           udLastSig=udRawSig();
         }catch(e){
           /* v1086: 書き戻しに失敗したのに送信済み扱いにすると、定期
@@ -1575,7 +1768,7 @@
         };
         if(window.kgIdle) window.kgIdle(kgApplyMerged,600,{key:"account-apply",priority:18,interactionHold:false}); else setTimeout(kgApplyMerged,600);
       }
-    }catch(e){ noteCloudFail(e); /* 読めなくても端末内データで継続する。詰まりで失敗した場合は少し待って1回だけ自動でやり直す（v154） */ if(!udPullMerge.retried){ udPullMerge.retried=true; setTimeout(function(){ udPullMerge(); }, 30000); } }
+    }catch(e){ noteCloudFail(e); /* 読めなくても端末内データで継続する。間隔を空けて自動でやり直す（破損・認証など再送で直らないものは繰り返さない） */ if(syncErrTransient(e)){ var prn=(udPullMerge.retryN||0); udPullMerge.retryN=prn+1; if(udPullMerge.retryT) clearTimeout(udPullMerge.retryT); udPullMerge.retryT=setTimeout(function(){ udPullMerge.retryT=null; udPullMerge(); }, [30000,60000,120000,300000][Math.min(prn,3)]); } }
   }
   async function activateMember(acct, code, fromRestore){
     var d = await memberDoc(acct);

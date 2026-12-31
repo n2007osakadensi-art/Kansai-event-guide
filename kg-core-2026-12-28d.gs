@@ -7749,11 +7749,31 @@ function getVal_(sh, row) {
   var cells = sh.getRange(row, 1, 1, ncols).getValues()[0];
   var s = cells[1] ? String(cells[1]) : '';
   if (!s) return null;
+  /* 2026-12-31 同期エラー対策: 分割セルの欠け・JSON破損を「無い」と
+     同じに扱うと、merge/favops が空文書で丸ごと上書きしてアカウント
+     データを消してしまう。破損は例外にして上書きを止める */
+  var gap = false;
   for (var i = 3; i < cells.length; i++) {
-    if (!cells[i]) break;
+    if (!cells[i]) { gap = true; continue; }
+    if (gap) throw new Error('corrupt value: chunk gap');
     s += String(cells[i]);
   }
-  try { return JSON.parse(s); } catch (e) { return null; }
+  var parsed;
+  try { parsed = JSON.parse(s); } catch (e) { throw new Error('corrupt value: bad json'); }
+  if (!parsed || typeof parsed !== 'object' || Object.prototype.toString.call(parsed) === '[object Array]') {
+    throw new Error('corrupt value: not an object');
+  }
+  return parsed;
+}
+
+/* アカウント文書の前世代バックアップ（2026-12-31）: 上書き前に直前の
+   文書を key#bak 行へ残す。誤上書き・破損時に手作業で戻せる */
+function backupVal_(sh, row, key) {
+  if (row < 0 || !/^[mg]:/.test(String(key || ''))) return;
+  try {
+    var cur = getVal_(sh, row);
+    if (cur) setVal_(sh, findRow_(sh, key + '#bak'), key + '#bak', cur);
+  } catch (e) { /* 破損時は getVal_ が例外を投げる側で止まる。ここでは握る */ }
 }
 
 function setVal_(sh, row, key, obj) {
@@ -7878,6 +7898,7 @@ function handleWrite_(req, key) {
   var sh = sheet_();
   var row = findRow_(sh, key);
   if (op === 'set') {
+    backupVal_(sh, row, key);
     setVal_(sh, row, key, req.value || {});
     return { ok: true };
   }
@@ -7885,8 +7906,26 @@ function handleWrite_(req, key) {
     var cur = getVal_(sh, row) || {};
     var f = req.value || {};
     for (var k in f) cur[k] = f[k];
+    backupVal_(sh, row, key);
     setVal_(sh, row, key, cur);
     return { ok: true };
+  }
+  if (op === 'udmerge') {
+    /* userdata の楽観ロック（2026-12-31）: クライアントが最後に確認した
+       udUpdatedAt（base）と現在値が食い違えば、他端末の変更を消さないよう
+       上書きせず現在の userdata を返して統合させる */
+    var curU = getVal_(sh, row) || {};
+    var fU = req.value || {};
+    var baseAt = (fU.baseUpdatedAt == null ? null : Number(fU.baseUpdatedAt));
+    var curAt = Number(curU.udUpdatedAt) || 0;
+    if (baseAt != null && curAt && curAt !== baseAt) {
+      return { ok: true, conflict: true, userdata: curU.userdata || null, udUpdatedAt: curAt };
+    }
+    curU.userdata = fU.userdata || {};
+    curU.udUpdatedAt = Number(fU.udUpdatedAt) || Date.now();
+    backupVal_(sh, row, key);
+    setVal_(sh, row, key, curU);
+    return { ok: true, udUpdatedAt: curU.udUpdatedAt };
   }
   if (op === 'del') {
     if (row > 0) {
@@ -7912,6 +7951,7 @@ function handleWrite_(req, key) {
     });
     data.favorites = fav;
     data.updatedAt = Date.now();
+    backupVal_(sh, row, key);
     setVal_(sh, row, key, data);
     return { ok: true };
   }
