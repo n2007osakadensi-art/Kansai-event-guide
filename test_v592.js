@@ -6123,6 +6123,31 @@ ok("v1274 scope label short", html.indexOf('"全カテゴリ"')>=0 && html.index
     && html.indexOf("kgQrSetOpen(true)")>=0
     && html.indexOf("function kgCloseQr()")>=0
     && html.indexOf('document.body.classList.remove("kg-qr-open")')>=0);
+  /* QR stacking (2027-01-01 Kota: venue QR opened behind the venue sheet
+     z180 because the QR overlay was z170, so it could not be checked
+     without closing the sheet; artist/organizer share profSheet and the
+     event detail rises dynamically, so all QR entries share one overlay
+     placed above the surface it was opened from) */
+  ok("QR overlay stacks above profile sheet/detail/picker/launcher, below lightbox/toast", (function(){
+    function zOf(re){ var m=html.match(re); return m?parseInt(m[1],10):NaN; }
+    var qr=zOf(/id="kgQrOverlay"[^>]*style="z-index:(\d+)"/);
+    var prof=zOf(/id="profSheet" style="z-index:(\d+)"/);
+    var profAbove=zOf(/\.overlay\.prof-above\{z-index:(\d+)\}/);
+    var pick=zOf(/\.kg-pick\{[^}]*z-index:(\d+)/);
+    var fabMenu=zOf(/\.kg-fab-menu\{[^}]*z-index:(\d+)/);
+    var lb=zOf(/\.lb\{[^}]*z-index:(\d+)/);
+    var toast=zOf(/\.toast\{[^}]*z-index:(\d+)/);
+    return qr>prof && qr>profAbove && qr>pick && qr>fabMenu && qr<lb && qr<toast
+      && html.indexOf("Math.max(195, _qrBase+1)")>=0
+      && html.indexOf("if(_qz>199) _qz=199;")>=0
+      && html.indexOf('ov.style.zIndex="195"')>=0;
+  })());
+  ok("venue/artist/organizer/event QR all share the kgShowQr overlay",
+    html.indexOf('id="psQrBtn"')>=0
+    && html.indexOf("kgShowQr(name, kgProfileUrl(kind, name))")>=0
+    && html.indexOf('id="detailQrBtn"')>=0
+    && html.indexOf('id="modalQr"')>=0
+    && html.indexOf("function kgShowQr(title, url, ticket)")>=0);
   ok("launcher opens current event QR or event picker",
     html.indexOf('{id:"eventqr", label:"イベントQRを出す", defaultOn:true}')>=0
     && html.indexOf("イベントQRを出す（このイベント）")>=0
