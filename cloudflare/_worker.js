@@ -434,6 +434,20 @@ async function handleSync(env, request, url) {
   let inserted = 0, updated = 0, skipped = 0, errors = 0;
   const errors_list = [];
 
+  /* 2026-11-25 同期エラー根治: 既存 D1 のスキーマが拡張前の古い状態でも
+     同期が落ちないようにする。テーブルの実カラムを PRAGMA で取得し、
+     payload のキーを実カラムにのみ絞る。新列（profile_json 等）がまだ
+     無い場合でも既存列の同期は通る（データ損失ゼロ・消さない）。
+     マイグレーション SQL で新列を追加した後は全列が反映される。 */
+  let tableCols = null;
+  try {
+    const colRows = await env.DB.prepare(`PRAGMA table_info(${t})`).all();
+    tableCols = new Set(colRows.map(r => r.name));
+  } catch (eCols) {
+    // PRAGMA 失敗時は絞らない（後続のエラーハンドリングで処理）
+  }
+  const droppedUnknown = [];
+
   for (const row of rows) {
     try {
       // 固定ID で存在確認 → insert または update（差分反映）
@@ -441,9 +455,18 @@ async function handleSync(env, request, url) {
       if (!id) { errors++; errors_list.push({ row, error: 'no_id' }); continue; }
       const exists = await env.DB.prepare(`SELECT id FROM ${t} WHERE id = ?`).bind(id).first();
       const action = exists ? 'update' : 'insert';
-      const payload = Object.assign({}, row, { updated_at: now });
+      // 実カラムに存在しないキーは除外（既存スキーマとの整合）
+      const payload = {};
+      for (const k of Object.keys(row)) {
+        if (tableCols && !tableCols.has(k)) { droppedUnknown.push(k); continue; }
+        payload[k] = row[k];
+      }
+      payload.updated_at = now;
+      if (tableCols && !tableCols.has('updated_at')) delete payload.updated_at;
       if (action === 'insert') {
-        await env.DB.prepare(`INSERT INTO ${t} (${Object.keys(payload).join(',')}) VALUES (${Object.keys(payload).map(()=>'?').join(',')})`)
+        const keys = Object.keys(payload);
+        if (!keys.length) { skipped++; continue; }
+        await env.DB.prepare(`INSERT INTO ${t} (${keys.join(',')}) VALUES (${keys.map(()=>'?').join(',')})`)
           .bind(...Object.values(payload));
         inserted++;
       } else {
@@ -456,17 +479,21 @@ async function handleSync(env, request, url) {
         updated++;
       }
       // 同期ログ記録（軽量。失敗時も記録）
-      await env.DB.prepare('INSERT INTO sync_log (table_name, action, record_id, status, message, timestamp) VALUES (?,?,?,?,?,?)')
-        .bind(t, action, id, 'ok', '', now);
+      try {
+        await env.DB.prepare('INSERT INTO sync_log (table_name, action, record_id, status, message, timestamp) VALUES (?,?,?,?,?,?)')
+          .bind(t, action, id, 'ok', '', now);
+      } catch (_eLog) { /* ログ記録失敗は本体影響なし */ }
     } catch (e) {
       errors++;
       errors_list.push({ row, error: String(e && e.message || e) });
-      await env.DB.prepare('INSERT INTO sync_log (table_name, action, record_id, status, message, timestamp) VALUES (?,?,?,?,?,?)')
-        .bind(t, 'error', String(row.id || ''), 'error', String(e && e.message || e), now).catch(()=>{});
+      try {
+        await env.DB.prepare('INSERT INTO sync_log (table_name, action, record_id, status, message, timestamp) VALUES (?,?,?,?,?,?)')
+          .bind(t, 'error', String(row.id || ''), 'error', String(e && e.message || e), now);
+      } catch (_eLog2) {}
     }
   }
 
-  return json({ ok: true, table: t, inserted, updated, skipped, errors, errors_list: errors_list.slice(0, 20) });
+  return json({ ok: true, table: t, inserted, updated, skipped, errors, droppedUnknown: [...new Set(droppedUnknown)], errors_list: errors_list.slice(0, 20) });
 }
 
 /* ============================================================

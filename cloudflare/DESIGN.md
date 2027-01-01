@@ -394,12 +394,20 @@ Cloudflare D1（正本の鏡・時差移行先）
 - **Worker `/api/artists`・`/api/venues`**: `profile_json` があればそれを優先して完全なオブジェクトを返す。無ければ既存のマッピング列から再構成（後方互換）。
 - **guide `loadProfiles`**: D1（`/api/venues`・`/api/artists`）を優先し、assets JSON はフォールバック。D1 が空/失敗時は assets で表示維持。
 
-### 7-3. 画像表示の改善（分散保存対応）
+### 7-3. 既存 D1 へのマイグレーション（同期エラー根治・2026-11-25）
+
+タスク7で artists/venues に新列（`profile_json` 等）を追加したが、**既存の D1 データベースは `CREATE TABLE IF NOT EXISTS` で作られているため新列が追加されない**。そのため更新済み GAS ブリッジが新列を含むレコードを同期すると「カラムが存在しない」エラーで同期が落ちる。
+
+- **マイグレーション**: `cloudflare/migrate-add-columns-2026-11-25.sql` で既存 D1 に新列を `ALTER TABLE ADD COLUMN` で追加。既存データは消さない（追加のみ）。
+- **デプロイスクリプト**: `deploy-cloudflare.sh` と GitHub Actions がスキーマ適用後に本マイグレーションを自動適用（エラーは無視して続行）。
+- **Worker 堅牢化**: `handleSync` が `PRAGMA table_info` で実カラムを取得し、payload を実カラムに絞る。マイグレーション前でも既存列の同期は通る（データ損失ゼロ）。マイグレーション後は全列が反映される。
+
+### 7-4. 画像表示の改善（分散保存対応）
 
 - **Worker `serveImage`**: 未検証時のリダイレクト先を `image_map.original_url` **優先**に変更。Google Drive・直リンク等の実URLを正しくリダイレクト（従来の GitHub Pages 想定URLではない）。
 - **分散保存（R2）の時差対応**: R2 移行済み（verified）は R2 から、未移行は元URLリダイレクト。保存済み画像は変更しない。表示を損なわない。
 
-### 7-4. 情報補完（SNS・公式サイトからの引用）
+### 7-5. 情報補完（SNS・公式サイトからの引用）
 
 `kg-enrich-profiles-2026-11-25.gs` で不足フィールドを埋める：
 

@@ -458,6 +458,15 @@ curl -s "$BASE/feed/events.xml" | head -c 200
 - **読み込み切替**: 本体 `loadProfiles` が D1 を優先、assets JSON はフォールバック。D1 が空/失敗時は assets で表示維持。
 - **画像表示改善**: Worker `serveImage` の未検証リダイレクト先を `image_map.original_url` 優先（Google Drive・直リンク等も正しく表示）。
 
+### 既存 D1 へのマイグレーション（同期エラー根治・2026-11-25）
+
+アーティスト・会場テーブルに新列（`profile_json` 等）を追加したが、**既存 D1 は `CREATE TABLE IF NOT EXISTS` で作られているため新列が自動追加されない**。更新済み GAS ブリッジが新列を含むレコードを同期すると「カラムが存在しない」エラーで同期が落ちる。
+
+- **マイグレーションファイル**: `cloudflare/migrate-add-columns-2026-11-25.sql` で既存 D1 に新列を `ALTER TABLE ADD COLUMN` で追加。**既存データは消さない（追加のみ）**。
+- **自動適用**: `deploy-cloudflare.sh` と GitHub Actions がスキーマ適用後に自動適用（エラーは無視して続行）。
+- **Worker 堅牢化**: Worker が `PRAGMA table_info` で実カラムを取得し、payload を実カラムに絞る。マイグレーション前でも既存列の同期は通る。マイグレーション後は全列が反映。
+- **デプロイ後確認**: `wrangler d1 execute kansai-event-guide --remote --command="PRAGMA table_info(artists);"` で新列（profile_json 等）が存在することを確認。
+
 ### 情報補完の手順（GAS）
 
 不足しているアイコン・ヘッダー・プロフィール・概要を公式サイト・SNS から埋める。

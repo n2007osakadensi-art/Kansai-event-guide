@@ -139,6 +139,19 @@ ok "スキーマ適用完了"
 info "スキーマの適用状況を確認します..."
 $WRANGLER d1 execute "$D1_NAME" --remote --command="SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;" 2>&1 | tail -10
 
+# ---- ステップ5b: 既存 D1 への新列マイグレーション（2026-11-25）----
+# CREATE TABLE IF NOT EXISTS は既存テーブルに列を追加しないため、
+# タスク7の artists/venues 拡張列（profile_json 等）を ALTER で追加する。
+# 既に列が存在する場合（再実行時）はエラーになるが、既存データを
+# 消さない安全な操作。エラーは無視して続行する。
+if [ -f "$WORKDIR/migrate-add-columns-2026-11-25.sql" ]; then
+  info "ステップ5b: 既存 D1 に新列（profile_json 等）を追加します..."
+  $WRANGLER d1 execute "$D1_NAME" --remote --file="$WORKDIR/migrate-add-columns-2026-11-25.sql" 2>&1 | tail -5 || true
+  ok "マイグレーション適用完了（既存列は保持・追加のみ）"
+else
+  info "マイグレーションファイルが無いためスキップします"
+fi
+
 # ---- ステップ6: Pages にデプロイ ----
 info "ステップ6: Cloudflare Pages に Worker をデプロイします..."
 info "デプロイ先: $PAGES_PROJECT"

@@ -236,6 +236,24 @@ https://kansai-event-guide.pages.dev/feed/events.xml  → RSS
 
 ---
 
+## 手順⑥: 同期エラーが出たら確認する（重要・2026-11-25）
+
+**「同期エラー」「カラムが存在しない」が出る場合**、既存の D1 データベースに新しい列（`profile_json` 等）がまだ足りていない可能性があります。
+
+**原因**: アーティスト・会場テーブルに新しい項目を追加した際、既存の D1 は古い作りのため、新しい列が自動では追加されません。更新した同期ブリッジが新しい列を含むデータを送ると「カラムが存在しない」で同期が止まります。
+
+**対処（デプロイ時に自動で対応済み）**:
+1. **デプロイスクリプト（`deploy-cloudflare.sh`）が自動でマイグレーションを適用**します。`migrate-add-columns-2026-11-25.sql` というファイルで、既存の D1 に新しい列を**追加するだけ**（既存データは消しません）。
+2. **GitHub Actions でデプロイした場合も自動適用**されます。
+3. **手動で適用したい場合**（手順④の GAS 同期前に）:
+   - Cloudflare の D1 画面か `wrangler` で、`cloudflare/migrate-add-columns-2026-11-25.sql` を実行します。
+   - コマンド: `wrangler d1 execute kansai-event-guide --remote --file=cloudflare/migrate-add-columns-2026-11-25.sql`
+4. **確認**: `wrangler d1 execute kansai-event-guide --remote --command="PRAGMA table_info(artists);"` で `profile_json` などの列が出ているか確認。出ているなら同期エラーは解消しています。
+
+> **安心 point**: このマイグレーションは**既存データを消さない**（列を足すだけ）。フォロー・メモ・印などのアカウント同期データはスプレッドシート（正本）側にそのまま残るので、消える心配はありません。同期エラーが直ったら、手順④の `kgD1BridgeSyncAll()` を再実行して D1 へ反映してください。
+
+---
+
 ## 6. 注意点・よくある質問
 
 **Q. スプレッドシートのデータは消える？**
