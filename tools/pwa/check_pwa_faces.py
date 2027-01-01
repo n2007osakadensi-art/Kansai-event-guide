@@ -40,7 +40,14 @@ def main():
             mf = json.loads(read(mf_rel))
         except Exception as e:
             ng(f'manifestがJSONでない: {e}'); continue
-        if mf.get('start_url') != f'./{slug}.html' or mf.get('id') != f'./{slug}.html': ng('start_url/idが自分でない')
+        # 切り分け面のインストール起動先は本体の最終URL（index.html?kg...&kgpwa=<slug>）。
+        # 入口stub経由（./<slug>.html）にすると、端末・ブラウザの保存経路によって
+        # 本体トップへ巻き戻されていた事故があったため、query付きの最終URLを
+        # start_url/idに直指定する（2026-12-30 Kota実機報告）。
+        su_start = str(mf.get('start_url') or '')
+        if not su_start.startswith('../index.html?') or f'kgpwa={slug}' not in su_start:
+            ng('start_urlが本体最終URL（../index.html?...&kgpwa=<slug>）へ直指定でない（入口stub経由だと本体トップへ巻き戻る）')
+        if mf.get('id') != mf.get('start_url'): ng('idがstart_urlと不一致')
         if mf.get('scope') != '../': ng('scopeが../でない（本体遷移がPWA範囲外になり崩れる）')
         if mf.get('display') != 'standalone': ng('displayがstandaloneでない')
         if mf.get('theme_color') != theme: ng('theme_colorがレジストリと不一致')

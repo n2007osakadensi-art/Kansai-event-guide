@@ -64,7 +64,9 @@ location.replace(target);
 ''')
     write(f'special/{slug}.webmanifest', json.dumps({
         "name": f"関西イベントガイド {name}", "short_name": name,
-        "id": f"./{slug}.html", "start_url": f"./{slug}.html", "scope": "../",
+        # 起動先は本体の最終URL直指定（入口stub経由は本体トップへ
+        # 巻き戻される事故があったため。2026-12-30 Kota実機報告）
+        "id": f"../index.html?{query}&kgpwa={slug}", "start_url": f"../index.html?{query}&kgpwa={slug}", "scope": "../",
         "display": "standalone", "background_color": "#f6f6f4", "theme_color": theme,
         "icons": [
             {"src": icons[192], "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},

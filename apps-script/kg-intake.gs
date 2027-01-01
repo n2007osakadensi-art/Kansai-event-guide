@@ -768,9 +768,16 @@ function publishImages_(ss, srcUrls, eventId) {
     var blob = fetchImage_(src);
     if (!blob) { res.failed++; continue; }
     try {
-      var file = folder.createFile(blob.setName('ev' + eventId + '-' + (i + 1)));
-      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-      var pub = KG_CONFIG.DRIVE_URL_PREFIX + file.getId() + KG_CONFIG.DRIVE_URL_SUFFIX;
+      var fname = 'ev' + eventId + '-' + (i + 1) + (typeof kgGhExt_ === 'function' ? kgGhExt_(blob.getContentType()) : '.jpg');
+      blob = blob.setName(fname);
+      var ghUrl = (typeof kgGithubUploadImage_ === 'function') ? kgGithubUploadImage_(blob, fname) : null;
+      var pub = ghUrl;
+      if (!pub) {
+        // GitHub不調時は従来どおりDriveへ退避（取り込み欠落を防ぐ。2026-12-31）
+        var file = folder.createFile(blob);
+        file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+        pub = KG_CONFIG.DRIVE_URL_PREFIX + file.getId() + KG_CONFIG.DRIVE_URL_SUFFIX;
+      }
       ledger.sheet.appendRow([src, pub, String(eventId), nowLabel_()]);
       ledger.map[src] = pub;
       res.urls.push(pub);

@@ -11,10 +11,15 @@ Kota方針: 本体に専門タブ・ページを増やすのではなく、PWA�
 - 入口は中間ページを挟まず `location.replace` で本体そのものを開く。
   本体クエリ（読み込み範囲・表示面）＋ `kgpwa=<slug>` を渡す。
   `#/store` は引き継がない（ストアへ戻される事故の遮断）。
-- manifest: `start_url`/`id` は入口自分、`scope` は `../`
+- manifest: `start_url`/`id` は本体の最終URL（`../index.html?kg...&kgpwa=<slug>`）を
+  直指定する（入口stub経由にしない）。`scope` は `../`
   （本体遷移をPWA範囲内に入れる。`./` だと standalone が崩れる）、
   `display: standalone`、アイコンは 192/512 PNG data URI
   （SVGのみは不可。iOSはSVGアイコンを読まない）。
+  2026-12-30 修正: 起動先を入口stubにすると、保存経路（iOSは保存時URL、
+  iOS 16.4+/Androidはmanifestのstart_url）によってどこへ辿り着くかが
+  変わり、実機では起動時に本体トップへ巻き戻る事故があった。
+  起動先を最終URLへ直指定すると、保存経路によらず必ず面が開く。
 - 開いた画面そのままで共有→ホーム画面に追加できる。本体 head の
   `__kgPwaFaces` レジストリ（名前・色）で manifest・apple-touch-icon(PNG)・
   名前・theme-color・title をその面へ切り替える。インストール用ボタン・

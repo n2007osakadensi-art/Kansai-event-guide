@@ -422,7 +422,11 @@ function kgSaveAttachedImages_(payload) {
       var bytes = Utilities.base64Decode(a.b64);
       if (!bytes.length || bytes.length > 15 * 1024 * 1024) return;
       var name = String(a.name || 'image.jpg').replace(/[^\w.\-]+/g, '_').slice(0, 80) || 'image.jpg';
-      var file = folder.createFile(Utilities.newBlob(bytes, mime, 'editor-att-' + new Date().getTime() + '-' + name));
+      var bname = 'editor-att-' + new Date().getTime() + '-' + name;
+      var nblob = Utilities.newBlob(bytes, mime, bname);
+      var ghUrl = (typeof kgGithubUploadImage_ === 'function') ? kgGithubUploadImage_(nblob, bname.replace(/\.[^.]*$/, kgGhExt_(mime))) : null;
+      if (ghUrl) { out.push(ghUrl); return; }
+      var file = folder.createFile(nblob);
       file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
       out.push('https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w4096');
     } catch (e) {}
@@ -675,7 +679,10 @@ function kgSaveDataUrlImage_(dataUrl) {
   try {
     var bytes = Utilities.base64Decode(m[2]);
     if (bytes.length > 15 * 1024 * 1024) return '';
-    var blob = Utilities.newBlob(bytes, m[1], 'profile-' + new Date().getTime() + '.jpg');
+    var bname = 'profile-' + new Date().getTime() + (typeof kgGhExt_ === 'function' ? kgGhExt_(m[1]) : '.jpg');
+    var blob = Utilities.newBlob(bytes, m[1], bname);
+    var ghUrl = (typeof kgGithubUploadImage_ === 'function') ? kgGithubUploadImage_(blob, bname) : null;
+    if (ghUrl) return ghUrl;
     var file = imageFolder_().createFile(blob);
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
     return 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w4096';

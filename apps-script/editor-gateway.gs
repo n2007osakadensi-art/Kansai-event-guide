@@ -114,11 +114,16 @@ function doPost(e) {
       return kgGatewayJson_({ ok: false, error: 'file content is not the declared image type' });
     }
     var name = String(data.name || 'image').replace(/[^\w.\-]+/g, '_').slice(0, 80) || 'image';
-    var blob = Utilities.newBlob(bytes, mime, 'editor-' + new Date().getTime() + '-' + name);
-    var folder = imageFolder_();
-    var file = folder.createFile(blob);
-    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    var url = 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w4096';
+    var bname = 'editor-' + new Date().getTime() + '-' + name.replace(/\.[^.]*$/, '') + (typeof kgGhExt_ === 'function' ? kgGhExt_(mime) : '.jpg');
+    var blob = Utilities.newBlob(bytes, mime, bname);
+    var ghUrl = (typeof kgGithubUploadImage_ === 'function') ? kgGithubUploadImage_(blob, bname) : null;
+    var url = ghUrl;
+    if (!url) {
+      var folder = imageFolder_();
+      var file = folder.createFile(blob);
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      url = 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w4096';
+    }
     return kgGatewayJson_({ ok: true, url: url });
   } catch (err) {
     return kgGatewayJson_({ ok: false, error: String(err) });
