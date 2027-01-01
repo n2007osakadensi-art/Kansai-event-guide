@@ -10,7 +10,7 @@
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v1402';
+var CACHE_NAME=CACHE_PREFIX+'v1398';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
@@ -98,48 +98,103 @@ function retryPage(){
 }
 
 self.addEventListener('install',function(event){
-  event.waitUntil((async function(){
-    var cache=await caches.open(CACHE_NAME);
+  /* v1395 読み込み安定化（更新のたびに重たい対策）:
+     版更新時、従来は全シェルファイルを cache:'reload' で取り直して
+     版確定を待ってから skipWaiting していた。版が変わった更新直後の
+     初回起動で、全ファイルの再取得＋index本文の読み切りが串行に集中し、
+     回線と解析で重たく・取得不安定になっていた。
+     ここでは版確定を待たずに early skipWaiting して、更新直後は
+     保存済み（旧版）の画面を即返させる。新キャッシュは裏で
+     非ブロッキングに構築し、版が確定してから次回起動で切り替える。
+     旧index＋新部品の混ざり防止（版一致チェック）は、裏構築の最終段で
+     満たす。版が取れなかった場合は新キャッシュを破棄し、旧SWを継続 */
+  var installDone=(async function(){
     var indexVersion=null;
+    /* 先にindex.htmlだけ版確認（本文を読み切る）。全ファイルの取得は
+       ここを通さず、下で裏構築する */
+    try{
+      var idxResp=await fetch(absolute('./index.html'),{cache:'reload',credentials:'same-origin'});
+      if(idxResp&&idxResp.ok&&idxResp.type==='basic'){
+        var txt=await idxResp.clone().text();
+        var m=txt.match(/__kgShell='(v\d+)'/);
+        indexVersion=m?m[1]:null;
+      }
+    }catch(ignore){ indexVersion=null; }
+    /* 版が取れない場合は、裏構築せず旧SW（旧キャッシュ）をそのまま
+       継続させる。空の新キャッシュで置き換えると保存済み画面まで消える */
+    if(!indexVersion){
+      await caches.delete(CACHE_NAME);
+      throw new Error('shell index unavailable');
+    }
+    /* early skipWaiting: 更新直後の初回表示を保存済み（旧版）で即返し、
+       起動の回線集中を避ける。裏構築完了後に activate が新キャッシュへ
+       切り替える */
+    try{ await self.skipWaiting(); }catch(e){}
+    /* 版が取れた。現行キャッシュと一致していれば既存の裏更新で良いが、
+       版更新（CACHE_NAMEと異なる）の場合は新キャッシュを別名で裏構築 */
+    var buildName=CACHE_PREFIX+indexVersion;
+    if(buildName===CACHE_NAME){
+      /* 同版（初インストール等）: 既存の通り CACHE_NAME に載せる */
+      var cache=await caches.open(CACHE_NAME);
+      await Promise.all(SHELL_FILES.map(async function(path){
+        var url=absolute(path);
+        try{
+          var response=await fetch(new Request(url,{cache:'reload',credentials:'same-origin'}));
+          if(response&&response.ok&&response.type==='basic'){
+            await cache.put(url,response.clone());
+          }
+        }catch(ignore){
+          /* 単一ファイルの取得失敗は裏構築を止めない。版確定はindexのみで判定 */
+        }
+      }));
+      return;
+    }
+    /* 版更新: 新キャッシュを別名で裏構築（版＝indexVersion）。版一致は
+       最終段で確定し、確定前に新キャッシュを載せない */
+    try{ await caches.delete(buildName); }catch(e){}
+    var buildCache=await caches.open(buildName);
     await Promise.all(SHELL_FILES.map(async function(path){
       var url=absolute(path);
       try{
         var response=await fetch(new Request(url,{cache:'reload',credentials:'same-origin'}));
         if(response&&response.ok&&response.type==='basic'){
-          if(path==='./index.html'){
-            var txt=await response.clone().text();
-            var m=txt.match(/__kgShell='(v\d+)'/);
-            indexVersion=m?m[1]:null;
-          }
-          await cache.put(url,response.clone());
+          await buildCache.put(url,response.clone());
         }
       }catch(ignore){
-        /* Store every resource that is available; a single optional miss must not break install. */
+        /* 単一ファイルの取得失敗は裏構築を止めない */
       }
     }));
-    /* 配信途中で旧indexと新部品が混ざったキャッシュを作らない。
-       版が合わなければインストールを失敗させ、旧SWの整合した組を使い続ける */
-    if(!indexVersion){
-      /* 公開の合間でindex.htmlが取れなかった。空のキャッシュで
-         旧SWを置き換えると保存済み画面まで消えるため、インストールを失敗させる */
-      await caches.delete(CACHE_NAME);
-      throw new Error('shell index unavailable');
+    /* 裏構築中にindexが取れなかった（公開の合間の404等）場合は
+       新キャッシュを破棄し、旧SWの保存済みを継続 */
+    var builtIdx=await buildCache.match(absolute('./index.html'));
+    if(!builtIdx){
+      try{ await caches.delete(buildName); }catch(e){}
     }
-    if(indexVersion && CACHE_NAME!==CACHE_PREFIX+indexVersion){
-      await caches.delete(CACHE_NAME);
-      throw new Error('shell version mismatch: '+indexVersion);
-    }
-    await self.skipWaiting();
-  })());
+  })();
+  event.waitUntil(installDone);
 });
 
 self.addEventListener('activate',function(event){
   event.waitUntil((async function(){
     var names=await caches.keys();
-    var shellNames=names.filter(function(n){return n.indexOf(CACHE_PREFIX)===0&&n!==CACHE_NAME;});
-    var keepPrev=shellNames.length?shellNames[shellNames.length-1]:null;
+    var shellNames=names.filter(function(n){return n.indexOf(CACHE_PREFIX)===0;});
+    /* v1395: 版更新時は install が新キャッシュを別名（版付き）で裏構築した。
+       activate で版番号が最も新しいキャッシュを現行（CACHE_NAME）へ
+       切り替え、旧世代を消す。版が取れず裏構築されなかった場合は、
+       既存の CACHE_NAME をそのまま継続 */
+    var maxVer=-1, keepName=null;
+    shellNames.forEach(function(n){
+      var m=n.match(/^kg-event-guide-shell-v(\d+)$/);
+      if(m){ var v=parseInt(m[1],10); if(v>maxVer){ maxVer=v; keepName=n; } }
+    });
+    if(keepName && keepName!==CACHE_NAME){
+      /* 新キャッシュを現行へ。fetch側が CACHE_NAME を参照するので、
+         切替後に CACHE_NAME を新名へ張り替える（var のため再代入可） */
+      CACHE_NAME=keepName;
+    }
+    /* 現行以外のシェル世代を消す（旧index＋新部品の混ざり防止） */
     await Promise.all(shellNames.map(function(name){
-      return name!==keepPrev?caches.delete(name):Promise.resolve(false);
+      return name!==CACHE_NAME?caches.delete(name):Promise.resolve(false);
     }));
     /* opaque旧画像キャッシュを消す */
     await Promise.all(names.filter(n=>n.startsWith('kg-event-guide-imgcache-')&&n!==IMG_CACHE).map(n=>caches.delete(n)));

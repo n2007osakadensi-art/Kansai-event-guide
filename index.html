@@ -3799,7 +3799,7 @@ document.addEventListener("DOMContentLoaded",__kgApplyPwaFace);}}catch(e){}</scr
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1397';
+  window.__kgShell='v1398';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -13808,7 +13808,12 @@ function kgPickRender(q){
           fetch('./pwa-worker.js?check='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
             var m=t.match(/CACHE_PREFIX\+'(v\d+)'/);
             if(!m) return;
-            if(m[1]===window.__kgShell){ window.__kgUpdateReady=null; var _ub0=document.getElementById('kgUpdateBanner'); if(_ub0) _ub0.remove(); return; }
+            /* 版数は数値比較で判定（2026-11-25）。旧ロジックは等値比較のみで、
+               ローカルが新しい（例: 手元v1402・サーバーv1397）場合、サーバー側の
+               旧版を「新版」としてバナーを出し、更新で旧版へforce-update＝実質
+               ダウングレードになるのを防ぐ。サーバーがローカルより古い・等しいは無視 */
+            var _vNum=function(v){var _n=String(v||'').match(/(\d+)/);return _n?parseInt(_n[1],10):0;};
+            if(_vNum(m[1])<=_vNum(window.__kgShell)){ window.__kgUpdateReady=null; var _ub0=document.getElementById('kgUpdateBanner'); if(_ub0) _ub0.remove(); return; }
             /* 公開途中対策（2026-12-29 v1341）: small files（pwa-worker/shell.lock）
                だけ先に公開されindex.htmlが旧版のままだと、pwa-workerの版数だけでは
                「新版あり」になるのに、更新しても旧indexへ戻る空回りになる。
@@ -13816,7 +13821,7 @@ function kgPickRender(q){
                indexが旧版の間はバナーを出さず、次回確認で再判定する */
             fetch('./index.html?kgvercheck='+Date.now(),{cache:'no-store'}).then(function(r2){ return r2.text(); }).then(function(t2){
             var m2=t2.match(/__kgShell='(v\d+)'/);
-            if(!m2||m2[1]===window.__kgShell){ window.__kgUpdateReady=null; return; }
+            if(!m2||_vNum(m2[1])<=_vNum(window.__kgShell)){ window.__kgUpdateReady=null; return; }
             m=m2;
             window.__kgUpdateReady=m[1];
             /* 新版通知は2.2秒で消えるトーストだけでは押せず「更新できない」に
@@ -26532,8 +26537,27 @@ function kgPendPush(list){
       if(bodyStr.length<=60*1024) fetchOpt.keepalive=true;
       try{
         fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",fetchOpt)
-          .then(function(r){ if(r && r.ok) kgPendSyncNote(true); else kgPendSyncNote(false,"pendset HTTP "+(r?r.status:"不明")); done(); },
-                function(e){ kgPendSyncNote(false,"pendset "+((e&&e.message)||"通信失敗")); done(); });
+          .then(function(r){
+            if(!r||!r.ok){ kgPendSyncNote(false,"pendset HTTP "+(r?r.status:"不明")); return; }
+            /* 200でも保存に失敗している場合がある（2026-11-25 v1398）:
+               Web appのアクセス設定が「全員」でないと匿名POSTは302でログイン
+               ページへ着地し応答がHTMLになる（実機で同期エラー・反映待ち山積み
+               になっていた経路）。またGASは混雑時に200で{ok:false,busy:true}
+               を返すので、本文を確認してから成功扱いにする */
+            return r.text().then(function(t){
+              var ok=false, msg="";
+              try{
+                var j=JSON.parse(t);
+                if(j&&j.ok===true){ ok=true; }
+                else if(j&&j.ok===false){ msg=((j.error||j.code||"")+String(j.busy?"（混雑・自動再送されます）":"")).slice(0,120); }
+                else { msg=String(JSON.stringify(j)).slice(0,80); }
+              }catch(_){ msg="応答がJSONではありません（GASの「アクセスできるユーザー:全員」とWeb appのURLを確認してください）"; }
+              kgPendSyncNote(ok, ok?"":("pendset: "+msg));
+            });
+          },
+          function(e){ kgPendSyncNote(false,"pendset "+((e&&e.message)||"通信失敗")); })
+          .catch(function(e){ kgPendSyncNote(false,"pendset "+((e&&e.message)||"通信失敗")); })
+          .then(done,done);
       }catch(e){ kgPendSyncNote(false,"pendset "+((e&&e.message)||"通信失敗")); done(); }
     },done);
   }, 800);
@@ -26546,7 +26570,13 @@ function kgPendPull(){
     var body={op:"pendget"}; if(tok) body.idToken=tok;
     return fetch("https://script.google.com/macros/s/AKfycbzkh_zMgrR4FW-KQhJcWccIPC2J4WoczVX2nwvd26k_RYpu493jC4lEU2DrRT5e-MwN/exec",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(body)});
   })
-    .then(function(r){ if(!r.ok) throw new Error("pendget HTTP "+r.status); return r.json(); })
+    .then(function(r){ if(!r.ok) throw new Error("pendget HTTP "+r.status); return r.text(); })
+    .then(function(t){
+      /* 応答がJSONでない（GASのアクセス設定でログインページへ着地する等）場合、
+         SyntaxError ではなく原因が分かる文言で失敗を出す（2026-11-25 v1398） */
+      var j; try{ j=JSON.parse(t); }catch(_){ throw new Error("pendget: 応答がJSONではありません（GASの「アクセスできるユーザー:全員」とWeb appのURLを確認してください）"); }
+      return j;
+    })
     .then(function(j){
       kgPendSyncBusy=false;
       kgPendPulledOkAt=Date.now();
@@ -31971,9 +32001,12 @@ fetch('./index.html?kgvercheck='+Date.now(),{cache:'no-store'}).then(function(r)
   var el2=document.getElementById("dbgLatestVer"); if(!el2) return;
   var m2=t.match(/__kgShell='(v\d+)'/);
   if(!m2){ el2.textContent="確認できませんでした"; return; }
-  var same=(m2[1]===(window.__kgShell||""));
-  el2.textContent=m2[1]+(same?"（この端末と一致）":"（この端末は旧版です）");
-  if(!same) el2.style.color="#d32f2f";
+  /* 数値比較（2026-11-25）: 等値のみだと手元が新版のとき「この端末は旧版」と誤表示 */
+  var _dn=function(v){var _x=String(v||'').match(/(\d+)/);return _x?parseInt(_x[1],10):0;};
+  var same=(_dn(m2[1])===_dn(window.__kgShell||""));
+  var older=(_dn(m2[1])>_dn(window.__kgShell||""));
+  el2.textContent=m2[1]+(same?"（この端末と一致）":(older?"（この端末は旧版です）":"（この端末は新版です）"));
+  if(older) el2.style.color="#d32f2f"; else if(!same) el2.style.color="#2e7d32";
 }).catch(function(){ var el3=document.getElementById("dbgLatestVer"); if(el3) el3.textContent="確認できませんでした（通信）"; });
 }
 function renderAdminHub(){
@@ -36351,9 +36384,14 @@ function kgForceUpdate(){
     var latest=m?m[1]:'';
     /* すでに最新版ならキャッシュ消去・再読み込みをしない（2026-12-29）。
        公開途中でpwa-workerだけ新しくindexが旧版のとき、押すたびに
-       同じ版へ戻る空回りと、SW登録解除の繰り返しを防ぐ */
-    if(latest&&latest===window.__kgShell){
-      try{ toast("すでに最新版（"+latest+"）です"); }catch(e){}
+       同じ版へ戻る空回りと、SW登録解除の繰り返しを防ぐ。
+       2026-11-25: 等値比較を数値比較に。ローカルがサーバーより新しい
+       （手元v1402・公開v1397）場合に、公開の旧版へ戻るダウングレードを防ぐ。
+       サーバーがローカルより古い・等しい場合は更新しない */
+    var _lf=String(latest||'').match(/(\d+)/), _lfv=_lf?parseInt(_lf[1],10):0;
+    var _cf=String(window.__kgShell||'').match(/(\d+)/), _cfv=_cf?parseInt(_cf[1],10):0;
+    if(latest&&_lfv<=_cfv){
+      try{ toast(_lfv===_cfv?("すでに最新版（"+latest+"）です"):("公開中の版（"+latest+"）は手元より旧版のため更新しません")); }catch(e){}
       return;
     }
     var jobs=[];
