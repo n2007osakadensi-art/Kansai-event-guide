@@ -3799,7 +3799,7 @@ document.addEventListener("DOMContentLoaded",__kgApplyPwaFace);}}catch(e){}</scr
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1399';
+  window.__kgShell='v1400';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -5311,7 +5311,8 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
   <div class="page-top"><h2>神社特集：初詣・十日戎</h2><button class="page-close" type="button" data-close-season>閉じる</button></div>
   <div class="page-scroll"><div class="page-inner" id="seasonBody"><p style="color:var(--muted)">読み込み中…</p></div></div>
 </div>
-<div class="psheet" id="kgQrOverlay" role="dialog" aria-modal="true" aria-label="QRコード" style="z-index:170"><div class="psheet-panel" style="top:auto">
+<!-- QRは開いた元の画面（会場・アーティスト・主催者のprofSheet z180、詳細prof-above z181、kg-pick z185、ランチャー z191）より前面、ライトボックス z200・トースト z300より下。開くたび kgShowQr が開いている画面の最大z+1（上限199）へ置き直す -->
+<div class="psheet" id="kgQrOverlay" role="dialog" aria-modal="true" aria-label="QRコード" style="z-index:195"><div class="psheet-panel" style="top:auto">
   <div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">QRコード</span><button type="button" class="ps-close" id="kgQrClose" aria-label="閉じる">✕</button></div>
   <div style="padding:6px 18px 22px;text-align:center">
     <div id="kgQrPaneSimple" aria-label="QRコード">
@@ -48521,7 +48522,7 @@ function kgQrSetOpen(open){
 }
 function kgCloseQr(){
   var ov=document.getElementById("kgQrOverlay");
-  if(ov) ov.classList.remove("open");
+  if(ov){ ov.classList.remove("open"); ov.style.zIndex="195"; }
   kgQrSetOpen(false);
   if(typeof kgSyncScrollLock==="function") kgSyncScrollLock();
 }
@@ -48834,6 +48835,25 @@ function kgShowQr(title, url, ticket){
   }
   var box=document.getElementById("kgQrBox");
   box.innerHTML='<p style="margin:0;color:#555">読み込み中…</p>';
+  /* QRは開いた元の画面より必ず前面（2027-01-01 Kota: 会場シート z180 の裏で
+     QR z170 が開き、シートを閉じないと確認できなかった。アーティスト・主催者も
+     同じ profSheet 経由、イベント詳細は動的に z182〜191 まで上がる）。
+     詳細モーダル kgBringDetailFront と同じ作法で、開いているシート・詳細の
+     最大 z-index +1 へ置く。基準195（profSheet180・prof-above181・kg-pick185・
+     ランチャー191より上）、上限199でライトボックス200・トースト300・
+     ブート監視99999より下に保つ。元のシートは閉じないので、QRを閉じれば戻れる */
+  try{
+    if(ov.classList.contains("open")) ov.classList.remove("open");
+    var _qrBase=(typeof kgOpenSheetMaxZ==="function")?kgOpenSheetMaxZ():0;
+    var _det=document.getElementById("overlay");
+    if(_det && _det.classList.contains("open")){
+      var _dz=parseInt(getComputedStyle(_det).zIndex,10);
+      if(_dz>_qrBase) _qrBase=_dz;
+    }
+    var _qz=Math.max(195, _qrBase+1);
+    if(_qz>199) _qz=199;
+    ov.style.zIndex=String(_qz);
+  }catch(e){}
   kgQrSetOpen(true);
   ov.classList.add("open");
   kgQrImageBlob=null; kgQrImageFile=null; kgQrImageKey="";
@@ -49986,8 +50006,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1399"></script>
-<script src="editor-config.js?v=1399"></script>
+<script src="account.js?v=1400"></script>
+<script src="editor-config.js?v=1400"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -50033,10 +50053,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1399"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1400"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1399"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1400"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1390"); });
