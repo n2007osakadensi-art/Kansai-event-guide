@@ -3799,7 +3799,7 @@ document.addEventListener("DOMContentLoaded",__kgApplyPwaFace);}}catch(e){}</scr
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1402';
+  window.__kgShell='v1397';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -3987,6 +3987,7 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
   (function(){
     var checks={
       'kg_trial_fav_events_v1':'arr','kg_trial_fav_performers_v1':'arr','kg_trial_lists_v1':'arr','kg_trial_plan_v1':'arr','kg_trial_plans_v1':'obj',
+      'kg_trial_follows_v1':'obj','kg_trial_saved_words_v1':'arr','kg_trial_calendars_v1':'arr','kg_trial_memos_v1':'obj',
       'kg_trial_prefs_v1':'obj','kg_trial_learn_v1':'obj',
       'kg_filter_profiles_v1':'arr','kg_member_session_v2':'obj'
     };
@@ -9748,10 +9749,7 @@ function sameVenueFacilityCalc(a, b){
    簡易検索キー：タイトル中の年号・副題（括弧内、〜以降）を落とした照合用キー。
    登録タイトル自体は公式名のまま変えず、検索側の照合だけを寛容にする。 */
 function simpleTitleKey(s){
-  /* 末尾の日程括弧（（1/4公演）／（DAY2）等）は同シリーズの日替わり表記なので
-     題名キーから落とす。normSearch が括弧類を先に消す都合で、消す前に外す（v1401） */
-  var raw=String(s||"").replace(/[（(【\[]\s*(?:(?:\d{4}[-/年])?\d{1,2}(?:\s*[-/年]\s*\d{1,2})?日?\s*(?:公演|日|回)?|day\s?\d+)\s*[）)】\]]\s*$/i,"");
-  var x=normSearch(raw);
+  var x=normSearch(s);
   x=x.replace(/20\d{2}年?/g,"");
   x=x.replace(/（[^）]*）/g,"").replace(/\([^)]*\)/g,"").replace(/【[^】]*】/g,"").replace(/\[[^\]]*\]/g,"");
   x=x.replace(/[〜～].*$/,"");
@@ -11819,8 +11817,7 @@ function calKindsSig_(){
   try{
     s=ss(favEvents)+"#"+ss(wantEvents)+"#"+ss(intEvents)+"#"+ss(planIds)+"#"+ss(favPerfs)
       +"#"+(((typeof prefs!=="undefined" && prefs && prefs.artists)||[]).join(","))
-      +"#"+(typeof profGen!=="undefined"? profGen : 0)
-      +"#"+(typeof detailsState!=="undefined"? detailsState : "");
+      +"#"+(typeof profGen!=="undefined"? profGen : 0);
   }catch(e){}
   calKindsSigMemo={at:now, sig:s};
   return s;
@@ -14122,16 +14119,6 @@ function calMgrSchedRender(){
     return '<div class="cal-sched-mgr-row"><span>'+esc(s.date||"")+' '+esc(s.title||"（タイトル未定）")+(s.place? ' ＠ '+esc(s.place):"")+'</span><button type="button" data-sched-del="'+i+'">削除</button></div>';
   }).join("") : '<p style="font-size:12.5px;color:var(--muted);margin:2px 0">まだ予定はありません。</p>';
 }
-/* 候補検索の素材にプロフィールの別名も入れる（「ヨドバシ梅田」で
-   正式名「ヨドバシカメラ マルチメディア梅田」が当たるように） */
-function kgCalPoolHay_(kind, n){
-  var parts=[n];
-  try{
-    var p=kind==="venues"? venueProfileFor(n) : kind==="organizers"? organizerProfileFor(n) : artistProfileFor(n);
-    if(p){ if(p.n) parts.push(p.n); (p.al||[]).forEach(function(a){ parts.push(a); }); }
-  }catch(e){}
-  return calMgrNorm(parts.join(" "));
-}
 function calMgrPoolRender(kind){
   var boxId=kind==="artists"? "calMgrArtists" : kind==="venues"? "calMgrVenues" : "calMgrOrgs";
   var inpId=kind==="artists"? "calMgrArtistSearch" : kind==="venues"? "calMgrVenueSearch" : "calMgrOrgSearch";
@@ -14146,7 +14133,7 @@ function calMgrPoolRender(kind){
     : kind==="venues"? (follows.venues||[]).slice().sort() : (follows.organizers||[]).slice().sort();
   var head=[]; sel.forEach(function(n){ head.push(n); });
   var rest;
-  if(q){ rest=pool.filter(function(n){ return !sel.has(n) && kgCalPoolHay_(kind, n).indexOf(q)>=0; }).slice(0,40); }
+  if(q){ rest=pool.filter(function(n){ return !sel.has(n) && calMgrNorm(n).indexOf(q)>=0; }).slice(0,40); }
   else { rest=quick.filter(function(n){ return !sel.has(n); }); }
   var html=head.concat(rest).map(function(n){ return '<label><input type="checkbox" data-cal-pick="'+kind+'" value="'+esc(n)+'"'+(sel.has(n)?" checked":"")+'> '+esc(n)+'</label>'; }).join("");
   if(q && !rest.length) html+='<span style="font-size:12.5px;color:var(--muted)">（「'+esc(rawQ)+'」に合う候補がありません）</span>';
@@ -14171,26 +14158,11 @@ function calMgrEventRender(){
   if(!q && !sel.length) html='<span style="font-size:12.5px;color:var(--muted)">（まだありません。上の検索から追加できます）</span>';
   box.innerHTML=html;
 }
-/* 条件キーワードの照合素材: タイトル・会場・出演者に加え、会場と主催者の
-   正式名・別名、エリア・府県も入れる。別名「ヨドバシ梅田」は正式名
-   「ヨドバシカメラ マルチメディア梅田」の部分文字列ではないため、
-   別名を素材に入れないとタイトルに別名を含む公演だけが当たって
-   一部欠落する（2026-12-30 新春よしもとお笑いステージ） */
-function kgCalKwHay_(ev){
-  var parts=[ev.title||"", ev.venue||"", ev.performers||"", ev.organizerName||"", ev.area||"", ev.prefecture||""];
-  try{
-    var vp=venueProfileFor(ev.venue||"");
-    if(vp){ if(vp.n) parts.push(vp.n); (vp.al||[]).forEach(function(a){ parts.push(a); }); }
-    var op=ev.organizerName? organizerProfileFor(ev.organizerName) : null;
-    if(op){ if(op.n) parts.push(op.n); (op.al||[]).forEach(function(a){ parts.push(a); }); }
-  }catch(e){}
-  return normSearch(parts.join(" "));
-}
 function calCondHit(ev, c, prep){
   if(!ev || !c) return false;
   var any=false;
   if(c.cats && c.cats.length){ any=true; var ec=evCategories(ev); if(!c.cats.some(function(x){ return ec.indexOf(x)>=0; })) return false; }
-  if(c.kw){ any=true; if(kgCalKwHay_(ev).indexOf(prep? prep.kwNorm : normSearch(c.kw))<0) return false; }
+  if(c.kw){ any=true; var hay=normSearch((ev.title||"")+" "+(ev.venue||"")+" "+(ev.performers||"")); if(hay.indexOf(prep? prep.kwNorm : normSearch(c.kw))<0) return false; }
   if(c.free){ any=true; if(!isFreeEvent(ev)) return false; }
   if(c.multi){ any=true; if(!(ev.dateEnd && ev.dateEnd!==ev.date)) return false; }
   return any;
@@ -14686,8 +14658,17 @@ function calFilterSig_(){
     ss(selCats), ss(selPrefs), ss(selAreas), ss(selVenues), ss(selPerfs), ss(selPrices), ss(selThemes), ss(selDows), ss(selTimeBands), ss(selDurations), ss(selOrganizers), ss(selVenueGenres), ss(selKodawari),
     (maxPrice==null? "":maxPrice), noExtras?1:0, imgOnly?1:0, ticketOnly?1:0, ongoingOnly?1:0, cancelOnly?1:0, webOnly?1:0, xOnly?1:0, igOnly?1:0, descOnly?1:0, favOnly?1:0, wantOnly?1:0, intOnly?1:0, oshiOnly?1:0, favSig,
     (window.__kgTimeFrom==null?"":window.__kgTimeFrom), (window.__kgTimeTo==null?"":window.__kgTimeTo), (window.__kgMinPrice==null?"":window.__kgMinPrice), kgfSig, ssSig,
-    (typeof detailsState!=="undefined"?detailsState:""), (typeof profGen!=="undefined"?profGen:0),
+    (typeof detailsState!=="undefined"?detailsState:""), (typeof kgStageState!=="undefined"&&kgStageState&&kgStageState.upcomingReady?1:0), (typeof profGen!=="undefined"?profGen:0),
     (typeof kgProfCountsText_==="function"?kgProfCountsText_():"0/0/0")].join("|");
+}
+function kgDetailsReady(includePast){
+  if(typeof detailsState!=="undefined" && detailsState==="merged") return true;
+  if(!includePast && typeof kgStageState!=="undefined" && kgStageState && kgStageState.upcomingReady) return true;
+  return false;
+}
+function kgDetailsPending(includePast){
+  if(kgDetailsReady(includePast)) return false;
+  return typeof detailsState==="undefined" || detailsState==="pending" || detailsState==="none";
 }
 /* 自分の予定・ミックス・フォローの走査は myCalKinds の入力（お気に入り・
    行きたい・気になる・プラン・推し・フォロー会場/主催者・保存ワード・
@@ -14706,7 +14687,8 @@ function calScanKey_(scope, customCal, rangeStart, rangeEnd, calSel){
     return "custom|"+(cc.id||"")+"|"+(typeof kgMyCalGen!=="undefined"?kgMyCalGen:0)
       +"|"+(cc.artists||[]).length+"/"+(cc.venues||[]).length+"/"+(cc.organizers||[]).length+"/"+(cc.events||[]).length
       +"|"+JSON.stringify(cc.conds||null)+"|"+[cc.fav,cc.want,cc.int,cc.plan,cc.oshiAll,cc.intAll].map(function(x){return x?1:0;}).join("")
-      +"|"+(typeof profGen!=="undefined"?profGen:0)+"|"+(typeof detailsState!=="undefined"?detailsState:"")+"|"+(typeof kgProfCountsText_==="function"?kgProfCountsText_():"0/0/0")+"|"+rangeStart+"|"+rangeEnd+"|"+(calSel||"");
+      +"|"+(typeof detailsState!=="undefined"?detailsState:"")+"|"+(typeof kgStageState!=="undefined"&&kgStageState&&kgStageState.upcomingReady?1:0)
+      +"|"+(typeof profGen!=="undefined"?profGen:0)+"|"+(typeof kgProfCountsText_==="function"?kgProfCountsText_():"0/0/0")+"|"+rangeStart+"|"+rangeEnd+"|"+(calSel||"");
   }
   if(scope==="mine" || scope==="mix" || scope==="follow"){
     return scope+"|"+calFilterSig_()+"|"+calMySig_()+"|"+rangeStart+"|"+rangeEnd+"|"+(calSel||"");
@@ -14831,9 +14813,7 @@ function renderCalendar(){
       if(!mine && !mix && isLongRun(ev)){ var pdS=perfDaysOf(ev); if(!(pdS.length>=3 && pdS.indexOf(calSel)>=0)) okDay=false; }
       if(okDay && (mine||follow||custom) && !kinds.length) okDay=false;
       if(okDay && !daySeen[idk]){
-        /* 同題・同会場でも時刻が違う別回（1部/2部・昼夜）は別公演として残す。
-           時刻まで同じ重複行だけを畳む（2026-12-30 新春よしもと1/1・1/3欠落） */
-        var tvk=(ev.title||"")+"|"+(ev.venue||"")+"|"+(ev.timeLabel||"")+"|"+(ev.startMin==null?"":ev.startMin);
+        var tvk=(ev.title||"")+"|"+(ev.venue||"");
         if(!daySeenTV[tvk]){ daySeen[idk]=1; daySeenTV[tvk]=1; dayEvents.push(ev); dayKindsOf[idk]=(kinds!==null)? kinds : (mix? myCalKinds(ev) : []); }
       }
     }
@@ -14966,12 +14946,11 @@ function renderCalendar(){
   } else if(mine && !Object.keys(myRangeIds).length){
     els.calDayList.innerHTML='<div class="state"><h2>この期間の自分の予定はまだありません</h2><p>自分の予定は、付けた印（お気に入り・行きたい・気になる）、推しの出演、フォロー中の会場・主催者のイベント、回しプランから自動で集まります。カレンダーへの記入は要りません。</p></div>';
   } else if(follow && !Object.keys(myRangeIds).length){
-    if(detailsState==="pending" || detailsState==="none"){ els.calDayList.innerHTML='<div class="state"><h2>フォロー中のイベントを読み込み中です</h2><p>出演者情報の取得が終わると自動で表示し直します。</p></div>'; }
+    var calNeedsPast = (typeof rangeStart==="string" && rangeStart && rangeStart < todayStr());
+    if(kgDetailsPending(calNeedsPast)){ els.calDayList.innerHTML='<div class="state"><h2>フォロー中のイベントを読み込み中です</h2><p>出演者情報の取得が終わると自動で表示し直します。</p></div>'; }
     else els.calDayList.innerHTML='<div class="state"><h2>この期間のフォロー中のイベントはありません</h2><p>アーティストを推しに登録したり、会場・主催者をフォローすると、そのイベントがここに自動で集まります。</p></div>';
   } else if(custom && !Object.keys(myRangeIds).length){
-    /* 詳細データ未着の間は「ありません」と確定しない（部分取得の原則） */
-    if(detailsState==="pending" || detailsState==="none"){ els.calDayList.innerHTML='<div class="state"><h2>このマイタブのイベントを読み込み中です</h2><p>出演者情報の取得が終わると自動で表示し直します。</p></div>'; }
-    else els.calDayList.innerHTML='<div class="state"><h2>この期間の「'+esc(customCal.name)+'」のイベントはありません</h2><p>カレンダー管理で対象を増やすと、その対象のイベントがここに自動で集まります。</p></div>';
+    els.calDayList.innerHTML='<div class="state"><h2>この期間の「'+esc(customCal.name)+'」のイベントはありません</h2><p>カレンダー管理で対象を増やすと、その対象のイベントがここに自動で集まります。</p></div>';
   } else {
     els.calDayList.innerHTML="";
   }
@@ -15344,6 +15323,10 @@ function kgImgUrlOk(u){
   var t=u.trim();
   if(!t) return false;
   if(/^(null|undefined|none|nil|n\/a)$/i.test(t)) return false;
+  /* v1397: 画像URLの文字数オーバーは署名計算・保存・並び替えの実害になる。
+     上限（2000文字）を超えるURLは不正として弾く。外部短縮URLで
+     特殊URLが解決できなかった事案に対し、保存時点での防止策 */
+  if(t.length>2000) return false;
   return /^https?:\/\/\S+$/i.test(t) || /^data:image\//i.test(t)
     || /^blob:/i.test(t) || /^[A-Za-z0-9][A-Za-z0-9._~%+\/-]*$/.test(t);
 }
@@ -15599,7 +15582,11 @@ function kgFlushAuxRender(){
   }else if(p.tl && typeof tlState!=="undefined" && tlState.open){
     delete p.tl;
     try{
-      if(prefs.tlMode==="feed"){ var f=tlEl("tlFeed"); var st=f?f.scrollTop:0; tlRenderFeed(); if(f) f.scrollTop=st; }
+      /* プロフィール・検索辞書の到着時は略称・メンバー名継承で一致対象が増えるため、
+         tlState.items も組み直してから位置を保ったまま描き直す（v1395） */
+      tlState._sig=null;
+      if(typeof tlRefreshIfOpen==="function") tlRefreshIfOpen();
+      else if(prefs.tlMode==="feed"){ var f=tlEl("tlFeed"); var st=f?f.scrollTop:0; tlRenderFeed(); if(f) f.scrollTop=st; }
       else if(tlState.idx<tlState.items.length) tlShow(tlState.idx);
     }catch(e){}
   }else{
@@ -15984,9 +15971,56 @@ function kgSetImgParam(s, name, val){
   if(re.test(s)) return s.replace(re, "$1"+name+"="+val)+hash;
   return s+(s.indexOf("?")>=0?"&":"?")+name+"="+val+hash;
 }
+/* ============================================================
+ * Cloudflare D1 / Worker 経路（2026-11-25 強化）
+ * スプレッドシート正本 → 時差で D1 へ移行。本体表示は D1 経由でも
+ * 壊さない。画像は保存先容量分散のため、Cloudflare Worker 経由で
+ * R2（検証済み）または元URL（未検証・リダイレクト）から配信。
+ * GitHub Pages 配信時（Worker 不在）は元URLのまま。保存済み画像は変更しない。
+ * ============================================================ */
+/* Worker の有無の検出。同步判定（location.hostname）＋非同期プローブ。 */
+var kgWorkerAvail=null; /* null=未検知 / true / false */
+function kgWorkerSyncAvail(){
+  try{
+    var h=location.hostname||"";
+    /* Cloudflare Pages（pages.dev）は Worker が同起源で動く */
+    if(/\.pages\.dev$/i.test(h)) return true;
+    /* カスタムドメインの場合は非同期プローブで最終判定する */
+    return null;
+  }catch(e){ return null; }
+}
+function kgWorkerProbe(force){
+  if(typeof kgWorkerAvail==="boolean" && !force) return Promise.resolve(kgWorkerAvail);
+  var sync=kgWorkerSyncAvail();
+  if(sync===true){ kgWorkerAvail=true; return Promise.resolve(true); }
+  if(sync===false){ /* pages.dev で無い＝Worker 不在の可能性。プローブで確認 */ }
+  var ctl=("AbortController" in window)?new AbortController():null;
+  var tm=ctl?setTimeout(function(){ try{ctl.abort();}catch(e){} },4000):null;
+  return fetch("/api/sync-meta", ctl?{signal:ctl.signal,cache:"no-store"}:{cache:"no-store"})
+    .then(function(r){ if(tm)clearTimeout(tm); kgWorkerAvail=!!(r && r.ok); return kgWorkerAvail; })
+    .catch(function(){ if(tm)clearTimeout(tm); kgWorkerAvail=false; return false; });
+}
+/* 起動時に Worker 検出を事前に走らせる（初回描画前なら同步判定で即決） */
+try{ if(kgWorkerSyncAvail()!==null) kgWorkerAvail=kgWorkerSyncAvail(); }catch(e){}
+try{ window.kgWorkerProbe(); }catch(e){}
+/* イベント画像 URL（images/ev{ID}-{pos}.ext）を Worker 経由に書き換える。
+   Worker 不在・パターン未一致は元URLのまま。 */
+function kgImgWorkerRewrite(u){
+  var s=String(u||"");
+  if(!s) return s;
+  /* 既に Worker 経由（/api/image/）ならそのまま */
+  if(/\/api\/image\/\d+\/\d+/.test(s)) return s;
+  var m=s.match(/ev(\d+)-(\d+)\.(?:svg|jpe?g|png|webp)(?:[?#]|$)/i);
+  if(!m) return s;
+  if(kgWorkerAvail===true) return "/api/image/"+m[1]+"/"+m[2];
+  return s;
+}
 function kgThumbUrl(u, w){
   var s=String(u||"");
   if(!s || !w) return s;
+  /* 2026-11-25: イベント画像は Worker 経由（R2/元URLリダイレクト）で分散配信。
+     Worker 不在時は元URLのまま（表示維持）。保存済み画像は変更しない。 */
+  s=kgImgWorkerRewrite(s);
   var host="";
   try{ host=new URL(s).hostname; }catch(e){ return s; }
   if(/(^|\.)notion\.so$/.test(host)){
@@ -16045,10 +16079,26 @@ function loadProfiles(){
      取れなければ取れた分だけで続行する */
   try{
   function get(u){ var ctl=("AbortController" in window)?new AbortController():null; var tm=ctl?setTimeout(function(){ ctl.abort(); },20000):null; return fetch(u, ctl?{signal:ctl.signal}:undefined).then(function(r){ if(tm)clearTimeout(tm); if(!r.ok) throw new Error(u); return r.json(); }).catch(function(){ if(tm)clearTimeout(tm); return null; }); }
-  profilesLoading=Promise.all([get("assets/venues.json"),get("assets/artists.json"),get("assets/readings.json"),get("assets/venue-supp.json"),get("assets/dict.json"),get("assets/artist-cats.json"),get("assets/muni.json")]).then(function(res){
+  /* 2026-11-25: アーティスト・会場DBを D1 に切り替え。D1 を優先し、
+     assets JSON はフォールバック。D1 が空/失敗時は assets で表示維持。 */
+  function pickD1(d1Res, assetsObj, key){
+    /* D1 応答 {source,count,<key>:{...}} からオブジェクトを取り、
+       assets より優先（D1 側に時差で補完・更新された情報を使う）。 */
+    if(d1Res && d1Res[key] && typeof d1Res[key]==="object") return d1Res[key];
+    return assetsObj;
+  }
+  profilesLoading=Promise.all([
+    get("assets/venues.json"), get("assets/artists.json"),
+    get("assets/readings.json"), get("assets/venue-supp.json"),
+    get("assets/dict.json"), get("assets/artist-cats.json"), get("assets/muni.json"),
+    get("/api/venues"), get("/api/artists")
+  ]).then(function(res){
+    /* res[0]=venues assets, res[1]=artists assets, ..., res[7]=D1 venues, res[8]=D1 artists */
+    var venuesObj=pickD1(res[7], res[0], "venues");
+    var artistsObj=pickD1(res[8], res[1], "artists");
     if(res[6] && res[6].info){ muniInfo=res[6].info; muniNote=""; /* 自治体出典の長文注記は表示しない（2026-12-20 Kota: 情報でない説明はノイズ。公式サイトリンク1つで足りる） */ }
-    if(res[0]){ venueProfiles=res[0]; indexVenueProfiles(); }
-    if(res[1]){ artistProfiles=res[1]; }
+    if(venuesObj){ venueProfiles=venuesObj; indexVenueProfiles(); }
+    if(artistsObj){ artistProfiles=artistsObj; }
     if(res[2]){ Object.keys(res[2]).forEach(function(rd){ var nm=res[2][rd]; if(nm && !readingByName[nm]) readingByName[nm]=rd; }); }
     if(res[3]){ venueSuppById=res[3]; attachVenueSupp(); }
     if(res[4]){ dictByName=res[4]; dictWords.memo={}; buildDictRevMap(); dictDataVer++; }
@@ -16614,7 +16664,7 @@ function artistCalHTML(evs){
   return h;
 }
 function detailEmptyHTML(kind){
-  if((kind==="artist"||kind==="organizer") && (detailsState==="pending"||detailsState==="none")) return '<div class="state"><h2>出演者情報を読み込み中です</h2><p>読み込みが終わると、このページの公演が表示し直されます。そのまま少しお待ちください。</p></div>';
+  if((kind==="artist"||kind==="organizer") && kgDetailsPending(false)) return '<div class="state"><h2>出演者情報を読み込み中です</h2><p>読み込みが終わると、このページの公演が表示し直されます。そのまま少しお待ちください。</p></div>';
   if((kind==="artist"||kind==="organizer") && detailsState==="failed") return '<div class="state"><h2>出演者情報を読み込めませんでした</h2><p>通信の状態を確認して、開き直してください。</p></div>';
   return '<div class="state"><h2>開催予定のイベントはありません</h2><p>新しい公演が掲載されるとここに表示されます。</p></div>';
 }
@@ -16852,8 +16902,9 @@ function renderCountsOnly(){
   /* タブの件数は一覧の見出しと揃える（v104）: 終了分は既定で一覧に出ないため、
      以前の「終了込み」の数だと一覧より大きく出て一致しなかった */
   var oshiCount = kgOshiCount();
-  /* 詳細（出演者）結合前の件数は不完全なため数として出さない（v53） */
-  els.oshiCnt.textContent = favPerfs.size? ((detailsState==="merged"||detailsState==="failed") ? "("+oshiCount+")" : "（読み込み中）"):"";
+  /* 詳細（出演者）結合前の件数は不完全なため数として出さない（v53）。
+     開催予定分の詳細結合（Stage1+2）が済んでおり終了分非表示なら即座に出す（v1395） */
+  els.oshiCnt.textContent = favPerfs.size? ((kgDetailsReady(showEnded)||detailsState==="failed") ? "("+oshiCount+")" : "（読み込み中）"):"";
   if(els.listsCnt) els.listsCnt.textContent = myLists.length? "("+myLists.length+")":"";
   if(els.xmasCnt){
     var xn=xmasBaseList().length;
@@ -17815,18 +17866,6 @@ function render(){
     }
   }catch(e){}
 }
-/* 表示のまとめ／分け（「まとめる」「日ごとに分ける」・昼夜／1部2部）を、
-   一覧とタイムラインで同じ順序・同じ条件で掛けるための共通処理
-   （Kota指示 2026-12-31）。順序: 期間まとめ → split時の日別展開 → partStyle */
-function kgApplyDisplayGrouping(list){
-  if(!Array.isArray(list)) return list;
-  if(typeof prefs==="undefined") return list;
-  if(typeof kgPeriodGroupList==="function") list=kgPeriodGroupList(list, prefs.periodStyle==="split" ? "split" : "single");
-  if(prefs.periodStyle==="split" && typeof expandSplitDays==="function") list=expandSplitDays(list);
-  if(prefs.partStyle==="merge" && typeof kgPartMergeList==="function") list=kgPartMergeList(list);
-  else if(prefs.partStyle==="split" && typeof kgPartSplitList==="function") list=kgPartSplitList(list);
-  return list;
-}
 function renderInner(){
   if(kgListStyle()==="calendar" && (view==="all" || view==="home")) view="calendar";
   if(deepLinkDone && view==="store" && !(els.overlay && els.overlay.classList.contains("open"))) kgSetPageHash("#/store");
@@ -17928,7 +17967,10 @@ function renderInner(){
     soundInfo={split:0, total:sndR.list.length};
     list=sndR.list;
   }
-  list=kgApplyDisplayGrouping(list);
+  if(typeof prefs!=="undefined" && typeof kgPeriodGroupList==="function") list=kgPeriodGroupList(list, prefs.periodStyle==="split" ? "split" : "single");
+  if(typeof prefs!=="undefined" && prefs.periodStyle==="split") list=expandSplitDays(list);
+  if(typeof prefs!=="undefined" && prefs.partStyle==="merge") list=kgPartMergeList(list);
+  else if(typeof prefs!=="undefined" && prefs.partStyle==="split") list=kgPartSplitList(list);
   /* 日別・部別の展開で生まれたカードも選択中の並び順にそろえる（v1225）。
      検索の段分け・拾い直しがあるときはその優先順位を崩さない */
   if(!query && !exactTarget && !searchTierInfo && !expansionInfo && !soundInfo
@@ -17982,7 +18024,7 @@ function renderInner(){
     else if(view==="oshi"){
       /* 出演者データ（詳細）の取得が終わっていない間は「ありません」と断定しない（v104）。
          取得前は出演者欄が空で照合できないため、読み込み中／失敗をそのまま伝える */
-      if(detailsState==="pending" || detailsState==="none"){ els.emptyTitle.textContent="出演者情報を読み込み中です"; els.emptyText.textContent="読み込みが終わると、推しの出演イベントがここに表示されます。そのまま少しお待ちください。"; }
+      if(kgDetailsPending(showEnded)){ els.emptyTitle.textContent="出演者情報を読み込み中です"; els.emptyText.textContent="読み込みが終わると、推しの出演イベントがここに表示されます。そのまま少しお待ちください。"; }
       else if(detailsState==="failed"){ els.emptyTitle.textContent="出演者情報を読み込めませんでした"; els.emptyText.textContent="通信の状態を確認して、「再読み込み」でもう一度お試しください。推しの登録自体は消えていません。"; }
       else if(oshiFocus){ els.emptyTitle.textContent="「"+oshiFocus+"」が出演するイベントがありません"; els.emptyText.textContent="上の推しタグをもう一度タップすると、推し全員の表示に戻ります。「終了したイベントも表示」をONにすると、終了した開催分も含めて表示されます。"; }
       else { els.emptyTitle.textContent="推しが出演するイベントがありません"; els.emptyText.textContent="イベント詳細で出演者名をタップすると推しに登録でき、ここにその出演イベントが表示されます。「終了したイベントも表示」をONにすると、終了した開催分も含めて表示されます。"; }
@@ -18239,7 +18281,7 @@ function renderPlanPick(){
   h+=ents.map(function(name){
     var evs=planPickEvents(name);
     var open = planPickOpen===name;
-    var row='<div class="plan-pick-ent"><button type="button" class="plan-pick-entbtn" data-pick-ent="'+esc(name)+'"><span class="plan-pick-name">'+esc(name)+'</span><span class="plan-pick-cnt">'+(evs.length? "今後のイベント "+evs.length+" 件" : ((detailsState==="pending"||detailsState==="none")? "読み込み中…" : "今後のイベントなし"))+'</span><span class="plan-pick-arrow">'+(evs.length? (open?"▾":"▸") : "")+'</span></button>';
+    var row='<div class="plan-pick-ent"><button type="button" class="plan-pick-entbtn" data-pick-ent="'+esc(name)+'"><span class="plan-pick-name">'+esc(name)+'</span><span class="plan-pick-cnt">'+(evs.length? "今後のイベント "+evs.length+" 件" : (kgDetailsPending(false)? "読み込み中…" : "今後のイベントなし"))+'</span><span class="plan-pick-arrow">'+(evs.length? (open?"▾":"▸") : "")+'</span></button>';
     if(open && evs.length){
       row+='<div class="plan-pick-evs">'+evs.slice(0,20).map(planPickRowHTML).join("")+(evs.length>20? '<p class="plan-pick-note">ほか '+(evs.length-20)+' 件あります</p>':"")+'</div>';
     }
@@ -19039,6 +19081,12 @@ function seriesBaseKey(title){
   if(cut>=4) t=t.slice(0,cut);
   var dash=t.search(/\s[-–—]\s/);
   if(dash>=4) t=t.slice(0,dash);
+  /* v1401: 「第1部」「第2部」等の部表記を除去。期間親（「○○ 2027」）と
+     日別子（「○○ 2027 第1部」）で seriesBaseKey が一致しないと、
+     kgPeriodGroupList ブロック②が同一グループと判定できず、まとめが不完全になる。
+     episodeBaseKey 自体は話数判定（vol/第回/第話/#）に使われるため、
+     ここでの部除去は seriesBaseKey の判定軸のみに影響する。 */
+  t=t.replace(/第\s*\d+\s*[部]/g,"");
   return episodeBaseKey(t);
 }
 function relatedEventsHTML(ev){
@@ -19455,86 +19503,6 @@ function kgPeriodDayRecords(parent){
       && !(e2.dateEnd && e2.dateEnd>e2.date);
   });
 }
-/* ===== 連日同シリーズ・同会場の単日レコードの束ね（v1231、Kota指示 2026-12-31） =====
-   Snow Man DOME TOUR 2026-2027 ALL SUITE 型（関連イベントIDも親掲載も
-   無く、公演ごとの単日レコードだけが連日続く形）を、設定「期間イベントの
-   表示」でまとめられるようにする。FM802型（期間1件＋日付行）は従来どおり。
-   - 束ねの条件: 単日レコードで、シリーズ正規化キー（seriesBaseKey）が8文字
-     以上（汎用的に短い題名は束ねない）・会場キー（kgPartVenueKey）が空で
-     ない・同一キーの日付が2つ以上。
-   - 「1件にまとめて表示」: 日付が差1日で続く連続（チェーン）を初日の
-     カード1枚に畳み、dateEndを最終日にする。タイトル末尾の日付・DAYだけの
-     括弧（例:（1/4公演）（DAY1））は外す。チェーンの全員が表示中の
-     一覧に載っているときだけ畳む（検索・日付絞り込みで一部しか出ていない
-     ときは、ある方をそのまま出して消さない＝期間親＋日別と同じ扱い）。
-   - 「日ごとに分ける」: 何もしない（もともと日別のカード）。
-   詳細の日程切り替えは dayEventsOf の単日側が同じキーの兄弟を出す。 */
-function kgSeriesMergeKey(ev){
-  if(!ev || !ev.date) return "";
-  if(ev.dateEnd && ev.dateEnd>ev.date) return "";
-  if(typeof seriesBaseKey!=="function" || typeof kgPartVenueKey!=="function") return "";
-  if(ev._kgSeriesKey!==undefined) return ev._kgSeriesKey;
-  var sbk=seriesBaseKey(ev.title);
-  var vk=(sbk && sbk.length>=8) ? kgPartVenueKey(ev) : "";
-  ev._kgSeriesKey = (sbk && sbk.length>=8 && vk) ? sbk+"\u0001"+vk : "";
-  return ev._kgSeriesKey;
-}
-function kgSeriesGroups(){
-  /* 全単日レコードをキーで束ねる索引。allEvents 差し替えで作り直す */
-  if(typeof allEvents==="undefined" || !allEvents || !allEvents.length) return {};
-  if(kgSeriesGroups._src===allEvents && kgSeriesGroups._idx) return kgSeriesGroups._idx;
-  var idx={};
-  allEvents.forEach(function(e2){
-    if(!e2) return;
-    var k=kgSeriesMergeKey(e2); if(!k) return;
-    (idx[k]||(idx[k]=[])).push(e2);
-  });
-  Object.keys(idx).forEach(function(k){
-    idx[k].sort(function(a,b){
-      var ad=a.date||"", bd=b.date||"";
-      if(ad!==bd) return ad<bd?-1:1;
-      var as2=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin;
-      return as2-bs;
-    });
-  });
-  kgSeriesGroups._src=allEvents; kgSeriesGroups._idx=idx;
-  return idx;
-}
-function kgSeriesChains(g){
-  /* 日付が差1日で続く塊に切る（連日公演の束ね単位。間を空けた別日程は別の塊） */
-  var chains=[], cur=[];
-  (g||[]).forEach(function(e){
-    if(!cur.length){ cur=[e]; return; }
-    var last=cur[cur.length-1];
-    if(typeof addDays==="function" && addDays(last.date,1)===e.date){ cur.push(e); return; }
-    chains.push(cur); cur=[e];
-  });
-  if(cur.length) chains.push(cur);
-  return chains;
-}
-function kgSeriesSiblings(ev){
-  /* 詳細の日程切り替え用: 同シリーズ・同会場の単日レコード（日付の連続は問わない） */
-  var k=kgSeriesMergeKey(ev); if(!k) return [];
-  var g=kgSeriesGroups()[k]||[];
-  var dates={}; g.forEach(function(e2){ dates[e2.date]=1; });
-  if(Object.keys(dates).length<2) return [];
-  return g;
-}
-function seriesSiblingDayEvents(ev){
-  if(!ev || (ev.dateEnd && ev.dateEnd>ev.date)) return [];
-  var g=kgSeriesSiblings(ev);
-  return g.length>80 ? g.slice(0,80) : g;
-}
-function kgSeriesMergeCard(chain){
-  var head=chain[0], tail=chain[chain.length-1];
-  var copy={}; for(var k in head){ if(Object.prototype.hasOwnProperty.call(head,k)) copy[k]=head[k]; }
-  copy.dateEnd=tail.date;
-  copy.title=String(head.title||"").replace(/[（(【\[]\s*(?:(?:\d{4}[-/年])?\d{1,2}(?:\s*[-/年]\s*\d{1,2})?日?\s*(?:公演|日)?|DAY\s?\d+|day\s?\d+|Day\s?\d+)\s*[）)】\]]$/i,"").trim() || head.title;
-  copy._seriesMergedIds=chain.map(function(e2){ return String(e2.id); });
-  copy._dayEvs=undefined; copy._dayEvsMode=undefined;
-  return copy;
-}
-
 function kgPeriodParentOf(ev){
   if(!ev || (ev.dateEnd && ev.dateEnd>ev.date)) return null;
   if(typeof relatedEventsOf!=="function") return null;
@@ -19549,53 +19517,69 @@ function kgPeriodParentOf(ev){
 function kgPeriodGroupList(list, style){
   if(!Array.isArray(list) || !list.length) return list;
   var inList={}; list.forEach(function(ev){ if(ev) inList[String(ev.id)]=ev; });
-  var parentIds={}, dayIds={};
+  var aggParentIds={}, dayIds={};
+  /* ①既存: 期間親レコード（dateEnd>date）と relatedEventIds で結ばれた
+     日別レコードのペアを検出してまとめる。期間親は集約レコードなので
+     split（日ごとに分ける）では消し、日別子は single（まとめる）で消す */
   list.forEach(function(ev){
     if(!ev) return;
     if(ev.dateEnd && ev.dateEnd>ev.date){
       var days=kgPeriodDayRecords(ev).filter(function(d){ return inList[String(d.id)]; });
-      if(days.length>=2){ parentIds[String(ev.id)]=1; days.forEach(function(d){ dayIds[String(d.id)]=1; }); }
+      if(days.length>=2){ aggParentIds[String(ev.id)]=1; days.forEach(function(d){ dayIds[String(d.id)]=1; }); }
     }
   });
-  var out=list;
-  if(Object.keys(parentIds).length){
-    if(style==="split") out=out.filter(function(ev){ return !parentIds[String(ev.id)]; });
-    else out=out.filter(function(ev){ return !dayIds[String(ev.id)]; });
-  }
-  /* 連日同シリーズ・同会場の単日レコード（Snow Man DOME TOUR型）:
-     「1件にまとめて表示」で束ねる（「日ごとに分ける」では日別のまま）。
-     2件以上が表示中の一覧に載っていれば畳む。1件だけのときはその日
-     の公演を見たい画面なので畳まない。日付や条件で一部が絞られた時も
-     「期間全体を1件で表示」するのが設定の意味なので畳む
-     （2027-01-01 Kota報告: 個別日程掲載が残って検索時に多重掲載に見える） */
-  if(style!=="split" && typeof allEvents!=="undefined" && allEvents && allEvents.length
-     && typeof kgSeriesGroups==="function" && typeof addDays==="function"){
-    var present={}; out.forEach(function(ev){ if(ev) present[String(ev.id)]=1; });
-    var idx=kgSeriesGroups(), headCards={}, dropIds={};
-    Object.keys(idx).forEach(function(k){
-      kgSeriesChains(idx[k]).forEach(function(ch){
-        if(ch.length<2) return;
-        var presentMembers=ch.filter(function(e2){ return present[String(e2.id)]; });
-        if(presentMembers.length<2) return;
-        /* 畳んだカードは初日のものを写す。初日が一覧に無いときは
-           表示中の最初の日を「代表」として残し、残りを畳む
-           （畳むだけで消える＝見当たらなくなるのを防ぐ） */
-        var carrier=presentMembers[0];
-        var card=kgSeriesMergeCard(ch);
-        if(present[String(ch[0].id)]){ card.date=ch[0].date; }
-        else { card.date=carrier.date; card.id=String(carrier.id); }
-        headCards[String(carrier.id)]=card;
-        presentMembers.forEach(function(e2){
-          if(String(e2.id)!==String(carrier.id)) dropIds[String(e2.id)]=1;
-        });
-      });
+  /* ②新規（v1398, v1401 拡張）: relatedEventIds の相互リンクも期間親レコードも無いが、
+     同シリーズ（seriesBaseKey）・同会場（kgPartVenueKey）で連続する日程の
+     単日レコードの塊を検出して、初日を残しそれ以降をまとめる。
+     Snow Man のような「日別レコードのみ」の連日公演が該当。既に①で
+     親・子として検出された ID は除外し、二重まとめを避ける。既存の
+     seriesBaseKey/kgPartVenueKey は詳細表示側（dayEventsOf v1099）と同一の
+     判定軸を用いる。連続判定は日付差が1日のもののみ（飛び飛び日程はまとめない）。
+     ②の初日は実在の単日レコードなので、split でも消さず両モードで表示する。
+     v1401 拡張: 期間親（dateEnd>date）もグループに含める。期間親が存在する
+     グループでは、期間親を集約親（aggParentIds）として残し、全日別子を
+     dayIds にマーク。これにより relatedEventIds 未設定でも期間親が日別子を
+     完全に吸収できる。期間親が無いグループ（Snow Man 型）は従来通り、
+     連続ブロックの先頭を残し2日目以降を dayIds にマーク。 */
+  if(typeof seriesBaseKey==="function" && typeof kgPartVenueKey==="function"
+     && Object.keys(dayIds).length<list.length){
+    var dateOrd=function(d){ return d? d.replace(/-/g,""):""; };
+    var groups={}; list.forEach(function(ev){
+      if(!ev || dayIds[String(ev.id)]) return;          /* 既に子として消す対象は除外 */
+      if(aggParentIds[String(ev.id)]) return;           /* 既に集約親として残す対象は除外 */
+      /* v1401: 期間親もグループに含める（①で検出されてない場合のみ） */
+      var sbk=seriesBaseKey(ev.title); if(!sbk || sbk.length<4) return;
+      var vk=kgPartVenueKey(ev); if(!vk) return;
+      var gk=sbk+"\x01"+vk;
+      (groups[gk]=groups[gk]||[]).push(ev);
     });
-    if(Object.keys(headCards).length){
-      out=out.map(function(ev){ return (ev && headCards[String(ev.id)]) ? headCards[String(ev.id)] : ev; })
-             .filter(function(ev){ return ev && !dropIds[String(ev.id)]; });
-    }
+    Object.keys(groups).forEach(function(gk){
+      var g=groups[gk]; if(g.length<2) return;
+      g.sort(function(a,b){ return dateOrd(a.date)<dateOrd(b.date)?-1:1; });
+      /* v1401: 期間親が存在する場合、期間親を集約親とし全日別子を消す */
+      var periodParents=g.filter(function(ev){ return ev.dateEnd && ev.dateEnd>ev.date; });
+      if(periodParents.length){
+        /* 期間親が1件以上ある: 最初の期間親を集約親とし、全他レコードを dayIds */
+        var pp=periodParents[0];
+        aggParentIds[String(pp.id)]=1;
+        g.forEach(function(ev){ if(String(ev.id)!==String(pp.id)) dayIds[String(ev.id)]=1; });
+        return;
+      }
+      /* 期間親が無い（Snow Man 型）: 連続ブロックの先頭を残し2日目以降を消す */
+      var i=0;
+      while(i<g.length){
+        var j=i+1, prev=dateOrd(g[i].date);
+        while(j<g.length){ var cur=dateOrd(g[j].date); if(cur && prev && cur-prev===1){ prev=cur; j++; } else break; }
+        if(j-i>=2){
+          for(var k=i+1;k<j;k++) dayIds[String(g[k].id)]=1;
+        }
+        i=j;
+      }
+    });
   }
-  return out;
+if(!Object.keys(aggParentIds).length && !Object.keys(dayIds).length) return list;
+  if(style==="split") return list.filter(function(ev){ return !aggParentIds[String(ev.id)]; });
+  return list.filter(function(ev){ return !dayIds[String(ev.id)]; });
 }
 /* KG-PERIOD-GROUP-END */
 function dayEventsOf(ev){
@@ -19614,7 +19598,6 @@ function dayEventsOf(ev){
     }
     var sout=seriesDayEvents(ev);
     if(!sout.length) sout=nmbTheaterDayEvents(ev);
-    if(!sout.length && typeof seriesSiblingDayEvents==="function") sout=seriesSiblingDayEvents(ev);
     ev._dayEvs=sout; ev._dayEvsMode=dkey; return ev._dayEvs;
   }
   var out=relatedEventsOf(ev).filter(function(e2){
@@ -19642,11 +19625,7 @@ function dayEventsOf(ev){
         });
         dayEventsOf._seriesIdx=sidx; dayEventsOf._seriesSrc=allEvents;
       }
-      var mergedIds=ev._seriesMergedIds? Object.create(null) : null;
-      if(mergedIds) ev._seriesMergedIds.forEach(function(x){ mergedIds[String(x)]=1; });
       var cand=(dayEventsOf._seriesIdx[sbk+"\u0001"+vk]||[]).filter(function(e2){
-        /* 「まとめる」で畳んだカードは初日の自分自身が1日目なので、除かず日別に含める（v1401） */
-        if(mergedIds) return (mergedIds[String(e2.id)]? true : String(e2.id)!==String(ev.id)) && e2.date>=ev.date && e2.date<=ev.dateEnd;
         return String(e2.id)!==String(ev.id) && e2.date>=ev.date && e2.date<=ev.dateEnd;
       });
       var candDates={}; cand.forEach(function(e2){ candDates[e2.date]=1; });
@@ -21531,9 +21510,7 @@ function kgPendPrune(){
   var allPend=loadPendings();
   if(!allPend.length) return 0;
   var src=lastSheetEvents||[];
-  /* データ未読込（src<=100）でもシート確認済み・期限切れ・置換済みは
-     整理する（2026-12-31）: 従来は早期returnで、確認済みが仮表示・
-     一覧に残り続ける端末があった。シート照合が要る判定だけ待つ */
+  if(src.length<=100) return 0;
   var now=Date.now(), remain=[], resolvedEntries=[], verdictChanged=false;
   allPend.forEach(function(p){
     if(!p || !p.ev || !p.ts || (now-p.ts)>PENDING_TTL_MS){
@@ -21543,7 +21520,6 @@ function kgPendPrune(){
     if(p.kind==="edit" && p.targetId && allPend.some(function(q){ return q!==p && q.kind==="edit" && String(q.targetId)===String(p.targetId) && (q.ts||0)>(p.ts||0); })){
       resolvedEntries.push({p:p,reason:"同じ公演への新しい修正に置き換えられました"}); return;
     }
-    if(src.length<=100 && !p.verifiedOnSheet){ remain.push(p); return; }
     var j=kgPendJudge(p, src);
     if(j.remove){ resolvedEntries.push({p:p,reason:j.resolvedReason||j.reason}); return; }
     /* 判定結果を項目へ刻んで同期する（2026-12-28）: 端末ごとに
@@ -21901,15 +21877,26 @@ function kgPendAutoResendEligible(p, allPend, now){
      再送枠を消費させない（手動再送は従来どおり可能） */
   if(/Google ログイン|ログイン（本人確認）が必要です/.test(String(p.sendError||"")+" "+String(p.lastResendError||""))) return false;
   try{ if(kgPendJudge(p).conflict) return false; }catch(e){}
-  if(now-(p.ts||0)>48*60*60*1000) return false;
+  /* 2026-12-30 v1395 未達対策: 48時間枠＋再送3回では、ロック混雑や
+     通信断で枠を使い切り、永遠に未達のまま残るケースがあった。上限を
+     上げるのではなく、混雑・不明応答は失敗回数に積まず、最終確認枠を
+     長めに残す。巻き戻し防止の条件（確認済み・新修正あり・対象消滅）
+     は厳密に守る */
+  if(now-(p.ts||0)>120*60*60*1000) return false;
   if(typeof pendTargetMissing==="function" && pendTargetMissing(p)) return false;
   /* 同じ公演への新しい修正がある古い修正は再送しない（巻き戻し防止） */
   if(p.kind==="edit" && p.targetId && allPend.some(function(q){ return q!==p && q.kind==="edit" && String(q.targetId)===String(p.targetId) && (q.ts||0)>(p.ts||0); })) return false;
-  /* ロック混雑（未適用）は失敗回数に数えず、1分間隔で再送する */
+  /* ロック混雑（未適用）は失敗回数に数えず、間隔を短くして再送する */
   var busyErr=/ロックのタイムアウト|混雑のため未適用|kg-busy/.test(String(p.lastResendError||""));
-  if(busyErr) return (now-(p.lastResendAt||p.ts||0))>60*1000;
+  if(busyErr) return (now-(p.lastResendAt||p.ts||0))>45*1000;
+  /* 応答不明（uncertain）は適用済みの可能性があり、失敗回数に数えず
+     間隔を空けて再確認する（通信断でも最終的に届ける） */
+  var uncertainErr=/送信結果不明|uncertain/.test(String(p.lastResendError||""));
+  if(uncertainErr) return (now-(p.lastResendAt||p.ts||0))>8*60*1000;
   if(p.sendState==="sending" && (now-(p.ts||0))>2*60*1000 && (now-(p.lastResendAt||0))>2*60*1000) return true;
-  return (now-(p.ts||0))>5*60*1000 && (p.resendCount||0)<3 && (now-(p.lastResendAt||0))>10*60*1000;
+  /* 明示拒否のみ再送枠へ。上限は緩和したが、最終枠（24時間後）を
+     残して長く見守る。ロック混雑・不明応答はここに入らない */
+  return (now-(p.ts||0))>5*60*1000 && (p.resendCount||0)<6 && (now-(p.lastResendAt||0))>12*60*1000;
 }
 async function kgPendAutoResend(){
   if(kgPendResendBusy || document.hidden || !navigator.onLine) return;
@@ -23423,9 +23410,12 @@ function savedWordOnNorms_(){
 function savedWordOnHit(ev){ var norms=savedWordOnNorms_(); if(!norms.length) return false; var hay=searchHay(ev); for(var i=0;i<norms.length;i++){ if(hay.indexOf(norms[i])>=0) return true; } return false; }
 function savedWordHas(w){ var n=savedWordNorm(w); if(!n) return false; return savedWords.some(function(x){ return savedWordNorm(x.w)===n; }); }
 function savedWordAdd(w){ w=String(w||"").trim(); if(!w || savedWordHas(w)) return false; savedWords.push({w:w, on:true}); saveSavedWords(); return true; }
-function followEventSet(){
+function followEventSet(src){
   var set=new Set();
-  allEvents.forEach(function(ev){
+  /* タイムライン「フォロー中」（終了非表示）では既に開催予定へ絞った配列（up）だけを見る。
+     過去アーカイブが1万→5万→10万件へ増えても、保存ワードの全文正規化や出演者照合が
+     終了済み全件へ走らないようにし、総掲載件数の増加影響を断つ（v1395） */
+  (src||allEvents).forEach(function(ev){
     if(hasOshi(ev)){ set.add(String(ev.id)); return; }
     var org=(ev.organizerName||"").trim();
     if(org && follows.organizers.indexOf(org)>=0){ set.add(String(ev.id)); return; }
@@ -23830,7 +23820,7 @@ function renderListPicker(){
    おすすめはスコア式で、適用先はホームの棚「あなたへのおすすめ」と
    並び替え「おすすめ順」だけ。一覧の並び順・絞り込みの初期値には干渉しない */
 var LS_PREFS="kg_trial_prefs_v1", LS_LEARN="kg_trial_learn_v1";
-function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", tlFollowSort:"date", tlAcctHead:true, psFeedCards:true, startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", periodStyle:"single", listStyle:"cards", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true, detailMapOff:false, detailMapProvider:"leaflet", mawariOff:false, periodDateRows:"legacy", detailTtOff:false, detailViewChipsOff:false, detailRelatedOff:false, wikiIndexOff:false, detailPerfOff:false, detailCalOff:false, detailCalMode:"show", ttBand:"accent", yearStyle:"seireki", tlPcStyle:"popup", editorPcStyle:"popup", pcOpenMode:"full", panelCount:2, panelLayout:"row", panelDetailOpen:"neighbor", panelDockWidth:55, gridColsPC:0, pcWinPip:"pip", phoneWinBoot:false, editorTtTools:false, editorGen:false, fabItems:{event:true,sched:true,prof:true}, theme:"auto", bright:100, detailLognoteOff:false, detailLognoteOpen:false, entityCardOff:false, liveUiOff:false, gcalOff:false, dirGroupOff:false, dirStyle:"standard", partStyle:"asis", catMainOff:false, catLpOff:false, kodBarOff:false, kodQuick:"", qrDesign:"", skinId:"standard", skinByDevice:{phone:"",tablet:"",pc:""}, skinByDeviceAt:{phone:0,tablet:0,pc:0}, skinBySurface:{card:"",detail:"",timeline:"",myttplan:"",database:""}, skinBySurfaceAt:{card:0,detail:0,timeline:0,myttplan:0,database:0}, posterView:false, genreSummaryOff:false, periodCardOff:false, eventPageOff:false, detailDbOff:false, detailOpenMode:"modal", detailDisplayPattern:"legacy", lpSelectGenres:[], lpSelectCats:[], lpSelectFav:false, lpSelectOshi:false, lpSelectIds:[], lpTabsOff:false, lpPosterOff:false, detailDaySwitchModes:{}, listCalId:"", stab750:false, dbWikiStyle:"wiki", loadMode:"latest", loadCategory:"", loadPrefecture:""}; }
+function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", tlFollowSort:"date", tlAcctHead:true, psFeedCards:true, startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", periodStyle:"single", listStyle:"cards", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true, detailMapOff:false, detailMapProvider:"leaflet", mawariOff:false, periodDateRows:"legacy", detailTtOff:false, detailViewChipsOff:false, detailRelatedOff:false, wikiIndexOff:false, detailPerfOff:false, detailCalOff:false, detailCalMode:"show", ttBand:"accent", yearStyle:"seireki", tlPcStyle:"popup", editorPcStyle:"popup", pcOpenMode:"full", panelCount:2, panelLayout:"row", panelDetailOpen:"neighbor", panelDockWidth:55, gridColsPC:0, pcWinPip:"pip", phoneWinBoot:false, editorTtTools:false, editorGen:false, fabItems:{event:true,sched:true,prof:true}, theme:"auto", bright:100, detailLognoteOff:false, detailLognoteOpen:false, entityCardOff:false, liveUiOff:false, gcalOff:false, dirGroupOff:false, dirStyle:"standard", partStyle:"asis", skinId:"standard", skinByDevice:{phone:"",tablet:"",pc:""}, skinByDeviceAt:{phone:0,tablet:0,pc:0}, skinBySurface:{card:"",detail:"",timeline:"",myttplan:"",database:""}, skinBySurfaceAt:{card:0,detail:0,timeline:0,myttplan:0,database:0}, posterView:false, genreSummaryOff:false, periodCardOff:false, eventPageOff:false, detailDbOff:false, detailOpenMode:"modal", detailDisplayPattern:"legacy", lpSelectGenres:[], lpSelectCats:[], lpSelectFav:false, lpSelectOshi:false, lpSelectIds:[], lpTabsOff:false, lpPosterOff:false, detailDaySwitchModes:{}, listCalId:"", stab750:false, dbWikiStyle:"wiki", loadMode:"latest", loadCategory:"", loadPrefecture:""}; }
 function normalizePrefs(o){
     if(o && typeof o==="object"){
       var p=emptyPrefs();
@@ -23860,7 +23850,7 @@ function normalizePrefs(o){
       /* 詳細表示と期間イベントの日付行（v688）: 許可リストに入れないと再読み込み・同期で消える（E-2の欠陥修正を含む） */
       p.detailMapOff=!!o.detailMapOff; p.detailMapProvider=["google","yahoo"].indexOf(o.detailMapProvider)>=0? o.detailMapProvider : "leaflet"; p.mawariOff=!!o.mawariOff;
       p.periodDateRows=["on","off"].indexOf(o.periodDateRows)>=0? o.periodDateRows : "legacy";
-      p.detailTtOff=!!o.detailTtOff; p.detailViewChipsOff=!!o.detailViewChipsOff; p.detailRelatedOff=!!o.detailRelatedOff; p.wikiIndexOff=!!o.wikiIndexOff; p.detailPerfOff=!!o.detailPerfOff; p.detailCalOff=!!o.detailCalOff; p.detailCalMode=["show","hideSwitch","hide"].indexOf(o.detailCalMode)>=0? o.detailCalMode : (p.detailCalOff? "hide":"show"); p.detailLognoteOff=!!o.detailLognoteOff; p.detailLognoteOpen=!!o.detailLognoteOpen; p.entityCardOff=!!o.entityCardOff; p.liveUiOff=!!o.liveUiOff; p.gcalOff=!!o.gcalOff; p.dirGroupOff=!!o.dirGroupOff; p.dirStyle=o.dirStyle==="sign"?"sign":"standard"; p.skinId=(typeof o.skinId==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(o.skinId))? o.skinId : "standard"; p.skinByDevice={phone:"",tablet:"",pc:""}; p.skinByDeviceAt={phone:0,tablet:0,pc:0}; if(o.skinByDevice && typeof o.skinByDevice==="object"){ ["phone","tablet","pc"].forEach(function(dk){ var dv=o.skinByDevice[dk]; if(typeof dv==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(dv)) p.skinByDevice[dk]=dv; var da=(o.skinByDeviceAt && typeof o.skinByDeviceAt==="object")? Number(o.skinByDeviceAt[dk]) : 0; if(isFinite(da) && da>0) p.skinByDeviceAt[dk]=da; }); } p.skinBySurface={card:"",detail:"",timeline:"",myttplan:"",database:""}; p.skinBySurfaceAt={card:0,detail:0,timeline:0,myttplan:0,database:0}; if(o.skinBySurface && typeof o.skinBySurface==="object"){ ["card","detail","timeline","myttplan","database"].forEach(function(gk){ var gv=o.skinBySurface[gk]; if(typeof gv==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(gv)) p.skinBySurface[gk]=gv; var ga=(o.skinBySurfaceAt && typeof o.skinBySurfaceAt==="object")? Number(o.skinBySurfaceAt[gk]) : 0; if(isFinite(ga) && ga>0) p.skinBySurfaceAt[gk]=ga; }); } p.posterView=!!o.posterView; p.genreSummaryOff=!!o.genreSummaryOff; p.periodCardOff=!!o.periodCardOff; p.eventPageOff=!!o.eventPageOff; p.detailDbOff=!!o.detailDbOff; p.detailOpenMode=o.detailOpenMode==="page"? "page":"modal"; p.detailDisplayPattern=["legacy","all","select"].indexOf(o.detailDisplayPattern)>=0? o.detailDisplayPattern : (o.detailOpenMode==="page"? "all":"legacy"); p.lpSelectGenres=Array.isArray(o.lpSelectGenres)? o.lpSelectGenres.filter(function(x){ return ["stage","comedy","nmb48"].indexOf(x)>=0; }) : []; p.lpSelectCats=Array.isArray(o.lpSelectCats)? o.lpSelectCats.map(String).slice(0,40) : []; p.lpSelectFav=!!o.lpSelectFav; p.lpSelectOshi=!!o.lpSelectOshi; p.lpSelectIds=Array.isArray(o.lpSelectIds)? o.lpSelectIds.map(String).slice(0,500) : []; p.lpTabsOff=!!o.lpTabsOff; p.lpPosterOff=!!o.lpPosterOff; p.partStyle=["merge","split"].indexOf(o.partStyle)>=0? o.partStyle : "asis"; p.catMainOff=!!o.catMainOff; p.catLpOff=!!o.catLpOff; p.kodBarOff=!!o.kodBarOff; p.kodQuick=(typeof o.kodQuick==="string" && typeof KG_KODAWARI_LABELS!=="undefined" && KG_KODAWARI_LABELS[o.kodQuick])? o.kodQuick : ""; p.qrDesign=(typeof o.qrDesign==="string" && ["phone","stub","wallet","paper","poster","festival","boarding","simple"].indexOf(o.qrDesign)>=0)? o.qrDesign : ""; p.ttBand=["accent","red","blue","green","purple","gray","dark"].indexOf(o.ttBand)>=0? o.ttBand:"accent"; p.yearStyle=o.yearStyle==="reiwa"? "reiwa":"seireki"; p.tlPcStyle=(o.tlPcStyle==="full")? "full":"popup"; /* v1129: "window" は廃止しポップアップへ寄せる */ p.editorPcStyle=(o.editorPcStyle==="full")? "full":"popup"; p.pcOpenMode=["window","panel","full"].indexOf(o.pcOpenMode)>=0? o.pcOpenMode : (((o.tlPcStyle==="full")||(o.editorPcStyle==="full"))? "full":"window"); p.panelCount=[1,2,3,4].indexOf(o.panelCount)>=0? o.panelCount:2; p.panelDetailOpen=["same","fixed"].indexOf(o.panelDetailOpen)>=0? o.panelDetailOpen:"neighbor"; p.panelLayout=["row","column","grid"].indexOf(o.panelLayout)>=0? o.panelLayout:"row"; p.panelDockWidth=[40,55,70].indexOf(o.panelDockWidth)>=0? o.panelDockWidth:55; p.gridColsPC=[0,1,2,3,4,5,6].indexOf(o.gridColsPC)>=0? o.gridColsPC:0; p.pcWinPip=(o.pcWinPip==="plain")? "plain":"pip"; p.phoneWinBoot=!!o.phoneWinBoot; p.editorTtTools=!!o.editorTtTools; p.editorGen=!!o.editorGen; p.fabItems=(o.fabItems&&typeof o.fabItems==="object")?o.fabItems:{event:true,sched:true,prof:true}; p.theme=(["light","dark"].indexOf(o.theme)>=0)? o.theme:"auto"; p.bright=([70,85,100,115].indexOf(o.bright)>=0)? o.bright:100;
+      p.detailTtOff=!!o.detailTtOff; p.detailViewChipsOff=!!o.detailViewChipsOff; p.detailRelatedOff=!!o.detailRelatedOff; p.wikiIndexOff=!!o.wikiIndexOff; p.detailPerfOff=!!o.detailPerfOff; p.detailCalOff=!!o.detailCalOff; p.detailCalMode=["show","hideSwitch","hide"].indexOf(o.detailCalMode)>=0? o.detailCalMode : (p.detailCalOff? "hide":"show"); p.detailLognoteOff=!!o.detailLognoteOff; p.detailLognoteOpen=!!o.detailLognoteOpen; p.entityCardOff=!!o.entityCardOff; p.liveUiOff=!!o.liveUiOff; p.gcalOff=!!o.gcalOff; p.dirGroupOff=!!o.dirGroupOff; p.dirStyle=o.dirStyle==="sign"?"sign":"standard"; p.skinId=(typeof o.skinId==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(o.skinId))? o.skinId : "standard"; p.skinByDevice={phone:"",tablet:"",pc:""}; p.skinByDeviceAt={phone:0,tablet:0,pc:0}; if(o.skinByDevice && typeof o.skinByDevice==="object"){ ["phone","tablet","pc"].forEach(function(dk){ var dv=o.skinByDevice[dk]; if(typeof dv==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(dv)) p.skinByDevice[dk]=dv; var da=(o.skinByDeviceAt && typeof o.skinByDeviceAt==="object")? Number(o.skinByDeviceAt[dk]) : 0; if(isFinite(da) && da>0) p.skinByDeviceAt[dk]=da; }); } p.skinBySurface={card:"",detail:"",timeline:"",myttplan:"",database:""}; p.skinBySurfaceAt={card:0,detail:0,timeline:0,myttplan:0,database:0}; if(o.skinBySurface && typeof o.skinBySurface==="object"){ ["card","detail","timeline","myttplan","database"].forEach(function(gk){ var gv=o.skinBySurface[gk]; if(typeof gv==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(gv)) p.skinBySurface[gk]=gv; var ga=(o.skinBySurfaceAt && typeof o.skinBySurfaceAt==="object")? Number(o.skinBySurfaceAt[gk]) : 0; if(isFinite(ga) && ga>0) p.skinBySurfaceAt[gk]=ga; }); } p.posterView=!!o.posterView; p.genreSummaryOff=!!o.genreSummaryOff; p.periodCardOff=!!o.periodCardOff; p.eventPageOff=!!o.eventPageOff; p.detailDbOff=!!o.detailDbOff; p.detailOpenMode=o.detailOpenMode==="page"? "page":"modal"; p.detailDisplayPattern=["legacy","all","select"].indexOf(o.detailDisplayPattern)>=0? o.detailDisplayPattern : (o.detailOpenMode==="page"? "all":"legacy"); p.lpSelectGenres=Array.isArray(o.lpSelectGenres)? o.lpSelectGenres.filter(function(x){ return ["stage","comedy","nmb48"].indexOf(x)>=0; }) : []; p.lpSelectCats=Array.isArray(o.lpSelectCats)? o.lpSelectCats.map(String).slice(0,40) : []; p.lpSelectFav=!!o.lpSelectFav; p.lpSelectOshi=!!o.lpSelectOshi; p.lpSelectIds=Array.isArray(o.lpSelectIds)? o.lpSelectIds.map(String).slice(0,500) : []; p.lpTabsOff=!!o.lpTabsOff; p.lpPosterOff=!!o.lpPosterOff; p.partStyle=["merge","split"].indexOf(o.partStyle)>=0? o.partStyle : "asis"; p.ttBand=["accent","red","blue","green","purple","gray","dark"].indexOf(o.ttBand)>=0? o.ttBand:"accent"; p.yearStyle=o.yearStyle==="reiwa"? "reiwa":"seireki"; p.tlPcStyle=(o.tlPcStyle==="full")? "full":"popup"; /* v1129: "window" は廃止しポップアップへ寄せる */ p.editorPcStyle=(o.editorPcStyle==="full")? "full":"popup"; p.pcOpenMode=["window","panel","full"].indexOf(o.pcOpenMode)>=0? o.pcOpenMode : (((o.tlPcStyle==="full")||(o.editorPcStyle==="full"))? "full":"window"); p.panelCount=[1,2,3,4].indexOf(o.panelCount)>=0? o.panelCount:2; p.panelDetailOpen=["same","fixed"].indexOf(o.panelDetailOpen)>=0? o.panelDetailOpen:"neighbor"; p.panelLayout=["row","column","grid"].indexOf(o.panelLayout)>=0? o.panelLayout:"row"; p.panelDockWidth=[40,55,70].indexOf(o.panelDockWidth)>=0? o.panelDockWidth:55; p.gridColsPC=[0,1,2,3,4,5,6].indexOf(o.gridColsPC)>=0? o.gridColsPC:0; p.pcWinPip=(o.pcWinPip==="plain")? "plain":"pip"; p.phoneWinBoot=!!o.phoneWinBoot; p.editorTtTools=!!o.editorTtTools; p.editorGen=!!o.editorGen; p.fabItems=(o.fabItems&&typeof o.fabItems==="object")?o.fabItems:{event:true,sched:true,prof:true}; p.theme=(["light","dark"].indexOf(o.theme)>=0)? o.theme:"auto"; p.bright=([70,85,100,115].indexOf(o.bright)>=0)? o.bright:100;
       p.detailDaySwitchModes={}; if(o.detailDaySwitchModes && typeof o.detailDaySwitchModes==="object"){ Object.keys(o.detailDaySwitchModes).slice(0,100).forEach(function(k){ var v=o.detailDaySwitchModes[k]; if(v==="split"||v==="single") p.detailDaySwitchModes[String(k)]=v; }); }
       p.listCalId=typeof o.listCalId==="string"? o.listCalId : "";
       p.stab750=!!o.stab750;
@@ -26577,18 +26567,6 @@ function kgPendPull(){
         if(fresh.length) kgPendResolvedAdd(fresh.map(function(p){ return {p:p,reason:"他端末で反映確認済み（同期で解決）"}; }));
       }
       var seen={}, merged=[];
-      /* シート確認済みは墓標を付けて落とす（2026-12-31）: 墓標なしで
-         落とすと、未確認のまま保持する他端末が次回pushで復活させ、
-         端末間で消えては戻るを繰り返して仮表示が残り続けた */
-      var verDel=[];
-      local.concat(remote).forEach(function(p){
-        if(p && p.ts && p.verifiedOnSheet){
-          [kgPendKey(p), p.ts+"|"+(p.kind||"")+"|"+(p.targetId||"")+"|"+((p.ev||{}).title||"")].forEach(function(k){
-            if(k && !delKeys[k]){ delKeys[k]=1; verDel.push({k:k,at:Date.now()}); }
-          });
-        }
-      });
-      if(verDel.length) del=kgPendDeletedSave(del.concat(verDel));
       local.concat(remote).forEach(function(p){
         if(!p || !p.ts) return;
         /* 他端末でシート確認済みになった分は、墓標が届く前でも残さない */
@@ -29125,13 +29103,13 @@ function applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite){
      （_perfList）が配列でなければここで補う。1件の形の崩れで一覧全体が
      描画エラーになる事故（v271）を二度と起こさないための恒常対策 */
   events.forEach(function(ev){ if(!ev) return; var perfSrc=String(ev.performers||""); if(ev._perfSrc!==perfSrc || !Array.isArray(ev._perfList) || !Array.isArray(ev._perfEntries)){ ev._perfEntries=kgPerfEntries(perfSrc); ev._perfList=ev._perfEntries.map(function(e){ return e.name; }); ev._perfSrc=perfSrc; } kgSearchDerivedReset(ev); });
-  events.forEach(function(ev){ if(ev && ev.timeLabel) ev.timeLabel=kgDisplayTimeLabel_(ev.timeLabel); });
+  events.forEach(function(ev){ if(ev && ev.timeLabel && ev._tlNorm!==ev.timeLabel){ ev.timeLabel=kgDisplayTimeLabel_(ev.timeLabel); ev._tlNorm=ev.timeLabel; } });
   /* 反映待ち（v57）: シート由来データは lastSheetEvents にそのまま保持し、
      表示用 allEvents にはこの端末の送信分を重ねたものを使う。
      キャッシュ保存はシート由来データに対して行われるため、反映待ちは混ざらない */
   lastSheetEvents=events; window.__kgLastSheetEvents=events;
   allEvents=kgWithProvisionals(mergePendingEvents(events));
-  allEvents.forEach(function(ev){ if(ev && ev.timeLabel) ev.timeLabel=kgDisplayTimeLabel_(ev.timeLabel); });
+  allEvents.forEach(function(ev){ if(ev && ev.timeLabel && ev._tlNorm!==ev.timeLabel){ ev.timeLabel=kgDisplayTimeLabel_(ev.timeLabel); ev._tlNorm=ev.timeLabel; } });
   applyPopularity();
   attachVenueSupp();
   var shownAt = cachedSavedAt ? new Date(cachedSavedAt) : new Date();
@@ -29193,17 +29171,17 @@ function applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite){
       tlState.items=buildTimelineItems();
       tlState._srcLen=(typeof allEvents!=="undefined")?allEvents.length:0;
       if(tlCurId!=null){ var tlNi=tlState.items.findIndex(function(x){ return String(x.id)===String(tlCurId); }); if(tlNi>=0) tlState.idx=tlNi; }
-      /* 中身が前回と同じかどうかの署名（IDと内容）。同じなら描き直しを
-         見送る。これが無いと、到着のたびに二重に組み直されて、見ている
-         位置や自動送りの残り時間まで毎回リセットされていた */
-      var tlSig=tlItemsSig();
+      /* 中身と関門状態（tlGate/detailsState）の署名。関門が loading→ok に
+         変わった時（items が0件のままや同件数のまま完了した時）も必ず
+         再描画させ、「出演者情報を読み込み中です」で固まる不具合を断つ（v1395） */
+      var tlSig=kgTlSig_();
       var tlSigSame=(typeof tlState._sig==="string" && tlSig===tlState._sig);
-      tlState._sig=tlSig;
       /* プロフィールを開いている間は、裏のタイムラインを描き直さない
          （スライドの再表示アニメーションが透けて画面の揺れに見えるため、v722）。
-         中身（items）だけ差し替え、表示の更新は閉じた後の送りに任せる */
+         その間は _sig を確定させず、閉じた時に最新状態で必ず描き直す */
       var tlPsOpen=(typeof profSheetState!=="undefined" && profSheetState.open);
       if(!tlPsOpen && !tlSigSame){
+        tlState._sig=tlSig;
         if(prefs.tlMode==="feed"){ renderTlMe(); var tf=tlEl("tlFeed"); var tst=tf?tf.scrollTop:0; tlRenderFeed(); if(tf) tf.scrollTop=tst; }
         else { if(tlState.idx>=tlState.items.length) tlState.idx=Math.max(0, tlState.items.length-1); if(typeof tlBuildTicker==="function") tlBuildTicker(); tlShow(tlState.idx); }
       }
@@ -29325,14 +29303,12 @@ function kgFetchText(url, timeoutMs, done, fail){
     return res.text();
   }).then(function(t){ clearT(); done(t); }).catch(function(e){ clearT(); fail(e); });
 }
-function loadViaFetchChunks(sheetName, done, fail){
+function loadViaFetchChunks(sheetName, done, fail, onProgress){
   var lastCol=kgChunkLastCol(sheetName);
   if(!lastCol){ fail(new Error("分割取得に対応していないタブです")); return; }
-  /* MAXCH は暴走防止の上限（2026-12-24: 8→16に延長。終端判定を
-     「0行」に変更したため到達チャンク数が増える。シートが月々成長する
-     中で、上限到達→全件JSONPへ落ちる事故を避ける。到達時は従来どおり
-     分割を諦めて全件取得にフォールバックする） */
-  var CH=2500, MAXCH=16, merged=null, start=1, chunks=0, settled=false;
+  /* MAXCH は暴走防止の上限（v1395: 16→80＝最大20万行へ拡張。掲載件数が4万件を
+     超えても分割取得を打ち切らず、2,500行ずつの小塊のまま安全に完走させる） */
+  var CH=2500, MAXCH=80, merged=null, start=1, chunks=0, settled=false;
   function finishOk(){
     if(settled) return; settled=true;
     try{ done(parseGvizObject(merged)); }catch(e){ fail(e); }
@@ -29357,6 +29333,7 @@ function loadViaFetchChunks(sheetName, done, fail){
       }
       var rows=(j.table&&j.table.rows)||[];
       chunks++;
+      if(onProgress){ try{ onProgress(); }catch(ep){} }
       if(!merged) merged=j;
       else merged.table.rows=merged.table.rows.concat(rows);
       /* 終端判定は「0行」だけにする（2026-12-24 Kota復旧指示）:
@@ -29440,9 +29417,16 @@ function evCacheStore(value){
 var KG_EV_SIG_SKIP={_hay:1,_perfList:1,_relOrd:1,vs:1,_views:1,_impressions:1};
 function kgEvSig(ev){
   var h1=5381, h2=52711, total=0;
+  /* v1397: 画像URL等の極長文字列を全文字走査すると署名計算が重くなり、
+     並び替え・変化検出が不能になる（文字数オーバーURLで実害）。
+     閾値超の文字列は先頭・末尾・長さだけフィードして変化を検出できる
+     十分な情報を与え、全文字走査の重みを避ける */
+  var SIG_CAP=500, SIG_HEAD=256, SIG_TAIL=256;
   function feed(str){
     total+=str.length;
-    for(var i=0;i<str.length;i++){ var c=str.charCodeAt(i); h1=((h1<<5)+h1+c)|0; h2=((h2*33)^c)|0; }
+    var s=str;
+    if(str.length>SIG_CAP){ s=str.slice(0,SIG_HEAD)+"\u0000…\u0000"+str.slice(-SIG_TAIL); }
+    for(var i=0;i<s.length;i++){ var c=s.charCodeAt(i); h1=((h1<<5)+h1+c)|0; h2=((h2*33)^c)|0; }
     h1=((h1<<5)+h1+1)|0; h2=((h2*33)^1)|0;
   }
   Object.keys(ev).sort().forEach(function(k){
@@ -29678,17 +29662,9 @@ function resyncLocalState(){
   try{ follows=loadFollows(); }catch(e){}
   try{ var _sw=JSON.parse(localStorage.getItem(LS_WORDS)||"[]"); savedWords=(Array.isArray(_sw)? _sw.filter(function(x){ return x && x.w; }).map(function(x){ return {w:String(x.w), on:x.on!==false}; }) : []); kgSavedWordNormCache={key:null,norms:[]}; }catch(e){}
   try{ var _mc=JSON.parse(localStorage.getItem(LS_MYCALS)||"[]"); myCalendars=(Array.isArray(_mc)? _mc.filter(function(c){ return c && c.id && c.name; }) : []); }catch(e){}
-  /* 定義の差し替えはカレンダー走査キャッシュのキーにも効かせる（同じ件数で
-     中身だけ違う定義が同期で来ても古い集計を使わない） */
-  try{ kgMyCalGen++; }catch(e){}
   myLists=loadMyLists();
   prefs=loadPrefs(); prefsBase=prefsClone(prefs); learn=loadLearn();
   try{ showEnded=localStorage.getItem("kg_trial_show_ended")==="1"; }catch(e){}
-  /* フォロー/マイタブ定義がデータより後に同期・ミラー復元で来た場合、
-     開いているタイムラインをその定義で組み直す（2026-12-30）。
-     軽量版の会場フォロー補完も、定義が来てから取り直せるようにする */
-  try{ if(typeof tlRefreshIfOpen==="function") tlRefreshIfOpen(); }catch(e){}
-  try{ if(typeof kgLiteFollowSupplement==="function") kgLiteFollowSupplement(); }catch(e){}
 }
 /* 鮮度判定（2026-12-28 キャッシュ総合対策）: 端末時計が進んでいる・
    時刻がずれた端末では、保存時刻が未来になり「まだ新しい」と判定して
@@ -29718,12 +29694,20 @@ function load(force){
      ミラー復元が後から終わったら読み直して再描画する（従来の
      上限超過時と同じ扱いを常時化）。キャッシュ表示は即時 */
   resyncLocalState();
-  mirrorP.then(function(){ if(!mirrorSettled) return; resyncLocalState(); if(allEvents.length) render(); });
+  mirrorP.then(function(){
+    if(!mirrorSettled) return;
+    resyncLocalState();
+    if(allEvents.length){
+      render();
+      try{ if(typeof tlRefreshIfOpen==="function") tlRefreshIfOpen(); }catch(e){}
+      try{ kgLiteFollowSupplement(); }catch(e){}
+    }
+  });
   cacheP.then(function(cached){
     if(cached && cached.events && cached.events.length){
       detailsState = cached.lite ? "pending" : "merged";
-      if(detailsState==="pending" && typeof kgDetailsWatchArm==="function") kgDetailsWatchArm();
       kgStageState.complete=!cached.lite && !cached.slim;
+      kgStageState.upcomingReady=!cached.lite;
       try{ applyData(cached.events, cached.savedAt, cached.slim, cached.lite); }
       catch(e){ evCacheDelete(); startNetworkLoad(false); return; }
       window.__kgDataAt=cached.savedAt||0; kgNetBarRender();
@@ -29743,8 +29727,12 @@ function load(force){
          表示し続け、開きっぱなし（10分）・復帰（2分）の端末と見え方が
          ずれた。保存データ即表示はそのまま、裏の再取得は2分で始める */
       var hasPend=false; try{ hasPend=loadPendings().length>0; }catch(e){}
+      /* 24時間以上空いた起動はアーカイブ詳細の全件再取得印を立てた上で、
+         そのまま下の startNetworkLoad(true) へ進める（else if にすると
+         24時間超の端末で起動時の再取得そのものがスキップされ、cached.lite 時は
+         detailsState='pending' のまま永久停止していた不具合の根治・v1395） */
+      if(ageMin>=24*60){ window.__kgArchiveFullDetails=true; }
       if(force){ window.__kgForceArchive=true; window.__kgArchiveFullDetails=true; window.__kgAuxForceUntil=Date.now()+30000; startNetworkLoad(true); }
-      else if(ageMin>=24*60){ window.__kgArchiveFullDetails=true; }
       else if(cached.lite || hasPend || (ageMin>=2 && !dataSaver)){
         window.kgIdle(function(){ startNetworkLoad(true); },700,{key:"data-refresh",priority:20,maxWait:1800});
       }
@@ -29762,7 +29750,6 @@ function load(force){
       var slimSnap=slimSnapshotRead();
       if(slimSnap){
         detailsState="pending";
-        if(typeof kgDetailsWatchArm==="function") kgDetailsWatchArm();
         try{ applyData(slimSnap.events, slimSnap.savedAt, true, true); }
         catch(e){ startNetworkLoad(false); return; }
         window.kgIdle(function(){ startNetworkLoad(true); },700,{key:"data-refresh",priority:20,maxWait:1800});
@@ -29949,7 +29936,6 @@ function shardFastPath(done){
     function applyLite(){
       if(!liteAll.length){ fin(); return; }
       detailsState="pending";
-      if(typeof kgDetailsWatchArm==="function") kgDetailsWatchArm();
       if(!applyDataSafe(liteAll)){ fin(); return; }
       var di=0;
       (function fetchDet(){
@@ -29978,7 +29964,15 @@ function kgDataStatus(t){ var el=document.getElementById("kgDataStatus"); if(el)
 var kgLoadBusy=false, kgLoadQueued=false, kgLoadBusySince=0, kgLoadBeatAt=0;
 function kgLoadDone(){
   kgLoadBusy=false; kgLoadBusySince=0;
-  if(kgLoadQueued){ kgLoadQueued=false; setTimeout(function(){ startNetworkLoad(true); },300); }
+  if(kgLoadQueued){ kgLoadQueued=false; setTimeout(function(){ startNetworkLoad(true); },300); return; }
+  /* 通信終了時に detailsState が pending/none のまま取り残される経路を構造的に遮断する（v1395） */
+  if(detailsState==="pending" || detailsState==="none"){
+    detailsState = (typeof kgStageState!=="undefined" && kgStageState && kgStageState.upcomingReady) ? "merged" : "failed";
+    try{ renderCountsOnly(); }catch(e){}
+    try{ if(typeof tlRefreshIfOpen==="function") tlRefreshIfOpen(); }catch(e){}
+    try{ if(typeof profSheetState!=="undefined" && profSheetState.open) renderProfSheet(); }catch(e){}
+    try{ if(view==="oshi" || view==="calendar" || detailCtx || query) render(); }catch(e){}
+  }
 }
 function startNetworkLoad(background){
   /* v1124: 復帰時に複数の経路（データ・反映待ち・再接続）が同時に
@@ -29989,15 +29983,37 @@ function startNetworkLoad(background){
      積まれて最新が来なくなる。3分を超えた取得は世代を進めて置き換える */
   if(background && kgLoadBusy && kgLoadBusySince && (Date.now()-kgLoadBusySince<180000 || Date.now()-kgLoadBeatAt<90000)){ kgLoadQueued=true; return; }
   kgDataStatus("（最新データ取得中…）");
-  if(!background && shardModeOn() && !window.__shardFastTried){
-    window.__shardFastTried=1;
-    kgMartS2Try(function(){
-      if(window.__kgMartS2 && window.__kgMartS2.ok){ startNetworkLoadInner(background); }
-      else shardFastPath(function(){ startNetworkLoadInner(background); });
-    });
-    return;
-  }
-  startNetworkLoadInner(background);
+  /* gviz 経路（既存の段階読み込み・shard 高速化）をまとめた関数 */
+  var runGviz=function(){
+    if(!background && shardModeOn() && !window.__shardFastTried){
+      window.__shardFastTried=1;
+      kgMartS2Try(function(){
+        if(window.__kgMartS2 && window.__kgMartS2.ok){ startNetworkLoadInner(background); }
+        else shardFastPath(function(){ startNetworkLoadInner(background); });
+      });
+      return;
+    }
+    startNetworkLoadInner(background);
+  };
+  /* 2026-11-25: D1 を優先試行（スプレッドシート正本→時差移行の活用）。
+     D1 が空/失敗時は既存の gviz 読み込みへフォールバック。
+     「latest（全件）」モードのみ D1 フル読み込みを使う。
+     範囲指定モード（near/upcoming/category）は段階読み込みを維持。 */
+  var useD1=false;
+  try{ useD1=(typeof kgLoadModePref==="function") && kgLoadModePref()==="latest"; }catch(e){ useD1=false; }
+  if(!useD1){ runGviz(); return; }
+  kgLoadD1Events(function(events, source){
+    try{
+      var gen=++kgLoadGen;
+      detailsState="merged"; kgStageState.complete=true;
+      if(applyDataSafe(events)){
+        kgLoadRetryN=0;
+        evCachePut(events, false);
+        try{ if(window.__kgPerfNote) window.__kgPerfNote(background?'dataD1Bg':'dataD1',0); }catch(e){}
+      }
+      kgLoadDone();
+    }catch(e){ runGviz(); }
+  }, function(){ runGviz(); });
 }
 /* ---------- 3段階優先読み込み（v1295、Kota指示 2026-12-27） ----------
    直近（今日〜直近の土日祝を含む約2週間）→以降3ヶ月→アーカイブ
@@ -30063,7 +30079,7 @@ function kgLiteFilter(events){
    （別の公演は増やさない＝軽さの約束は守る。主催者・推し・保存ワードは
    events_lite に列がないため対象外） */
 var kgLiteFollowDone=false;
-var kgLiteFollowKey="";
+var kgLiteFollowDoneKey="";
 /* 軽量版で追加取得した会場フォローの期間外公演（2026-12-30）。
    段階取得の控え（kgStageData）へは混ぜず、表示のときだけ重ねる。
    こうしないと次回の段階再構築で期間外の公演が消え、
@@ -30074,19 +30090,16 @@ function kgLiteFollowSupplement(){
     if(!kgLiteMode()) return;
     var vs=null; try{ vs=(typeof follows!=="undefined"&&follows&&follows.venues)||[]; }catch(e){ vs=null; }
     if(!vs) vs=[];
-    /* マイタブで指定した会場も同じ補完の対象にする（期間外の公演が
-       マイタブだけ欠けるのを防ぐ） */
-    try{ (typeof myCalendars!=="undefined"? myCalendars:[]).forEach(function(c){ ((c&&c.venues)||[]).forEach(function(v){ if(vs.indexOf(v)<0) vs=vs.concat([v]); }); }); }catch(e){}
-    /* 会場の集合が変わったら取り直す。定義が同期で後から来た場合や、
-       後からフォローを足した場合に、初回の空判定で固定しない */
-    var vsKey=vs.slice().sort().join("\u0001");
-    if(kgLiteFollowDone && vsKey===kgLiteFollowKey) return;
     /* 引用符を含む会場名は絞り込みに使えない（gvizのエスケープ不能のため） */
     var nv=[]; vs.forEach(function(v){ v=String(v||"").trim(); if(!v || /'/.test(v)) return; nv.push(v); });
-    if(!nv.length){ return; }
-    kgLiteFollowDone=true; kgLiteFollowKey=vsKey;
+    /* 空配列で固定せず、後からミラー復元・クラウド同期・新規フォローで
+       会場が増えたときも取り込めるよう対象集合キーで判定する（v1395） */
+    if(!nv.length) return;
     if(typeof kgFetchTq!=="function" || typeof kgStageRanges!=="function" || typeof todayStr!=="function") return;
     var r=kgStageRanges(typeof todayStr==="function"? todayStr() : undefined);
+    var followKey=nv.slice().sort().join("\u0001")+"|"+r.e1+"|"+r.e2;
+    if(kgLiteFollowDone && kgLiteFollowDoneKey===followKey) return;
+    kgLiteFollowDone=true; kgLiteFollowDoneKey=followKey;
     var ors=nv.map(function(v){ return "H = '"+v+"'"; }).join(" or ");
     var today=todayStr();
     /* 期間の外かつ3ヶ月先までの開催予定のみ。終了分は足さない */
@@ -30099,36 +30112,30 @@ function kgLiteFollowSupplement(){
         var extra=[];
         rows.forEach(function(ev){ if(!ev||ev.id==null) return; var k=String(ev.id); if(known[k]) return; known[k]=1; extra.push(ev); });
         if(!extra.length) return;
-        try{
-          var suppSeen={}; (kgLiteSupp||[]).forEach(function(ev){ if(ev&&ev.id!=null) suppSeen[String(ev.id)]=1; });
-          kgLiteSupp = (kgLiteSupp||[]).concat(extra.filter(function(ev){ var k=String(ev.id); if(suppSeen[k]) return false; suppSeen[k]=1; return true; }));
-        }catch(e3){ kgLiteSupp = extra; }
-        var merged=(lastSheetEvents||[]).concat(extra);
-        lastSheetEvents=merged; window.__kgLastSheetEvents=merged;
-        allEvents=kgWithProvisionals(mergePendingEvents(merged));
-        try{ allEvents.forEach(function(ev){ if(ev && ev.timeLabel) ev.timeLabel=kgDisplayTimeLabel_(ev.timeLabel); }); }catch(e){}
-        try{ applyPopularity(); }catch(e){}
-        try{ attachVenueSupp(); }catch(e){}
-        if(els.totalCount){ try{ var up=allEvents.filter(function(ev){ return !isEnded(ev); }).length; els.totalCount.innerHTML=kgStageCountHTML(allEvents.length, up); }catch(e){} }
-        render();
-        /* 開いているタイムライン（フォロー中）を新しい件数で組み直す */
-        try{
-          if(typeof tlState!=="undefined" && tlState.open){
-            var curId=(tlState.items[tlState.idx]||{}).id;
-            tlState.items=buildTimelineItems();
-            tlState._srcLen=allEvents.length;
-            if(curId!=null){ var ni=tlState.items.findIndex(function(x){ return String(x.id)===String(curId); }); if(ni>=0) tlState.idx=ni; }
-            tlState._sig=null;
-            if(typeof renderTlMe==="function") renderTlMe();
-            if(prefs.tlMode==="feed"){ var tf=tlEl("tlFeed"); var st=tf?tf.scrollTop:0; tlRenderFeed(); if(tf) tf.scrollTop=st; }
-            else if(typeof tlShow==="function"){
-              if(tlState.idx>=tlState.items.length) tlState.idx=Math.max(0,tlState.items.length-1);
-              tlShow(tlState.idx);
-            }
-          }
-        }catch(e){}
+        var applyExtra=function(detRows){
+          try{
+            var extraMerged=(detRows&&detRows.length&&typeof mergeDetails==="function")? mergeDetails(extra, detRows) : extra;
+            try{
+              var suppSeen={}; (kgLiteSupp||[]).forEach(function(ev){ if(ev&&ev.id!=null) suppSeen[String(ev.id)]=1; });
+              kgLiteSupp = (kgLiteSupp||[]).concat(extraMerged.filter(function(ev){ var k=String(ev.id); if(suppSeen[k]) return false; suppSeen[k]=1; return true; }));
+            }catch(e3){ kgLiteSupp = extraMerged; }
+            var merged=(lastSheetEvents||[]).concat(extraMerged);
+            lastSheetEvents=merged; window.__kgLastSheetEvents=merged;
+            allEvents=kgWithProvisionals(mergePendingEvents(merged));
+            try{ allEvents.forEach(function(ev){ if(ev && ev.timeLabel) ev.timeLabel=kgDisplayTimeLabel_(ev.timeLabel); }); }catch(e){}
+            try{ applyPopularity(); }catch(e){}
+            try{ attachVenueSupp(); }catch(e){}
+            if(els.totalCount){ try{ var up=allEvents.filter(function(ev){ return !isEnded(ev); }).length; els.totalCount.innerHTML=kgStageCountHTML(allEvents.length, up); }catch(e){} }
+            render();
+            /* 開いているタイムライン（フォロー中）を新しい件数で組み直す */
+            try{ if(typeof tlRefreshIfOpen==="function"){ tlState._sig=null; tlRefreshIfOpen(); } }catch(e){}
+          }catch(e){}
+        };
+        if(typeof kgFetchDetailsForIds==="function"){
+          kgFetchDetailsForIds(extra.map(function(ev){ return ev.id; }), applyExtra, function(){ applyExtra([]); });
+        }else applyExtra([]);
       }catch(e){}
-    }, function(){ /* 取得失敗でも表示は軽量版のまま続行 */ });
+    }, function(){ kgLiteFollowDone=false; kgLiteFollowDoneKey=""; /* 取得失敗時は次回再試行可能にする */ });
   }catch(e){ /* 追加取得は本体の表示を止めない */ }
 }
 function kgLoadModePref(){
@@ -30234,15 +30241,16 @@ function kgStageUnion(){
   });
   return order.map(function(k){ return byId[k]; });
 }
-function kgFetchTq(sheetName,tq,ok,fail){
+function kgFetchTq(sheetName,tq,ok,fail,timeoutMs){
   var url=SHEET_BASE+"?tqx=out:json&sheet="+encodeURIComponent(sheetName)+"&headers=1"+(typeof kgSheetRange==="function"?kgSheetRange(sheetName):"")+"&tq="+encodeURIComponent(tq);
+  var tms=timeoutMs||25000;
   var attempt=0;
   (function go(){
     attempt++;
     /* 同じURLの即時再送は、シート書き直し中・Google側の絞りでは同じ
        失敗を繰り返すだけ。間隔を空け、取得ごとにURLを変えて取り直す。
        v1326: 多端末同時再試行の衝突（429連鎖）を避けるためジッターを加える */
-    kgFetchText(url+"&_="+Date.now()+"-"+attempt,25000,function(text){
+    kgFetchText(url+"&_="+Date.now()+"-"+attempt,tms,function(text){
       try{ ok(parseGviz(text)); }catch(e){ retry(e); }
     },function(e){ retry(e); });
     function retry(e){
@@ -30255,9 +30263,24 @@ function kgFetchDetailsForIds(ids,ok,fail,beat){
   /* 2026-12-29 2,684件停止: アーカイブ詳細は未知IDが1万件規模になると
      600件ずつ直列で19往復し、段階の120秒監視に殺されて最初から
      やり直す循環に入っていた。4並行で取り、塊が届くたびに進捗を
-     通知して監視タイマーを延ばす（進んでいる取得を殺さない） */
-  var batches=[], B=600;
-  for(var i=0;i<ids.length;i+=B) batches.push(ids.slice(i,i+B));
+     通知して監視タイマーを延ばす（進んでいる取得を殺さない）。
+     v1395: 6桁ID増加や特殊文字ID混在でもURL長上限(8KB)を超えないよう、
+     最大600件・クエリ文字予算4,000字（特殊ID混在時は最大150件）で安全に分割する */
+  var batches=[], B=600, cur=[], curChars=0, curPlain=true;
+  for(var i=0;i<ids.length;i++){
+    var sid0=String(ids[i]==null?"":ids[i]);
+    if(!sid0) continue;
+    var okPlain=/^[0-9A-Za-z_-]+$/.test(sid0);
+    var nextPlain=curPlain && okPlain;
+    var addLen=nextPlain ? (sid0.length+1) : (sid0.length+12);
+    var maxN=nextPlain ? B : 150;
+    if(cur.length && (cur.length>=maxN || (curChars+addLen)>4000)){
+      batches.push(cur); cur=[]; curChars=0; curPlain=true;
+      nextPlain=okPlain; addLen=nextPlain?(sid0.length+1):(sid0.length+12);
+    }
+    cur.push(sid0); curPlain=nextPlain; curChars+=addLen;
+  }
+  if(cur.length) batches.push(cur);
   if(!batches.length){ ok([]); return; }
   var results=new Array(batches.length), nextIdx=0, active=0, doneN=0, settled=false;
   function launch(){
@@ -30293,12 +30316,15 @@ function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
      開始時点の既知件数を固定する（2026-12-27 1,307件停止の対策） */
   var baseCount=0;
   try{ baseCount=Math.max((typeof lastSheetEvents!=="undefined"&&lastSheetEvents)?lastSheetEvents.length:0,(typeof allEvents!=="undefined"&&allEvents)?allEvents.length:0); }catch(e){}
+  /* 既に詳細結合済み（IDB控え・前回完了）からの裏再取得では、シード済みの各段階に
+     詳細が入っているため pending へ降格させない（2分復帰ごとのフォロー凍結防止・v1395） */
+  var wasMerged=(detailsState==="merged" && baseCount>0);
   kgStageSeed(r);
   var loadMode=kgLoadModePref();
   var forceAll=!!window.__kgForceArchive;
   var wantStages=kgLoadStagesForMode(loadMode,forceAll);
   var scopedLoad=!forceAll && (loadMode!=="latest" || !!kgLoadPrefecturePref());
-  kgStageState={done:{},failed:{},complete:false,archiveAt:kgStageState.archiveAt||0,scoped:false,scopeLabel:kgLoadScopeLabel(loadMode)};
+  kgStageState={done:{},failed:{},complete:false,upcomingReady:wasMerged,archiveAt:kgStageState.archiveAt||0,scoped:false,scopeLabel:kgLoadScopeLabel(loadMode)};
   /* アーカイブ控えは実績のある規模のときだけ60分省略を認める（v1313:
      24時間では当日の画像・詳細修正が翌日まで端末ごとにずれて見えた）。
      部分控えを新鮮と誤判定して全件取得を止めない */
@@ -30307,15 +30333,15 @@ function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
   function applyUnion(){
     try{
       var union=kgStageUnion();
-      if(!union.length){ try{ if(typeof kgDetailsWatchArm==="function") kgDetailsWatchArm(); }catch(e0){} return false; }
+      if(!union.length) return false;
       /* 範囲を絞った方式では、選んだ範囲の段階と詳細がそろった時点で
-         詳細結合済み（merged）として扱う。全件の complete 判定だけにすると
-         軽量版・直近だけ方式の端末では永久に pending のままとなり、
-         タイムラインの関門が開かず「出演者情報を読み込み中です」から
-         進めなかった（2026-12-30） */
+         詳細結合済み（merged）として扱う。さらに全件方式でも Stage1+Stage2
+         （今後3ヶ月分の詳細結合）が揃った時点で upcomingReady=true を立て、
+         過去1.1万件の Stage3 到着を待たずに開催予定画面の関門を即解放する（v1395） */
       var scopeDone = scopedLoad && wantStages.every(function(st){ return !!kgStageState.done[st]; });
-      detailsState = (kgStageState.complete || scopeDone) ? "merged" : "pending";
-      if(typeof kgDetailsWatchArm==="function") kgDetailsWatchArm();
+      var upDone = !!(kgStageState.done[1] && kgStageState.done[2]);
+      kgStageState.upcomingReady = !!(kgStageState.complete || scopeDone || upDone || wasMerged);
+      detailsState = (kgStageState.complete || scopeDone || wasMerged) ? "merged" : "pending";
       try{
         if(kgLiteSupp && kgLiteSupp.length){
           var seen={}; union.forEach(function(ev){ if(ev&&ev.id!=null) seen[String(ev.id)]=1; });
@@ -30324,13 +30350,7 @@ function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
         }
       }catch(e2){}
       return applyDataSafe(union);
-    }catch(e){
-      /* 詳細結合の例外が繰り返し続く端末では、indefinite pending のまま止まらず
-         何度目かの失敗で failed（再取得可）へ落とし、watchdog にも通知する */
-      try{ window.__kgApplyUnionErr=(window.__kgApplyUnionErr||0)+1;
-        if(window.__kgApplyUnionErr>=3){ detailsState="failed"; if(typeof kgDetailsWatchArm==="function") kgDetailsWatchArm(); } }catch(e2){}
-      return false;
-    }
+    }catch(e){ return false; }
   }
   function stageDone(st){
     kgStageState.done[st]=true; delete kgStageState.failed[st];
@@ -30342,6 +30362,11 @@ function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
       /* 詳細取得が落ちた完了を控えへ保存しない（詳細欠けの固定化防止）。
          表示は続け、finishAll 側で裏の再取得を予約する */
       if(!window.__kgDetFetchFailed) evCachePut(kgStageUnion(),false);
+    }
+    /* Stage 2 完了時点で、過去アーカイブ（1万件超・今後も増加）の Stage 3 を待たずに
+       3ヶ月超の開催予定（数百件規模）だけを先行取得し、開催予定全件をアーカイブ規模から完全分離する（v1395） */
+    if(st===2 && !archiveFresh && !kgStageState.done[3] && typeof kgPrefetchFarUpcoming==="function"){
+      try{ kgPrefetchFarUpcoming(r, gen, applyUnion); }catch(e){}
     }
     kgDataStatus(kgStageState.complete?"":"（"+kgStageStatusText()+"）");
   }
@@ -30393,7 +30418,7 @@ function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
            全件取り直す。説明文だけの修正が控えに固定されたまま
            端末を変えた時だけ差し戻しに見える経路を断つ（2026-12-28） */
         window.__kgArchiveFullDetails=false;
-        loadSheetRace("events_details",function(det){ if(beat)beat(); finishStage(det); },function(){ finishStage([]); });
+        loadSheetRace("events_details",function(det){ if(beat)beat(); finishStage(det); },function(){ try{ window.__kgDetFetchFailed=true; }catch(e){} finishStage([]); },beat);
       }else{
         var known={};
         /* lite先行表示で kgStageData[3] は新しい一覧に差し替わっている。
@@ -30439,7 +30464,7 @@ function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
           finishStage([]);
         },beat);
       }
-    },function(err){ fail(err); });
+    },function(err){ fail(err); }, st===3 ? 45000 : 25000);
   }
   /* 全段階保証（2026-12-27緊急修正）: 段階が失敗・停滞しても次段階へ進み、
      全段階を試し終えて欠けがあれば従来の全件取得へ必ず落とす。
@@ -30455,18 +30480,12 @@ function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
     if(scopedLoad && wantStages.every(function(st){ return kgStageState.done[st]; })){
       kgStageState.scoped=true;
       applyUnion();
-      /* 範囲付き取得が段階をそろえた時点で、詳細も結合済みとして確定する。
-         union が空（この範囲の公演が0件）でも pending のまま残さない */
-      try{ if(typeof detailsState!=="undefined" && (detailsState==="pending"||detailsState==="none")) detailsState="merged"; }catch(e0){}
       kgDataStatus("（読み込み方式："+kgStageState.scopeLabel+"）");
       kgLoadDone();
       return;
     }
     var plausible=!baseCount || unionLen>=Math.floor(baseCount*0.6);
     if(kgStageState.complete && plausible){
-      /* 全段階が完了しているのに union が空（実質0件のシート）でも
-         pending を残さない。取得しきったのだから merged で確定する */
-      try{ if(typeof detailsState!=="undefined" && (detailsState==="pending"||detailsState==="none")) detailsState="merged"; }catch(e0){}
       kgDataStatus("");
       kgLoadDone();
       try{
@@ -30530,6 +30549,78 @@ function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
   runStage(wantStages[0]);
 }
 var kgLoadGen=0;
+/* 3ヶ月より先の開催予定（ドーム・ホールツアー等、現在約300件）だけを先行取得する（v1395）。
+   Stage 3 には過去終了分（1万件超・毎年増加）と同居しているため、過去分が増えるほど
+   3ヶ月超の開催予定の到着まで遅くなっていた構造を断ち、開催予定全期間を数秒で完結させる */
+var kgFarUpGen=0;
+function kgPrefetchFarUpcoming(r, loadGen, onMerged){
+  try{
+    if(typeof kgLiteMode==="function" && kgLiteMode()) return;
+    if(kgFarUpGen===loadGen) return;
+    kgFarUpGen=loadGen;
+    var q="select * where C > '"+r.e2+"'";
+    if(kgLoadModePref()==="category" && kgLoadCategoryPref()){
+      var cat=kgLoadCategoryPref().replace(/'/g,"");
+      q+=" and (K = '"+cat+"' or L contains '"+cat+"')";
+    }
+    if(kgLoadPrefecturePref()) q+=" and J = '"+kgLoadPrefecturePref()+"'";
+    kgFetchTq("events_lite", q, function(farLite){
+      if(loadGen!==kgLoadGen || !farLite || !farLite.length || (kgStageState && kgStageState.done[3])) return;
+      kgFetchDetailsForIds(farLite.map(function(ev){ return ev.id; }), function(farDet){
+        if(loadGen!==kgLoadGen || (kgStageState && kgStageState.done[3])) return;
+        try{
+          var farMerged=mergeDetails(farLite, farDet||[]);
+          var cur3=(kgStageData[3]||[]).slice(), seen={};
+          farMerged.forEach(function(ev){ if(ev&&ev.id!=null) seen[String(ev.id)]=1; });
+          kgStageData[3]=farMerged.concat(cur3.filter(function(ev){ return ev&&ev.id!=null&&!seen[String(ev.id)]; }));
+          if(typeof onMerged==="function") onMerged();
+        }catch(e){}
+      }, function(){}, null);
+    }, function(){}, 20000);
+  }catch(e){}
+}
+/* ============================================================
+ * D1 イベント読み込み（2026-11-25 強化）
+ * スプレッドシート正本 → 時差で D1 へ移行。本体は D1 経由でも読み込める
+ * ようにする（gviz はフォールバック）。D1 の snake_case を gviz 互換の
+ * camelCase に変換して、既存の applyDataSafe / render へ流す。
+ * Worker 不在・D1 空・失敗時は fail へ（既存 gviz 読み込みへ委譲）。
+ * ============================================================ */
+var kgD1EventsMap={
+  "date_end":"dateEnd","time_label":"timeLabel","start_min":"startMin","end_min":"endMin",
+  "link_web":"linkWeb","link_ticket":"linkTicket","link_x":"linkX","link_instagram":"linkInstagram",
+  "organizer_name":"organizerName","image_url":"imageUrl","venue_space_note":"venueSpaceNote",
+  "is_free":"isFree","price_class":"priceClass","performers_none":"performersNone",
+  "related_event_ids":"relatedEventIds","source_row":"sourceRow","updated_at":"updatedAt"
+};
+function kgD1RowToEvent(r){
+  if(!r || r.id==null) return null;
+  var out={};
+  for(var k in r){
+    if(k in kgD1EventsMap) out[kgD1EventsMap[k]]=r[k];
+    else out[k]=r[k];
+  }
+  return out;
+}
+function kgLoadD1Events(ok, fail){
+  /* Worker 不在は即 fail（gviz へフォールバック）。同步判定が有効なら使う */
+  if(kgWorkerAvail===false){ if(fail) fail(new Error("d1_worker_unavailable")); return; }
+  try{
+    var ctl=("AbortController" in window)?new AbortController():null;
+    var tm=ctl?setTimeout(function(){ try{ctl.abort();}catch(e){} },20000):null;
+    fetch("/api/events", ctl?{signal:ctl.signal,cache:"no-store"}:{cache:"no-store"})
+      .then(function(r){ if(tm)clearTimeout(tm); if(!r.ok) throw new Error("d1_http_"+r.status); return r.json(); })
+      .then(function(j){
+        if(!j || !Array.isArray(j.events) || !j.events.length){
+          if(fail) fail(new Error("d1_empty")); return;
+        }
+        var events=j.events.map(kgD1RowToEvent).filter(function(e){ return e && e.id!=null; });
+        if(!events.length){ if(fail) fail(new Error("d1_empty")); return; }
+        if(ok) ok(events, j.source);
+      })
+      .catch(function(e){ if(tm)clearTimeout(tm); if(fail) fail(e); });
+  }catch(e){ if(fail) fail(e); }
+}
 function startNetworkLoadInner(background){
   kgLoadBusy=true; kgLoadBusySince=Date.now();
   var __perfLoadT=(window.performance&&performance.now)?performance.now():0;
@@ -30547,7 +30638,9 @@ function startNetworkLoadInner(background){
   var hint2=setTimeout(function(){ if(els.loadHint) els.loadHint.textContent="通信が混み合っているようです。別の方法でも取得を試しています。"; }, 16000);
   function clearTimers(){ clearTimeout(hint1); clearTimeout(hint2); }
   function finishFail(err){
-    try{ if(typeof detailsState!=="undefined" && (detailsState==="pending"||detailsState==="none")) detailsState="failed"; }catch(e0){}
+    if(detailsState==="pending" || detailsState==="none"){
+      detailsState = (typeof kgStageState!=="undefined" && kgStageState && kgStageState.upcomingReady) ? "merged" : "failed";
+    }
     kgLoadDone();
     clearTimers();
     var kgRetryScheduled=kgScheduleLoadRetry(background);
@@ -30557,6 +30650,7 @@ function startNetworkLoadInner(background){
       kgDataStatus(kgRetryScheduled?"（最新を取得できませんでした・自動で再試行中）":"（最新を取得できませんでした）");
     }
     else { showError(err); if(kgRetryScheduled && els.errorDetail) els.errorDetail.textContent += " 自動で再試行します。そのままお待ちください。"; }
+    try{ if(typeof tlRefreshIfOpen==="function") tlRefreshIfOpen(); }catch(e){}
   }
   function fallbackFull(err, fullTab){
     loadSheetRace(fullTab||"events", function(fullEvents){
@@ -30593,7 +30687,6 @@ function startNetworkLoadInner(background){
       if(!kgPlausibleCount(liteEvents.length)){ fallbackFull(new Error("一覧の件数が異常に少ないため、全件で再取得します"), sources[0].full); return; }
       if(!background){
         detailsState="pending";
-        if(typeof kgDetailsWatchArm==="function") kgDetailsWatchArm();
         clearTimers();
         if(!applyDataSafe(liteEvents)){ fallbackFull(new Error("一覧の表示に失敗しました"), sources[0].full); return; }
         try{ if(__perfLoadT&&window.__kgPerfNote) window.__kgPerfNote(background?'dataLiteBg':'dataLite',performance.now()-__perfLoadT); }catch(e){}
@@ -33107,14 +33200,14 @@ function loadSheetProfiles(){
     step();
   });
 }
-function loadSheetRace(sheetName, ok, failAll){
+function loadSheetRace(sheetName, ok, failAll, onProgress){
   /* 大きいタブは分割取得を主経路にする（2026-12-21: lite約7MB・details約9.5MBの
      全件JSONP+fetch並行は端末で詰まり、古い控え約7,000件のまま止まった）。
      2,500行ずつなら各塊が小さく、失敗してもその塊だけ取り直せる */
   if(kgChunkLastCol(sheetName)){
     loadViaFetchChunks(sheetName, ok, function(){
       loadViaJsonp(sheetName, ok, failAll);
-    });
+    }, onProgress);
     return;
   }
   var settled=false, jsonpFailed=false, fetchStarted=false, fetchFailed=false, hedgeTimer=null;
@@ -35830,8 +35923,8 @@ if(/[?&]kgpanel=calendar/.test(location.search||"")){
     if(typeof allEvents!=="undefined" && allEvents.length){ view="calendar"; render(); }
   },500);
 }
-if(/[?&]kgpanel=(artist|venue|timeline|mytt|list)/.test(location.search||"")){
-  var _pk=(location.search.match(/kgpanel=(artist|venue|timeline|mytt|list)/)||[])[1];
+if(/[?&](?:kgpanel=(artist|venue|timeline|mytt|list)|kgpwa=timeline(?:&|$))/.test(location.search||"")){
+  var _pk=(location.search.match(/kgpanel=(artist|venue|timeline|mytt|list)/)||[])[1]||(/[?&]kgpwa=timeline(?:&|$)/.test(location.search||"")?"timeline":"");
   var kgPanelViewTries=0;
   var kgPanelViewTimer=setInterval(function(){
     kgPanelViewTries++;
@@ -35987,11 +36080,7 @@ function setDaySwitchResultsHTML(){
   var q=calMgrNorm(setDaySwitchQuery||"");
   if(!q) return '<p style="font-size:12px;color:var(--muted);margin:6px 0 0">複数日開催の公演から探せます。指定しなければ今まで通り（データの形で自動）です。</p>';
   var modes=(prefs.detailDaySwitchModes||{});
-  var hits=(typeof allEvents!=="undefined"? allEvents : []).filter(function(ev){
-    var period=ev.dateEnd && ev.dateEnd>ev.date;
-    if(!period && typeof kgSeriesSiblings==="function") period=kgSeriesSiblings(ev).length>=2;
-    return period && calMgrNorm((ev.title||"")+" "+(ev.venue||"")).indexOf(q)>=0;
-  });
+  var hits=(typeof allEvents!=="undefined"? allEvents : []).filter(function(ev){ return ev.dateEnd && ev.dateEnd>ev.date && calMgrNorm((ev.title||"")+" "+(ev.venue||"")).indexOf(q)>=0; });
   hits.sort(function(a,b){ return a.date<b.date? -1 : a.date>b.date? 1 : 0; });
   if(!hits.length) return '<p style="font-size:12px;color:var(--muted);margin:6px 0 0">合う公演が見つかりませんでした。</p>';
   return hits.slice(0,30).map(function(ev){
@@ -36204,7 +36293,7 @@ function renderSettings(){
     h+='<button type="button" class="set-row" data-set-daterows="'+o[0]+'"><span>日付行の扱い：'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+((prefs.periodDateRows||"legacy")===o[0]?'<span class="set-state on">選択中</span>':"")+'</button>';
   });
   h+='<div class="set-row" style="cursor:default"><span>日程の切り替え（イベントごと）<span class="set-sub">指定しなければ今まで通り（日ごとの内訳がある公演は自動で切り替えが出ます）。公演ごとに「日にちで分ける」「1つにまとめる」も選べます</span></span><span class="set-state'+(Object.keys(prefs.detailDaySwitchModes||{}).length? " on":"")+'">'+Object.keys(prefs.detailDaySwitchModes||{}).length+'件</span></div>';
-  h+='<div style="padding:2px 2px 8px"><input type="search" id="setDaySwitchSearch" placeholder="イベント名・会場で探して指定（複数日開催・連日同名の公演）" value="'+esc(setDaySwitchQuery)+'" style="width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--ink);font-size:14px"><div id="setDaySwitchResults">'+setDaySwitchResultsHTML()+'</div><div id="setDaySwitchSelected">'+setDaySwitchSelectedHTML()+'</div></div>';
+  h+='<div style="padding:2px 2px 8px"><input type="search" id="setDaySwitchSearch" placeholder="イベント名・会場で探して指定" value="'+esc(setDaySwitchQuery)+'" style="width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--ink);font-size:14px"><div id="setDaySwitchResults">'+setDaySwitchResultsHTML()+'</div><div id="setDaySwitchSelected">'+setDaySwitchSelectedHTML()+'</div></div>';
   h+=goRow("navedit", "上部タブの編集", "トップ・イベントは固定。その他のタブの並び替えと表示・非表示");
   h+=goRow("bnavedit", "下部ナビの編集", "トップ・使い方・設定は固定。真ん中のボタンは置き換え・並び替え・非表示ができます");
   h+=togRow("ended", "終了したイベントも表示", "一覧に終了済みのイベントも含めます", !!showEnded);
@@ -39087,23 +39176,25 @@ var tlQuery="", tlExactTarget=null, tlSearchTotal=0, tlSearchRescued=false, tlSe
 function tlGate(){
   var needs = tlScopePreset==="follow" || tlScopePreset==="oshi" || !!tlScopeArtist || !!tlCalId || !!(tlQuery || tlExactTarget);
   if(!needs) return null;
-  if(detailsState==="pending" || detailsState==="none") return "loading";
-  if(detailsState==="failed") return "failed";
+  var needPast = !!(tlShowPast || tlQuery || tlExactTarget);
+  if(kgDetailsPending(needPast)) return "loading";
+  if(detailsState==="failed" && !kgDetailsReady(needPast)) return "failed";
   return null;
 }
-/* タイムライン中身の署名（2026-12-30）: 公演の中身だけでなく関門状態
-   （詳細データ未着/取得失敗/完了）と範囲も含める。中身だけの署名だと、
-   アーカイブ詳細が届いて関門が開いても今後の公演の中身が同じ場合に
-   再描画が見送られ、フィード表示が「読み込み中」のまま固定された
-   （Kota報告: フォロー/マイタブでイベントが読み込まれない） */
-function tlItemsSig(){
-  return (tlGate()||"")+"#"+(tlScopePreset||"")+"#"+(tlCalId||"")+"#"+(tlScopeArtist||"")+"#"+(tlScopeListId||"")+"#"+(tlQuery||"")
-    +"#"+tlState.items.map(function(x){ return String(x.id)+":"+kgEvSig(x); }).join("|");
+function kgTlSig_(){
+  var itemSig="";
+  try{ itemSig=(tlState.items||[]).map(function(x){ return String(x.id)+":"+kgEvSig(x); }).join("|"); }catch(e){}
+  return [tlGate()||"ok", typeof detailsState!=="undefined"?detailsState:"", (typeof kgStageState!=="undefined"&&kgStageState&&kgStageState.upcomingReady)?1:0,
+    tlScopePreset||"", tlScopeListId||"", tlCalId||"", tlScopeArtist||"", tlShowPast?1:0, tlQuery||"",
+    (typeof prefs!=="undefined"&&prefs&&prefs.tlFollowSort)||"date", itemSig].join("::");
 }
 function tlStateBlock(kind){
   if(kind==="dataloading" || (kind==="empty" && typeof allEvents!=="undefined" && !allEvents.length)) return '<div class="tl-state"><h3>タイムラインを読み込み中です</h3><p>イベントデータが届くと、ここにそのまま表示されます。</p></div>';
-  if(kind==="loading") return '<div class="tl-state"><h3>出演者情報を読み込み中です</h3><p>読み込みが終わると、フォロー中のイベントがここに表示されます。そのまま少しお待ちください。</p><button type="button" class="tl-again" data-tl-retry="1">今すぐ再取得</button></div>';
-  if(kind==="failed") return '<div class="tl-state"><h3>出演者情報を読み込めませんでした</h3><p>通信の状態を確認してください。自動でもう一度取得しています。フォローや推しの登録自体は消えていません。</p><button type="button" class="tl-again" data-tl-retry="1">今すぐ再取得</button></div>';
+  if(kind==="loading"){
+    var stNote=(typeof kgStageStatusText==="function" && typeof kgStageState!=="undefined" && kgStageState && !kgStageState.complete)? "（"+esc(kgStageStatusText())+"）" : "";
+    return '<div class="tl-state"><h3>出演者情報を読み込み中です</h3><p>読み込みが終わると、フォロー中のイベントがここに自動で表示されます。'+stNote+'</p><button type="button" class="tl-again" data-tl-reload="1" style="margin-top:12px">再取得する</button></div>';
+  }
+  if(kind==="failed") return '<div class="tl-state"><h3>出演者情報を読み込めませんでした</h3><p>通信の状態を確認してください。自動でもう一度取得しています。フォローや推しの登録自体は消えていません。</p><button type="button" class="tl-again" data-tl-reload="1" style="margin-top:12px">もう一度読み込む</button></div>';
   if(tlScopePreset==="follow"){
     var fc=favPerfs.size+follows.venues.length+follows.organizers.length+savedWords.length;
     if(!fc) return '<div class="tl-state"><h3>フォロー中のイベントはまだありません</h3><p>出演者・会場・主催者をフォローすると、その公演がここに流れてきます。</p></div>';
@@ -39116,66 +39207,6 @@ function tlStateBlock(kind){
     return '<div class="tl-state"><h3>フォロー中のイベントはまだありません</h3><p>フォローした相手の開催予定のイベントは、まだ掲載されていません。新しい公演が載ると、ここに流れてきます。</p></div>';
   }
   return '<div class="tl-state"><h3>この範囲のイベントはまだありません</h3><p>範囲を切り替えるか、印を付けたイベントが増えると、ここに表示されます。</p></div>';
-}
-/* 「出演者情報を読み込み中です」「読み込めませんでした」表示の直押し再取得（2026-12-30）。
-   これまでは自動再試行を待つだけで、詰まった端末では手が無かった。
-   本体の「再読み込み」ボタンと同じ経路（load(true) 呼び出し）で取り直す。
-   タイムラインの story 面は pointerup で左右タップ判定→再描画するため、
-   通常の click 委譲では「指を離した時点でボタンごと描き直され」click が
-   document へ届かない。そこで capture の pointerup で先に受け取り、
-   タップとしての左右送りに食われないようにする。キーボード操作は
-   click で受ける（pointerup 直後の click は二重起動防止で無視する） */
-if(typeof window!=="undefined" && !window.__kgTlRetryBound){
-  window.__kgTlRetryBound=1;
-  var kgTlRetryFire=function(e){
-    var b=e.target && e.target.closest ? e.target.closest("[data-tl-retry]") : null;
-    if(!b) return false;
-    try{ e.preventDefault(); }catch(e0){}
-    try{ if(e.stopImmediatePropagation) e.stopImmediatePropagation(); else e.stopPropagation(); }catch(e0b){}
-    try{ if(b.disabled) return true; b.disabled=true; b.textContent="再取得中…"; }catch(e1){}
-    try{ if(typeof load==="function") load(true); else if(typeof startNetworkLoad==="function") startNetworkLoad(true); }catch(e2){}
-    try{ if(typeof toast==="function") toast("読み込みを取り直しています"); }catch(e3){}
-    setTimeout(function(){ try{ b.disabled=false; b.textContent="今すぐ再取得"; }catch(e4){} },8000);
-    return true;
-  };
-  document.addEventListener("pointerup",function(e){ try{ if(kgTlRetryFire(e)) window.__kgTlRetryAt=Date.now(); }catch(e0){} }, true);
-  document.addEventListener("click",function(e){
-    try{ if(window.__kgTlRetryAt && Date.now()-window.__kgTlRetryAt<600){ if(e.target && e.target.closest && e.target.closest("[data-tl-retry]")) e.preventDefault(); return; } kgTlRetryFire(e); }catch(e0){}
-  }, true);
-}
-/* タイムラインと各面が「出演者情報を読み込み中です」のまま止まり続けないための
-   上限監視（2026-12-30 Kota報告対策）。detailsState が pending/none のまま進まない
-   端末では、これまでスピナーが永遠に出て手が無かった。
-   - 取得中（kgLoadBusy・進行中かつ過負荷でない）は 60 秒ごとに様子を見て延長する
-     （stage の 120 秒監視・再試行・finishAll の全件退避が最後まで取得の面倒を見る）
-   - 落ち着いているのに pending のままなら、読み込めた範囲で確定して表示する。
-     events が空なら failed にして「再読み込み」を出す（無限スピナーを残さない） */
-var KG_DETAILS_WATCHDOG_MS=60000;
-var kgDetailsWatchdog=null;
-function kgDetailsWatchArm(){
-  try{
-    if(kgDetailsWatchdog){ clearTimeout(kgDetailsWatchdog); kgDetailsWatchdog=null; }
-    if(typeof detailsState==="undefined") return;
-    if(detailsState!=="pending" && detailsState!=="none") return;
-    kgDetailsWatchdog=setTimeout(kgDetailsWatchFire, KG_DETAILS_WATCHDOG_MS);
-  }catch(e){}
-}
-function kgDetailsWatchFire(){
-  try{
-    kgDetailsWatchdog=null;
-    if(typeof detailsState==="undefined") return;
-    if(detailsState!=="pending" && detailsState!=="none") return;
-    /* 取得中なら延長（3 分の開始から進まない場合のみ強制確定へ落とす） */
-    if(typeof kgLoadBusy!=="undefined" && kgLoadBusy && (Date.now()-(kgLoadBusySince||0))<180000){ kgDetailsWatchArm(); return; }
-    var toMerged = !!(typeof allEvents!=="undefined" && allEvents && allEvents.length);
-    detailsState = toMerged ? "merged" : "failed";
-    try{ if(typeof kgStageState==="object" && kgStageState){ kgStageState.scoped=true; if(toMerged) kgStageState.complete=true; } }catch(e1){}
-    try{ if(typeof render==="function") render(); }catch(e2){}
-    try{ if(typeof tlRefreshIfOpen==="function") tlRefreshIfOpen(); }catch(e3){}
-    try{ if(typeof toast==="function") toast(toMerged
-      ? "出演者情報の読み込みが完了しませんでした。読み込めた範囲で表示します"
-      : "出演者情報を読み込めませんでした。「再読み込み」でもう一度お試しください"); }catch(e4){}
-  }catch(e){}
 }
 function buildTimelineItems(){
   if(tlQuery || tlExactTarget){
@@ -39199,12 +39230,27 @@ function buildTimelineItems(){
       tlSearchTotal=hits.length;
     }
     query=sQ; exactTarget=sE; view=sV; endedRescue=sR;
-    hits=kgApplyDisplayGrouping(hits);
-    tlSearchTotal=hits.length;
     tlApplySort(hits);
     return hits.slice(0,120);
   }
   return buildTimelineItemsRaw();
+}
+function tlGroupItems(list){
+  /* v1398: タイムライン表示でも期間イベントのまとめ表示（periodStyle）と
+     昼・夜／1部・2部の表示（partStyle）を適用する。検索時（filtered）は
+     既に適用済みだったが、通常表示は未適用で、連日公演が日ごとに分かれる
+     ・部がまとめられないなど、設定が効いていなかった。
+     kgPeriodGroupList は既存の期間親＋日別子のペア、および同シリーズ・
+     同会場の連続日程をまとめる。expandSplitDays・kgPartMergeList/kgPartSplitList
+     は検索時と同じ順で適用し、表示を本体一覧と同一にする */
+  if(typeof prefs==="undefined") return list;
+  try{
+    if(typeof kgPeriodGroupList==="function") list=kgPeriodGroupList(list, prefs.periodStyle==="split" ? "split" : "single");
+    if(prefs.periodStyle==="split" && typeof expandSplitDays==="function") list=expandSplitDays(list);
+    if(prefs.partStyle==="merge" && typeof kgPartMergeList==="function") list=kgPartMergeList(list);
+    else if(prefs.partStyle==="split" && typeof kgPartSplitList==="function") list=kgPartSplitList(list);
+  }catch(e){ /* 変換失敗時は元のリストをそのまま使う */ }
+  return list;
 }
 function buildTimelineItemsRaw(){
   var up=allEvents.filter(function(ev){ return tlShowPast || !isEnded(ev); });
@@ -39217,35 +39263,32 @@ function buildTimelineItemsRaw(){
   /* マイカレンダーのタブ（v249）: カレンダーと同じ判定（calCustomKinds）で流す */
   if(tlCalId){
     var tc=null; myCalendars.forEach(function(c){ if(c.id===tlCalId) tc=c; });
-    if(tc){ up=up.filter(function(ev){ return calKindsCached(ev, tc).length>0; }); up=kgApplyDisplayGrouping(up); tlApplySort(up); return up.slice(0,60); }
+    if(tc){ up=up.filter(function(ev){ return calKindsCached(ev, tc).length>0; }); tlApplySort(up); return tlGroupItems(up).slice(0,60); }
   }
   /* 推し1組の範囲（v109）: その推しが出るイベントだけを日付順に流す */
   if(tlScopeArtist){
     up=up.filter(function(ev){ return oshiFocusHit(ev, tlScopeArtist); });
-    up=kgApplyDisplayGrouping(up);
     tlApplySort(up);
-    return up.slice(0,60);
+    return tlGroupItems(up).slice(0,60);
   }
   /* 推しが出る／回しプランの範囲（v109） */
   if(tlScopePreset==="oshi"){
     up=up.filter(function(ev){ return hasOshi(ev); });
-    up=kgApplyDisplayGrouping(up);
     tlApplySort(up);
-    return up.slice(0,60);
+    return tlGroupItems(up).slice(0,60);
   }
   if(tlScopePreset==="plan"){
     var slots=buildPlanSlots(), ord={};
     slots.forEach(function(s){ var k=String(s.id); var tm=/(\d{1,2}):(\d{2})/.exec(s.time||""); var key=s.date+"_"+(tm? (+tm[1])*60+(+tm[2]) : 9999); if(!(k in ord) || key<ord[k]) ord[k]=key; });
     up=up.filter(function(ev){ return String(ev.id) in ord; });
-    up=kgApplyDisplayGrouping(up);
     if(prefs.tlFollowSort==="new"){ up.sort(function(a,b){ return tlIdNum(b)-tlIdNum(a); }); }
-    else up.sort(function(a,b){ var ka=ord[String(a.id)]||((a.date||"")+"_9999"), kb=ord[String(b.id)]||((b.date||"")+"_9999"); return ka<kb? -1 : (ka>kb? 1 : tlByDate(a,b)); });
-    return up.slice(0,60);
+    else up.sort(function(a,b){ var ka=ord[String(a.id)], kb=ord[String(b.id)]; return ka<kb? -1 : (ka>kb? 1 : tlByDate(a,b)); });
+    return tlGroupItems(up).slice(0,60);
   }
   /* 固定スコープ（お気に入り・行きたい・気になる・フォロー中）もタイムラインに流せる（v80/v81） */
   if(tlScopePreset){
     if(tlScopePreset==="follow"){
-      var fset=followEventSet();
+      var fset=followEventSet(up);
       up=up.filter(function(ev){ return fset.has(String(ev.id)); });
     } else {
       var pset=presetSet(tlScopePreset);
@@ -39256,18 +39299,16 @@ function buildTimelineItemsRaw(){
      通常の優先バケツ方式だと推し出演が枠を埋め、フォロー会場・主催の
      イベントが60件枠の外に押し出されるため、この範囲だけ日付順にする */
   if(tlScopePreset==="follow"){
-    up=kgApplyDisplayGrouping(up);
     if(prefs.tlFollowSort==="new") up.sort(function(a,b){ return tlIdNum(b)-tlIdNum(a); });
     else up.sort(tlByDate);
-    return up.slice(0,60);
+    return tlGroupItems(up).slice(0,60);
   }
   /* v213: 「すべて」と固定スコープ・リストは、選んだ並び順そのもので流す。
      以前は お気に入り→推し→おすすめ の優先バケツ混ぜ順で、「日時順」と
      言える並びではなかった（Kota指摘）。日時順=開催日時そのまま、
      新着順=採番（登録順）の新しい順。反映待ちは新着順で先頭（tlIdNum） */
-  up=kgApplyDisplayGrouping(up);
   tlApplySort(up);
-  return up.slice(0,60);
+  return tlGroupItems(up).slice(0,60);
 }
 function tlChipsHTML(ev){
   var chips=[];
@@ -39568,9 +39609,8 @@ function tlRenderFeed(){
   if(keepMe) feed.removeChild(keepMe);
   feed.scrollTop=0;
   var gate=tlGate();
-  /* 既に判定できた公演（会場フォロー・印・指定公演等）は、詳細データが
-     揃う前でもそのまま出す（スライド表示と同じ扱い。2026-12-30）。
-     関門の表示は、まだ1件も判定できていない間だけにする */
+  /* 一致する公演が既に取れている場合（Stage1・スナップショット・会場/ワード一致等）は
+     関門で隠さず即表示し、0件の間だけ関門メッセージを出す（v1395） */
   if(!tlState.items.length){
     feed.innerHTML=tlStateBlock(gate || "empty");
     if(keepMe) feed.insertBefore(keepMe, feed.firstChild);
@@ -39582,7 +39622,8 @@ function tlRenderFeed(){
   kgFillChunked(tlCards, tlState.items, function(ev){
     return tlFeedCardHTML(ev);
   }, {first:12, step:12, after:function(g){ kgFixAspectBoxes(g); }, done:function(g){
-    g.insertAdjacentHTML("afterend", '<div class="tl-feed-end"><p>ここまでがタイムラインです（推し・お気に入り・好みから選んでいます）</p>'
+    var moreLoadNote=(tlGate()==="loading")? '<p style="margin:0 0 8px;font-size:12px;opacity:.75">残りの期間の出演者情報も読み込み中です（届き次第自動で追加されます）</p>' : '';
+    g.insertAdjacentHTML("afterend", '<div class="tl-feed-end">'+moreLoadNote+'<p>ここまでがタイムラインです（推し・お気に入り・好みから選んでいます）</p>'
       + '<button type="button" class="tl-post" data-tl-post="1">＋ 投稿する（新規登録・修正）</button></div>');
   }});
 }
@@ -39905,7 +39946,7 @@ function tlRefreshIfOpen(){
     /* フィード表示のスクロール位置を保つ（tlRenderFeed は先頭へ戻すため、
        段階読み込みの到着で見ていた場所が飛んでいた） */
     var tlFeedEl=tlEl("tlFeed"); var tlFeedSt=(tlFeedEl && prefs.tlMode==="feed")? tlFeedEl.scrollTop : 0;
-    renderTlScope(); var tlCurId2=(tlState.items[tlState.idx]||{}).id; tlState.items=buildTimelineItems(); tlState._srcLen=(typeof allEvents!=="undefined")?allEvents.length:0; try{ tlState._sig=tlItemsSig(); }catch(e){} tlState.idx=0; if(tlCurId2!=null){ var tlNi2=tlState.items.findIndex(function(x){ return String(x.id)===String(tlCurId2); }); if(tlNi2>=0) tlState.idx=tlNi2; } tlBuildTicker(); tlApplyMode();
+    renderTlScope(); var tlCurId2=(tlState.items[tlState.idx]||{}).id; tlState.items=buildTimelineItems(); tlState._srcLen=(typeof allEvents!=="undefined")?allEvents.length:0; try{ tlState._sig=kgTlSig_(); }catch(e){} tlState.idx=0; if(tlCurId2!=null){ var tlNi2=tlState.items.findIndex(function(x){ return String(x.id)===String(tlCurId2); }); if(tlNi2>=0) tlState.idx=tlNi2; } tlBuildTicker(); tlApplyMode();
     if(tlFeedSt>0){ var tlFeedEl2=tlEl("tlFeed"); if(tlFeedEl2){ tlFeedEl2.scrollTop=tlFeedSt; requestAnimationFrame(function(){ if(tlFeedEl2.isConnected) tlFeedEl2.scrollTop=tlFeedSt; }); } }
     var tcp3=tlEl("tlCalPanel"); if(tcp3 && !tcp3.classList.contains("hidden")) tlCalRender();
   }
@@ -40002,7 +40043,7 @@ function openTimeline(){
   }
 }
 function kgTlOpenPage(){
-  var kgTlPanelBoot=/[?&]kgpanel=timeline/.test(location.search||"");
+  var kgTlPanelBoot=/[?&](?:kgpanel=timeline|kgpwa=timeline)(?:&|$)/.test(location.search||"");
   if(!allEvents.length && !kgTlPanelBoot){ toast("データの読み込みが終わってから開始できます"); kgTlErrorBar("データの読み込みが終わってから、タイムラインを開けます。"); return; }
   tlState.suspended=false; tlState.baseView=view;
   /* スコープは開くたび「すべて」から始める（v66）。カレンダーから
@@ -40513,7 +40554,12 @@ function closeProfSheet(){
   else if(typeof view!=="undefined" && view==="store") kgSetPageHash("#/store");
   else kgClearPageHash();
   var sh=document.getElementById("profSheet"); if(sh) sh.classList.remove("open");
-  if(typeof tlState!=="undefined" && tlState.open){ document.body.style.overflow="hidden"; if(!els.overlay.classList.contains("open")) tlSchedule(); }
+  if(typeof tlState!=="undefined" && tlState.open){
+    document.body.style.overflow="hidden";
+    /* プロフィール表示中に到着したデータやフォロー変更を閉じた時点で反映する（v1395） */
+    try{ if(tlState._sig!==kgTlSig_()) tlRefreshIfOpen(); }catch(e){}
+    if(!els.overlay.classList.contains("open")) tlSchedule();
+  }
   else if(!els.overlay.classList.contains("open")) document.body.style.overflow="";
 }
 (function(){ var sh=document.getElementById("profSheet"); if(sh) sh.addEventListener("click", function(e){ if(e.target===sh) closeProfSheet(); }); })();
@@ -41159,11 +41205,13 @@ function psToggleFollow(){
     var vi=-1; follows.venues.forEach(function(f,i){ if(sameVenueFacility(f, name)) vi=i; });
     if(vi>=0){ follows.venues.splice(vi,1); toast("フォローを外しました："+name); } else { follows.venues.push(name); toast("フォローしました："+name); }
     saveFollows();
+    try{ kgLiteFollowSupplement(); }catch(e){}
   } else {
     var arr=follows.organizers, fi=arr.indexOf(name);
     if(fi>=0){ arr.splice(fi,1); toast("フォローを外しました："+name); } else { arr.push(name); toast("フォローしました："+name); }
     saveFollows();
   }
+  if(typeof tlState!=="undefined"){ tlState._sig=null; }
   if(tlState.open || tlState.suspended) renderTlMe();
   renderProfSheet();
 }
@@ -49203,7 +49251,7 @@ function renderProfSheet(){
       var psFeed = !(typeof prefs !== "undefined" && prefs && prefs.psFeedCards === false);
       h+='<p class="ps-sec">開催予定・開催中（'+upcoming.length+'件）</p>'+upcoming.map(function(ev, i){ return psFeed ? psPostHTML(ev, i) : psRowHTML(ev, i); }).join("");
     } else {
-      var psEmptyMsg = ((profSheetState.kind==="artist"||profSheetState.kind==="organizer") && (detailsState==="pending"||detailsState==="none")) ? "出演者情報を読み込み中です。読み込みが終わると表示し直します。"
+      var psEmptyMsg = ((profSheetState.kind==="artist"||profSheetState.kind==="organizer") && kgDetailsPending(false)) ? "出演者情報を読み込み中です。読み込みが終わると表示し直します。"
         : ((profSheetState.kind==="artist"||profSheetState.kind==="organizer") && detailsState==="failed") ? "出演者情報を読み込めませんでした。通信の状態を確認して、開き直してください。"
         : "開催予定のイベントはまだ掲載されていません。";
       h+='<p class="ps-sec">開催予定・開催中</p><p>'+psEmptyMsg+'</p>';
@@ -49717,11 +49765,13 @@ function refreshTlLogin(){
       if(Math.abs(dx)<24 && Math.abs(dy)<24){
         var prof = e.target && e.target.closest ? e.target.closest("[data-tl-prof]") : null;
         var postBtn = e.target && e.target.closest ? e.target.closest("[data-tl-post]") : null;
+        var reloadBtn = e.target && e.target.closest ? e.target.closest("[data-tl-reload]") : null;
         var again = e.target && e.target.closest ? e.target.closest("[data-tl-again]") : null;
         var moreBtn = e.target && e.target.closest ? e.target.closest("[data-tl-more]") : null;
         var lpBtn = e.target && e.target.closest ? e.target.closest("[data-tl-lp-open]") : null;
         /* チップ等の明確な対象は、長く触れていても受け付ける（自動送りは押下中に止まっている） */
-        if((prof || postBtn || again || moreBtn || lpBtn) && dt<5000){
+        if((prof || postBtn || reloadBtn || again || moreBtn || lpBtn) && dt<5000){
+          if(reloadBtn){ window.__tlPtrNavAt=Date.now(); tlDoRefresh(); return; }
           if(lpBtn){ if(tlState.idx<tlState.items.length) tlOpenEventPage(tlState.items[tlState.idx]); return; }
           if(prof){ tlOpenProfile(prof.getAttribute("data-tl-prof"), prof.getAttribute("data-tl-name")); return; }
           if(postBtn){ tlOpenPost(); return; }
@@ -49746,6 +49796,8 @@ function refreshTlLogin(){
     stage.addEventListener("click", function(e){
       if(prefs.tlMode==="feed") return;
       if(window.__tlPtrNavAt && Date.now()-window.__tlPtrNavAt<400) return;
+      var rb=e.target && e.target.closest ? e.target.closest("[data-tl-reload]") : null;
+      if(rb){ tlDoRefresh(); return; }
       if(e.target && e.target.closest && e.target.closest("[data-tl-prof],[data-tl-post],[data-tl-again],[data-tl-more],[data-tl-lp-open],button,a")) return;
       var slideEl=stage.querySelector(".tl-slide");
       var r=(slideEl||stage).getBoundingClientRect();
@@ -49760,6 +49812,8 @@ function refreshTlLogin(){
       if(window.__tlPtrSwallow && Date.now()-window.__tlPtrSwallow<400) return;
       var prof = e.target && e.target.closest ? e.target.closest("[data-tl-prof]") : null;
       if(prof){ tlOpenProfile(prof.getAttribute("data-tl-prof"), prof.getAttribute("data-tl-name")); return; }
+      var reloadBtn2 = e.target && e.target.closest ? e.target.closest("[data-tl-reload]") : null;
+      if(reloadBtn2){ tlDoRefresh(); return; }
       var postBtn = e.target && e.target.closest ? e.target.closest("[data-tl-post]") : null;
       if(postBtn){ tlOpenPost(); return; }
       var lpOpen = e.target && e.target.closest ? e.target.closest("[data-tl-lp-open]") : null;
@@ -49800,10 +49854,15 @@ function refreshTlLogin(){
     window.__kgAuxForceUntil=Date.now()+30000;
     try{ eventImagesLoaded=false; eventImagesLoading=null; }catch(e){}
     try{ sheetProfilesLoaded=false; }catch(e){}
-    try{ load(true); }catch(e){}
+    try{
+      window.__kgForceArchive=true; window.__kgArchiveFullDetails=true;
+      if(typeof allEvents!=="undefined" && allEvents.length) startNetworkLoad(true);
+      else load(true);
+    }catch(e){}
     try{ loadEventImages(); }catch(e){}
     try{ loadSheetProfiles(); }catch(e){}
-    setTimeout(function(){ tlPtrBusy=false; tlPtrHide(); try{ toast("最新の情報に更新しました"); }catch(e){} }, 1800);
+    try{ kgLiteFollowSupplement(); }catch(e){}
+    setTimeout(function(){ tlPtrBusy=false; tlPtrHide(); try{ toast("最新の情報を取得しています"); }catch(e){} }, 1200);
   }
   function tlPtrArm(src, x, y){ if(tlPtrBusy) return; tlPtrSrc=src; tlPtrX=x; tlPtrY=y; tlPtrDy=0; }
   function tlPtrMove(x, y, th){
@@ -50193,6 +50252,9 @@ try{
   window.kgWikiProfileEvents=kgWikiProfileEvents;
   window.kgWikiValidateProfile=kgWikiValidateProfile;
 }catch(e){ if(window.console&&console.warn) console.warn("kgWiki exports failed", e); }
+window.resyncLocalState=resyncLocalState;
+window.render=render;
+window.tlRefreshIfOpen=tlRefreshIfOpen;
 window.KGAccountBridge = {
   keys: {event:LS_FAV, artist:LS_OSHI},
   profileNames: function(){ return {artists:Object.keys(artistProfiles), organizers:Object.keys(organizerProfiles), venues:Object.keys(venueProfiles)}; },
@@ -50201,15 +50263,27 @@ window.KGAccountBridge = {
     favEvents = new Set(data.event || []); favPerfs = new Set(data.artist || []);
     kgSafeSet(LS_FAV,JSON.stringify(Array.from(favEvents)));
     kgSafeSet(LS_OSHI,JSON.stringify(Array.from(favPerfs)));
-    if(allEvents.length) render();
+    if(allEvents.length){
+      render();
+      try{ tlRefreshIfOpen(); }catch(e){}
+      try{ kgLiteFollowSupplement(); }catch(e){}
+    }
   }
 };
+window.addEventListener("kg:userdata-merged", function(){
+  try{ resyncLocalState(); }catch(e){}
+  if(allEvents.length){
+    try{ render(); }catch(e){}
+    try{ tlRefreshIfOpen(); }catch(e){}
+    try{ kgLiteFollowSupplement(); }catch(e){}
+  }
+});
 load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1402"></script>
-<script src="editor-config.js?v=1402"></script>
+<script src="account.js?v=1397"></script>
+<script src="editor-config.js?v=1397"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -50255,13 +50329,13 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1402"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1397"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1402"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1397"); });
   };
   window.kgLoadDeviceTransfer=function(){
-    return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1390"); });
+    return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1397"); });
   };
   window.kgLoadMap=function(withLeaflet){
     var circuit=lazy("circuitMap","lazyMap",function(){ return loadScript("./assets/kg-circuit-map.js?v=1063"); });

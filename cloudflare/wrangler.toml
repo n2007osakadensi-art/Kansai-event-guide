@@ -1,33 +1,48 @@
-# 関西イベントガイド D1ミラー Worker（2026-12-31・実験）
-# 使い方は cloudflare/README.md を参照
-name = "kansai-event-guide-d1"
-main = "worker.js"
-compatibility_date = "2025-11-01"
+# ============================================================
+# 関西イベントガイド Cloudflare Pages + Workers 設定
+# 既存の静的配信（index.html / static/ / images/）は無改変で残す。
+# _worker.js が /api/*, /sitemap.xml, /llms.txt, 画像配信 を担う追加経路。
+# 既存 gviz 直読みはバックアップとして維持（D1 空時は自動フォールバック）。
+# ============================================================
+# このファイルは Cloudflare Pages の「設定 > デプロイ設定」で参照、
+# または `wrangler pages deploy` 時に使用。Kota が Cloudflare 側で
+# D1 / R2 の作成と binding 登録を実行する必要がある（下記手順を参照）。
 
-[vars]
-# 同期対象の開催窓（今日基準）。既定: 過去30日〜先180日
-SYNC_SINCE_DAYS = "30"
-SYNC_UNTIL_DAYS = "180"
-# CORS。本体サイトのOriginに絞るなら "https://n2007osakadensi-art.github.io" に変更
-ALLOWED_ORIGIN = "*"
-# このWorker自身のホスト名。デプロイ後に <<ここを埋める>>（例 kansai-event-guide-d1.xxxxx.workers.dev）
-# 埋める前でも sync-chain は全スライス連続処理に落ちるので動作はします
-WORKER_HOST = ""
+name = "kansai-event-guide"
+compatibility_date = "2025-09-23"
+main = "_worker.js"
 
-# D1 データベース（wrangler d1 create kansai-event-guide の出力 database_id を貼る）
+# ---- Cloudflare D1（アーティスト・会場・イベント・画像対応表・同期ログ） ----
+# 作成手順: wrangler d1 create kansai-event-guide --location=apac
+# 出力される database_id を下に貼る。
 [[d1_databases]]
 binding = "DB"
 database_name = "kansai-event-guide"
-database_id = "PASTE_DATABASE_ID_HERE"
+database_id = "<D1_DATABASE_ID_を_wrangler_d1_create_で生成した値に置換>"
+migrations_table = "d1_migrations"
 
-# R2（任意）: 同期成功のたびに開催予定一覧のJSONスナップショットを置く
-# 有効にするにはバケットを作成し、 binding 行のコメントを外してデプロイ。
-# https://pub-xxxx.r2.dev などの公開URLを控えて《公開URLベース》として使えます
-# [[r2_buckets]]
-# binding = "SNAPSHOT"
-# bucket_name = "kansai-event-guide-snapshot"
+# ---- Cloudflare R2（画像保存・静的生成物配信） ----
+# 作成手順: wrangler r2 bucket create kansai-event-guide-images
+[[r2_buckets]]
+binding = "IMAGES"
+bucket_name = "kansai-event-guide-images"
 
-# cron: 30分に1回 = events_lite 差分同期／00:07 JST = events_details 差分同期
-# （Workers Free: cron 1回あたり1リクエスト分・100,000 req/日の範囲内）
-[triggers]
-crons = ["*/30 * * * *", "7 15 * * *"]
+# ---- 環境変数（同期トークン・GAS URL・フォールバック元） ----
+[vars]
+# スプレッドシート→D1 同期用の共有トークン（wrangler secret put SYNC_TOKEN で設定）
+SYNC_TOKEN = "<wrangler_secret_put_SYNC_TOKEN_で生成した値>"
+# GAS からの同期呼び出しを認める厳密トークン（D1_SYNC_TOKEN）
+D1_SYNC_TOKEN = "<GAS側のkg-d1-bridgeと共通の値>"
+# Worker 自身の公開ベースURL（判定用・デフォルトは Pages の pages.dev）
+WORKER_BASE = "https://kansai-event-guide.pages.dev"
+# gviz フォールバック元（既存の正本シート。D1 が空/失敗時の保険）
+GVI_FALLBACK = "https://docs.google.com/spreadsheets/d/1oUuy1PvoQgNa5f1HoXqMHgLUfdPW_ctVNxyHih0cNbw/gviz/tq"
+# R2 配信の公開ベースURL（画像の直URL。検証済みのみ切り替え）
+R2_PUBLIC_BASE = "https://kansai-event-guide.pages.dev/api/image"
+# 元画像の元配信元（GitHub Pages ミラー。検証完了前のフォールバック先）
+ORIGIN_IMAGE_BASE = "https://n2007osakadensi-art.github.io/Kansai-event-guide"
+
+# ---- デプロイ設定 ----
+# 静的ディレクトリ（Pages が配信する既存のサイト本体。_worker.js は動的ルートのみ処理）
+# Pages の「ビルド設定」で outdir をリポジトリルートへ。GitHub 連携の場合自動。
+# キャッシュ制御は _headers で設定。
