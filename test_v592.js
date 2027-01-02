@@ -1295,11 +1295,11 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
       && html.indexOf('ctx!=="tab" && typeof kgStageVenueShownFields==="function"')>=0);
     ok("v1140 legacy db gate kept", html.indexOf('if(kgLpPattern()==="legacy"){')>=0 && html.indexOf("DB情報は出さず")>=0);
     eq("modal max-width still 4 (v1140)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
-    ok("v1140 version superseded", html.indexOf("__kgShell='v13")>=0);
+    ok("v1140 version superseded", html.indexOf("__kgShell='v13")>=0 || html.indexOf("__kgShell='v14")>=0);
   })();
   /* v1141 表示設定の見つけやすさ・項目の使い方 */
   (function(){
-    ok("v1141 version superseded", html.indexOf("__kgShell='v13")>=0);
+    ok("v1141 version superseded", html.indexOf("__kgShell='v13")>=0 || html.indexOf("__kgShell='v14")>=0);
     ok("v1141 modal entry label", (html.match(/表示・詳細設定/g)||[]).length>=2
       && html.indexOf('aria-label="表示・詳細設定（イベントページ・LP、タブ、DB情報）"')>=0);
     ok("v1141 entry prominent css", html.indexOf(".kg-dset-entry{flex:none;min-height:40px")>=0
@@ -1715,7 +1715,7 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
       && ac.indexOf("var waits=[0, 3000, 8000, 15000]")>=0
       && html.indexOf('account.js?v=1370')>=0);
     ok("v1162 pending busy resend not counted",
-      html.indexOf("ロック混雑（未適用）は失敗回数に数えず、1分間隔で再送する")>=0
+      html.indexOf("ロック混雑（未適用）は失敗回数に数えず、間隔を短くして再送する")>=0
       && html.indexOf("if(!busyRes && !uncertainRes) p.resendCount=(p.resendCount||0)+1;")>=0
       && html.indexOf("else if(!busyRes && typeof toast")>=0);
     eq("modal max-width still 4 (v1162)", (html.match(/\.modal\{max-width:/g)||[]).length, 4);
@@ -1930,9 +1930,9 @@ ok("pending venue key strips suffix", html.indexOf("pendVenueKey")>=0);
     var tlMf=JSON.parse(fs.readFileSync("special/timeline.webmanifest","utf8"));
     ok("lite manifest png icons", liteMf.icons.some(function(i){return i.sizes==="192x192"&&i.type==="image/png";})
       && liteMf.icons.some(function(i){return i.sizes==="512x512"&&i.type==="image/png";})
-      && liteMf.scope==="../" && liteMf.start_url==="./lite.html");
+      && liteMf.scope==="../" && liteMf.start_url==="../index.html?kglite=1&kgpwa=lite" && liteMf.id===liteMf.start_url);
     ok("timeline manifest png icons", tlMf.icons.some(function(i){return i.sizes==="192x192"&&i.type==="image/png";})
-      && tlMf.scope==="../" && tlMf.start_url==="./timeline.html");
+      && tlMf.scope==="../" && tlMf.start_url==="../index.html?kgpanel=timeline&kgpwa=timeline" && tlMf.id===tlMf.start_url);
     ok("lite top not covered by start feed", html.indexOf('if(/[?&](kglite=1|kgpwa=lite)/.test(location.search||"")) return;')>=0);
     /* 2026-12-29 夜修正後: 位置保持の本体は統合ブロックと tlRefreshIfOpen にあり、
        段階到着（件数差）は署名方式で再描画を絞りつつ、見ている公演の位置と
@@ -5697,7 +5697,7 @@ ok("v1274 scope label short", html.indexOf('"全カテゴリ"')>=0 && html.index
   ok("v1286 bump_shell syncs sub-js queries", bump.includes("'account.js'") && bump.includes("'profile-editor.js'"));
   ok("v1286 kgForceUpdate fallback timer", html.includes("setTimeout(go, 3000)") && html.includes("r.unregister().catch"));
   ok("update banner tappable persists", html.includes("kgUpdateBannerGo") && html.includes("kgUpdateDismissed") && html.includes("更新する</button>"));
-  ok("v1359 banner verified against index version", html.includes("kgvercheck=") && html.includes("if(!m2||m2[1]===window.__kgShell){ window.__kgUpdateReady=null; return; }"));
+  ok("v1359 banner verified against index version", html.includes("kgvercheck=") && html.includes("if(!m2||_vNum(m2[1])<=_vNum(window.__kgShell)){ window.__kgUpdateReady=null; return; }"));
   ok("v1359 force update no-op when already latest", html.includes("すでに最新版（\"+latest+\"）です"));
   ok("v1359 resume check floor 10s", html.includes("_verAge<(force?10*1000:60*1000)"));
   ok("v1359 settings row shows ready version", html.includes("最新版（\"+window.__kgUpdateReady+\"）に更新"));
@@ -6259,7 +6259,7 @@ ok("v1274 scope label short", html.indexOf('"全カテゴリ"')>=0 && html.index
     var path=require('path');
     var lite=fs.readFileSync(path.join(__dirname,'special','lite.html'),'utf8');
     var mf=JSON.parse(fs.readFileSync(path.join(__dirname,'special','lite.webmanifest'),'utf8'));
-    ok("lite pwa manifest start_url is itself", mf.start_url==="./lite.html"&&mf.id==="./lite.html"&&mf.display==="standalone"&&mf.scope==="../");
+    ok("lite pwa manifest start_url launches face directly", mf.start_url==="../index.html?kglite=1&kgpwa=lite"&&mf.id===mf.start_url&&mf.display==="standalone"&&mf.scope==="../");
     ok("lite is main app with lite scope only", lite.indexOf('location.replace(target)')>=0 && lite.indexOf('"../index.html?kglite=1&kgpwa=lite"')>=0 && lite.indexOf("<iframe")<0 && lite.indexOf("sheet=events_details")<0 && lite.indexOf('id="fCat"')<0);
     ok("lite direct open, no intermediate page, days setting", lite.indexOf("kg_lite_days")>=0 && lite.indexOf("install")<0 && lite.indexOf("location.replace(target)")>=0);
     ok("main kglite scope filter and settings", html.indexOf("function kgLiteMode()")>=0 && html.indexOf("events=kgLiteFilter(events)")>=0 && html.indexOf("data-set-litedays")>=0 && html.indexOf("軽量版で読み込む期間")>=0 && html.indexOf('id="openKodBtn"')>=0 && html.indexOf('id="kgFab"')>=0);
@@ -6302,7 +6302,7 @@ ok("v1274 scope label short", html.indexOf('"全カテゴリ"')>=0 && html.index
     var path=require('path');
     var tl=fs.readFileSync(path.join(__dirname,'special','timeline.html'),'utf8');
     var mf=JSON.parse(fs.readFileSync(path.join(__dirname,'special','timeline.webmanifest'),'utf8'));
-    ok("timeline pwa manifest start_url is itself", mf.start_url==="./timeline.html"&&mf.id==="./timeline.html");
+    ok("timeline pwa manifest start_url launches face directly", mf.start_url==="../index.html?kgpanel=timeline&kgpwa=timeline"&&mf.id===mf.start_url);
     ok("timeline pwa manifest scope covers main", mf.scope==="../"&&mf.display==="standalone");
     eq("timeline pwa manifest icons", mf.icons.map(function(i){return i.sizes;}), ["192x192","512x512","any"]);
     ok("timeline pwa icons are png data uris plus svg file",
@@ -6918,6 +6918,29 @@ ok("v1274 scope label short", html.indexOf('"全カテゴリ"')>=0 && html.index
     ok("sakura boundary no hit", api.kgHayJoin(["○○さく","ら○○"]).indexOf(api.normSearch("さくら"))<0);
   })();
 
+
+// ---- v1395–v1400 タイムライン詳細読み込みの「詰まり」防止（2026-12-30 Kota報告
+// 「出演者情報を読み込み中です」が出たまま進まない件）
+ok("tl gate loading/failed offer manual retry button",
+  html.indexOf('<button type="button" class="tl-again" data-tl-retry="1">今すぐ再取得</button>')>=0
+  && html.indexOf('class="tl-again" data-tl-retry="1">今すぐ再取得</button></div>')>=0);
+ok("tl retry button wired to shared load path (load(true))",
+  html.indexOf('closest("[data-tl-retry]")')>=0
+  && html.indexOf('load(true)')>=0
+  && html.indexOf('window.__kgTlRetryBound=1')>=0);
+ok("pending details state is bounded by watchdog (never infinite spinner)",
+  html.indexOf("function kgDetailsWatchArm")>=0
+  && html.indexOf("function kgDetailsWatchFire")>=0
+  && html.indexOf("kgLoadBusySince||0")>=0
+  && html.indexOf("読み込めた範囲で表示します")>=0);
+ok("applyUnion repeated exceptions escalate to retryable failed state",
+  html.indexOf("__kgApplyUnionErr")>=0 && html.indexOf("window.__kgApplyUnionErr>=3")>=0);
+ok("detailsState arms watchdog at every pending assignment",
+  html.indexOf('detailsState = cached.lite ? "pending" : "merged";')>=0
+  && html.indexOf("if(detailsState===\"pending\" && typeof kgDetailsWatchArm===\"function\") kgDetailsWatchArm();")>=0
+  && html.indexOf("var upDone = !!(kgStageState.done[1] && kgStageState.done[2]);")>=0
+  && (html.match(/kgDetailsWatchArm\(\)/g)||[]).length>=8);
+
 setTimeout(function(){ console.log("v602 tests: "+pass+" passed, "+fail+" failed");
 process.exit(fail? 1:0); },900);
 
@@ -6958,7 +6981,7 @@ if(false)(function(){ const html=fs.readFileSync(path.join(__dirname,'index.html
   ok("feed empty+no gate is empty state", runFeed(null,[]).indexOf("STATE:empty")>=0);
   /* 署名に関門状態が入ること（詳細到着で中身不変でも再描画される） */
   ok("tl sig includes gate", html.indexOf("function tlItemsSig()")>=0
-    && /function tlItemsSig\(\)\{[^}]*tlGate\(\)/.test(html));
+    && /function tlItemsSig\(\)\{[\s\S]*?tlGate\(\)/.test(html));
   ok("applyData uses tlItemsSig", html.indexOf("var tlSig=tlItemsSig();")>=0);
   ok("tlRefreshIfOpen uses tlItemsSig", html.indexOf("tlState._sig=tlItemsSig();")>=0);
   /* 定義が後から同期復元されたら開いているタイムラインを組み直す */
@@ -6968,7 +6991,7 @@ if(false)(function(){ const html=fs.readFileSync(path.join(__dirname,'index.html
   ok("resync refreshes open timeline", resyncBody.indexOf("tlRefreshIfOpen()")>=0);
   ok("resync bumps mycal gen (cal scan cache)", resyncBody.indexOf("kgMyCalGen++")>=0);
   /* 軽量版: 会場フォローが後から来ても補完取得が再実行される */
-  ok("lite supplement reruns on venue change", html.indexOf("kgLiteFollowKey")>=0);
+  ok("lite supplement reruns on venue change", html.indexOf("kgLiteFollowDoneKey")>=0 && html.indexOf("followKey")>=0);
   /* カレンダー面マイタブ: 詳細未着の空を「ありません」と確定しない */
   ok("calendar mytab pending not definite empty",
     html.indexOf("このマイタブのイベントを読み込み中です")>=0);
@@ -6986,7 +7009,7 @@ if(false)(function(){ const html=fs.readFileSync(path.join(__dirname,'index.html
   ok("cal kinds sig includes detailsState",
     /function calKindsSig_\(\)\{[\s\S]*?detailsState/.test(html2.slice(html2.indexOf("function calKindsSig_()"), html2.indexOf("function calKindsSig_()")+1200)));
   ok("cal scan key custom includes detailsState",
-    html2.indexOf('+"|"+(typeof detailsState!=="undefined"?detailsState:"")+"|"+(typeof kgProfCountsText_')>=0);
+    /function calScanKey_\([\s\S]*?detailsState[\s\S]*?kgStageState[\s\S]*?kgProfCountsText_/.test(html2.slice(html2.indexOf("function calScanKey_("), html2.indexOf("function calScanKey_(")+1600)));
   ok("cal pool search uses alias hay", html2.indexOf("kgCalPoolHay_(kind, n)")>=0);
   /* calCondHit 実挙動: 別名キーワードで正式名会場の公演が当たる */
   var a=html2.indexOf("function kgCalKwHay_(ev){");
@@ -7029,7 +7052,7 @@ if(false)(function(){ const html=fs.readFileSync(path.join(__dirname,'index.html
   var html4=fs4.readFileSync(__dirname+"/index.html","utf8");
   var ed4=fs4.readFileSync(__dirname+"/editor.js","utf8");
   ok("pend pull tombstones verified", html4.indexOf("verDel.push")>=0 && html4.indexOf("墓標なしで")>=0);
-  ok("pend prune verified before data load", html4.indexOf("src.length<=100 && !p.verifiedOnSheet")>=0);
+  ok("pend prune verified before data load", html4.indexOf("shallow && !p.verifiedOnSheet")>=0 && html4.indexOf("shallow=src.length<=100")>=0);
   ok("sheet reflect check normalizes venue", ed4.indexOf("vKey(r.venue) !== vKey(pev.venue)")>=0);
   ok("sheet reflect check normalizes title", ed4.indexOf("nKey(r.title) !== nKey(pev.title)")>=0);
 })();

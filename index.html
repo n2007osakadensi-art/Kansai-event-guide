@@ -3799,7 +3799,7 @@ document.addEventListener("DOMContentLoaded",__kgApplyPwaFace);}}catch(e){}</scr
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1398';
+  window.__kgShell='v1405';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -5312,7 +5312,8 @@ window.__kgErrors=[];window.addEventListener('error',function(e){try{window.__kg
   <div class="page-top"><h2>神社特集：初詣・十日戎</h2><button class="page-close" type="button" data-close-season>閉じる</button></div>
   <div class="page-scroll"><div class="page-inner" id="seasonBody"><p style="color:var(--muted)">読み込み中…</p></div></div>
 </div>
-<div class="psheet" id="kgQrOverlay" role="dialog" aria-modal="true" aria-label="QRコード" style="z-index:170"><div class="psheet-panel" style="top:auto">
+<!-- QRは開いた元の画面（会場・アーティスト・主催者のprofSheet z180、詳細prof-above z181、kg-pick z185、ランチャー z191）より前面、ライトボックス z200・トースト z300より下。開くたび kgShowQr が開いている画面の最大z+1（上限199）へ置き直す -->
+<div class="psheet" id="kgQrOverlay" role="dialog" aria-modal="true" aria-label="QRコード" style="z-index:195"><div class="psheet-panel" style="top:auto">
   <div class="ps-closebar"><span style="font-weight:700;padding:8px 4px">QRコード</span><button type="button" class="ps-close" id="kgQrClose" aria-label="閉じる">✕</button></div>
   <div style="padding:6px 18px 22px;text-align:center">
     <div id="kgQrPaneSimple" aria-label="QRコード">
@@ -9749,7 +9750,10 @@ function sameVenueFacilityCalc(a, b){
    簡易検索キー：タイトル中の年号・副題（括弧内、〜以降）を落とした照合用キー。
    登録タイトル自体は公式名のまま変えず、検索側の照合だけを寛容にする。 */
 function simpleTitleKey(s){
-  var x=normSearch(s);
+  /* 末尾の日程括弧（（1/4公演）／（DAY2）等）は同シリーズの日替わり表記なので
+     題名キーから落とす。normSearch が括弧類を先に消す都合で、消す前に外す（v1401） */
+  var raw=String(s||"").replace(/[（(【\[]\s*(?:(?:\d{4}[-/年])?\d{1,2}(?:\s*[-/年]\s*\d{1,2})?日?\s*(?:公演|日|回)?|day\s?\d+)\s*[）)】\]]\s*$/i,"");
+  var x=normSearch(raw);
   x=x.replace(/20\d{2}年?/g,"");
   x=x.replace(/（[^）]*）/g,"").replace(/\([^)]*\)/g,"").replace(/【[^】]*】/g,"").replace(/\[[^\]]*\]/g,"");
   x=x.replace(/[〜～].*$/,"");
@@ -11817,7 +11821,8 @@ function calKindsSig_(){
   try{
     s=ss(favEvents)+"#"+ss(wantEvents)+"#"+ss(intEvents)+"#"+ss(planIds)+"#"+ss(favPerfs)
       +"#"+(((typeof prefs!=="undefined" && prefs && prefs.artists)||[]).join(","))
-      +"#"+(typeof profGen!=="undefined"? profGen : 0);
+      +"#"+(typeof profGen!=="undefined"? profGen : 0)
+      +"#"+(typeof detailsState!=="undefined"? detailsState : "");
   }catch(e){}
   calKindsSigMemo={at:now, sig:s};
   return s;
@@ -14124,6 +14129,16 @@ function calMgrSchedRender(){
     return '<div class="cal-sched-mgr-row"><span>'+esc(s.date||"")+' '+esc(s.title||"（タイトル未定）")+(s.place? ' ＠ '+esc(s.place):"")+'</span><button type="button" data-sched-del="'+i+'">削除</button></div>';
   }).join("") : '<p style="font-size:12.5px;color:var(--muted);margin:2px 0">まだ予定はありません。</p>';
 }
+/* 候補検索の素材にプロフィールの別名も入れる（「ヨドバシ梅田」で
+   正式名「ヨドバシカメラ マルチメディア梅田」が当たるように） */
+function kgCalPoolHay_(kind, n){
+  var parts=[n];
+  try{
+    var p=kind==="venues"? venueProfileFor(n) : kind==="organizers"? organizerProfileFor(n) : artistProfileFor(n);
+    if(p){ if(p.n) parts.push(p.n); (p.al||[]).forEach(function(a){ parts.push(a); }); }
+  }catch(e){}
+  return calMgrNorm(parts.join(" "));
+}
 function calMgrPoolRender(kind){
   var boxId=kind==="artists"? "calMgrArtists" : kind==="venues"? "calMgrVenues" : "calMgrOrgs";
   var inpId=kind==="artists"? "calMgrArtistSearch" : kind==="venues"? "calMgrVenueSearch" : "calMgrOrgSearch";
@@ -14138,7 +14153,7 @@ function calMgrPoolRender(kind){
     : kind==="venues"? (follows.venues||[]).slice().sort() : (follows.organizers||[]).slice().sort();
   var head=[]; sel.forEach(function(n){ head.push(n); });
   var rest;
-  if(q){ rest=pool.filter(function(n){ return !sel.has(n) && calMgrNorm(n).indexOf(q)>=0; }).slice(0,40); }
+  if(q){ rest=pool.filter(function(n){ return !sel.has(n) && kgCalPoolHay_(kind, n).indexOf(q)>=0; }).slice(0,40); }
   else { rest=quick.filter(function(n){ return !sel.has(n); }); }
   var html=head.concat(rest).map(function(n){ return '<label><input type="checkbox" data-cal-pick="'+kind+'" value="'+esc(n)+'"'+(sel.has(n)?" checked":"")+'> '+esc(n)+'</label>'; }).join("");
   if(q && !rest.length) html+='<span style="font-size:12.5px;color:var(--muted)">（「'+esc(rawQ)+'」に合う候補がありません）</span>';
@@ -14163,11 +14178,26 @@ function calMgrEventRender(){
   if(!q && !sel.length) html='<span style="font-size:12.5px;color:var(--muted)">（まだありません。上の検索から追加できます）</span>';
   box.innerHTML=html;
 }
+/* 条件キーワードの照合素材: タイトル・会場・出演者に加え、会場と主催者の
+   正式名・別名、エリア・府県も入れる。別名「ヨドバシ梅田」は正式名
+   「ヨドバシカメラ マルチメディア梅田」の部分文字列ではないため、
+   別名を素材に入れないとタイトルに別名を含む公演だけが当たって
+   一部欠落する（2026-12-30 新春よしもとお笑いステージ） */
+function kgCalKwHay_(ev){
+  var parts=[ev.title||"", ev.venue||"", ev.performers||"", ev.organizerName||"", ev.area||"", ev.prefecture||""];
+  try{
+    var vp=venueProfileFor(ev.venue||"");
+    if(vp){ if(vp.n) parts.push(vp.n); (vp.al||[]).forEach(function(a){ parts.push(a); }); }
+    var op=ev.organizerName? organizerProfileFor(ev.organizerName) : null;
+    if(op){ if(op.n) parts.push(op.n); (op.al||[]).forEach(function(a){ parts.push(a); }); }
+  }catch(e){}
+  return normSearch(parts.join(" "));
+}
 function calCondHit(ev, c, prep){
   if(!ev || !c) return false;
   var any=false;
   if(c.cats && c.cats.length){ any=true; var ec=evCategories(ev); if(!c.cats.some(function(x){ return ec.indexOf(x)>=0; })) return false; }
-  if(c.kw){ any=true; var hay=normSearch((ev.title||"")+" "+(ev.venue||"")+" "+(ev.performers||"")); if(hay.indexOf(prep? prep.kwNorm : normSearch(c.kw))<0) return false; }
+  if(c.kw){ any=true; if(kgCalKwHay_(ev).indexOf(prep? prep.kwNorm : normSearch(c.kw))<0) return false; }
   if(c.free){ any=true; if(!isFreeEvent(ev)) return false; }
   if(c.multi){ any=true; if(!(ev.dateEnd && ev.dateEnd!==ev.date)) return false; }
   return any;
@@ -14818,7 +14848,9 @@ function renderCalendar(){
       if(!mine && !mix && isLongRun(ev)){ var pdS=perfDaysOf(ev); if(!(pdS.length>=3 && pdS.indexOf(calSel)>=0)) okDay=false; }
       if(okDay && (mine||follow||custom) && !kinds.length) okDay=false;
       if(okDay && !daySeen[idk]){
-        var tvk=(ev.title||"")+"|"+(ev.venue||"");
+        /* 同題・同会場でも時刻が違う別回（1部/2部・昼夜）は別公演として残す。
+           時刻まで同じ重複行だけを畳む（2026-12-30 新春よしもと1/1・1/3欠落） */
+        var tvk=(ev.title||"")+"|"+(ev.venue||"")+"|"+(ev.timeLabel||"")+"|"+(ev.startMin==null?"":ev.startMin);
         if(!daySeenTV[tvk]){ daySeen[idk]=1; daySeenTV[tvk]=1; dayEvents.push(ev); dayKindsOf[idk]=(kinds!==null)? kinds : (mix? myCalKinds(ev) : []); }
       }
     }
@@ -14955,7 +14987,9 @@ function renderCalendar(){
     if(kgDetailsPending(calNeedsPast)){ els.calDayList.innerHTML='<div class="state"><h2>フォロー中のイベントを読み込み中です</h2><p>出演者情報の取得が終わると自動で表示し直します。</p></div>'; }
     else els.calDayList.innerHTML='<div class="state"><h2>この期間のフォロー中のイベントはありません</h2><p>アーティストを推しに登録したり、会場・主催者をフォローすると、そのイベントがここに自動で集まります。</p></div>';
   } else if(custom && !Object.keys(myRangeIds).length){
-    els.calDayList.innerHTML='<div class="state"><h2>この期間の「'+esc(customCal.name)+'」のイベントはありません</h2><p>カレンダー管理で対象を増やすと、その対象のイベントがここに自動で集まります。</p></div>';
+    /* 詳細データ未着の間は「ありません」と確定しない（部分取得の原則） */
+    if(kgDetailsPending(false)){ els.calDayList.innerHTML='<div class="state"><h2>このマイタブのイベントを読み込み中です</h2><p>出演者情報の取得が終わると自動で表示し直します。</p></div>'; }
+    else els.calDayList.innerHTML='<div class="state"><h2>この期間の「'+esc(customCal.name)+'」のイベントはありません</h2><p>カレンダー管理で対象を増やすと、その対象のイベントがここに自動で集まります。</p></div>';
   } else {
     els.calDayList.innerHTML="";
   }
@@ -17871,6 +17905,18 @@ function render(){
     }
   }catch(e){}
 }
+/* 表示のまとめ／分け（「まとめる」「日ごとに分ける」・昼夜／1部2部）を、
+   一覧とタイムラインで同じ順序・同じ条件で掛けるための共通処理
+   （Kota指示 2026-12-31）。順序: 期間まとめ → split時の日別展開 → partStyle */
+function kgApplyDisplayGrouping(list){
+  if(!Array.isArray(list)) return list;
+  if(typeof prefs==="undefined") return list;
+  if(typeof kgPeriodGroupList==="function") list=kgPeriodGroupList(list, prefs.periodStyle==="split" ? "split" : "single");
+  if(prefs.periodStyle==="split" && typeof expandSplitDays==="function") list=expandSplitDays(list);
+  if(prefs.partStyle==="merge" && typeof kgPartMergeList==="function") list=kgPartMergeList(list);
+  else if(prefs.partStyle==="split" && typeof kgPartSplitList==="function") list=kgPartSplitList(list);
+  return list;
+}
 function renderInner(){
   if(kgListStyle()==="calendar" && (view==="all" || view==="home")) view="calendar";
   if(deepLinkDone && view==="store" && !(els.overlay && els.overlay.classList.contains("open"))) kgSetPageHash("#/store");
@@ -17972,10 +18018,7 @@ function renderInner(){
     soundInfo={split:0, total:sndR.list.length};
     list=sndR.list;
   }
-  if(typeof prefs!=="undefined" && typeof kgPeriodGroupList==="function") list=kgPeriodGroupList(list, prefs.periodStyle==="split" ? "split" : "single");
-  if(typeof prefs!=="undefined" && prefs.periodStyle==="split") list=expandSplitDays(list);
-  if(typeof prefs!=="undefined" && prefs.partStyle==="merge") list=kgPartMergeList(list);
-  else if(typeof prefs!=="undefined" && prefs.partStyle==="split") list=kgPartSplitList(list);
+  list=kgApplyDisplayGrouping(list);
   /* 日別・部別の展開で生まれたカードも選択中の並び順にそろえる（v1225）。
      検索の段分け・拾い直しがあるときはその優先順位を崩さない */
   if(!query && !exactTarget && !searchTierInfo && !expansionInfo && !soundInfo
@@ -19508,6 +19551,86 @@ function kgPeriodDayRecords(parent){
       && !(e2.dateEnd && e2.dateEnd>e2.date);
   });
 }
+/* ===== 連日同シリーズ・同会場の単日レコードの束ね（v1231、Kota指示 2026-12-31） =====
+   Snow Man DOME TOUR 2026-2027 ALL SUITE 型（関連イベントIDも親掲載も
+   無く、公演ごとの単日レコードだけが連日続く形）を、設定「期間イベントの
+   表示」でまとめられるようにする。FM802型（期間1件＋日付行）は従来どおり。
+   - 束ねの条件: 単日レコードで、シリーズ正規化キー（seriesBaseKey）が8文字
+     以上（汎用的に短い題名は束ねない）・会場キー（kgPartVenueKey）が空で
+     ない・同一キーの日付が2つ以上。
+   - 「1件にまとめて表示」: 日付が差1日で続く連続（チェーン）を初日の
+     カード1枚に畳み、dateEndを最終日にする。タイトル末尾の日付・DAYだけの
+     括弧（例:（1/4公演）（DAY1））は外す。チェーンの全員が表示中の
+     一覧に載っているときだけ畳む（検索・日付絞り込みで一部しか出ていない
+     ときは、ある方をそのまま出して消さない＝期間親＋日別と同じ扱い）。
+   - 「日ごとに分ける」: 何もしない（もともと日別のカード）。
+   詳細の日程切り替えは dayEventsOf の単日側が同じキーの兄弟を出す。 */
+function kgSeriesMergeKey(ev){
+  if(!ev || !ev.date) return "";
+  if(ev.dateEnd && ev.dateEnd>ev.date) return "";
+  if(typeof seriesBaseKey!=="function" || typeof kgPartVenueKey!=="function") return "";
+  if(ev._kgSeriesKey!==undefined) return ev._kgSeriesKey;
+  var sbk=seriesBaseKey(ev.title);
+  var vk=(sbk && sbk.length>=8) ? kgPartVenueKey(ev) : "";
+  ev._kgSeriesKey = (sbk && sbk.length>=8 && vk) ? sbk+"\u0001"+vk : "";
+  return ev._kgSeriesKey;
+}
+function kgSeriesGroups(){
+  /* 全単日レコードをキーで束ねる索引。allEvents 差し替えで作り直す */
+  if(typeof allEvents==="undefined" || !allEvents || !allEvents.length) return {};
+  if(kgSeriesGroups._src===allEvents && kgSeriesGroups._idx) return kgSeriesGroups._idx;
+  var idx={};
+  allEvents.forEach(function(e2){
+    if(!e2) return;
+    var k=kgSeriesMergeKey(e2); if(!k) return;
+    (idx[k]||(idx[k]=[])).push(e2);
+  });
+  Object.keys(idx).forEach(function(k){
+    idx[k].sort(function(a,b){
+      var ad=a.date||"", bd=b.date||"";
+      if(ad!==bd) return ad<bd?-1:1;
+      var as2=a.startMin==null?99999:a.startMin, bs=b.startMin==null?99999:b.startMin;
+      return as2-bs;
+    });
+  });
+  kgSeriesGroups._src=allEvents; kgSeriesGroups._idx=idx;
+  return idx;
+}
+function kgSeriesChains(g){
+  /* 日付が差1日で続く塊に切る（連日公演の束ね単位。間を空けた別日程は別の塊） */
+  var chains=[], cur=[];
+  (g||[]).forEach(function(e){
+    if(!cur.length){ cur=[e]; return; }
+    var last=cur[cur.length-1];
+    if(typeof addDays==="function" && addDays(last.date,1)===e.date){ cur.push(e); return; }
+    chains.push(cur); cur=[e];
+  });
+  if(cur.length) chains.push(cur);
+  return chains;
+}
+function kgSeriesSiblings(ev){
+  /* 詳細の日程切り替え用: 同シリーズ・同会場の単日レコード（日付の連続は問わない） */
+  var k=kgSeriesMergeKey(ev); if(!k) return [];
+  var g=kgSeriesGroups()[k]||[];
+  var dates={}; g.forEach(function(e2){ dates[e2.date]=1; });
+  if(Object.keys(dates).length<2) return [];
+  return g;
+}
+function seriesSiblingDayEvents(ev){
+  if(!ev || (ev.dateEnd && ev.dateEnd>ev.date)) return [];
+  var g=kgSeriesSiblings(ev);
+  return g.length>80 ? g.slice(0,80) : g;
+}
+function kgSeriesMergeCard(chain){
+  var head=chain[0], tail=chain[chain.length-1];
+  var copy={}; for(var k in head){ if(Object.prototype.hasOwnProperty.call(head,k)) copy[k]=head[k]; }
+  copy.dateEnd=tail.date;
+  copy.title=String(head.title||"").replace(/[（(【\[]\s*(?:(?:\d{4}[-/年])?\d{1,2}(?:\s*[-/年]\s*\d{1,2})?日?\s*(?:公演|日)?|DAY\s?\d+|day\s?\d+|Day\s?\d+)\s*[）)】\]]$/i,"").trim() || head.title;
+  copy._seriesMergedIds=chain.map(function(e2){ return String(e2.id); });
+  copy._dayEvs=undefined; copy._dayEvsMode=undefined;
+  return copy;
+}
+
 function kgPeriodParentOf(ev){
   if(!ev || (ev.dateEnd && ev.dateEnd>ev.date)) return null;
   if(typeof relatedEventsOf!=="function") return null;
@@ -19533,58 +19656,65 @@ function kgPeriodGroupList(list, style){
       if(days.length>=2){ aggParentIds[String(ev.id)]=1; days.forEach(function(d){ dayIds[String(d.id)]=1; }); }
     }
   });
-  /* ②新規（v1398, v1401 拡張）: relatedEventIds の相互リンクも期間親レコードも無いが、
-     同シリーズ（seriesBaseKey）・同会場（kgPartVenueKey）で連続する日程の
-     単日レコードの塊を検出して、初日を残しそれ以降をまとめる。
-     Snow Man のような「日別レコードのみ」の連日公演が該当。既に①で
-     親・子として検出された ID は除外し、二重まとめを避ける。既存の
-     seriesBaseKey/kgPartVenueKey は詳細表示側（dayEventsOf v1099）と同一の
-     判定軸を用いる。連続判定は日付差が1日のもののみ（飛び飛び日程はまとめない）。
-     ②の初日は実在の単日レコードなので、split でも消さず両モードで表示する。
-     v1401 拡張: 期間親（dateEnd>date）もグループに含める。期間親が存在する
-     グループでは、期間親を集約親（aggParentIds）として残し、全日別子を
-     dayIds にマーク。これにより relatedEventIds 未設定でも期間親が日別子を
-     完全に吸収できる。期間親が無いグループ（Snow Man 型）は従来通り、
-     連続ブロックの先頭を残し2日目以降を dayIds にマーク。 */
+  /* RelatedEventIds が未設定でも期間親と日別子を束ねられるよう、期間親を
+     シリーズ＋会場の位置で検出する。単日の連日公演は allEvents 索引を使う
+     下の畳みで処理し、ここでは期間親だけを集約する */
   if(typeof seriesBaseKey==="function" && typeof kgPartVenueKey==="function"
      && Object.keys(dayIds).length<list.length){
     var dateOrd=function(d){ return d? d.replace(/-/g,""):""; };
-    var groups={}; list.forEach(function(ev){
-      if(!ev || dayIds[String(ev.id)]) return;          /* 既に子として消す対象は除外 */
-      if(aggParentIds[String(ev.id)]) return;           /* 既に集約親として残す対象は除外 */
-      /* v1401: 期間親もグループに含める（①で検出されてない場合のみ） */
+    var groupsByParent={};
+    list.forEach(function(ev){
+      if(!ev || dayIds[String(ev.id)] || aggParentIds[String(ev.id)]) return;
       var sbk=seriesBaseKey(ev.title); if(!sbk || sbk.length<4) return;
       var vk=kgPartVenueKey(ev); if(!vk) return;
       var gk=sbk+"\x01"+vk;
-      (groups[gk]=groups[gk]||[]).push(ev);
+      (groupsByParent[gk]=groupsByParent[gk]||[]).push(ev);
     });
-    Object.keys(groups).forEach(function(gk){
-      var g=groups[gk]; if(g.length<2) return;
+    Object.keys(groupsByParent).forEach(function(gk){
+      var g=groupsByParent[gk]; if(g.length<2) return;
       g.sort(function(a,b){ return dateOrd(a.date)<dateOrd(b.date)?-1:1; });
-      /* v1401: 期間親が存在する場合、期間親を集約親とし全日別子を消す */
       var periodParents=g.filter(function(ev){ return ev.dateEnd && ev.dateEnd>ev.date; });
-      if(periodParents.length){
-        /* 期間親が1件以上ある: 最初の期間親を集約親とし、全他レコードを dayIds */
-        var pp=periodParents[0];
-        aggParentIds[String(pp.id)]=1;
-        g.forEach(function(ev){ if(String(ev.id)!==String(pp.id)) dayIds[String(ev.id)]=1; });
-        return;
-      }
-      /* 期間親が無い（Snow Man 型）: 連続ブロックの先頭を残し2日目以降を消す */
-      var i=0;
-      while(i<g.length){
-        var j=i+1, prev=dateOrd(g[i].date);
-        while(j<g.length){ var cur=dateOrd(g[j].date); if(cur && prev && cur-prev===1){ prev=cur; j++; } else break; }
-        if(j-i>=2){
-          for(var k=i+1;k<j;k++) dayIds[String(g[k].id)]=1;
-        }
-        i=j;
-      }
+      if(!periodParents.length) return;
+      var pp=periodParents[0];
+      aggParentIds[String(pp.id)]=1;
+      g.forEach(function(ev){ if(String(ev.id)!==String(pp.id)) dayIds[String(ev.id)]=1; });
     });
   }
-if(!Object.keys(aggParentIds).length && !Object.keys(dayIds).length) return list;
-  if(style==="split") return list.filter(function(ev){ return !aggParentIds[String(ev.id)]; });
-  return list.filter(function(ev){ return !dayIds[String(ev.id)]; });
+  /* ①／②で束ねる親・子をフィルタした後、表示中に単日シリーズが2件以上あれば
+     SnowMan型のカード1枚へ畳む。日別に絞られた場合も、一覧に残っているものを
+     代表として保ち、畳んだ分を隠すだけにする */
+  var out=list;
+  if(Object.keys(aggParentIds).length || Object.keys(dayIds).length){
+    if(style==="split") out=out.filter(function(ev){ return ev && !aggParentIds[String(ev.id)]; });
+    else out=out.filter(function(ev){ return ev && !dayIds[String(ev.id)]; });
+  }
+  if(style!=="split" && typeof allEvents!=="undefined" && allEvents && allEvents.length
+     && typeof kgSeriesGroups==="function" && typeof addDays==="function"){
+    var present={}; out.forEach(function(ev){ if(ev) present[String(ev.id)]=1; });
+    var idx=kgSeriesGroups(), headCards={}, dropIds={};
+    Object.keys(idx).forEach(function(k){
+      kgSeriesChains(idx[k]).forEach(function(ch){
+        if(ch.length<2) return;
+        var presentMembers=ch.filter(function(e2){ return present[String(e2.id)]; });
+        if(presentMembers.length<2) return;
+        /* 畳んだカードは初日のものを写す。初日が一覧に無いときは
+           表示中の最初の日を代表として残し、残りだけを畳む */
+        var carrier=presentMembers[0];
+        var card=kgSeriesMergeCard(ch);
+        if(present[String(ch[0].id)]){ card.date=ch[0].date; }
+        else { card.date=carrier.date; card.id=String(carrier.id); }
+        headCards[String(carrier.id)]=card;
+        presentMembers.forEach(function(e2){
+          if(String(e2.id)!==String(carrier.id)) dropIds[String(e2.id)]=1;
+        });
+      });
+    });
+    if(Object.keys(headCards).length){
+      out=out.map(function(ev){ return (ev && headCards[String(ev.id)]) ? headCards[String(ev.id)] : ev; })
+             .filter(function(ev){ return ev && !dropIds[String(ev.id)]; });
+    }
+  }
+  return out;
 }
 /* KG-PERIOD-GROUP-END */
 function dayEventsOf(ev){
@@ -19603,6 +19733,7 @@ function dayEventsOf(ev){
     }
     var sout=seriesDayEvents(ev);
     if(!sout.length) sout=nmbTheaterDayEvents(ev);
+    if(!sout.length && typeof seriesSiblingDayEvents==="function") sout=seriesSiblingDayEvents(ev);
     ev._dayEvs=sout; ev._dayEvsMode=dkey; return ev._dayEvs;
   }
   var out=relatedEventsOf(ev).filter(function(e2){
@@ -19630,7 +19761,11 @@ function dayEventsOf(ev){
         });
         dayEventsOf._seriesIdx=sidx; dayEventsOf._seriesSrc=allEvents;
       }
+      var mergedIds=ev._seriesMergedIds? Object.create(null) : null;
+      if(mergedIds) ev._seriesMergedIds.forEach(function(x){ mergedIds[String(x)]=1; });
       var cand=(dayEventsOf._seriesIdx[sbk+"\u0001"+vk]||[]).filter(function(e2){
+        /* 「まとめる」で畳んだカードは初日の自分自身が1日目なので、除かず日別に含める（v1401） */
+        if(mergedIds) return (mergedIds[String(e2.id)]? true : String(e2.id)!==String(ev.id)) && e2.date>=ev.date && e2.date<=ev.dateEnd;
         return String(e2.id)!==String(ev.id) && e2.date>=ev.date && e2.date<=ev.dateEnd;
       });
       var candDates={}; cand.forEach(function(e2){ candDates[e2.date]=1; });
@@ -21514,8 +21649,7 @@ function kgPendLenientGone(p, src){
 function kgPendPrune(){
   var allPend=loadPendings();
   if(!allPend.length) return 0;
-  var src=lastSheetEvents||[];
-  if(src.length<=100) return 0;
+  var src=lastSheetEvents||[], shallow=src.length<=100;
   var now=Date.now(), remain=[], resolvedEntries=[], verdictChanged=false;
   allPend.forEach(function(p){
     if(!p || !p.ev || !p.ts || (now-p.ts)>PENDING_TTL_MS){
@@ -21525,6 +21659,7 @@ function kgPendPrune(){
     if(p.kind==="edit" && p.targetId && allPend.some(function(q){ return q!==p && q.kind==="edit" && String(q.targetId)===String(p.targetId) && (q.ts||0)>(p.ts||0); })){
       resolvedEntries.push({p:p,reason:"同じ公演への新しい修正に置き換えられました"}); return;
     }
+    if(shallow && !p.verifiedOnSheet){ remain.push(p); return; }
     var j=kgPendJudge(p, src);
     if(j.remove){ resolvedEntries.push({p:p,reason:j.resolvedReason||j.reason}); return; }
     /* 判定結果を項目へ刻んで同期する（2026-12-28）: 端末ごとに
@@ -23825,7 +23960,7 @@ function renderListPicker(){
    おすすめはスコア式で、適用先はホームの棚「あなたへのおすすめ」と
    並び替え「おすすめ順」だけ。一覧の並び順・絞り込みの初期値には干渉しない */
 var LS_PREFS="kg_trial_prefs_v1", LS_LEARN="kg_trial_learn_v1";
-function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", tlFollowSort:"date", tlAcctHead:true, psFeedCards:true, startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", periodStyle:"single", listStyle:"cards", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true, detailMapOff:false, detailMapProvider:"leaflet", mawariOff:false, periodDateRows:"legacy", detailTtOff:false, detailViewChipsOff:false, detailRelatedOff:false, wikiIndexOff:false, detailPerfOff:false, detailCalOff:false, detailCalMode:"show", ttBand:"accent", yearStyle:"seireki", tlPcStyle:"popup", editorPcStyle:"popup", pcOpenMode:"full", panelCount:2, panelLayout:"row", panelDetailOpen:"neighbor", panelDockWidth:55, gridColsPC:0, pcWinPip:"pip", phoneWinBoot:false, editorTtTools:false, editorGen:false, fabItems:{event:true,sched:true,prof:true}, theme:"auto", bright:100, detailLognoteOff:false, detailLognoteOpen:false, entityCardOff:false, liveUiOff:false, gcalOff:false, dirGroupOff:false, dirStyle:"standard", partStyle:"asis", skinId:"standard", skinByDevice:{phone:"",tablet:"",pc:""}, skinByDeviceAt:{phone:0,tablet:0,pc:0}, skinBySurface:{card:"",detail:"",timeline:"",myttplan:"",database:""}, skinBySurfaceAt:{card:0,detail:0,timeline:0,myttplan:0,database:0}, posterView:false, genreSummaryOff:false, periodCardOff:false, eventPageOff:false, detailDbOff:false, detailOpenMode:"modal", detailDisplayPattern:"legacy", lpSelectGenres:[], lpSelectCats:[], lpSelectFav:false, lpSelectOshi:false, lpSelectIds:[], lpTabsOff:false, lpPosterOff:false, detailDaySwitchModes:{}, listCalId:"", stab750:false, dbWikiStyle:"wiki", loadMode:"latest", loadCategory:"", loadPrefecture:""}; }
+function emptyPrefs(){ return {onboarded:false, cats:[], artists:[], prefs:[], areas:[], free:false, weekend:false, collab:false, dismissed:[], recoOff:false, featOff:false, tlMode:"slide", tlFollowSort:"date", tlAcctHead:true, psFeedCards:true, startView:"list", calMode:"month", weekStart:0, topBand:"both", weekShowAll:true, weekShowMine:true, weekCalId:"", svAuto:0, svStyle:"flow", tickerMode:"mix", svNews:true, svJihou:true, pushOn:false, pushTarget:"all", pushLead:60, pushDigest:false, pushDigestHour:8, myttViewDefault:"venue", myttSwitchStyle:"dropdown", periodStyle:"single", listStyle:"cards", myttTkMinDefault:null, myttMarginMin:null, myttNoticesOff:false, myttGuideOff:false, myttGapOff:false, myttCdOff:false, myttTkDefault:false, myttShareTk:false, myttAllVenuesOff:false, mpMergeFlow:false, myttSwipeJump:true, detailMapOff:false, detailMapProvider:"leaflet", mawariOff:false, periodDateRows:"legacy", detailTtOff:false, detailViewChipsOff:false, detailRelatedOff:false, wikiIndexOff:false, detailPerfOff:false, detailCalOff:false, detailCalMode:"show", ttBand:"accent", yearStyle:"seireki", tlPcStyle:"popup", editorPcStyle:"popup", pcOpenMode:"full", panelCount:2, panelLayout:"row", panelDetailOpen:"neighbor", panelDockWidth:55, gridColsPC:0, pcWinPip:"pip", phoneWinBoot:false, editorTtTools:false, editorGen:false, fabItems:{event:true,sched:true,prof:true}, theme:"auto", bright:100, detailLognoteOff:false, detailLognoteOpen:false, entityCardOff:false, liveUiOff:false, gcalOff:false, dirGroupOff:false, dirStyle:"standard", partStyle:"asis", catMainOff:false, catLpOff:false, kodBarOff:false, kodQuick:"", qrDesign:"", skinId:"standard", skinByDevice:{phone:"",tablet:"",pc:""}, skinByDeviceAt:{phone:0,tablet:0,pc:0}, skinBySurface:{card:"",detail:"",timeline:"",myttplan:"",database:""}, skinBySurfaceAt:{card:0,detail:0,timeline:0,myttplan:0,database:0}, posterView:false, genreSummaryOff:false, periodCardOff:false, eventPageOff:false, detailDbOff:false, detailOpenMode:"modal", detailDisplayPattern:"legacy", lpSelectGenres:[], lpSelectCats:[], lpSelectFav:false, lpSelectOshi:false, lpSelectIds:[], lpTabsOff:false, lpPosterOff:false, detailDaySwitchModes:{}, listCalId:"", stab750:false, dbWikiStyle:"wiki", loadMode:"latest", loadCategory:"", loadPrefecture:""}; }
 function normalizePrefs(o){
     if(o && typeof o==="object"){
       var p=emptyPrefs();
@@ -23855,7 +23990,7 @@ function normalizePrefs(o){
       /* 詳細表示と期間イベントの日付行（v688）: 許可リストに入れないと再読み込み・同期で消える（E-2の欠陥修正を含む） */
       p.detailMapOff=!!o.detailMapOff; p.detailMapProvider=["google","yahoo"].indexOf(o.detailMapProvider)>=0? o.detailMapProvider : "leaflet"; p.mawariOff=!!o.mawariOff;
       p.periodDateRows=["on","off"].indexOf(o.periodDateRows)>=0? o.periodDateRows : "legacy";
-      p.detailTtOff=!!o.detailTtOff; p.detailViewChipsOff=!!o.detailViewChipsOff; p.detailRelatedOff=!!o.detailRelatedOff; p.wikiIndexOff=!!o.wikiIndexOff; p.detailPerfOff=!!o.detailPerfOff; p.detailCalOff=!!o.detailCalOff; p.detailCalMode=["show","hideSwitch","hide"].indexOf(o.detailCalMode)>=0? o.detailCalMode : (p.detailCalOff? "hide":"show"); p.detailLognoteOff=!!o.detailLognoteOff; p.detailLognoteOpen=!!o.detailLognoteOpen; p.entityCardOff=!!o.entityCardOff; p.liveUiOff=!!o.liveUiOff; p.gcalOff=!!o.gcalOff; p.dirGroupOff=!!o.dirGroupOff; p.dirStyle=o.dirStyle==="sign"?"sign":"standard"; p.skinId=(typeof o.skinId==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(o.skinId))? o.skinId : "standard"; p.skinByDevice={phone:"",tablet:"",pc:""}; p.skinByDeviceAt={phone:0,tablet:0,pc:0}; if(o.skinByDevice && typeof o.skinByDevice==="object"){ ["phone","tablet","pc"].forEach(function(dk){ var dv=o.skinByDevice[dk]; if(typeof dv==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(dv)) p.skinByDevice[dk]=dv; var da=(o.skinByDeviceAt && typeof o.skinByDeviceAt==="object")? Number(o.skinByDeviceAt[dk]) : 0; if(isFinite(da) && da>0) p.skinByDeviceAt[dk]=da; }); } p.skinBySurface={card:"",detail:"",timeline:"",myttplan:"",database:""}; p.skinBySurfaceAt={card:0,detail:0,timeline:0,myttplan:0,database:0}; if(o.skinBySurface && typeof o.skinBySurface==="object"){ ["card","detail","timeline","myttplan","database"].forEach(function(gk){ var gv=o.skinBySurface[gk]; if(typeof gv==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(gv)) p.skinBySurface[gk]=gv; var ga=(o.skinBySurfaceAt && typeof o.skinBySurfaceAt==="object")? Number(o.skinBySurfaceAt[gk]) : 0; if(isFinite(ga) && ga>0) p.skinBySurfaceAt[gk]=ga; }); } p.posterView=!!o.posterView; p.genreSummaryOff=!!o.genreSummaryOff; p.periodCardOff=!!o.periodCardOff; p.eventPageOff=!!o.eventPageOff; p.detailDbOff=!!o.detailDbOff; p.detailOpenMode=o.detailOpenMode==="page"? "page":"modal"; p.detailDisplayPattern=["legacy","all","select"].indexOf(o.detailDisplayPattern)>=0? o.detailDisplayPattern : (o.detailOpenMode==="page"? "all":"legacy"); p.lpSelectGenres=Array.isArray(o.lpSelectGenres)? o.lpSelectGenres.filter(function(x){ return ["stage","comedy","nmb48"].indexOf(x)>=0; }) : []; p.lpSelectCats=Array.isArray(o.lpSelectCats)? o.lpSelectCats.map(String).slice(0,40) : []; p.lpSelectFav=!!o.lpSelectFav; p.lpSelectOshi=!!o.lpSelectOshi; p.lpSelectIds=Array.isArray(o.lpSelectIds)? o.lpSelectIds.map(String).slice(0,500) : []; p.lpTabsOff=!!o.lpTabsOff; p.lpPosterOff=!!o.lpPosterOff; p.partStyle=["merge","split"].indexOf(o.partStyle)>=0? o.partStyle : "asis"; p.ttBand=["accent","red","blue","green","purple","gray","dark"].indexOf(o.ttBand)>=0? o.ttBand:"accent"; p.yearStyle=o.yearStyle==="reiwa"? "reiwa":"seireki"; p.tlPcStyle=(o.tlPcStyle==="full")? "full":"popup"; /* v1129: "window" は廃止しポップアップへ寄せる */ p.editorPcStyle=(o.editorPcStyle==="full")? "full":"popup"; p.pcOpenMode=["window","panel","full"].indexOf(o.pcOpenMode)>=0? o.pcOpenMode : (((o.tlPcStyle==="full")||(o.editorPcStyle==="full"))? "full":"window"); p.panelCount=[1,2,3,4].indexOf(o.panelCount)>=0? o.panelCount:2; p.panelDetailOpen=["same","fixed"].indexOf(o.panelDetailOpen)>=0? o.panelDetailOpen:"neighbor"; p.panelLayout=["row","column","grid"].indexOf(o.panelLayout)>=0? o.panelLayout:"row"; p.panelDockWidth=[40,55,70].indexOf(o.panelDockWidth)>=0? o.panelDockWidth:55; p.gridColsPC=[0,1,2,3,4,5,6].indexOf(o.gridColsPC)>=0? o.gridColsPC:0; p.pcWinPip=(o.pcWinPip==="plain")? "plain":"pip"; p.phoneWinBoot=!!o.phoneWinBoot; p.editorTtTools=!!o.editorTtTools; p.editorGen=!!o.editorGen; p.fabItems=(o.fabItems&&typeof o.fabItems==="object")?o.fabItems:{event:true,sched:true,prof:true}; p.theme=(["light","dark"].indexOf(o.theme)>=0)? o.theme:"auto"; p.bright=([70,85,100,115].indexOf(o.bright)>=0)? o.bright:100;
+      p.detailTtOff=!!o.detailTtOff; p.detailViewChipsOff=!!o.detailViewChipsOff; p.detailRelatedOff=!!o.detailRelatedOff; p.wikiIndexOff=!!o.wikiIndexOff; p.detailPerfOff=!!o.detailPerfOff; p.detailCalOff=!!o.detailCalOff; p.detailCalMode=["show","hideSwitch","hide"].indexOf(o.detailCalMode)>=0? o.detailCalMode : (p.detailCalOff? "hide":"show"); p.detailLognoteOff=!!o.detailLognoteOff; p.detailLognoteOpen=!!o.detailLognoteOpen; p.entityCardOff=!!o.entityCardOff; p.liveUiOff=!!o.liveUiOff; p.gcalOff=!!o.gcalOff; p.dirGroupOff=!!o.dirGroupOff; p.dirStyle=o.dirStyle==="sign"?"sign":"standard"; p.skinId=(typeof o.skinId==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(o.skinId))? o.skinId : "standard"; p.skinByDevice={phone:"",tablet:"",pc:""}; p.skinByDeviceAt={phone:0,tablet:0,pc:0}; if(o.skinByDevice && typeof o.skinByDevice==="object"){ ["phone","tablet","pc"].forEach(function(dk){ var dv=o.skinByDevice[dk]; if(typeof dv==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(dv)) p.skinByDevice[dk]=dv; var da=(o.skinByDeviceAt && typeof o.skinByDeviceAt==="object")? Number(o.skinByDeviceAt[dk]) : 0; if(isFinite(da) && da>0) p.skinByDeviceAt[dk]=da; }); } p.skinBySurface={card:"",detail:"",timeline:"",myttplan:"",database:""}; p.skinBySurfaceAt={card:0,detail:0,timeline:0,myttplan:0,database:0}; if(o.skinBySurface && typeof o.skinBySurface==="object"){ ["card","detail","timeline","myttplan","database"].forEach(function(gk){ var gv=o.skinBySurface[gk]; if(typeof gv==="string" && /^[a-zA-Z0-9:_-]{1,64}$/.test(gv)) p.skinBySurface[gk]=gv; var ga=(o.skinBySurfaceAt && typeof o.skinBySurfaceAt==="object")? Number(o.skinBySurfaceAt[gk]) : 0; if(isFinite(ga) && ga>0) p.skinBySurfaceAt[gk]=ga; }); } p.posterView=!!o.posterView; p.genreSummaryOff=!!o.genreSummaryOff; p.periodCardOff=!!o.periodCardOff; p.eventPageOff=!!o.eventPageOff; p.detailDbOff=!!o.detailDbOff; p.detailOpenMode=o.detailOpenMode==="page"? "page":"modal"; p.detailDisplayPattern=["legacy","all","select"].indexOf(o.detailDisplayPattern)>=0? o.detailDisplayPattern : (o.detailOpenMode==="page"? "all":"legacy"); p.lpSelectGenres=Array.isArray(o.lpSelectGenres)? o.lpSelectGenres.filter(function(x){ return ["stage","comedy","nmb48"].indexOf(x)>=0; }) : []; p.lpSelectCats=Array.isArray(o.lpSelectCats)? o.lpSelectCats.map(String).slice(0,40) : []; p.lpSelectFav=!!o.lpSelectFav; p.lpSelectOshi=!!o.lpSelectOshi; p.lpSelectIds=Array.isArray(o.lpSelectIds)? o.lpSelectIds.map(String).slice(0,500) : []; p.lpTabsOff=!!o.lpTabsOff; p.lpPosterOff=!!o.lpPosterOff; p.partStyle=["merge","split"].indexOf(o.partStyle)>=0? o.partStyle : "asis"; p.catMainOff=!!o.catMainOff; p.catLpOff=!!o.catLpOff; p.kodBarOff=!!o.kodBarOff; p.kodQuick=(typeof o.kodQuick==="string" && typeof KG_KODAWARI_LABELS!=="undefined" && KG_KODAWARI_LABELS[o.kodQuick])? o.kodQuick : ""; p.qrDesign=(typeof o.qrDesign==="string" && ["phone","stub","wallet","paper","poster","festival","boarding","simple"].indexOf(o.qrDesign)>=0)? o.qrDesign : ""; p.ttBand=["accent","red","blue","green","purple","gray","dark"].indexOf(o.ttBand)>=0? o.ttBand:"accent"; p.yearStyle=o.yearStyle==="reiwa"? "reiwa":"seireki"; p.tlPcStyle=(o.tlPcStyle==="full")? "full":"popup"; /* v1129: "window" は廃止しポップアップへ寄せる */ p.editorPcStyle=(o.editorPcStyle==="full")? "full":"popup"; p.pcOpenMode=["window","panel","full"].indexOf(o.pcOpenMode)>=0? o.pcOpenMode : (((o.tlPcStyle==="full")||(o.editorPcStyle==="full"))? "full":"window"); p.panelCount=[1,2,3,4].indexOf(o.panelCount)>=0? o.panelCount:2; p.panelDetailOpen=["same","fixed"].indexOf(o.panelDetailOpen)>=0? o.panelDetailOpen:"neighbor"; p.panelLayout=["row","column","grid"].indexOf(o.panelLayout)>=0? o.panelLayout:"row"; p.panelDockWidth=[40,55,70].indexOf(o.panelDockWidth)>=0? o.panelDockWidth:55; p.gridColsPC=[0,1,2,3,4,5,6].indexOf(o.gridColsPC)>=0? o.gridColsPC:0; p.pcWinPip=(o.pcWinPip==="plain")? "plain":"pip"; p.phoneWinBoot=!!o.phoneWinBoot; p.editorTtTools=!!o.editorTtTools; p.editorGen=!!o.editorGen; p.fabItems=(o.fabItems&&typeof o.fabItems==="object")?o.fabItems:{event:true,sched:true,prof:true}; p.theme=(["light","dark"].indexOf(o.theme)>=0)? o.theme:"auto"; p.bright=([70,85,100,115].indexOf(o.bright)>=0)? o.bright:100;
       p.detailDaySwitchModes={}; if(o.detailDaySwitchModes && typeof o.detailDaySwitchModes==="object"){ Object.keys(o.detailDaySwitchModes).slice(0,100).forEach(function(k){ var v=o.detailDaySwitchModes[k]; if(v==="split"||v==="single") p.detailDaySwitchModes[String(k)]=v; }); }
       p.listCalId=typeof o.listCalId==="string"? o.listCalId : "";
       p.stab750=!!o.stab750;
@@ -26597,6 +26732,18 @@ function kgPendPull(){
         if(fresh.length) kgPendResolvedAdd(fresh.map(function(p){ return {p:p,reason:"他端末で反映確認済み（同期で解決）"}; }));
       }
       var seen={}, merged=[];
+      /* シート確認済みは墓標を付けて落とす（2026-12-31）: 墓標なしで
+         落とすと、未確認のまま保持する他端末が次回pushで復活させ、
+         端末間で消えては戻るを繰り返して仮表示が残り続けた */
+      var verDel=[];
+      local.concat(remote).forEach(function(p){
+        if(p && p.ts && p.verifiedOnSheet){
+          [kgPendKey(p), p.ts+"|"+(p.kind||"")+"|"+(p.targetId||"")+"|"+((p.ev||{}).title||"")].forEach(function(k){
+            if(k && !delKeys[k]){ delKeys[k]=1; verDel.push({k:k,at:Date.now()}); }
+          });
+        }
+      });
+      if(verDel.length) del=kgPendDeletedSave(del.concat(verDel));
       local.concat(remote).forEach(function(p){
         if(!p || !p.ts) return;
         /* 他端末でシート確認済みになった分は、墓標が届く前でも残さない */
@@ -29204,7 +29351,7 @@ function applyDataInner(events, cachedSavedAt, cachedSlim, cachedLite){
       /* 中身と関門状態（tlGate/detailsState）の署名。関門が loading→ok に
          変わった時（items が0件のままや同件数のまま完了した時）も必ず
          再描画させ、「出演者情報を読み込み中です」で固まる不具合を断つ（v1395） */
-      var tlSig=kgTlSig_();
+      var tlSig=tlItemsSig();
       var tlSigSame=(typeof tlState._sig==="string" && tlSig===tlState._sig);
       /* プロフィールを開いている間は、裏のタイムラインを描き直さない
          （スライドの再表示アニメーションが透けて画面の揺れに見えるため、v722）。
@@ -29692,9 +29839,17 @@ function resyncLocalState(){
   try{ follows=loadFollows(); }catch(e){}
   try{ var _sw=JSON.parse(localStorage.getItem(LS_WORDS)||"[]"); savedWords=(Array.isArray(_sw)? _sw.filter(function(x){ return x && x.w; }).map(function(x){ return {w:String(x.w), on:x.on!==false}; }) : []); kgSavedWordNormCache={key:null,norms:[]}; }catch(e){}
   try{ var _mc=JSON.parse(localStorage.getItem(LS_MYCALS)||"[]"); myCalendars=(Array.isArray(_mc)? _mc.filter(function(c){ return c && c.id && c.name; }) : []); }catch(e){}
+  /* 定義の差し替えはカレンダー走査キャッシュのキーにも効かせる（同じ件数で
+     中身だけ違う定義が同期で来ても古い集計を使わない） */
+  try{ kgMyCalGen++; }catch(e){}
   myLists=loadMyLists();
   prefs=loadPrefs(); prefsBase=prefsClone(prefs); learn=loadLearn();
   try{ showEnded=localStorage.getItem("kg_trial_show_ended")==="1"; }catch(e){}
+  /* フォロー/マイタブ定義がデータより後に同期・ミラー復元で来た場合、
+     開いているタイムラインをその定義で組み直す（2026-12-30）。
+     軽量版の会場フォロー補完も、定義が来てから取り直せるようにする */
+  try{ if(typeof tlRefreshIfOpen==="function") tlRefreshIfOpen(); }catch(e){}
+  try{ if(typeof kgLiteFollowSupplement==="function") kgLiteFollowSupplement(); }catch(e){}
 }
 /* 鮮度判定（2026-12-28 キャッシュ総合対策）: 端末時計が進んでいる・
    時刻がずれた端末では、保存時刻が未来になり「まだ新しい」と判定して
@@ -29736,6 +29891,7 @@ function load(force){
   cacheP.then(function(cached){
     if(cached && cached.events && cached.events.length){
       detailsState = cached.lite ? "pending" : "merged";
+      if(detailsState==="pending" && typeof kgDetailsWatchArm==="function") kgDetailsWatchArm();
       kgStageState.complete=!cached.lite && !cached.slim;
       kgStageState.upcomingReady=!cached.lite;
       try{ applyData(cached.events, cached.savedAt, cached.slim, cached.lite); }
@@ -29780,6 +29936,7 @@ function load(force){
       var slimSnap=slimSnapshotRead();
       if(slimSnap){
         detailsState="pending";
+        if(typeof kgDetailsWatchArm==="function") kgDetailsWatchArm();
         try{ applyData(slimSnap.events, slimSnap.savedAt, true, true); }
         catch(e){ startNetworkLoad(false); return; }
         window.kgIdle(function(){ startNetworkLoad(true); },700,{key:"data-refresh",priority:20,maxWait:1800});
@@ -29966,6 +30123,7 @@ function shardFastPath(done){
     function applyLite(){
       if(!liteAll.length){ fin(); return; }
       detailsState="pending";
+      if(typeof kgDetailsWatchArm==="function") kgDetailsWatchArm();
       if(!applyDataSafe(liteAll)){ fin(); return; }
       var di=0;
       (function fetchDet(){
@@ -30363,7 +30521,7 @@ function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
   function applyUnion(){
     try{
       var union=kgStageUnion();
-      if(!union.length) return false;
+      if(!union.length){ try{ if(typeof kgDetailsWatchArm==="function") kgDetailsWatchArm(); }catch(e0){} return false; }
       /* 範囲を絞った方式では、選んだ範囲の段階と詳細がそろった時点で
          詳細結合済み（merged）として扱う。さらに全件方式でも Stage1+Stage2
          （今後3ヶ月分の詳細結合）が揃った時点で upcomingReady=true を立て、
@@ -30372,6 +30530,7 @@ function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
       var upDone = !!(kgStageState.done[1] && kgStageState.done[2]);
       kgStageState.upcomingReady = !!(kgStageState.complete || scopeDone || upDone || wasMerged);
       detailsState = (kgStageState.complete || scopeDone || wasMerged) ? "merged" : "pending";
+      try{ if(typeof kgDetailsWatchArm==="function") kgDetailsWatchArm(); }catch(e0){}
       try{
         if(kgLiteSupp && kgLiteSupp.length){
           var seen={}; union.forEach(function(ev){ if(ev&&ev.id!=null) seen[String(ev.id)]=1; });
@@ -30380,7 +30539,13 @@ function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
         }
       }catch(e2){}
       return applyDataSafe(union);
-    }catch(e){ return false; }
+    }catch(e){
+      /* 詳細結合の例外が繰り返し続く端末では、indefinite pending のまま止まらず
+         何度目かの失敗で failed（再取得可）へ落とし、watchdog にも通知する */
+      try{ window.__kgApplyUnionErr=(window.__kgApplyUnionErr||0)+1;
+        if(window.__kgApplyUnionErr>=3){ detailsState="failed"; if(typeof kgDetailsWatchArm==="function") kgDetailsWatchArm(); } }catch(e2){}
+      return false;
+    }
   }
   function stageDone(st){
     kgStageState.done[st]=true; delete kgStageState.failed[st];
@@ -30510,12 +30675,18 @@ function kgStageLoad(background,gen,stale,finishFail,fallbackFull,clearTimers){
     if(scopedLoad && wantStages.every(function(st){ return kgStageState.done[st]; })){
       kgStageState.scoped=true;
       applyUnion();
+      /* 範囲付き取得が段階をそろえた時点で、詳細も結合済みとして確定する。
+         union が空（この範囲の公演が0件）でも pending のまま残さない */
+      try{ if(typeof detailsState!=="undefined" && (detailsState==="pending"||detailsState==="none")) detailsState="merged"; }catch(e0){}
       kgDataStatus("（読み込み方式："+kgStageState.scopeLabel+"）");
       kgLoadDone();
       return;
     }
     var plausible=!baseCount || unionLen>=Math.floor(baseCount*0.6);
     if(kgStageState.complete && plausible){
+      /* 全段階が完了しているのに union が空（実質0件のシート）でも
+         pending を残さない。取得しきったのだから merged で確定する */
+      try{ if(typeof detailsState!=="undefined" && (detailsState==="pending"||detailsState==="none")) detailsState="merged"; }catch(e0){}
       kgDataStatus("");
       kgLoadDone();
       try{
@@ -30668,9 +30839,10 @@ function startNetworkLoadInner(background){
   var hint2=setTimeout(function(){ if(els.loadHint) els.loadHint.textContent="通信が混み合っているようです。別の方法でも取得を試しています。"; }, 16000);
   function clearTimers(){ clearTimeout(hint1); clearTimeout(hint2); }
   function finishFail(err){
-    if(detailsState==="pending" || detailsState==="none"){
-      detailsState = (typeof kgStageState!=="undefined" && kgStageState && kgStageState.upcomingReady) ? "merged" : "failed";
-    }
+    try{
+      var failedReady = typeof kgStageState!=="undefined" && kgStageState && kgStageState.upcomingReady;
+      if(typeof detailsState!=="undefined" && (detailsState==="pending"||detailsState==="none")) detailsState = failedReady ? "merged" : "failed";
+    }catch(e0){}
     kgLoadDone();
     clearTimers();
     var kgRetryScheduled=kgScheduleLoadRetry(background);
@@ -30717,6 +30889,7 @@ function startNetworkLoadInner(background){
       if(!kgPlausibleCount(liteEvents.length)){ fallbackFull(new Error("一覧の件数が異常に少ないため、全件で再取得します"), sources[0].full); return; }
       if(!background){
         detailsState="pending";
+        if(typeof kgDetailsWatchArm==="function") kgDetailsWatchArm();
         clearTimers();
         if(!applyDataSafe(liteEvents)){ fallbackFull(new Error("一覧の表示に失敗しました"), sources[0].full); return; }
         try{ if(__perfLoadT&&window.__kgPerfNote) window.__kgPerfNote(background?'dataLiteBg':'dataLite',performance.now()-__perfLoadT); }catch(e){}
@@ -36113,7 +36286,11 @@ function setDaySwitchResultsHTML(){
   var q=calMgrNorm(setDaySwitchQuery||"");
   if(!q) return '<p style="font-size:12px;color:var(--muted);margin:6px 0 0">複数日開催の公演から探せます。指定しなければ今まで通り（データの形で自動）です。</p>';
   var modes=(prefs.detailDaySwitchModes||{});
-  var hits=(typeof allEvents!=="undefined"? allEvents : []).filter(function(ev){ return ev.dateEnd && ev.dateEnd>ev.date && calMgrNorm((ev.title||"")+" "+(ev.venue||"")).indexOf(q)>=0; });
+  var hits=(typeof allEvents!=="undefined"? allEvents : []).filter(function(ev){
+    var period=ev.dateEnd && ev.dateEnd>ev.date;
+    if(!period && typeof kgSeriesSiblings==="function") period=kgSeriesSiblings(ev).length>=2;
+    return period && calMgrNorm((ev.title||"")+" "+(ev.venue||"")).indexOf(q)>=0;
+  });
   hits.sort(function(a,b){ return a.date<b.date? -1 : a.date>b.date? 1 : 0; });
   if(!hits.length) return '<p style="font-size:12px;color:var(--muted);margin:6px 0 0">合う公演が見つかりませんでした。</p>';
   return hits.slice(0,30).map(function(ev){
@@ -36326,7 +36503,7 @@ function renderSettings(){
     h+='<button type="button" class="set-row" data-set-daterows="'+o[0]+'"><span>日付行の扱い：'+o[1]+'<span class="set-sub">'+o[2]+'</span></span>'+((prefs.periodDateRows||"legacy")===o[0]?'<span class="set-state on">選択中</span>':"")+'</button>';
   });
   h+='<div class="set-row" style="cursor:default"><span>日程の切り替え（イベントごと）<span class="set-sub">指定しなければ今まで通り（日ごとの内訳がある公演は自動で切り替えが出ます）。公演ごとに「日にちで分ける」「1つにまとめる」も選べます</span></span><span class="set-state'+(Object.keys(prefs.detailDaySwitchModes||{}).length? " on":"")+'">'+Object.keys(prefs.detailDaySwitchModes||{}).length+'件</span></div>';
-  h+='<div style="padding:2px 2px 8px"><input type="search" id="setDaySwitchSearch" placeholder="イベント名・会場で探して指定" value="'+esc(setDaySwitchQuery)+'" style="width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--ink);font-size:14px"><div id="setDaySwitchResults">'+setDaySwitchResultsHTML()+'</div><div id="setDaySwitchSelected">'+setDaySwitchSelectedHTML()+'</div></div>';
+  h+='<div style="padding:2px 2px 8px"><input type="search" id="setDaySwitchSearch" placeholder="イベント名・会場で探して指定（複数日開催・連日同名の公演）" value="'+esc(setDaySwitchQuery)+'" style="width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--ink);font-size:14px"><div id="setDaySwitchResults">'+setDaySwitchResultsHTML()+'</div><div id="setDaySwitchSelected">'+setDaySwitchSelectedHTML()+'</div></div>';
   h+=goRow("navedit", "上部タブの編集", "トップ・イベントは固定。その他のタブの並び替えと表示・非表示");
   h+=goRow("bnavedit", "下部ナビの編集", "トップ・使い方・設定は固定。真ん中のボタンは置き換え・並び替え・非表示ができます");
   h+=togRow("ended", "終了したイベントも表示", "一覧に終了済みのイベントも含めます", !!showEnded);
@@ -39219,7 +39396,7 @@ function tlGate(){
   if(detailsState==="failed" && !kgDetailsReady(needPast)) return "failed";
   return null;
 }
-function kgTlSig_(){
+function tlItemsSig(){
   var itemSig="";
   try{ itemSig=(tlState.items||[]).map(function(x){ return String(x.id)+":"+kgEvSig(x); }).join("|"); }catch(e){}
   return [tlGate()||"ok", typeof detailsState!=="undefined"?detailsState:"", (typeof kgStageState!=="undefined"&&kgStageState&&kgStageState.upcomingReady)?1:0,
@@ -39230,9 +39407,9 @@ function tlStateBlock(kind){
   if(kind==="dataloading" || (kind==="empty" && typeof allEvents!=="undefined" && !allEvents.length)) return '<div class="tl-state"><h3>タイムラインを読み込み中です</h3><p>イベントデータが届くと、ここにそのまま表示されます。</p></div>';
   if(kind==="loading"){
     var stNote=(typeof kgStageStatusText==="function" && typeof kgStageState!=="undefined" && kgStageState && !kgStageState.complete)? "（"+esc(kgStageStatusText())+"）" : "";
-    return '<div class="tl-state"><h3>出演者情報を読み込み中です</h3><p>読み込みが終わると、フォロー中のイベントがここに自動で表示されます。'+stNote+'</p><button type="button" class="tl-again" data-tl-reload="1" style="margin-top:12px">再取得する</button></div>';
+    return '<div class="tl-state"><h3>出演者情報を読み込み中です</h3><p>読み込みが終わると、フォロー中のイベントがここに自動で表示されます。'+stNote+'</p><button type="button" class="tl-again" data-tl-retry="1">今すぐ再取得</button></div>';
   }
-  if(kind==="failed") return '<div class="tl-state"><h3>出演者情報を読み込めませんでした</h3><p>通信の状態を確認してください。自動でもう一度取得しています。フォローや推しの登録自体は消えていません。</p><button type="button" class="tl-again" data-tl-reload="1" style="margin-top:12px">もう一度読み込む</button></div>';
+  if(kind==="failed") return '<div class="tl-state"><h3>出演者情報を読み込めませんでした</h3><p>通信の状態を確認してください。自動でもう一度取得しています。フォローや推しの登録自体は消えていません。</p><button type="button" class="tl-again" data-tl-retry="1">今すぐ再取得</button></div>';
   if(tlScopePreset==="follow"){
     var fc=favPerfs.size+follows.venues.length+follows.organizers.length+savedWords.length;
     if(!fc) return '<div class="tl-state"><h3>フォロー中のイベントはまだありません</h3><p>出演者・会場・主催者をフォローすると、その公演がここに流れてきます。</p></div>';
@@ -39245,6 +39422,66 @@ function tlStateBlock(kind){
     return '<div class="tl-state"><h3>フォロー中のイベントはまだありません</h3><p>フォローした相手の開催予定のイベントは、まだ掲載されていません。新しい公演が載ると、ここに流れてきます。</p></div>';
   }
   return '<div class="tl-state"><h3>この範囲のイベントはまだありません</h3><p>範囲を切り替えるか、印を付けたイベントが増えると、ここに表示されます。</p></div>';
+}
+/* 「出演者情報を読み込み中です」「読み込めませんでした」表示の直押し再取得（2026-12-30）。
+   これまでは自動再試行を待つだけで、詰まった端末では手が無かった。
+   本体の「再読み込み」ボタンと同じ経路（load(true) 呼び出し）で取り直す。
+   タイムラインの story 面は pointerup で左右タップ判定→再描画するため、
+   通常の click 委譲では「指を離した時点でボタンごと描き直され」click が
+   document へ届かない。そこで capture の pointerup で先に受け取り、
+   タップとしての左右送りに食われないようにする。キーボード操作は
+   click で受ける（pointerup 直後の click は二重起動防止で無視する） */
+if(typeof window!=="undefined" && !window.__kgTlRetryBound){
+  window.__kgTlRetryBound=1;
+  var kgTlRetryFire=function(e){
+    var b=e.target && e.target.closest ? e.target.closest("[data-tl-retry]") : null;
+    if(!b) return false;
+    try{ e.preventDefault(); }catch(e0){}
+    try{ if(e.stopImmediatePropagation) e.stopImmediatePropagation(); else e.stopPropagation(); }catch(e0b){}
+    try{ if(b.disabled) return true; b.disabled=true; b.textContent="再取得中…"; }catch(e1){}
+    try{ if(typeof load==="function") load(true); else if(typeof startNetworkLoad==="function") startNetworkLoad(true); }catch(e2){}
+    try{ if(typeof toast==="function") toast("読み込みを取り直しています"); }catch(e3){}
+    setTimeout(function(){ try{ b.disabled=false; b.textContent="今すぐ再取得"; }catch(e4){} },8000);
+    return true;
+  };
+  document.addEventListener("pointerup",function(e){ try{ if(kgTlRetryFire(e)) window.__kgTlRetryAt=Date.now(); }catch(e0){} }, true);
+  document.addEventListener("click",function(e){
+    try{ if(window.__kgTlRetryAt && Date.now()-window.__kgTlRetryAt<600){ if(e.target && e.target.closest && e.target.closest("[data-tl-retry]")) e.preventDefault(); return; } kgTlRetryFire(e); }catch(e0){}
+  }, true);
+}
+/* タイムラインと各面が「出演者情報を読み込み中です」のまま止まり続けないための
+   上限監視（2026-12-30 Kota報告対策）。detailsState が pending/none のまま進まない
+   端末では、これまでスピナーが永遠に出て手が無かった。
+   - 取得中（kgLoadBusy・進行中かつ過負荷でない）は 60 秒ごとに様子を見て延長する
+     （stage の 120 秒監視・再試行・finishAll の全件退避が最後まで取得の面倒を見る）
+   - 落ち着いているのに pending のままなら、読み込めた範囲で確定して表示する。
+     events が空なら failed にして「再読み込み」を出す（無限スピナーを残さない） */
+var KG_DETAILS_WATCHDOG_MS=60000;
+var kgDetailsWatchdog=null;
+function kgDetailsWatchArm(){
+  try{
+    if(kgDetailsWatchdog){ clearTimeout(kgDetailsWatchdog); kgDetailsWatchdog=null; }
+    if(typeof detailsState==="undefined") return;
+    if(detailsState!=="pending" && detailsState!=="none") return;
+    kgDetailsWatchdog=setTimeout(kgDetailsWatchFire, KG_DETAILS_WATCHDOG_MS);
+  }catch(e){}
+}
+function kgDetailsWatchFire(){
+  try{
+    kgDetailsWatchdog=null;
+    if(typeof detailsState==="undefined") return;
+    if(detailsState!=="pending" && detailsState!=="none") return;
+    /* 取得中なら延長（3 分の開始から進まない場合のみ強制確定へ落とす） */
+    if(typeof kgLoadBusy!=="undefined" && kgLoadBusy && (Date.now()-(kgLoadBusySince||0))<180000){ kgDetailsWatchArm(); return; }
+    var toMerged = !!(typeof allEvents!=="undefined" && allEvents && allEvents.length);
+    detailsState = toMerged ? "merged" : "failed";
+    try{ if(typeof kgStageState==="object" && kgStageState){ kgStageState.scoped=true; if(toMerged) kgStageState.complete=true; } }catch(e1){}
+    try{ if(typeof render==="function") render(); }catch(e2){}
+    try{ if(typeof tlRefreshIfOpen==="function") tlRefreshIfOpen(); }catch(e3){}
+    try{ if(typeof toast==="function") toast(toMerged
+      ? "出演者情報の読み込みが完了しませんでした。読み込めた範囲で表示します"
+      : "出演者情報を読み込めませんでした。「再読み込み」でもう一度お試しください"); }catch(e4){}
+  }catch(e){}
 }
 function buildTimelineItems(){
   if(tlQuery || tlExactTarget){
@@ -39268,6 +39505,8 @@ function buildTimelineItems(){
       tlSearchTotal=hits.length;
     }
     query=sQ; exactTarget=sE; view=sV; endedRescue=sR;
+    hits=kgApplyDisplayGrouping(hits);
+    tlSearchTotal=hits.length;
     tlApplySort(hits);
     return hits.slice(0,120);
   }
@@ -39301,17 +39540,19 @@ function buildTimelineItemsRaw(){
   /* マイカレンダーのタブ（v249）: カレンダーと同じ判定（calCustomKinds）で流す */
   if(tlCalId){
     var tc=null; myCalendars.forEach(function(c){ if(c.id===tlCalId) tc=c; });
-    if(tc){ up=up.filter(function(ev){ return calKindsCached(ev, tc).length>0; }); tlApplySort(up); return tlGroupItems(up).slice(0,60); }
+    if(tc){ up=up.filter(function(ev){ return calKindsCached(ev, tc).length>0; }); up=kgApplyDisplayGrouping(up); tlApplySort(up); return tlGroupItems(up).slice(0,60); }
   }
   /* 推し1組の範囲（v109）: その推しが出るイベントだけを日付順に流す */
   if(tlScopeArtist){
     up=up.filter(function(ev){ return oshiFocusHit(ev, tlScopeArtist); });
+    up=kgApplyDisplayGrouping(up);
     tlApplySort(up);
     return tlGroupItems(up).slice(0,60);
   }
   /* 推しが出る／回しプランの範囲（v109） */
   if(tlScopePreset==="oshi"){
     up=up.filter(function(ev){ return hasOshi(ev); });
+    up=kgApplyDisplayGrouping(up);
     tlApplySort(up);
     return tlGroupItems(up).slice(0,60);
   }
@@ -39319,8 +39560,9 @@ function buildTimelineItemsRaw(){
     var slots=buildPlanSlots(), ord={};
     slots.forEach(function(s){ var k=String(s.id); var tm=/(\d{1,2}):(\d{2})/.exec(s.time||""); var key=s.date+"_"+(tm? (+tm[1])*60+(+tm[2]) : 9999); if(!(k in ord) || key<ord[k]) ord[k]=key; });
     up=up.filter(function(ev){ return String(ev.id) in ord; });
+    up=kgApplyDisplayGrouping(up);
     if(prefs.tlFollowSort==="new"){ up.sort(function(a,b){ return tlIdNum(b)-tlIdNum(a); }); }
-    else up.sort(function(a,b){ var ka=ord[String(a.id)], kb=ord[String(b.id)]; return ka<kb? -1 : (ka>kb? 1 : tlByDate(a,b)); });
+    else up.sort(function(a,b){ var ka=ord[String(a.id)]||((a.date||"")+"_9999"), kb=ord[String(b.id)]||((b.date||"")+"_9999"); return ka<kb? -1 : (ka>kb? 1 : tlByDate(a,b)); });
     return tlGroupItems(up).slice(0,60);
   }
   /* 固定スコープ（お気に入り・行きたい・気になる・フォロー中）もタイムラインに流せる（v80/v81） */
@@ -39337,6 +39579,7 @@ function buildTimelineItemsRaw(){
      通常の優先バケツ方式だと推し出演が枠を埋め、フォロー会場・主催の
      イベントが60件枠の外に押し出されるため、この範囲だけ日付順にする */
   if(tlScopePreset==="follow"){
+    up=kgApplyDisplayGrouping(up);
     if(prefs.tlFollowSort==="new") up.sort(function(a,b){ return tlIdNum(b)-tlIdNum(a); });
     else up.sort(tlByDate);
     return tlGroupItems(up).slice(0,60);
@@ -39345,6 +39588,7 @@ function buildTimelineItemsRaw(){
      以前は お気に入り→推し→おすすめ の優先バケツ混ぜ順で、「日時順」と
      言える並びではなかった（Kota指摘）。日時順=開催日時そのまま、
      新着順=採番（登録順）の新しい順。反映待ちは新着順で先頭（tlIdNum） */
+  up=kgApplyDisplayGrouping(up);
   tlApplySort(up);
   return tlGroupItems(up).slice(0,60);
 }
@@ -39984,7 +40228,7 @@ function tlRefreshIfOpen(){
     /* フィード表示のスクロール位置を保つ（tlRenderFeed は先頭へ戻すため、
        段階読み込みの到着で見ていた場所が飛んでいた） */
     var tlFeedEl=tlEl("tlFeed"); var tlFeedSt=(tlFeedEl && prefs.tlMode==="feed")? tlFeedEl.scrollTop : 0;
-    renderTlScope(); var tlCurId2=(tlState.items[tlState.idx]||{}).id; tlState.items=buildTimelineItems(); tlState._srcLen=(typeof allEvents!=="undefined")?allEvents.length:0; try{ tlState._sig=kgTlSig_(); }catch(e){} tlState.idx=0; if(tlCurId2!=null){ var tlNi2=tlState.items.findIndex(function(x){ return String(x.id)===String(tlCurId2); }); if(tlNi2>=0) tlState.idx=tlNi2; } tlBuildTicker(); tlApplyMode();
+    renderTlScope(); var tlCurId2=(tlState.items[tlState.idx]||{}).id; tlState.items=buildTimelineItems(); tlState._srcLen=(typeof allEvents!=="undefined")?allEvents.length:0; try{ tlState._sig=tlItemsSig(); }catch(e){} tlState.idx=0; if(tlCurId2!=null){ var tlNi2=tlState.items.findIndex(function(x){ return String(x.id)===String(tlCurId2); }); if(tlNi2>=0) tlState.idx=tlNi2; } tlBuildTicker(); tlApplyMode();
     if(tlFeedSt>0){ var tlFeedEl2=tlEl("tlFeed"); if(tlFeedEl2){ tlFeedEl2.scrollTop=tlFeedSt; requestAnimationFrame(function(){ if(tlFeedEl2.isConnected) tlFeedEl2.scrollTop=tlFeedSt; }); } }
     var tcp3=tlEl("tlCalPanel"); if(tcp3 && !tcp3.classList.contains("hidden")) tlCalRender();
   }
@@ -40595,7 +40839,7 @@ function closeProfSheet(){
   if(typeof tlState!=="undefined" && tlState.open){
     document.body.style.overflow="hidden";
     /* プロフィール表示中に到着したデータやフォロー変更を閉じた時点で反映する（v1395） */
-    try{ if(tlState._sig!==kgTlSig_()) tlRefreshIfOpen(); }catch(e){}
+    try{ if(tlState._sig!==tlItemsSig()) tlRefreshIfOpen(); }catch(e){}
     if(!els.overlay.classList.contains("open")) tlSchedule();
   }
   else if(!els.overlay.classList.contains("open")) document.body.style.overflow="";
@@ -48829,7 +49073,7 @@ function kgQrSetOpen(open){
 }
 function kgCloseQr(){
   var ov=document.getElementById("kgQrOverlay");
-  if(ov) ov.classList.remove("open");
+  if(ov){ ov.classList.remove("open"); ov.style.zIndex="195"; }
   kgQrSetOpen(false);
   if(typeof kgSyncScrollLock==="function") kgSyncScrollLock();
 }
@@ -49142,6 +49386,25 @@ function kgShowQr(title, url, ticket){
   }
   var box=document.getElementById("kgQrBox");
   box.innerHTML='<p style="margin:0;color:#555">読み込み中…</p>';
+  /* QRは開いた元の画面より必ず前面（2027-01-01 Kota: 会場シート z180 の裏で
+     QR z170 が開き、シートを閉じないと確認できなかった。アーティスト・主催者も
+     同じ profSheet 経由、イベント詳細は動的に z182〜191 まで上がる）。
+     詳細モーダル kgBringDetailFront と同じ作法で、開いているシート・詳細の
+     最大 z-index +1 へ置く。基準195（profSheet180・prof-above181・kg-pick185・
+     ランチャー191より上）、上限199でライトボックス200・トースト300・
+     ブート監視99999より下に保つ。元のシートは閉じないので、QRを閉じれば戻れる */
+  try{
+    if(ov.classList.contains("open")) ov.classList.remove("open");
+    var _qrBase=(typeof kgOpenSheetMaxZ==="function")?kgOpenSheetMaxZ():0;
+    var _det=document.getElementById("overlay");
+    if(_det && _det.classList.contains("open")){
+      var _dz=parseInt(getComputedStyle(_det).zIndex,10);
+      if(_dz>_qrBase) _qrBase=_dz;
+    }
+    var _qz=Math.max(195, _qrBase+1);
+    if(_qz>199) _qz=199;
+    ov.style.zIndex=String(_qz);
+  }catch(e){}
   kgQrSetOpen(true);
   ov.classList.add("open");
   kgQrImageBlob=null; kgQrImageFile=null; kgQrImageKey="";
@@ -50320,8 +50583,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1397"></script>
-<script src="editor-config.js?v=1397"></script>
+<script src="account.js?v=1405"></script>
+<script src="editor-config.js?v=1405"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -50367,10 +50630,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1397"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1405"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1397"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1405"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1397"); });
