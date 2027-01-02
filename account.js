@@ -682,7 +682,7 @@
       /* v1085: 認証復元の途中の一時的な null で即「ログアウト」表示にしない。
          前回ログインの印がある端末では少し待って確定を待つ（保存直後の
          再読み込み・版切り替えで増えていた、Kota報告 2026-12-17） */
-      var hadLogin=false; try{ hadLogin=!!(localStorage.getItem(currentMarker)||localStorage.getItem('kg_admin_mode_v1')==='1'||localStorage.getItem('kg_member_session_v2')); }catch(_){}
+      var hadLogin=false; try{ hadLogin=!(window.kgPreviewPublic && window.kgPreviewPublic()) && !!(localStorage.getItem(currentMarker)||localStorage.getItem('kg_admin_mode_v1')==='1'||localStorage.getItem('kg_member_session_v2')); }catch(_){}
       if(hadLogin && !setupSession.graceDone){
         setupSession.graceDone=true;
         if(!member) text('ログイン状態を確認しています…');
@@ -2215,7 +2215,7 @@
      端末内にだけ保存される印で、サーバ側の権限ではない（公開側に守る管理データはない）。
      有効化は管理者本人のGoogleログインによる自動判定だけ（パスフレーズ方式は 2026-11-27 に廃止）。 */
   var ADMIN_FLAG='kg_admin_mode_v1';
-  function adminOn(){ try{ return localStorage.getItem(ADMIN_FLAG)==='1'; }catch(_){ return false; } }
+  function adminOn(){ try{ if(window.kgPreviewPublic && window.kgPreviewPublic()) return false; return localStorage.getItem(ADMIN_FLAG)==='1'; }catch(_){ return false; } }
   /* 管理者本人のGoogleアカウント（ハッシュで照合し、アドレス自体は埋め込まない）で
      ログインしたら、その端末を自動で管理者として扱う（Kota指示 2026-11-24:
      管理者は端末ごとにログイン・設定する中途半端な形にしない。スマホでもPCでも同じ） */
@@ -2267,7 +2267,7 @@
           }
         }
       } catch (e) {}
-      var had=false; try{ had=!!(localStorage.getItem(currentMarker)||localStorage.getItem('kg_admin_mode_v1')==='1'); }catch(_){}
+      var had=false; try{ had=!(window.kgPreviewPublic && window.kgPreviewPublic()) && !!(localStorage.getItem(currentMarker)||localStorage.getItem('kg_admin_mode_v1')==='1'); }catch(_){}
       if(!had || Date.now() + 450 >= deadline) break;
       await new Promise(function(r){ setTimeout(r,500); });
     }

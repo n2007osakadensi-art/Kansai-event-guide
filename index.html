@@ -3799,7 +3799,7 @@ document.addEventListener("DOMContentLoaded",__kgApplyPwaFace);}}catch(e){}</scr
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1409';
+  window.__kgShell='v1410';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -21425,7 +21425,7 @@ function kgPendMajorDiffs(base, f){
   var diff=[];
   if(pendFieldActive(f,"timeLabel","時刻") && pendTimeKey(base.timeLabel)!==pendTimeKey(f.timeLabel)) diff.push("時刻");
   if(pendFieldActive(f,"price","料金") && pendPriceKey(base.price)!==pendPriceKey(f.price)) diff.push("料金");
-  var pn=function(x){ return String(x||"").split(/[、,，\n\r／/｜|]/).map(function(q){return pendNormText(q);}).filter(Boolean).sort().join("、"); };
+  var pn=function(x){ return String(x||"").split(/[、,，\n\r／/｜|]/).map(function(q){return pendNormText(q).toLowerCase();}).filter(Boolean).sort().join("、"); };
   if(pendFieldActive(f,"performers","出演者") && pn(base.performers)!==pn(f.performers)) diff.push("出演者");
   return diff;
 }
@@ -21437,7 +21437,7 @@ function kgPendEditDiffs(base, f){
   if(!pendVenueMatch(base.venue,f.venue)) diff.push("会場");
   if(pendFieldActive(f,"timeLabel","時刻") && pendTimeKey(base.timeLabel)!==pendTimeKey(f.timeLabel)) diff.push("時刻");
   if(pendFieldActive(f,"price","料金") && pendPriceKey(base.price)!==pendPriceKey(f.price)) diff.push("料金");
-  var pn=function(x){ return String(x||"").split(/[、,，\n\r／/｜|]/).map(function(q){return pendNormText(q);}).filter(Boolean).sort().join("、"); };
+  var pn=function(x){ return String(x||"").split(/[、,，\n\r／/｜|]/).map(function(q){return pendNormText(q).toLowerCase();}).filter(Boolean).sort().join("、"); };
   if(pendFieldActive(f,"performers","出演者") && pn(base.performers)!==pn(f.performers)) diff.push("出演者");
   if(pendFieldActive(f,"description","詳細文・タイムテーブル") && pendDescKey(base.description)!==pendDescKey(f.description)) diff.push("詳細文");
   if(pendFieldActive(f,"performers","出演者") && (!!base.performersNone)!==(!!f.performersNone)) diff.push("出演者なし確定");
@@ -21780,10 +21780,10 @@ function kgPendReadbackSweep(){
       var byId={};
       var i, r;
       for(i=0;i<rows.length;i++){ r=rows[i]; if(r&&r.id!=null) byId[String(r.id)]=r; }
-      var tKey=function(x){ return String(x||"").normalize("NFKC").replace(/(開場|開演|終演|OPEN|START|CLOSE|END)/gi,"").replace(/[\s／/|｜・:：]/g,"").replace(/[～〜~]/g,"~"); };
-      var pKey=function(x){ return String(x||"").normalize("NFKC").replace(/[,，\s円¥￥]/g,"").replace(/[～〜~]/g,"~"); };
-      var nKey=function(x){ return String(x==null?"":x).normalize("NFKC").replace(/[\u3000\s]+/g," ").trim(); };
-      var vKey=function(x){ return nKey(x).replace(/[（(][^（）()]*[）)]\s*$/,"").replace(/\s+/g,""); };
+      /* 判定は表示側（kgPendEditDiffs）と同じ正規化を使う。読み戻しだけ
+         弱い正規化（TAKARA OSAKA 対 Takara Osaka の大小文字、前売り対前売、
+         ／と半角スラッシュ等）で永遠に一致せず、反映済みにできなかった（v1410） */
+      var tKey=pendTimeKey, pKey=pendPriceKey, nKey=pendNormText, vKey=pendVenueKey;
       var rowOk=function(rr,f){
         if(nKey(rr.title)!==nKey(f.title)) return false;
         if(String(rr.date||"")!==String(f.date||"")) return false;
@@ -26901,6 +26901,9 @@ function kgPendPull(){
     })
     .then(function(j){
       kgPendSyncBusy=false;
+      /* 管理者以外への拒否（v1410 GAS 28f〜）等、ok:false のときは
+         共有一覧を統合せず、この端末の一覧を書き戻さない */
+      if(j && j.ok===false){ kgPendSyncNote(false, "pendget: "+String(j.error||"共有一覧を取得できませんでした").slice(0,120)); return; }
       kgPendPulledOkAt=Date.now();
       kgPendSyncNote(true);
       var remoteRaw=j?j.value:null;
@@ -27165,7 +27168,7 @@ function pendFieldActive(f, key, label){
   return v!=null && String(v).trim()!=="";
 }
 function pendDateEndKey(f){ var d=String((f&&f.date)||""), e=String((f&&f.dateEnd)||""); return (!e||e===d)?"":e; }
-function pendVenueKey(x){ return pendNormText(x).replace(/[（(][^（）()]*[）)]\s*$/,"").replace(/\s+/g,""); }
+function pendVenueKey(x){ return pendNormText(x).replace(/[（(][^（）()]*[）)]\s*$/,"").replace(/\s+/g,"").toLowerCase(); }
 /* 会場名の表記差（空白・自治体名・「心斎橋BIGCAT」対「BIGCAT」のような
    地名接頭辞）で反映済みでも消えなかったための照合（2026-12-16実測9件） */
 function pendVenueMatch(a,b){
@@ -27303,7 +27306,7 @@ function pendTargetMissing(p){
   if(!kgTombMap) kgTombstoneEnsure();
   return true;
 }
-function pendTimeKey(x){ return pendNormText(x).replace(/(開場|開演|終演|START|start|OPEN|open)/g,"").replace(/[\s／/|｜・:：]/g,"").replace(/[～〜~]/g,"~"); }
+function pendTimeKey(x){ return pendNormText(x).replace(/(開場|開演|終演|start|open|close|end)/gi,"").replace(/[\s／/|｜・:：]/g,"").replace(/[～〜~]/g,"~"); }
 function pendImageOk(sheetEv, f){
   if(!f || !f.imagesTouched) return true;
   if(typeof eventImagesLoaded!=="undefined" && !eventImagesLoaded) return false;
@@ -27514,7 +27517,7 @@ function pendingEditReflected(sheetEv, f){
    反映待ちが消えて巻き戻って見えたため、それらも一致を条件にする */
 function pendPartialReflected(sheetEv, f){
   if(!sheetEv || !f) return false;
-  var pn=function(x){ return String(x||"").split(/[、,，\n\r／/｜|]/).map(function(q){return pendNormText(q);}).filter(Boolean).sort().join("、"); };
+  var pn=function(x){ return String(x||"").split(/[、,，\n\r／/｜|]/).map(function(q){return pendNormText(q).toLowerCase();}).filter(Boolean).sort().join("、"); };
   return pendNormText(sheetEv.title)===pendNormText(f.title) && String(sheetEv.date||"")===String(f.date||"")
     && pendVenueMatch(sheetEv.venue, f.venue) && pendMembersMatch(sheetEv, f) && pendImageOk(sheetEv, f)
     && (!pendFieldActive(f,"timeLabel","時刻") || pendTimeKey(sheetEv.timeLabel)===pendTimeKey(f.timeLabel))
@@ -27537,6 +27540,10 @@ function mergePendingEvents(sheetEvents){
   }catch(e){}
   /* ダミーテストは管理者だけに見せる（2026-12-11 Kota指示） */
   try{ if(kgPreviewPublic() || localStorage.getItem('kg_admin_mode_v1')!=='1') sheetEvents=sheetEvents.filter(function(ev){ return String(ev.title||"").indexOf("【ダミーテスト】")!==0; }); }catch(e){}
+  /* 公開プレビュー（kgpreview=1）は未ログインの見え方そのもの。
+     端末の反映待ち（仮表示・削除の仮表示・新規の仮表示）は一切出さない。
+     未ログインでこのブラウザを開いても管理者端末と同じ画面に見えてしまう問題への対策（v1410） */
+  try{ if(kgPreviewPublic()) return sheetEvents; }catch(e){}
   var list=loadPendings();
   if(!list.length) return sheetEvents;
   /* 判定は kgPendJudge 一本（2026-12-27 v1294）: 表示の仮表示と自動消去が
@@ -50778,8 +50785,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1409"></script>
-<script src="editor-config.js?v=1409"></script>
+<script src="account.js?v=1410"></script>
+<script src="editor-config.js?v=1410"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -50825,10 +50832,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1409"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1410"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1409"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1410"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1397"); });

@@ -2442,9 +2442,9 @@ function normalizeTimeLabel(s) {
   }
   function currentSubmitter() {
     var submitter = '未ログイン';
-    try { if (localStorage.getItem('kg_admin_mode_v1') === '1') submitter = 'admin'; } catch (_) {}
+    try { if ((!(window.kgPreviewPublic && window.kgPreviewPublic()) && localStorage.getItem('kg_admin_mode_v1') === '1')) submitter = 'admin'; } catch (_) {}
     if (submitter === '未ログイン') { try { if (localStorage.getItem('kg_guest_mode_v1') === '1') submitter = 'guest'; } catch (_) {} }
-    if (submitter === '未ログイン') { try { var s = JSON.parse(localStorage.getItem('kg_member_session_v2') || 'null'); if (s && s.acct) submitter = 'member:' + s.acct.slice(0, 12); } catch (_) {} }
+    if (submitter === '未ログイン') { try { if (!window.kgPreviewPublic || !window.kgPreviewPublic()) { var s = JSON.parse(localStorage.getItem('kg_member_session_v2') || 'null'); if (s && s.acct) submitter = 'member:' + s.acct.slice(0, 12); } } catch (_) {} }
     return submitter;
   }
   /* 役割アカウント（アーティスト・主催者・会場）の更新範囲（2026-12-09、Kota決定）:
@@ -2453,7 +2453,8 @@ function normalizeTimeLabel(s) {
      アカウントの紐づけ先と関係する公演だけ。管理者と通常会員は対象外
      （通常会員は従来どおり自動適用されない）。GAS側でも同じ判定をする。 */
   function keRoleScope() {
-    try { if (localStorage.getItem('kg_admin_mode_v1') === '1') return null; } catch (_) {}
+    try { if (window.kgPreviewPublic && window.kgPreviewPublic()) return null; } catch (_) {}
+    try { if ((!(window.kgPreviewPublic && window.kgPreviewPublic()) && localStorage.getItem('kg_admin_mode_v1') === '1')) return null; } catch (_) {}
     try {
       var s = JSON.parse(localStorage.getItem('kg_member_session_v2') || 'null');
       if (s && s.role && s.linkName && ['artist', 'organizer', 'venue'].indexOf(s.role) >= 0) return { role: s.role, linkName: String(s.linkName) };
@@ -3898,9 +3899,9 @@ function normalizeTimeLabel(s) {
     if (!kgLoggedIn()) { applyEditorGate(); status('ログインが必要です。ログインしてから送信してください。'); return; }
     if (!cfg.formAction && !cfg.uploadEndpoint) { status('送信先が未設定です（受付の準備中）。'); return; }
     var submitter = '未ログイン';
-    try { if (localStorage.getItem('kg_admin_mode_v1') === '1') submitter = 'admin'; } catch (_) {}
+    try { if ((!(window.kgPreviewPublic && window.kgPreviewPublic()) && localStorage.getItem('kg_admin_mode_v1') === '1')) submitter = 'admin'; } catch (_) {}
     if (submitter === '未ログイン') { try { if (localStorage.getItem('kg_guest_mode_v1') === '1') submitter = 'guest'; } catch (_) {} }
-    if (submitter === '未ログイン') { try { var ms = JSON.parse(localStorage.getItem('kg_member_session_v2') || 'null'); if (ms && ms.acct) submitter = 'member:' + ms.acct.slice(0, 12); } catch (_) {} }
+    if (submitter === '未ログイン') { try { if (!window.kgPreviewPublic || !window.kgPreviewPublic()) { var ms = JSON.parse(localStorage.getItem('kg_member_session_v2') || 'null'); if (ms && ms.acct) submitter = 'member:' + ms.acct.slice(0, 12); } } catch (_) {} }
     var payload = { kind: 'delete', targetId: tid, title: $('ke-title').value.trim(), date: $('ke-date').value, venue: ($('ke-venue') ? $('ke-venue').value : ''), submitter: submitter, _subject: '【編集入力】削除：' + $('ke-title').value.trim(), _template: 'table', _captcha: 'false' };
     payload.submissionId = keSubmissionId(payload);
     var delEv = { title: payload.title, date: payload.date, venue: payload.venue };
@@ -5825,7 +5826,7 @@ function normalizeTimeLabel(s) {
        （旧GASでは無視される）、非管理者は従来どおり直接取得へ落ちる */
     var pfTok = '';
     try {
-      if (localStorage.getItem('kg_admin_mode_v1') === '1' && typeof window.kgCurrentIdToken === 'function') pfTok = (await window.kgCurrentIdToken()) || '';
+      if ((!(window.kgPreviewPublic && window.kgPreviewPublic()) && localStorage.getItem('kg_admin_mode_v1') === '1') && typeof window.kgCurrentIdToken === 'function') pfTok = (await window.kgCurrentIdToken()) || '';
     } catch (eTok) {}
     var pfBody = { op: 'pagefetch', url: url }; if (pfTok) pfBody.idToken = pfTok;
     if (window.kgAcctCall) {
@@ -6108,7 +6109,7 @@ function normalizeTimeLabel(s) {
         if (window.kgAcctCall) {
           try {
             var pfTok = '';
-            try { if (localStorage.getItem('kg_admin_mode_v1') === '1' && typeof window.kgCurrentIdToken === 'function') pfTok = (await window.kgCurrentIdToken()) || ''; } catch (eTok) {}
+            try { if ((!(window.kgPreviewPublic && window.kgPreviewPublic()) && localStorage.getItem('kg_admin_mode_v1') === '1') && typeof window.kgCurrentIdToken === 'function') pfTok = (await window.kgCurrentIdToken()) || ''; } catch (eTok) {}
             var body = { op: 'imagefetch', url: imgUrl }; if (pfTok) body.idToken = pfTok;
             j = await window.kgAcctCall(body);
           } catch (e0) { j = null; }
@@ -6414,7 +6415,8 @@ function normalizeTimeLabel(s) {
      ログイン状態でなければ、送信フォームは使えない。判定キーは本体の kgHasLocalSession と同一 */
   function kgLoggedIn() {
     try {
-      return localStorage.getItem('kg_admin_mode_v1') === '1'
+      if (window.kgPreviewPublic && window.kgPreviewPublic()) return false;
+      return !!localStorage.getItem('kg_admin_mode_v1')
         || !!localStorage.getItem('kg_member_session_v2')
         || !!localStorage.getItem('kg_account_selected_user_v1');
     } catch (e) { return false; }

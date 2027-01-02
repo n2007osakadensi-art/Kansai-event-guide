@@ -247,7 +247,8 @@
   /* ログイン必須ゲート（Kota指示 2026-11-24、イベント編集と同一ルール） */
   function kpLoggedIn() {
     try {
-      return localStorage.getItem('kg_admin_mode_v1') === '1'
+      if (window.kgPreviewPublic && window.kgPreviewPublic()) return false;
+      return !!localStorage.getItem('kg_admin_mode_v1')
         || !!localStorage.getItem('kg_member_session_v2')
         || !!localStorage.getItem('kg_account_selected_user_v1');
     } catch (e) { return false; }
@@ -255,7 +256,7 @@
   /* ログイン中の役割アカウントが、このプロフィール本人かどうか */
   function kpOwnRole(kind, name) {
     try {
-      if (localStorage.getItem('kg_admin_mode_v1') === '1') return false;
+      if (window.kgPreviewPublic && window.kgPreviewPublic()) return false;
       var s = JSON.parse(localStorage.getItem('kg_member_session_v2') || 'null');
       if (!s || !s.role || !s.linkName) return false;
       if (s.role !== kind) return false;
@@ -601,7 +602,7 @@
     var sb2 = $('kp-send'); sb2.disabled = false; sb2.style.opacity = '';
     cur = { kind: kind, name: name };
     var db = $('kp-delete');
-    if (db) { db.style.display = (name && kind !== 'organizer' && (function () { try { return localStorage.getItem('kg_admin_mode_v1') === '1'; } catch (e) { return false; } })()) ? '' : 'none'; db.textContent = 'このプロフィールを削除'; db.dataset.armed = ''; }
+    if (db) { db.style.display = (name && kind !== 'organizer' && (function () { try { return (!(window.kgPreviewPublic && window.kgPreviewPublic()) && localStorage.getItem('kg_admin_mode_v1') === '1'); } catch (e) { return false; } })()) ? '' : 'none'; db.textContent = 'このプロフィールを削除'; db.dataset.armed = ''; }
     imgState = {};
     var data = kind === 'artist' ? bridge.getArtistProfile(name) : (kind === 'organizer' ? bridge.getOrganizerProfile(name) : bridge.getVenueProfile(name));
     kpCurData = data; kpImportResult = null; kpWikiProposal = null;
@@ -1010,7 +1011,7 @@
       srcText = (typeof kgWikiMergeNote === 'function') ? kgWikiMergeNote(srcText, u) : (srcText ? srcText + '\n' + u : String(u));
     });
     var guideId = String(merged.guideId || '').replace(/^@+/, '').replace(/[^A-Za-z0-9_.]/g, '');
-    var submitter = (function () { try { if (localStorage.getItem('kg_admin_mode_v1') === '1') return 'admin'; var s = JSON.parse(localStorage.getItem('kg_member_session_v2') || 'null'); if (s && s.acct) return 'member:' + String(s.acct).slice(0, 12); } catch (e) {} return 'guest'; })();
+    var submitter = (function () { try { if ((!(window.kgPreviewPublic && window.kgPreviewPublic()) && localStorage.getItem('kg_admin_mode_v1') === '1')) return 'admin'; if (!window.kgPreviewPublic || !window.kgPreviewPublic()) { var s = JSON.parse(localStorage.getItem('kg_member_session_v2') || 'null'); if (s && s.acct) return 'member:' + String(s.acct).slice(0, 12); } } catch (e) {} return 'guest'; })();
     var payload;
     if (cur.kind === 'artist') {
       var curMembers = current.members || [];
@@ -1119,7 +1120,7 @@
     if (!cur.name) return;
     if (db2.dataset.armed !== '1') { db2.dataset.armed = '1'; db2.textContent = '本当に削除しますか？（もう一度押すと送信します）'; return; }
     db2.dataset.armed = '';
-    var payload = { kind: 'profileDelete', profileKind: cur.kind, name: cur.name, submitter: (function () { try { if (localStorage.getItem('kg_admin_mode_v1') === '1') return 'admin'; var s = JSON.parse(localStorage.getItem('kg_member_session_v2') || 'null'); if (s && s.acct) return 'member:' + String(s.acct).slice(0, 12); } catch (e) {} return 'guest'; })(), _subject: '【プロフィール削除】' + cur.name, _template: 'table' };
+    var payload = { kind: 'profileDelete', profileKind: cur.kind, name: cur.name, submitter: (function () { try { if ((!(window.kgPreviewPublic && window.kgPreviewPublic()) && localStorage.getItem('kg_admin_mode_v1') === '1')) return 'admin'; if (!window.kgPreviewPublic || !window.kgPreviewPublic()) { var s = JSON.parse(localStorage.getItem('kg_member_session_v2') || 'null'); if (s && s.acct) return 'member:' + String(s.acct).slice(0, 12); } } catch (e) {} return 'guest'; })(), _subject: '【プロフィール削除】' + cur.name, _template: 'table' };
     $('kp-status').textContent = '削除を送信しています…';
     kpSending = true;
     var delOk = false;
@@ -1190,7 +1191,7 @@
       var hdIns = imgInstruction('header');
       if (hdIns) payload.headerImage = hdIns;
     }
-    payload.submitter = (function () { try { if (localStorage.getItem('kg_admin_mode_v1') === '1') return 'admin'; var s = JSON.parse(localStorage.getItem('kg_member_session_v2') || 'null'); if (s && s.acct) return 'member:' + String(s.acct).slice(0, 12); } catch (e) {} return 'guest'; })();
+    payload.submitter = (function () { try { if ((!(window.kgPreviewPublic && window.kgPreviewPublic()) && localStorage.getItem('kg_admin_mode_v1') === '1')) return 'admin'; if (!window.kgPreviewPublic || !window.kgPreviewPublic()) { var s = JSON.parse(localStorage.getItem('kg_member_session_v2') || 'null'); if (s && s.acct) return 'member:' + String(s.acct).slice(0, 12); } } catch (e) {} return 'guest'; })();
     payload._subject = (cur.schedOnly ? '【スケジュール投稿】' : '【プロフィール修正】') + (cur.kind === 'artist' ? 'アーティスト' : (cur.kind === 'organizer' ? '主催者' : '会場')) + '：' + cur.name;
     payload._template = 'table';
     payload._captcha = 'false';
