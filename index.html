@@ -3799,7 +3799,7 @@ document.addEventListener("DOMContentLoaded",__kgApplyPwaFace);}}catch(e){}</scr
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1405';
+  window.__kgShell='v1406';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -21681,7 +21681,74 @@ function kgPendPrune(){
   window.dispatchEvent(new CustomEvent("kg:pending-change"));
   return removedN;
 }
+/* 反映待ちの読み戻し一括照合（2027-01-02 v1406、Kota報告）:
+   「どんなに何度送信しても反映に変わらない公演がある」件の根治策。
+   従来の反映済み判定は段階取得（直近→3ヶ月→アーカイブ）で控えた
+   表示用データに依存しており、過去公演（RADIO CRAZY等・2027-01-02 修正）は
+   アーカイブ未読込・控え60分キャッシュの端末では永遠に一致せず、
+   反映待ちが消えなかった。パネルを開いたとき（30秒ごとに1回まで）に
+   events_lite 全件（A:N）を JSONP で直接読み、対象IDの行を送信内容と
+   照合して一致・消失を確認できたものだけを反映済みとして外す。
+   取得に失敗したとき（rows=null／0件）は何も外さない。
+   判定は既存の kgPendJudge と同じ正規化ルール（開場・開演・終演を外した
+   時刻キー、料金記号除去、括弧付き自治体名の会場キー）を使う */
+var LS_PEND_READBACK="kg_trial_pend_readback_at_v1";
+var kgPendReadbackBusy=false;
+function kgPendReadbackSweep(){
+  if(kgPendReadbackBusy) return;
+  var now=Date.now();
+  try{ if(now-(+localStorage.getItem(LS_PEND_READBACK)||0)<60000) return; }catch(e){}
+  var bridge=window.KGEditorBridge;
+  if(!bridge || typeof bridge.fetchLiteIndex!=="function") return;
+  var list=[]; try{ list=loadPendings()||[]; }catch(e){ return; }
+  var targets=list.filter(function(p){ return p && p.payload && (p.kind==="edit"||p.kind==="new"||p.kind==="delete"); });
+  if(!targets.length) return;
+  try{ localStorage.setItem(LS_PEND_READBACK,String(now)); }catch(e){}
+  kgPendReadbackBusy=true;
+  bridge.fetchLiteIndex().then(function(rows){
+    try{
+      if(!rows || !rows.length) return;
+      var byId={};
+      var i, r;
+      for(i=0;i<rows.length;i++){ r=rows[i]; if(r&&r.id!=null) byId[String(r.id)]=r; }
+      var tKey=function(x){ return String(x||"").normalize("NFKC").replace(/(開場|開演|終演|OPEN|START|CLOSE|END)/gi,"").replace(/[\s／/|｜・:：]/g,"").replace(/[～〜~]/g,"~"); };
+      var pKey=function(x){ return String(x||"").normalize("NFKC").replace(/[,，\s円¥￥]/g,"").replace(/[～〜~]/g,"~"); };
+      var nKey=function(x){ return String(x==null?"":x).normalize("NFKC").replace(/[\u3000\s]+/g," ").trim(); };
+      var vKey=function(x){ return nKey(x).replace(/[（(][^（）()]*[）)]\s*$/,"").replace(/\s+/g,""); };
+      var rowOk=function(rr,f){
+        if(nKey(rr.title)!==nKey(f.title)) return false;
+        if(String(rr.date||"")!==String(f.date||"")) return false;
+        if(vKey(rr.venue)!==vKey(f.venue)) return false;
+        if(f.timeLabel && rr.timeLabel!=null && tKey(rr.timeLabel)!==tKey(f.timeLabel)) return false;
+        if(f.price && rr.price!=null && pKey(rr.price)!==pKey(f.price)) return false;
+        return true;
+      };
+      var remain=[], removed=[];
+      list.forEach(function(p){
+        if(!p || !p.payload){ remain.push(p); return; }
+        var f={}; try{ f=kgPendPayloadOf(p)||{}; }catch(e){ f={}; }
+        var hit=false, why="";
+        if(p.kind==="edit" && /^\d+$/.test(String(p.targetId||""))){
+          var r1=byId[String(p.targetId)];
+          if(r1 && rowOk(r1,f)){ hit=true; why="シートに反映済み（読み戻し確認・v1406）"; }
+        }else if(p.kind==="new" && (f.title||f.date||f.venue)){
+          for(var j=0;j<rows.length;j++){ if(rowOk(rows[j],f)){ hit=true; why="同じ公演の掲載がシートにあります（読み戻し確認・v1406）"; break; } }
+        }else if(p.kind==="delete" && String(p.targetId||"") && !byId[String(p.targetId)]){
+          hit=true; why="対象イベントがシートから消えています（読み戻し確認・v1406）";
+        }
+        if(hit){ removed.push(p); try{ kgPendResolvedAdd([{p:p,reason:why}]); }catch(e){} }
+        else remain.push(p);
+      });
+      if(removed.length){
+        try{ savePendings(remain); }catch(e){}
+        try{ window.dispatchEvent(new CustomEvent("kg:pending-change")); }catch(e){}
+        try{ if(typeof toast==="function") toast("反映済みを読み戻し確認で "+removed.length+"件 反映待ちから外しました"); }catch(e){}
+      }
+    }catch(e){}finally{ kgPendReadbackBusy=false; }
+  }, function(){ kgPendReadbackBusy=false; });
+}
 function kgPendingRender(body){
+  try{ kgPendReadbackSweep(); }catch(e){}
   var prunedN=kgPendPrune();
   kgDraftSweepStale();
   var allPend=loadPendings();
@@ -50583,8 +50650,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1405"></script>
-<script src="editor-config.js?v=1405"></script>
+<script src="account.js?v=1406"></script>
+<script src="editor-config.js?v=1406"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -50630,10 +50697,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1405"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1406"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1405"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1406"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1397"); });
