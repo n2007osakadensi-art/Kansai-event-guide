@@ -3799,7 +3799,7 @@ document.addEventListener("DOMContentLoaded",__kgApplyPwaFace);}}catch(e){}</scr
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1406';
+  window.__kgShell='v1407';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -10696,7 +10696,7 @@ function kgViewCount(id){
 var adminStatsByEvent={}, adminStatsStarted=false;
 function loadAdminStats(onDone){
   if(adminStatsStarted) return;
-  try{ if(localStorage.getItem("kg_admin_mode_v1")!=="1") return; }catch(e){ return; }
+  try{ if(kgPreviewPublic() || localStorage.getItem("kg_admin_mode_v1")!=="1") return; }catch(e){ return; }
   adminStatsStarted=true;
   try{
     var cbName="__kgAdminStatsCb"+Date.now();
@@ -11925,7 +11925,7 @@ function profSchedHTML(prof){
    アーティスト／主催者のページとプロフィールシートに出す */
 function profSchedPostBtnHTML(kind, name){
   var logged=false;
-  try{ logged = localStorage.getItem('kg_admin_mode_v1')==='1' || !!localStorage.getItem('kg_member_session_v2'); }catch(e){}
+  try{ logged = !kgPreviewPublic() && (localStorage.getItem('kg_admin_mode_v1')==='1' || !!localStorage.getItem('kg_member_session_v2')); }catch(e){}
   if(!logged) return "";
   return '<div class="prof-actions prof-actions-sub"><button class="modal-fav" type="button" data-sched-post="'+esc(kind)+'" data-sched-name="'+esc(name)+'">スケジュールを投稿・編集</button></div>';
 }
@@ -12001,8 +12001,8 @@ function kgFabItemsOn(){
   var cfg=null;
   try{ cfg=(typeof prefs!=="undefined"&&prefs)?prefs.fabItems:JSON.parse(localStorage.getItem('kg_trial_prefs_v1')||'{}').fabItems; }catch(e){}
   if(!cfg||typeof cfg!=="object") cfg={};
-  var admin=false; try{ admin=localStorage.getItem('kg_admin_mode_v1')==='1'; }catch(e){}
-  var canUpdate=false; try{ canUpdate=admin || !!localStorage.getItem('kg_member_session_v2'); }catch(e){}
+  var admin=false; try{ admin=!kgPreviewPublic() && localStorage.getItem('kg_admin_mode_v1')==='1'; }catch(e){}
+  var canUpdate=false; try{ canUpdate=admin || (!kgPreviewPublic() && !!localStorage.getItem('kg_member_session_v2')); }catch(e){}
   return KG_FAB_ITEMS.filter(function(it){
     var on=(cfg[it.id]===undefined)? !!it.defaultOn : cfg[it.id];
     if(it.admin && !admin) return false;
@@ -12130,7 +12130,7 @@ function kgCanUpdate(){
   /* kgAdminOn は別のスコープの関数で、ここからは見えない（v770で判明。
      typeof ガードが常に偽になり、管理者にはボタンが出なかった）。
      フラグを直接見る */
-  try{ return localStorage.getItem('kg_admin_mode_v1')==='1' || !!localStorage.getItem('kg_member_session_v2'); }catch(e){ return false; }
+  try{ return !kgPreviewPublic() && (localStorage.getItem('kg_admin_mode_v1')==='1' || !!localStorage.getItem('kg_member_session_v2')); }catch(e){ return false; }
 }
 function kgFabSync(){
   var f=document.getElementById("kgFab"); if(!f) return;
@@ -20995,7 +20995,7 @@ tx=myttStripDatePrefix(tx);
    共有overrideの古いrow番号で判定すると、TT更新後に上部は無花果・行バッジは
    次枠／どこにも無い、という不一致で現在の出番表示が消えて見えた（2026-12-19） */
 var kgIsNow = !!(nowInfo && nowInfo.rows && nowInfo.rows[ri]);
-var kgAdminNow=false; try{ kgAdminNow=localStorage.getItem('kg_admin_mode_v1')==='1'; }catch(e){}
+var kgAdminNow=false; try{ kgAdminNow=!kgPreviewPublic() && localStorage.getItem('kg_admin_mode_v1')==='1'; }catch(e){}
 return '<div class="tt-row'+(kgIsNow?" now":"")+(mpk?" picked":"")+'" data-tt-row="'+ri+'"><span class="tt-time">'+esc(pp.time||"")+'</span><span>'+ttLinkNamesHTML(ev, tx)+'<span class="tt-now-badge">現在の出番</span></span>'+(ma?'<button type="button" class="tt-add'+(mpk?" on":"")+'" data-mytt-add="'+ri+'">'+(mpk?"✓ マイTT":"＋ マイTT")+'</button>':"")+'</div>';
 }
 function ttStageHeadHTML(ev, s){
@@ -21692,6 +21692,14 @@ function kgPendPrune(){
    取得に失敗したとき（rows=null／0件）は何も外さない。
    判定は既存の kgPendJudge と同じ正規化ルール（開場・開演・終演を外した
    時刻キー、料金記号除去、括弧付き自治体名の会場キー）を使う */
+/* 公開プレビュー（v1407）: 管理者がログインしたまま、未ログインの人に見える
+   状態を「別ウィンドウ」で確認するためのモード（PCで左右に並べて比較できるよう、
+   その場の切り替えではなく別ウィンドウ方式）。URLに kgpreview=1 が付いた
+   ウィンドウだけ有効。端末内の管理者印（kg_admin_mode_v1 等）は一切書き換えず、
+   読み取り側だけ「未ログイン」に倒す。推し・リスト等の端末データはそのまま。
+   データ取得は通常どおり（控え即表示→裏で最新取得） */
+function kgPreviewPublic(){ try{ return /[?&]kgpreview=1(?:&|$)/.test(location.search||""); }catch(e){ return false; } }
+window.kgPreviewPublic=kgPreviewPublic;
 var LS_PEND_READBACK="kg_trial_pend_readback_at_v1";
 var kgPendReadbackBusy=false;
 function kgPendReadbackSweep(){
@@ -22330,7 +22338,7 @@ function kgOpenModalMain(ev){ var __perfDetailT=(window.performance&&performance
     var kgOvList=Array.isArray(kgOv)?kgOv:(kgOv?[kgOv]:[]);
     var kgOvHit=null; kgOvList.forEach(function(o){ if(o && !o.history && String(o.eventId)===String(ev.id) && o.startedAt && (o.slotEnd!=null ? (function(){var _d=new Date();return _d.getHours()*60+_d.getMinutes()+_d.getSeconds()/60;})()<o.slotEnd : Date.now()-o.startedAt < (o.frameMin||20)*60000)) kgOvHit=o; });
     var kgOff=kgOvHit?(kgOvHit.offsetMin||0):0;
-    var kgAdmin=false; try{ kgAdmin=localStorage.getItem('kg_admin_mode_v1')==='1'; }catch(e){}
+    var kgAdmin=false; try{ kgAdmin=!kgPreviewPublic() && localStorage.getItem('kg_admin_mode_v1')==='1'; }catch(e){}
     descHTML=(prefs.detailTtOff? "" : ttNowLineHTML(ev, nowInfo)
       + ttDetailHTML(ev, desc, myActs, myPicked, nowInfo)
       + (kgStripCatFieldLines(kgStripTtNote(desc.note))?'<div class="tt-note">'+kgRenderDescHTML(kgStripCatFieldLines(kgStripTtNote(desc.note)))+'</div>':""))
@@ -26566,6 +26574,24 @@ function kgPkgStage(result){
   }
 })();
 
+/* 公開プレビュー中の帯（v1407）: 未ログインの見え方で確認しているウィンドウ
+   だけに出る。このウィンドウを閉じると管理者表示のウィンドウに戻れる */
+if(kgPreviewPublic()){
+  try{
+    var pvCss=document.createElement("style");
+    pvCss.textContent="#kgPreviewBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 72px);z-index:10050;display:flex;align-items:center;gap:10px;background:#15181d;color:#f4f4f2;font-size:12px;line-height:1.45;border-radius:999px;padding:8px 10px 8px 16px;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:94vw;white-space:nowrap}#kgPreviewBar button{border:0;background:#c62828;color:#fff;border-radius:999px;padding:7px 14px;font-size:12px;font-weight:800;cursor:pointer;min-height:32px}@media (max-width:480px){#kgPreviewBar{white-space:normal;border-radius:18px;text-align:left}}";
+    document.head.appendChild(pvCss);
+    var pvBar=document.createElement("div");
+    pvBar.id="kgPreviewBar";
+    pvBar.setAttribute("role","status");
+    pvBar.innerHTML='<span>公開プレビュー中（未ログインの見え方・反映の確認用）</span><button type="button" id="kgPreviewClose">このウィンドウを閉じる</button>';
+    document.body.appendChild(pvBar);
+    document.getElementById("kgPreviewClose").addEventListener("click", function(){
+      try{ window.close(); }catch(e){}
+      try{ var u=new URL(location.href); u.searchParams.delete("kgpreview"); location.replace(u.toString()); }catch(e2){}
+    });
+  }catch(e){}
+}
 kgSkinApplySelected();
 kgSkinCheckShareLink();
 if(window.addEventListener){
@@ -26665,14 +26691,14 @@ function savePendings(list){
 /* 反映待ちは管理者アカウントで端末・ブラウザを問わず同期する
    （2026-12-11 Kota指示。端末ごとの反映待ちが多重・未反映の原因） */
 var kgPendSyncBusy=false, kgPendPushTimer=null, kgPendPushQueued=false;
-function kgPendIsAdmin(){ try{ return localStorage.getItem('kg_admin_mode_v1')==='1'; }catch(e){ return false; } }
+function kgPendIsAdmin(){ try{ return !kgPreviewPublic() && localStorage.getItem('kg_admin_mode_v1')==='1'; }catch(e){ return false; } }
 /* 同期対象（2026-12-28）: 従来は管理者フラグのあるブラウザだけで
    同期し、同じアカウントでもフラグの無いブラウザ・PWAでは一覧が
    端末内に残って食い違った。ログイン済み（会員セッション／アカウント
    印）でも共有一覧を取得・統合する。書き込みは取得・統合後の
    一覧だけを送るため、古い端末が他端末分を消す経路は作らない */
 function kgPendSyncEligible(){
-  try{ return kgPendIsAdmin() || !!localStorage.getItem('kg_member_session_v2') || !!localStorage.getItem('kg_account_selected_user_v1'); }catch(e){ return false; }
+  try{ if(kgPreviewPublic()) return false; return kgPendIsAdmin() || !!localStorage.getItem('kg_member_session_v2') || !!localStorage.getItem('kg_account_selected_user_v1'); }catch(e){ return false; }
 }
 /* v1326耐負荷対策: 反映待ち画面を開く時・送信時（kgPendPullNow / kgPendPush）は
    全ログイン端末で同期を保ちつつ、何の未反映編集も持たない一般ログイン閲覧者が
@@ -27416,7 +27442,7 @@ function mergePendingEvents(sheetEvents){
     sheetEvents=ded;
   }catch(e){}
   /* ダミーテストは管理者だけに見せる（2026-12-11 Kota指示） */
-  try{ if(localStorage.getItem('kg_admin_mode_v1')!=='1') sheetEvents=sheetEvents.filter(function(ev){ return String(ev.title||"").indexOf("【ダミーテスト】")!==0; }); }catch(e){}
+  try{ if(kgPreviewPublic() || localStorage.getItem('kg_admin_mode_v1')!=='1') sheetEvents=sheetEvents.filter(function(ev){ return String(ev.title||"").indexOf("【ダミーテスト】")!==0; }); }catch(e){}
   var list=loadPendings();
   if(!list.length) return sheetEvents;
   /* 判定は kgPendJudge 一本（2026-12-27 v1294）: 表示の仮表示と自動消去が
@@ -27921,12 +27947,12 @@ function recoReasonsFor(ev, pv){
 }
 
 /* 管理者モードの端末ではアンケートを出さない（Kota指示 2026-11-23） */
-function kgAdminOn(){ try{ return localStorage.getItem("kg_admin_mode_v1")==="1"; }catch(e){ return false; } }
+function kgAdminOn(){ try{ return !kgPreviewPublic() && localStorage.getItem("kg_admin_mode_v1")==="1"; }catch(e){ return false; } }
 window.kgAdminOn=kgAdminOn;
 /* この端末にログインのセッション（会員コード／Google）があるか。
    入口の順序（Kota、2026-11-23）：ログインが先、アンケートは後。
    セッションがある端末では、アンケートを自動では出さない */
-function kgHasLocalSession(){ try{ return !!(localStorage.getItem("kg_member_session_v2") || localStorage.getItem("kg_account_selected_user_v1")); }catch(e){ return false; } }
+function kgHasLocalSession(){ try{ return !kgPreviewPublic() && !!(localStorage.getItem("kg_member_session_v2") || localStorage.getItem("kg_account_selected_user_v1")); }catch(e){ return false; } }
 /* ---------- ホームのおすすめ表示（未回答バー／ジャンル提案バー／おすすめ棚） ---------- */
 /* ---------- 関心ランキング（v72） ----------
    端末データ（自分の印・推し・閲覧傾向）と、ログイン側の集計（現行はシートの
@@ -31270,8 +31296,10 @@ function loadProfileImages(){
 }
 function refreshProfileImages(){ profImgStarted=false; loadProfileImages(); }
 function tagLoggedIn(){
-  try{ if(localStorage.getItem("kg_admin_mode_v1")==="1") return "admin"; }catch(e){}
-  try{ var s=JSON.parse(localStorage.getItem("kg_member_session_v2")||"null"); if(s && s.acct) return "member:"+String(s.acct).slice(0,12); }catch(e){}
+  if(!kgPreviewPublic()){
+    try{ if(localStorage.getItem("kg_admin_mode_v1")==="1") return "admin"; }catch(e){}
+    try{ var s=JSON.parse(localStorage.getItem("kg_member_session_v2")||"null"); if(s && s.acct) return "member:"+String(s.acct).slice(0,12); }catch(e){}
+  }
   return "";
 }
 function tagNorm(raw){
@@ -36297,6 +36325,7 @@ var SETTINGS_INDEX=[
 {t:"更新履歴（管理者）", s:"設定 › 管理（管理者）", kw:"更新履歴 管理 管理者 外部AI 第三者", j:["act","chglog"], adm:1},
 {t:"管理トークン（管理者）", s:"設定 › 管理（管理者）", kw:"管理トークン ゲートウェイ 鍵 管理 管理者", j:["act","admintoken"], adm:1},
 {t:"イベント管理（管理者）", s:"設定 › 管理（管理者）", kw:"イベント管理 編集 不備 管理 管理者", j:["act","defects"], adm:1},
+{t:"公開プレビュー（管理者）", s:"設定 › 管理（管理者）", kw:"公開 プレビュー 未ログイン 見え方 反映 確認 管理 管理者", j:["act","admpreview"], adm:1},
 {t:"使い方を開く", s:"設定 › 案内", kw:"使い方 ヘルプ 説明 案内", j:["act","help"]},
 {t:"画像スタジオ", s:"設定 › 案内", kw:"画像 スケジュール画像 スタジオ 作成 その日 イベント数 まとめ SNS", j:["act","imghub"]},
 {t:"ドルヲタ用語集", s:"設定 › 案内", kw:"用語集 言葉 意味 ドルヲタ", j:["act","glossary"]},
@@ -36603,6 +36632,7 @@ function renderSettings(){
   if(kgAdminOn()) h+=goRow("chglog", "更新履歴（管理者）", "外部AIやフォームなど、第三者の更新がいつ・誰で・何件あったかを確認できます");
   if(kgAdminOn()) h+=goRow("admintoken", "管理トークン（管理者）", "ゲートウェイ直接送信の本人確認の鍵を、この端末に設定します");
   if(kgAdminOn()) h+=goRow("defects", "イベント管理（管理者）", "全イベントを検索して編集できます。不備のある公演には印が付きます");
+  if(kgAdminOn()) h+='<button type="button" class="set-row" data-set-act="admpreview"><span>公開プレビューを開く（管理者）<span class="set-sub">未ログインの人に見えている状態のウィンドウを別に開きます。このウィンドウは管理者のまま、公開側の反映確認だけできます</span></span><span class="set-go">›</span></button>';
   h+=goRow("forceupdate", (window.__kgUpdateReady&&window.__kgUpdateReady!==window.__kgShell)?("最新版（"+window.__kgUpdateReady+"）に更新"):"最新版に更新（表示が古いとき）", "公開されている最新版を確認し、古い画面のままなら強制的に切り替えます。現在 "+(window.__kgShell||"不明")+((window.__kgUpdateReady&&window.__kgUpdateReady!==window.__kgShell)?"／公開中 "+window.__kgUpdateReady:""));
   h+='<div style="font-size:12.5px;color:var(--muted);line-height:1.6">バージョン '+(window.__kgShell||"")+'／イベント '+allEvents.length+'件／データ '+(window.__kgDataAt?kgFmtDataAt(window.__kgDataAt)+' 取得（'+Math.floor((Date.now()-window.__kgDataAt)/60000)+'分前）':'取得時刻不明')+'<br>'+esc(kgDiffText())+'</div>';
   h+='<div class="set-sec">案内</div>';
@@ -36683,6 +36713,8 @@ function settingsAction(act){
     openAdminToken();
   } else if(act==="defects"){
     openDefectCheck();
+  } else if(act==="admpreview"){
+    if(kgAdminOn()){ try{ var w=window.open('./index.html?kgpreview=1','kgPublicPreview','popup=yes,width=460,height=900,resizable=yes'); if(w){ try{ w.opener=null; }catch(e2){} } else { toast("ポップアップがブロックされました。ブラウザの設定で許可してください"); } }catch(e){ toast("プレビューを開けませんでした"); } }
   } else if(act==="forceupdate"){
     kgForceUpdate();
   } else if(act==="reload"){
@@ -47049,9 +47081,11 @@ function kgOfficialPageHTML(ev){
  return '<article class="kg-official-page">'+topbar+head+hero+facts+about+memberExtra+ttHtml+linkSec+foot+"</article>";
 }
 function kgLpSubmitter(){
-  try{ if(localStorage.getItem("kg_admin_mode_v1")==="1") return "admin"; }catch(e){}
-  try{ if(localStorage.getItem("kg_guest_mode_v1")==="1") return "guest"; }catch(e){}
-  try{ var s=JSON.parse(localStorage.getItem("kg_member_session_v2")||"null"); if(s&&s.acct) return "member:"+String(s.acct).slice(0,12); }catch(e){}
+  if(!kgPreviewPublic()){
+    try{ if(localStorage.getItem("kg_admin_mode_v1")==="1") return "admin"; }catch(e){}
+    try{ if(localStorage.getItem("kg_guest_mode_v1")==="1") return "guest"; }catch(e){}
+    try{ var s=JSON.parse(localStorage.getItem("kg_member_session_v2")||"null"); if(s&&s.acct) return "member:"+String(s.acct).slice(0,12); }catch(e){}
+  }
   return "未ログイン";
 }
 function kgLpBuildPayload(ev, fields, submitter){
@@ -50650,8 +50684,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1406"></script>
-<script src="editor-config.js?v=1406"></script>
+<script src="account.js?v=1407"></script>
+<script src="editor-config.js?v=1407"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -50697,10 +50731,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1406"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1407"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1406"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1407"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1397"); });
@@ -50907,7 +50941,7 @@ window.kgOpenCurated=function(slug){
   loadCurated(function(){ curatedRender(sh, slug||""); });
 };
 function curatedRender(sh, slug){
-  var admin=false; try{ admin=localStorage.getItem("kg_admin_mode_v1")==="1"; }catch(e){}
+  var admin=false; try{ admin=!kgPreviewPublic() && localStorage.getItem("kg_admin_mode_v1")==="1"; }catch(e){}
   var h='<div style="max-width:880px;margin:0 auto;padding:14px 16px 60px">';
   h+='<div style="display:flex;gap:8px;align-items:center"><button type="button" class="mini-btn" id="kgCurClose">閉じる</button>'
     +(slug? '<button type="button" class="mini-btn" id="kgCurBack">特集ページ一覧</button>' : '')
