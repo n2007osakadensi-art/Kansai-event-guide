@@ -3799,7 +3799,7 @@ document.addEventListener("DOMContentLoaded",__kgApplyPwaFace);}}catch(e){}</scr
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1408';
+  window.__kgShell='v1409';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -21367,6 +21367,25 @@ function kgPendPayloadOf(p){
   }
   return null;
 }
+/* 「新規として再送」用のペイロード変換（v1409）: 対象への修正が二度と反映できない
+   （対象消失・長期滞留・送信未達）アイテムの送信内容を、新しいイベントの新規登録として
+   送り直すための形へ組み替える。targetId/submissionId を外すことで、GAS の
+   送信ID台帳・対象IDに依存しない別送信になる */
+function kgPendAsNewPayload(p){
+  var base=kgPendPayloadOf(p);
+  if(!base || !p) return null;
+  if(p.kind!=="edit" && p.kind!=="new") return null;
+  try{
+    var f=JSON.parse(JSON.stringify(base));
+    delete f.targetId; delete f.baseTargetId; delete f.submissionId;
+    delete f.descriptionUnchanged; delete f.__kgAuthRetried; delete f._timeoutMs;
+    f.kind="new";
+    f._subject="【編集入力】新規登録："+String(f.title||"");
+    if(!f._template) f._template="table";
+    if(!f._captcha) f._captcha="false";
+    return f;
+  }catch(e){ return null; }
+}
 /* 反映待ち判定の一本化（2026-12-27 v1294）: 表示・自動消去・自動再送は
    すべて kgPendJudge の同じ判定を使う。分類は4つ:
    done=反映済み（自動消去＋解決記録）/ unreflected=未反映（差分つき保持）/
@@ -21840,6 +21859,7 @@ function kgPendingRender(body){
       +'<div style="display:flex;gap:6px;align-items:center;margin-top:5px;flex-wrap:wrap"><span style="font-size:12.5px;font-weight:800;color:'+(st.state==="done"?"#1a7f37":st.state==="stuck"?"#b92b37":st.state==="checking"?"#555":"#b26a00")+'">'+esc(st.label)+'</span>'
       +(p.targetId? '<button type="button" data-pend-open="'+esc(String(p.targetId))+'" style="min-height:34px">開く</button><button type="button" data-pend-edit="'+esc(String(p.targetId))+'" style="min-height:34px">編集</button>' : "")
       +(kgPendPayloadOf(p) && !done? '<button type="button" data-pend-resend="'+(p.ts||0)+'" style="min-height:34px">'+(p.kind==="delete"?"削除を再送":"再送")+'</button>' : "")
+      +(kgPendAsNewPayload(p) && !done? '<button type="button" data-pend-resend-new="'+(p.ts||0)+'" style="min-height:34px" title="送信内容を新しいイベントとして送り直します">新規として再送</button>' : "")
       +'<button type="button" data-pend-hide="'+(p.ts||0)+'" style="min-height:34px">一覧から隠す</button>'
       +'<button type="button" data-pend-cancel="'+(p.ts||0)+'" style="min-height:34px">仮表示も取り消す</button></div></div>';
   });
@@ -21882,7 +21902,7 @@ function kgPendingRender(body){
     +'<button type="button" data-pend-restore style="min-height:36px">読み込む</button>'
     +'<input type="file" accept="application/json,.json" data-pend-restore-file style="display:none">'
     +'</div></div>';
-  h+='<p style="font-size:12px;color:var(--muted);line-height:1.6">「一覧から隠す」は反映待ち一覧から外すだけで、画像・タイムテーブルなどの更新は仮表示のまま残ります。「仮表示も取り消す」と正式反映前の更新は見えなくなり、シート側の現在の内容に戻ります。どちらも受付へ送った内容そのものは取り消せません。</p>';
+  h+='<p style="font-size:12px;color:var(--muted);line-height:1.6">「一覧から隠す」は反映待ち一覧から外すだけで、画像・タイムテーブルなどの更新は仮表示のまま残ります。「仮表示も取り消す」と正式反映前の更新は見えなくなり、シート側の現在の内容に戻ります。どちらも受付へ送った内容そのものは取り消せません。「新規として再送」は、修正が二度と反映できないとき（対象消失・長期滞留・送信未達）の最後の手段で、送信内容を新しいイベントとして送り直します。元のイベントはシートに残るため、重複しないか確認してから実行してください。</p>';
   body.innerHTML=h;
   var rb=body.querySelector("[data-pend-refresh]");
   if(rb) rb.onclick=function(){ rb.disabled=true; rb.textContent="確認中…"; var beforeAt=window.__kgDataAt||0; try{ startNetworkLoad(true); }catch(e){} try{ if(window.kgPendPullNow) window.kgPendPullNow(); }catch(e){}
@@ -21907,6 +21927,36 @@ function kgPendingRender(body){
     var res=await window.KGSendPayload(JSON.parse(JSON.stringify(kgPendPayloadOf(entry))));
     if(res && res.ok){ kgPendStoreResultIds(ts,res); b.textContent="再送済み"; try{ startNetworkLoad(true); }catch(e){} setTimeout(function(){ kgPendingRender(body); },4000); }
     else { b.disabled=false; b.textContent="再送"; if(typeof toast==="function") toast("再送できませんでした："+((res&&res.error)||"不明")); }
+  }; });
+  body.querySelectorAll("[data-pend-resend-new]").forEach(function(b){ b.onclick=async function(){
+    var ts=Number(b.getAttribute("data-pend-resend-new"));
+    var entry=loadPendings().find(function(x){ return (x.ts||0)===ts; });
+    var np=entry?kgPendAsNewPayload(entry):null;
+    if(!entry || !np || !window.KGSendPayload) return;
+    if(!window.confirm("送信内容を「新規登録」として送り直します。シートに新しいイベントが追加され、編集対象の元のイベントはそのまま残ります。重複にならないか確認したうえで実行してください。送信しますか？")) return;
+    b.disabled=true; b.textContent="新規送信中…";
+    var res=await window.KGSendPayload(JSON.parse(JSON.stringify(np)));
+    if(res && res.ok){
+      var newId=(res.id!==undefined && res.id!==null)?String(res.id):"";
+      var now=Date.now();
+      /* 編集対象は新規扱いになるため、元の反映待ちは一覧から隠しつつ、
+         新しい送信として反映待ち一覧へ積む（編集側の新規送信と同じ形）。
+         解決記録に「新規として再送信済み」を残す */
+      try{
+        var evInfo={title:np.title||"", date:np.date||"", dateEnd:np.dateEnd||"", timeLabel:np.timeLabel||"", venue:np.venue||""};
+        var list=loadPendings().map(function(x){ return (x.ts||0)===ts? Object.assign({}, x, {listHidden:true, listHiddenAt:now, updatedAt:now, supersededByNew:true, supersededNote:"新規として再送信済み"+(newId?("（新id "+newId+"）"):"")}) : x; });
+        list.push({kind:"new", ts:now, updatedAt:now, ev:evInfo, payload:np, sendState:"accepted", sendError:""});
+        savePendings(list);
+        try{ kgPendResolvedAdd([{kind:entry.kind||"edit", title:(entry.ev&&entry.ev.title)||np.title||"", date:(entry.ev&&entry.ev.date)||np.date||"", venue:(entry.ev&&entry.ev.venue)||np.venue||"", targetId:entry.targetId?String(entry.targetId):"", reason:"新規として再送信済み"+(newId?("（新id "+newId+"）"):"")}]); }catch(e2){}
+        try{ window.dispatchEvent(new CustomEvent("kg:pending-change")); }catch(e4){}
+      }catch(e3){}
+      b.textContent="新規送信済み";
+      try{ startNetworkLoad(true); }catch(e){}
+      setTimeout(function(){ kgPendingRender(body); },4000);
+    } else {
+      b.disabled=false; b.textContent="新規として再送";
+      if(typeof toast==="function") toast("新規としての再送に失敗しました："+((res&&res.error)||"不明"));
+    }
   }; });
   body.querySelectorAll("[data-pend-hide]").forEach(function(b){ b.onclick=function(){
     var ts=Number(b.getAttribute("data-pend-hide"));
@@ -26626,7 +26676,7 @@ if(kgPreviewPublic()){
     var pvBar=document.createElement("div");
     pvBar.id="kgPreviewBar";
     pvBar.setAttribute("role","status");
-    pvBar.innerHTML='<span>公開プレビュー中（未ログインの見え方・反映の確認用）</span><button type="button" id="kgPreviewClose">このウィンドウを閉じる</button>';
+    pvBar.innerHTML='<span>公開プレビュー中（'+(window.__kgShell||"")+'・未ログインの見え方・反映の確認用）</span><button type="button" id="kgPreviewClose">このウィンドウを閉じる</button>';
     document.body.appendChild(pvBar);
     document.getElementById("kgPreviewClose").addEventListener("click", function(){
       try{ window.close(); if(window.closed) return; }catch(e){}
@@ -50728,8 +50778,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1408"></script>
-<script src="editor-config.js?v=1408"></script>
+<script src="account.js?v=1409"></script>
+<script src="editor-config.js?v=1409"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -50775,10 +50825,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1408"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1409"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1408"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1409"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1397"); });

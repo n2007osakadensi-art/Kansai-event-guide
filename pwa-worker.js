@@ -10,7 +10,7 @@
 'use strict';
 
 var CACHE_PREFIX='kg-event-guide-shell-';
-var CACHE_NAME=CACHE_PREFIX+'v1408';
+var CACHE_NAME=CACHE_PREFIX+'v1409';
 var SHELL_FILES=[
   './index.html',
   './app.webmanifest',
@@ -287,6 +287,15 @@ self.addEventListener('fetch',function(event){
   var request=event.request;
   if(request.method!=='GET')return;
   var url=new URL(request.url);
+  /* 公開プレビュー遷移（?kgpreview=1、v1409）: 管理者の端末で「未ログインの
+     見え方」を確認する専用画面なのに、保存済みの古いindex.html（ignoreSearch
+     一致でkgpreview対応前のHTML）が返ると管理者画面と同じ表示になり、反映確認に
+     ならない（2027-01-02 Kota報告）。キャッシュを一切使わずネットワーク必須。
+     オフライン時は古い管理者画面ではなく「更新中」ページを返す */
+  if(request.mode==='navigate' && /(?:\?|&)kgpreview=1(?:&|$)/.test(url.search || '')){
+    event.respondWith(fetch(new Request(request,{cache:'no-store'})).then(function(r){ return (r&&r.ok)?r:retryPage(); },function(){ return retryPage(); }));
+    return;
+  }
   /* イベント画像（既知の画像ホストのみ）: 一度表示した画像を端末に残し、
      オフラインでも見られるようにする。容量の上限として古いものから消す */
   var isSameOriginEventImage=url.origin===self.location.origin&&url.pathname.indexOf('/images/')>=0;
