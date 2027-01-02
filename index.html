@@ -3799,7 +3799,7 @@ document.addEventListener("DOMContentLoaded",__kgApplyPwaFace);}}catch(e){}</scr
   var KEY='kg_boot_guard_v1';
   function read(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
-  window.__kgShell='v1407';
+  window.__kgShell='v1408';
   /* KG-RESUME-COORDINATOR-BEGIN */
   /* v1195: PWA復帰時の単一コーディネータ。従来のkgIdleは処理ごとに
      独立したタイマーで、visibility/pageshow/focus/onlineが重なると
@@ -21700,6 +21700,48 @@ function kgPendPrune(){
    データ取得は通常どおり（控え即表示→裏で最新取得） */
 function kgPreviewPublic(){ try{ return /[?&]kgpreview=1(?:&|$)/.test(location.search||""); }catch(e){ return false; } }
 window.kgPreviewPublic=kgPreviewPublic;
+/* 公開プレビューを「常に手前に浮かぶウィンドウ」で開く（v1408）。
+   通常の別ウィンドウは管理者が本体ウィンドウを操作すると背面へ回ってしまうため、
+   Document Picture-in-Picture（Chrome/Edge 116+）で最前面に固定する。
+   未対応ブラウザ・開けない場合は従来どおり別ウィンドウで開く */
+var kgPublicPreviewWin=null;
+function openPublicPreview(){
+  if(!kgAdminOn()) return;
+  var pipAPI=window.documentPictureInPicture;
+  if(pipAPI && typeof pipAPI.requestWindow==="function"){
+    pipAPI.requestWindow({ width: 460, height: 900 }).then(function(pipWin){
+      try{
+        if(kgPublicPreviewWin && !kgPublicPreviewWin.closed){ try{ kgPublicPreviewWin.close(); }catch(e){} }
+      }catch(e){}
+      try{
+        pipWin.document.title="公開プレビュー";
+        pipWin.document.body.style.cssText="margin:0;height:100vh;overflow:hidden;background:#111";
+        var ifr=pipWin.document.createElement("iframe");
+        ifr.src="./index.html?kgpreview=1";
+        ifr.title="公開プレビュー";
+        ifr.style.cssText="width:100%;height:100%;border:0;display:block";
+        pipWin.document.body.appendChild(ifr);
+        kgPublicPreviewWin=pipWin;
+      }catch(e2){
+        try{ pipWin.close(); }catch(e3){}
+        openPublicPreviewPopup();
+      }
+    }).catch(function(){
+      /* ユーザー操作直後でない等で失敗したときは別ウィンドウへ退避 */
+      openPublicPreviewPopup();
+    });
+    return;
+  }
+  toast("このブラウザは最前面固定に未対応のため、別ウィンドウで開きます");
+  openPublicPreviewPopup();
+}
+function openPublicPreviewPopup(){
+  try{
+    var w=window.open('./index.html?kgpreview=1','kgPublicPreview','popup=yes,width=460,height=900,resizable=yes');
+    if(w){ try{ w.opener=null; }catch(e2){} kgPublicPreviewWin=w; } else { toast("ポップアップがブロックされました。ブラウザの設定で許可してください"); }
+  }catch(e){ toast("プレビューを開けませんでした"); }
+}
+window.openPublicPreview=openPublicPreview;
 var LS_PEND_READBACK="kg_trial_pend_readback_at_v1";
 var kgPendReadbackBusy=false;
 function kgPendReadbackSweep(){
@@ -26587,7 +26629,9 @@ if(kgPreviewPublic()){
     pvBar.innerHTML='<span>公開プレビュー中（未ログインの見え方・反映の確認用）</span><button type="button" id="kgPreviewClose">このウィンドウを閉じる</button>';
     document.body.appendChild(pvBar);
     document.getElementById("kgPreviewClose").addEventListener("click", function(){
-      try{ window.close(); }catch(e){}
+      try{ window.close(); if(window.closed) return; }catch(e){}
+      /* 最前面プレビューウィンドウ内の iframe から押した場合は、外側のウィンドウを閉じる */
+      try{ if(window.top && window.top!==window){ window.top.close(); return; } }catch(e3){}
       try{ var u=new URL(location.href); u.searchParams.delete("kgpreview"); location.replace(u.toString()); }catch(e2){}
     });
   }catch(e){}
@@ -36325,7 +36369,7 @@ var SETTINGS_INDEX=[
 {t:"更新履歴（管理者）", s:"設定 › 管理（管理者）", kw:"更新履歴 管理 管理者 外部AI 第三者", j:["act","chglog"], adm:1},
 {t:"管理トークン（管理者）", s:"設定 › 管理（管理者）", kw:"管理トークン ゲートウェイ 鍵 管理 管理者", j:["act","admintoken"], adm:1},
 {t:"イベント管理（管理者）", s:"設定 › 管理（管理者）", kw:"イベント管理 編集 不備 管理 管理者", j:["act","defects"], adm:1},
-{t:"公開プレビュー（管理者）", s:"設定 › 管理（管理者）", kw:"公開 プレビュー 未ログイン 見え方 反映 確認 管理 管理者", j:["act","admpreview"], adm:1},
+{t:"公開プレビュー（管理者）", s:"設定 › 管理（管理者）", kw:"公開 プレビュー 未ログイン 見え方 反映 確認 管理 管理者 最前面 手前 固定 比較", j:["act","admpreview"], adm:1},
 {t:"使い方を開く", s:"設定 › 案内", kw:"使い方 ヘルプ 説明 案内", j:["act","help"]},
 {t:"画像スタジオ", s:"設定 › 案内", kw:"画像 スケジュール画像 スタジオ 作成 その日 イベント数 まとめ SNS", j:["act","imghub"]},
 {t:"ドルヲタ用語集", s:"設定 › 案内", kw:"用語集 言葉 意味 ドルヲタ", j:["act","glossary"]},
@@ -36632,7 +36676,7 @@ function renderSettings(){
   if(kgAdminOn()) h+=goRow("chglog", "更新履歴（管理者）", "外部AIやフォームなど、第三者の更新がいつ・誰で・何件あったかを確認できます");
   if(kgAdminOn()) h+=goRow("admintoken", "管理トークン（管理者）", "ゲートウェイ直接送信の本人確認の鍵を、この端末に設定します");
   if(kgAdminOn()) h+=goRow("defects", "イベント管理（管理者）", "全イベントを検索して編集できます。不備のある公演には印が付きます");
-  if(kgAdminOn()) h+='<button type="button" class="set-row" data-set-act="admpreview"><span>公開プレビューを開く（管理者）<span class="set-sub">未ログインの人に見えている状態のウィンドウを別に開きます。このウィンドウは管理者のまま、公開側の反映確認だけできます</span></span><span class="set-go">›</span></button>';
+  if(kgAdminOn()) h+='<button type="button" class="set-row" data-set-act="admpreview"><span>公開プレビューを開く（管理者）<span class="set-sub">未ログインの人に見えている状態のウィンドウを、常に手前に浮かぶ小さなウィンドウで開きます。このウィンドウは管理者のまま、公開側の反映確認だけできます</span></span><span class="set-go">›</span></button>';
   h+=goRow("forceupdate", (window.__kgUpdateReady&&window.__kgUpdateReady!==window.__kgShell)?("最新版（"+window.__kgUpdateReady+"）に更新"):"最新版に更新（表示が古いとき）", "公開されている最新版を確認し、古い画面のままなら強制的に切り替えます。現在 "+(window.__kgShell||"不明")+((window.__kgUpdateReady&&window.__kgUpdateReady!==window.__kgShell)?"／公開中 "+window.__kgUpdateReady:""));
   h+='<div style="font-size:12.5px;color:var(--muted);line-height:1.6">バージョン '+(window.__kgShell||"")+'／イベント '+allEvents.length+'件／データ '+(window.__kgDataAt?kgFmtDataAt(window.__kgDataAt)+' 取得（'+Math.floor((Date.now()-window.__kgDataAt)/60000)+'分前）':'取得時刻不明')+'<br>'+esc(kgDiffText())+'</div>';
   h+='<div class="set-sec">案内</div>';
@@ -36714,7 +36758,7 @@ function settingsAction(act){
   } else if(act==="defects"){
     openDefectCheck();
   } else if(act==="admpreview"){
-    if(kgAdminOn()){ try{ var w=window.open('./index.html?kgpreview=1','kgPublicPreview','popup=yes,width=460,height=900,resizable=yes'); if(w){ try{ w.opener=null; }catch(e2){} } else { toast("ポップアップがブロックされました。ブラウザの設定で許可してください"); } }catch(e){ toast("プレビューを開けませんでした"); } }
+    if(kgAdminOn()) openPublicPreview();
   } else if(act==="forceupdate"){
     kgForceUpdate();
   } else if(act==="reload"){
@@ -50684,8 +50728,8 @@ load();
 })();
 </script>
 <script src="account-config.js"></script>
-<script src="account.js?v=1407"></script>
-<script src="editor-config.js?v=1407"></script>
+<script src="account.js?v=1408"></script>
+<script src="editor-config.js?v=1408"></script>
 <script src="./pwa-ui.js"></script>
 <script>
 /* 軽量化 段階1（v1062）: 編集・プロフィール編集・データ引っ越し・地図は
@@ -50731,10 +50775,10 @@ load();
     return promises[name];
   }
   window.kgLoadEditor=function(){
-    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1407"); });
+    return lazy("editor","lazyEditor",function(){ return loadScript("editor.js?v=1408"); });
   };
   window.kgLoadProfileEditor=function(){
-    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1407"); });
+    return lazy("profileEditor","lazyProfileEditor",function(){ return loadScript("profile-editor.js?v=1408"); });
   };
   window.kgLoadDeviceTransfer=function(){
     return lazy("deviceTransfer","lazyDeviceTransfer",function(){ return loadScript("./device-transfer.js?v=1397"); });
